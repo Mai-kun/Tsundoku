@@ -74,6 +74,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   bool _detectingSocialLib = false;
   bool _showSocialLibManualToken = false;
   bool _detectingSimkl = false;
+  bool _autoDetectAttempted = false;
 
   @override
   void initState() {
@@ -385,6 +386,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       if (mounted) {
         setState(() => _sources = res);
       }
+      if (!_autoDetectAttempted && mounted) {
+        _autoDetectAttempted = true;
+        await _autoDetectBrowserSessions(res);
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _sourcesError = e.toString());
@@ -393,6 +398,40 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       if (mounted) {
         setState(() => _sourcesLoading = false);
       }
+    }
+  }
+
+  Future<void> _autoDetectBrowserSessions(List<SourceInfo> sources) async {
+    final api = ref.read(apiClientProvider);
+    var updated = false;
+
+    final socialLib = sources.where((s) => s.id == 'sociallib').firstOrNull;
+    if (socialLib != null && !socialLib.hasKey) {
+      try {
+        final detected = await api.detectMangalibBrowserSession();
+        if (detected != null && detected.success) {
+          updated = true;
+        }
+      } catch (_) {}
+    }
+
+    final hasSimkl = sources.any((s) => s.id == 'simkl');
+    if (hasSimkl) {
+      try {
+        final detected = await api.detectSimklBrowserSession();
+        if (detected != null && detected.success) {
+          updated = true;
+        }
+      } catch (_) {}
+    }
+
+    if (updated && mounted) {
+      try {
+        final refreshed = await api.getSources();
+        if (mounted) {
+          setState(() => _sources = refreshed);
+        }
+      } catch (_) {}
     }
   }
 

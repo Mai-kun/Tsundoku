@@ -146,9 +146,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   void initState() {
     super.initState();
     _loadListsAndSources();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      ref.read(mangalibAuthProvider.notifier).readMangalibStatus();
+      await ref
+          .read(mangalibAuthProvider.notifier)
+          .readMangalibStatus(autoDetectIfMissing: true);
+      if (!mounted) return;
+      final auth = ref.read(mangalibAuthProvider);
+      if (auth.connected &&
+          auth.userId.isNotEmpty &&
+          _mangalibProfileController.text.isEmpty) {
+        _mangalibProfileController.text = auth.userId;
+      }
     });
   }
 

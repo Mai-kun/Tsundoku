@@ -143,7 +143,7 @@ class MangalibDetectResult {
 
   factory MangalibDetectResult.fromJson(Map<String, dynamic> json) =>
       MangalibDetectResult(
-        success: json['success'] as bool,
+        success: json['success'] as bool? ?? false,
         userId: (json['userId'] as num?)?.toInt(),
         username: json['username'] as String?,
         source: json['source'] as String?,

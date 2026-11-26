@@ -71,8 +71,9 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
 
   Future<void> refreshMangalibAuth() => readMangalibStatus();
 
-  /// Reads the server-side key status.
-  Future<void> readMangalibStatus() async {
+  /// Reads the server-side key status. When [autoDetectIfMissing] is true and
+  /// no token is saved yet, silently tries to pick up an active browser session.
+  Future<void> readMangalibStatus({bool autoDetectIfMissing = false}) async {
     try {
       final status = await ref.read(apiClientProvider).getSourceKeyStatus('mangalib');
       state = state.copyWith(
@@ -80,6 +81,14 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
         maskedKey: status.maskedKey,
         userId: await readStoredMangalibUserId(),
       );
+      if (autoDetectIfMissing && !status.hasKey) {
+        final detected = await ref
+            .read(apiClientProvider)
+            .detectMangalibBrowserSession();
+        if (detected != null && detected.success) {
+          await adoptBrowserSession(detected.userId);
+        }
+      }
     } catch (_) {
       // Status is cosmetic; the import itself degrades to manual token entry.
     } finally {

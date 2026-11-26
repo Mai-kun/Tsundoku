@@ -173,7 +173,7 @@ internal static class UpdatePayloadApplier
             }
 
             File.Copy(newExe, currentExe, overwrite: true);
-            if (!isWindows)
+            if (!isWindows && !OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(
                     currentExe,

@@ -37,7 +37,7 @@ public sealed class ImdbBasicsImporter
 
         try
         {
-            await using (var conn = new SqliteConnection($"Data Source={tempDbPath};"))
+            await using (var conn = new SqliteConnection($"Data Source={tempDbPath};Pooling=False;"))
             {
                 await conn.OpenAsync(ct);
 

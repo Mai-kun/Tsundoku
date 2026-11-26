@@ -217,11 +217,13 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
         var path = Path.Combine(Path.GetTempPath(), $"tsundoku_restore_src_{Guid.NewGuid():N}.db");
         try
         {
-            using var conn = new SqliteConnection($"Data Source={path}");
-            conn.Open();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "CREATE TABLE marker(id INTEGER); INSERT INTO marker VALUES (1);";
-            cmd.ExecuteNonQuery();
+            using (var conn = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "CREATE TABLE marker(id INTEGER); INSERT INTO marker VALUES (1);";
+                cmd.ExecuteNonQuery();
+            }
             return File.ReadAllBytes(path);
         }
         finally

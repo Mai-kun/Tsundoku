@@ -84,6 +84,37 @@ public class FlutterDesktopLauncherTests
     }
 
     [Fact]
+    public void FindFlutterUiBinary_ShouldResolveInWindowsDevRidOutputLayout()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repoRoot = Path.Combine(Path.GetTempPath(), "tsundoku_win_dev_" + Guid.NewGuid());
+        var serverBinDir = Path.Combine(repoRoot, "MediaTracker.Server", "bin", "Debug", "net10.0", "win-x64");
+        var flutterRunnerDir = Path.Combine(repoRoot, "tsundoku-flutter", "build", "windows", "x64", "runner", "Debug");
+        Directory.CreateDirectory(serverBinDir);
+        Directory.CreateDirectory(flutterRunnerDir);
+
+        try
+        {
+            var fakeBinaryPath = Path.Combine(flutterRunnerDir, "tsundoku_flutter.exe");
+            File.WriteAllText(fakeBinaryPath, "MZ");
+
+            var resolved = BrowserLauncher.FindFlutterUiBinary(baseDir: serverBinDir, contentRoot: serverBinDir);
+            resolved.Should().Be(Path.GetFullPath(fakeBinaryPath));
+        }
+        finally
+        {
+            if (Directory.Exists(repoRoot))
+            {
+                Directory.Delete(repoRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void FindFlutterUiBinary_ShouldReturnNullWhenUiMissing()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_empty_" + Guid.NewGuid());

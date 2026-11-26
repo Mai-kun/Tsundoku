@@ -54,7 +54,7 @@ public sealed partial class OpenVgdbImporter
                 totalCount = 50_000;
             }
 
-            await using (var targetConn = new SqliteConnection($"Data Source={tempDbPath};"))
+            await using (var targetConn = new SqliteConnection($"Data Source={tempDbPath};Pooling=False;"))
             {
                 await targetConn.OpenAsync(ct);
 

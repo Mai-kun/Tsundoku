@@ -116,6 +116,8 @@ const int defaultDurationMs = 4000;
 const int maxToasts = 5;
 
 class ToastStoreController extends Notifier<List<ToastItem>> {
+  static int _seq = 0;
+
   @override
   List<ToastItem> build() {
     return const <ToastItem>[];
@@ -131,7 +133,7 @@ class ToastStoreController extends Notifier<List<ToastItem>> {
       return '';
     }
 
-    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_seq++}';
     final item = ToastItem(
       id: id,
       title: options.title,

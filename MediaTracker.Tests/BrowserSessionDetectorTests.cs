@@ -153,7 +153,7 @@ public class BrowserSessionDetectorTests
     private static string CreateDataSqliteAt(
         string path, (string key, byte[] value)[] rows, bool textValue = false)
     {
-        using var conn = new SqliteConnection($"Data Source={path}");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False");
         conn.Open();
         using var create = conn.CreateCommand();
         create.CommandText = "CREATE TABLE data (key TEXT PRIMARY KEY, value);";

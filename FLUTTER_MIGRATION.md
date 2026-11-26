@@ -50,10 +50,10 @@
 ### 1.5. Инструменты (агент-агностично: любой агент — ZCode, Claude, Codex, Cursor и др.)
 | Инструмент | Как использовать |
 |---|---|
-| Flutter SDK 3.50.1 (`~/development/flutter`) | `export PATH="$HOME/development/flutter/bin:$PATH"`; далее `flutter analyze`, `flutter test`, `flutter run -d linux`, `flutter build web --wasm` |
+| Flutter SDK 3.50.1 (`C:\src\flutter\bin`) | Основная целевая ОС — **Windows Desktop** (+ Web WASM / Android). `flutter analyze`, `flutter test`, `flutter run -d windows`, `flutter build web --wasm`, сборка релиза — `./build-windows.ps1` (для плагинов на Windows требуется Developer Mode: `ms-settings:developers`) |
 | Golden-тесты Flutter | `test/goldens/golden_test_helper.dart` (`tsundokuGoldenTest`, 1440×900 @ dpr 1.0 — как backstop "desktop"), шрифт грузит `test/flutter_test_config.dart`; обновление эталона: `flutter test --update-goldens test/goldens`; проверка: `flutter test` |
-| dart mcp-server | `dart mcp-server`, конфиг в `.mcp.json` worktree (hot reload / widget inspector, если среда агента поддерживает MCP) |
-| Context7 MCP | `.mcp.json` (`npx @upstash/context7-mcp`) — свежая документация Flutter/Riverpod, если среда поддерживает MCP |
+| dart mcp-server | `C:\src\flutter\bin\cache\dart-sdk\bin\dart.exe mcp-server`, конфиг в корневом `.mcp.json` (hot reload / widget inspector, если среда агента поддерживает MCP) |
+| Context7 MCP | `.mcp.json` (`cmd /c npx -y @upstash/context7-mcp`) — свежая документация Flutter/Riverpod, если среда поддерживает MCP |
 | chrome-devtools / puppeteer MCP | живые скриншоты запущенного Svelte-эталона, если среда поддерживает MCP |
 | Playwright harness (Svelte) + PNG-эталоны | `mediatracker-ui/checks/harness/testServerHarness.ts` + backstop-эталоны (mobile/tablet/desktop) в `mediatracker-ui/checks/harness/backstop_data/bitmaps_reference/` и `__snapshots__/`. Если harness недоступен в среде (например, сломан системный node) — использовать существующие PNG-эталоны из репозитория + Golden-тесты, записать заметку в «Заметки окружения» и продолжать работу, не ожидая пользователя |
 
@@ -673,3 +673,12 @@ FirstRunStorageModal, SettingsModal, StaleBacklogModal + FormFields 6 pull-forwa
     - Глобальный плавный 144 FPS скролл колёсиком мыши (`TsundokuSmoothScrollBehavior` в `lib/shared/ui/smooth_scroll_behavior.dart`, подключён в `MaterialApp.scrollBehavior` в `lib/app/app.dart`), тест `test/shared/ui/smooth_scroll_behavior_test.dart`.
     - Условная изоляция `FlutterAgentation` + `MarionetteBinding` в `lib/shared/platform/dev_tools.dart` (`dev_tools_io.dart` / `dev_tools_stub.dart`), настройка `MarionetteConfiguration` для кастомного UI-кита, `.mcp.json` с полными путями (`dart mcp-server`, `marionette_mcp`, `flutter-agentation`), live-проверка через Marionette (`get_interactive_elements` + `take_screenshots`).
     - Матричные golden-тесты `golden_matrix` (`test/goldens/ui_kit_matrix_golden_test.dart`) и явная предзагрузка 6 весов `Inter` + `lucide_icons_flutter` в `test/flutter_test_config.dart`.
+16. **Переезд разработки на Windows Desktop (2026-11-26)**:
+    - Основная платформа разработки и релиза перенесена с Linux на **Windows 11 x64** (.NET 10 SDK `10.0.404`, Visual Studio Build Tools 2022 `17.14.45` с MSVC `14.44.35207` и Windows 10 SDK `10.0.26100.0`, Flutter `3.50.1` в `C:\src\flutter\bin`, Dart `3.14.0`, Node `v26.13.1` / npm `11.20.0`). Развитие Linux-скриптов остановлено.
+    - Активированы `marionette_mcp 0.7.0` (`%LOCALAPPDATA%\Pub\Cache\bin\marionette_mcp.bat`) и `flutter_agentation:setupmcp`, `C:\src\flutter\bin` и `%LOCALAPPDATA%\Pub\Cache\bin` добавлены в пользовательский `PATH`.
+    - `.mcp.json` переведён на Windows: `dart.exe mcp-server`, `cmd /c marionette_mcp`, `cmd /c npx` для `context7` / `chrome-devtools` / `puppeteer`.
+    - В `tsundoku-flutter/pubspec.yaml` добавлен `media_kit_libs_windows_video: ^1.0.11` для нативного воспроизведения трейлеров на Windows.
+    - Создан релизный конвейер `build-windows.ps1` (Web WASM → `MediaTracker.Server\wwwroot\`, Windows Release UI → `dist\Tsundoku-Portable\ui\`, экспорт `openapi.json` с `-p:PublishAot=false`, NativeAOT `Tsundoku.exe` через `dotnet publish -c Release -r win-x64`).
+    - Исправлены Windows-специфичные проблемы: поиск RID-путей `bin\{Config}\net10.0\win-x64\` в `BrowserLauncher.FindFlutterUiBinary`, `Pooling=False` для временных/офлайн SQLite-соединений (устранены `IOException` блокировки файлов), защита `File.SetUnixFileMode` в `UpdatePayloadApplier` через `!OperatingSystem.IsWindows()`, и монотонный счётчик ID в `ToastStoreController` (`toast.dart`) при совпадении `microsecondsSinceEpoch`.
+    - Верификация на Windows: `dotnet build -c Release` (0 ошибок, 0 предупреждений), `dotnet test` (457/457), `dotnet publish -c Release -r win-x64` (NativeAOT `Tsundoku.exe`), `flutter analyze` (0 issues), `flutter build web --wasm`, `flutter test` (1102/1102 после перегенерации golden-эталонов под Windows DirectWrite), smoke-запуск `Tsundoku.exe --port 5099` (`GET /api/media -> 200`, `POST /api/system/trim-memory -> 200`, `POST /api/system/shutdown -> 204`).
+    - **Ограничение окружения**: `flutter build windows` требует включения **Developer Mode** в параметрах Windows (`start ms-settings:developers`) для создания символических ссылок плагинов.

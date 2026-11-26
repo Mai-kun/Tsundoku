@@ -241,7 +241,7 @@ public class ParsersTests
         var dbPath = Path.Combine(Path.GetTempPath(), $"cleanup_test_{Guid.NewGuid():N}.db");
         try
         {
-            var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath}");
+            await using var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath};Pooling=False");
             await db.Database.EnsureCreatedAsync();
 
             // Insert directly via SQL to simulate existing polluted database
@@ -290,7 +290,7 @@ public class ParsersTests
         var dbPath = Path.Combine(Path.GetTempPath(), $"schema_version_test_{Guid.NewGuid():N}.db");
         try
         {
-            await using var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath}");
+            await using var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath};Pooling=False");
             await db.Database.EnsureCreatedAsync();
 
             using (var versionCmd = db.Connection.CreateCommand())

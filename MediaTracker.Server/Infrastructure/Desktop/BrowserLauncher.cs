@@ -178,8 +178,8 @@ public static class BrowserLauncher
 
         // 5. Development mode (dotnet run / IDE): look in tsundoku-flutter build folders
         var isDev = !string.IsNullOrEmpty(baseDir) && (
-            baseDir.Contains(Path.Combine("bin", "Debug")) ||
-            baseDir.Contains(Path.Combine("bin", "Release")) ||
+            baseDir.Contains(Path.Combine("bin", "Debug"), StringComparison.OrdinalIgnoreCase) ||
+            baseDir.Contains(Path.Combine("bin", "Release"), StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase));
 
@@ -188,16 +188,26 @@ public static class BrowserLauncher
             var devRoots = new List<string>();
             if (!string.IsNullOrEmpty(baseDir))
             {
+                // Non-RID output: MediaTracker.Server/bin/{Config}/net10.0/
                 devRoots.Add(Path.Combine(baseDir, "..", "..", "..", "..", "tsundoku-flutter"));
+                // RID-qualified output (e.g. Windows win-x64): MediaTracker.Server/bin/{Config}/net10.0/win-x64/
+                devRoots.Add(Path.Combine(baseDir, "..", "..", "..", "..", "..", "tsundoku-flutter"));
             }
             devRoots.Add(Path.Combine(Directory.GetCurrentDirectory(), "tsundoku-flutter"));
+            devRoots.Add(Path.Combine(Directory.GetCurrentDirectory(), "..", "tsundoku-flutter"));
 
             foreach (var devRoot in devRoots)
             {
-                candidates.Add(Path.Combine(devRoot, "build", "linux", "x64", "release", "bundle", binaryName));
-                candidates.Add(Path.Combine(devRoot, "build", "linux", "x64", "debug", "bundle", binaryName));
-                candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Release", binaryName));
-                candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Debug", binaryName));
+                if (OperatingSystem.IsWindows())
+                {
+                    candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Release", binaryName));
+                    candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Debug", binaryName));
+                }
+                else
+                {
+                    candidates.Add(Path.Combine(devRoot, "build", "linux", "x64", "release", "bundle", binaryName));
+                    candidates.Add(Path.Combine(devRoot, "build", "linux", "x64", "debug", "bundle", binaryName));
+                }
             }
         }
 

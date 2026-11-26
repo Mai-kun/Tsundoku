@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -298,6 +299,163 @@ void main() {
       (iconLocalCenterY - filledCenterY!).abs(),
       lessThanOrEqualTo(0.5),
       reason: 'iconCenterY=$iconLocalCenterY vs filledCenterY=$filledCenterY',
+    );
+  });
+
+  testWidgets('TsundokuTextField: raster pixel scan confirms hint, typed text, and Lucide search icon share exact vertical center',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 120);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final boundaryKey = GlobalKey();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      home: Scaffold(
+        backgroundColor: const Color(0xFF000000),
+        body: Center(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: TsundokuTextField(
+              controller: controller,
+              width: 320,
+              height: 36,
+              placeholder: 'Поиск на главной...',
+              prefixIcon: Icon(
+                LucideIcons.search,
+                size: 16,
+                color: TsundokuTheme.obsidian.textMuted,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<({
+      int topBorderY,
+      int bottomBorderY,
+      double iconMidY,
+      int textTopY,
+      int textBottomY,
+      double textMidY,
+      int topGap,
+      int bottomGap,
+    })> scanFieldPixels() async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final width = image.width;
+      final height = image.height;
+      image.dispose();
+      final bytes = byteData!;
+
+      bool isInteriorBg(int r, int g, int b) =>
+          (r - 15).abs() <= 10 && (g - 18).abs() <= 10 && (b - 25).abs() <= 10;
+
+      // 1. Border rows across interior x = 100..200
+      int? topBorderY;
+      int? bottomBorderY;
+      for (int y = 0; y < height; y++) {
+        final offset = (y * width + 150) * 4;
+        final r = bytes.getUint8(offset);
+        final g = bytes.getUint8(offset + 1);
+        final b = bytes.getUint8(offset + 2);
+        final a = bytes.getUint8(offset + 3);
+        if (a > 0 && !isInteriorBg(r, g, b) && (r + g + b) > 0) {
+          topBorderY ??= y;
+          bottomBorderY = y;
+        }
+      }
+      expect(topBorderY, isNotNull);
+      expect(bottomBorderY, isNotNull);
+
+      // 2. Prefix search icon ink rows (x = 10..30, inside top/bottom border)
+      int? iconTopY;
+      int? iconBottomY;
+      for (int y = topBorderY! + 2; y <= bottomBorderY! - 2; y++) {
+        for (int x = 10; x <= 30; x++) {
+          final offset = (y * width + x) * 4;
+          final r = bytes.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if (!isInteriorBg(r, g, b)) {
+            iconTopY ??= y;
+            iconBottomY = y;
+          }
+        }
+      }
+      expect(iconTopY, isNotNull, reason: 'Expected search icon ink pixels');
+      expect(iconBottomY, isNotNull);
+
+      // 3. Text ink rows (x = 40..180, inside top/bottom border)
+      int? textTopY;
+      int? textBottomY;
+      for (int y = topBorderY + 2; y <= bottomBorderY - 2; y++) {
+        for (int x = 40; x <= 180; x++) {
+          final offset = (y * width + x) * 4;
+          final r = bytes.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if (!isInteriorBg(r, g, b)) {
+            textTopY ??= y;
+            textBottomY = y;
+          }
+        }
+      }
+      expect(textTopY, isNotNull, reason: 'Expected text ink pixels');
+      expect(textBottomY, isNotNull);
+
+      final iconMidY = (iconTopY! + iconBottomY!) / 2.0;
+      final textMidY = (textTopY! + textBottomY!) / 2.0;
+      return (
+        topBorderY: topBorderY,
+        bottomBorderY: bottomBorderY,
+        iconMidY: iconMidY,
+        textTopY: textTopY,
+        textBottomY: textBottomY,
+        textMidY: textMidY,
+        topGap: textTopY - topBorderY,
+        bottomGap: bottomBorderY - textBottomY,
+      );
+    }
+
+    final hintScan = await tester.runAsync(scanFieldPixels);
+    expect(
+      (hintScan!.textMidY - hintScan.iconMidY).abs(),
+      lessThanOrEqualTo(1.0),
+      reason: 'Hint text vs icon mismatch: $hintScan',
+    );
+    expect(
+      (hintScan.topGap - hintScan.bottomGap).abs(),
+      lessThanOrEqualTo(1.5),
+      reason: 'Hint topGap vs bottomGap mismatch: $hintScan',
+    );
+
+    controller.text = 'Поиск на главной...';
+    await tester.pumpAndSettle();
+
+    final typedScan = await tester.runAsync(scanFieldPixels);
+    expect(
+      (typedScan!.textMidY - typedScan.iconMidY).abs(),
+      lessThanOrEqualTo(1.0),
+      reason: 'Typed text vs icon mismatch: $typedScan',
+    );
+    expect(
+      (typedScan.topGap - typedScan.bottomGap).abs(),
+      lessThanOrEqualTo(1.5),
+      reason: 'Typed topGap vs bottomGap mismatch: $typedScan',
+    );
+    expect(
+      (typedScan.textMidY - hintScan.textMidY).abs(),
+      lessThanOrEqualTo(1.0),
+      reason: 'Typed text jumped relative to hint: typed=$typedScan hint=$hintScan',
     );
   });
 }

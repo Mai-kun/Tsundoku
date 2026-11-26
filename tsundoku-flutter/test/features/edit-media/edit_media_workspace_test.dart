@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/features/edit-media/workspace_window.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 class StubAdapter implements HttpClientAdapter {
   @override
@@ -142,7 +143,10 @@ void main() {
       onClose: () {},
     );
     // Заголовок в «Основных данных» (первый TextField — title).
-    final titleField = find.widgetWithText(TextField, 'Например, The Witcher 3');
+    final titleField = find.descendant(
+      of: find.widgetWithText(TsundokuTextField, 'Например, The Witcher 3'),
+      matching: find.byType(TextField),
+    );
     expect(titleField, findsOneWidget);
     await tester.enterText(titleField, 'Hollow Knight');
     await tester.pump();

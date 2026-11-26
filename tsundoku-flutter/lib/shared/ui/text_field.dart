@@ -83,6 +83,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
   TextEditingController? _internalController;
   FocusNode? _internalFocusNode;
   bool _isFocused = false;
+  bool _isEmpty = true;
 
   TextEditingController get _effectiveController =>
       widget.controller ??
@@ -96,7 +97,9 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
   void initState() {
     super.initState();
     _isFocused = _effectiveFocusNode.hasFocus;
+    _isEmpty = _effectiveController.text.isEmpty;
     _effectiveFocusNode.addListener(_handleFocusChange);
+    _effectiveController.addListener(_handleTextChange);
   }
 
   void _handleFocusChange() {
@@ -107,13 +110,31 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
     }
   }
 
+  void _handleTextChange() {
+    if (!mounted) return;
+    final empty = _effectiveController.text.isEmpty;
+    if (empty != _isEmpty) {
+      setState(() => _isEmpty = empty);
+    }
+  }
+
   @override
   void didUpdateWidget(TsundokuTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller == null &&
+    if (widget.controller != oldWidget.controller) {
+      final oldController = oldWidget.controller ?? _internalController;
+      oldController?.removeListener(_handleTextChange);
+      if (widget.controller != null) {
+        _internalController?.dispose();
+        _internalController = null;
+      }
+      _effectiveController.addListener(_handleTextChange);
+      _isEmpty = _effectiveController.text.isEmpty;
+    } else if (widget.controller == null &&
         widget.initialValue != null &&
         widget.initialValue != oldWidget.initialValue) {
       _effectiveController.text = widget.initialValue!;
+      _isEmpty = _effectiveController.text.isEmpty;
     }
     if (widget.focusNode != oldWidget.focusNode) {
       final oldNode = oldWidget.focusNode ?? _internalFocusNode;
@@ -129,6 +150,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
 
   @override
   void dispose() {
+    _effectiveController.removeListener(_handleTextChange);
     _effectiveFocusNode.removeListener(_handleFocusChange);
     _internalFocusNode?.dispose();
     _internalController?.dispose();
@@ -172,6 +194,12 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       leadingDistribution: TextLeadingDistribution.even,
     );
 
+    final Alignment singleLineAlignment = switch (widget.textAlign) {
+      TextAlign.right || TextAlign.end => Alignment.centerRight,
+      TextAlign.center => Alignment.center,
+      _ => Alignment.centerLeft,
+    };
+
     final Widget field = TextField(
       controller: _effectiveController,
       focusNode: _effectiveFocusNode,
@@ -210,16 +238,35 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
         filled: false,
         contentPadding: EdgeInsets.zero,
         counterText: '',
-        hintText: widget.placeholder,
+        // Single-line hint is rendered as a plain Text in Stack so InputDecorator
+        // baseline offset never shifts placeholder below prefixIcon.
+        hintText: widget.multiline ? widget.placeholder : null,
         hintStyle: hintStyle,
       ),
     );
 
     final Widget alignedField = widget.multiline
         ? field
-        : Align(
-            alignment: Alignment.centerLeft,
-            child: field,
+        : Stack(
+            alignment: singleLineAlignment,
+            children: [
+              if (widget.placeholder != null &&
+                  widget.placeholder!.isNotEmpty &&
+                  _isEmpty)
+                IgnorePointer(
+                  child: Text(
+                    widget.placeholder!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: widget.textAlign,
+                    style: hintStyle,
+                  ),
+                ),
+              Align(
+                alignment: singleLineAlignment,
+                child: field,
+              ),
+            ],
           );
     final bool hasAffixes = widget.prefixIcon != null || widget.suffix != null;
     final Widget innerContent = hasAffixes

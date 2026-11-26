@@ -154,7 +154,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final textField = tester.widget<TextField>(find.byType(TextField));
-    expect(textField.strutStyle, isNull);
+    expect(textField.strutStyle, isNotNull);
+    expect(textField.strutStyle?.forceStrutHeight, isTrue);
     expect(textField.decoration?.filled, isFalse);
 
     Future<({int topMargin, int bottomMargin, int topRow, int bottomRow})> measureInkBounds() async {
@@ -456,6 +457,83 @@ void main() {
       (typedScan.textMidY - hintScan.textMidY).abs(),
       lessThanOrEqualTo(1.0),
       reason: 'Typed text jumped relative to hint: typed=$typedScan hint=$hintScan',
+    );
+  });
+
+  testWidgets('TsundokuTextField: EditableText rect (cursor and input) matches hint Text rect within <= 0.5px center and <= 1.0px top',
+      (tester) async {
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focusNode.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      home: Scaffold(
+        body: Center(
+          child: TsundokuTextField(
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: true,
+            width: 320,
+            height: 36,
+            prefixIcon: const Icon(LucideIcons.search, size: 16),
+            placeholder: 'Поиск на главной...',
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    focusNode.requestFocus();
+    await tester.pump();
+
+    final Rect boxRect = tester.getRect(find.byType(TsundokuTextField));
+    final Rect iconRect = tester.getRect(find.byIcon(LucideIcons.search));
+    final Rect hintRect = tester.getRect(find.text('Поиск на главной...'));
+    final Rect editableRect = tester.getRect(find.byType(EditableText));
+    final editableState = tester.state<EditableTextState>(find.byType(EditableText));
+    final caretGlobal = editableState.renderEditable
+        .getLocalRectForCaret(const TextPosition(offset: 0))
+        .shift(editableRect.topLeft);
+
+    expect(
+      (hintRect.center.dy - boxRect.center.dy).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'hintRect=$hintRect boxRect=$boxRect',
+    );
+    expect(
+      (hintRect.center.dy - iconRect.center.dy).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'hintRect=$hintRect iconRect=$iconRect',
+    );
+    expect(
+      (editableRect.center.dy - hintRect.center.dy).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'editableRect=$editableRect hintRect=$hintRect boxRect=$boxRect',
+    );
+    expect(
+      (editableRect.top - hintRect.top).abs(),
+      lessThanOrEqualTo(1.0),
+      reason: 'editableRect=$editableRect hintRect=$hintRect boxRect=$boxRect',
+    );
+    expect(
+      (caretGlobal.center.dy - hintRect.center.dy).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'caretGlobal=$caretGlobal hintRect=$hintRect boxRect=$boxRect',
+    );
+    expect(
+      (caretGlobal.top - hintRect.top).abs(),
+      lessThanOrEqualTo(1.0),
+      reason: 'caretGlobal=$caretGlobal hintRect=$hintRect boxRect=$boxRect',
+    );
+
+    await tester.enterText(find.byType(TextField), 'ававававава');
+    await tester.pump();
+    final Rect typedEditableRect = tester.getRect(find.byType(EditableText));
+    expect(
+      (typedEditableRect.center.dy - boxRect.center.dy).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'typedEditableRect=$typedEditableRect boxRect=$boxRect',
     );
   });
 }

@@ -173,25 +173,41 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
 
     final baseTextStyle = widget.style ??
         TextStyle(
+          fontFamily: 'Inter',
           fontSize: 13,
           color: th.textPrimary,
           fontWeight: FontWeight.w400,
         );
     final double effectiveFontSize = baseTextStyle.fontSize ?? 13.0;
+    final String effectiveFontFamily = baseTextStyle.fontFamily ?? 'Inter';
+    final double effectiveLineHeight = baseTextStyle.height ?? 1.15;
     final TextStyle textStyle = baseTextStyle.copyWith(
-      height: baseTextStyle.height ?? 1.0,
+      fontFamily: effectiveFontFamily,
+      fontSize: effectiveFontSize,
+      height: effectiveLineHeight,
       leadingDistribution: TextLeadingDistribution.even,
     );
 
     final baseHintStyle = widget.hintStyle ??
         TextStyle(
+          fontFamily: effectiveFontFamily,
           fontSize: effectiveFontSize,
           color: th.textMuted.withValues(alpha: 0.6), // text-muted/60
           fontWeight: FontWeight.w400,
         );
     final TextStyle hintStyle = baseHintStyle.copyWith(
-      height: baseHintStyle.height ?? textStyle.height ?? 1.0,
+      fontFamily: baseHintStyle.fontFamily ?? effectiveFontFamily,
+      fontSize: baseHintStyle.fontSize ?? effectiveFontSize,
+      height: baseHintStyle.height ?? effectiveLineHeight,
       leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final StrutStyle effectiveStrutStyle = StrutStyle(
+      fontFamily: effectiveFontFamily,
+      fontSize: effectiveFontSize,
+      height: effectiveLineHeight,
+      leadingDistribution: TextLeadingDistribution.even,
+      forceStrutHeight: true,
     );
 
     final Alignment singleLineAlignment = switch (widget.textAlign) {
@@ -223,6 +239,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       style: textStyle,
+      strutStyle: effectiveStrutStyle,
       textAlignVertical:
           widget.multiline ? TextAlignVertical.top : TextAlignVertical.center,
       cursorColor: th.accent,
@@ -260,6 +277,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
                     overflow: TextOverflow.ellipsis,
                     textAlign: widget.textAlign,
                     style: hintStyle,
+                    strutStyle: effectiveStrutStyle,
                   ),
                 ),
               Align(

@@ -139,8 +139,51 @@ public class FlutterDesktopLauncherTests
     {
         // When not in web mode and UI binary is missing, OpenUrl must not throw or crash
         BrowserLauncher.PreferWebBrowser = false;
+        BrowserLauncher.ApplySettings(BrowserLauncher.DefaultLaunchMode, BrowserLauncher.DefaultCloseAction);
 
         var act = () => BrowserLauncher.OpenUrl("http://127.0.0.1:5099");
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void ResolveLaunchTarget_ShouldRespectBrowserTabSettingOverNativeFlutterUi()
+    {
+        var previousWeb = BrowserLauncher.PreferWebBrowser;
+        var previousMode = BrowserLauncher.LaunchMode;
+        var previousClose = BrowserLauncher.CloseAction;
+
+        try
+        {
+            BrowserLauncher.PreferWebBrowser = false;
+
+            // Even when native tsundoku_flutter binary exists, "browser_tab" must open the system browser tab.
+            BrowserLauncher.ApplySettings("browser_tab", "minimize_to_tray");
+            var tabTarget = BrowserLauncher.ResolveLaunchTarget(
+                "http://127.0.0.1:5000",
+                preferAppWindow: true,
+                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
+            tabTarget.Should().Be(BrowserLauncher.LaunchTarget.SystemBrowserTab);
+
+            // In "app_window" mode, native Flutter UI is selected when present.
+            BrowserLauncher.ApplySettings("app_window", "minimize_to_tray");
+            var nativeTarget = BrowserLauncher.ResolveLaunchTarget(
+                "http://127.0.0.1:5000",
+                preferAppWindow: true,
+                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
+            nativeTarget.Should().Be(BrowserLauncher.LaunchTarget.NativeFlutterUi);
+
+            // CLI --web forces system browser tab regardless of LaunchMode.
+            BrowserLauncher.PreferWebBrowser = true;
+            var cliWebTarget = BrowserLauncher.ResolveLaunchTarget(
+                "http://127.0.0.1:5000",
+                preferAppWindow: true,
+                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
+            cliWebTarget.Should().Be(BrowserLauncher.LaunchTarget.SystemBrowserTab);
+        }
+        finally
+        {
+            BrowserLauncher.PreferWebBrowser = previousWeb;
+            BrowserLauncher.ApplySettings(previousMode, previousClose);
+        }
     }
 }

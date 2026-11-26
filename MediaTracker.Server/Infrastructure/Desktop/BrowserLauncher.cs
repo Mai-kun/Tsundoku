@@ -275,37 +275,68 @@ public static class BrowserLauncher
     /// </summary>
     public static Task LaunchAsync(string url) => Task.Run(() => OpenUrl(url));
 
+    internal enum LaunchTarget
+    {
+        NativeFlutterUi,
+        HeadlessMissingUi,
+        ChromiumAppWindow,
+        SystemBrowserTab,
+    }
+
+    internal static LaunchTarget ResolveLaunchTarget(
+        string url,
+        bool preferAppWindow = true,
+        Func<string?>? findFlutterUiBinary = null)
+    {
+        // Persisted launch mode ("browser_tab") and CLI --web both force opening a system browser tab
+        // and must prevent launching the native Flutter window or a Chromium --app window.
+        var useAppWindow = preferAppWindow
+            && !PreferWebBrowser
+            && !string.Equals(LaunchMode, "browser_tab", StringComparison.OrdinalIgnoreCase);
+
+        if (!useAppWindow)
+        {
+            return LaunchTarget.SystemBrowserTab;
+        }
+
+        var isUiUrl = !url.EndsWith("/logs.html", StringComparison.OrdinalIgnoreCase);
+        if (isUiUrl)
+        {
+            var flutterBinary = (findFlutterUiBinary ?? (() => FindFlutterUiBinary()))();
+            return flutterBinary is not null
+                ? LaunchTarget.NativeFlutterUi
+                : LaunchTarget.HeadlessMissingUi;
+        }
+
+        return LaunchTarget.ChromiumAppWindow;
+    }
+
     public static void OpenUrl(string url, bool preferAppWindow = true)
     {
         try
         {
-            // If opening the main UI (not logs or specific URLs), and not in forced web mode
-            var isUiUrl = !url.EndsWith("/logs.html", StringComparison.OrdinalIgnoreCase);
+            var target = ResolveLaunchTarget(url, preferAppWindow);
 
-            if (isUiUrl && preferAppWindow && !PreferWebBrowser)
+            if (target == LaunchTarget.NativeFlutterUi)
             {
                 var flutterBinary = FindFlutterUiBinary();
-                if (flutterBinary != null)
+                if (flutterBinary != null && TryLaunchFlutterUi(flutterBinary, url))
                 {
-                    if (TryLaunchFlutterUi(flutterBinary, url))
-                    {
-                        return;
-                    }
-                }
-                else
-                {
-                    // Flutter binary not found and --web was not specified:
-                    // Server must NOT crash, but remain running in headless mode!
-                    Serilog.Log.Information(
-                        "[Desktop] Native Flutter UI binary not found (ui/ folder missing). Tsundoku continues running in headless mode at {Url}",
-                        url);
                     return;
                 }
+                target = LaunchTarget.ChromiumAppWindow;
+            }
+            else if (target == LaunchTarget.HeadlessMissingUi)
+            {
+                // Flutter binary not found and --web / browser_tab was not specified:
+                // Server must NOT crash, but remain running in headless mode!
+                Serilog.Log.Information(
+                    "[Desktop] Native Flutter UI binary not found (ui/ folder missing). Tsundoku continues running in headless mode at {Url}",
+                    url);
+                return;
             }
 
-            // The persisted setting wins over the caller's preference (e.g. the log console).
-            var useAppWindow = preferAppWindow
-                && !string.Equals(LaunchMode, "browser_tab", StringComparison.OrdinalIgnoreCase);
+            var useAppWindow = target == LaunchTarget.ChromiumAppWindow;
 
             if (OperatingSystem.IsLinux())
             {

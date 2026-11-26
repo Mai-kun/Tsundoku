@@ -130,6 +130,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(CalendarScheduleDto))]
 [JsonSerializable(typeof(CalendarItemDto))]
 [JsonSerializable(typeof(BacklogDeadlineDto))]
+[JsonSerializable(typeof(List<BacklogDeadlineDto>))]
 [JsonSerializable(typeof(IReadOnlyList<BacklogDeadlineDto>))]
 [JsonSerializable(typeof(PendingMatchReviewDto))]
 [JsonSerializable(typeof(IReadOnlyList<PendingMatchReviewDto>))]

@@ -323,4 +323,71 @@ void main() {
 
     expect(find.text('Offline Database'), findsOneWidget);
   });
+
+  testWidgets('SearchTab uses correct Russian pluralization for provider counts (1, 2-4, 5-20)', (tester) async {
+    final adapter = _CapturingAdapter(
+      offlineDatabases: const [
+        {
+          'name': 'Anime Offline',
+          'fileName': 'anime.db',
+          'type': 'anime',
+          'totalTitles': 1200,
+          'fileSizeBytes': 1024,
+          'lastModified': '2026-01-01T00:00:00Z',
+          'isActive': true,
+        },
+      ],
+    );
+    // Override source priority to have 5 and 6 items
+    final dio = Dio();
+    dio.httpClientAdapter = _FiveSixPriorityAdapter(adapter);
+
+    await tester.binding.setSurfaceSize(const Size(1440, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+        ],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          home: const Scaffold(body: SearchTab()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('· 5 источников'), findsOneWidget);
+    expect(find.text('· 6 источников'), findsOneWidget);
+    expect(find.text('· 5 источника'), findsNothing);
+    expect(find.text('· 6 источника'), findsNothing);
+  });
+}
+
+class _FiveSixPriorityAdapter implements HttpClientAdapter {
+  final _CapturingAdapter _inner;
+  _FiveSixPriorityAdapter(this._inner);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.path.contains('/api/settings/source-priority') && options.method == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'anime': ['shikimori', 'anilist', 'mal', 'simkl', 'offline'],
+          'manga': ['mangalib', 'anilist', 'mal', 'shikimori', 'sociallib', 'offline'],
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+    return _inner.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) => _inner.close(force: force);
 }

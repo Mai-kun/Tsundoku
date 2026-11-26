@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/desktop_tab.dart';
@@ -122,11 +123,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Режим отображения интерфейса'), findsOneWidget);
-    expect(find.text('🖥️ Окно приложения'), findsOneWidget);
-    expect(find.text('🌐 Вкладка браузера'), findsOneWidget);
+    expect(find.text('Окно приложения'), findsOneWidget);
+    expect(find.text('Вкладка браузера'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.monitor), findsOneWidget);
+    expect(find.byIcon(LucideIcons.globe), findsOneWidget);
+    expect(find.textContaining('🖥️'), findsNothing);
+    expect(find.textContaining('🌐'), findsNothing);
 
     expect(find.text('Действие при закрытии окна'), findsOneWidget);
     expect(find.text('Сворачивать в трей'), findsOneWidget);
+    expect(find.text('Сервер продолжает работу в системном трее.'), findsOneWidget);
     expect(find.text('Полный выход'), findsOneWidget);
 
     expect(find.text('Запомненные подтверждения'), findsOneWidget);
@@ -142,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap Browser Tab
-    await tester.tap(find.text('🌐 Вкладка браузера'));
+    await tester.tap(find.text('Вкладка браузера'));
     await tester.pumpAndSettle();
 
     final putReq = adapter.requests.firstWhere(

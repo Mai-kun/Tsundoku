@@ -9,6 +9,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 
 class _FakePlatformService implements PlatformService {
   final List<({String suggestedName, Uint8List bytes})> savedFiles = [];
@@ -157,11 +158,22 @@ void main() {
     expect(find.text('Скачать JSON'), findsOneWidget);
     expect(find.text('Скачать CSV'), findsOneWidget);
 
-    expect(find.textContaining('ВОССТАНОВЛЕНИЕ ИЗ КОПИИ'), findsOneWidget);
+    expect(find.text('Восстановление из резервной копии'), findsOneWidget);
     expect(find.text('Восстановить из файла...'), findsOneWidget);
 
-    expect(find.textContaining('УДАЛИТЬ ВСЕ ДАННЫЕ'), findsOneWidget);
+    expect(find.text('Сброс медиатеки'), findsOneWidget);
     expect(find.text('Сбросить медиатеку...'), findsOneWidget);
+
+    expect(find.textContaining('ОПАСНАЯ ЗОНА'), findsNothing);
+
+    final jsonBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Скачать JSON'));
+    final csvBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Скачать CSV'));
+    final restoreBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Восстановить из файла...'));
+    final resetBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Сбросить медиатеку...'));
+    expect(jsonBtn.variant, ButtonVariant.secondary);
+    expect(csvBtn.variant, ButtonVariant.secondary);
+    expect(restoreBtn.variant, ButtonVariant.secondary);
+    expect(resetBtn.variant, ButtonVariant.danger);
   });
 
   testWidgets('BackupTab export buttons trigger download API requests and platform save', (tester) async {

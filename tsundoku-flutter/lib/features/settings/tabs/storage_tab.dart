@@ -222,11 +222,13 @@ class _StorageTabState extends ConsumerState<StorageTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Title & Description
             Text(
               t.tr('settingsModal.storage.title'),
@@ -275,16 +277,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      t.tr('settingsModal.storage.title'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
                     // 3 mode radio cards
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -388,19 +380,19 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 color: theme.textSecondary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             _buildPathRow(
                               t.tr('settingsModal.storage.dbPathLabel'),
                               current.databaseFilePath,
                               theme,
                             ),
-                            const SizedBox(height: 8),
+                            const Divider(color: Color(0x0DFFFFFF), height: 1),
                             _buildPathRow(
                               t.tr('settingsModal.storage.coversPathLabel'),
                               current.mediaDirectory,
                               theme,
                             ),
-                            const SizedBox(height: 8),
+                            const Divider(color: Color(0x0DFFFFFF), height: 1),
                             _buildPathRow(
                               t.tr('settingsModal.storage.logsPathLabel'),
                               current.logsDirectory,
@@ -440,7 +432,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 8),
                                     if (targetPreview != null) ...[
                                       _buildPathRow(
                                         t.tr('settingsModal.storage.dbPathLabel'),
@@ -448,14 +440,14 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                         theme,
                                         highlight: true,
                                       ),
-                                      const SizedBox(height: 6),
+                                      const Divider(color: Color(0x0DFFFFFF), height: 1),
                                       _buildPathRow(
                                         t.tr('settingsModal.storage.coversPathLabel'),
                                         '→ ${targetPreview.mediaDirectory}',
                                         theme,
                                         highlight: true,
                                       ),
-                                      const SizedBox(height: 6),
+                                      const Divider(color: Color(0x0DFFFFFF), height: 1),
                                       _buildPathRow(
                                         t.tr('settingsModal.storage.logsPathLabel'),
                                         '→ ${targetPreview.logsDirectory}',
@@ -511,39 +503,25 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(5),
+                  color: theme.bgSurface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withAlpha(25)),
+                  border: Border.all(color: theme.borderSubtle),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(LucideIcons.gitFork, size: 18, color: Color(0xFFA5B4FC)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t.tr('settingsModal.storage.franchiseRescanTitle'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                t.tr('settingsModal.storage.franchiseRescanDescription'),
-                                style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    Text(
+                      t.tr('settingsModal.storage.franchiseRescanTitle'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.tr('settingsModal.storage.franchiseRescanDescription'),
+                      style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -575,79 +553,62 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(5),
+                  color: theme.bgSurface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withAlpha(25)),
+                  border: Border.all(color: theme.borderSubtle),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(LucideIcons.search, size: 18, color: Color(0xFFA5B4FC)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t.tr('settingsModal.storage.searchCacheTitle'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                t.tr('settingsModal.storage.searchCacheDescription'),
-                                style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                              ),
-                              if (_searchCacheInfo != null) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withAlpha(40),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: Colors.white.withAlpha(10)),
-                                  ),
-                                  child: Text(
-                                    '${_searchCacheInfo!.entryCount} записей, ${_searchCacheInfo!.imageFileCount} картинок (${_formatBytes(_searchCacheInfo!.fileSizeBytes + _searchCacheInfo!.imageFileSizeBytes)})',
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 11,
-                                      color: theme.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
+                    Text(
+                      t.tr('settingsModal.storage.searchCacheTitle'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.tr('settingsModal.storage.searchCacheDescription'),
+                      style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB92B42),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: _searchCacheClearing ? null : () => _handleClearSearchCache(t),
-                      icon: _searchCacheClearing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(LucideIcons.trash2, size: 14),
-                      label: Text(
-                        t.tr('settingsModal.storage.searchCacheClearButton'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFB92B42),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: _searchCacheClearing ? null : () => _handleClearSearchCache(t),
+                          icon: _searchCacheClearing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(LucideIcons.trash2, size: 14),
+                          label: Text(
+                            t.tr('settingsModal.storage.searchCacheClearButton'),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (_searchCacheInfo != null)
+                          Text(
+                            '${_searchCacheInfo!.entryCount} записей, ${_searchCacheInfo!.imageFileCount} картинок (${_formatBytes(_searchCacheInfo!.fileSizeBytes + _searchCacheInfo!.imageFileSizeBytes)})',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -655,6 +616,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -710,31 +672,27 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     TsundokuTheme theme, {
     bool highlight = false,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: highlight ? Colors.black.withAlpha(45) : Colors.black.withAlpha(30),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: highlight ? theme.accent.withAlpha(70) : Colors.white.withAlpha(15),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: highlight ? theme.textSecondary : theme.textMuted)),
-          const SizedBox(width: 12),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: highlight ? theme.textSecondary : theme.textMuted,
+            ),
+          ),
+          const SizedBox(width: 16),
           Expanded(
             child: Text(
               path,
               textAlign: TextAlign.end,
               style: TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 11,
+                fontSize: 11.5,
                 color: highlight ? Colors.white : theme.textSecondary,
               ),
               overflow: TextOverflow.ellipsis,

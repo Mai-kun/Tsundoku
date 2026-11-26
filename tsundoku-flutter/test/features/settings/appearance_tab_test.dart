@@ -40,6 +40,8 @@ void main() {
     expect(find.text('Альтернативная'), findsOneWidget);
 
     expect(find.text('Акцентный цвет'), findsOneWidget);
+    expect(find.text('Выбор основной цветовой палитры и акцентов интерфейса'), findsOneWidget);
+    expect(find.textContaining('киберпанк'), findsNothing);
     expect(find.text('СКОРО'), findsOneWidget);
   });
 

@@ -8,6 +8,7 @@ import 'package:tsundoku_flutter/features/settings/tabs/reading_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
@@ -71,9 +72,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Темп чтения'), findsOneWidget);
-    expect(find.text('Скорость чтения книг (минут на страницу)'), findsOneWidget);
-    expect(find.text('Скорость чтения манги (минут на главу)'), findsOneWidget);
+    expect(find.text('Скорость чтения книг'), findsOneWidget);
+    expect(find.text('Скорость чтения манги'), findsOneWidget);
+    expect(find.text('По умолчанию: 1.5 мин/стр. · Диапазон: 0.2–10.0'), findsOneWidget);
+    expect(find.text('По умолчанию: 6.0 мин/гл. · Диапазон: 0.5–30.0'), findsOneWidget);
+    expect(find.text('мин/стр.'), findsOneWidget);
+    expect(find.text('мин/гл.'), findsOneWidget);
     expect(find.text('Сохранить'), findsOneWidget);
+
+    for (final tf in tester.widgetList<TsundokuTextField>(find.byType(TsundokuTextField))) {
+      expect(tf.width, 120.0);
+    }
   });
 
   testWidgets('ReadingTab validates invalid input and rejects out-of-range value', (tester) async {

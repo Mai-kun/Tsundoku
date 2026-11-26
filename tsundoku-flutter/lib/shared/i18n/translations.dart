@@ -675,7 +675,7 @@ const Map<String, Object> translations = {
     'failed': { 'ru': 'Не удалось выполнить импорт.', 'en': 'The import failed.' },
     'favorites': { 'ru': 'Любимые', 'en': 'Favorites' },
     'fileJsonCsv': { 'ru': 'Файл .json / .csv', 'en': 'File .json / .csv' },
-    'fileLabel': { 'ru': '2. Файл или профиль', 'en': '2. File or profile' },
+    'fileLabel': { 'ru': 'Файл или профиль', 'en': 'File or profile' },
     'fileSelected': { 'ru': 'Файл выбран', 'en': 'File selected' },
     'helpAnilist': { 'ru': 'AniList: Settings → Account → Export Data. Либо введите никнейм профиля — список загрузится через публичный API.', 'en': 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.' },
     'helpAnixart': { 'ru': 'Экспортируйте закладки из мобильного приложения Anixart в формате CSV и загрузите файл сюда.', 'en': 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.' },
@@ -699,7 +699,7 @@ const Map<String, Object> translations = {
     'invalidFile': { 'ru': 'Формат файла не поддерживается для этого источника.', 'en': 'This file format is not supported for this source.' },
     'linkCopied': { 'ru': 'Ссылка скопирована!', 'en': 'Link copied!' },
     'listNameError': { 'ru': 'Введите название нового списка.', 'en': 'Enter a name for the new list.' },
-    'listsToImport': { 'ru': 'Какие списки импортировать:', 'en': 'Lists to import:' },
+    'listsToImport': { 'ru': 'Какие списки импортировать', 'en': 'Lists to import' },
     'mangaLibSub': { 'ru': 'Манга', 'en': 'Manga' },
     'mangalibAuth':     {
       'authFailed': { 'ru': 'Не удалось открыть окно авторизации MangaLib', 'en': 'Failed to open the MangaLib auth window' },
@@ -748,7 +748,7 @@ const Map<String, Object> translations = {
     'slashLibSub': { 'ru': 'Слэш', 'en': 'Slash' },
     'socialLibLoading': { 'ru': 'Загрузка закладок SocialLib...', 'en': 'Loading SocialLib bookmarks...' },
     'socialLibSites': { 'ru': 'Сайты экосистемы SocialLib', 'en': 'SocialLib Ecosystem Sites' },
-    'source': { 'ru': '1. Выберите источник', 'en': '1. Choose a source' },
+    'source': { 'ru': 'Выберите источник', 'en': 'Choose a source' },
     'sourceTitle': { 'ru': 'Выбор источника', 'en': 'Source selection' },
     'start': { 'ru': 'Начать импорт', 'en': 'Start import' },
     'statusCompleted': { 'ru': 'Просмотрено', 'en': 'Completed' },
@@ -930,7 +930,7 @@ const Map<String, Object> translations = {
       'warningTitle': { 'ru': 'Внимание!', 'en': 'Warning!' },
     },
     'appearance':     {
-      'accentColorDescription': { 'ru': 'Фиолетовый Obsidian, изумрудный, неоновый киберпанк — выбор темы оформления', 'en': 'Purple Obsidian, emerald, neon cyberpunk — theme variants' },
+      'accentColorDescription': { 'ru': 'Выбор основной цветовой палитры и акцентов интерфейса', 'en': 'Choose the primary color palette and interface accents' },
       'accentColorTitle': { 'ru': 'Акцентный цвет', 'en': 'Accent color' },
       'appIconDescription': { 'ru': 'Выберите вариант иконки для вкладки браузера, заголовка окна и ярлыка', 'en': 'Choose an icon style for browser tabs, app window and shortcuts' },
       'appIconTitle': { 'ru': 'Иконка приложения', 'en': 'App Icon' },
@@ -964,12 +964,12 @@ const Map<String, Object> translations = {
       'resetConfirmTitle': { 'ru': 'Полный сброс данных', 'en': 'Factory reset' },
       'resetDescription': { 'ru': 'Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.', 'en': 'Permanently deletes all titles, collections, activity history, and saved covers.' },
       'resetSuccess': { 'ru': 'Медиатека успешно очищена', 'en': 'Media library reset successfully' },
-      'resetTitle': { 'ru': 'Удалить все данные', 'en': 'Delete all data' },
+      'resetTitle': { 'ru': 'Сброс медиатеки', 'en': 'Reset Media Library' },
       'resetWarning': { 'ru': 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.', 'en': 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.' },
       'resetting': { 'ru': 'Очистка медиатеки...', 'en': 'Resetting media library...' },
       'restoreDescription': { 'ru': 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.', 'en': 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.' },
       'restoreSuccess': { 'ru': 'База данных успешно восстановлена. Страница будет перезагружена...', 'en': 'Database restored successfully. The page will reload...' },
-      'restoreTitle': { 'ru': 'Восстановление из копии', 'en': 'Restore from Backup' },
+      'restoreTitle': { 'ru': 'Восстановление из резервной копии', 'en': 'Restore from Backup' },
       'restoring': { 'ru': 'Восстановление...', 'en': 'Restoring...' },
       'selectFileButton': { 'ru': 'Восстановить из файла...', 'en': 'Restore from file...' },
       'selectedFileLabel': { 'ru': 'Выбранный файл:', 'en': 'Selected file:' },
@@ -983,7 +983,7 @@ const Map<String, Object> translations = {
       'savedToast': { 'ru': 'Настройки приложения сохранены', 'en': 'Application settings saved' },
       'title': { 'ru': 'Действие при закрытии окна', 'en': 'Action on Window Close' },
       'tray': { 'ru': 'Сворачивать в трей', 'en': 'Minimize to tray' },
-      'trayDescription': { 'ru': 'Сервер остаётся в фоне, иконка доступна около часов.', 'en': 'The server keeps running in the background, with the tray icon near the clock.' },
+      'trayDescription': { 'ru': 'Сервер продолжает работу в системном трее.', 'en': 'The server keeps running in the system tray.' },
     },
     'confirmMemory':     {
       'clear': { 'ru': 'Сбросить запомненные решения', 'en': 'Clear remembered decisions' },
@@ -997,18 +997,18 @@ const Map<String, Object> translations = {
       'title': { 'ru': 'Завершение работы', 'en': 'Shut Down' },
     },
     'launchMode':     {
-      'appWindow': { 'ru': '🖥️ Окно приложения', 'en': '🖥️ App window' },
+      'appWindow': { 'ru': 'Окно приложения', 'en': 'App window' },
       'appWindowDescription': { 'ru': 'Открывает интерфейс в отдельном нативном окне без рамок браузера (144 FPS).', 'en': 'Opens the interface in a separate native window without browser chrome (144 FPS).' },
-      'browserTab': { 'ru': '🌐 Вкладка браузера', 'en': '🌐 Browser tab' },
+      'browserTab': { 'ru': 'Вкладка браузера', 'en': 'Browser tab' },
       'browserTabDescription': { 'ru': 'Открывает интерфейс как обычную вкладку в вашем браузере по умолчанию.', 'en': 'Opens the interface as a regular tab in your default browser.' },
       'description': { 'ru': 'Как открывать интерфейс Tsundoku при запуске и из трея.', 'en': 'How Tsundoku opens its interface on launch and from the tray.' },
       'title': { 'ru': 'Режим отображения интерфейса', 'en': 'Interface Launch Mode' },
     },
     'reading':     {
-      'bookPageMinutes': { 'ru': 'Скорость чтения книг (минут на страницу)', 'en': 'Book reading speed (minutes per page)' },
+      'bookPageMinutes': { 'ru': 'Скорость чтения книг', 'en': 'Book reading speed' },
       'bookSpeedValidation': { 'ru': 'Скорость чтения книг должна быть от 0.2 до 10.0 мин/стр', 'en': 'Book reading speed must be between 0.2 and 10.0 min/page' },
       'description': { 'ru': 'Индивидуальные параметры скорости чтения для расчета оставшегося времени и статистики.', 'en': 'Personal reading speed settings used for estimated reading times and statistics.' },
-      'mangaChapterMinutes': { 'ru': 'Скорость чтения манги (минут на главу)', 'en': 'Manga reading speed (minutes per chapter)' },
+      'mangaChapterMinutes': { 'ru': 'Скорость чтения манги', 'en': 'Manga reading speed' },
       'mangaSpeedValidation': { 'ru': 'Скорость чтения манги должна быть от 0.5 до 30.0 мин/гл', 'en': 'Manga reading speed must be between 0.5 and 30.0 min/ch' },
       'saveButton': { 'ru': 'Сохранить', 'en': 'Save' },
       'savedToast': { 'ru': 'Настройки темпа чтения успешно сохранены', 'en': 'Reading speed settings saved successfully' },
@@ -2141,8 +2141,16 @@ return '$count $word';
     'en': (String files) => 'Found raw dump files: $files. Click "Rescan" to build them into fast databases.',
   },
   'settingsModal.sources.providersCount': {
-    'ru': (num count) => '$count источника',
-    'en': (num count) => '$count sources',
+    'ru': (num count) {
+      final n = count.toInt();
+      final mod10 = n.abs() % 10;
+      final mod100 = n.abs() % 100;
+      if (mod100 >= 11 && mod100 <= 19) return '$n источников';
+      if (mod10 == 1) return '$n источник';
+      if (mod10 >= 2 && mod10 <= 4) return '$n источника';
+      return '$n источников';
+    },
+    'en': (num count) => count == 1 ? '1 source' : '$count sources',
   },
   'settingsModal.sources.testSuccess': {
     'ru': (num ms) => 'Доступен ($ms мс)',

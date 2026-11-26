@@ -26,9 +26,10 @@ class ImportTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: Center(
+      child: Align(
+        alignment: Alignment.topLeft,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 896), // max-w-4xl (Svelte standard)
+          constraints: const BoxConstraints(maxWidth: 920),
           child: ImportPanel(
             onImportCompleted: onImportCompleted,
             onNavigateToList: (listId) {

@@ -255,6 +255,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
               Expanded(
                 child: Container(
                   color: const Color(0x66151A26), // bg-[#151a26]/40
+                  alignment: Alignment.topLeft,
                   child: TsundokuSmoothScrollScope(
                     key: ValueKey(_activeTab),
                     child: _buildTabContent(_activeTab),
@@ -331,6 +332,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
             Expanded(
               child: Container(
                 color: const Color(0x66151A26), // bg-[#151a26]/40
+                alignment: Alignment.topLeft,
                 child: TsundokuSmoothScrollScope(
                   key: ValueKey(_activeTab),
                   child: _buildTabContent(_activeTab),

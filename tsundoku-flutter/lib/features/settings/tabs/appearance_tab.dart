@@ -27,11 +27,13 @@ class AppearanceTab extends ConsumerWidget {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Title & Description
             Text(
               t.tr('settingsModal.appearance.title'),
@@ -235,6 +237,7 @@ class AppearanceTab extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

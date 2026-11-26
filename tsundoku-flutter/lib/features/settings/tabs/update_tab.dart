@@ -111,53 +111,23 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  t.tr('settingsModal.tabs.update'),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textPrimary,
-                  ),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.tr('settingsModal.tabs.update'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
                 ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.textSecondary,
-                    side: BorderSide(color: theme.borderSubtle),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  onPressed: _isChecking ? null : _handleCheckUpdate,
-                  icon: const Icon(LucideIcons.refreshCw, size: 13),
-                  label: const Text('Проверить снова', style: TextStyle(fontSize: 12)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
+              ),
+              const SizedBox(height: 16),
 
-            if (_isChecking)
-              Row(
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Проверка...',
-                    style: TextStyle(fontSize: 14, color: theme.textMuted),
-                  ),
-                ],
-              )
-            else if (update != null) ...[
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -168,25 +138,89 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Версия: ${update.currentVersion}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    if (update.isUpdateAvailable && update.canSelfUpdate) ...[
-                      Text(
-                        'Доступна версия ${update.latestVersion ?? ''}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF34D399), // emerald-400
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: _isChecking && update == null
+                              ? Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Проверка обновлений...',
+                                      style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                    ),
+                                  ],
+                                )
+                              : update != null
+                                  ? Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Версия: ${update.currentVersion}',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        if (update.isUpdateAvailable && update.canSelfUpdate)
+                                          Text(
+                                            'Доступна версия ${update.latestVersion ?? ''}',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF34D399), // emerald-400
+                                            ),
+                                          )
+                                        else if (update.isUpdateAvailable)
+                                          const Text(
+                                            'Обновление доступно, но автообновление недоступно.',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFFF87171), // rose-400
+                                            ),
+                                          )
+                                        else
+                                          Text(
+                                            'Установлена актуальная версия.',
+                                            style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                          ),
+                                      ],
+                                    )
+                                  : Text(
+                                      'Не удалось получить сведения о версии.',
+                                      style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                    ),
                         ),
-                      ),
+                        const SizedBox(width: 16),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textSecondary,
+                            side: BorderSide(color: theme.borderSubtle),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: _isChecking ? null : _handleCheckUpdate,
+                          icon: _isChecking
+                              ? const SizedBox(
+                                  width: 13,
+                                  height: 13,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(LucideIcons.refreshCw, size: 13),
+                          label: const Text('Проверить обновления', style: TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                    if (update != null && update.isUpdateAvailable && update.canSelfUpdate) ...[
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
@@ -228,38 +262,23 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           ),
                         ),
                       ],
-                    ] else if (update.isUpdateAvailable) ...[
-                      const Text(
-                        'Обновление доступно, но автообновление недоступно.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFF87171), // rose-400
+                    ] else if (update != null && update.isUpdateAvailable && update.releaseUrl != null) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.accent,
+                          side: BorderSide(color: theme.accent.withAlpha(100)),
                         ),
-                      ),
-                      if (update.releaseUrl != null) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: theme.accent,
-                            side: BorderSide(color: theme.accent.withAlpha(100)),
-                          ),
-                          onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
-                          icon: const Icon(LucideIcons.externalLink, size: 14),
-                          label: const Text('Перейти к релизу на GitHub'),
-                        ),
-                      ],
-                    ] else ...[
-                      Text(
-                        'Установлена актуальная версия.',
-                        style: TextStyle(fontSize: 13, color: theme.textMuted),
+                        onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
+                        icon: const Icon(LucideIcons.externalLink, size: 14),
+                        label: const Text('Перейти к релизу на GitHub'),
                       ),
                     ],
                   ],
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );

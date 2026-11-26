@@ -482,20 +482,26 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── 1. Category Order in All Search ───────────────────────────────
-          _buildCategoryOrderSection(t, theme),
-          const SizedBox(height: 28),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── 1. Category Order in All Search ───────────────────────────────
+              _buildCategoryOrderSection(t, theme),
+              const SizedBox(height: 28),
 
-          // ── 2. Promoted Navigation Categories ─────────────────────────────
-          _buildPromotedCategoriesSection(t, theme, promoted),
-          const SizedBox(height: 28),
+              // ── 2. Promoted Navigation Categories ─────────────────────────────
+              _buildPromotedCategoriesSection(t, theme, promoted),
+              const SizedBox(height: 28),
 
-          // ── 3. Source Search Priority by Category ─────────────────────────
-          _buildSourcePrioritySection(t, theme),
-        ],
+              // ── 3. Source Search Priority by Category ─────────────────────────
+              _buildSourcePrioritySection(t, theme),
+            ],
+          ),
+        ),
       ),
     );
   }

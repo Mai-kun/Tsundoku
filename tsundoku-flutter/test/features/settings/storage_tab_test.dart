@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/storage_tab.dart';
@@ -133,7 +134,9 @@ void main() {
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
 
-    expect(find.text('Место хранения данных'), findsWidgets);
+    expect(find.text('Место хранения данных'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.search), findsNothing);
+    expect(find.byIcon(LucideIcons.gitFork), findsOneWidget);
     expect(find.text('По умолчанию (системная папка)'), findsOneWidget);
     expect(find.text('Рядом с программой (portable)'), findsOneWidget);
     expect(find.text('Свой путь'), findsOneWidget);

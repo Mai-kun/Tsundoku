@@ -90,6 +90,8 @@ void main() {
 
     expect(find.text('Версия: 1.2.0'), findsOneWidget);
     expect(find.text('Установлена актуальная версия.'), findsOneWidget);
+    expect(find.text('Проверить обновления'), findsOneWidget);
+    expect(find.text('Проверить снова'), findsNothing);
     expect(adapter.requests.any((r) => r.path.contains('/api/settings/update/check')), isTrue);
   });
 

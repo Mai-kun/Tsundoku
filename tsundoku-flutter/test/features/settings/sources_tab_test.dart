@@ -164,6 +164,20 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode([
           {
+            'id': 'offline',
+            'name': 'Offline Database',
+            'description': 'Local SQLite offline search',
+            'mediaTypes': ['anime', 'manga'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': false,
+          },
+          {
             'id': 'anilist',
             'name': 'AniList',
             'description': 'Anime and manga database',
@@ -246,9 +260,14 @@ void main() {
     expect(find.text('Официальные API'), findsOneWidget);
     expect(find.text('Веб-парсеры сайтов'), findsOneWidget);
 
-    // In 'api' filter, AniList should be visible, MangaLib (scraper) should not
+    // In 'api' filter, AniList and Offline Database should be visible, MangaLib (scraper) should not
     expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('Offline Database'), findsOneWidget);
     expect(find.text('MangaLib'), findsNothing);
+
+    // Offline Database hides proxy and test connection buttons; only AniList shows them
+    expect(find.text('Через прокси'), findsOneWidget);
+    expect(find.text('Проверить связь'), findsOneWidget);
 
     // Switch to Scrapers tab
     await tester.tap(find.text('Веб-парсеры сайтов'));

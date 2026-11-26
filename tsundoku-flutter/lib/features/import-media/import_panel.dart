@@ -808,27 +808,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.8,
-                color: Color(0xFFE2E8F0),
-              ),
-            ),
-          ],
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFFE2E8F0),
+          ),
         ),
         if (subtitle != null)
           Text(
@@ -868,7 +854,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 crossAxisCount: cols,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                mainAxisExtent: 72,
+                mainAxisExtent: 82,
               ),
               itemBuilder: (context, index) {
                 final p = ImportProvider.values[index];
@@ -957,10 +943,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               const SizedBox(height: 2),
                               Text(
                                 p.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                                softWrap: true,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
+                                  height: 1.25,
                                   color: theme.textMuted,
                                 ),
                               ),
@@ -1047,24 +1034,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: TsundokuTextField(
-                      controller: _anilistUsernameController,
-                      onSubmitted: (_) => _runImport(),
-                      placeholder: t.tr('importModal.anilistUsernamePlaceholder'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  TsundokuButton(
-                    variant: ButtonVariant.primary,
-                    size: ButtonSize.md,
-                    onPressed: _busy ? null : _runImport,
-                    loading: _busy,
-                    child: Text(t.tr('importModal.import')),
-                  ),
-                ],
+              TsundokuTextField(
+                controller: _anilistUsernameController,
+                onSubmitted: (_) => _runImport(),
+                placeholder: t.tr('importModal.anilistUsernamePlaceholder'),
               ),
             ],
           ),
@@ -1268,27 +1241,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: st.accent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        t.tr('importModal.socialLibSites').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                          color: Color(0xFFE2E8F0),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    t.tr('importModal.socialLibSites'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFE2E8F0),
+                    ),
                   ),
                   Text(
                     t.tf('importModal.selectedOf',
@@ -1415,27 +1374,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: st.accent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        t.tr('importModal.listsToImport').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                          color: Color(0xFFE2E8F0),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    t.tr('importModal.listsToImport'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFE2E8F0),
+                    ),
                   ),
                   Text(
                     t.tf('importModal.selectedOf', [
@@ -2129,27 +2074,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: st.accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      t.tr('importModal.listsToImport').toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
-                        color: Color(0xFFE2E8F0),
-                      ),
-                    ),
-                  ],
+                Text(
+                  t.tr('importModal.listsToImport'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFE2E8F0),
+                  ),
                 ),
                 Text(
                   t.tf('importModal.selectedOf', [

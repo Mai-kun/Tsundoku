@@ -669,24 +669,30 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── 1. Local Offline Databases (Layer 0) ──────────────────────────
-          _buildOfflineDatabasesBlock(t, theme, offlineState),
-          const SizedBox(height: 24),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── 1. Local Offline Databases (Layer 0) ──────────────────────────
+              _buildOfflineDatabasesBlock(t, theme, offlineState),
+              const SizedBox(height: 24),
 
-          // ── 2. Network & Proxy Block ──────────────────────────────────────
-          _buildProxyBlock(t, theme, proxyReady),
-          const SizedBox(height: 24),
+              // ── 2. Network & Proxy Block ──────────────────────────────────────
+              _buildProxyBlock(t, theme, proxyReady),
+              const SizedBox(height: 24),
 
-          // ── 3. Sources Section Header & Controls ──────────────────────────
-          _buildSourcesHeader(t, theme),
-          const SizedBox(height: 16),
+              // ── 3. Sources Section Header & Controls ──────────────────────────
+              _buildSourcesHeader(t, theme),
+              const SizedBox(height: 16),
 
-          // ── 4. Sources List ───────────────────────────────────────────────
-          _buildSourcesList(t, theme, filteredSources, proxyReady),
-        ],
+              // ── 4. Sources List ───────────────────────────────────────────────
+              _buildSourcesList(t, theme, filteredSources, proxyReady),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1532,45 +1538,47 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Proxy toggle button
-                  OutlinedButton.icon(
-                    onPressed: !proxyReady || togglingProxy ? null : () => _handleToggleSourceProxy(source, t),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: isProxied ? const Color(0x26059669) : Colors.transparent,
-                      side: BorderSide(color: isProxied ? const Color(0x4D059669) : const Color(0x1AFFFFFF)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    ),
-                    icon: togglingProxy
-                        ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(LucideIcons.globe, size: 12, color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted),
-                    label: Text(
-                      t.tr('settingsModal.sources.proxy.perSourceToggle'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted,
+                  if (source.id != 'offline') ...[
+                    // Proxy toggle button
+                    OutlinedButton.icon(
+                      onPressed: !proxyReady || togglingProxy ? null : () => _handleToggleSourceProxy(source, t),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: isProxied ? const Color(0x26059669) : Colors.transparent,
+                        side: BorderSide(color: isProxied ? const Color(0x4D059669) : const Color(0x1AFFFFFF)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      icon: togglingProxy
+                          ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(LucideIcons.globe, size: 12, color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted),
+                      label: Text(
+                        t.tr('settingsModal.sources.proxy.perSourceToggle'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
 
-                  // Test Connection button
-                  OutlinedButton.icon(
-                    onPressed: isTesting ? null : () => _handleTestSource(source.id, t),
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    // Test Connection button
+                    OutlinedButton.icon(
+                      onPressed: isTesting ? null : () => _handleTestSource(source.id, t),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      icon: isTesting
+                          ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(LucideIcons.refreshCw, size: 12),
+                      label: Text(
+                        isTesting ? t.tr('settingsModal.sources.testing') : t.tr('settingsModal.sources.testConnection'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
-                    icon: isTesting
-                        ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(LucideIcons.refreshCw, size: 12),
-                    label: Text(
-                      isTesting ? t.tr('settingsModal.sources.testing') : t.tr('settingsModal.sources.testConnection'),
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
+                  ],
 
                   // Master toggle switch
                   _buildSwitch(

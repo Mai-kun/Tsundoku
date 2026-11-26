@@ -209,4 +209,34 @@ void main() {
           reason: 'Tab ${tab.wire} threw an exception');
     }
   });
+
+  testWidgets('constrains tab content to maxWidth 920 aligned topLeft at 1920x1080',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final tab in [
+      SettingsTab.sources,
+      SettingsTab.search,
+      SettingsTab.backup,
+      SettingsTab.importTab,
+      SettingsTab.reading,
+      SettingsTab.update,
+      SettingsTab.storage,
+      SettingsTab.appearance,
+      SettingsTab.desktop,
+      SettingsTab.apiTokens,
+    ]) {
+      await tester.pumpWidget(_buildTestSubject(initialTab: tab));
+      await tester.pumpAndSettle();
+      final box = find.byWidgetPredicate(
+        (w) => w is ConstrainedBox && w.constraints.maxWidth == 920,
+      );
+      expect(box, findsAtLeastNWidgets(1),
+          reason: 'Tab ${tab.wire} should constrain content to maxWidth 920');
+      expect(tester.getSize(box.first).width, lessThanOrEqualTo(920.0),
+          reason: 'Tab ${tab.wire} rendered wider than 920px');
+    }
+  });
 }

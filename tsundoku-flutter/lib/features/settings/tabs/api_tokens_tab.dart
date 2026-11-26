@@ -537,9 +537,11 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header Row
@@ -761,6 +763,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

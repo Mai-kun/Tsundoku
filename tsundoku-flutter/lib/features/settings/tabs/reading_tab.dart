@@ -100,97 +100,137 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
+    final isRu = t.locale == Locale.ru;
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.tr('settingsModal.reading.title'),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.textPrimary,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.tr('settingsModal.reading.title'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.tr('settingsModal.reading.description'),
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: theme.textMuted,
+              const SizedBox(height: 4),
+              Text(
+                t.tr('settingsModal.reading.description'),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-            // Book Page Speed
-            Text(
-              t.tr('settingsModal.reading.bookPageMinutes'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: theme.textSecondary,
+              _buildSpeedRow(
+                theme: theme,
+                title: t.tr('settingsModal.reading.bookPageMinutes'),
+                caption: isRu
+                    ? 'По умолчанию: 1.5 мин/стр. · Диапазон: 0.2–10.0'
+                    : 'Default: 1.5 min/p. · Range: 0.2–10.0',
+                controller: _bookPageController,
+                suffixText: isRu ? 'мин/стр.' : 'min/p.',
               ),
-            ),
-            const SizedBox(height: 6),
-            TsundokuTextField(
-              controller: _bookPageController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'По умолчанию: 1.5 мин/стр. Диапазон: 0.2 – 10.0',
-              style: TextStyle(fontSize: 11, color: theme.textMuted),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
-            // Manga Chapter Speed
-            Text(
-              t.tr('settingsModal.reading.mangaChapterMinutes'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: theme.textSecondary,
+              _buildSpeedRow(
+                theme: theme,
+                title: t.tr('settingsModal.reading.mangaChapterMinutes'),
+                caption: isRu
+                    ? 'По умолчанию: 6.0 мин/гл. · Диапазон: 0.5–30.0'
+                    : 'Default: 6.0 min/ch. · Range: 0.5–30.0',
+                controller: _mangaChapterController,
+                suffixText: isRu ? 'мин/гл.' : 'min/ch.',
               ),
-            ),
-            const SizedBox(height: 6),
-            TsundokuTextField(
-              controller: _mangaChapterController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'По умолчанию: 6.0 мин/гл. Диапазон: 0.5 – 30.0',
-              style: TextStyle(fontSize: 11, color: theme.textMuted),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-            // Save Button
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              // Save Button
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: _isSaving ? null : () => _handleSave(t),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(
+                        t.tr('settingsModal.reading.saveButton'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
               ),
-              onPressed: _isSaving ? null : () => _handleSave(t),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(
-                      t.tr('settingsModal.reading.saveButton'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSpeedRow({
+    required TsundokuTheme theme,
+    required String title,
+    required String caption,
+    required TextEditingController controller,
+    required String suffixText,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: theme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  caption,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: theme.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          TsundokuTextField(
+            width: 120,
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textAlign: TextAlign.right,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            suffix: Text(
+              suffixText,
+              style: TextStyle(fontSize: 11, color: theme.textMuted),
+            ),
+          ),
+        ],
       ),
     );
   }

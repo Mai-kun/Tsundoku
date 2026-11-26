@@ -137,89 +137,74 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Launch Mode Section
-            Text(
-              t.tr('settingsModal.launchMode.title'),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.tr('settingsModal.launchMode.description'),
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: theme.textMuted,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: theme.bgSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.borderSubtle),
-              ),
-              child: Column(
-                children: [
-                  _buildRadioOption(
-                    title: t.tr('settingsModal.launchMode.appWindow'),
-                    description: t.tr('settingsModal.launchMode.appWindowDescription'),
-                    isSelected: isAppWindow,
-                    onTap: () => _updateAppSettings(launchMode: AppLaunchMode.appWindow),
-                    theme: theme,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildRadioOption(
-                    title: t.tr('settingsModal.launchMode.browserTab'),
-                    description: t.tr('settingsModal.launchMode.browserTabDescription'),
-                    isSelected: !isAppWindow,
-                    onTap: () => _updateAppSettings(launchMode: AppLaunchMode.browserTab),
-                    theme: theme,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 2. Close Action Section
-            Text(
-              t.tr('settingsModal.closeBehavior.title'),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.tr('settingsModal.closeBehavior.description'),
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: theme.textMuted,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            Opacity(
-              opacity: isAppWindow ? 1.0 : 0.5,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.bgSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: theme.borderSubtle),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Launch Mode Section
+              Text(
+                t.tr('settingsModal.launchMode.title'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.tr('settingsModal.launchMode.description'),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              _buildRadioOption(
+                title: t.tr('settingsModal.launchMode.appWindow'),
+                description: t.tr('settingsModal.launchMode.appWindowDescription'),
+                icon: LucideIcons.monitor,
+                isSelected: isAppWindow,
+                onTap: () => _updateAppSettings(launchMode: AppLaunchMode.appWindow),
+                theme: theme,
+              ),
+              const SizedBox(height: 10),
+              _buildRadioOption(
+                title: t.tr('settingsModal.launchMode.browserTab'),
+                description: t.tr('settingsModal.launchMode.browserTabDescription'),
+                icon: LucideIcons.globe,
+                isSelected: !isAppWindow,
+                onTap: () => _updateAppSettings(launchMode: AppLaunchMode.browserTab),
+                theme: theme,
+              ),
+              const SizedBox(height: 24),
+
+              // 2. Close Action Section
+              Text(
+                t.tr('settingsModal.closeBehavior.title'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.tr('settingsModal.closeBehavior.description'),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Opacity(
+                opacity: isAppWindow ? 1.0 : 0.5,
                 child: Column(
                   children: [
                     _buildRadioOption(
@@ -244,66 +229,59 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // 3. Confirm Memory Section
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: theme.bgSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.borderSubtle),
+              // 3. Confirm Memory Section
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.tr('settingsModal.confirmMemory.title'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.tf('settingsModal.confirmMemory.hint', [_confirmMemoryCount]),
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.textSecondary,
+                        side: BorderSide(color: theme.borderSubtle),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: _confirmMemoryCount > 0 ? _clearConfirmMemory : null,
+                      icon: const Icon(LucideIcons.rotateCcw, size: 14),
+                      label: Text(
+                        t.tr('settingsModal.confirmMemory.clear'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.tr('settingsModal.confirmMemory.title'),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.tf('settingsModal.confirmMemory.hint', [_confirmMemoryCount]),
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: theme.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.textSecondary,
-                      side: BorderSide(color: theme.borderSubtle),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: _confirmMemoryCount > 0 ? _clearConfirmMemory : null,
-                    icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                    label: Text(
-                      t.tr('settingsModal.confirmMemory.clear'),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-            // 4. Exit App Section
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: theme.bgSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.borderSubtle),
-              ),
-              child: ElevatedButton.icon(
+              // 4. Exit App Button
+              ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red.shade900.withAlpha(80),
                   foregroundColor: const Color(0xFFFCA5A5),
@@ -318,8 +296,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -328,6 +306,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   Widget _buildRadioOption({
     required String title,
     required String description,
+    IconData? icon,
     required bool isSelected,
     required VoidCallback? onTap,
     required TsundokuTheme theme,
@@ -338,10 +317,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? theme.accent.withAlpha(25) : Colors.white.withAlpha(5),
+          color: isSelected ? theme.accent.withAlpha(25) : theme.bgSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? theme.accent : Colors.white.withAlpha(20),
+            color: isSelected ? theme.accent : theme.borderSubtle,
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -365,13 +344,27 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : theme.textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      if (icon != null) ...[
+                        Icon(
+                          icon,
+                          size: 15,
+                          color: isSelected ? Colors.white : theme.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected ? Colors.white : theme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

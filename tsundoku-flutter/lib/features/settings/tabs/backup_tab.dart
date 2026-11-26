@@ -17,6 +17,7 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
@@ -433,283 +434,277 @@ class _BackupTabState extends ConsumerState<BackupTab> {
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Export Section (Neutral / Safe)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withAlpha(25)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.tr('settingsModal.backup.exportTitle'),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        t.tr('settingsModal.backup.exportDescription'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: theme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Export Section
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
                 ),
-                const SizedBox(width: 16),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo.shade600,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: _isExporting ? null : () => _handleExportBackup(t),
-                  icon: _isExporting
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(LucideIcons.arrowDown, size: 14),
-                  label: Text(
-                    _isExporting
-                        ? t.tr('settingsModal.backup.exporting')
-                        : t.tr('settingsModal.backup.exportButton'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // 2. Data Table Export (JSON / CSV)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withAlpha(25)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.tr('settingsModal.backup.exportDataTitle'),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        t.tr('settingsModal.backup.exportDataDescription'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: theme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.indigo.shade300,
-                        backgroundColor: Colors.indigo.shade500.withAlpha(25),
-                        side: BorderSide(color: Colors.indigo.shade500.withAlpha(100)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: _exportingTableFormat != null ? null : () => _handleExportTable('json', t),
-                      icon: _exportingTableFormat == 'json'
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.indigoAccent),
-                            )
-                          : const Icon(LucideIcons.fileText, size: 14),
-                      label: Text(
-                        _exportingTableFormat == 'json'
-                            ? t.tr('settingsModal.backup.exportingTable')
-                            : t.tr('settingsModal.backup.exportJsonButton'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.tr('settingsModal.backup.exportTitle'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.tr('settingsModal.backup.exportDescription'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF6EE7B7),
-                        backgroundColor: const Color(0xFF10B981).withAlpha(25),
-                        side: BorderSide(color: const Color(0xFF10B981).withAlpha(100)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: _exportingTableFormat != null ? null : () => _handleExportTable('csv', t),
-                      icon: _exportingTableFormat == 'csv'
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6EE7B7)),
-                            )
-                          : const Icon(LucideIcons.arrowDown, size: 14),
-                      label: Text(
-                        _exportingTableFormat == 'csv'
-                            ? t.tr('settingsModal.backup.exportingTable')
-                            : t.tr('settingsModal.backup.exportCsvButton'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    const SizedBox(width: 16),
+                    TsundokuButton(
+                      variant: ButtonVariant.primary,
+                      size: ButtonSize.md,
+                      loading: _isExporting,
+                      onPressed: _isExporting ? null : () => _handleExportBackup(t),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!_isExporting) ...[
+                            const Icon(LucideIcons.arrowDown, size: 14),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            _isExporting
+                                ? t.tr('settingsModal.backup.exporting')
+                                : t.tr('settingsModal.backup.exportButton'),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 16),
 
-          // 3. Restore Section (Warning Zone - Amber)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.amber.withAlpha(15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.amber.withAlpha(64)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              // 2. Data Table Export (JSON / CSV)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(LucideIcons.triangleAlert, size: 16, color: Colors.amber),
-                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.tr('settingsModal.backup.exportDataTitle'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.tr('settingsModal.backup.exportDataDescription'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TsundokuButton(
+                          variant: ButtonVariant.secondary,
+                          size: ButtonSize.md,
+                          loading: _exportingTableFormat == 'json',
+                          disabled: _exportingTableFormat != null,
+                          onPressed: _exportingTableFormat != null
+                              ? null
+                              : () => _handleExportTable('json', t),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_exportingTableFormat != 'json') ...[
+                                const Icon(LucideIcons.fileText, size: 14),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                _exportingTableFormat == 'json'
+                                    ? t.tr('settingsModal.backup.exportingTable')
+                                    : t.tr('settingsModal.backup.exportJsonButton'),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TsundokuButton(
+                          variant: ButtonVariant.secondary,
+                          size: ButtonSize.md,
+                          loading: _exportingTableFormat == 'csv',
+                          disabled: _exportingTableFormat != null,
+                          onPressed: _exportingTableFormat != null
+                              ? null
+                              : () => _handleExportTable('csv', t),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_exportingTableFormat != 'csv') ...[
+                                const Icon(LucideIcons.arrowDown, size: 14),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                _exportingTableFormat == 'csv'
+                                    ? t.tr('settingsModal.backup.exportingTable')
+                                    : t.tr('settingsModal.backup.exportCsvButton'),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 3. Restore Section
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      '${t.tr('settingsModal.backup.dangerZone')}: ${t.tr('settingsModal.backup.restoreTitle')}'.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
-                        color: Colors.amber,
+                      t.tr('settingsModal.backup.restoreTitle'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  t.tr('settingsModal.backup.restoreDescription'),
-                  style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF94A3B8)),
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.amber.shade300,
-                    backgroundColor: Colors.amber.shade500.withAlpha(25),
-                    side: BorderSide(color: Colors.amber.shade500.withAlpha(100)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: _isRestoring ? null : () => _handlePickAndRestore(t),
-                  icon: _isRestoring
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amber),
-                        )
-                      : const Icon(LucideIcons.rotateCcw, size: 14),
-                  label: Text(
-                    _isRestoring
-                        ? t.tr('settingsModal.backup.restoring')
-                        : t.tr('settingsModal.backup.selectFileButton'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // 4. Reset Section (Danger Zone - Rose)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.red.withAlpha(15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.red.withAlpha(64)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(LucideIcons.circleAlert, size: 16, color: Colors.redAccent),
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      '${t.tr('settingsModal.backup.dangerZone')}: ${t.tr('settingsModal.backup.resetTitle')}'.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
-                        color: Colors.redAccent,
+                      t.tr('settingsModal.backup.restoreDescription'),
+                      style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
+                    ),
+                    const SizedBox(height: 16),
+                    IntrinsicWidth(
+                      child: TsundokuButton(
+                        variant: ButtonVariant.secondary,
+                        size: ButtonSize.md,
+                        loading: _isRestoring,
+                        onPressed: _isRestoring ? null : () => _handlePickAndRestore(t),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!_isRestoring) ...[
+                              const Icon(LucideIcons.rotateCcw, size: 14),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              _isRestoring
+                                  ? t.tr('settingsModal.backup.restoring')
+                                  : t.tr('settingsModal.backup.selectFileButton'),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  t.tr('settingsModal.backup.resetDescription'),
-                  style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF94A3B8)),
+              ),
+              const SizedBox(height: 16),
+
+              // 4. Reset Section
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
                 ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: _isResetting ? null : () => _handleResetModal(t),
-                  icon: _isResetting
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(LucideIcons.trash2, size: 14),
-                  label: Text(
-                    _isResetting
-                        ? t.tr('settingsModal.backup.resetting')
-                        : t.tr('settingsModal.backup.resetButton'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.tr('settingsModal.backup.resetTitle'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.tr('settingsModal.backup.resetDescription'),
+                      style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
+                    ),
+                    const SizedBox(height: 16),
+                    IntrinsicWidth(
+                      child: TsundokuButton(
+                        variant: ButtonVariant.danger,
+                        size: ButtonSize.md,
+                        loading: _isResetting,
+                        onPressed: _isResetting ? null : () => _handleResetModal(t),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!_isResetting) ...[
+                              const Icon(LucideIcons.trash2, size: 14),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              _isResetting
+                                  ? t.tr('settingsModal.backup.resetting')
+                                  : t.tr('settingsModal.backup.resetButton'),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

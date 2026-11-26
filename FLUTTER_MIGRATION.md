@@ -50,7 +50,7 @@
 ### 1.5. Инструменты (агент-агностично: любой агент — ZCode, Claude, Codex, Cursor и др.)
 | Инструмент | Как использовать |
 |---|---|
-| Flutter SDK 3.50.1 (`C:\src\flutter\bin`) | Основная целевая ОС — **Windows Desktop** (+ Web WASM / Android). `flutter analyze`, `flutter test`, `flutter run -d windows`, `flutter build web --wasm`, сборка релиза — `./build-windows.ps1` (для плагинов на Windows требуется Developer Mode: `ms-settings:developers`) |
+| Flutter SDK 3.50.1 (`C:\src\flutter\bin`) | Основная целевая ОС — **Windows Desktop** (+ Web WASM / Android). `flutter analyze`, `flutter test`, `flutter run -d windows`, `flutter build web --wasm`, сборка релиза — `./build.sh` (для плагинов на Windows требуется Developer Mode: `ms-settings:developers`) |
 | Golden-тесты Flutter | `test/goldens/golden_test_helper.dart` (`tsundokuGoldenTest`, 1440×900 @ dpr 1.0 — как backstop "desktop"), шрифт грузит `test/flutter_test_config.dart`; обновление эталона: `flutter test --update-goldens test/goldens`; проверка: `flutter test` |
 | dart mcp-server | `C:\src\flutter\bin\cache\dart-sdk\bin\dart.exe mcp-server`, конфиг в корневом `.mcp.json` (hot reload / widget inspector, если среда агента поддерживает MCP) |
 | Context7 MCP | `.mcp.json` (`cmd /c npx -y @upstash/context7-mcp`) — свежая документация Flutter/Riverpod, если среда поддерживает MCP |
@@ -121,6 +121,7 @@
     коммит <hash>`) и **сразу перейти к первому файлу следующей фазы**, не дожидаясь
     подтверждения. При красном Phase Gate — чинить до зелёного, фаза не считается
     закрытой.
+15. **Запрет `.ps1`:** никогда не создавать PowerShell-скрипты (`.ps1`). Все скрипты в `scripts/` писать строго на чистом `.mjs` без дублирующих `.sh`/`.ps1` обёрток; сборочные скрипты в корне — только `.sh`.
 
 ---
 

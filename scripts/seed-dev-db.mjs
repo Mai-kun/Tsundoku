@@ -23,26 +23,45 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
+function printHelp() {
+  console.log(`Usage: node scripts/seed-dev-db.mjs [options]
+
+Options:
+  --data-dir <path>  Target directory for tracker.db and data/media (default: data-dev)
+  --port <port>      Temporary backend port during seeding (default: 5198)
+  --keep             Preserve existing <data-dir> instead of recreating from scratch
+  -h, --help         Show this help message`);
+}
+
 function parseArgs(argv) {
   let dataDir = path.join(ROOT, "data-dev");
   let port = 5198;
   let keep = false;
+  let help = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if ((a === "--data-dir" || a === "-DataDir") && argv[i + 1]) {
+    if (a === "-h" || a === "--help") {
+      help = true;
+    } else if (a === "--data-dir" && argv[i + 1]) {
       dataDir = path.resolve(ROOT, argv[++i]);
     } else if (a.startsWith("--data-dir=")) {
       dataDir = path.resolve(ROOT, a.slice("--data-dir=".length));
-    } else if ((a === "--port" || a === "-Port") && argv[i + 1]) {
+    } else if (a === "--port" && argv[i + 1]) {
       port = Number(argv[++i]) || port;
+    } else if (a.startsWith("--port=")) {
+      port = Number(a.slice("--port=".length)) || port;
     } else if (a === "--keep") {
       keep = true;
     }
   }
-  return { dataDir, port, keep };
+  return { dataDir, port, keep, help };
 }
 
-const { dataDir, port, keep } = parseArgs(process.argv.slice(2));
+const { dataDir, port, keep, help } = parseArgs(process.argv.slice(2));
+if (help) {
+  printHelp();
+  process.exit(0);
+}
 const BASE_URL = `http://127.0.0.1:${port}`;
 const DB_PATH = path.join(dataDir, "tracker.db");
 

@@ -156,15 +156,21 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
           fontWeight: FontWeight.w400,
         );
     final double effectiveFontSize = baseTextStyle.fontSize ?? 13.0;
-    final TextStyle textStyle = baseTextStyle;
+    final TextStyle textStyle = baseTextStyle.copyWith(
+      height: baseTextStyle.height ?? 1.0,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
-    final hintStyle = widget.hintStyle ??
+    final baseHintStyle = widget.hintStyle ??
         TextStyle(
           fontSize: effectiveFontSize,
-          height: textStyle.height,
           color: th.textMuted.withValues(alpha: 0.6), // text-muted/60
           fontWeight: FontWeight.w400,
         );
+    final TextStyle hintStyle = baseHintStyle.copyWith(
+      height: baseHintStyle.height ?? textStyle.height ?? 1.0,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
     final Widget field = TextField(
       controller: _effectiveController,
@@ -213,10 +219,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
         ? field
         : Align(
             alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: field,
-            ),
+            child: field,
           );
     final bool hasAffixes = widget.prefixIcon != null || widget.suffix != null;
     final Widget innerContent = hasAffixes

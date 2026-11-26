@@ -209,4 +209,95 @@ void main() {
       reason: 'Filled text optical centering mismatch: $filledMetrics',
     );
   });
+
+  testWidgets('TsundokuTextField: prefixIcon center aligns with rendered text/placeholder glyphs within <= 0.5px',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 120);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final boundaryKey = GlobalKey();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      home: Scaffold(
+        backgroundColor: const Color(0xFF000000),
+        body: Center(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: TsundokuTextField(
+              controller: controller,
+              width: 280,
+              placeholder: 'Search',
+              prefixIcon: const Icon(Icons.search, size: 16, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final iconCenterY = tester.getCenter(find.byType(Icon)).dy;
+    final boundaryTop = tester.getTopLeft(find.byKey(boundaryKey)).dy;
+    final iconLocalCenterY = iconCenterY - boundaryTop;
+    final editableRightOfIcon =
+        tester.getTopLeft(find.byType(EditableText)).dx -
+        tester.getTopLeft(find.byKey(boundaryKey)).dx;
+
+    Future<double> measureTextInkCenterY() async {
+      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      final bytes = byteData!;
+      final width = image.width;
+      final height = image.height;
+      int? topInkRow;
+      int? bottomInkRow;
+      final startX = editableRightOfIcon.ceil();
+      for (int y = 2; y < height - 2; y++) {
+        for (int x = startX; x < width - 10; x++) {
+          final offset = (y * width + x) * 4;
+          final r = bytes.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if ((r - 15).abs() > 20 || (g - 18).abs() > 20 || (b - 25).abs() > 20) {
+            topInkRow ??= y;
+            bottomInkRow = y;
+          }
+        }
+      }
+      expect(topInkRow, isNotNull, reason: 'Expected visible text ink pixels');
+      expect(bottomInkRow, isNotNull);
+      return (topInkRow! + bottomInkRow! + 1) / 2.0;
+    }
+
+    final editableCenterY = tester.getCenter(find.byType(EditableText)).dy;
+    expect(
+      (iconCenterY - editableCenterY).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'iconCenterY=$iconCenterY vs editableCenterY=$editableCenterY',
+    );
+
+    final placeholderCenterY = await tester.runAsync(measureTextInkCenterY);
+    expect(
+      (iconLocalCenterY - placeholderCenterY!).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'iconCenterY=$iconLocalCenterY vs placeholderCenterY=$placeholderCenterY',
+    );
+
+    await tester.enterText(find.byType(TextField), 'Tsundoku');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    final filledCenterY = await tester.runAsync(measureTextInkCenterY);
+    expect(
+      (iconLocalCenterY - filledCenterY!).abs(),
+      lessThanOrEqualTo(0.5),
+      reason: 'iconCenterY=$iconLocalCenterY vs filledCenterY=$filledCenterY',
+    );
+  });
 }

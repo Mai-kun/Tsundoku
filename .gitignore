@@ -6,6 +6,10 @@
 # dotenv files
 .env
 
+# Dev seed database
+data-dev/
+data-dev*/
+
 # User-specific files
 *.rsuser
 *.suo
@@ -525,3 +529,4 @@ tsundoku-chromium-profile/
 .github/agents/
 .agent/
 .zcode/
+Databases

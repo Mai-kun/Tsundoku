@@ -402,7 +402,9 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           },
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               clipBehavior: Clip.antiAlias, // overflow-hidden
               decoration: BoxDecoration(
                 color: th.bgCanvas, // bg-canvas
@@ -488,7 +490,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                           // Пассивная информация: title и author only.
                           AnimatedOpacity(
                             opacity: _hoverActive ? 0 : 1,
-                            duration: const Duration(milliseconds: 200),
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,7 +516,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                                 // group-hover:pointer-events-auto
                                 child: AnimatedOpacity(
                                   opacity: _hoverActive ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
                                   child: widget.hover,
                                 ),
                               ),

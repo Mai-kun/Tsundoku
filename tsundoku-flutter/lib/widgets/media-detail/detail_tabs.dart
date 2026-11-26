@@ -91,6 +91,8 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             onTap: (index) => widget.onSelect(_tabs[index]),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             dividerColor: Colors.white.withAlpha(21), // border-white/[0.08]
             indicatorSize: TabBarIndicatorSize.label,
             indicatorColor: th.accent, // bg-[var(--color-accent)]
@@ -113,7 +115,11 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
               for (final tab in _tabs)
                 Tab(
                   height: 45, // py-2.5 (10px) + текст
-                  child: _tabContent(t, th, tab),
+                  child: _HoverTabItem(
+                    active: tab == widget.active,
+                    th: th,
+                    child: _tabContent(t, th, tab),
+                  ),
                 ),
             ],
           ),
@@ -175,6 +181,45 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
           fontSize: 12, // text-xs
           color: color,
         ),
+      ),
+    );
+  }
+}
+
+class _HoverTabItem extends StatefulWidget {
+  final bool active;
+  final TsundokuTheme th;
+  final Widget child;
+
+  const _HoverTabItem({
+    required this.active,
+    required this.th,
+    required this.child,
+  });
+
+  @override
+  State<_HoverTabItem> createState() => _HoverTabItemState();
+}
+
+class _HoverTabItemState extends State<_HoverTabItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.active || _hovered ? Colors.white : widget.th.textMuted;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOutCubic,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+        child: widget.child,
       ),
     );
   }

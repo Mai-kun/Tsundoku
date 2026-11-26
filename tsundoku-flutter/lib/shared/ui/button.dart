@@ -7,7 +7,6 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsundoku_theme.dart';
 import '../theme/tsundoku_tokens.dart';
 
 /// `"primary" | "secondary" | "ghost" | "outline" | "danger"`.
@@ -108,10 +107,16 @@ class TsundokuButton extends StatefulWidget {
 
 class _TsundokuButtonState extends State<TsundokuButton> {
   bool _pressed = false;
+  bool _hovered = false;
 
   void _setPressed(bool value) {
     if (_pressed == value) return;
     setState(() => _pressed = value);
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
   }
 
   @override
@@ -128,13 +133,39 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           };
     final (:background, :text) = _variantColors(widget.variant, th);
     final enabled = !widget.disabled && !widget.loading;
+    final activeHover = enabled && _hovered;
+
+    final Color effectiveBg = activeHover
+        ? switch (widget.variant) {
+            ButtonVariant.primary => th.accentHover,
+            ButtonVariant.danger => th.danger.withValues(alpha: 0.88),
+            _ => th.bgHover,
+          }
+        : background;
+
+    final Color effectiveText = activeHover && widget.variant == ButtonVariant.ghost
+        ? th.textPrimary
+        : text;
+
+    final BorderSide borderSide = switch (widget.variant) {
+      ButtonVariant.secondary => BorderSide(
+          color: activeHover ? th.borderStrong : th.borderSubtle,
+        ),
+      ButtonVariant.outline => BorderSide(
+          color: activeHover ? th.accent.withValues(alpha: 0.6) : th.borderStrong,
+        ),
+      _ => BorderSide.none,
+    };
 
     Widget label = DefaultTextStyle.merge(
       style: TextStyle(
           fontSize: geometry.fontSize,
           fontWeight: FontWeight.w500,
-          color: text),
-      child: widget.child,
+          color: effectiveText),
+      child: IconTheme.merge(
+        data: IconThemeData(color: effectiveText),
+        child: widget.child,
+      ),
     );
 
     if (widget.loading) {
@@ -145,7 +176,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
             width: 16,
             height: 16,
             child: CircularProgressIndicator(
-                strokeWidth: 2, color: text), // LoaderCircle size-4
+                strokeWidth: 2, color: effectiveText), // LoaderCircle size-4
           ),
           if (widget.size != ButtonSize.icon) SizedBox(width: geometry.gap),
           if (widget.size != ButtonSize.icon) label,
@@ -153,45 +184,43 @@ class _TsundokuButtonState extends State<TsundokuButton> {
       );
     }
 
-    final borderSide = switch (widget.variant) {
-      ButtonVariant.secondary => BorderSide(color: th.borderSubtle),
-      ButtonVariant.outline => BorderSide(color: th.borderStrong),
-      _ => BorderSide.none,
-    };
-
-    final button = Material(
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(geometry.radius),
-        side: borderSide,
-      ),
-      child: InkWell(
-        onTap: enabled ? widget.onPressed : null,
-        onTapDown: enabled ? (_) => _setPressed(true) : null,
-        onTapUp: enabled ? (_) => _setPressed(false) : null,
-        onTapCancel: enabled ? () => _setPressed(false) : null,
-        splashFactory: NoSplash.splashFactory,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(geometry.radius),
-        hoverColor: widget.variant == ButtonVariant.primary
-            ? th.accentHover // hover:bg-accent-hover
-            : th.bgHover, // hover:bg-hover
-        child: Container(
-          height: geometry.height,
-          // iconOnly: квадрат w = h, p-0; иначе — паддинги sizeClasses.
-          padding: (widget.iconOnly || widget.size == ButtonSize.icon)
-              ? EdgeInsets.zero
-              : geometry.padding,
-          constraints: BoxConstraints(
-            minWidth: (widget.iconOnly || widget.size == ButtonSize.icon)
-                ? geometry.height
-                : 0,
-            minHeight: (widget.iconOnly || widget.size == ButtonSize.icon)
-                ? geometry.height
-                : 0,
+    final button = MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: Material(
+        color: effectiveBg,
+        animationDuration: const Duration(milliseconds: 150),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(geometry.radius),
+          side: borderSide,
+        ),
+        child: InkWell(
+          onTap: enabled ? widget.onPressed : null,
+          onTapDown: enabled ? (_) => _setPressed(true) : null,
+          onTapUp: enabled ? (_) => _setPressed(false) : null,
+          onTapCancel: enabled ? () => _setPressed(false) : null,
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(geometry.radius),
+          child: Container(
+            height: geometry.height,
+            // iconOnly: квадрат w = h, p-0; иначе — паддинги sizeClasses.
+            padding: (widget.iconOnly || widget.size == ButtonSize.icon)
+                ? EdgeInsets.zero
+                : geometry.padding,
+            constraints: BoxConstraints(
+              minWidth: (widget.iconOnly || widget.size == ButtonSize.icon)
+                  ? geometry.height
+                  : 0,
+              minHeight: (widget.iconOnly || widget.size == ButtonSize.icon)
+                  ? geometry.height
+                  : 0,
+            ),
+            child: Center(child: label),
           ),
-          child: Center(child: label),
         ),
       ),
     );
@@ -199,9 +228,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     return Opacity(
       opacity: widget.disabled || widget.loading ? 0.5 : 1.0, // disabled:opacity-50
       child: AnimatedScale(
-        scale: enabled && _pressed ? 0.98 : 1.0,
+        scale: enabled && _pressed ? 0.97 : 1.0,
         duration: const Duration(milliseconds: 90),
-        curve: TsundokuPalette.easeTap,
+        curve: Curves.easeOutCubic,
         child: Stack(
           children: [
             // holdProgress fill: bg-danger/30, origin-left, -z-10 под лейблом.

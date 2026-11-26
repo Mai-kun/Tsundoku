@@ -1041,7 +1041,9 @@ class ListsViewState extends ConsumerState<ListsView> {
         return MouseRegion(
           onEnter: (_) => setCardState(() => isHovered = true),
           onExit: (_) => setCardState(() => isHovered = false),
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
               color: tokens.bgCard,
               borderRadius: BorderRadius.circular(12),

@@ -687,6 +687,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   InkWell(
                     onTap: () =>
                         setState(() => _showSkippedTitles = !_showSkippedTitles),
+                    splashFactory: NoSplash.splashFactory,
+                    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -695,25 +697,40 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               [res.skippedTitles!.length]),
                           style: TextStyle(fontSize: 12, color: theme.textMuted),
                         ),
-                        Icon(
-                          _showSkippedTitles
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
-                          size: 14,
-                          color: theme.textMuted,
+                        AnimatedRotation(
+                          turns: _showSkippedTitles ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            LucideIcons.chevronDown,
+                            size: 14,
+                            color: theme.textMuted,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  if (_showSkippedTitles) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      t.tf('importModal.duplicatesWithTitles',
-                          [res.skippedTitles!.join(', ')]),
-                      style: TextStyle(
-                          fontSize: 12, color: theme.textMuted, height: 1.5),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      opacity: _showSkippedTitles ? 1.0 : 0.0,
+                      child: _showSkippedTitles
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                t.tf('importModal.duplicatesWithTitles',
+                                    [res.skippedTitles!.join(', ')]),
+                                style: TextStyle(
+                                    fontSize: 12, color: theme.textMuted, height: 1.5),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -858,29 +875,43 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 final isSelected = _provider == p;
                 final pTheme = theme.sourceTheme(p.id);
 
-                return InkWell(
-                  onTap: () {
-                    setState(() {
-                      _provider = p;
-                      _file = null;
-                      _error = null;
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? pTheme.accent.withValues(alpha: 0.08)
-                          : const Color(0xCC181E2C),
-                      borderRadius: BorderRadius.circular(12), // rounded-xl
-                      border: Border.all(
-                        color: isSelected
-                            ? pTheme.accent.withValues(alpha: 0.40)
-                            : Colors.white.withAlpha(25),
-                        width: 1.0,
-                      ),
-                    ),
+                bool hovered = false;
+                return StatefulBuilder(
+                  builder: (context, setCardState) => MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    onEnter: (_) => setCardState(() => hovered = true),
+                    onExit: (_) => setCardState(() => hovered = false),
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _provider = p;
+                          _file = null;
+                          _error = null;
+                        });
+                      },
+                      splashFactory: NoSplash.splashFactory,
+                      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                      borderRadius: BorderRadius.circular(12),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? pTheme.accent.withValues(alpha: 0.08)
+                              : hovered
+                                  ? const Color(0xE61E2638)
+                                  : const Color(0xCC181E2C),
+                          borderRadius: BorderRadius.circular(12), // rounded-xl
+                          border: Border.all(
+                            color: isSelected
+                                ? pTheme.accent.withValues(alpha: 0.40)
+                                : hovered
+                                    ? Colors.white.withAlpha(56)
+                                    : Colors.white.withAlpha(25),
+                            width: 1.0,
+                          ),
+                        ),
                     child: Row(
                       children: [
                         Container(
@@ -941,7 +972,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       ],
                     ),
                   ),
-                );
+                ),
+              ),
+            );
               },
             );
           },

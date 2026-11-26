@@ -52,7 +52,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: theme.bgCard,
           border: Border.all(
@@ -249,7 +251,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
             Positioned(
               top: 12, // top-3
               right: 12, // right-3
-              child: Opacity(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 opacity: _hovered ? 1.0 : 0.0,
                 child: Tooltip(
                   message: t.tr('goals.deleteGoal'),

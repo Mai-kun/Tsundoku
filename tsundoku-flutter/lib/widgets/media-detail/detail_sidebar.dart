@@ -717,7 +717,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             placement: PopoverPlacement.bottomEnd,
             trigger: (context, ctx) => IgnorePointer(
               child: _HoverBuilder(
-                builder: (context, hovered) => Container(
+                builder: (context, hovered) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOutCubic,
                   height: 40, // size-lg h-10
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14), // px-3.5
@@ -1330,17 +1332,34 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                           ),
                         ),
                       ),
-                    if (_showAllAltTitles && altTitles.length > 2)
-                      for (final alt in altTitles.skip(2))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text('• $alt',
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 20 / 12,
-                                color: Colors.white.withAlpha(217),
-                              )),
+                    if (altTitles.length > 2)
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          opacity: _showAllAltTitles ? 1.0 : 0.0,
+                          child: _showAllAltTitles
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (final alt in altTitles.skip(2))
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text('• $alt',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              height: 20 / 12,
+                                              color: Colors.white.withAlpha(217),
+                                            )),
+                                      ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
                         ),
+                      ),
                     if (altTitles.length > 2) ...[
                       const SizedBox(height: 8),
                       _FoldToggle(
@@ -1392,21 +1411,33 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                           ),
                       ],
                     ),
-                    if (_showAllGenres && genreChips.length > 6)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6), // mt-1.5
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final genre in genreChips.skip(6))
-                              TsundokuBadge(
-                                tone: BadgeTone.neutral,
-                                size: BadgeSize.sm,
-                                child: Text(genreLabel(
-                                    genre, t, ref.read(i18nProvider))),
-                              ),
-                          ],
+                    if (genreChips.length > 6)
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          opacity: _showAllGenres ? 1.0 : 0.0,
+                          child: _showAllGenres
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 6), // mt-1.5
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final genre in genreChips.skip(6))
+                                        TsundokuBadge(
+                                          tone: BadgeTone.neutral,
+                                          size: BadgeSize.sm,
+                                          child: Text(genreLabel(
+                                              genre, t, ref.read(i18nProvider))),
+                                        ),
+                                    ],
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
                     if (genreChips.length > 6) ...[
@@ -1545,7 +1576,9 @@ class _DropReasonPill extends ConsumerWidget {
                 dropNotes: media.dropNotes,
               ));
         },
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
           padding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
           decoration: BoxDecoration(
@@ -1930,7 +1963,9 @@ class _ScoreButton extends StatelessWidget {
           unawaited(state.widget.onSetScore(value));
           state.widget.onRatingHide();
         },
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
           width: 28, // h-7 w-7
           height: 28,
           alignment: Alignment.center,
@@ -2547,8 +2582,9 @@ class _FoldToggle extends StatelessWidget {
             width: 24,
             child: Center(
               child: AnimatedRotation(
-                turns: expanded ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
+                turns: expanded ? 0.5 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 child: Icon(LucideIcons.chevronDown,
                     size: 14, color: th.textMuted),
               ),

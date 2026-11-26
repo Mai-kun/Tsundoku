@@ -490,7 +490,9 @@ class _AddSourceButtonState extends State<_AddSourceButton> {
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
             onTap: widget.onTap,
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
               width: 32, // size-8
               height: 32,
               decoration: BoxDecoration(
@@ -803,89 +805,97 @@ class _LinkedSourceRow extends StatelessWidget {
               ),
             ],
           ),
-          // Разворот чипов «взятых данных» (slide 180ms → AnimatedSize).
-          if (hasFields && expanded)
+          // Разворот чипов «взятых данных» (slide 180ms → AnimatedSize + AnimatedOpacity).
+          if (hasFields)
             AnimatedSize(
               duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8), // pt-2
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${item.source}:',
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            color: th.textMuted, // text-muted
-                          ),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                opacity: expanded ? 1.0 : 0.0,
+                child: expanded
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 8), // pt-2
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '${item.source}:',
+                                  style: TextStyle(
+                                    fontSize: 12, // text-xs
+                                    color: th.textMuted, // text-muted
+                                  ),
+                                ),
+                                const SizedBox(width: 8), // gap-2
+                                if (siteUrl != null)
+                                  Flexible(
+                                    child: _SourceLink(
+                                      text: caption,
+                                      url: siteUrl,
+                                      th: th,
+                                      small: true,
+                                    ),
+                                  )
+                                else
+                                  Flexible(
+                                    child: Text(
+                                      caption,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: th.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6), // space-y-1.5
+                            Wrap(
+                              spacing: 4, // gap-1
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4), // mr-1
+                                  child: Text(
+                                    t.tr('detail.linkedSourcesTakenLabel'),
+                                    style: const TextStyle(
+                                      fontSize: 11, // text-[11px]
+                                      color: Color(0xFF64748B), // text-slate-500
+                                    ),
+                                  ),
+                                ),
+                                for (final field in item.providedFields!)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2), // px-1.5 py-0.5
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4), // rounded
+                                      border: Border.all(
+                                          color: Colors.white
+                                              .withAlpha(13)), // border-white/5
+                                      color: Colors.white
+                                          .withAlpha(10), // bg-white/[0.04]
+                                    ),
+                                    child: Text(
+                                      field,
+                                      style: const TextStyle(
+                                        fontSize: 10, // text-[10px]
+                                        color: Color(0xFFCBD5E1), // text-slate-300
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8), // gap-2
-                        if (siteUrl != null)
-                          Flexible(
-                            child: _SourceLink(
-                              text: caption,
-                              url: siteUrl,
-                              th: th,
-                              small: true,
-                            ),
-                          )
-                        else
-                          Flexible(
-                            child: Text(
-                              caption,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: th.textMuted,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6), // space-y-1.5
-                    Wrap(
-                      spacing: 4, // gap-1
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4), // mr-1
-                          child: Text(
-                            t.tr('detail.linkedSourcesTakenLabel'),
-                            style: const TextStyle(
-                              fontSize: 11, // text-[11px]
-                              color: Color(0xFF64748B), // text-slate-500
-                            ),
-                          ),
-                        ),
-                        for (final field in item.providedFields!)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2), // px-1.5 py-0.5
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4), // rounded
-                              border: Border.all(
-                                  color: Colors.white
-                                      .withAlpha(13)), // border-white/5
-                              color: Colors.white
-                                  .withAlpha(10), // bg-white/[0.04]
-                            ),
-                            child: Text(
-                              field,
-                              style: const TextStyle(
-                                fontSize: 10, // text-[10px]
-                                color: Color(0xFFCBD5E1), // text-slate-300
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ),
         ],
@@ -971,8 +981,9 @@ class _FieldsCountButton extends StatelessWidget {
                   ),
                 ),
                 AnimatedRotation(
-                  duration: const Duration(milliseconds: 200),
-                  turns: expanded ? 0.5 : 0, // rotate-180
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  turns: expanded ? 0.5 : 0.0, // rotate-180
                   child: Icon(LucideIcons.chevronDown,
                       size: 12, color: Colors.white.withAlpha(128)),
                 ),

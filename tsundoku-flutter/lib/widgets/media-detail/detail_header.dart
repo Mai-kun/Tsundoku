@@ -218,28 +218,31 @@ class DetailHeader extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8), // space-y-2
                 if (synopsisExpandable)
-                  GestureDetector(
-                    onTap: onToggleExpand,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4), // pt-1
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            synopsisExpanded
-                                ? t.tr('detail.collapse')
-                                : t.tr('detail.readMore'),
-                            style: TextStyle(
-                                color: th.accentSoft, fontSize: 12),
-                          ),
-                          AnimatedRotation(
-                            turns: synopsisExpanded ? 0.5 : 0,
-                            duration:
-                                const Duration(milliseconds: 150), // transition
-                            child: Icon(LucideIcons.chevronDown,
-                                size: 14, color: th.accentSoft),
-                          ),
-                        ],
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: onToggleExpand,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4), // pt-1
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              synopsisExpanded
+                                  ? t.tr('detail.collapse')
+                                  : t.tr('detail.readMore'),
+                              style: TextStyle(
+                                  color: th.accentSoft, fontSize: 12),
+                            ),
+                            AnimatedRotation(
+                              turns: synopsisExpanded ? 0.5 : 0.0,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: Icon(LucideIcons.chevronDown,
+                                  size: 14, color: th.accentSoft),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -278,7 +281,7 @@ class _SynopsisText extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedSize(
       duration: const Duration(milliseconds: 200), // transition-[height] 200ms
-      curve: Curves.easeOut,
+      curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: Stack(
         children: [
@@ -294,32 +297,32 @@ class _SynopsisText extends StatelessWidget {
               color: th.textSecondary, // text-[var(--color-ink-dim)]
             ),
           ),
-          // Хвост-градиент при свернутом состоянии (transition-opacity 200ms).
-          if (expandable && !expanded)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 48, // h-12
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          th.bgSurface, // --color-panel-line → --bg-surface
-                          Colors.transparent,
-                        ],
-                      ),
+          // Хвост-градиент при свернутом состоянии (transition-opacity 180ms).
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 48, // h-12
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                opacity: expandable && !expanded ? 1.0 : 0.0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        th.bgSurface, // --color-panel-line → --bg-surface
+                        Colors.transparent,
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

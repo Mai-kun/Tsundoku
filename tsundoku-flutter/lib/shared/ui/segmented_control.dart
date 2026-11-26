@@ -20,7 +20,7 @@ class SegmentedOption<T> {
 /// - Background `bgCard` or `#131720` / `white/[0.04]`, border `white/5`, rounded 12px, padding 3px/4px.
 /// - Selected tab: `bgAccent` (or custom [activeColor]), font-weight 600, text white.
 /// - Inactive tabs: transparent, text-muted, font-weight 500, hover: text-ink.
-class TsundokuSegmentedControl<T> extends StatelessWidget {
+class TsundokuSegmentedControl<T> extends StatefulWidget {
   final List<SegmentedOption<T>> options;
   final T value;
   final ValueChanged<T> onChanged;
@@ -51,96 +51,208 @@ class TsundokuSegmentedControl<T> extends StatelessWidget {
   });
 
   @override
+  State<TsundokuSegmentedControl<T>> createState() =>
+      _TsundokuSegmentedControlState<T>();
+}
+
+class _TsundokuSegmentedControlState<T>
+    extends State<TsundokuSegmentedControl<T>> {
+  final GlobalKey _stackKey = GlobalKey();
+  late List<GlobalKey> _itemKeys =
+      List.generate(widget.options.length, (_) => GlobalKey());
+  int? _hoveredIndex;
+  double? _pillLeft;
+  double? _pillWidth;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+  }
+
+  @override
+  void didUpdateWidget(covariant TsundokuSegmentedControl<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.options.length != widget.options.length) {
+      _itemKeys = List.generate(widget.options.length, (_) => GlobalKey());
+      _pillLeft = null;
+      _pillWidth = null;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+  }
+
+  void _measureActivePill() {
+    if (!mounted) return;
+    final activeIdx =
+        widget.options.indexWhere((opt) => opt.value == widget.value);
+    if (activeIdx < 0 || activeIdx >= _itemKeys.length) return;
+    final stackBox =
+        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final itemBox =
+        _itemKeys[activeIdx].currentContext?.findRenderObject() as RenderBox?;
+    if (stackBox == null ||
+        !stackBox.hasSize ||
+        itemBox == null ||
+        !itemBox.hasSize) {
+      return;
+    }
+    final offset = itemBox.localToGlobal(Offset.zero, ancestor: stackBox);
+    final nextLeft = offset.dx;
+    final nextWidth = itemBox.size.width;
+    if (_pillLeft != nextLeft || _pillWidth != nextWidth) {
+      setState(() {
+        _pillLeft = nextLeft;
+        _pillWidth = nextWidth;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final bg = backgroundColor ?? th.bgCard;
-    final actBg = activeColor ?? th.accent;
-    final actText = activeTextColor ?? Colors.white;
-    final inactText = inactiveTextColor ?? th.textMuted;
+    final bg = widget.backgroundColor ?? th.bgCard;
+    final actBg = widget.activeColor ?? th.accent;
+    final actText = widget.activeTextColor ?? Colors.white;
+    final inactText = widget.inactiveTextColor ?? th.textMuted;
+    final hasMeasuredPill = _pillLeft != null && _pillWidth != null;
 
     final children = <Widget>[];
-    for (int i = 0; i < options.length; i++) {
-      final opt = options[i];
-      final isSelected = opt.value == value;
+    for (int i = 0; i < widget.options.length; i++) {
+      final opt = widget.options[i];
+      final isSelected = opt.value == widget.value;
+      final isHovered = _hoveredIndex == i && !isSelected;
+      final fgColor = isSelected
+          ? actText
+          : isHovered
+              ? th.textPrimary
+              : inactText;
 
-      Widget button = InkWell(
-        onTap: () => onChanged(opt.value),
-        borderRadius: BorderRadius.circular(8),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: itemHeight,
-          alignment: itemHeight != null ? Alignment.center : null,
-          padding: EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: itemHeight != null ? 0 : 6,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected ? actBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(51), // withOpacity 0.2
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (opt.icon != null) ...[
-                Icon(
-                  opt.icon,
-                  size: fontSize + 1,
-                  color: isSelected ? actText : inactText,
+      Widget button = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hoveredIndex = i),
+        onExit: (_) {
+          if (_hoveredIndex == i) setState(() => _hoveredIndex = null);
+        },
+        child: InkWell(
+          key: _itemKeys[i],
+          onTap: () => widget.onChanged(opt.value),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            height: widget.itemHeight,
+            alignment: widget.itemHeight != null ? Alignment.center : null,
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: widget.itemHeight != null ? 0 : 6,
+            ),
+            decoration: BoxDecoration(
+              color: !hasMeasuredPill && isSelected
+                  ? actBg
+                  : isHovered
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: !hasMeasuredPill && isSelected
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(51),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (opt.icon != null) ...[
+                  Icon(
+                    opt.icon,
+                    size: widget.fontSize + 1,
+                    color: fgColor,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  opt.label,
+                  style: TextStyle(
+                    fontSize: widget.fontSize,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: fgColor,
+                  ),
                 ),
-                const SizedBox(width: 6),
               ],
-              Text(
-                opt.label,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected ? actText : inactText,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       );
 
-      if (expand || equalWidth) {
+      if (widget.expand || widget.equalWidth) {
         button = Expanded(child: button);
       }
       children.add(button);
-      if (i < options.length - 1) {
+      if (i < widget.options.length - 1) {
         children.add(const SizedBox(width: 4));
       }
     }
 
     Widget row = Row(
-      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
       children: children,
     );
-    if (!expand && equalWidth) {
+    if (!widget.expand && widget.equalWidth) {
       row = IntrinsicWidth(child: row);
     }
 
+    final content = Stack(
+      key: _stackKey,
+      children: [
+        if (hasMeasuredPill)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            left: _pillLeft!,
+            top: 0,
+            bottom: 0,
+            width: _pillWidth!,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: actBg,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(51),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        row,
+      ],
+    );
+
     return Container(
-      padding: padding,
+      padding: widget.padding,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0x14FFFFFF)), // white/8
       ),
-      child: expand
-          ? row
+      child: widget.expand
+          ? content
           : SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: row,
+              child: content,
             ),
     );
   }

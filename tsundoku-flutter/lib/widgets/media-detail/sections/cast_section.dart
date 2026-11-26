@@ -374,28 +374,42 @@ class _CastSectionState extends ConsumerState<CastSection> {
                       isRu: ref.read(i18nProvider).wire == 'ru',
                     ),
                   ],
-                  if (!_supportingCollapsed) ...[
-                    if (overflowEntries.isNotEmpty)
-                      Divider(
-                        height: 5,
-                        thickness: 1,
-                        color: Colors.white.withAlpha(13), // border-t border-white/[0.05]
-                      ),
-                    for (int i = 0; i < supporting.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 5,
-                          thickness: 1,
-                          color: Colors.white.withAlpha(13),
-                        ),
-                      _RowEntry(
-                        entry: supporting[i],
-                        large: large,
-                        th: th,
-                        isRu: ref.read(i18nProvider).wire == 'ru',
-                      ),
-                    ],
-                  ],
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      opacity: _supportingCollapsed ? 0.0 : 1.0,
+                      child: !_supportingCollapsed
+                          ? Column(
+                              children: [
+                                if (overflowEntries.isNotEmpty)
+                                  Divider(
+                                    height: 5,
+                                    thickness: 1,
+                                    color: Colors.white.withAlpha(13), // border-t border-white/[0.05]
+                                  ),
+                                for (int i = 0; i < supporting.length; i++) ...[
+                                  if (i > 0)
+                                    Divider(
+                                      height: 5,
+                                      thickness: 1,
+                                      color: Colors.white.withAlpha(13),
+                                    ),
+                                  _RowEntry(
+                                    entry: supporting[i],
+                                    large: large,
+                                    th: th,
+                                    isRu: ref.read(i18nProvider).wire == 'ru',
+                                  ),
+                                ],
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                 ],
               )
             else
@@ -404,31 +418,58 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 builder: (context, constraints) {
                   final isMd = constraints.maxWidth >= 600;
                   final itemWidth = isMd ? (constraints.maxWidth - 24) / 2 : constraints.maxWidth;
-                  return Wrap(
-                    spacing: 24, // gap-x-6
-                    runSpacing: 8, // gap-y-2
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final entry in overflowEntries)
-                        SizedBox(
-                          width: itemWidth,
-                          child: _RowEntry(
-                            entry: entry,
-                            large: large,
-                            th: th,
-                            isRu: ref.read(i18nProvider).wire == 'ru',
-                          ),
+                      if (overflowEntries.isNotEmpty)
+                        Wrap(
+                          spacing: 24, // gap-x-6
+                          runSpacing: 8, // gap-y-2
+                          children: [
+                            for (final entry in overflowEntries)
+                              SizedBox(
+                                width: itemWidth,
+                                child: _RowEntry(
+                                  entry: entry,
+                                  large: large,
+                                  th: th,
+                                  isRu: ref.read(i18nProvider).wire == 'ru',
+                                ),
+                              ),
+                          ],
                         ),
-                      if (!_supportingCollapsed)
-                        for (final entry in supporting)
-                          SizedBox(
-                            width: itemWidth,
-                            child: _RowEntry(
-                              entry: entry,
-                              large: large,
-                              th: th,
-                              isRu: ref.read(i18nProvider).wire == 'ru',
-                            ),
-                          ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          opacity: _supportingCollapsed ? 0.0 : 1.0,
+                          child: !_supportingCollapsed && supporting.isNotEmpty
+                              ? Padding(
+                                  padding: EdgeInsets.only(
+                                      top: overflowEntries.isNotEmpty ? 8 : 0),
+                                  child: Wrap(
+                                    spacing: 24,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final entry in supporting)
+                                        SizedBox(
+                                          width: itemWidth,
+                                          child: _RowEntry(
+                                            entry: entry,
+                                            large: large,
+                                            th: th,
+                                            isRu: ref.read(i18nProvider).wire == 'ru',
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -481,8 +522,9 @@ class _CollapseChevronState extends State<_CollapseChevron> {
                 borderRadius: BorderRadius.circular(6), // rounded-md
               ),
               child: AnimatedRotation(
-                duration: const Duration(milliseconds: 200),
-                turns: widget.collapsed ? 0.5 : 0, // rotate-180
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                turns: widget.collapsed ? 0.5 : 0.0, // rotate-180
                 child: Icon(
                   LucideIcons.chevronUp,
                   size: 15,

@@ -3385,7 +3385,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       final mediaId = widget.mediaId;
       final job = ref.read(jobsClientProvider.notifier).jobFor(mediaId);
-      if (job == null) return;
+      if (job == null) {
+        final settledChanged =
+            previous != null && next.settledVersion != previous.settledVersion;
+        if (settledChanged && _media?.syncStatus == SyncStatus.syncing) {
+          unawaited(_refreshMediaDetail(_container, mediaId).then((loaded) {
+            if (loaded.id != mediaId || !mounted) return;
+            setState(() {
+              _media = loaded;
+              _syncFrom(loaded);
+            });
+            widget.onUpdate();
+          }).catchError((Object _) {}));
+        }
+        return;
+      }
       if (job.status == JobStatus.failed) {
         if (job.jobId == _settledJobId) return;
         _settledJobId = job.jobId;

@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/api/api.dart';
 import '../../../shared/api/jobs_client.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -64,19 +65,44 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
   /// A broken remote/проксирующий link is a "cover not found" case, not a
   /// retry loop forever.
   bool _imgError = false;
+  int _reloadVersion = 0;
+
+  void _resetAndReloadImage() {
+    final src = widget.src;
+    if (src != null && src.isNotEmpty) {
+      final resolved = resolveTsundokuImageUrl(src, ref.read(apiBaseUrlProvider));
+      evictTsundokuImageCache(resolved, cacheWidth: widget.fullSize ? null : widget.cacheWidth);
+    }
+    if (!mounted) return;
+    setState(() {
+      _imgError = false;
+      _reloadVersion += 1;
+    });
+  }
 
   @override
   void didUpdateWidget(MediaPoster oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reset on a new src: another sync may have repaired the cover ($effect).
+    // Reset on a new src or when syncing completes: cover may now be on disk.
     if (oldWidget.src != widget.src) {
       _imgError = false;
+    } else if (oldWidget.syncing && !widget.syncing) {
+      _resetAndReloadImage();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
+
+    ref.listen<int>(
+      jobsClientProvider.select((s) => s.settledVersion),
+      (previous, next) {
+        if (previous != null && previous != next && (_imgError || widget.syncing)) {
+          _resetAndReloadImage();
+        }
+      },
+    );
 
     final src = widget.src;
     final showImage = src != null && src.startsWith('/') && !_imgError;
@@ -92,15 +118,14 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             fit: BoxFit.cover, // object-cover
             cacheWidth: widget.cacheWidth,
             fullSize: widget.fullSize,
+            syncing: widget.syncing,
+            reloadTrigger: _reloadVersion,
             semanticLabel: widget.alt, // alt
-            errorBuilder: (context, error, stackTrace) {
-              // onerror: пометить сломанной и показать плейсхолдер.
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && !_imgError) {
-                  setState(() => _imgError = true);
-                }
-              });
-              return const SizedBox.expand();
+            errorWidget: const Placeholder404(),
+            onRetryExhausted: () {
+              if (mounted && !_imgError) {
+                setState(() => _imgError = true);
+              }
             },
           )
         else

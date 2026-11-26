@@ -22,6 +22,7 @@ import '../../features/drop-reason/drop_reason_prompt.dart';
 import '../../features/lists/create_list_modal.dart';
 import '../../features/lists/list_picker.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
@@ -160,6 +161,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   DetailedScoreMap _detailedDraft = <String, int>{};
   String? _lastMediaJson;
   bool _imgError = false;
+  int _coverReloadVersion = 0;
   bool _showAllAltTitles = false;
   bool _showAllGenres = false;
   bool _autoRefreshBusy = false;
@@ -195,12 +197,27 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     }
   }
 
+  void _resetAndReloadCover() {
+    final cover = widget.media.coverUrl;
+    if (cover != null && cover.isNotEmpty) {
+      final resolved = resolveTsundokuImageUrl(cover, ref.read(apiBaseUrlProvider));
+      evictTsundokuImageCache(resolved);
+    }
+    if (!mounted) return;
+    setState(() {
+      _imgError = false;
+      _coverReloadVersion += 1;
+    });
+  }
+
   @override
   void didUpdateWidget(covariant DetailSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // $effect: смена coverUrl → сброс imgError.
     if (oldWidget.media.coverUrl != widget.media.coverUrl) {
       _imgError = false;
+    } else if (oldWidget.syncing && !widget.syncing) {
+      _resetAndReloadCover();
     }
     // $effect: смена detailedScoreJson → пересборка draft.
     if (widget.media.detailedScoreJson != _lastMediaJson) {
@@ -510,6 +527,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   // ---- Постер ----
 
   Widget _buildPoster(I18nDictionary t, TsundokuTheme th) {
+    ref.listen<int>(
+      jobsClientProvider.select((s) => s.settledVersion),
+      (previous, next) {
+        if (previous != null &&
+            previous != next &&
+            (_imgError || widget.syncing)) {
+          _resetAndReloadCover();
+        }
+      },
+    );
+
     final media = widget.media;
     final showCover = media.coverUrl != null && !_imgError;
 
@@ -550,12 +578,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           src: media.coverUrl,
           fit: BoxFit.cover,
           alignment: Alignment.topCenter, // object-top
+          syncing: widget.syncing,
+          reloadTrigger: _coverReloadVersion,
           semanticLabel: media.title, // alt
-          errorBuilder: (context, error, stackTrace) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && !_imgError) setState(() => _imgError = true);
-            });
-            return const SizedBox.expand();
+          errorWidget: const MediaCoverPlaceholder(),
+          onRetryExhausted: () {
+            if (mounted && !_imgError) setState(() => _imgError = true);
           },
         ),
       );

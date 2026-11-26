@@ -1,12 +1,118 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
+import 'package:tsundoku_flutter/entities/media/ui/placeholder404.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+
+// Valid 1x1 transparent PNG.
+final Uint8List _kOneByOnePng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
 
 class _TestBaseUrl extends ApiBaseUrlController {
   @override
   String build() => 'http://127.0.0.1:5000';
+}
+
+class _NoopJobs extends JobsClientController {
+  @override
+  void connect() {}
+}
+
+class _FakeHttpOverrides extends HttpOverrides {
+  final int Function(Uri uri) statusCodeFor;
+  final List<Uri> requestedUris = <Uri>[];
+
+  _FakeHttpOverrides(this.statusCodeFor);
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      _FakeHttpClient(this);
+}
+
+class _FakeHttpClient implements HttpClient {
+  final _FakeHttpOverrides _owner;
+  _FakeHttpClient(this._owner);
+
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    _owner.requestedUris.add(url);
+    return _FakeHttpClientRequest(_owner.statusCodeFor(url));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpClientRequest implements HttpClientRequest {
+  final int _statusCode;
+  _FakeHttpClientRequest(this._statusCode);
+
+  @override
+  final HttpHeaders headers = _FakeHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _FakeHttpClientResponse(_statusCode);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  final int _statusCode;
+  _FakeHttpClientResponse(this._statusCode);
+
+  @override
+  int get statusCode => _statusCode;
+
+  @override
+  int get contentLength =>
+      _statusCode == 200 ? _kOneByOnePng.length : 0;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    final Stream<List<int>> inner = _statusCode == 200
+        ? Stream<List<int>>.value(_kOneByOnePng)
+        : const Stream<List<int>>.empty();
+    return inner.listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -149,6 +255,130 @@ void main() {
       expect(images[0].image, isA<ResizeImage>());
       expect((images[0].image as ResizeImage).width, 480);
       expect(images[1].image, isA<NetworkImage>());
+    });
+
+    testWidgets(
+        'retries transient 404 on /media-assets/... up to 3 times (1s -> 2s -> 3.5s) with ?retry=attempt and recovers',
+        (tester) async {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+
+      final overrides = _FakeHttpOverrides((uri) {
+        // First 2 requests (initial + retry=1) return 404; retry=2 returns 200 PNG.
+        return uri.queryParameters['retry'] == '2' ? 200 : 404;
+      });
+      debugNetworkImageHttpClientProvider = () => _FakeHttpClient(overrides);
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+
+      final container = ProviderContainer(overrides: [
+        apiBaseUrlProvider.overrideWith(_TestBaseUrl.new),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ]);
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SizedBox(
+              width: 200,
+              height: 300,
+              child: MediaPoster(
+                src: '/media-assets/anilist-1/cover/thumb.webp',
+                alt: 'AniList Title',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(overrides.requestedUris.length, 1);
+      expect(overrides.requestedUris.last.queryParameters['retry'], isNull);
+      expect(find.byType(Placeholder404), findsOneWidget);
+
+      // 1.0s -> retry=1 (still 404)
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump();
+      expect(overrides.requestedUris.length, 2);
+      expect(overrides.requestedUris.last.queryParameters['retry'], '1');
+
+      // 2.0s -> retry=2 (200 OK!)
+      await tester.pump(const Duration(milliseconds: 2000));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.pump();
+      expect(overrides.requestedUris.length, 3);
+      expect(overrides.requestedUris.last.queryParameters['retry'], '2');
+      expect(find.byType(Placeholder404), findsNothing);
+    });
+
+    testWidgets(
+        'resets _imgError, evicts cache and reloads when jobsClient.settledVersion increments after exhausted retries',
+        (tester) async {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+
+      var allowSuccess = false;
+      final overrides = _FakeHttpOverrides((_) => allowSuccess ? 200 : 404);
+      debugNetworkImageHttpClientProvider = () => _FakeHttpClient(overrides);
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+
+      final container = ProviderContainer(overrides: [
+        apiBaseUrlProvider.overrideWith(_TestBaseUrl.new),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ]);
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: SizedBox(
+              width: 200,
+              height: 300,
+              child: MediaPoster(
+                src: '/media-assets/anilist-2/cover/thumb.webp',
+                alt: 'AniList Title 2',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2000));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3500));
+      await tester.pump();
+      await tester.pump();
+
+      // Initial + 3 retries = 4 requests, all 404 -> exhausted.
+      expect(overrides.requestedUris.length, 4);
+      expect(find.byType(Placeholder404), findsOneWidget);
+
+      // Background enrichment finishes on disk and settledVersion increments.
+      allowSuccess = true;
+      container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
+        'jobId': 'j-cover',
+        'mediaId': 'anilist-2',
+        'title': 'Enrich',
+        'progressPercent': 100,
+        'currentStep': 'Done',
+        'status': 'Completed',
+        'startedAt': '2026-01-01T00:00:00Z',
+      }));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(overrides.requestedUris.length, 5);
+      expect(find.byType(Placeholder404), findsNothing);
+      // Clean up eviction timer inside JobsClientController.
+      container.read(jobsClientProvider.notifier).disconnect();
     });
   });
 }

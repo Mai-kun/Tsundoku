@@ -7,6 +7,8 @@
 /// - Кнопка завершения работы приложения (exitApp)
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +20,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
+import '../../../shared/utils/ui_settings.dart';
 
 class DesktopTab extends ConsumerStatefulWidget {
   const DesktopTab({super.key});
@@ -80,6 +83,13 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
       _appSettings = next;
       _saving = true;
     });
+    if (closeAction != null) {
+      unawaited(ref.read(uiSettingsProvider.notifier).setOnCloseAction(
+            closeAction == AppCloseAction.exitAll
+                ? OnCloseActionPref.exit
+                : OnCloseActionPref.tray,
+          ));
+    }
 
     final t = ref.read(tProvider);
     try {

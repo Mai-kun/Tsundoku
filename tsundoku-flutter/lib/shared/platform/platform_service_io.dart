@@ -10,7 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/painting.dart' show Color, Size;
+import 'package:flutter/painting.dart' show Color, Size, VoidCallback;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
@@ -19,13 +19,24 @@ import 'platform_service.dart';
 
 PlatformService platformService = const IoPlatformService();
 
+class _NativeCloseListener with WindowListener {
+  final VoidCallback _onClose;
+  _NativeCloseListener(this._onClose);
+
+  @override
+  void onWindowClose() => _onClose();
+}
+
 class IoPlatformService implements PlatformService {
   const IoPlatformService();
+
+  static bool _windowInitialized = false;
 
   @override
   Future<void> initWindow() async {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       await windowManager.ensureInitialized();
+      _windowInitialized = true;
       const windowOptions = WindowOptions(
         size: Size(1440, 900),
         minimumSize: Size(960, 640),
@@ -35,10 +46,30 @@ class IoPlatformService implements PlatformService {
         title: 'Tsundoku',
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.setPreventClose(true);
         await windowManager.show();
         await windowManager.focus();
       });
     }
+  }
+
+  @override
+  Future<void> setPreventClose(bool prevent) async {
+    if (!_windowInitialized) return;
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      await windowManager.setPreventClose(prevent);
+    }
+  }
+
+  @override
+  VoidCallback addWindowCloseListener(VoidCallback onClose) {
+    if (!_windowInitialized ||
+        !(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+      return () {};
+    }
+    final listener = _NativeCloseListener(onClose);
+    windowManager.addListener(listener);
+    return () => windowManager.removeListener(listener);
   }
 
   @override
@@ -126,8 +157,9 @@ class IoPlatformService implements PlatformService {
 
   @override
   Future<void> closeWindow() async {
+    if (!_windowInitialized) return;
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
-      await windowManager.close();
+      await windowManager.destroy();
     }
   }
 }

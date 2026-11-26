@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 import 'package:web/web.dart' as web;
 
@@ -21,6 +22,12 @@ class WebPlatformService implements PlatformService {
   Future<void> initWindow() async {
     // В Web размер окна и заголовок контролируются браузером.
   }
+
+  @override
+  Future<void> setPreventClose(bool prevent) async {}
+
+  @override
+  VoidCallback addWindowCloseListener(VoidCallback onClose) => () {};
 
   @override
   Future<void> copyText(String text) async {

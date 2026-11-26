@@ -4,6 +4,7 @@
 library;
 
 import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 import 'platform_service.dart';
 
@@ -12,6 +13,12 @@ PlatformService platformService = _UnsupportedPlatformService();
 class _UnsupportedPlatformService implements PlatformService {
   @override
   Future<void> initWindow() async {}
+
+  @override
+  Future<void> setPreventClose(bool prevent) async {}
+
+  @override
+  VoidCallback addWindowCloseListener(VoidCallback onClose) => () {};
 
   @override
   Future<void> copyText(String text) async => _unsupported();

@@ -2,17 +2,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
 
 /// Widget-тесты `CloseAppModal.svelte`: выбор tray/exit, Apply с биндингами,
-/// Cancel/Esc → onClose.
+/// Cancel/Esc → onClose, а также forcePrompt vs обычный режим с чекбоксом.
 void main() {
   late ProviderContainer container;
   var closed = 0;
   var exitCalled = 0;
   var toastShown = 0;
 
-  Future<void> pumpModal(WidgetTester tester) async {
+  Future<void> pumpModal(
+    WidgetTester tester, {
+    bool forcePrompt = false,
+  }) async {
     closed = 0;
     exitCalled = 0;
     toastShown = 0;
@@ -20,6 +25,7 @@ void main() {
       container: container,
       child: MaterialApp(
         home: CloseAppModal(
+          forcePrompt: forcePrompt,
           onClose: () => closed += 1,
           closeWindow: () async {},
           showToast:
@@ -31,6 +37,7 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     container = ProviderContainer();
     addTearDown(container.dispose);
   });
@@ -73,5 +80,61 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(closed, 1);
+  });
+
+  testWidgets(
+      'forcePrompt: false показывает чекбокс «Запомнить мой выбор» и сохраняет выбор при Apply',
+      (tester) async {
+    await container
+        .read(uiSettingsProvider.notifier)
+        .setOnCloseAction(OnCloseActionPref.ask);
+    await pumpModal(tester, forcePrompt: false);
+
+    expect(find.text('Запомнить мой выбор'), findsOneWidget);
+    expect(
+      find.textContaining('Окно открыто по нажатию кнопки завершения'),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('Запомнить мой выбор'));
+    await tester.pump();
+    await tester.tap(find.text('Полный выход из Tsundoku'));
+    await tester.pump();
+    await tester.tap(find.text('Применить'));
+    await tester.pump();
+
+    expect(
+      container.read(uiSettingsProvider).onCloseAction,
+      OnCloseActionPref.exit,
+    );
+  });
+
+  testWidgets(
+      'forcePrompt: true скрывает чекбокс, показывает подсказку и не перезаписывает настройку крестика',
+      (tester) async {
+    await container
+        .read(uiSettingsProvider.notifier)
+        .setOnCloseAction(OnCloseActionPref.tray);
+    await pumpModal(tester, forcePrompt: true);
+
+    expect(find.text('Запомнить мой выбор'), findsNothing);
+    expect(
+      find.textContaining('Окно открыто по нажатию кнопки завершения'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Настройки → Приложение'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Полный выход из Tsundoku'));
+    await tester.pump();
+    await tester.tap(find.text('Применить'));
+    await tester.pump();
+
+    expect(
+      container.read(uiSettingsProvider).onCloseAction,
+      OnCloseActionPref.tray,
+    );
   });
 }

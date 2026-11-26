@@ -122,6 +122,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   AppView _previousView = AppViews.home;
   int _mediaRevision = 0;
   bool _isExitModalOpen = false; // CloseAppModal ✓
+  bool _exitModalForcePrompt = false;
+  VoidCallback? _removeWindowCloseListener;
   bool _firstRunSetupRequired = false; // FirstRunStorageModal ✓
   final Map<String, SmoothScrollController> _viewScrollControllers =
       <String, SmoothScrollController>{};
@@ -197,6 +199,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
     // appExit: биндинги окна/тостов.
     _appExit = AppExit(ref.read(apiClientProvider));
+    unawaited(platformService.setPreventClose(true));
+    _removeWindowCloseListener = platformService.addWindowCloseListener(() {
+      unawaited(handleExitClick(forcePrompt: false));
+    });
     // Конфиг вынесенных категорий до первого рендера роутинга + восстановление
     // последнего вынесенного view (readRoute откатил его на home).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,6 +244,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   @override
   void dispose() {
+    _removeWindowCloseListener?.call();
+    _removeWindowCloseListener = null;
     for (final ctrl in _viewScrollControllers.values) {
       ctrl.dispose();
     }
@@ -372,10 +380,20 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   // Exit flow.
   // ------------------------------------------------------------------
 
-  Future<void> handleExitClick() async {
+  Future<void> handleExitClick({bool forcePrompt = false}) async {
+    if (forcePrompt) {
+      setState(() {
+        _exitModalForcePrompt = true;
+        _isExitModalOpen = true;
+      });
+      return;
+    }
     final action = ref.read(uiSettingsProvider).onCloseAction;
     if (action == OnCloseActionPref.ask) {
-      setState(() => _isExitModalOpen = true);
+      setState(() {
+        _exitModalForcePrompt = false;
+        _isExitModalOpen = true;
+      });
       return;
     }
     if (action == OnCloseActionPref.exit) {
@@ -476,7 +494,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         label: t.tr('header.exit'),
         icon: 'power',
         kind: 'danger',
-        action: () => unawaited(handleExitClick()),
+        action: () => unawaited(handleExitClick(forcePrompt: true)),
       ),
     ]);
   }
@@ -734,7 +752,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                   header: Header(
                     title: title,
                     onSearch: () => openSearch(),
-                    onExitClick: () => unawaited(handleExitClick()),
+                    onExitClick: () =>
+                        unawaited(handleExitClick(forcePrompt: true)),
                   ),
                   bodyOverride: mainContent,
                 ),
@@ -746,7 +765,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               BackgroundJobsModal(onMediaChanged: mediaChanged),
             if (_isExitModalOpen)
               CloseAppModal(
-                onClose: () => setState(() => _isExitModalOpen = false),
+                forcePrompt: _exitModalForcePrompt,
+                onClose: () => setState(() {
+                  _isExitModalOpen = false;
+                  _exitModalForcePrompt = false;
+                }),
                 closeWindow: () => platformService.closeWindow(),
                 showToast: ({required title, required description}) {
                   showToast(

@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
 import 'package:tsundoku_flutter/views/goals_view.dart';
 import 'package:tsundoku_flutter/views/history_view.dart';
@@ -17,6 +19,7 @@ import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/lists_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
+import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -102,6 +105,51 @@ class _StubAdapter implements HttpClientAdapter {
 class _NoopJobs extends JobsClientController {
   @override
   void connect() {}
+}
+
+class _FakeClosePlatformService implements PlatformService {
+  bool preventClose = false;
+  int closeWindowCalls = 0;
+  VoidCallback? closeListener;
+
+  @override
+  Future<void> initWindow() async {}
+
+  @override
+  Future<void> setPreventClose(bool prevent) async {
+    preventClose = prevent;
+  }
+
+  @override
+  VoidCallback addWindowCloseListener(VoidCallback onClose) {
+    closeListener = onClose;
+    return () {
+      if (identical(closeListener, onClose)) closeListener = null;
+    };
+  }
+
+  @override
+  Future<void> closeWindow() async {
+    closeWindowCalls += 1;
+  }
+
+  @override
+  Future<void> copyText(String text) async {}
+
+  @override
+  Future<void> copyImagePng(Uint8List pngBytes) async {}
+
+  @override
+  Future<({Uint8List bytes, String mimeType})?> pasteImage() async => null;
+
+  @override
+  Future<void> saveFile({required String suggestedName, required Uint8List bytes}) async {}
+
+  @override
+  Future<({String name, Uint8List bytes})?> pickFile() async => null;
+
+  @override
+  Future<void> openExternalUrl(String url) async {}
 }
 
 void main() {
@@ -242,5 +290,56 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(CreateModal), findsOneWidget);
+  });
+
+  testWidgets(
+      'Header power button always opens CloseAppModal with forcePrompt=true, while native close honors saved preference',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'tsundoku_on_close_action': 'tray',
+    });
+    final fakePlatform = _FakeClosePlatformService();
+    final prevPlatform = platformService;
+    platformService = fakePlatform;
+    addTearDown(() => platformService = prevPlatform);
+
+    final api = buildStubApi();
+
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(api),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(fakePlatform.preventClose, isTrue);
+    expect(fakePlatform.closeListener, isNotNull);
+
+    // 1. Native close button `[✕]` with saved 'tray' executes immediately without modal.
+    fakePlatform.closeListener!.call();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(fakePlatform.closeWindowCalls, 1);
+    expect(find.byType(CloseAppModal), findsNothing);
+
+    // 2. Header `[⏻]` always opens CloseAppModal(forcePrompt: true) without checkbox.
+    await tester.tap(find.byIcon(LucideIcons.power));
+    await tester.pump();
+    expect(find.byType(CloseAppModal), findsOneWidget);
+    final modal = tester.widget<CloseAppModal>(find.byType(CloseAppModal));
+    expect(modal.forcePrompt, isTrue);
+    expect(find.text('Запомнить мой выбор'), findsNothing);
+    expect(
+      find.textContaining('Окно открыто по нажатию кнопки завершения'),
+      findsOneWidget,
+    );
   });
 }

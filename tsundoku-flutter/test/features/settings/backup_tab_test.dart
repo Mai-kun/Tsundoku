@@ -31,6 +31,12 @@ class _FakePlatformService implements PlatformService {
   Future<void> initWindow() async {}
 
   @override
+  Future<void> setPreventClose(bool prevent) async {}
+
+  @override
+  VoidCallback addWindowCloseListener(VoidCallback onClose) => () {};
+
+  @override
   Future<void> copyText(String text) async {}
 
   @override

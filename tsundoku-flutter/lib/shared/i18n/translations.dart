@@ -69,6 +69,11 @@ const Map<String, Object> translations = {
     'backgroundToast': { 'ru': 'Tsundoku работает в фоне — иконка в системном трее. Можно закрыть вкладку.', 'en': 'Tsundoku runs in the background — see the tray icon. You can close this tab.' },
     'exitDescription': { 'ru': 'Останавливает сервер, закрывает окно и выгружает иконку из трея.', 'en': 'Stops the server, closes the window, and removes the tray icon.' },
     'exitTitle': { 'ru': 'Полный выход из Tsundoku', 'en': 'Exit Tsundoku completely' },
+    'forcePromptHint': {
+      'ru': 'Окно открыто по нажатию кнопки завершения в панели приложения — здесь всегда можно разово выбрать действие. Для системного крестика окна (✕) действует сохранённая настройка в разделе Настройки → Приложение.',
+      'en': 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.',
+    },
+    'rememberChoice': { 'ru': 'Запомнить мой выбор', 'en': 'Remember my choice' },
     'stoppedDescription': { 'ru': 'Эту вкладку можно закрыть', 'en': 'You can close this tab' },
     'stoppedTitle': { 'ru': 'Tsundoku успешно остановлен', 'en': 'Tsundoku has stopped' },
     'title': { 'ru': 'Управление Tsundoku', 'en': 'Tsundoku Power' },

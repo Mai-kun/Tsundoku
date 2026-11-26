@@ -7,12 +7,20 @@
 library;
 
 import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 abstract interface class PlatformService {
   /// Инициализация параметров окна десктопного приложения (стартовый размер
   /// 1440×900, min 960×640, title "Tsundoku", тёмный фон #0d0f14).
   /// На Web — no-op.
   Future<void> initWindow();
+
+  /// Включает/отключает перехват нативного закрытия окна (крестик `[✕]` / Alt+F4).
+  Future<void> setPreventClose(bool prevent);
+
+  /// Регистрирует обработчик попытки закрытия нативного окна; возвращает функцию
+  /// отписки.
+  VoidCallback addWindowCloseListener(VoidCallback onClose);
 
   /// `navigator.clipboard.writeText` (копирование названия/URL обложки).
   Future<void> copyText(String text);

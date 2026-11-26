@@ -317,7 +317,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
               onExit: (_) {
                 if (widget.openOnHover) _scheduleClose();
               },
-              child: menu,
+              child: TsundokuScrollBarrier(child: menu),
             ),
           ),
         );

@@ -15,6 +15,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n/index.dart';
 import 'context_menu_controller.dart';
 import 'hold_to_delete.dart';
+import 'tsundoku_scroll.dart';
 
 /// Мост имя-иконки → IconData 1-в-1 с map из исходника.
 const Map<String, IconData> contextMenuIcons = <String, IconData>{
@@ -165,55 +166,57 @@ class _ContextMenuState extends ConsumerState<ContextMenu> {
     final position = _renderedPosition ?? Offset(state.x, state.y);
     final isPositioned = _renderedPosition != null;
 
-    return Stack(
-      children: [
-        // Outside close: pointerdown вне меню — как исходник (capture).
-        Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => _closeMenu(),
-          child: const SizedBox.expand(),
-        ),
-        Positioned(
-          left: position.dx,
-          top: position.dy,
-          child: Opacity(
-            opacity: isPositioned ? 1.0 : 0.0, // visibility hidden до позиции
-            child: ListenableBuilder(
-              listenable: _menuHold.changes,
-              builder: (context, _) => _MenuPanel(
-                items: state.items,
-                deletingLabel: t.tr('holdToDelete.deleting'),
-                hintLabel: t.tr('holdToDelete.hint'),
-                title: t.tr('contextMenu.title'),
-                onEscape: _closeMenu,
-                expandedSubmenu: _expandedSubmenu,
-                openSubmenuToLeft: _openSubmenuToLeft,
-                onSubmenuToggle: (id) {
-                  setState(() {
-                    _expandedSubmenu = _expandedSubmenu == id ? null : id;
-                  });
-                },
-                onSubmenuClose: () {
-                  setState(() => _expandedSubmenu = null);
-                  _closeMenu();
-                },
-                heldItemId: _heldItemId,
-                hintItemId: _hintItemId,
-                menuHold: _menuHold,
-                heldItem: _heldItem,
-                onHoldStart: (item) {
-                  setState(() {
-                    _heldItem = item;
-                    _heldItemId = item.id;
-                  });
-                  _menuHold.press();
-                },
-                onHoldRelease: () => _menuHold.release(),
+    return TsundokuScrollBarrier(
+      child: Stack(
+        children: [
+          // Outside close: pointerdown вне меню — как исходник (capture).
+          Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (_) => _closeMenu(),
+            child: const SizedBox.expand(),
+          ),
+          Positioned(
+            left: position.dx,
+            top: position.dy,
+            child: Opacity(
+              opacity: isPositioned ? 1.0 : 0.0, // visibility hidden до позиции
+              child: ListenableBuilder(
+                listenable: _menuHold.changes,
+                builder: (context, _) => _MenuPanel(
+                  items: state.items,
+                  deletingLabel: t.tr('holdToDelete.deleting'),
+                  hintLabel: t.tr('holdToDelete.hint'),
+                  title: t.tr('contextMenu.title'),
+                  onEscape: _closeMenu,
+                  expandedSubmenu: _expandedSubmenu,
+                  openSubmenuToLeft: _openSubmenuToLeft,
+                  onSubmenuToggle: (id) {
+                    setState(() {
+                      _expandedSubmenu = _expandedSubmenu == id ? null : id;
+                    });
+                  },
+                  onSubmenuClose: () {
+                    setState(() => _expandedSubmenu = null);
+                    _closeMenu();
+                  },
+                  heldItemId: _heldItemId,
+                  hintItemId: _hintItemId,
+                  menuHold: _menuHold,
+                  heldItem: _heldItem,
+                  onHoldStart: (item) {
+                    setState(() {
+                      _heldItem = item;
+                      _heldItemId = item.id;
+                    });
+                    _menuHold.press();
+                  },
+                  onHoldRelease: () => _menuHold.release(),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

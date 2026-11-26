@@ -769,20 +769,22 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         }
         return KeyEventResult.ignored;
       },
-      child: Stack(
-        children: [
-          // Backdrop (blur имитируется полупрозрачным #0d0f14/80).
-          Positioned.fill(
-            child: GestureDetector(
-              onSecondaryTap: () {}, // контекст-меню страницы не достаётся
-              child: Container(color: const Color(0xCC0D0F14)),
+      child: TsundokuScrollBarrier(
+        child: Stack(
+          children: [
+            // Backdrop (blur имитируется полупрозрачным #0d0f14/80).
+            Positioned.fill(
+              child: GestureDetector(
+                onSecondaryTap: () {}, // контекст-меню страницы не достаётся
+                child: Container(color: const Color(0xCC0D0F14)),
+              ),
             ),
-          ),
-          if (desktop) ..._buildDesktop(t, th, size),
-          if (!desktop) ..._buildMobile(t, th),
-          // Floating control bar.
-          _buildControlBar(t, th),
-        ],
+            if (desktop) ..._buildDesktop(t, th, size),
+            if (!desktop) ..._buildMobile(t, th),
+            // Floating control bar.
+            _buildControlBar(t, th),
+          ],
+        ),
       ),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
 void main() {
@@ -199,5 +201,115 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(scrollable.position.pixels, closeTo(120.0, 0.01));
+  });
+
+  testWidgets(
+      'overscroll-behavior: contain prevents nested vertical scroll from scrolling outer page even past edge',
+      (tester) async {
+    final outerController = createTsundokuScrollController();
+    final innerController = createTsundokuScrollController();
+    addTearDown(outerController.dispose);
+    addTearDown(innerController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          width: 400,
+          height: 500,
+          child: SingleChildScrollView(
+            controller: outerController,
+            child: Column(
+              children: [
+                const SizedBox(height: 100),
+                SizedBox(
+                  key: const Key('nested-box'),
+                  height: 200,
+                  child: TsundokuSmoothScrollView(
+                    controller: innerController,
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < 12; i++)
+                          SizedBox(height: 50, child: Text('Nested $i')),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 1200),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final innerCenter = tester.getCenter(find.byKey(const Key('nested-box')));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(innerCenter));
+
+    // Scroll rapidly beyond maxScrollExtent (content 600 - viewport 200 = 400).
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 300)));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 300)));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 300)));
+    await tester.pumpAndSettle();
+
+    expect(innerController.offset, closeTo(400.0, 0.01));
+    expect(outerController.offset, 0.0);
+
+    // Additional wheel tick while sitting at maxScrollExtent still stays contained.
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 200)));
+    await tester.pumpAndSettle();
+    expect(outerController.offset, 0.0);
+  });
+
+  testWidgets(
+      'TsundokuModal blocks PointerScrollEvent from leaking to background page',
+      (tester) async {
+    final backgroundController = createTsundokuScrollController();
+    addTearDown(backgroundController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: SizedBox(
+          width: 800,
+          height: 600,
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                controller: backgroundController,
+                child: const SizedBox(height: 2000, width: 800),
+              ),
+              TsundokuModal(
+                isOpen: true,
+                onClose: () {},
+                child: const SizedBox(
+                  key: Key('modal-inner'),
+                  width: 300,
+                  height: 200,
+                  child: Text('Modal content'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final modalCenter = tester.getCenter(find.byKey(const Key('modal-inner')));
+    final pointer = TestPointer(2, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(modalCenter));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 250)));
+    await tester.pumpAndSettle();
+
+    expect(backgroundController.offset, 0.0);
+
+    // Also over backdrop area.
+    await tester.sendEventToBinding(pointer.hover(const Offset(20, 20)));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 250)));
+    await tester.pumpAndSettle();
+
+    expect(backgroundController.offset, 0.0);
   });
 }

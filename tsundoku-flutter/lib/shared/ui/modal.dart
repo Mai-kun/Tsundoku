@@ -9,6 +9,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tsundoku_theme.dart';
+import 'tsundoku_scroll.dart';
 
 /// `"md" | "lg" | "xl" | "search" | "jobs"`.
 enum ModalSize { md, lg, xl, search, jobs }
@@ -95,56 +96,58 @@ class TsundokuModal extends StatelessWidget {
     final vp = MediaQuery.sizeOf(context);
     final geometry = ModalGeometry.of(size, vp.width, vp.height);
 
-    return Stack(
-      children: [
-        // backdrop: bg-[#090b10]/80
-        ModalBarrier(
-          dismissible: closable,
-          onDismiss: onClose,
-          color: const Color(0xCC090B10),
-        ),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16), // p-4
-            child: Material(
-              color: const Color(0xFF151A26), // bg-[#151a26] modal-panel
-              elevation: 24,
-              shadowColor: Colors.black.withAlpha(153), // shadow-2xl shadow-black/60
-              // rounded-xl + border-white/[0.08] — только через shape:
-              // Material запрещает borderRadius вместе с shape.
-              shape: RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(TsundokuPalette.radiusBox),
-                side: BorderSide(color: Colors.white.withAlpha(20)),
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  // CSS: width + max-width → ширина = min(width, maxWidth).
-                  // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
-                  maxWidth: (geometry.width != null
-                          ? (geometry.maxWidth != null &&
-                                  geometry.width! > geometry.maxWidth!
-                              ? geometry.maxWidth
-                              : geometry.width)
-                          : geometry.maxWidth) ??
-                      double.infinity,
-                  maxHeight: geometry.maxHeight ?? double.infinity,
+    return TsundokuScrollBarrier(
+      child: Stack(
+        children: [
+          // backdrop: bg-[#090b10]/80
+          ModalBarrier(
+            dismissible: closable,
+            onDismiss: onClose,
+            color: const Color(0xCC090B10),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16), // p-4
+              child: Material(
+                color: const Color(0xFF151A26), // bg-[#151a26] modal-panel
+                elevation: 24,
+                shadowColor: Colors.black.withAlpha(153), // shadow-2xl shadow-black/60
+                // rounded-xl + border-white/[0.08] — только через shape:
+                // Material запрещает borderRadius вместе с shape.
+                shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(TsundokuPalette.radiusBox),
+                  side: BorderSide(color: Colors.white.withAlpha(20)),
                 ),
-                child: Padding(
-                  padding: contentPadding ?? const EdgeInsets.all(16),
-                  child: geometry.stretchColumn
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [Flexible(child: child)],
-                        )
-                      : child,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // CSS: width + max-width → ширина = min(width, maxWidth).
+                    // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
+                    maxWidth: (geometry.width != null
+                            ? (geometry.maxWidth != null &&
+                                    geometry.width! > geometry.maxWidth!
+                                ? geometry.maxWidth
+                                : geometry.width)
+                            : geometry.maxWidth) ??
+                        double.infinity,
+                    maxHeight: geometry.maxHeight ?? double.infinity,
+                  ),
+                  child: Padding(
+                    padding: contentPadding ?? const EdgeInsets.all(16),
+                    child: geometry.stretchColumn
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [Flexible(child: child)],
+                          )
+                        : child,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

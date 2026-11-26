@@ -279,9 +279,10 @@ class SettingsViewState extends ConsumerState<SettingsView> {
                 ),
               ),
               padding: const EdgeInsets.all(12), // p-3
-              child: ListView.separated(
-                controller: _sidebarScroll,
-                itemCount: visibleTabs.length,
+              child: TsundokuScrollContain(
+                child: ListView.separated(
+                  controller: _sidebarScroll,
+                  itemCount: visibleTabs.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 6), // space-y-1.5
                 itemBuilder: (context, index) {
                   final tab = visibleTabs[index];
@@ -322,6 +323,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
                     ),
                   );
                 },
+              ),
               ),
             ),
 

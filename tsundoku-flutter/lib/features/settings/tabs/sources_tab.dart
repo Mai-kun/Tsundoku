@@ -415,8 +415,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       } catch (_) {}
     }
 
-    final hasSimkl = sources.any((s) => s.id == 'simkl');
-    if (hasSimkl) {
+    final simkl = sources.where((s) => s.id == 'simkl').firstOrNull;
+    if (simkl != null && !simkl.hasSession) {
       try {
         final detected = await api.detectSimklBrowserSession();
         if (detected != null && detected.success) {
@@ -957,13 +957,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildDatabaseCard(OfflineDatabaseStatusDto db, I18nDictionary t, TsundokuTheme theme) {
-    return Container(
+    return _HoverSurfaceCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0x08FFFFFF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
-      ),
+      borderRadius: 12,
+      color: const Color(0x08FFFFFF),
+      hoverColor: const Color(0x0DFFFFFF),
+      borderColor: const Color(0x1AFFFFFF),
+      hoverBorderColor: const Color(0x33FFFFFF),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1418,13 +1418,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final isProxied = source.isProxied == true;
     final togglingProxy = _togglingProxySource == source.id;
 
-    return Container(
+    return _HoverSurfaceCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0x05FFFFFF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: sTheme.border),
-      ),
+      borderRadius: 12,
+      color: const Color(0x05FFFFFF),
+      hoverColor: const Color(0x0AFFFFFF),
+      borderColor: sTheme.border,
+      hoverBorderColor: sTheme.accent.withValues(alpha: 0.45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1474,7 +1474,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             size: BadgeSize.sm,
                             child: Text(t.tr('settingsModal.sources.optionalKey')),
                           )
-                        else if (source.requiresApiKey)
+                        else if (source.requiresApiKey) ...[
                           TsundokuBadge(
                             tone: source.hasKey ? BadgeTone.success : BadgeTone.warning,
                             size: BadgeSize.sm,
@@ -1483,7 +1483,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                                   ? t.tr('settingsModal.sources.keyConfigured')
                                   : t.tr('settingsModal.sources.keyRequired'),
                             ),
-                          )
+                          ),
+                          if (source.id == 'simkl' && source.hasSession)
+                            const TsundokuBadge(
+                              tone: BadgeTone.success,
+                              size: BadgeSize.sm,
+                              child: Text('Сессия активна'),
+                            ),
+                        ]
                         else
                           TsundokuBadge(
                             tone: BadgeTone.info,
@@ -1698,6 +1705,26 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (source.hasSession && source.maskedSession != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
+                  const SizedBox(width: 6),
+                  const Text('Сессия Simkl активна: ', style: TextStyle(fontSize: 12, color: Color(0xFF34D399))),
+                  Text(source.maskedSession!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Авторизуйтесь на simkl.com в браузере, чтобы подхватить токен сессии автоматически.',
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+            ),
           Row(
             children: [
               OutlinedButton.icon(
@@ -1709,7 +1736,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 icon: _detectingSimkl
                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(LucideIcons.refreshCw, size: 13),
-                label: const Text('Подхватить сессию из браузера', style: TextStyle(fontSize: 12)),
+                label: Text(
+                  source.hasSession ? 'Обновить сессию из браузера' : 'Подхватить сессию из браузера',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -1758,7 +1788,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         : t.tr('settingsModal.sources.inputPlaceholder')),
                 suffix: IconButton(
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   icon: Icon(showKey ? LucideIcons.eyeOff : LucideIcons.eye, size: 14),
                   onPressed: () => setState(() => _showKeys[source.id] = !showKey),
                 ),
@@ -1836,6 +1869,54 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HoverSurfaceCard extends StatefulWidget {
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final Color color;
+  final Color hoverColor;
+  final Color borderColor;
+  final Color hoverBorderColor;
+  final Widget child;
+
+  const _HoverSurfaceCard({
+    required this.padding,
+    required this.borderRadius,
+    required this.color,
+    required this.hoverColor,
+    required this.borderColor,
+    required this.hoverBorderColor,
+    required this.child,
+  });
+
+  @override
+  State<_HoverSurfaceCard> createState() => _HoverSurfaceCardState();
+}
+
+class _HoverSurfaceCardState extends State<_HoverSurfaceCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: widget.padding,
+        decoration: BoxDecoration(
+          color: _hovered ? widget.hoverColor : widget.color,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          border: Border.all(
+            color: _hovered ? widget.hoverBorderColor : widget.borderColor,
+          ),
+        ),
+        child: widget.child,
       ),
     );
   }

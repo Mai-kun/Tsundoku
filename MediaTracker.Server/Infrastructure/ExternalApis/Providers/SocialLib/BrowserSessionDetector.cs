@@ -1,7 +1,11 @@
 using System.Text;
 using System.Text.Json;
+using MediaTracker.Server.Features.Settings.SaveSourceKey;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
@@ -45,6 +49,79 @@ public static class BrowserSessionDetector
 
     /// <summary>Origin folders that belong to Simkl and are skipped by the SocialLib scan.</summary>
     private const string SimklOriginFragment = "simkl";
+
+    private static readonly SemaphoreSlim SimklAutoDetectLock = new(1, 1);
+    private static long _lastSimklAutoDetectTicks;
+    private static readonly TimeSpan SimklAutoDetectCooldown = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Shared auto-pickup for Simkl Auth V2: if <see cref="ExternalApiOptions.SimklUserToken"/> is not
+    /// configured yet, probes local browsers once per cooldown window and binds any detected token.
+    /// </summary>
+    public static async Task TryAutoDetectAndBindSimklSessionAsync(
+        IOptions<ExternalApiOptions> options,
+        IServiceScopeFactory? scopeFactory,
+        CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
+
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        var lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
+        if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
+        {
+            return;
+        }
+
+        if (!await SimklAutoDetectLock.WaitAsync(0, ct))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
+
+            nowTicks = DateTimeOffset.UtcNow.Ticks;
+            lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
+            if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
+            {
+                return;
+            }
+
+            Interlocked.Exchange(ref _lastSimklAutoDetectTicks, nowTicks);
+            var session = await TryDetectSimklSessionAsync(ct);
+            if (session is null) return;
+
+            options.Value.SetKey(ImportOnlyKeySources.SimklSession, session.Token);
+
+            if (scopeFactory is not null)
+            {
+                try
+                {
+                    using var scope = scopeFactory.CreateScope();
+                    var saveKey = scope.ServiceProvider.GetService<ISaveSourceKeyHandler>();
+                    if (saveKey is not null)
+                    {
+                        await saveKey.HandleAsync(
+                            new SaveSourceKeyCommand(ImportOnlyKeySources.SimklSession, session.Token),
+                            ct);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Serilog.Log.Debug(ex, "[Auth] Failed to persist auto-detected Simkl session");
+                }
+            }
+
+            Serilog.Log.Information(
+                "[Auth] Automatically detected and bound Simkl session from {Source}",
+                session.SourcePath);
+        }
+        finally
+        {
+            SimklAutoDetectLock.Release();
+        }
+    }
 
     public static Task<BrowserSession?> TryDetectSessionAsync(CancellationToken ct = default)
     {
@@ -179,12 +256,77 @@ public static class BrowserSessionDetector
             }
         }
 
+        foreach (var cookiesDb in EnumerateChromiumCookieDbs(chromiumRoots))
+        {
+            ct.ThrowIfCancellationRequested();
+            var session = TrySimklChromiumCookiesDb(cookiesDb, stats);
+            if (session is not null)
+            {
+                Serilog.Log.Information("Simkl session found in Chromium Cookies: {CookiesDb}", cookiesDb);
+                return Task.FromResult<BrowserSession?>(session);
+            }
+        }
+
         Serilog.Log.Information(
             "Simkl session not found. Checked paths: {Paths}. sqlite checked: {Databases}. Domains seen: {Domains}",
             string.Join(", ", allCheckedPaths),
             stats.DatabaseCount,
             stats.Domains.Count == 0 ? "(none)" : string.Join(", ", stats.Domains));
         return Task.FromResult<BrowserSession?>(null);
+    }
+
+    private static bool IsSimklAuthCookieName(string name) =>
+        AuthKeys.Contains(name, StringComparer.OrdinalIgnoreCase)
+        || name.Contains("token", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("auth", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("simkl", StringComparison.OrdinalIgnoreCase);
+
+    internal static BrowserSession? TrySimklChromiumCookiesDb(string cookiesDbPath, DetectionStats? stats = null)
+    {
+        if (!File.Exists(cookiesDbPath)) return null;
+        if (stats is not null) stats.DatabaseCount++;
+
+        var profileName = Directory.GetParent(cookiesDbPath)?.Name is "Network"
+            ? Directory.GetParent(Path.GetDirectoryName(cookiesDbPath)!)?.Name ?? "Chromium"
+            : Directory.GetParent(cookiesDbPath)?.Name ?? "Chromium";
+
+        foreach (var (host, name, value) in ReadSqliteSnapshot(cookiesDbPath, TryQueryChromiumCookiesRows))
+        {
+            if (!host.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsSimklAuthCookieName(name)) continue;
+
+            var session = ParseSimklValue(value, $"{profileName}/Cookies");
+            if (session is not null) return session;
+        }
+
+        return null;
+    }
+
+    internal static IEnumerable<(string Host, string Name, string Value)> TryQueryChromiumCookiesRows(string dbPath)
+    {
+        var results = new List<(string, string, string)>();
+        try
+        {
+            using var conn = OpenReadOnlySqlite(dbPath);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT host_key, name, value FROM cookies WHERE host_key LIKE '%simkl%';";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.FieldCount < 3) continue;
+
+                var host = reader.GetValue(0)?.ToString() ?? string.Empty;
+                var name = reader.GetValue(1)?.ToString() ?? string.Empty;
+                var value = DecodeStoredValue(reader.GetValue(2));
+                if (value is not null)
+                {
+                    results.Add((host, name, value));
+                }
+            }
+        }
+        catch (SqliteException) { }
+        catch (IOException) { }
+        return results;
     }
 
     private static BrowserSession? TrySimklFirefoxProfile(string profileDir, DetectionStats stats)
@@ -245,7 +387,7 @@ public static class BrowserSessionDetector
             foreach (var (host, name, value) in ReadSqliteSnapshot(cookiesDb, TryQueryCookiesRows))
             {
                 if (!host.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!AuthKeys.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                if (!IsSimklAuthCookieName(name)) continue;
                 var session = ParseSimklValue(value, $"{Path.GetFileName(profileDir)}/cookies");
                 if (session is not null) return session;
             }
@@ -261,6 +403,10 @@ public static class BrowserSessionDetector
     internal static BrowserSession? ParseSimklValue(string raw, string sourcePath)
     {
         var trimmed = raw.Trim();
+        if (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"')
+        {
+            trimmed = trimmed[1..^1].Trim();
+        }
         if (trimmed.Length == 0) return null;
 
         string? token = null;
@@ -274,7 +420,8 @@ public static class BrowserSessionDetector
                 using var doc = JsonDocument.Parse(trimmed);
                 var root = doc.RootElement;
 
-                token = FirstString(root, "access_token", "user_token", "token");
+                token = FirstString(root, "access_token", "user_token", "simkl_token", "token")
+                    ?? ExtractToken(root);
                 if (root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
                 {
                     username = FirstString(userEl, "username", "login", "name");
@@ -486,6 +633,54 @@ public static class BrowserSessionDetector
                 if (Directory.Exists(nested) && seen.Add(nested))
                 {
                     yield return nested;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateChromiumCookieDbs(IEnumerable<string> roots)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        static IEnumerable<string> CandidatePaths(string profileDir)
+        {
+            yield return Path.Combine(profileDir, "Network", "Cookies");
+            yield return Path.Combine(profileDir, "Cookies");
+        }
+
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (var candidate in CandidatePaths(root))
+            {
+                if (File.Exists(candidate) && seen.Add(candidate))
+                {
+                    yield return candidate;
+                }
+            }
+
+            IEnumerable<string> subDirs;
+            try
+            {
+                subDirs = Directory.EnumerateDirectories(root);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            foreach (var profileDir in subDirs)
+            {
+                foreach (var candidate in CandidatePaths(profileDir))
+                {
+                    if (File.Exists(candidate) && seen.Add(candidate))
+                    {
+                        yield return candidate;
+                    }
                 }
             }
         }
@@ -878,39 +1073,46 @@ public static class BrowserSessionDetector
     /// log/table files: search both encodings for the auth JSON.</summary>
     internal static BrowserSession? ScanChromiumBytes(byte[] bytes, string sourceName, bool simklMode = false)
     {
+        var markers = simklMode
+            ? new[] { "\"access_token\":\"", "\"user_token\":\"", "\"simkl_token\":\"", "\"token\":\"" }
+            : new[] { "\"access_token\":\"" };
+
         foreach (var encoding in new[] { Encoding.UTF8, Encoding.Unicode })
         {
-            var tokenMarker = encoding.GetBytes("\"access_token\":\"");
-            var offset = IndexOf(bytes, tokenMarker);
-            while (offset >= 0)
+            foreach (var markerText in markers)
             {
-                var (window, markerOffsetInWindow) = DecodeWindow(bytes, offset, encoding, windowSize: 4096);
-                if (simklMode)
+                var tokenMarker = encoding.GetBytes(markerText);
+                var offset = IndexOf(bytes, tokenMarker);
+                while (offset >= 0)
                 {
-                    if (window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
+                    var (window, markerOffsetInWindow) = DecodeWindow(bytes, offset, encoding, windowSize: 4096);
+                    if (simklMode)
+                    {
+                        if (window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var jsonSlice in EnumerateEnclosingJsonObjects(window, markerOffsetInWindow))
+                            {
+                                var session = ParseSimklValue(jsonSlice, sourceName);
+                                if (session is not null) return session;
+                            }
+                        }
+                    }
+                    else if (!window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
                     {
                         foreach (var jsonSlice in EnumerateEnclosingJsonObjects(window, markerOffsetInWindow))
                         {
-                            var session = ParseSimklValue(jsonSlice, sourceName);
+                            var session = ParseAuthJson(jsonSlice, sourceName);
                             if (session is not null) return session;
                         }
-                    }
-                }
-                else if (!window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
-                {
-                    foreach (var jsonSlice in EnumerateEnclosingJsonObjects(window, markerOffsetInWindow))
-                    {
-                        var session = ParseAuthJson(jsonSlice, sourceName);
-                        if (session is not null) return session;
+
+                        var jwtFallback = ExtractTokenByPattern(
+                            window[Math.Max(0, markerOffsetInWindow)..],
+                            sourceName);
+                        if (jwtFallback is not null) return jwtFallback;
                     }
 
-                    var jwtFallback = ExtractTokenByPattern(
-                        window[Math.Max(0, markerOffsetInWindow)..],
-                        sourceName);
-                    if (jwtFallback is not null) return jwtFallback;
+                    offset = IndexOf(bytes, tokenMarker, offset + tokenMarker.Length);
                 }
-
-                offset = IndexOf(bytes, tokenMarker, offset + tokenMarker.Length);
             }
         }
         return null;

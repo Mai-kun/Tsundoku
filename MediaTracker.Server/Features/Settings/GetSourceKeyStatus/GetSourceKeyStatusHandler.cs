@@ -3,6 +3,8 @@ using MediaTracker.Server.Features.Settings.SaveSourceKey;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Features.Settings.GetSourceKeyStatus;
@@ -20,15 +22,23 @@ public interface IGetSourceKeyStatusHandler
 }
 
 public sealed class GetSourceKeyStatusHandler(
-    IOptions<ExternalApiOptions> options)
+    IOptions<ExternalApiOptions> options,
+    IServiceScopeFactory? scopeFactory = null)
     : IGetSourceKeyStatusHandler
 {
-    public Task<Result<SaveSourceKeyResponse>> HandleAsync(GetSourceKeyStatusQuery query, CancellationToken ct)
+    public async Task<Result<SaveSourceKeyResponse>> HandleAsync(GetSourceKeyStatusQuery query, CancellationToken ct)
     {
         var normalizedId = query.SourceId.Trim().ToLowerInvariant();
+        if (scopeFactory is not null
+            && normalizedId == ImportOnlyKeySources.SimklSession
+            && string.IsNullOrWhiteSpace(options.Value.SimklUserToken))
+        {
+            await BrowserSessionDetector.TryAutoDetectAndBindSimklSessionAsync(options, scopeFactory, ct);
+        }
+
         var key = options.Value.GetKey(normalizedId) ?? string.Empty;
         var hasKey = !string.IsNullOrWhiteSpace(key);
-        return Task.FromResult(Result<SaveSourceKeyResponse>.Success(
-            new SaveSourceKeyResponse(true, hasKey, ApiKeyMask.Mask(key))));
+        return Result<SaveSourceKeyResponse>.Success(
+            new SaveSourceKeyResponse(true, hasKey, ApiKeyMask.Mask(key)));
     }
 }

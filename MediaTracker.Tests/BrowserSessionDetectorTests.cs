@@ -205,6 +205,55 @@ public class BrowserSessionDetectorTests
         }
     }
 
+    [Fact]
+    public void TrySimklChromiumCookiesDb_ShouldReadLockedCookiesFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tsundoku-simkl-ck-{Guid.NewGuid():N}", "Default", "Network");
+        Directory.CreateDirectory(tempDir);
+        var dbPath = Path.Combine(tempDir, "Cookies");
+        using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            conn.Open();
+            using var create = conn.CreateCommand();
+            create.CommandText = "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT);";
+            create.ExecuteNonQuery();
+            using var insert = conn.CreateCommand();
+            insert.CommandText = "INSERT INTO cookies VALUES ('.simkl.com', 'simkl_token', '0123456789abcdef0123456789abcdef');";
+            insert.ExecuteNonQuery();
+        }
+
+        try
+        {
+            using var browserLock = new FileStream(
+                dbPath,
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var session = BrowserSessionDetector.TrySimklChromiumCookiesDb(dbPath);
+
+            session.Should().NotBeNull();
+            session!.Token.Should().Be("0123456789abcdef0123456789abcdef");
+        }
+        finally
+        {
+            try { Directory.Delete(Path.GetDirectoryName(Path.GetDirectoryName(tempDir)!)!, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ScanChromiumBytes_SimklMode_ExtractsSimklToken()
+    {
+        var payload = Encoding.UTF8.GetBytes("""_https://simkl.com\0\1{"simkl_token":"simkl_abcdef0123456789abcdef","user":{"id":77,"username":"simkl_user"}}""");
+
+        var session = BrowserSessionDetector.ScanChromiumBytes(payload, "000005.ldb", simklMode: true);
+
+        session.Should().NotBeNull();
+        session!.Token.Should().Be("simkl_abcdef0123456789abcdef");
+        session.UserId.Should().Be(77);
+        session.Username.Should().Be("simkl_user");
+    }
+
     private static string CreateDataSqlite(
         (string key, byte[] value)[] rows, bool textValue = false) =>
         CreateDataSqliteAt(

@@ -1362,6 +1362,8 @@ class SourceInfo {
   final bool isScraper;
   /// Источник отмечен в ProxiedSources — его запросы идут через настроенный прокси.
   final bool? isProxied;
+  final bool hasSession;
+  final String? maskedSession;
 
   const SourceInfo({
     required this.id,
@@ -1376,6 +1378,8 @@ class SourceInfo {
     required this.isEnabled,
     required this.isScraper,
     required this.isProxied,
+    this.hasSession = false,
+    this.maskedSession,
   });
 
   factory SourceInfo.fromJson(Map<String, dynamic> json) => SourceInfo(
@@ -1392,6 +1396,8 @@ class SourceInfo {
         isEnabled: json['isEnabled'] as bool,
         isScraper: json['isScraper'] as bool,
         isProxied: json['isProxied'] as bool?,
+        hasSession: json['hasSession'] as bool? ?? false,
+        maskedSession: json['maskedSession'] as String?,
       );
 
   SourceInfo copyWith({
@@ -1407,6 +1413,8 @@ class SourceInfo {
     bool? isEnabled,
     bool? isScraper,
     bool? isProxied,
+    bool? hasSession,
+    String? maskedSession,
   }) =>
       SourceInfo(
         id: id ?? this.id,
@@ -1421,6 +1429,8 @@ class SourceInfo {
         isEnabled: isEnabled ?? this.isEnabled,
         isScraper: isScraper ?? this.isScraper,
         isProxied: isProxied ?? this.isProxied,
+        hasSession: hasSession ?? this.hasSession,
+        maskedSession: maskedSession ?? this.maskedSession,
       );
 
   @override

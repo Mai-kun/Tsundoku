@@ -214,5 +214,27 @@ void main() {
     
     // Оценка при темпе 1: 10 дней → caption finishAt присутствует.
     expect(find.textContaining('закончите'), findsOneWidget);
+
+    // Pace-чипы компактные (не растянуты на всю ширину) и лежат на одной горизонтальной оси.
+    final chip1Rect = tester.getRect(find.text('1'));
+    final chip3Rect = tester.getRect(find.text('3'));
+    expect(chip1Rect.width, lessThan(60));
+    expect((chip1Rect.center.dy - chip3Rect.center.dy).abs(), lessThanOrEqualTo(1.0));
+  });
+
+  testWidgets('сегментированный бар (total <= 36) скрывает 4 точки вех, длинный бар показывает их',
+      (tester) async {
+    final milestoneDots = find.byWidgetPredicate((w) =>
+        w is Container &&
+        w.constraints?.maxWidth == 6 &&
+        w.constraints?.maxHeight == 6 &&
+        w.decoration is BoxDecoration &&
+        (w.decoration as BoxDecoration).shape == BoxShape.circle);
+
+    await pumpCard(tester, value: 3, total: 12, percent: 25);
+    expect(milestoneDots, findsNothing);
+
+    await pumpCard(tester, value: 50, total: 100, percent: 50);
+    expect(milestoneDots, findsNWidgets(4));
   });
 }

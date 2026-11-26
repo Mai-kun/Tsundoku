@@ -598,44 +598,46 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                             ),
                           ),
                         ),
-                      const SizedBox(height: 6), // mt-1.5
-                      SizedBox(
-                        height: 6, // h-1.5
-                        child: Stack(
-                          children: [
-                            for (final m in _milestones)
+                      if (!_segmented) ...[
+                        const SizedBox(height: 6), // mt-1.5
+                        SizedBox(
+                          height: 6, // h-1.5
+                          child: Stack(
+                            children: [
+                              for (final m in _milestones)
+                                Positioned(
+                                  left:
+                                      barWidth * m / 100 - 3, // -translate-x-1/2
+                                  top: 0,
+                                  child: Container(
+                                    width: 6, // size-1.5
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: _pct >= m
+                                          ? Colors.white.withAlpha(102) // /40
+                                          : Colors.white.withAlpha(38), // /15
+                                    ),
+                                  ),
+                                ),
                               Positioned(
-                                left:
-                                    barWidth * m / 100 - 3, // -translate-x-1/2
+                                right: 0,
                                 top: 0,
                                 child: Container(
-                                  width: 6, // size-1.5
+                                  width: 6,
                                   height: 6,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: _pct >= m
-                                        ? Colors.white.withAlpha(102) // /40
-                                        : Colors.white.withAlpha(38), // /15
+                                    color: _pct >= 100
+                                        ? Colors.white.withAlpha(102)
+                                        : Colors.white.withAlpha(38),
                                   ),
                                 ),
                               ),
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              child: Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _pct >= 100
-                                      ? Colors.white.withAlpha(102)
-                                      : Colors.white.withAlpha(38),
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 );
@@ -751,64 +753,49 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               widget.total > 0) ...[
             const SizedBox(height: 16), // space-y-4
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12), // px-3.5 py-3
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: Colors.white.withAlpha(15)),
                 color: Colors.black.withAlpha(38), // bg-black/15
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12, // gap-x-3
-                    runSpacing: 4, // gap-y-1
-                    children: [
-                      Text(
-                        t.tr('progress.remainingTimeLabel').toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 11, // text-[11px]
-                          fontWeight: FontWeight.w600, // font-semibold
-                          letterSpacing: 0.6, // tracking-wider
-                          color: th.textMuted, // text-muted
-                        ),
-                      ),
-                      Text(
-                        _formatDuration(_remainingMinutes, t),
-                        style: const TextStyle(
-                          fontSize: 26, // text-[26px]
-                          height: 1.0, // leading-none
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: Colors.white,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      if (widget.minsPerUnit != null &&
-                          widget.minsPerUnit! > 0 &&
-                          _remainingUnits > 0)
-                        Text(
-                          '${widget.remainLabel} ${formatNumber(_remainingUnits, locale)} ${widget.unitShort}',
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            color: th.textMuted,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                    ],
+                  Text(
+                    (widget.remainLabel.isNotEmpty
+                            ? widget.remainLabel
+                            : t.tr('progress.remainingTimeLabel'))
+                        .toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                      color: th.textMuted,
+                    ),
                   ),
-                  if (unitDurationCaption != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6), // mt-1.5
-                      child: Text(
-                        unitDurationCaption,
-                        style: TextStyle(
-                          fontSize: 11, // text-[11px]
-                          color: th.textMuted,
-                        ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _formatDuration(_remainingMinutes, t),
+                    style: TextStyle(
+                      fontSize: 26,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                      color: th.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (unitDurationCaption != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      unitDurationCaption,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: th.textMuted,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -817,15 +804,22 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 padding: const EdgeInsets.only(top: 16), // space-y-4
                 child: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6, // gap-1.5
+                  spacing: 8,
                   runSpacing: 6,
                   children: [
-                    Text(
-                      '${t.tr('progress.paceLabel')}:',
-                      style: TextStyle(
-                        fontSize: 11, // text-[11px]
-                        color: th.textMuted,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.clock, size: 13, color: a.text),
+                        const SizedBox(width: 6),
+                        Text(
+                          t.tr('progress.paceLabel'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: th.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                     for (final p in widget.paceOptions)
                       _PaceChip(
@@ -838,7 +832,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     Text(
                       t.tf('progress.pacePerDay', [widget.unitShort]),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: th.textMuted,
                       ),
                     ),
@@ -846,8 +840,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                       Text(
                         '→ $finishEstimate',
                         style: const TextStyle(
-                          fontSize: 12, // text-xs
-                          color: Color(0xFFCBD5E1), // text-slate-300
+                          fontSize: 12,
+                          color: Color(0xFFCBD5E1),
                         ),
                       ),
                   ],
@@ -1013,7 +1007,7 @@ class _EditValueFieldState extends State<_EditValueField> {
 }
 
 /// Quiet-кнопка (−): size-8, border-white/10, text-slate-400.
-class _QuietButton extends StatelessWidget {
+class _QuietButton extends StatefulWidget {
   final IconData icon;
   final String label;
   final ProgressAccentColors accent;
@@ -1029,25 +1023,58 @@ class _QuietButton extends StatelessWidget {
   });
 
   @override
+  State<_QuietButton> createState() => _QuietButtonState();
+}
+
+class _QuietButtonState extends State<_QuietButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final enabled = !widget.disabled;
     return Semantics(
       button: true,
-      label: label, // aria-label card.decrement
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          width: 32, // size-8
-          height: 32,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white.withAlpha(26)), // /10
-          ),
-          child: Icon(
-            icon,
-            size: 15,
-            color: disabled
-                ? Colors.white.withAlpha(102) // disabled:opacity-40
-                : const Color(0xFF94A3B8), // text-slate-400
+      label: widget.label, // aria-label card.decrement
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: enabled ? widget.onTap : null,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          child: AnimatedScale(
+            scale: enabled && _pressed ? 0.96 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              width: 32, // size-8
+              height: 32,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: enabled && _hovered
+                      ? Colors.white.withAlpha(56)
+                      : Colors.white.withAlpha(26),
+                ),
+                color: enabled && _hovered
+                    ? Colors.white.withAlpha(15)
+                    : Colors.transparent,
+              ),
+              child: Icon(
+                widget.icon,
+                size: 15,
+                color: widget.disabled
+                    ? Colors.white.withAlpha(102)
+                    : _hovered
+                        ? Colors.white
+                        : const Color(0xFF94A3B8),
+              ),
+            ),
           ),
         ),
       ),
@@ -1056,7 +1083,7 @@ class _QuietButton extends StatelessWidget {
 }
 
 /// Filled-кнопка (+1): buttonFill, h-8 px-3.
-class _FilledButton extends StatelessWidget {
+class _FilledButton extends StatefulWidget {
   final String label;
   final String ariaLabel;
   final ProgressAccentColors accent;
@@ -1072,28 +1099,54 @@ class _FilledButton extends StatelessWidget {
   });
 
   @override
+  State<_FilledButton> createState() => _FilledButtonState();
+}
+
+class _FilledButtonState extends State<_FilledButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final enabled = !widget.disabled;
     return Semantics(
       button: true,
-      label: ariaLabel,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          height: 32, // h-8
-          padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: disabled
-                ? accent.buttonFill.withAlpha(102) // disabled:opacity-40
-                : accent.buttonFill,
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w700, // font-bold
-                color: accent.buttonFg,
+      label: widget.ariaLabel,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: enabled ? widget.onTap : null,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          child: AnimatedScale(
+            scale: enabled && _pressed ? 0.96 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              height: 32, // h-8
+              padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                color: widget.disabled
+                    ? widget.accent.buttonFill.withAlpha(102)
+                    : _hovered
+                        ? widget.accent.buttonHover
+                        : widget.accent.buttonFill,
+              ),
+              child: Center(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontSize: 12, // text-xs
+                    fontWeight: FontWeight.w700, // font-bold
+                    color: widget.accent.buttonFg,
+                  ),
+                ),
               ),
             ),
           ),
@@ -1104,7 +1157,7 @@ class _FilledButton extends StatelessWidget {
 }
 
 /// Outlined-кнопка (+5): border accent/50, text accent, h-8 px-2.5.
-class _OutlinedButton extends StatelessWidget {
+class _OutlinedButton extends StatefulWidget {
   final String label;
   final String ariaLabel;
   final ProgressAccentColors accent;
@@ -1120,26 +1173,55 @@ class _OutlinedButton extends StatelessWidget {
   });
 
   @override
+  State<_OutlinedButton> createState() => _OutlinedButtonState();
+}
+
+class _OutlinedButtonState extends State<_OutlinedButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final enabled = !widget.disabled;
     return Semantics(
       button: true,
-      label: ariaLabel,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          height: 32, // h-8
-          padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: accent.outlineBorder),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: disabled ? accent.text.withAlpha(102) : accent.text,
+      label: widget.ariaLabel,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: enabled ? widget.onTap : null,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          child: AnimatedScale(
+            scale: enabled && _pressed ? 0.96 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              height: 32, // h-8
+              padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: widget.accent.outlineBorder),
+                color: enabled && _hovered
+                    ? widget.accent.chipActiveBg
+                    : Colors.transparent,
+              ),
+              child: Center(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: widget.disabled
+                        ? widget.accent.text.withAlpha(102)
+                        : widget.accent.text,
+                  ),
+                ),
               ),
             ),
           ),
@@ -1150,7 +1232,7 @@ class _OutlinedButton extends StatelessWidget {
 }
 
 /// Start-кнопка пустой карточки: h-9 px-4 text-sm bold, buttonFill.
-class _StartButton extends StatelessWidget {
+class _StartButton extends StatefulWidget {
   final String label;
   final ProgressAccentColors accent;
   final VoidCallback onTap;
@@ -1162,36 +1244,61 @@ class _StartButton extends StatelessWidget {
   });
 
   @override
+  State<_StartButton> createState() => _StartButtonState();
+}
+
+class _StartButtonState extends State<_StartButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 36, // h-9
-        padding: const EdgeInsets.symmetric(horizontal: 16), // px-4
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: accent.buttonFill,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                fontWeight: FontWeight.w700, // font-bold
-                color: accent.buttonFg,
-              ),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            height: 36, // h-9
+            padding: const EdgeInsets.symmetric(horizontal: 16), // px-4
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              color: _hovered
+                  ? widget.accent.buttonHover
+                  : widget.accent.buttonFill,
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontSize: 14, // text-sm
+                    fontWeight: FontWeight.w700, // font-bold
+                    color: widget.accent.buttonFg,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Pace-чип: h-6 min-w-7, active — chipActive, idle — chipIdle.
-class _PaceChip extends StatelessWidget {
+/// Pace-чип: компактный по содержимому, с плавным hover.
+class _PaceChip extends StatefulWidget {
   final int value;
   final bool selected;
   final ProgressAccentColors accent;
@@ -1207,33 +1314,69 @@ class _PaceChip extends StatelessWidget {
   });
 
   @override
+  State<_PaceChip> createState() => _PaceChipState();
+}
+
+class _PaceChipState extends State<_PaceChip> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final selected = widget.selected;
     return Semantics(
       button: true,
       selected: selected, // aria-pressed
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 24, // h-6
-          constraints: const BoxConstraints(minWidth: 28), // min-w-7
-          padding: const EdgeInsets.symmetric(horizontal: 6), // px-1.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            border: Border.all(
-              color: selected ? accent.chipActiveBorder : Colors.white.withAlpha(26),
-            ),
-            color: selected ? accent.chipActiveBg : Colors.transparent,
-          ),
-          child: Center(
-            child: Text(
-              '$value',
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w700, // font-bold
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: _pressed ? 0.96 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6), // rounded-md
+                border: Border.all(
+                  color: selected
+                      ? widget.accent.chipActiveBorder
+                      : _hovered
+                          ? Colors.white.withAlpha(56)
+                          : Colors.white.withAlpha(26),
+                ),
                 color: selected
-                    ? accent.chipActiveText
-                    : const Color(0xFF94A3B8), // text-slate-400
-                fontFeatures: [FontFeature.tabularFigures()],
+                    ? widget.accent.chipActiveBg
+                    : _hovered
+                        ? Colors.white.withAlpha(13)
+                        : Colors.transparent,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${widget.value}',
+                    style: TextStyle(
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.w700, // font-bold
+                      color: selected
+                          ? widget.accent.chipActiveText
+                          : _hovered
+                              ? Colors.white
+                              : const Color(0xFF94A3B8), // text-slate-400
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

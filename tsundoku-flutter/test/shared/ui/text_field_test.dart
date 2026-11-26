@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -119,20 +122,30 @@ void main() {
     expect((focusedDecoration.border! as Border).top.color, TsundokuTheme.obsidian.accent);
   });
 
-  testWidgets('TsundokuTextField: EditableText and placeholder are strictly vertically centered within 36px field',
+  testWidgets('TsundokuTextField: EditableText and placeholder are optically vertically centered (pixel-verified <= 1px)',
       (tester) async {
+    tester.view.physicalSize = const Size(400, 120);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final controller = TextEditingController();
     addTearDown(controller.dispose);
-    const hintText = 'http://127.0.0.1:7890';
+    final boundaryKey = GlobalKey();
+    const hintText = 'Search';
 
     await tester.pumpWidget(MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
       home: Scaffold(
+        backgroundColor: const Color(0xFF000000),
         body: Center(
-          child: TsundokuTextField(
-            controller: controller,
-            width: 280,
-            placeholder: hintText,
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: TsundokuTextField(
+              controller: controller,
+              width: 280,
+              placeholder: hintText,
+            ),
           ),
         ),
       ),
@@ -140,21 +153,60 @@ void main() {
     await tester.pumpAndSettle();
 
     final textField = tester.widget<TextField>(find.byType(TextField));
-    expect(textField.style?.height, 1.0);
-    expect(textField.strutStyle?.height, 1.0);
-    expect(textField.strutStyle?.forceStrutHeight, isTrue);
+    expect(textField.strutStyle, isNull);
     expect(textField.decoration?.filled, isFalse);
-    expect(textField.decoration?.hintStyle?.height, 1.0);
 
-    final fieldCenterY = tester.getCenter(find.byType(TsundokuTextField)).dy;
-    final editableCenterY = tester.getCenter(find.byType(EditableText)).dy;
-    final placeholderCenterY = tester.getCenter(find.text(hintText)).dy;
-    expect((editableCenterY - fieldCenterY).abs(), lessThan(0.5));
-    expect((placeholderCenterY - fieldCenterY).abs(), lessThan(0.5));
+    Future<({int topMargin, int bottomMargin, int topRow, int bottomRow})> measureInkBounds() async {
+      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      final bytes = byteData!;
+      final width = image.width;
+      final height = image.height;
+      // Interior background is #0F1219 (R=15, G=18, B=25), borders sit at y=0 and y=height-1.
+      int? topInkRow;
+      int? bottomInkRow;
+      for (int y = 2; y < height - 2; y++) {
+        for (int x = 10; x < width - 10; x++) {
+          final offset = (y * width + x) * 4;
+          final r = bytes.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if ((r - 15).abs() > 20 || (g - 18).abs() > 20 || (b - 25).abs() > 20) {
+            topInkRow ??= y;
+            bottomInkRow = y;
+          }
+        }
+      }
+      expect(topInkRow, isNotNull, reason: 'Expected visible text ink pixels inside 36px field');
+      expect(bottomInkRow, isNotNull);
+      final topMargin = topInkRow! - 1;
+      final bottomMargin = (height - 2) - bottomInkRow!;
+      return (
+        topMargin: topMargin,
+        bottomMargin: bottomMargin,
+        topRow: topInkRow,
+        bottomRow: bottomInkRow,
+      );
+    }
 
-    await tester.enterText(find.byType(TextField), 'socks5://127.0.0.1:1080');
+    final placeholderMetrics = await tester.runAsync(measureInkBounds);
+    expect(
+      (placeholderMetrics!.topMargin - placeholderMetrics.bottomMargin).abs(),
+      lessThanOrEqualTo(1),
+      reason: 'Placeholder optical centering mismatch: $placeholderMetrics',
+    );
+
+    await tester.enterText(find.byType(TextField), 'Tsundoku');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    final filledEditableCenterY = tester.getCenter(find.byType(EditableText)).dy;
-    expect((filledEditableCenterY - fieldCenterY).abs(), lessThan(0.5));
+
+    final filledMetrics = await tester.runAsync(measureInkBounds);
+    expect(
+      (filledMetrics!.topMargin - filledMetrics.bottomMargin).abs(),
+      lessThanOrEqualTo(1),
+      reason: 'Filled text optical centering mismatch: $filledMetrics',
+    );
   });
 }

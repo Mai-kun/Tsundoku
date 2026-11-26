@@ -303,33 +303,20 @@ class _AltEditInput extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: Container(
-        height: 28, // h-7
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: th.bgSurface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: th.accent.withAlpha(153)),
-        ),
-        child: TextField(
-          controller: controller,
-          autofocus: true,
-          onSubmitted: onSubmitted,
-          textAlignVertical: TextAlignVertical.center,
-          style: TextStyle(
-            fontSize: 14, // text-sm
-            fontWeight: FontWeight.w400,
-            color: th.textPrimary,
-          ),
-          decoration: const InputDecoration(
-            isCollapsed: true,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            contentPadding: EdgeInsets.zero,
-          ),
+      child: TsundokuTextField(
+        controller: controller,
+        autofocus: true,
+        height: 28,
+        borderRadius: 6,
+        backgroundColor: th.bgSurface,
+        borderColor: th.accent.withAlpha(153),
+        focusedBorderColor: th.accent.withAlpha(153),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        onSubmitted: onSubmitted,
+        style: TextStyle(
+          fontSize: 14, // text-sm
+          fontWeight: FontWeight.w400,
+          color: th.textPrimary,
         ),
       ),
     );

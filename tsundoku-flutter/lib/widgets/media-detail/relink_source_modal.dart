@@ -19,6 +19,7 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
+import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
@@ -402,53 +403,31 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 40, // h-10
-            padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-              border: Border.all(color: Colors.white.withAlpha(21)),
-              color: _kInputBg,
-            ),
-            child: Row(
-              children: [
-                Icon(LucideIcons.search,
-                    size: 15, color: th.textMuted), // text-muted
-                const SizedBox(width: 8), // gap-2
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    focusNode: _inputFocus,
-                    onChanged: (value) {
-                      _query = value;
-                      _scheduleSearch();
-                    },
-                    onSubmitted: (_) => _scheduleSearch(),
-                    style: const TextStyle(
-                        fontSize: 14, color: Colors.white), // text-sm
-                    // outline-none: фокус-кольцо темы поля приглушено —
-                    // границу несёт контейнер h-10.
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText:
-                          isRu ? 'Название тайтла…' : 'Title name…',
-                      hintStyle: TextStyle(color: th.textMuted),
-                    ),
-                  ),
-                ),
-                if (_searching)
-                  const SizedBox(
+          TsundokuTextField(
+            controller: _searchController,
+            focusNode: _inputFocus,
+            height: 40,
+            backgroundColor: _kInputBg,
+            borderColor: Colors.white.withAlpha(21),
+            prefixIcon: Icon(LucideIcons.search,
+                size: 15, color: th.textMuted), // text-muted
+            suffix: _searching
+                ? const SizedBox(
                     width: 15,
                     height: 15,
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: _kAccentSoft),
-                  ),
-              ],
-            ),
+                  )
+                : null,
+            onChanged: (value) {
+              _query = value;
+              _scheduleSearch();
+            },
+            onSubmitted: (_) => _scheduleSearch(),
+            style: const TextStyle(
+                fontSize: 14, color: Colors.white), // text-sm
+            placeholder: isRu ? 'Название тайтла…' : 'Title name…',
+            hintStyle: TextStyle(fontSize: 14, color: th.textMuted),
           ),
 
           // Provider select (slide-переход ⏭️ — появление мгновенное).

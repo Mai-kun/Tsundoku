@@ -16,6 +16,7 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 
 /// Секция цитат (1-в-1 с QuotesSection.svelte).
@@ -464,37 +465,22 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: TsundokuTextField(
                   controller: _context,
+                  height: 32,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     color: th.textPrimary,
                   ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: t.tr('detail.quotesContextPlaceholder'),
-                    hintStyle:
-                        TextStyle(color: th.textMuted.withAlpha(153)),
-                    filled: true,
-                    fillColor: Colors.black.withAlpha(51),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6), // px-3 py-1.5
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Colors.white.withAlpha(26)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Colors.white.withAlpha(26)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(
-                          color: Color(0x99FBBF24)),
-                    ),
+                  placeholder: t.tr('detail.quotesContextPlaceholder'),
+                  hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: th.textMuted.withAlpha(153),
                   ),
+                  backgroundColor: Colors.black.withAlpha(51),
+                  borderColor: Colors.white.withAlpha(26),
+                  focusedBorderColor: const Color(0x99FBBF24),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
               const SizedBox(width: 10), // gap-2.5

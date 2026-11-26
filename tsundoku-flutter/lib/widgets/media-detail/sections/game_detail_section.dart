@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import 'progress_card.dart';
@@ -197,53 +198,39 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(
                       maxWidth: 256), // w-56 sm:w-64
-                  child: TextField(
+                  child: TsundokuTextField(
                     controller: _searchController,
+                    height: 30,
+                    borderRadius: 6,
+                    backgroundColor: const Color(0xFF161A24),
+                    borderColor: Colors.white.withAlpha(26),
+                    focusedBorderColor: th.accentBright,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     onChanged: (value) => setState(() {
                       _searchQuery = value;
                       _currentPage = 1; // $effect-аналог: сброс страницы
                     }),
                     style: const TextStyle(
                         fontSize: 12, color: Colors.white), // text-xs text-white
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: isRu
-                          ? 'Поиск достижений по названию и описанию...'
-                          : 'Search achievements by name and description...',
-                      hintStyle:
-                          TextStyle(color: Colors.white.withAlpha(115)), // zinc-500
-                      filled: true,
-                      fillColor: const Color(0xFF161A24), // bg-[#161a24]
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6), // px-3 py-1.5
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? GestureDetector(
-                              onTap: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                  _currentPage = 1;
-                                });
-                              },
-                              child: const Icon(LucideIcons.x,
-                                  size: 14, color: Color(0xFFA1A1AA)),
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6), // rounded-md
-                        borderSide:
-                            BorderSide(color: Colors.white.withAlpha(26)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6),
-                        borderSide:
-                            BorderSide(color: Colors.white.withAlpha(26)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6),
-                        borderSide: BorderSide(color: th.accentBright),
-                      ),
-                    ),
+                    placeholder: isRu
+                        ? 'Поиск достижений по названию и описанию...'
+                        : 'Search achievements by name and description...',
+                    hintStyle: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withAlpha(115)), // zinc-500
+                    suffix: _searchQuery.isNotEmpty
+                        ? GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                                _currentPage = 1;
+                              });
+                            },
+                            child: const Icon(LucideIcons.x,
+                                size: 14, color: Color(0xFFA1A1AA)),
+                          )
+                        : null,
                   ),
                 ),
               const SizedBox(width: 8), // gap-2

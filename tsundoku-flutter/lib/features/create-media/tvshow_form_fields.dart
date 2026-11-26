@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/features/create-media/form_field.dart';
 import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 class TvShowFormFields extends ConsumerStatefulWidget {
   final String studio;
@@ -285,7 +286,7 @@ class _SeasonFieldState extends State<_SeasonField> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return TextField(
+    return TsundokuTextField(
       controller: _controller,
       onChanged: widget.onChange,
       keyboardType: widget.number ? TextInputType.number : null,
@@ -293,18 +294,12 @@ class _SeasonFieldState extends State<_SeasonField> {
           ? [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,9}$'))]
           : null,
       style: createFieldTextStyle(th),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: th.bgSurface, // bg-field
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 8, vertical: 8), // px-2 h-9
-        border: createFieldBorder(th),
-        enabledBorder: createFieldBorder(th),
-        focusedBorder: createFieldBorder(th, focused: true),
-        hintText: widget.hint,
-        hintStyle: TextStyle(color: th.textMuted),
-      ),
+      backgroundColor: th.bgSurface,
+      borderColor: Colors.white.withAlpha(26),
+      focusedBorderColor: th.accent.withAlpha(153),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      placeholder: widget.hint,
+      hintStyle: TextStyle(color: th.textMuted),
     );
   }
 }

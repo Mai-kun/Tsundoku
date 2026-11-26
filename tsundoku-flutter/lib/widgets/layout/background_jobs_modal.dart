@@ -24,6 +24,7 @@ import '../../shared/types/index.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/toast.dart';
+import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
@@ -859,39 +860,18 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
             ),
             child: Column(
               children: [
-                Container(
-                  // relative: иконка слева.
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 32), // pl-8 pr-3
-                  decoration: BoxDecoration(
-                    color: th.bgSurface, // bg-field
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color: Colors.white.withAlpha(26)), // white/10
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.search,
-                          size: 14, color: th.textMuted),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _pendingQueryController,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: t.tr('backgroundJobs.listSearchPlaceholder'),
-                            hintStyle:
-                                TextStyle(color: th.textMuted, fontSize: 12),
-                            border: InputBorder.none,
-                            filled: false,
-                          ),
-                          style: TextStyle(
-                              fontSize: 12, color: th.textPrimary), // text-xs
-                        ),
-                      ),
-                    ],
-                  ),
+                TsundokuTextField(
+                  controller: _pendingQueryController,
+                  onChanged: (_) => setState(() {}),
+                  backgroundColor: th.bgSurface,
+                  borderColor: Colors.white.withAlpha(26),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  prefixIcon: Icon(LucideIcons.search,
+                      size: 14, color: th.textMuted),
+                  placeholder: t.tr('backgroundJobs.listSearchPlaceholder'),
+                  hintStyle: TextStyle(color: th.textMuted, fontSize: 12),
+                  style: TextStyle(
+                      fontSize: 12, color: th.textPrimary), // text-xs
                 ),
                 const SizedBox(height: 8), // space-y-2
                 Row(
@@ -1114,40 +1094,27 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   Row(
                     children: [
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.only(left: 12),
-                          decoration: BoxDecoration(
-                            color: th.bgSurface, // bg-field
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color:
-                                    Colors.white.withAlpha(26)), // white/10
-                          ),
-                          child: Row(
+                        child: TsundokuTextField(
+                          controller:
+                              _queryControllerFor(item.id, search.query),
+                          backgroundColor: th.bgSurface,
+                          borderColor: Colors.white.withAlpha(26),
+                          contentPadding: const EdgeInsets.only(left: 12, right: 8),
+                          onSubmitted: (_) => unawaited(_runSearch(item)),
+                          onChanged: (value) {
+                            search.query = value;
+                            setState(() {}); // активность RU/EN-тогглов
+                          },
+                          placeholder:
+                              t.tr('backgroundJobs.searchPlaceholder'),
+                          hintStyle: TextStyle(
+                              color: Colors.white.withAlpha(115),
+                              fontSize: 14), // placeholder:text-zinc-500
+                          style: TextStyle(
+                              fontSize: 14, color: th.textPrimary),
+                          suffix: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(
-                                child: TextField(
-                                  controller:
-                                      _queryControllerFor(item.id, search.query),
-                                  onSubmitted: (_) =>
-                                      unawaited(_runSearch(item)),
-                                  onChanged: (value) {
-                                    search.query = value;
-                                    setState(() {}); // активность RU/EN-тогглов
-                                  },
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    hintText:
-                                        t.tr('backgroundJobs.searchPlaceholder'),
-                                    hintStyle: TextStyle(
-                                        color: Colors.white.withAlpha(115),
-                                        fontSize: 14), // placeholder:text-zinc-500
-                                    border: InputBorder.none,
-                                  ),
-                                  style: TextStyle(
-                                      fontSize: 14, color: th.textPrimary),
-                                ),
-                              ),
                               // RU/EN языковые переключатели в поле.
                               _LanguageToggle(
                                 label: 'RU',
@@ -1175,7 +1142,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                                   unawaited(_runSearch(item));
                                 },
                               ),
-                              const SizedBox(width: 8), // pr-2 gap-1
                             ],
                           ),
                         ),
@@ -1206,36 +1172,23 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         Row(
                           children: [
                             Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12), // px-3
-                                decoration: BoxDecoration(
-                                  color: th.bgSurface,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: Colors.white
-                                          .withAlpha(26)), // white/10
-                                ),
-                                child: TextField(
-                                  controller:
-                                      _queryControllerFor(item.id, search.query),
-                                  onSubmitted: (_) =>
-                                      unawaited(_runSearch(item)),
-                                  onChanged: (value) {
-                                    search.query = value;
-                                    setState(() {});
-                                  },
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    hintText: t
-                                        .tr('backgroundJobs.searchPlaceholder'),
-                                    hintStyle: TextStyle(
-                                        color: th.textMuted, fontSize: 14),
-                                    border: InputBorder.none,
-                                  ),
-                                  style: TextStyle(
-                                      fontSize: 14, color: th.textPrimary),
-                                ),
+                              child: TsundokuTextField(
+                                controller:
+                                    _queryControllerFor(item.id, search.query),
+                                backgroundColor: th.bgSurface,
+                                borderColor: Colors.white.withAlpha(26),
+                                onSubmitted: (_) =>
+                                    unawaited(_runSearch(item)),
+                                onChanged: (value) {
+                                  search.query = value;
+                                  setState(() {});
+                                },
+                                placeholder: t
+                                    .tr('backgroundJobs.searchPlaceholder'),
+                                hintStyle: TextStyle(
+                                    color: th.textMuted, fontSize: 14),
+                                style: TextStyle(
+                                    fontSize: 14, color: th.textPrimary),
                               ),
                             ),
                             const SizedBox(width: 8),

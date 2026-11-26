@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 /// Кобальтово-янтарная палитра цитат (Tailwind-литералы вне ThemeExtension,
 /// как в детальных секциях).
@@ -197,16 +198,22 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: TsundokuTextField(
                           controller: _newContext,
+                          height: 32,
                           style: const TextStyle(
                             fontSize: 12, // text-xs
                             color: Color(0xFFF3F4F6),
                           ),
-                          decoration: _quoteField(
-                            th,
-                            hint: t.tr('detail.quotesContextPlaceholder'),
+                          placeholder: t.tr('detail.quotesContextPlaceholder'),
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: th.textMuted,
                           ),
+                          backgroundColor: th.bgSurface,
+                          borderColor: Colors.white.withAlpha(26),
+                          focusedBorderColor: const Color(0x99FBBF24),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                       ),
                       const SizedBox(width: 8), // gap-2
@@ -332,17 +339,24 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: TextField(
+                                      child: TsundokuTextField(
                                         controller: _editContext,
+                                        height: 32,
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: Color(0xFFF3F4F6),
                                         ),
-                                        decoration: _quoteField(
-                                          th,
-                                          hint: t
-                                              .tr('detail.quotesContextPlaceholder'),
+                                        placeholder: t
+                                            .tr('detail.quotesContextPlaceholder'),
+                                        hintStyle: TextStyle(
+                                          fontSize: 12,
+                                          color: th.textMuted,
                                         ),
+                                        backgroundColor: th.bgSurface,
+                                        borderColor: Colors.white.withAlpha(26),
+                                        focusedBorderColor: const Color(0x99FBBF24),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(horizontal: 10),
                                       ),
                                     ),
                                     const SizedBox(width: 8),

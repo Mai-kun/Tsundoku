@@ -17,6 +17,7 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 
@@ -355,28 +356,14 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              TextField(
+                              TsundokuTextField(
                                 controller: textController,
                                 onChanged: (_) => setDialogState(() {}),
                                 style: TextStyle(fontSize: 13, color: theme.textPrimary),
-                                decoration: InputDecoration(
-                                  filled: true,
-                                  fillColor: theme.bgSurface,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                    borderSide: BorderSide(color: Colors.white.withAlpha(25)),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                    borderSide: BorderSide(color: Colors.white.withAlpha(25)),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                    borderSide: const BorderSide(color: Colors.redAccent),
-                                  ),
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                ),
+                                backgroundColor: theme.bgSurface,
+                                borderColor: Colors.white.withAlpha(25),
+                                focusedBorderColor: Colors.redAccent,
+                                borderRadius: 6,
                               ),
                             ],
                           ),

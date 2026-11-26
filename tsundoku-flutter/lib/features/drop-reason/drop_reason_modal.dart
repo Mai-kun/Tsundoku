@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
 class DropReasonModal extends ConsumerStatefulWidget {
@@ -308,33 +309,16 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
             const SizedBox(height: 20), // space-y-5
 
             // Note input
-            TextField(
+            TsundokuTextField(
               controller: _notesController,
               maxLength: 200,
               style: const TextStyle(fontSize: 12, color: Colors.white),
-              decoration: InputDecoration(
-                hintText: t.tr('dropReason.notesPlaceholder'),
-                hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                filled: true,
-                fillColor: const Color(0x08FFFFFF),
-                counterText: '',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0x14FFFFFF)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0x14FFFFFF)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0x80FB7185)),
-                ),
-              ),
+              placeholder: t.tr('dropReason.notesPlaceholder'),
+              hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              backgroundColor: const Color(0x08FFFFFF),
+              borderColor: const Color(0x14FFFFFF),
+              focusedBorderColor: const Color(0x80FB7185),
               onSubmitted: (_) => _handleSave(target),
             ),
 

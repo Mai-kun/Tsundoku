@@ -14,6 +14,7 @@ import '../../shared/api/server_restart.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
+import '../../shared/ui/text_field.dart';
 
 class FirstRunStorageModal extends ConsumerStatefulWidget {
   final bool isOpen;
@@ -250,37 +251,17 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                   ),
                   if (_mode == StorageMode.custom) ...[
                     const SizedBox(height: 10),
-                    TextField(
+                    TsundokuTextField(
                       controller: _customPathController,
                       style: const TextStyle(fontSize: 13, color: Colors.white),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0x0AFFFFFF),
-                        hintText: t
-                            .tr('settingsModal.storage.customPathPlaceholder'),
-                        hintStyle: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0x1AFFFFFF)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0x1AFFFFFF)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0x806366F1)),
-                        ),
+                      backgroundColor: const Color(0x0AFFFFFF),
+                      borderColor: const Color(0x1AFFFFFF),
+                      focusedBorderColor: const Color(0x806366F1),
+                      placeholder: t
+                          .tr('settingsModal.storage.customPathPlaceholder'),
+                      hintStyle: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),

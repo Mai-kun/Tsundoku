@@ -35,6 +35,11 @@ class TsundokuTextField extends StatefulWidget {
   final int? maxLength;
   final EdgeInsetsGeometry? contentPadding;
   final bool isDense;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final Color? focusedBorderColor;
+  final double borderRadius;
+  final TextStyle? hintStyle;
 
   const TsundokuTextField({
     super.key,
@@ -63,6 +68,11 @@ class TsundokuTextField extends StatefulWidget {
     this.maxLength,
     this.contentPadding,
     this.isDense = true,
+    this.backgroundColor,
+    this.borderColor,
+    this.focusedBorderColor,
+    this.borderRadius = 8.0,
+    this.hintStyle,
   });
 
   @override
@@ -134,9 +144,9 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
     if (!widget.enabled) {
       borderColor = const Color(0x0DFFFFFF);
     } else if (_isFocused) {
-      borderColor = th.accent;
+      borderColor = widget.focusedBorderColor ?? th.accent;
     } else {
-      borderColor = th.borderSubtle;
+      borderColor = widget.borderColor ?? th.borderSubtle;
     }
 
     final baseTextStyle = widget.style ??
@@ -146,18 +156,15 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
           fontWeight: FontWeight.w400,
         );
     final double effectiveFontSize = baseTextStyle.fontSize ?? 13.0;
-    final TextStyle textStyle = widget.multiline
-        ? baseTextStyle
-        : (baseTextStyle.height == null
-            ? baseTextStyle.copyWith(height: 1.0)
-            : baseTextStyle);
+    final TextStyle textStyle = baseTextStyle;
 
-    final hintStyle = TextStyle(
-      fontSize: effectiveFontSize,
-      height: widget.multiline ? textStyle.height : (textStyle.height ?? 1.0),
-      color: th.textMuted.withValues(alpha: 0.6), // text-muted/60
-      fontWeight: FontWeight.w400,
-    );
+    final hintStyle = widget.hintStyle ??
+        TextStyle(
+          fontSize: effectiveFontSize,
+          height: textStyle.height,
+          color: th.textMuted.withValues(alpha: 0.6), // text-muted/60
+          fontWeight: FontWeight.w400,
+        );
 
     final Widget field = TextField(
       controller: _effectiveController,
@@ -182,13 +189,6 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       style: textStyle,
-      strutStyle: widget.multiline
-          ? null
-          : StrutStyle(
-              fontSize: effectiveFontSize,
-              height: textStyle.height ?? 1.0,
-              forceStrutHeight: true,
-            ),
       textAlignVertical:
           widget.multiline ? TextAlignVertical.top : TextAlignVertical.center,
       cursorColor: th.accent,
@@ -209,8 +209,15 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       ),
     );
 
-    final Widget alignedField =
-        widget.multiline ? field : Center(child: field);
+    final Widget alignedField = widget.multiline
+        ? field
+        : Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2.0),
+              child: field,
+            ),
+          );
     final bool hasAffixes = widget.prefixIcon != null || widget.suffix != null;
     final Widget innerContent = hasAffixes
         ? Row(
@@ -261,8 +268,8 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
                 vertical: widget.multiline ? 10 : 0,
               ),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1219), // #0f1219 / bg-field
-            borderRadius: BorderRadius.circular(8),
+            color: widget.backgroundColor ?? const Color(0xFF0F1219), // #0f1219 / bg-field
+            borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(color: borderColor),
           ),
           child: innerContent,

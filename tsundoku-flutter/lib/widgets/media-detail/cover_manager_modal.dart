@@ -19,6 +19,7 @@ import '../../shared/platform/platform.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/modal.dart';
+import '../../shared/ui/text_field.dart';
 import '../../shared/ui/toast.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
@@ -449,40 +450,18 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             Row(
               children: [
                 Expanded(
-                  child: SizedBox(
-                    height: 36, // h-9
-                    child: TextField(
-                      controller: _urlController,
-                      enabled: !_busy,
-                      onSubmitted: (_) => unawaited(_addByUrl()),
-                      style: const TextStyle(
-                          fontSize: 12, color: Colors.white), // text-xs
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12), // px-3
-                        hintText: t.tr('coversModal.urlPlaceholder'),
-                        hintStyle: const TextStyle(color: _kSlate500),
-                        filled: true,
-                        fillColor: _kInputBg,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8), // rounded-lg
-                          borderSide: BorderSide(
-                              color: Colors.white.withAlpha(26)), // /10
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: Colors.white.withAlpha(26)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: _kIndigo500
-                                  .withAlpha(153)), // focus indigo-500/60
-                        ),
-                      ),
-                    ),
+                  child: TsundokuTextField(
+                    controller: _urlController,
+                    enabled: !_busy,
+                    height: 36,
+                    onSubmitted: (_) => unawaited(_addByUrl()),
+                    style: const TextStyle(
+                        fontSize: 12, color: Colors.white), // text-xs
+                    placeholder: t.tr('coversModal.urlPlaceholder'),
+                    hintStyle: const TextStyle(fontSize: 12, color: _kSlate500),
+                    backgroundColor: _kInputBg,
+                    borderColor: Colors.white.withAlpha(26),
+                    focusedBorderColor: _kIndigo500.withAlpha(153),
                   ),
                 ),
                 const SizedBox(width: 8), // gap-2

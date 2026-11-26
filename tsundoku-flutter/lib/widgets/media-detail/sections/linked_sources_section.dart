@@ -16,6 +16,7 @@ import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/ui/popover_menu.dart';
+import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/source_url_helper.dart';
 import '../../../shared/utils/url_media_parser.dart';
@@ -606,40 +607,23 @@ class _AddSourceForm extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                SizedBox(
-                  height: 36, // h-9
-                  child: TextField(
-                    controller: idController,
-                    onChanged: onIdChanged,
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      color: th.textPrimary, // text-ink
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: true,
-                      fillColor: th.bgCanvas, // bg-canvas
-                      hintText: '35160--slug',
-                      hintStyle:
-                          TextStyle(color: th.textMuted.withAlpha(153)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10), // px-2.5
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8), // rounded-lg
-                        borderSide: BorderSide(
-                            color: Colors.white.withAlpha(26)), // white/10
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide:
-                            BorderSide(color: Colors.white.withAlpha(26)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: th.accent),
-                      ),
-                    ),
+                TsundokuTextField(
+                  controller: idController,
+                  height: 36,
+                  onChanged: onIdChanged,
+                  style: TextStyle(
+                    fontSize: 12, // text-xs
+                    color: th.textPrimary, // text-ink
                   ),
+                  placeholder: '35160--slug',
+                  hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: th.textMuted.withAlpha(153),
+                  ),
+                  backgroundColor: th.bgCanvas,
+                  borderColor: Colors.white.withAlpha(26),
+                  focusedBorderColor: th.accent,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
               ],
             ),

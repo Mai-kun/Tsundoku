@@ -20,6 +20,7 @@ import '../../../entities/media/model/media_labels.dart';
 import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/text_field.dart';
 
 /// Категорийные акценты карточки: плоские цвета, без градиентов/glow
 /// (deslop-проверка в Svelte следит за этим намеренно).
@@ -987,38 +988,26 @@ class _EditValueFieldState extends State<_EditValueField> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return SizedBox(
+    return TsundokuTextField(
       width: 96, // w-24
-      child: TextField(
-        controller: _controller,
-        focusNode: _focusNode,
-        autofocus: true, // use:focusOnMount
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(
-          fontSize: 28, // text-[28px]
-          fontWeight: FontWeight.w800, // font-extrabold
-          color: Colors.white,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-        textAlign: TextAlign.center,
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: Colors.black.withAlpha(153), // bg-black/60
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 10), // px-2
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: Colors.white.withAlpha(26)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: th.accent), // focus:border-accent
-          ),
-        ),
-        onSubmitted: widget.onCommit,
+      height: 54,
+      controller: _controller,
+      focusNode: _focusNode,
+      autofocus: true, // use:focusOnMount
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      style: const TextStyle(
+        fontSize: 28, // text-[28px]
+        fontWeight: FontWeight.w800, // font-extrabold
+        color: Colors.white,
+        fontFeatures: [FontFeature.tabularFigures()],
       ),
+      textAlign: TextAlign.center,
+      backgroundColor: Colors.black.withAlpha(153),
+      borderColor: Colors.white.withAlpha(26),
+      focusedBorderColor: th.accent,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      onSubmitted: widget.onCommit,
     );
   }
 }

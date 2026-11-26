@@ -97,6 +97,51 @@ public class StorageLockAndRateLimitTests
     }
 
     [Fact]
+    public void AppPaths_PortableMode_ShouldResolveAllPathsInsideDataFolder()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_portable_" + Guid.NewGuid().ToString("N"));
+        var portableRoot = Path.Combine(tempDir, "data");
+
+        try
+        {
+            var paths = new AppPaths(portableRoot, isDevelopment: false, mode: "portable");
+
+            paths.DataDirectory.Should().Be(Path.GetFullPath(portableRoot));
+            paths.DatabaseFilePath.Should().Be(Path.Combine(portableRoot, "tracker.db"));
+            paths.MediaDirectory.Should().Be(Path.Combine(portableRoot, "media"));
+            paths.CoversDirectory.Should().Be(Path.Combine(portableRoot, "covers"));
+            paths.LogsDirectory.Should().Be(Path.Combine(portableRoot, "logs"));
+            paths.SearchCacheDbPath.Should().Be(Path.Combine(portableRoot, "search_cache.db"));
+            paths.OfflineDirectory.Should().Be(Path.Combine(portableRoot, "offline"));
+
+            Directory.Exists(paths.MediaDirectory).Should().BeTrue();
+            Directory.Exists(paths.CoversDirectory).Should().BeTrue();
+            Directory.Exists(paths.LogsDirectory).Should().BeTrue();
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void AppPaths_ResolveLayout_ShouldKeepPortableInsideDataAndDefaultInDataSubdir()
+    {
+        var appDataRoot = Path.Combine(Path.GetTempPath(), "tsundoku_def_" + Guid.NewGuid().ToString("N"));
+        var portableRoot = Path.Combine(appDataRoot, "data");
+
+        var defaultLayout = AppPaths.ResolveLayout(appDataRoot, isDevelopment: false, mode: "default");
+        defaultLayout.DatabaseFilePath.Should().Be(Path.Combine(appDataRoot, "tracker.db"));
+        defaultLayout.MediaDirectory.Should().Be(Path.Combine(appDataRoot, "data", "media"));
+        defaultLayout.LogsDirectory.Should().Be(Path.Combine(appDataRoot, "data", "logs"));
+
+        var portableLayout = AppPaths.ResolveLayout(portableRoot, isDevelopment: false, mode: "portable");
+        portableLayout.DatabaseFilePath.Should().Be(Path.Combine(portableRoot, "tracker.db"));
+        portableLayout.MediaDirectory.Should().Be(Path.Combine(portableRoot, "media"));
+        portableLayout.LogsDirectory.Should().Be(Path.Combine(portableRoot, "logs"));
+    }
+
+    [Fact]
     public void RateLimitTracker_ShouldTrackAndUpdateProviderLimits()
     {
         var tracker = new RateLimitTracker();

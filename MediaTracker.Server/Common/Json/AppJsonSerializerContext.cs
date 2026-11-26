@@ -167,6 +167,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ApiErrorDetail))]
 [JsonSerializable(typeof(CreatedEntityId))]
 [JsonSerializable(typeof(DismissedCount))]
+[JsonSerializable(typeof(StoragePathsDto))]
 [JsonSerializable(typeof(StorageInfoResponse))]
 [JsonSerializable(typeof(StorageRestartResponse))]
 [JsonSerializable(typeof(MediaTracker.Server.Common.Endpoints.FranchiseReindexResponse))]

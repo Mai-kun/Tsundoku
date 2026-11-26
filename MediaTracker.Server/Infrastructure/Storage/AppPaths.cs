@@ -26,38 +26,77 @@ public sealed class AppPaths
 
     public AppPaths(string dataDirectory, bool isDevelopment = false, bool hasExplicitDataDir = false, string mode = "default", string? customPath = null)
     {
-        DataDirectory = dataDirectory;
+        var layout = ResolveLayout(dataDirectory, isDevelopment, mode);
+        DataDirectory = layout.RootDirectory;
         IsDevelopment = isDevelopment;
         _hasExplicitDataDir = hasExplicitDataDir;
         StorageMode = mode;
         CustomPath = customPath;
 
-        var dbFileName = isDevelopment ? "tracker.dev.db" : "tracker.db";
-        DatabaseFilePath = Path.Combine(dataDirectory, dbFileName);
-
-        if (isDevelopment)
-        {
-            CoversDirectory = Path.Combine(dataDirectory, "covers");
-            MediaDirectory = Path.Combine(dataDirectory, "media");
-            LogsDirectory = Path.Combine(dataDirectory, "logs");
-        }
-        else
-        {
-            var subDir = Path.GetFileName(dataDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                .Equals("data", StringComparison.OrdinalIgnoreCase)
-                ? dataDirectory
-                : Path.Combine(dataDirectory, "data");
-
-            CoversDirectory = Path.Combine(subDir, "covers");
-            MediaDirectory = Path.Combine(subDir, "media");
-            LogsDirectory = Path.Combine(subDir, "logs");
-        }
+        DatabaseFilePath = layout.DatabaseFilePath;
+        CoversDirectory = layout.CoversDirectory;
+        MediaDirectory = layout.MediaDirectory;
+        LogsDirectory = layout.LogsDirectory;
 
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(CoversDirectory);
         Directory.CreateDirectory(MediaDirectory);
         Directory.CreateDirectory(LogsDirectory);
     }
+
+    public sealed record ResolvedStorageLayout(
+        string RootDirectory,
+        string DatabaseFilePath,
+        string MediaDirectory,
+        string CoversDirectory,
+        string LogsDirectory)
+    {
+        public StoragePathsDto ToDto() => new(
+            RootDirectory,
+            DatabaseFilePath,
+            MediaDirectory,
+            CoversDirectory,
+            LogsDirectory);
+    }
+
+    /// <summary>
+    /// Computes the exact paths for a storage root without creating directories on disk.
+    /// In portable mode (and development mode), all files and subfolders live directly inside
+    /// <paramref name="dataDirectory"/> (e.g. <c>&lt;appDir&gt;\data\</c>).
+    /// </summary>
+    public static ResolvedStorageLayout ResolveLayout(
+        string dataDirectory,
+        bool isDevelopment = false,
+        string mode = "default")
+    {
+        var normalizedRoot = Path.GetFullPath(dataDirectory);
+        var dbFileName = isDevelopment ? "tracker.dev.db" : "tracker.db";
+        var databaseFilePath = Path.Combine(normalizedRoot, dbFileName);
+
+        var isPortable = string.Equals(mode, "portable", StringComparison.OrdinalIgnoreCase);
+        var rootLeaf = Path.GetFileName(
+            normalizedRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var subDir = (isDevelopment || isPortable || rootLeaf.Equals("data", StringComparison.OrdinalIgnoreCase))
+            ? normalizedRoot
+            : Path.Combine(normalizedRoot, "data");
+
+        return new ResolvedStorageLayout(
+            RootDirectory: normalizedRoot,
+            DatabaseFilePath: databaseFilePath,
+            MediaDirectory: Path.Combine(subDir, "media"),
+            CoversDirectory: Path.Combine(subDir, "covers"),
+            LogsDirectory: Path.Combine(subDir, "logs"));
+    }
+
+    public static string GetPortableDataRoot() =>
+        Path.GetFullPath(Path.Combine(GetAppDirectory(), "data"));
+
+    public StoragePathsDto ToStoragePathsDto() => new(
+        DataDirectory,
+        DatabaseFilePath,
+        MediaDirectory,
+        CoversDirectory,
+        LogsDirectory);
 
     public bool IsDevelopment { get; }
 
@@ -293,14 +332,14 @@ public sealed class AppPaths
                 _ => "default"
             };
             customPath = config?.CustomPath;
-            if (mode == "portable") dataDirectory = Path.Combine(appDir, "data");
+            if (mode == "portable") dataDirectory = GetPortableDataRoot();
             else if (mode == "custom" && !string.IsNullOrEmpty(customPath)) dataDirectory = Path.GetFullPath(customPath);
             else dataDirectory = GetSystemDataRoot();
         }
         else if (!isDevelopment && !CommandLineOptions.IsRunningInContainer && (File.Exists(Path.Combine(appDir, ".portable")) || File.Exists(Path.Combine(AppContext.BaseDirectory, ".portable"))))
         {
             mode = "portable";
-            dataDirectory = Path.Combine(appDir, "data");
+            dataDirectory = GetPortableDataRoot();
         }
         else if (isDevelopment)
         {

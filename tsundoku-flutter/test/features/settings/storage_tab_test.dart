@@ -34,10 +34,32 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({
           'mode': 'default',
+          'dataDirectory': '/home/user/.tsundoku',
           'defaultDirectory': '/home/user/.tsundoku',
           'portableDirectory': '/home/user/app/data',
           'customPath': null,
           'isFirstRunSetupRequired': false,
+          'currentPaths': {
+            'rootDirectory': '/home/user/.tsundoku',
+            'databaseFilePath': '/home/user/.tsundoku/tracker.db',
+            'mediaDirectory': '/home/user/.tsundoku/data/media',
+            'coversDirectory': '/home/user/.tsundoku/data/covers',
+            'logsDirectory': '/home/user/.tsundoku/data/logs',
+          },
+          'defaultPaths': {
+            'rootDirectory': '/home/user/.tsundoku',
+            'databaseFilePath': '/home/user/.tsundoku/tracker.db',
+            'mediaDirectory': '/home/user/.tsundoku/data/media',
+            'coversDirectory': '/home/user/.tsundoku/data/covers',
+            'logsDirectory': '/home/user/.tsundoku/data/logs',
+          },
+          'portablePaths': {
+            'rootDirectory': '/home/user/app/data',
+            'databaseFilePath': '/home/user/app/data/tracker.db',
+            'mediaDirectory': '/home/user/app/data/media',
+            'coversDirectory': '/home/user/app/data/covers',
+            'logsDirectory': '/home/user/app/data/logs',
+          },
         }),
         200,
         headers: {Headers.contentTypeHeader: ['application/json']},
@@ -116,8 +138,26 @@ void main() {
     expect(find.text('Рядом с программой (portable)'), findsOneWidget);
     expect(find.text('Свой путь'), findsOneWidget);
 
-    expect(find.text('/home/user/.tsundoku'), findsWidgets);
-    expect(find.text('/home/user/app/data'), findsOneWidget);
+    expect(find.text('Текущее расположение данных (сейчас):'), findsOneWidget);
+    expect(find.text('/home/user/.tsundoku/tracker.db'), findsOneWidget);
+    expect(find.text('/home/user/.tsundoku/data/media'), findsOneWidget);
+    expect(find.text('/home/user/.tsundoku/data/logs'), findsOneWidget);
+    expect(
+      find.text('Новое расположение (куда переместятся данные после сохранения):'),
+      findsNothing,
+    );
+
+    // Switch to portable mode -> preview block appears with target paths
+    await tester.tap(find.text('Рядом с программой (portable)'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Новое расположение (куда переместятся данные после сохранения):'),
+      findsOneWidget,
+    );
+    expect(find.text('→ /home/user/app/data/tracker.db'), findsOneWidget);
+    expect(find.text('→ /home/user/app/data/media'), findsOneWidget);
+    expect(find.text('→ /home/user/app/data/logs'), findsOneWidget);
 
     expect(find.text('Пересканировать франшизы'), findsOneWidget);
     expect(find.text('Кэш поисковых запросов'), findsOneWidget);

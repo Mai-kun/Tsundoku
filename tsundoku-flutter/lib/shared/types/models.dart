@@ -2648,42 +2648,177 @@ enum StorageMode {
       (throw ArgumentError.value(wire, 'StorageMode', 'unknown wire value'));
 }
 
+class StoragePathsInfo {
+  final String rootDirectory;
+  final String databaseFilePath;
+  final String mediaDirectory;
+  final String coversDirectory;
+  final String logsDirectory;
+
+  const StoragePathsInfo({
+    required this.rootDirectory,
+    required this.databaseFilePath,
+    required this.mediaDirectory,
+    required this.coversDirectory,
+    required this.logsDirectory,
+  });
+
+  factory StoragePathsInfo.fromJson(Map<String, dynamic> json) =>
+      StoragePathsInfo(
+        rootDirectory: json['rootDirectory'] as String,
+        databaseFilePath: json['databaseFilePath'] as String,
+        mediaDirectory: json['mediaDirectory'] as String,
+        coversDirectory: json['coversDirectory'] as String,
+        logsDirectory: json['logsDirectory'] as String,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is StoragePathsInfo &&
+      other.rootDirectory == rootDirectory &&
+      other.databaseFilePath == databaseFilePath &&
+      other.mediaDirectory == mediaDirectory &&
+      other.coversDirectory == coversDirectory &&
+      other.logsDirectory == logsDirectory;
+
+  @override
+  int get hashCode => Object.hash(rootDirectory, databaseFilePath,
+      mediaDirectory, coversDirectory, logsDirectory);
+}
+
 class StorageSettings {
   final StorageMode mode;
+  final String? dataDirectory;
   final String defaultDirectory;
   final String portableDirectory;
   final String? customPath;
   final bool isFirstRunSetupRequired;
+  final StoragePathsInfo? currentPaths;
+  final StoragePathsInfo? defaultPaths;
+  final StoragePathsInfo? portablePaths;
+  final StoragePathsInfo? customPaths;
 
   const StorageSettings({
     required this.mode,
+    this.dataDirectory,
     required this.defaultDirectory,
     required this.portableDirectory,
     required this.customPath,
     required this.isFirstRunSetupRequired,
+    this.currentPaths,
+    this.defaultPaths,
+    this.portablePaths,
+    this.customPaths,
   });
 
   factory StorageSettings.fromJson(Map<String, dynamic> json) =>
       StorageSettings(
         mode: StorageMode.fromWire(json['mode'] as String),
+        dataDirectory: _str(json['dataDirectory']),
         defaultDirectory: json['defaultDirectory'] as String,
         portableDirectory: json['portableDirectory'] as String,
         customPath: _str(json['customPath']),
         isFirstRunSetupRequired: json['isFirstRunSetupRequired'] as bool,
+        currentPaths: json['currentPaths'] is Map<String, dynamic>
+            ? StoragePathsInfo.fromJson(
+                json['currentPaths'] as Map<String, dynamic>)
+            : null,
+        defaultPaths: json['defaultPaths'] is Map<String, dynamic>
+            ? StoragePathsInfo.fromJson(
+                json['defaultPaths'] as Map<String, dynamic>)
+            : null,
+        portablePaths: json['portablePaths'] is Map<String, dynamic>
+            ? StoragePathsInfo.fromJson(
+                json['portablePaths'] as Map<String, dynamic>)
+            : null,
+        customPaths: json['customPaths'] is Map<String, dynamic>
+            ? StoragePathsInfo.fromJson(
+                json['customPaths'] as Map<String, dynamic>)
+            : null,
       );
+
+  static StoragePathsInfo fallbackLayout(String root, {bool isPortable = false}) {
+    final trimmed = root.replaceAll(RegExp(r'[\\/]+$'), '');
+    final sep = trimmed.contains('\\') ? '\\' : '/';
+    final cleanRoot = trimmed.isEmpty ? root : trimmed;
+    final leaf = cleanRoot.split(RegExp(r'[\\/]')).last.toLowerCase();
+    final subDir =
+        (isPortable || leaf == 'data') ? cleanRoot : '$cleanRoot${sep}data';
+    return StoragePathsInfo(
+      rootDirectory: cleanRoot,
+      databaseFilePath: '$cleanRoot${sep}tracker.db',
+      mediaDirectory: '$subDir${sep}media',
+      coversDirectory: '$subDir${sep}covers',
+      logsDirectory: '$subDir${sep}logs',
+    );
+  }
+
+  StoragePathsInfo get resolvedCurrentPaths {
+    if (currentPaths != null) return currentPaths!;
+    if (dataDirectory != null && dataDirectory!.isNotEmpty) {
+      return fallbackLayout(dataDirectory!,
+          isPortable: mode == StorageMode.portable);
+    }
+    switch (mode) {
+      case StorageMode.portable:
+        return portablePaths ??
+            fallbackLayout(portableDirectory, isPortable: true);
+      case StorageMode.custom:
+        if (customPaths != null) return customPaths!;
+        if (customPath != null && customPath!.isNotEmpty) {
+          return fallbackLayout(customPath!);
+        }
+        return defaultPaths ?? fallbackLayout(defaultDirectory);
+      case StorageMode.defaultMode:
+        return defaultPaths ?? fallbackLayout(defaultDirectory);
+    }
+  }
+
+  StoragePathsInfo? previewPathsFor(StorageMode targetMode, String customInput) {
+    switch (targetMode) {
+      case StorageMode.defaultMode:
+        return defaultPaths ?? fallbackLayout(defaultDirectory);
+      case StorageMode.portable:
+        return portablePaths ??
+            fallbackLayout(portableDirectory, isPortable: true);
+      case StorageMode.custom:
+        final trimmed = customInput.trim();
+        if (trimmed.isEmpty) return null;
+        if (customPaths != null &&
+            customPath != null &&
+            trimmed == customPath!.trim()) {
+          return customPaths;
+        }
+        return fallbackLayout(trimmed);
+    }
+  }
 
   @override
   bool operator ==(Object other) =>
       other is StorageSettings &&
       other.mode == mode &&
+      other.dataDirectory == dataDirectory &&
       other.defaultDirectory == defaultDirectory &&
       other.portableDirectory == portableDirectory &&
       other.customPath == customPath &&
-      other.isFirstRunSetupRequired == isFirstRunSetupRequired;
+      other.isFirstRunSetupRequired == isFirstRunSetupRequired &&
+      other.currentPaths == currentPaths &&
+      other.defaultPaths == defaultPaths &&
+      other.portablePaths == portablePaths &&
+      other.customPaths == customPaths;
 
   @override
-  int get hashCode => Object.hash(mode, defaultDirectory, portableDirectory,
-      customPath, isFirstRunSetupRequired);
+  int get hashCode => Object.hash(
+      mode,
+      dataDirectory,
+      defaultDirectory,
+      portableDirectory,
+      customPath,
+      isFirstRunSetupRequired,
+      currentPaths,
+      defaultPaths,
+      portablePaths,
+      customPaths);
 }
 
 /// Payload выбора/смены режима хранилища (отправляется на сервер).

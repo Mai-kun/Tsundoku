@@ -50,16 +50,25 @@ class _StorageTabState extends ConsumerState<StorageTab> {
   @override
   void initState() {
     super.initState();
-    _customPathController = TextEditingController();
+    _customPathController = TextEditingController()
+      ..addListener(_onCustomPathChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadStorage();
       _loadSearchCacheInfo();
     });
   }
 
+  void _onCustomPathChanged() {
+    if (mounted && _storageMode == StorageMode.custom) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
-    _customPathController.dispose();
+    _customPathController
+      ..removeListener(_onCustomPathChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -356,12 +365,119 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     const Divider(color: Color(0x14FFFFFF)),
                     const SizedBox(height: 14),
 
-                    // Directory paths
-                    _buildPathRow(t.tr('settingsModal.storage.dbPathLabel'), storage.defaultDirectory, theme),
-                    const SizedBox(height: 8),
-                    _buildPathRow(t.tr('settingsModal.storage.coversPathLabel'), storage.portableDirectory, theme),
-                    const SizedBox(height: 8),
-                    _buildPathRow(t.tr('settingsModal.storage.logsPathLabel'), storage.defaultDirectory, theme),
+                    // Current active paths
+                    Builder(
+                      builder: (context) {
+                        final current = storage.resolvedCurrentPaths;
+                        final customInput = _customPathController.text.trim();
+                        final hasSelectionChange = _storageMode != storage.mode ||
+                            (_storageMode == StorageMode.custom &&
+                                customInput != (storage.customPath ?? '').trim());
+                        final targetPreview = hasSelectionChange
+                            ? storage.previewPathsFor(_storageMode, customInput)
+                            : null;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Текущее расположение данных (сейчас):',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _buildPathRow(
+                              t.tr('settingsModal.storage.dbPathLabel'),
+                              current.databaseFilePath,
+                              theme,
+                            ),
+                            const SizedBox(height: 8),
+                            _buildPathRow(
+                              t.tr('settingsModal.storage.coversPathLabel'),
+                              current.mediaDirectory,
+                              theme,
+                            ),
+                            const SizedBox(height: 8),
+                            _buildPathRow(
+                              t.tr('settingsModal.storage.logsPathLabel'),
+                              current.logsDirectory,
+                              theme,
+                            ),
+                            if (hasSelectionChange) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: theme.accent.withAlpha(22),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: theme.accent.withAlpha(110),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.arrowRight,
+                                          size: 14,
+                                          color: theme.accentSoft,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Новое расположение (куда переместятся данные после сохранения):',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: theme.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    if (targetPreview != null) ...[
+                                      _buildPathRow(
+                                        t.tr('settingsModal.storage.dbPathLabel'),
+                                        '→ ${targetPreview.databaseFilePath}',
+                                        theme,
+                                        highlight: true,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      _buildPathRow(
+                                        t.tr('settingsModal.storage.coversPathLabel'),
+                                        '→ ${targetPreview.mediaDirectory}',
+                                        theme,
+                                        highlight: true,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      _buildPathRow(
+                                        t.tr('settingsModal.storage.logsPathLabel'),
+                                        '→ ${targetPreview.logsDirectory}',
+                                        theme,
+                                        highlight: true,
+                                      ),
+                                    ] else
+                                      Text(
+                                        t.tr('settingsModal.storage.customPathPlaceholder'),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
 
                     const SizedBox(height: 20),
                     ElevatedButton.icon(
@@ -588,13 +704,20 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     );
   }
 
-  Widget _buildPathRow(String label, String path, TsundokuTheme theme) {
+  Widget _buildPathRow(
+    String label,
+    String path,
+    TsundokuTheme theme, {
+    bool highlight = false,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.black.withAlpha(30),
+        color: highlight ? Colors.black.withAlpha(45) : Colors.black.withAlpha(30),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withAlpha(15)),
+        border: Border.all(
+          color: highlight ? theme.accent.withAlpha(70) : Colors.white.withAlpha(15),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -603,7 +726,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: theme.textMuted)),
+                  color: highlight ? theme.textSecondary : theme.textMuted)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -612,7 +735,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 11,
-                color: theme.textSecondary,
+                color: highlight ? Colors.white : theme.textSecondary,
               ),
               overflow: TextOverflow.ellipsis,
             ),

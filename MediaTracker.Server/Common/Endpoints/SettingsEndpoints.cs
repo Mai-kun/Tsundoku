@@ -373,15 +373,27 @@ public static class SettingsEndpoints
 
         group.MapGet("/storage", ([FromServices] AppPaths appPaths) =>
         {
-            var appDir = AppPaths.GetAppDirectory();
             var config = appPaths.GetOrRecreateStorageConfig();
+            var defaultDir = AppPaths.GetSystemDataRoot();
+            var portableDir = AppPaths.GetPortableDataRoot();
+            var currentPaths = appPaths.ToStoragePathsDto();
+            var defaultPaths = AppPaths.ResolveLayout(defaultDir, appPaths.IsDevelopment, "default").ToDto();
+            var portablePaths = AppPaths.ResolveLayout(portableDir, appPaths.IsDevelopment, "portable").ToDto();
+            var customPaths = !string.IsNullOrWhiteSpace(config.CustomPath)
+                ? AppPaths.ResolveLayout(config.CustomPath, appPaths.IsDevelopment, "custom").ToDto()
+                : null;
+
             return Results.Ok(new StorageInfoResponse(
                 config.Mode ?? "default",
                 appPaths.DataDirectory,
-                Path.Combine(appDir, "data"),
-                AppPaths.GetSystemDataRoot(),
+                portableDir,
+                defaultDir,
                 config.CustomPath,
-                appPaths.IsFirstRunSetupRequired));
+                appPaths.IsFirstRunSetupRequired,
+                currentPaths,
+                defaultPaths,
+                portablePaths,
+                customPaths));
         }).WithTags("Настройки / Settings").WithSummary("Получить настройки хранилища");
 
         group.MapPost("/storage", async (
@@ -390,28 +402,32 @@ public static class SettingsEndpoints
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime) =>
             {
-                var appDir = AppPaths.GetAppDirectory();
                 var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode);
                 // Captured BEFORE the config write: after it the first-run flag is already false.
                 var wasFirstRun = currentPaths.IsFirstRunSetupRequired;
 
                 string targetDataDir = request.Mode switch
                 {
-                    "portable" => Path.Combine(appDir, "data"),
-                    "custom" => request.CustomPath ?? throw new ArgumentException("CustomPath required for custom mode"),
+                    "portable" => AppPaths.GetPortableDataRoot(),
+                    "custom" => !string.IsNullOrWhiteSpace(request.CustomPath)
+                        ? request.CustomPath
+                        : throw new ArgumentException("CustomPath required for custom mode"),
                     _ => AppPaths.GetSystemDataRoot()
                 };
 
                 targetDataDir = Path.GetFullPath(targetDataDir);
+                var targetLayout = AppPaths.ResolveLayout(targetDataDir, currentPaths.IsDevelopment, request.Mode);
 
                 if (request.MigrateExistingData && !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase))
                 {
-                    Directory.CreateDirectory(targetDataDir);
+                    Directory.CreateDirectory(targetLayout.RootDirectory);
+                    Directory.CreateDirectory(targetLayout.MediaDirectory);
+                    Directory.CreateDirectory(targetLayout.CoversDirectory);
 
                     // 1. Database
                     if (File.Exists(currentPaths.DatabaseFilePath))
                     {
-                        var targetDbPath = Path.Combine(targetDataDir, Path.GetFileName(currentPaths.DatabaseFilePath));
+                        var targetDbPath = targetLayout.DatabaseFilePath;
                         if (File.Exists(targetDbPath))
                         {
                             File.Delete(targetDbPath);
@@ -426,21 +442,20 @@ public static class SettingsEndpoints
                     }
 
                     // 2. Media and Covers
-                    foreach (var dir in new[] { currentPaths.MediaDirectory, currentPaths.CoversDirectory })
+                    if (Directory.Exists(currentPaths.MediaDirectory))
                     {
-                        if (Directory.Exists(dir))
-                        {
-                            var targetSubDir = Path.Combine(targetDataDir, Path.GetFileName(dir));
-                            Directory.CreateDirectory(targetSubDir);
-                            CopyDirectory(dir, targetSubDir);
-                        }
+                        CopyDirectory(currentPaths.MediaDirectory, targetLayout.MediaDirectory);
+                    }
+                    if (Directory.Exists(currentPaths.CoversDirectory))
+                    {
+                        CopyDirectory(currentPaths.CoversDirectory, targetLayout.CoversDirectory);
                     }
 
                     // 3. Secret Key
                     var oldSecretKey = Path.Combine(currentPaths.DataDirectory, ".secret.key");
                     if (File.Exists(oldSecretKey))
                     {
-                        File.Copy(oldSecretKey, Path.Combine(targetDataDir, ".secret.key"), overwrite: true);
+                        File.Copy(oldSecretKey, Path.Combine(targetLayout.RootDirectory, ".secret.key"), overwrite: true);
                     }
                 }
 

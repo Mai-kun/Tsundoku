@@ -1,5 +1,8 @@
 ﻿$ErrorActionPreference = "Stop"
 
+# Разрешаем выполнение скриптов строго в текущем процессе (без изменения политики ОС/пользователя)
+try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch {}
+
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 

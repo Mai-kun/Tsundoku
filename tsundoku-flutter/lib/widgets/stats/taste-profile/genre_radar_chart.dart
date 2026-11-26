@@ -232,6 +232,7 @@ class _RadarChartPainter extends CustomPainter {
           text: TextSpan(
             text: '★ ${axis.averageScore}',
             style: const TextStyle(
+              fontFamily: 'Inter',
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: Color(0xFFC7D2FE),
@@ -258,6 +259,7 @@ class _RadarChartPainter extends CustomPainter {
         text: TextSpan(
           text: localizedGenre,
           style: const TextStyle(
+            fontFamily: 'Inter',
             fontSize: 12,
             fontWeight: FontWeight.w400,
             color: Color(0xFF94A3B8),

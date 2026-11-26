@@ -1200,7 +1200,9 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                             initialValue: _activeType,
                             dropdownColor: const Color(0xFF1E2230),
                             style: const TextStyle(
-                                fontSize: 12, color: Colors.white),
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: Colors.white),
                             decoration: InputDecoration(
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -1254,7 +1256,9 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                             initialValue: _selectedSource,
                             dropdownColor: const Color(0xFF1E2230),
                             style: const TextStyle(
-                                fontSize: 12, color: Colors.white),
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: Colors.white),
                             decoration: InputDecoration(
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10,

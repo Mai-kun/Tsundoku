@@ -113,6 +113,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
     brightness: Brightness.dark,
     // `:root { font-family: var(--font-sans); color: var(--color-ink); }`
     fontFamily: 'Inter',
+    fontFamilyFallback: const <String>['Yu Gothic', 'Segoe UI Emoji'],
     colorScheme: colorScheme,
     scaffoldBackgroundColor: tokens.bgCanvas,
     canvasColor: tokens.bgCanvas,

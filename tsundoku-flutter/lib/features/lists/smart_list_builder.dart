@@ -279,7 +279,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       isExpanded: true,
                       initialValue: widget.query.releaseStatus ?? '',
                       dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(fontSize: 13, color: Colors.white),
+                      style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Colors.white),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),
@@ -640,7 +643,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       isExpanded: true,
                       initialValue: widget.query.sortBy ?? 'createdAt',
                       dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(fontSize: 13, color: Colors.white),
+                      style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Colors.white),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),
@@ -698,7 +704,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       isExpanded: true,
                       initialValue: widget.query.sortOrder ?? 'desc',
                       dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(fontSize: 13, color: Colors.white),
+                      style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Colors.white),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),

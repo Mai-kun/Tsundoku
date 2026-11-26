@@ -102,10 +102,12 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
             labelColor: Colors.white, // active → text-white
             unselectedLabelColor: th.textMuted, // text-muted
             labelStyle: const TextStyle(
+              fontFamily: 'Inter',
               fontSize: 14, // text-sm
               fontWeight: FontWeight.w600, // font-semibold
             ),
             unselectedLabelStyle: const TextStyle(
+              fontFamily: 'Inter',
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -215,6 +217,7 @@ class _HoverTabItemState extends State<_HoverTabItem> {
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
         style: TextStyle(
+          fontFamily: 'Inter',
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: color,

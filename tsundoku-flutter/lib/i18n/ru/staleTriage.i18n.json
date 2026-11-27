@@ -10,6 +10,14 @@
   "@foundCount": "Counter showing how many stale backlog items were found ({count})",
   "foundCount": "Найдено висяков: {count: num}",
   "staleBadge": "без активности >180 дн.",
+  "@staleCountBadge": "Home toolbar badge showing {count} stale titles inactive >180 days",
+  "staleCountBadge(param=count)": {
+    "few": "{count: num} без активности >180 дн.",
+    "many": "{count: num} без активности >180 дн.",
+    "one": "{count: num} без активности >180 дн.",
+    "other": "{count: num} без активности >180 дн.",
+    "zero": "{count: num} без активности >180 дн."
+  },
   "staleTriageSubtitle": "Тайтлы в процессе, к которым вы давно не возвращались. Разгрузите список в 1 клик.",
   "staleTriageTitle": "Ревизия заброшенного бэклога",
   "threshold180": "180 дней (полгода)",

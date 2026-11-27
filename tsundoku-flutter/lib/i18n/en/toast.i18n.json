@@ -1,5 +1,7 @@
 {
   "actionFailed": "The action failed",
+  "@close": "Tooltip for close button on a toast notification",
+  "close": "Close",
   "collapse": "Collapse",
   "descActionDone": "The action completed successfully.",
   "descAuth": "The auth token is stored; requests to the source now run under your account.",

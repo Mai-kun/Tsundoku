@@ -10,6 +10,11 @@
   "@foundCount": "Counter showing how many stale backlog items were found ({count})",
   "foundCount": "Stale items found: {count: num}",
   "staleBadge": "inactive >180 d",
+  "@staleCountBadge": "Home toolbar badge showing {count} stale titles inactive >180 days",
+  "staleCountBadge(param=count)": {
+    "one": "{count: num} inactive >180 d",
+    "other": "{count: num} inactive >180 d"
+  },
   "staleTriageSubtitle": "In-progress titles you haven't returned to in a while. Declutter your list in 1 click.",
   "staleTriageTitle": "Stale Backlog Triage",
   "threshold180": "180 days (6 mo)",

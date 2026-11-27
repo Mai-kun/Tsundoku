@@ -176,6 +176,11 @@ class Translations$backgroundJobs$en {
 	/// en: 'Choose'
 	String get choose => 'Choose';
 
+	/// Close button on the background jobs modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
+
 	/// Button in the review modal to remove an unmatched entry from the library
 	///
 	/// en: 'Delete'
@@ -183,6 +188,11 @@ class Translations$backgroundJobs$en {
 
 	/// en: 'Title removed from the library'
 	String get deletedToast => 'Title removed from the library';
+
+	/// Button to inspect candidate details in match review
+	///
+	/// en: 'Details'
+	String get details => 'Details';
 
 	/// Notice explaining that incoming title {incoming} matches existing library entry {existing}
 	///
@@ -261,6 +271,11 @@ class Translations$backgroundJobs$en {
 	///
 	/// en: 'Progress: {current: num} / {total: num}'
 	String progress({required num current, required num total}) => 'Progress: ${current} / ${total}';
+
+	/// Failed job percentage indicator ({percent})
+	///
+	/// en: 'Failed · {percent: String}%'
+	String progressPercentFailed({required String percent}) => 'Failed · ${percent}%';
 
 	/// en: 'Review'
 	String get refineBadge => 'Review';
@@ -342,6 +357,11 @@ class Translations$card$en {
 	///
 	/// en: 'Delete “{title: String}”?'
 	String confirmDelete({required String title}) => 'Delete “${title}”?';
+
+	/// Toast title after copying title or cover from a media card
+	///
+	/// en: 'Copied!'
+	String get copiedToast => 'Copied!';
 
 	/// en: 'Decrease progress'
 	String get decrement => 'Decrease progress';
@@ -426,6 +446,11 @@ class Translations$closeAppModal$en {
 
 	/// en: 'Tsundoku runs in the background — see the tray icon. You can close this tab.'
 	String get backgroundToast => 'Tsundoku runs in the background — see the tray icon. You can close this tab.';
+
+	/// Cancel button on exit/tray prompt modal
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
 
 	/// en: 'Stops the server, closes the window, and removes the tray icon.'
 	String get exitDescription => 'Stops the server, closes the window, and removes the tray icon.';
@@ -646,17 +671,37 @@ class Translations$coversModal$en {
 	/// en: 'Active'
 	String get activeBadge => 'Active';
 
+	/// Action button to add a cover by URL or file
+	///
+	/// en: 'Add'
+	String get addAction => 'Add';
+
 	/// en: 'URL'
 	String get addByUrl => 'URL';
 
 	/// en: 'Add cover'
 	String get addCover => 'Add cover';
 
+	/// Button submitting {count} queued cover URLs
+	///
+	/// en: 'Add cover ({count: int})'
+	String addCoverWithCount({required int count}) => 'Add cover (${count})';
+
 	/// en: 'Added'
 	String get addedAt => 'Added';
 
+	/// Cancel button on cover deletion confirmation
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
 	/// en: 'Choose image'
 	String get chooseFile => 'Choose image';
+
+	/// Close button on the cover manager modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
 
 	/// en: 'Cover added'
 	String get coverAdded => 'Cover added';
@@ -675,6 +720,16 @@ class Translations$coversModal$en {
 
 	/// en: 'Delete this cover?'
 	String get deleteConfirm => 'Delete this cover?';
+
+	/// Confirm button to delete a saved cover
+	///
+	/// en: 'Delete'
+	String get deleteConfirmBtn => 'Delete';
+
+	/// Short confirmation title when deleting a cover
+	///
+	/// en: 'Delete?'
+	String get deleteShortConfirm => 'Delete?';
 
 	/// en: 'Downloading…'
 	String get downloading => 'Downloading…';
@@ -726,6 +781,7 @@ class Translations$createModal$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+	late final Translations$createModal$actions$en actions = Translations$createModal$actions$en.internal(_root);
 
 	/// en: 'Add season'
 	String get addSeason => 'Add season';
@@ -734,6 +790,11 @@ class Translations$createModal$en {
 
 	/// en: 'Edit Media'
 	String get editTitle => 'Edit Media';
+
+	/// Season row episode count label ({count})
+	///
+	/// en: 'Episodes: {count: int}'
+	String episodesCountLabel({required int count}) => 'Episodes: ${count}';
 
 	/// en: 'New entry'
 	String get eyebrow => 'New entry';
@@ -746,6 +807,21 @@ class Translations$createModal$en {
 	late final Translations$createModal$modules$en modules = Translations$createModal$modules$en.internal(_root);
 	late final Translations$createModal$placeholders$en placeholders = Translations$createModal$placeholders$en.internal(_root);
 
+	/// Remove a season row in the TV show form
+	///
+	/// en: 'Delete'
+	String get removeSeason => 'Delete';
+
+	/// Season chip label with season number ({number})
+	///
+	/// en: 'Season {number: int}'
+	String seasonNumber({required int number}) => 'Season ${number}';
+
+	/// Season row header with number ({number}) and custom title ({title})
+	///
+	/// en: 'Season {number: int} — {title: String}'
+	String seasonNumberWithTitle({required int number, required String title}) => 'Season ${number} — ${title}';
+
 	/// en: 'Seasons are edited on the show's page'
 	String get seasonsReadonly => 'Seasons are edited on the show\'s page';
 
@@ -753,6 +829,7 @@ class Translations$createModal$en {
 	String get title => 'Add media';
 
 	late final Translations$createModal$validation$en validation = Translations$createModal$validation$en.internal(_root);
+	late final Translations$createModal$workspaceWindow$en workspaceWindow = Translations$createModal$workspaceWindow$en.internal(_root);
 }
 
 // Path: creator
@@ -837,6 +914,8 @@ class Translations$detail$en {
 	/// en: 'Activity'
 	String get activity => 'Activity';
 
+	late final Translations$detail$activityModal$en activityModal = Translations$detail$activityModal$en.internal(_root);
+
 	/// en: '+ Add personal notes or impressions'
 	String get addNoteHint => '+ Add personal notes or impressions';
 
@@ -888,11 +967,21 @@ class Translations$detail$en {
 	/// en: 'Auto-refresh'
 	String get autoRefreshTitle => 'Auto-refresh';
 
+	/// Back button on media detail header
+	///
+	/// en: 'Back'
+	String get backToLibrary => 'Back';
+
 	/// en: 'All episodes watched'
 	String get bannerCompleted => 'All episodes watched';
 
 	/// en: 'Next episode'
 	String get bannerNextEpisode => 'Next episode';
+
+	/// Episodes tab banner highlighting next unwatched {season} and {episode}
+	///
+	/// en: 'Next episode S{season: int}E{episode: int}'
+	String bannerNextEpisodeTag({required int season, required int episode}) => 'Next episode S${season}E${episode}';
 
 	/// en: 'Detailed'
 	String get byCriteria => 'Detailed';
@@ -939,6 +1028,11 @@ class Translations$detail$en {
 	/// en: 'Average'
 	String get detailedAverage => 'Average';
 
+	/// Label before average criteria score
+	///
+	/// en: 'Average:'
+	String get detailedAverageLabel => 'Average:';
+
 	/// en: 'Detailed score'
 	String get detailedScoreTitle => 'Detailed score';
 
@@ -971,6 +1065,56 @@ class Translations$detail$en {
 	/// en: 'Media details'
 	String get eyebrow => 'Media details';
 
+	/// Manga chapter count chip in Quick Facts ({count})
+	///
+	/// en: '(one) {{count: num} chapter} (other) {{count: num} chapters}'
+	String factsChapters({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} chapter',
+		other: '${count} chapters',
+	);
+
+	/// Series episode count chip in Quick Facts ({count})
+	///
+	/// en: '(one) {{count: num} episode} (other) {{count: num} episodes}'
+	String factsEpisodes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} episode',
+		other: '${count} episodes',
+	);
+
+	/// Game hours played chip in Quick Facts ({count})
+	///
+	/// en: '(one) {{count: num} hour} (other) {{count: num} hours}'
+	String factsHours({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} hour',
+		other: '${count} hours',
+	);
+
+	/// Episode runtime chip in Quick Facts ({minutes})
+	///
+	/// en: '{minutes: int} min / ep'
+	String factsMinPerEp({required int minutes}) => '${minutes} min / ep';
+
+	/// Movie runtime chip in Quick Facts ({minutes})
+	///
+	/// en: '{minutes: int} min'
+	String factsMinutes({required int minutes}) => '${minutes} min';
+
+	/// Book page count chip in Quick Facts ({count})
+	///
+	/// en: '(one) {{count: num} page} (other) {{count: num} pages}'
+	String factsPages({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} page',
+		other: '${count} pages',
+	);
+
+	/// Manga volume count chip in Quick Facts ({count})
+	///
+	/// en: '(one) {{count: num} volume} (other) {{count: num} volumes}'
+	String factsVolumes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} volume',
+		other: '${count} volumes',
+	);
+
 	/// en: 'Attach file'
 	String get filesAttach => 'Attach file';
 
@@ -987,6 +1131,11 @@ class Translations$detail$en {
 	///
 	/// en: 'Delete the file “{name: String}” from disk?'
 	String filesDeleteConfirm({required String name}) => 'Delete the file “${name}” from disk?';
+
+	/// Confirm button in attached file delete dialog
+	///
+	/// en: 'Delete'
+	String get filesDeleteConfirmBtn => 'Delete';
 
 	/// en: 'Failed to delete the file'
 	String get filesDeleteFailed => 'Failed to delete the file';
@@ -1035,6 +1184,11 @@ class Translations$detail$en {
 
 	/// en: 'Fill missing data…'
 	String get fillMissing => 'Fill missing data…';
+
+	/// Cancel button in Fill Missing Data modal
+	///
+	/// en: 'Cancel'
+	String get fillMissingCancel => 'Cancel';
 
 	/// en: 'Empty fields filled from the source.'
 	String get fillMissingDone => 'Empty fields filled from the source.';
@@ -1105,6 +1259,11 @@ class Translations$detail$en {
 
 	/// en: 'Remove this screenshot from the gallery?'
 	String get galleryDeleteConfirm => 'Remove this screenshot from the gallery?';
+
+	/// Confirm button in gallery screenshot delete dialog
+	///
+	/// en: 'Delete'
+	String get galleryDeleteConfirmBtn => 'Delete';
 
 	/// en: 'Failed to delete the screenshot'
 	String get galleryDeleteFailed => 'Failed to delete the screenshot';
@@ -1282,6 +1441,11 @@ class Translations$detail$en {
 	/// en: 'min'
 	String get minShort => 'min';
 
+	/// Formatted episode runtime ({minutes})
+	///
+	/// en: '{minutes: num} min / ep'
+	String minutesPerEpisodeValue({required num minutes}) => '${minutes} min / ep';
+
 	/// en: 'No recommendations found.'
 	String get noRecommendations => 'No recommendations found.';
 
@@ -1308,6 +1472,11 @@ class Translations$detail$en {
 
 	/// en: 'Overview'
 	String get overviewBadge => 'Overview';
+
+	/// Cancel button in Overwrite Confirm modal
+	///
+	/// en: 'Cancel'
+	String get overwriteCancel => 'Cancel';
 
 	/// en: 'Overwrite everything from the source'
 	String get overwriteFull => 'Overwrite everything from the source';
@@ -1355,6 +1524,16 @@ class Translations$detail$en {
 	/// en: 'Page or chapter (e.g. p. 84)'
 	String get quotesContextPlaceholder => 'Page or chapter (e.g. p. 84)';
 
+	/// Delete button on a quote item
+	///
+	/// en: 'Delete'
+	String get quotesDelete => 'Delete';
+
+	/// Confirm button in quote delete dialog
+	///
+	/// en: 'Delete'
+	String get quotesDeleteConfirmBtn => 'Delete';
+
 	/// en: 'You have no saved quotes yet. Click + to save your favorite excerpt.'
 	String get quotesEmpty => 'You have no saved quotes yet. Click + to save your favorite excerpt.';
 
@@ -1392,6 +1571,8 @@ class Translations$detail$en {
 
 	/// en: 'This title does not belong to a franchise.'
 	String get relatedEmpty => 'This title does not belong to a franchise.';
+
+	late final Translations$detail$relatedPreview$en relatedPreview = Translations$detail$relatedPreview$en.internal(_root);
 
 	/// en: 'Related franchise entries, sequels, spin-offs and adaptations'
 	String get relatedSubtitle => 'Related franchise entries, sequels, spin-offs and adaptations';
@@ -1467,6 +1648,11 @@ class Translations$detail$en {
 
 	/// en: 'Ongoing'
 	String get statusOngoing => 'Ongoing';
+
+	/// Status row or toast showing {status}
+	///
+	/// en: 'Status: {status: String}'
+	String statusWithValue({required String status}) => 'Status: ${status}';
 
 	/// en: 'Synopsis'
 	String get synopsisTitle => 'Synopsis';
@@ -1573,6 +1759,11 @@ class Translations$detail$en {
 	/// en: 'Volumes'
 	String get volumesLabel => 'Volumes';
 
+	/// Volumes summary badge in external detail preview ({count})
+	///
+	/// en: 'Volumes: {count: num}'
+	String volumesWithCount({required num count}) => 'Volumes: ${count}';
+
 	/// Number of user votes backing an external rating ({count})
 	///
 	/// en: 'Votes: {count: num}'
@@ -1592,6 +1783,11 @@ class Translations$detail$en {
 
 	/// en: 'Your personal score'
 	String get yourRating => 'Your personal score';
+
+	/// Tooltip showing user score ({score})
+	///
+	/// en: 'Your personal score: {score: num}'
+	String yourRatingWithScore({required num score}) => 'Your personal score: ${score}';
 }
 
 // Path: detailModal
@@ -1697,6 +1893,11 @@ class Translations$episodes$en {
 
 	// Translations
 
+	/// Cancel button when confirming episode progress reset
+	///
+	/// en: 'Cancel'
+	String get cancelReset => 'Cancel';
+
 	/// en: 'Really reset?'
 	String get confirmReset => 'Really reset?';
 
@@ -1728,6 +1929,11 @@ class Translations$episodes$en {
 	/// en: 'Episode list unavailable'
 	String get noEpisodes => 'Episode list unavailable';
 
+	/// Pace label before episodes-per-day badge
+	///
+	/// en: 'Pace:'
+	String get paceLabelColon => 'Pace:';
+
 	/// en: 'ep./day'
 	String get perDay => 'ep./day';
 
@@ -1753,6 +1959,11 @@ class Translations$episodes$en {
 
 	/// en: '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*'
 	String get titlePrefixPattern => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*';
+
+	/// Total episode suffix next to watched counter ({total})
+	///
+	/// en: ' / {total: int} ep.'
+	String totalEpProgress({required int total}) => '  / ${total} ep.';
 
 	/// en: 'Clear season'
 	String get unmarkSeason => 'Clear season';
@@ -1783,6 +1994,11 @@ class Translations$goals$en {
 
 	/// en: 'Completed'
 	String get completedBadge => 'Completed';
+
+	/// Confirm button when deleting a goal
+	///
+	/// en: 'Delete'
+	String get confirmDeleteBtn => 'Delete';
 
 	/// en: 'New goal'
 	String get createGoal => 'New goal';
@@ -2037,6 +2253,11 @@ class Translations$importModal$en {
 
 	/// en: 'Clipboard is unavailable in your browser. Choose 'File' tab and upload your tsundoku-sociallib.json.'
 	String get clipboardUnavailable => 'Clipboard is unavailable in your browser. Choose \'File\' tab and upload your tsundoku-sociallib.json.';
+
+	/// Close button on the import modal/panel
+	///
+	/// en: 'Close'
+	String get close => 'Close';
 
 	/// en: 'Collect bookmarks via browser script (100% Cloudflare bypass)'
 	String get collectViaScript => 'Collect bookmarks via browser script (100% Cloudflare bypass)';
@@ -2519,6 +2740,11 @@ class Translations$progress$en {
 	/// en: 'Completed'
 	String get completedBadge => 'Completed';
 
+	/// Completed duration summary with action {verb} and formatted {minutes}
+	///
+	/// en: '{verb: String} {minutes: String} min'
+	String doneMinutes({required String verb, required String minutes}) => '${verb} ${minutes} min';
+
 	/// Duration formatted in whole hours ({hours})
 	///
 	/// en: '{hours: num} h'
@@ -2547,6 +2773,11 @@ class Translations$progress$en {
 
 	/// en: 'min'
 	String get minShort => 'min';
+
+	/// Formatted short duration in minutes ({minutes})
+	///
+	/// en: '{minutes: num} min'
+	String minutesValue({required num minutes}) => '${minutes} min';
 
 	/// en: 'Pace'
 	String get paceLabel => 'Pace';
@@ -2579,10 +2810,20 @@ class Translations$progress$en {
 	/// en: 'Remaining'
 	String get remainingTimeLabel => 'Remaining';
 
+	/// Season label with episode count ({season}, {count})
+	///
+	/// en: '{season: String}: {count: String}'
+	String seasonEpisodesSummary({required String season, required String count}) => '${season}: ${count}';
+
 	/// Season label with season number {n}
 	///
 	/// en: 'Season {n: num}'
 	String seasonN({required num n}) => 'Season ${n}';
+
+	/// Season header with watched {current} of {total} episodes
+	///
+	/// en: '{season: String} · {current: int}/{total: int}'
+	String seasonProgressSummary({required String season, required int current, required int total}) => '${season} · ${current}/${total}';
 
 	/// en: 'Start'
 	String get startButton => 'Start';
@@ -2609,6 +2850,11 @@ class Translations$progress$en {
 
 	/// en: 'Total'
 	String get totalTimeLabel => 'Total';
+
+	/// Unit duration and total runtime caption ({noun}, {unitDuration}, {totalDuration})
+	///
+	/// en: '{noun: String} {unitDuration: String} · {totalDuration: String} total'
+	String unitAndTotalDuration({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · ${totalDuration} total';
 
 	/// Average duration per unit: unit noun {noun} and formatted duration {minutes}
 	///
@@ -2659,6 +2905,7 @@ class Translations$searchModal$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+	late final Translations$searchModal$actions$en actions = Translations$searchModal$actions$en.internal(_root);
 
 	/// en: 'Added'
 	String get added => 'Added';
@@ -2677,6 +2924,11 @@ class Translations$searchModal$en {
 
 	/// en: 'Search categories'
 	String get categoriesLabel => 'Search categories';
+
+	/// Close button on the external search modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
 
 	late final Translations$searchModal$countUnits$en countUnits = Translations$searchModal$countUnits$en.internal(_root);
 
@@ -2903,6 +3155,14 @@ class Translations$staleTriage$en {
 	/// en: 'inactive >180 d'
 	String get staleBadge => 'inactive >180 d';
 
+	/// Home toolbar badge showing {count} stale titles inactive >180 days
+	///
+	/// en: '(one) {{count: num} inactive >180 d} (other) {{count: num} inactive >180 d}'
+	String staleCountBadge({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} inactive >180 d',
+		other: '${count} inactive >180 d',
+	);
+
 	/// en: 'In-progress titles you haven't returned to in a while. Declutter your list in 1 click.'
 	String get staleTriageSubtitle => 'In-progress titles you haven\'t returned to in a while. Declutter your list in 1 click.';
 
@@ -2971,6 +3231,11 @@ class Translations$stats$en {
 	/// en: 'Average rating'
 	String get averageScore => 'Average rating';
 
+	/// Rating psychology average score pill ({score})
+	///
+	/// en: 'Average: {score: num} ★'
+	String averageScoreChip({required num score}) => 'Average: ${score} ★';
+
 	/// en: 'Library balance (Tsundoku Index)'
 	String get backlogTitle => 'Library balance (Tsundoku Index)';
 
@@ -2988,6 +3253,11 @@ class Translations$stats$en {
 	/// en: 'Chapters read'
 	String get chapters => 'Chapters read';
 
+	/// Chapters metric with formatted {count}
+	///
+	/// en: '{count: String} ch.'
+	String chaptersFormattedValue({required String count}) => '${count} ch.';
+
 	/// en: 'ch.'
 	String get chaptersShort => 'ch.';
 
@@ -3002,6 +3272,11 @@ class Translations$stats$en {
 	/// en: 'Completed'
 	String get completedItems => 'Completed';
 
+	/// Monthly completions bar tooltip ({date}, {completedText})
+	///
+	/// en: '{date: String}: {completedText: String}'
+	String completedOnDateTooltip({required String date, required String completedText}) => '${date}: ${completedText}';
+
 	/// Chart tooltip suffix showing {count} completed titles in a month
 	///
 	/// en: '{count: num} completed'
@@ -3012,6 +3287,11 @@ class Translations$stats$en {
 
 	/// en: 'Episodes watched'
 	String get episodes => 'Episodes watched';
+
+	/// Episodes metric with formatted {count}
+	///
+	/// en: '{count: String} ep.'
+	String episodesFormattedValue({required String count}) => '${count} ep.';
 
 	/// en: 'ep.'
 	String get episodesShort => 'ep.';
@@ -3059,8 +3339,18 @@ class Translations$stats$en {
 	/// en: 'Hours played'
 	String get hours => 'Hours played';
 
+	/// Hours badge with formatted {hours}
+	///
+	/// en: '{hours: String} h'
+	String hoursFormattedValue({required String hours}) => '${hours} h';
+
 	/// en: 'h'
 	String get hoursShort => 'h';
+
+	/// Hours badge with numeric {hours}
+	///
+	/// en: '{hours: num} h'
+	String hoursValue({required num hours}) => '${hours} h';
 
 	/// en: 'In progress'
 	String get inProgress => 'In progress';
@@ -3090,6 +3380,11 @@ class Translations$stats$en {
 
 	/// en: 'Pages read'
 	String get pages => 'Pages read';
+
+	/// Pages metric with formatted {count}
+	///
+	/// en: '{count: String} pp.'
+	String pagesFormattedValue({required String count}) => '${count} pp.';
 
 	/// en: 'pp.'
 	String get pagesShort => 'pp.';
@@ -3262,6 +3557,11 @@ class Translations$toast$en {
 	/// en: 'The action failed'
 	String get actionFailed => 'The action failed';
 
+	/// Tooltip for close button on a toast notification
+	///
+	/// en: 'Close'
+	String get close => 'Close';
+
 	/// en: 'Collapse'
 	String get collapse => 'Collapse';
 
@@ -3376,6 +3676,19 @@ class Translations$views$en {
 	/// en: 'All days'
 	String get calendarAllDays => 'All days';
 
+	/// Backlog deadline pace when < 1 {unit} per day (1 every {days} days)
+	///
+	/// en: '(one) {Pace: 1 {unit: String} every {days: num} day} (other) {Pace: 1 {unit: String} every {days: num} days}'
+	String calendarBacklogPaceEveryDays({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days,
+		one: 'Pace: 1 ${unit} every ${days} day',
+		other: 'Pace: 1 ${unit} every ${days} days',
+	);
+
+	/// Backlog deadline pace when >= 1 {unit} per day ({rate})
+	///
+	/// en: 'Pace: ~{rate: String} {unit: String}/day'
+	String calendarBacklogPacePerDay({required String rate, required String unit}) => 'Pace: ~${rate} ${unit}/day';
+
 	/// en: 'Category'
 	String get calendarCategoryLabel => 'Category';
 
@@ -3405,6 +3718,15 @@ class Translations$views$en {
 
 	/// en: 'Event type'
 	String get calendarEventKindLabel => 'Event type';
+
+	/// Calendar feed/day panel event counter ({count})
+	///
+	/// en: '(one) {1 event} (other) {{count: num} events} (zero) {0 events}'
+	String calendarEventsCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 event',
+		other: '${count} events',
+		zero: '0 events',
+	);
 
 	/// en: 'Export .ICS'
 	String get calendarExportIcs => 'Export .ICS';
@@ -3442,6 +3764,21 @@ class Translations$views$en {
 	/// en: 'Releases'
 	String get calendarFilterRelease => 'Releases';
 
+	/// Calendar feed card badge for auto-refresh check events
+	///
+	/// en: 'Check'
+	String get calendarKindCheck => 'Check';
+
+	/// Calendar feed card badge for upcoming episode events
+	///
+	/// en: 'Episode'
+	String get calendarKindEpisode => 'Episode';
+
+	/// Calendar feed card badge for release/other events
+	///
+	/// en: 'Event'
+	String get calendarKindEvent => 'Event';
+
 	/// Calendar cell overflow link showing {count} additional events
 	///
 	/// en: '+{count: num} more'
@@ -3450,11 +3787,26 @@ class Translations$views$en {
 	/// en: 'Next month'
 	String get calendarNextMonth => 'Next month';
 
+	/// Selected day panel subtitle when no events exist
+	///
+	/// en: 'No events'
+	String get calendarNoEvents => 'No events';
+
+	/// Empty state message in calendar selected-day panel
+	///
+	/// en: 'No scheduled events on this date'
+	String get calendarNoEventsOnDate => 'No scheduled events on this date';
+
 	/// en: 'Previous month'
 	String get calendarPrevMonth => 'Previous month';
 
 	/// en: 'Reset'
 	String get calendarReset => 'Reset';
+
+	/// Prompt in calendar side panel before a day is selected
+	///
+	/// en: 'Select a day in the calendar'
+	String get calendarSelectDay => 'Select a day in the calendar';
 
 	/// en: 'Schedule of upcoming episodes, premieres and automatic chapter checks'
 	String get calendarSubtitle => 'Schedule of upcoming episodes, premieres and automatic chapter checks';
@@ -3498,14 +3850,54 @@ class Translations$views$en {
 	/// en: 'Group by type'
 	String get groupByType => 'Group by type';
 
+	/// History event description when achievement {title} is unlocked
+	///
+	/// en: 'Library achievements {title: String}'
+	String historyAchievementUnlocked({required String title}) => 'Library achievements ${title}';
+
 	/// en: 'History cleared'
 	String get historyCleared => 'History cleared';
+
+	/// Confirm button when deleting history entries
+	///
+	/// en: 'Delete'
+	String get historyConfirmDeleteBtn => 'Delete';
 
 	/// en: 'History entry deleted'
 	String get historyEntryDeleted => 'History entry deleted';
 
 	/// en: 'This shows start and completion dates from your media library.'
 	String get historyHint => 'This shows start and completion dates from your media library.';
+
+	/// History event description for progress change ({from} to {to})
+	///
+	/// en: 'Progress: {from: String} → {to: String}'
+	String historyProgressChange({required String from, required String to}) => 'Progress: ${from} → ${to}';
+
+	/// History event description for single progress point ({value})
+	///
+	/// en: 'Progress: {value: String}'
+	String historyProgressSingle({required String value}) => 'Progress: ${value}';
+
+	/// History event description for page reading progress ({from} to {to})
+	///
+	/// en: 'Read: {from: String} → {to: String}'
+	String historyReadChange({required String from, required String to}) => 'Read: ${from} → ${to}';
+
+	/// History event description for single page reading point ({value})
+	///
+	/// en: 'Read: {value: String}'
+	String historyReadSingle({required String value}) => 'Read: ${value}';
+
+	/// History event description for rating change ({from} to {to})
+	///
+	/// en: 'Score: {from: String} → {to: String}'
+	String historyScoreChange({required String from, required String to}) => 'Score: ${from} → ${to}';
+
+	/// History event description for status transition ({from} to {to})
+	///
+	/// en: 'Status: {from: String} → {to: String}'
+	String historyStatusChange({required String from, required String to}) => 'Status: ${from} → ${to}';
 
 	/// en: 'Activity history'
 	String get historyTitle => 'Activity history';
@@ -3535,6 +3927,11 @@ class Translations$views$en {
 	/// en: 'Delete “{name: String}”? Its titles will stay in your library.'
 	String listConfirmDelete({required String name}) => 'Delete “${name}”? Its titles will stay in your library.';
 
+	/// Confirm button when deleting a custom list
+	///
+	/// en: 'Delete'
+	String get listConfirmDeleteBtn => 'Delete';
+
 	/// en: 'Create list'
 	String get listCreate => 'Create list';
 
@@ -3561,6 +3958,13 @@ class Translations$views$en {
 
 	/// en: 'Could not load lists'
 	String get listLoadError => 'Could not load lists';
+
+	/// List card subtitle combining {titles} count and last updated {date}
+	///
+	/// en: '{titles: String} · Updated {date: String}'
+	String listMetaUpdated({required String titles, required String date}) => '${titles} · Updated ${date}';
+
+	late final Translations$views$listModal$en listModal = Translations$views$listModal$en.internal(_root);
 
 	/// en: 'Choose a name and style for your collection.'
 	String get listModalHint => 'Choose a name and style for your collection.';
@@ -3659,6 +4063,11 @@ class Translations$views$en {
 
 	/// en: 'Score:'
 	String get scorePrefix => 'Score:';
+
+	/// Back button on the Show Seasons view
+	///
+	/// en: 'Back'
+	String get seasonsBack => 'Back';
 
 	/// Page title for the seasons management view of {title}
 	///
@@ -3888,6 +4297,35 @@ class Translations$views$en {
 	);
 }
 
+// Path: createModal.actions
+class Translations$createModal$actions$en {
+	Translations$createModal$actions$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Cancel button on the create/edit media modal
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// Loading label on the create/edit modal save button
+	///
+	/// en: 'Saving…'
+	String get saving => 'Saving…';
+
+	/// Primary submit button when creating a new media entry
+	///
+	/// en: 'Add'
+	String get submitAdd => 'Add';
+
+	/// Primary submit button when saving changes to an existing media entry
+	///
+	/// en: 'Save'
+	String get submitSave => 'Save';
+}
+
 // Path: createModal.altTitlesModule
 class Translations$createModal$altTitlesModule$en {
 	Translations$createModal$altTitlesModule$en.internal(this._root);
@@ -3899,11 +4337,21 @@ class Translations$createModal$altTitlesModule$en {
 	/// en: 'Add'
 	String get add => 'Add';
 
+	/// Cancel adding an alternative title
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
 	/// en: 'No alternative titles yet'
 	String get empty => 'No alternative titles yet';
 
 	/// en: 'Title 1 / Title 2'
 	String get quickAddPlaceholder => 'Title 1 / Title 2';
+
+	/// Remove an alternative title chip
+	///
+	/// en: 'Delete'
+	String get remove => 'Delete';
 }
 
 // Path: createModal.fields
@@ -4076,6 +4524,49 @@ class Translations$createModal$validation$en {
 	String get titleRequired => 'Please provide a title.';
 }
 
+// Path: createModal.workspaceWindow
+class Translations$createModal$workspaceWindow$en {
+	Translations$createModal$workspaceWindow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Collapse an expanded edit module window
+	///
+	/// en: 'Collapse'
+	String get collapse => 'Collapse';
+
+	/// Expand a docked edit module window
+	///
+	/// en: 'Expand'
+	String get expand => 'Expand';
+}
+
+// Path: detail.activityModal
+class Translations$detail$activityModal$en {
+	Translations$detail$activityModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Close button in media activity history modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
+
+	/// Confirm button when deleting an activity log entry
+	///
+	/// en: 'Delete'
+	String get deleteConfirmBtn => 'Delete';
+
+	/// Label before date picker in activity modal
+	///
+	/// en: 'Filter by date:'
+	String get filterByDateLabel => 'Filter by date:';
+}
+
 // Path: detail.formats
 class Translations$detail$formats$en {
 	Translations$detail$formats$en.internal(this._root);
@@ -4164,6 +4655,11 @@ class Translations$detail$previewModal$en {
 	/// en: 'Chapters: {count: num}'
 	String chaptersCount({required num count}) => 'Chapters: ${count}';
 
+	/// Close button in external detail preview modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
+
 	/// en: 'Count'
 	String get count => 'Count';
 
@@ -4183,6 +4679,11 @@ class Translations$detail$previewModal$en {
 	/// en: 'Initial status'
 	String get initialStatus => 'Initial status';
 
+	/// Field label before initial status selector
+	///
+	/// en: 'Initial status:'
+	String get initialStatusLabel => 'Initial status:';
+
 	/// en: 'No data'
 	String get noData => 'No data';
 
@@ -4200,6 +4701,20 @@ class Translations$detail$previewModal$en {
 
 	/// en: 'Year'
 	String get year => 'Year';
+}
+
+// Path: detail.relatedPreview
+class Translations$detail$relatedPreview$en {
+	Translations$detail$relatedPreview$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Close button in related media preview modal
+	///
+	/// en: 'Close'
+	String get close => 'Close';
 }
 
 // Path: detail.relations
@@ -4418,6 +4933,11 @@ class Translations$importModal$mangalibAuth$en {
 	/// en: 'MangaLib connected successfully!'
 	String get connectedToast => 'MangaLib connected successfully!';
 
+	/// Connected SocialLib status line including user {id}
+	///
+	/// en: 'Account connected · ID: {id: String}'
+	String connectedWithId({required String id}) => 'Account connected · ID: ${id}';
+
 	/// en: 'Detect session'
 	String get detectButton => 'Detect session';
 
@@ -4468,6 +4988,25 @@ class Translations$importModal$mangalibAuth$en {
 
 	/// en: 'Enter a User ID or profile URL for SocialLib.'
 	String get userIdRequired => 'Enter a User ID or profile URL for SocialLib.';
+}
+
+// Path: searchModal.actions
+class Translations$searchModal$actions$en {
+	Translations$searchModal$actions$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Button on search result card to add title to library
+	///
+	/// en: 'Add'
+	String get addToLibrary => 'Add';
+
+	/// Loading label while adding search result to library
+	///
+	/// en: 'Adding…'
+	String get addingToLibrary => 'Adding…';
 }
 
 // Path: searchModal.countUnits
@@ -4523,6 +5062,11 @@ class Translations$settingsModal$apiTokens$en {
 	/// en: 'Created'
 	String get created => 'Created';
 
+	/// API token creation date metadata ({date})
+	///
+	/// en: 'Created: {date: String}'
+	String createdAtValue({required String date}) => 'Created: ${date}';
+
 	/// en: 'Token created successfully'
 	String get createdToast => 'Token created successfully';
 
@@ -4538,6 +5082,11 @@ class Translations$settingsModal$apiTokens$en {
 	/// en: 'Expires'
 	String get expiresAt => 'Expires';
 
+	/// API token expiration date metadata ({date})
+	///
+	/// en: 'Expires: {date: String}'
+	String expiresAtValue({required String date}) => 'Expires: ${date}';
+
 	/// en: 'Expiration (days, optional)'
 	String get expiresInDaysLabel => 'Expiration (days, optional)';
 
@@ -4552,6 +5101,11 @@ class Translations$settingsModal$apiTokens$en {
 
 	/// en: 'Last used'
 	String get lastUsed => 'Last used';
+
+	/// API token last-used date metadata ({date})
+	///
+	/// en: 'Last used: {date: String}'
+	String lastUsedValue({required String date}) => 'Last used: ${date}';
 
 	/// en: 'New Access Token'
 	String get modalTitle => 'New Access Token';
@@ -4630,6 +5184,16 @@ class Translations$settingsModal$appearance$en {
 
 	/// en: 'Default (Tsundoku)'
 	String get iconDefaultTitle => 'Default (Tsundoku)';
+
+	/// Helper text under interface language selector
+	///
+	/// en: 'Choose the primary language for controls and navigation'
+	String get languageDescription => 'Choose the primary language for controls and navigation';
+
+	/// Section title for selecting interface language in Appearance settings
+	///
+	/// en: 'Interface Language'
+	String get languageTitle => 'Interface Language';
 
 	/// en: 'Appearance'
 	String get title => 'Appearance';
@@ -4747,6 +5311,16 @@ class Translations$settingsModal$closeBehavior$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// Radio option title to prompt on window close
+	///
+	/// en: 'Ask on close (default)'
+	String get ask => 'Ask on close (default)';
+
+	/// Description for Ask on close behavior
+	///
+	/// en: 'Show a prompt when closing the window: minimize to tray or exit.'
+	String get askDescription => 'Show a prompt when closing the window: minimize to tray or exit.';
 
 	/// en: 'Choose how Tsundoku behaves when the interface window is closed'
 	String get description => 'Choose how Tsundoku behaves when the interface window is closed';
@@ -4937,6 +5511,11 @@ class Translations$settingsModal$sources$en {
 	/// en: 'Current key:'
 	String get currentKey => 'Current key:';
 
+	/// Prefix label before masked API key
+	///
+	/// en: 'Current key: '
+	String get currentKeyColon => 'Current key: ';
+
 	/// en: 'Metadata and rating providers supported by the application.'
 	String get description => 'Metadata and rating providers supported by the application.';
 
@@ -4961,6 +5540,11 @@ class Translations$settingsModal$sources$en {
 
 	/// en: 'Filter by type'
 	String get filterLabel => 'Filter by type';
+
+	/// Label before media type filter chips in Sources tab
+	///
+	/// en: 'Filter by type:'
+	String get filterLabelColon => 'Filter by type:';
 
 	/// en: 'Enter API key...'
 	String get inputPlaceholder => 'Enter API key...';
@@ -5014,6 +5598,11 @@ class Translations$settingsModal$sources$en {
 	/// en: 'API key saved and encrypted successfully'
 	String get saved => 'API key saved and encrypted successfully';
 
+	/// Loading label while saving a source API key
+	///
+	/// en: 'Saving…'
+	String get savingKey => 'Saving…';
+
 	/// en: 'Web scraper (No API)'
 	String get scraperBadge => 'Web scraper (No API)';
 
@@ -5022,6 +5611,16 @@ class Translations$settingsModal$sources$en {
 
 	/// en: 'No site scrapers yet'
 	String get scraperEmptyTitle => 'No site scrapers yet';
+
+	/// Toast title when {source} is disabled
+	///
+	/// en: '{source: String}: Disabled'
+	String sourceDisabledStatus({required String source}) => '${source}: Disabled';
+
+	/// Toast title when {source} is enabled
+	///
+	/// en: '{source: String}: Enabled'
+	String sourceEnabledStatus({required String source}) => '${source}: Enabled';
 
 	/// en: 'Test connection'
 	String get testConnection => 'Test connection';
@@ -5601,8 +6200,18 @@ class Translations$stats$taste$en {
 	/// en: 'Taste radar'
 	String get radarTitle => 'Taste radar';
 
+	/// Column header in Critical Divergence table
+	///
+	/// en: 'Your score · World rating'
+	String get scoreComparisonHeader => 'Your score · World rating';
+
 	/// en: 'Includes dropped titles and scores of 5 or lower.'
 	String get sunkCostAdvice => 'Includes dropped titles and scores of 5 or lower.';
+
+	/// Sunk cost legend row showing {category} and {hours}
+	///
+	/// en: '{category: String}: {hours: num} h'
+	String sunkCostCategoryHours({required String category, required num hours}) => '${category}: ${hours} h';
 
 	/// Summary showing {hours} and {percent}% of time spent on low-rated/dropped titles
 	///
@@ -5659,6 +6268,30 @@ class Translations$timeBudget$options$en {
 	String get m45 => '45 m';
 }
 
+// Path: views.listModal
+class Translations$views$listModal$en {
+	Translations$views$listModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Cancel button on the create/edit list modal
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// Save button on the create/edit list modal
+	///
+	/// en: 'Save'
+	String get save => 'Save';
+
+	/// Saving indicator on the create/edit list modal
+	///
+	/// en: 'Saving…'
+	String get saving => 'Saving…';
+}
+
 // Path: createModal.fields.bookFormats
 class Translations$createModal$fields$bookFormats$en {
 	Translations$createModal$fields$bookFormats$en.internal(this._root);
@@ -5696,6 +6329,11 @@ class Translations$settingsModal$search$navCategories$en {
 
 	/// en: 'Add to navigation'
 	String get addBtn => 'Add to navigation';
+
+	/// Cancel creating a promoted sidebar category
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
 
 	/// en: 'Custom category'
 	String get customOpen => 'Custom category';
@@ -5759,6 +6397,11 @@ class Translations$settingsModal$sources$offline$en {
 
 	/// en: '✓ Active (0.3 ms)'
 	String get activeBadge => '✓ Active (0.3 ms)';
+
+	/// Confirm button when deleting a raw offline dump
+	///
+	/// en: 'Delete'
+	String get confirmDeleteBtn => 'Delete';
 
 	/// en: 'Disable this database in search'
 	String get dbDisableTitle => 'Disable this database in search';
@@ -5852,6 +6495,11 @@ class Translations$settingsModal$sources$proxy$en {
 
 	/// en: 'Via proxy'
 	String get perSourceToggle => 'Via proxy';
+
+	/// Toast title when proxy toggle changes for {source} ({status})
+	///
+	/// en: '{source: String}: Via proxy {status: String}'
+	String perSourceToggleStatus({required String source, required String status}) => '${source}: Via proxy ${status}';
 
 	/// en: 'Save'
 	String get saveButton => 'Save';
@@ -5993,6 +6641,11 @@ class Translations$stats$taste$dropAnalytics$en {
 	/// en: 'Early drop (<20%)'
 	String get earlyDrop => 'Early drop (<20%)';
 
+	/// Early drop legend entry with {count} and {percent}%
+	///
+	/// en: 'Early drop (<20%): {count: int} ({percent: int}%)'
+	String earlyDropStat({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)';
+
 	/// en: 'No dropped titles yet — everything started is finished or on hold.'
 	String get empty => 'No dropped titles yet — everything started is finished or on hold.';
 
@@ -6002,8 +6655,18 @@ class Translations$stats$taste$dropAnalytics$en {
 	/// en: 'Near the end (>70%)'
 	String get lateDrop => 'Near the end (>70%)';
 
+	/// Late drop legend entry with {count} and {percent}%
+	///
+	/// en: 'Near the end (>70%): {count: int} ({percent: int}%)'
+	String lateDropStat({required int count, required int percent}) => 'Near the end (>70%): ${count} (${percent}%)';
+
 	/// en: 'Midway (20–70%)'
 	String get midDrop => 'Midway (20–70%)';
+
+	/// Midway drop legend entry with {count} and {percent}%
+	///
+	/// en: 'Midway (20–70%): {count: int} ({percent: int}%)'
+	String midDropStat({required int count, required int percent}) => 'Midway (20–70%): ${count} (${percent}%)';
 
 	/// en: 'Point of No Return'
 	String get noReturnTitle => 'Point of No Return';
@@ -6564,8 +7227,10 @@ extension on Translations {
 			'activity.syncing' => 'Syncing',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
 			'backgroundJobs.choose' => 'Choose',
+			'backgroundJobs.close' => 'Close',
 			'backgroundJobs.delete' => 'Delete',
 			'backgroundJobs.deletedToast' => 'Title removed from the library',
+			'backgroundJobs.details' => 'Details',
 			'backgroundJobs.duplicateIntro' => ({required String incoming, required String existing}) => 'Possible duplicate: the incoming title "${incoming}" matches the existing "${existing}". Merge them to keep both sources in one card.',
 			'backgroundJobs.duplicateKeep' => 'Keep as separate entry',
 			'backgroundJobs.duplicateKeepToast' => 'The title was kept as a separate entry.',
@@ -6586,6 +7251,7 @@ extension on Translations {
 			'backgroundJobs.pendingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Needs review: ${count}', other: 'Needs review: ${count}', zero: 'Needs review: ${count}', ), 
 			'backgroundJobs.pendingShort' => 'titles',
 			'backgroundJobs.progress' => ({required num current, required num total}) => 'Progress: ${current} / ${total}',
+			'backgroundJobs.progressPercentFailed' => ({required String percent}) => 'Failed · ${percent}%',
 			'backgroundJobs.refineBadge' => 'Review',
 			'backgroundJobs.remainingMin' => ({required num min}) => '~${min} min remaining',
 			'backgroundJobs.resolveAllPriority' => 'Pick all by priority',
@@ -6602,6 +7268,7 @@ extension on Translations {
 			'card.chapters' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${current} / ${total} ch.', other: '${current} / ${total} ch.', zero: '${current} / — ch.', ), 
 			'card.chaptersTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} ch.', other: '${total} ch.', zero: '— ch.', ), 
 			'card.confirmDelete' => ({required String title}) => 'Delete “${title}”?',
+			'card.copiedToast' => 'Copied!',
 			'card.decrement' => 'Decrease progress',
 			'card.deleteAria' => ({required String title}) => 'Delete ${title}',
 			'card.episodes' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${current} / ${total} ep.', other: '${current} / ${total} ep.', zero: '${current} / — ep.', ), 
@@ -6617,6 +7284,7 @@ extension on Translations {
 			'closeAppModal.backgroundDescription' => 'The interface closes, the server keeps running in the background, and the tray icon stays.',
 			'closeAppModal.backgroundTitle' => 'Minimize to tray',
 			'closeAppModal.backgroundToast' => 'Tsundoku runs in the background — see the tray icon. You can close this tab.',
+			'closeAppModal.cancel' => 'Cancel',
 			'closeAppModal.exitDescription' => 'Stops the server, closes the window, and removes the tray icon.',
 			'closeAppModal.exitTitle' => 'Exit Tsundoku completely',
 			'closeAppModal.forcePromptHint' => 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.',
@@ -6666,16 +7334,22 @@ extension on Translations {
 			'contextMenu.searchInLibrary' => 'Search in library',
 			'contextMenu.title' => 'Context menu',
 			'coversModal.activeBadge' => 'Active',
+			'coversModal.addAction' => 'Add',
 			'coversModal.addByUrl' => 'URL',
 			'coversModal.addCover' => 'Add cover',
+			'coversModal.addCoverWithCount' => ({required int count}) => 'Add cover (${count})',
 			'coversModal.addedAt' => 'Added',
+			'coversModal.cancel' => 'Cancel',
 			'coversModal.chooseFile' => 'Choose image',
+			'coversModal.close' => 'Close',
 			'coversModal.coverAdded' => 'Cover added',
 			'coversModal.coverDeleted' => 'Cover deleted',
 			'coversModal.coverSelected' => 'Cover selected',
 			'coversModal.coverUploaded' => 'Cover uploaded',
 			'coversModal.delete' => 'Delete',
 			'coversModal.deleteConfirm' => 'Delete this cover?',
+			'coversModal.deleteConfirmBtn' => 'Delete',
+			'coversModal.deleteShortConfirm' => 'Delete?',
 			'coversModal.downloading' => 'Downloading…',
 			'coversModal.fetchVolumes' => 'Volume covers',
 			'coversModal.fetchingVolumes' => 'Fetching volumes…',
@@ -6690,11 +7364,18 @@ extension on Translations {
 			'coversModal.uploading' => 'Uploading…',
 			'coversModal.urlPlaceholder' => 'https://example.com/cover.jpg',
 			'coversModal.volumesLoaded' => 'Volume covers loaded',
+			'createModal.actions.cancel' => 'Cancel',
+			'createModal.actions.saving' => 'Saving…',
+			'createModal.actions.submitAdd' => 'Add',
+			'createModal.actions.submitSave' => 'Save',
 			'createModal.addSeason' => 'Add season',
 			'createModal.altTitlesModule.add' => 'Add',
+			'createModal.altTitlesModule.cancel' => 'Cancel',
 			'createModal.altTitlesModule.empty' => 'No alternative titles yet',
 			'createModal.altTitlesModule.quickAddPlaceholder' => 'Title 1 / Title 2',
+			'createModal.altTitlesModule.remove' => 'Delete',
 			'createModal.editTitle' => 'Edit Media',
+			'createModal.episodesCountLabel' => ({required int count}) => 'Episodes: ${count}',
 			'createModal.eyebrow' => 'New entry',
 			'createModal.eyebrowEdit' => 'Editing',
 			'createModal.fields.altTitles' => 'Alternative titles',
@@ -6742,10 +7423,15 @@ extension on Translations {
 			'createModal.placeholders.season' => 'Season title',
 			'createModal.placeholders.studio' => 'Studio',
 			'createModal.placeholders.title' => 'For example, The Witcher 3',
+			'createModal.removeSeason' => 'Delete',
+			'createModal.seasonNumber' => ({required int number}) => 'Season ${number}',
+			'createModal.seasonNumberWithTitle' => ({required int number, required String title}) => 'Season ${number} — ${title}',
 			'createModal.seasonsReadonly' => 'Seasons are edited on the show\'s page',
 			'createModal.title' => 'Add media',
 			'createModal.validation.coverUrlInvalid' => 'Cover: an http(s) link or a local path, e.g. /media-assets/...',
 			'createModal.validation.titleRequired' => 'Please provide a title.',
+			'createModal.workspaceWindow.collapse' => 'Collapse',
+			'createModal.workspaceWindow.expand' => 'Expand',
 			'creator.author' => 'Author',
 			'creator.averageScore' => 'Average score',
 			'creator.completedOf' => ({required num completed, required num total}) => 'Completed: ${completed} of ${total}',
@@ -6765,6 +7451,9 @@ extension on Translations {
 			'detail.actionsMore' => 'More actions',
 			'detail.actionsTitle' => 'Actions',
 			'detail.activity' => 'Activity',
+			'detail.activityModal.close' => 'Close',
+			'detail.activityModal.deleteConfirmBtn' => 'Delete',
+			'detail.activityModal.filterByDateLabel' => 'Filter by date:',
 			'detail.addNoteHint' => '+ Add personal notes or impressions',
 			'detail.addToLists' => 'Add to lists',
 			'detail.addVolume' => 'Add volume',
@@ -6779,8 +7468,10 @@ extension on Translations {
 			'detail.autoRefreshHiatus' => 'On hiatus',
 			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'every ${days} day', other: 'every ${days} days', ), 
 			'detail.autoRefreshTitle' => 'Auto-refresh',
+			'detail.backToLibrary' => 'Back',
 			'detail.bannerCompleted' => 'All episodes watched',
 			'detail.bannerNextEpisode' => 'Next episode',
+			'detail.bannerNextEpisodeTag' => ({required int season, required int episode}) => 'Next episode S${season}E${episode}',
 			'detail.byCriteria' => 'Detailed',
 			'detail.cachedForDays' => 'Cached for 30 days',
 			'detail.castTitle' => 'Cast',
@@ -6794,6 +7485,7 @@ extension on Translations {
 			'detail.countryOfOrigin' => 'Country',
 			'detail.currentTitleBadge' => 'Current title',
 			'detail.detailedAverage' => 'Average',
+			'detail.detailedAverageLabel' => 'Average:',
 			'detail.detailedScoreTitle' => 'Detailed score',
 			'detail.detailsTitle' => 'Details',
 			'detail.durationLabel' => 'Runtime',
@@ -6804,11 +7496,19 @@ extension on Translations {
 			'detail.externalRating' => 'Database rating',
 			'detail.externalRatingEmpty' => 'No data',
 			'detail.eyebrow' => 'Media details',
+			'detail.factsChapters' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} chapter', other: '${count} chapters', ), 
+			'detail.factsEpisodes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} episode', other: '${count} episodes', ), 
+			'detail.factsHours' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} hour', other: '${count} hours', ), 
+			'detail.factsMinPerEp' => ({required int minutes}) => '${minutes} min / ep',
+			'detail.factsMinutes' => ({required int minutes}) => '${minutes} min',
+			'detail.factsPages' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} page', other: '${count} pages', ), 
+			'detail.factsVolumes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} volume', other: '${count} volumes', ), 
 			'detail.filesAttach' => 'Attach file',
 			'detail.filesAttachFailed' => 'Failed to attach the file',
 			'detail.filesAttached' => 'File attached',
 			'detail.filesDelete' => 'Delete file',
 			'detail.filesDeleteConfirm' => ({required String name}) => 'Delete the file “${name}” from disk?',
+			'detail.filesDeleteConfirmBtn' => 'Delete',
 			'detail.filesDeleteFailed' => 'Failed to delete the file',
 			'detail.filesDeleted' => 'File deleted',
 			'detail.filesDownload' => 'Download',
@@ -6823,6 +7523,7 @@ extension on Translations {
 			'detail.filesTitle' => 'Files & documents',
 			'detail.filesUploading' => 'Uploading file…',
 			'detail.fillMissing' => 'Fill missing data…',
+			'detail.fillMissingCancel' => 'Cancel',
 			'detail.fillMissingDone' => 'Empty fields filled from the source.',
 			'detail.fillMissingHint' => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.',
 			'detail.fillMissingRunning' => 'Filling gaps…',
@@ -6854,6 +7555,7 @@ extension on Translations {
 			'detail.galleryCopyUrl' => 'Copy link',
 			'detail.galleryDelete' => 'Delete from gallery',
 			'detail.galleryDeleteConfirm' => 'Remove this screenshot from the gallery?',
+			'detail.galleryDeleteConfirmBtn' => 'Delete',
 			'detail.galleryDeleteFailed' => 'Failed to delete the screenshot',
 			'detail.galleryDeleted' => 'Screenshot deleted',
 			'detail.galleryDownloadFailed' => 'Failed to download the image',
@@ -6915,6 +7617,7 @@ extension on Translations {
 			'detail.metadataUpdated' => 'Metadata updated successfully.',
 			'detail.minPerEp' => 'min / ep',
 			'detail.minShort' => 'min',
+			'detail.minutesPerEpisodeValue' => ({required num minutes}) => '${minutes} min / ep',
 			'detail.noRecommendations' => 'No recommendations found.',
 			'detail.noSynopsis' => 'No description available.',
 			'detail.notFound' => 'Title not found.',
@@ -6924,6 +7627,7 @@ extension on Translations {
 			'detail.originalLanguage' => 'Language',
 			'detail.originalTitle' => 'Original title',
 			'detail.overviewBadge' => 'Overview',
+			'detail.overwriteCancel' => 'Cancel',
 			'detail.overwriteFull' => 'Overwrite everything from the source',
 			'detail.overwriteHint' => 'What should happen to the fields you edited by hand?',
 			'detail.overwriteSafe' => 'Update only empty (keep my edits)',
@@ -6934,11 +7638,13 @@ extension on Translations {
 			'detail.previewModal.addingToLibrary' => 'Adding…',
 			'detail.previewModal.author' => 'Author',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
+			'detail.previewModal.close' => 'Close',
 			'detail.previewModal.count' => 'Count',
 			'detail.previewModal.description' => 'Description',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Episodes: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Episode list (${count})',
 			'detail.previewModal.initialStatus' => 'Initial status',
+			'detail.previewModal.initialStatusLabel' => 'Initial status:',
 			'detail.previewModal.noData' => 'No data',
 			'detail.previewModal.noDescription' => 'No description available',
 			'detail.previewModal.noRatings' => 'Rating: No data',
@@ -6953,6 +7659,8 @@ extension on Translations {
 			'detail.quotesAdd' => 'Add quote',
 			'detail.quotesCancel' => 'Cancel',
 			'detail.quotesContextPlaceholder' => 'Page or chapter (e.g. p. 84)',
+			'detail.quotesDelete' => 'Delete',
+			'detail.quotesDeleteConfirmBtn' => 'Delete',
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
@@ -6965,6 +7673,7 @@ extension on Translations {
 			'detail.readingFormatPresets.1' => 'Print',
 			'detail.readingFormatPresets.2' => 'Audiobook',
 			'detail.relatedEmpty' => 'This title does not belong to a franchise.',
+			'detail.relatedPreview.close' => 'Close',
 			'detail.relatedSubtitle' => 'Related franchise entries, sequels, spin-offs and adaptations',
 			'detail.relatedTitle' => 'Related titles',
 			'detail.relations.adaptation' => 'Adaptation',
@@ -7000,6 +7709,7 @@ extension on Translations {
 			'detail.statusAnnounced' => 'Announced',
 			'detail.statusFinished' => 'Finished',
 			'detail.statusOngoing' => 'Ongoing',
+			'detail.statusWithValue' => ({required String status}) => 'Status: ${status}',
 			'detail.synopsisTitle' => 'Synopsis',
 			'detail.tabEpisodes' => 'Episodes',
 			'detail.tabGallery' => 'Gallery',
@@ -7007,6 +7717,8 @@ extension on Translations {
 			'detail.tabRecommendations' => 'Recommendations',
 			'detail.tabRelatedMedia' => 'Related',
 			'detail.tabVolumes' => 'Volumes',
+			_ => null,
+		} ?? switch (path) {
 			'detail.tagsLabel' => 'Tags',
 			'detail.trailerNotFound' => 'Trailer not found',
 			'detail.trailerTitle' => 'Trailer',
@@ -7039,12 +7751,14 @@ extension on Translations {
 			'detail.volumeLabel' => 'Current volume',
 			'detail.volumeProgress' => 'Volume progress',
 			'detail.volumesLabel' => 'Volumes',
+			'detail.volumesWithCount' => ({required num count}) => 'Volumes: ${count}',
 			'detail.votes' => ({required num count}) => 'Votes: ${count}',
 			'detail.watchAction' => 'Mark as watched',
 			'detail.watchedOnLabel' => 'Watched on',
 			'detail.watchedOnPlaceholder' => 'Pick or type',
 			'detail.yourNotes' => 'Your notes and thoughts',
 			'detail.yourRating' => 'Your personal score',
+			'detail.yourRatingWithScore' => ({required num score}) => 'Your personal score: ${score}',
 			'detailModal.author' => 'Author',
 			'detailModal.dateEmpty' => '—',
 			'detailModal.delete' => 'Delete',
@@ -7054,8 +7768,6 @@ extension on Translations {
 			'detailModal.network' => 'Network',
 			'detailModal.platform' => 'Platform',
 			'detailModal.scoreEmpty' => 'Not rated',
-			_ => null,
-		} ?? switch (path) {
 			'detailModal.startedAt' => 'Started at',
 			'detailModal.studio' => 'Studio',
 			'detailModal.typeLabel' => 'Type',
@@ -7083,6 +7795,7 @@ extension on Translations {
 			'dropReason.save' => 'Save',
 			'dropReason.skip' => 'Skip',
 			'editWorkspace.resetLayout' => 'Reset layout',
+			'episodes.cancelReset' => 'Cancel',
 			'episodes.confirmReset' => 'Really reset?',
 			'episodes.filterAll' => 'All',
 			'episodes.filterUnwatched' => 'Unwatched',
@@ -7092,6 +7805,7 @@ extension on Translations {
 			'episodes.markUpTo' => 'watch up to this',
 			'episodes.nextBadge' => 'Next',
 			'episodes.noEpisodes' => 'Episode list unavailable',
+			'episodes.paceLabelColon' => 'Pace:',
 			'episodes.perDay' => 'ep./day',
 			'episodes.resetAll' => 'Reset all',
 			'episodes.seriesHeading' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Series · ${n} season', other: 'Series · ${n} seasons', ), 
@@ -7099,10 +7813,12 @@ extension on Translations {
 			'episodes.sortOldFirst' => 'Oldest first',
 			'episodes.sortTitle' => 'Episode sort order',
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
+			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} ep.',
 			'episodes.unmarkSeason' => 'Clear season',
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
 			'goals.completedBadge' => 'Completed',
+			'goals.confirmDeleteBtn' => 'Delete',
 			'goals.createGoal' => 'New goal',
 			'goals.deleteConfirm' => ({required String title}) => 'Delete goal "${title}"?',
 			'goals.deleteGoal' => 'Delete goal',
@@ -7182,6 +7898,7 @@ extension on Translations {
 			'importModal.clipboardEmpty' => 'Clipboard is empty. Copy and run the script on any Lib website first, then click this button.',
 			'importModal.clipboardNoJson' => 'Clipboard does not contain valid bookmark JSON. Make sure the collector script completed.',
 			'importModal.clipboardUnavailable' => 'Clipboard is unavailable in your browser. Choose \'File\' tab and upload your tsundoku-sociallib.json.',
+			'importModal.close' => 'Close',
 			'importModal.collectViaScript' => 'Collect bookmarks via browser script (100% Cloudflare bypass)',
 			'importModal.completed' => 'Completed',
 			'importModal.continueImport' => 'Continue import',
@@ -7243,6 +7960,7 @@ extension on Translations {
 			'importModal.mangalibAuth.connected' => 'Account connected',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Profile ${id}',
 			'importModal.mangalibAuth.connectedToast' => 'MangaLib connected successfully!',
+			'importModal.mangalibAuth.connectedWithId' => ({required String id}) => 'Account connected · ID: ${id}',
 			'importModal.mangalibAuth.detectButton' => 'Detect session',
 			'importModal.mangalibAuth.detectFailedToast' => 'Failed to scan browser profiles',
 			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
@@ -7347,6 +8065,7 @@ extension on Translations {
 			'navigation.toolsLabel' => 'Tools',
 			'navigation.tvshow' => 'TV Shows',
 			'progress.completedBadge' => 'Completed',
+			'progress.doneMinutes' => ({required String verb, required String minutes}) => '${verb} ${minutes} min',
 			'progress.durationH' => ({required num hours}) => '${hours} h',
 			'progress.durationHM' => ({required num hours, required num minutes}) => '${hours} h ${minutes} min',
 			'progress.durationM' => ({required num minutes}) => '${minutes} min',
@@ -7354,6 +8073,7 @@ extension on Translations {
 			'progress.finishedOn' => 'Finished on',
 			'progress.manualInputTitle' => 'Click to enter number',
 			'progress.minShort' => 'min',
+			'progress.minutesValue' => ({required num minutes}) => '${minutes} min',
 			'progress.paceLabel' => 'Pace',
 			'progress.pacePerDay' => ({required String unit}) => '${unit}/day',
 			'progress.playedVerb' => 'Played',
@@ -7363,7 +8083,9 @@ extension on Translations {
 			'progress.remainWatchVerb' => 'Left to watch',
 			'progress.remainingOf' => ({required num remaining, required num total}) => '${remaining} of ${total} left',
 			'progress.remainingTimeLabel' => 'Remaining',
+			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
 			'progress.seasonN' => ({required num n}) => 'Season ${n}',
+			'progress.seasonProgressSummary' => ({required String season, required int current, required int total}) => '${season} · ${current}/${total}',
 			'progress.startButton' => 'Start',
 			'progress.startChapters' => 'Start with chapter 1',
 			'progress.startGeneric' => 'Take the first step',
@@ -7372,6 +8094,7 @@ extension on Translations {
 			'progress.startSeries' => 'Start with episode 1',
 			'progress.totalDuration' => ({required String time}) => '${time} total',
 			'progress.totalTimeLabel' => 'Total',
+			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · ${totalDuration} total',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Chapter',
 			'progress.unitNounPage' => 'Page',
@@ -7385,12 +8108,15 @@ extension on Translations {
 			'progress.unitsHours' => 'Hours',
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
+			'searchModal.actions.addToLibrary' => 'Add',
+			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
 			'searchModal.allCategories' => 'All',
 			'searchModal.allSources' => 'All / By priority',
 			'searchModal.badgeIsbn' => 'ISBN',
 			'searchModal.badgeLink' => 'Link',
 			'searchModal.categoriesLabel' => 'Search categories',
+			'searchModal.close' => 'Close',
 			'searchModal.countUnits.anime' => 'ep.',
 			'searchModal.countUnits.book' => 'pp.',
 			'searchModal.countUnits.game' => 'h',
@@ -7441,16 +8167,19 @@ extension on Translations {
 			'settingsModal.apiTokens.copyToken' => 'Copy',
 			'settingsModal.apiTokens.createButton' => 'Generate new token',
 			'settingsModal.apiTokens.created' => 'Created',
+			'settingsModal.apiTokens.createdAtValue' => ({required String date}) => 'Created: ${date}',
 			'settingsModal.apiTokens.createdToast' => 'Token created successfully',
 			'settingsModal.apiTokens.description' => 'Use tokens for integration with Home Assistant, Telegram bots, automation scripts, and external apps.',
 			'settingsModal.apiTokens.docsButton' => 'API Documentation (/api/docs)',
 			'settingsModal.apiTokens.emptyState' => 'You don\'t have any active API tokens yet',
 			'settingsModal.apiTokens.expiresAt' => 'Expires',
+			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Expires: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Expiration (days, optional)',
 			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'No expiration',
 			'settingsModal.apiTokens.generateSubmit' => 'Generate',
 			'settingsModal.apiTokens.generating' => 'Generating...',
 			'settingsModal.apiTokens.lastUsed' => 'Last used',
+			'settingsModal.apiTokens.lastUsedValue' => ({required String date}) => 'Last used: ${date}',
 			'settingsModal.apiTokens.modalTitle' => 'New Access Token',
 			'settingsModal.apiTokens.nameLabel' => 'Token Name',
 			'settingsModal.apiTokens.namePlaceholder' => 'e.g. Home Assistant in living room',
@@ -7474,6 +8203,8 @@ extension on Translations {
 			'settingsModal.appearance.iconAltTitle' => 'Alternative',
 			'settingsModal.appearance.iconDefaultDescription' => 'Classic signature icon',
 			'settingsModal.appearance.iconDefaultTitle' => 'Default (Tsundoku)',
+			'settingsModal.appearance.languageDescription' => 'Choose the primary language for controls and navigation',
+			'settingsModal.appearance.languageTitle' => 'Interface Language',
 			'settingsModal.appearance.title' => 'Appearance',
 			'settingsModal.backup.cancelButton' => 'Cancel',
 			'settingsModal.backup.confirmButton' => 'Yes, restore database',
@@ -7500,6 +8231,8 @@ extension on Translations {
 			'settingsModal.backup.resetWarning' => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.',
 			'settingsModal.backup.resetting' => 'Resetting media library...',
 			'settingsModal.backup.restoreDescription' => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.backup.restoreSuccess' => 'Database restored successfully. The page will reload...',
 			'settingsModal.backup.restoreTitle' => 'Restore from Backup',
 			'settingsModal.backup.restoring' => 'Restoring...',
@@ -7507,6 +8240,8 @@ extension on Translations {
 			'settingsModal.backup.selectedFileLabel' => 'Selected file:',
 			'settingsModal.backup.title' => 'Backup and Restore',
 			'settingsModal.backup.typeToConfirm' => 'Type the confirmation word to confirm deletion:',
+			'settingsModal.closeBehavior.ask' => 'Ask on close (default)',
+			'settingsModal.closeBehavior.askDescription' => 'Show a prompt when closing the window: minimize to tray or exit.',
 			'settingsModal.closeBehavior.description' => 'Choose how Tsundoku behaves when the interface window is closed',
 			'settingsModal.closeBehavior.exit' => 'Full exit',
 			'settingsModal.closeBehavior.exitDescription' => 'Closing the window with the X stops the Tsundoku server completely.',
@@ -7541,6 +8276,7 @@ extension on Translations {
 			'settingsModal.search.moveDown' => 'Down',
 			'settingsModal.search.moveUp' => 'Up',
 			'settingsModal.search.navCategories.addBtn' => 'Add to navigation',
+			'settingsModal.search.navCategories.cancel' => 'Cancel',
 			'settingsModal.search.navCategories.customOpen' => 'Custom category',
 			'settingsModal.search.navCategories.emptyText' => 'No promoted categories yet — add a preset or create your own.',
 			'settingsModal.search.navCategories.hint' => 'Subcategories like \"Comics\" or \"Light Novels\" get their own navigation section and disappear from the parent category while active. Remove one — items return to the parent.',
@@ -7566,15 +8302,15 @@ extension on Translations {
 			'settingsModal.search.sourcePriorityHint' => 'If no results are found in the primary source, search automatically falls back to the next one.',
 			'settingsModal.search.sourcePriorityTitle' => 'Source priority by media type',
 			'settingsModal.sources.currentKey' => 'Current key:',
+			'settingsModal.sources.currentKeyColon' => 'Current key: ',
 			'settingsModal.sources.description' => 'Metadata and rating providers supported by the application.',
 			'settingsModal.sources.disable' => 'Disable',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.disabledBadge' => 'Disabled',
 			'settingsModal.sources.enable' => 'Enable',
 			'settingsModal.sources.enabledBadge' => 'Enabled',
 			'settingsModal.sources.filterAll' => 'All types',
 			'settingsModal.sources.filterLabel' => 'Filter by type',
+			'settingsModal.sources.filterLabelColon' => 'Filter by type:',
 			'settingsModal.sources.inputPlaceholder' => 'Enter API key...',
 			'settingsModal.sources.keyConfigured' => 'API key configured (encrypted in SQLite)',
 			'settingsModal.sources.keyMissing' => 'API key missing',
@@ -7583,6 +8319,7 @@ extension on Translations {
 			'settingsModal.sources.kindScrapers' => 'Site scrapers',
 			'settingsModal.sources.noKeyRequired' => 'No API key needed',
 			'settingsModal.sources.offline.activeBadge' => '✓ Active (0.3 ms)',
+			'settingsModal.sources.offline.confirmDeleteBtn' => 'Delete',
 			'settingsModal.sources.offline.dbDisableTitle' => 'Disable this database in search',
 			'settingsModal.sources.offline.dbEnableTitle' => 'Enable this database in search',
 			'settingsModal.sources.offline.deleteDumpBtn' => 'Delete source dump',
@@ -7612,6 +8349,7 @@ extension on Translations {
 			'settingsModal.sources.proxy.passwordStoredHint' => 'Password is stored (encrypted in SQLite). Type a new one to replace it.',
 			'settingsModal.sources.proxy.perSourceHint' => 'This source\'s requests (API and covers) will go through the configured proxy',
 			'settingsModal.sources.proxy.perSourceToggle' => 'Via proxy',
+			'settingsModal.sources.proxy.perSourceToggleStatus' => ({required String source, required String status}) => '${source}: Via proxy ${status}',
 			'settingsModal.sources.proxy.saveButton' => 'Save',
 			'settingsModal.sources.proxy.savedToast' => 'Proxy settings saved — applied immediately, no restart',
 			'settingsModal.sources.proxy.saving' => 'Saving...',
@@ -7627,9 +8365,12 @@ extension on Translations {
 			'settingsModal.sources.saveError' => 'Failed to save API key',
 			'settingsModal.sources.saveKey' => 'Save key',
 			'settingsModal.sources.saved' => 'API key saved and encrypted successfully',
+			'settingsModal.sources.savingKey' => 'Saving…',
 			'settingsModal.sources.scraperBadge' => 'Web scraper (No API)',
 			'settingsModal.sources.scraperEmptyText' => 'Site scrapers let you find and add titles from platforms with no public API (in the Mihon/Tachiyomi extension style). Once such sources ship, they will be listed here — each with its own toggle and a reachability check.',
 			'settingsModal.sources.scraperEmptyTitle' => 'No site scrapers yet',
+			'settingsModal.sources.sourceDisabledStatus' => ({required String source}) => '${source}: Disabled',
+			'settingsModal.sources.sourceEnabledStatus' => ({required String source}) => '${source}: Enabled',
 			'settingsModal.sources.testConnection' => 'Test connection',
 			'settingsModal.sources.testFailed' => 'Connection failed',
 			'settingsModal.sources.testSuccess' => ({required num ms}) => 'Connected (${ms} ms)',
@@ -7684,6 +8425,7 @@ extension on Translations {
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
 			'staleTriage.foundCount' => ({required num count}) => 'Stale items found: ${count}',
 			'staleTriage.staleBadge' => 'inactive >180 d',
+			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} inactive >180 d', other: '${count} inactive >180 d', ), 
 			'staleTriage.staleTriageSubtitle' => 'In-progress titles you haven\'t returned to in a while. Declutter your list in 1 click.',
 			'staleTriage.staleTriageTitle' => 'Stale Backlog Triage',
 			'staleTriage.threshold180' => '180 days (6 mo)',
@@ -7702,6 +8444,7 @@ extension on Translations {
 			'stats.averageByCategory' => 'Average rating by category',
 			'stats.averagePrefix' => 'Average',
 			'stats.averageScore' => 'Average rating',
+			'stats.averageScoreChip' => ({required num score}) => 'Average: ${score} ★',
 			'stats.backlogTitle' => 'Library balance (Tsundoku Index)',
 			'stats.badges.bibliophile.description' => 'Read 1,000+ pages or chapters',
 			'stats.badges.bibliophile.title' => 'Bibliophile',
@@ -7719,13 +8462,16 @@ extension on Translations {
 			'stats.books' => 'Books',
 			'stats.booksCompleted' => 'Books read',
 			'stats.chapters' => 'Chapters read',
+			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
 			'stats.completed' => 'Completed',
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
+			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',
 			'stats.completedTooltip' => ({required num count}) => '${count} completed',
 			'stats.emptyVerdict' => 'Your library is empty. Add your first titles!',
 			'stats.episodes' => 'Episodes watched',
+			'stats.episodesFormattedValue' => ({required String count}) => '${count} ep.',
 			'stats.episodesShort' => 'ep.',
 			'stats.games' => 'Games',
 			'stats.gamesCompleted' => 'Games completed',
@@ -7832,7 +8578,9 @@ extension on Translations {
 			'stats.heroSubtitle' => ({required String days}) => '${days} days of stories, worlds, and adventures.',
 			'stats.heroTitle' => ({required String hours, required String titles}) => 'You spent ${hours} hours across ${titles} titles.',
 			'stats.hours' => 'Hours played',
+			'stats.hoursFormattedValue' => ({required String hours}) => '${hours} h',
 			'stats.hoursShort' => 'h',
+			'stats.hoursValue' => ({required num hours}) => '${hours} h',
 			'stats.inProgress' => 'In progress',
 			'stats.inProgressItems' => 'In progress',
 			'stats.less' => 'Less',
@@ -7854,6 +8602,7 @@ extension on Translations {
 			'stats.movies' => 'Movies',
 			'stats.moviesCompleted' => 'Movies watched',
 			'stats.pages' => 'Pages read',
+			'stats.pagesFormattedValue' => ({required String count}) => '${count} pp.',
 			'stats.pagesShort' => 'pp.',
 			'stats.planned' => 'Planned',
 			'stats.plannedItems' => 'Planned',
@@ -7875,10 +8624,13 @@ extension on Translations {
 			'stats.taste.divergenceTitle' => 'Me against the world',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
 			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
+			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',
 			'stats.taste.dropAnalytics.insight' => 'Most drops happen early, before 20% progress.',
 			'stats.taste.dropAnalytics.lateDrop' => 'Near the end (>70%)',
+			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'Near the end (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'Midway (20–70%)',
+			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'Midway (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Point of No Return',
 			'stats.taste.dropAnalytics.title' => 'Drop Analysis',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Top drop reasons',
@@ -7980,7 +8732,9 @@ extension on Translations {
 			'stats.taste.personas.visionary.traits.2' => 'Expansive horizons',
 			'stats.taste.radarHint' => 'Area — the genre\'s share of your library, ★ — your average score',
 			'stats.taste.radarTitle' => 'Taste radar',
+			'stats.taste.scoreComparisonHeader' => 'Your score · World rating',
 			'stats.taste.sunkCostAdvice' => 'Includes dropped titles and scores of 5 or lower.',
+			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} h',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} h (${percent}% of your total time) went to titles you didn\'t enjoy or dropped',
 			'stats.taste.sunkCostOther' => 'Other',
 			'stats.taste.sunkCostTitle' => 'Lost time syndrome',
@@ -7991,6 +8745,8 @@ extension on Translations {
 			'stats.taste.traits.chapter_hunter' => 'Chapter hunter',
 			'stats.taste.traits.complex_plotlines' => 'Complex plotlines',
 			'stats.taste.traits.cozy_vibes' => 'Cozy vibes',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.traits.deep_immersion' => 'Deep immersion',
 			'stats.taste.traits.depth_over_speed' => 'Depth over speed',
 			'stats.taste.traits.directorial_style' => 'Directorial style',
@@ -8066,6 +8822,7 @@ extension on Translations {
 			'timeBudget.unitHours' => 'h',
 			'timeBudget.unitMin' => 'min',
 			'toast.actionFailed' => 'The action failed',
+			'toast.close' => 'Close',
 			'toast.collapse' => 'Collapse',
 			'toast.descActionDone' => 'The action completed successfully.',
 			'toast.descAuth' => 'The auth token is stored; requests to the source now run under your account.',
@@ -8082,8 +8839,6 @@ extension on Translations {
 			'toast.descUpdated' => 'The data was updated in the library.',
 			'toast.descValidation' => 'Check the entered values and fix the highlighted fields.',
 			'toast.expand' => 'Expand',
-			_ => null,
-		} ?? switch (path) {
 			'toast.keepStatus' => 'Keep status',
 			'toast.ok' => 'OK',
 			'toast.statusAutoChangedDesc' => ({required String title}) => 'Progress for “${title}” moved from 0 to 1, so the status was automatically set to “In progress”.',
@@ -8098,6 +8853,8 @@ extension on Translations {
 			'views.backlogSubtitle' => 'Beat the Release',
 			'views.backlogTitle' => 'Backlog Deadlines',
 			'views.calendarAllDays' => 'All days',
+			'views.calendarBacklogPaceEveryDays' => ({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Pace: 1 ${unit} every ${days} day', other: 'Pace: 1 ${unit} every ${days} days', ), 
+			'views.calendarBacklogPacePerDay' => ({required String rate, required String unit}) => 'Pace: ~${rate} ${unit}/day',
 			'views.calendarCategoryLabel' => 'Category',
 			'views.calendarCellModeIcons' => 'Icons',
 			'views.calendarCellModePosters' => 'Covers',
@@ -8108,6 +8865,7 @@ extension on Translations {
 			'views.calendarEmptyHint' => 'Dates of automatic checks for your ongoing titles and episode schedules will appear here',
 			'views.calendarEmptyTitle' => 'No scheduled events this month',
 			'views.calendarEventKindLabel' => 'Event type',
+			'views.calendarEventsCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '1 event', other: '${count} events', zero: '0 events', ), 
 			'views.calendarExportIcs' => 'Export .ICS',
 			'views.calendarExportIcsTitle' => 'Download the calendar as iCalendar (Apple Calendar, Google Calendar, Thunderbird)',
 			'views.calendarFilterAirDate' => 'Episodes',
@@ -8120,10 +8878,16 @@ extension on Translations {
 			'views.calendarFilterOnlyAutoRefresh' => 'Auto-checks only',
 			'views.calendarFilterOnlyRelease' => 'Releases only',
 			'views.calendarFilterRelease' => 'Releases',
+			'views.calendarKindCheck' => 'Check',
+			'views.calendarKindEpisode' => 'Episode',
+			'views.calendarKindEvent' => 'Event',
 			'views.calendarMoreEvents' => ({required num count}) => '+${count} more',
 			'views.calendarNextMonth' => 'Next month',
+			'views.calendarNoEvents' => 'No events',
+			'views.calendarNoEventsOnDate' => 'No scheduled events on this date',
 			'views.calendarPrevMonth' => 'Previous month',
 			'views.calendarReset' => 'Reset',
+			'views.calendarSelectDay' => 'Select a day in the calendar',
 			'views.calendarSubtitle' => 'Schedule of upcoming episodes, premieres and automatic chapter checks',
 			'views.calendarTitle' => 'Release & Update Calendar',
 			'views.calendarToday' => 'Today',
@@ -8138,9 +8902,17 @@ extension on Translations {
 			'views.filterByDate' => 'Filter by date',
 			'views.goalsTitle' => 'Goals & Challenges',
 			'views.groupByType' => 'Group by type',
+			'views.historyAchievementUnlocked' => ({required String title}) => 'Library achievements ${title}',
 			'views.historyCleared' => 'History cleared',
+			'views.historyConfirmDeleteBtn' => 'Delete',
 			'views.historyEntryDeleted' => 'History entry deleted',
 			'views.historyHint' => 'This shows start and completion dates from your media library.',
+			'views.historyProgressChange' => ({required String from, required String to}) => 'Progress: ${from} → ${to}',
+			'views.historyProgressSingle' => ({required String value}) => 'Progress: ${value}',
+			'views.historyReadChange' => ({required String from, required String to}) => 'Read: ${from} → ${to}',
+			'views.historyReadSingle' => ({required String value}) => 'Read: ${value}',
+			'views.historyScoreChange' => ({required String from, required String to}) => 'Score: ${from} → ${to}',
+			'views.historyStatusChange' => ({required String from, required String to}) => 'Status: ${from} → ${to}',
 			'views.historyTitle' => 'Activity history',
 			'views.homeTitle' => 'My library',
 			'views.includeInProgress' => 'Include in-progress',
@@ -8149,6 +8921,7 @@ extension on Translations {
 			'views.listBack' => 'Back to lists',
 			'views.listColor' => 'Color',
 			'views.listConfirmDelete' => ({required String name}) => 'Delete “${name}”? Its titles will stay in your library.',
+			'views.listConfirmDeleteBtn' => 'Delete',
 			'views.listCreate' => 'Create list',
 			'views.listCreateFirst' => 'Create your first list',
 			'views.listDelete' => 'Delete list',
@@ -8158,6 +8931,10 @@ extension on Translations {
 			'views.listEdit' => 'Edit list',
 			'views.listIcon' => 'Icon',
 			'views.listLoadError' => 'Could not load lists',
+			'views.listMetaUpdated' => ({required String titles, required String date}) => '${titles} · Updated ${date}',
+			'views.listModal.cancel' => 'Cancel',
+			'views.listModal.save' => 'Save',
+			'views.listModal.saving' => 'Saving…',
 			'views.listModalHint' => 'Choose a name and style for your collection.',
 			'views.listName' => 'Name',
 			'views.listNamePlaceholder' => 'e.g. Favorite Sci-Fi',
@@ -8188,6 +8965,7 @@ extension on Translations {
 			'views.scaleMonths' => 'By month',
 			'views.scaleYears' => 'By year',
 			'views.scorePrefix' => 'Score:',
+			'views.seasonsBack' => 'Back',
 			'views.seasonsOf' => ({required String title}) => 'Seasons: ${title}',
 			'views.smartBadge' => 'Smart',
 			'views.smartCategories' => 'Media types',

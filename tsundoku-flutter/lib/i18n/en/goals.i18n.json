@@ -1,5 +1,7 @@
 {
   "completedBadge": "Completed",
+  "@confirmDeleteBtn": "Confirm button when deleting a goal",
+  "confirmDeleteBtn": "Delete",
   "createGoal": "New goal",
   "@deleteConfirm": "Confirmation prompt before deleting goal {title}",
   "deleteConfirm": "Delete goal \"{title: String}\"?",

@@ -1,5 +1,7 @@
 {
   "actionFailed": "Действие не выполнено",
+  "@close": "Tooltip for close button on a toast notification",
+  "close": "Закрыть",
   "collapse": "Свернуть",
   "descActionDone": "Действие выполнено успешно.",
   "descAuth": "Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.",

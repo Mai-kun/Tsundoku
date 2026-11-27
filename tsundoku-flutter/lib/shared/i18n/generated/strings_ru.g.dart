@@ -134,10 +134,16 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	/// Button in the review modal to select a matching external candidate
 	@override String get choose => 'Выбрать';
 
+	/// Close button on the background jobs modal
+	@override String get close => 'Закрыть';
+
 	/// Button in the review modal to remove an unmatched entry from the library
 	@override String get delete => 'Удалить';
 
 	@override String get deletedToast => 'Тайтл удален из библиотеки';
+
+	/// Button to inspect candidate details in match review
+	@override String get details => 'Подробнее';
 
 	/// Notice explaining that incoming title {incoming} matches existing library entry {existing}
 	@override String duplicateIntro({required String incoming, required String existing}) => 'Возможный дубликат: добавляемый тайтл «${incoming}» совпадает с уже существующим «${existing}». Объедините их, чтобы источники жили в одной карточке.';
@@ -184,6 +190,9 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 
 	/// Task queue progress text showing completed {current} out of {total} items
 	@override String progress({required num current, required num total}) => 'Прогресс: ${current} / ${total}';
+
+	/// Failed job percentage indicator ({percent})
+	@override String progressPercentFailed({required String percent}) => 'Ошибка · ${percent}%';
 
 	@override String get refineBadge => 'Уточнить';
 
@@ -242,6 +251,9 @@ class _Translations$card$ru extends Translations$card$en {
 
 	/// Confirmation prompt before deleting {title} from the library
 	@override String confirmDelete({required String title}) => 'Удалить «${title}»?';
+
+	/// Toast title after copying title or cover from a media card
+	@override String get copiedToast => 'Скопировано!';
 
 	@override String get decrement => 'Уменьшить прогресс';
 
@@ -304,6 +316,10 @@ class _Translations$closeAppModal$ru extends Translations$closeAppModal$en {
 	@override String get backgroundDescription => 'Интерфейс закрывается, сервер продолжает работать в фоне, иконка остаётся в системном трее.';
 	@override String get backgroundTitle => 'Сворачивать в трей';
 	@override String get backgroundToast => 'Tsundoku работает в фоне — иконка в системном трее. Можно закрыть вкладку.';
+
+	/// Cancel button on exit/tray prompt modal
+	@override String get cancel => 'Отмена';
+
 	@override String get exitDescription => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.';
 	@override String get exitTitle => 'Полный выход из Tsundoku';
 	@override String get forcePromptHint => 'Окно открыто по нажатию кнопки завершения в панели приложения — здесь всегда можно разово выбрать действие. Для системного крестика окна (✕) действует сохранённая настройка в разделе Настройки → Приложение.';
@@ -426,16 +442,39 @@ class _Translations$coversModal$ru extends Translations$coversModal$en {
 
 	// Translations
 	@override String get activeBadge => 'Активная';
+
+	/// Action button to add a cover by URL or file
+	@override String get addAction => 'Добавить';
+
 	@override String get addByUrl => 'URL';
 	@override String get addCover => 'Добавить обложку';
+
+	/// Button submitting {count} queued cover URLs
+	@override String addCoverWithCount({required int count}) => 'Добавить обложку (${count})';
+
 	@override String get addedAt => 'Добавлена';
+
+	/// Cancel button on cover deletion confirmation
+	@override String get cancel => 'Отмена';
+
 	@override String get chooseFile => 'Выберите изображение';
+
+	/// Close button on the cover manager modal
+	@override String get close => 'Закрыть';
+
 	@override String get coverAdded => 'Обложка добавлена';
 	@override String get coverDeleted => 'Обложка удалена';
 	@override String get coverSelected => 'Обложка выбрана';
 	@override String get coverUploaded => 'Обложка загружена';
 	@override String get delete => 'Удалить';
 	@override String get deleteConfirm => 'Удалить эту обложку?';
+
+	/// Confirm button to delete a saved cover
+	@override String get deleteConfirmBtn => 'Удалить';
+
+	/// Short confirmation title when deleting a cover
+	@override String get deleteShortConfirm => 'Удалить?';
+
 	@override String get downloading => 'Скачивание…';
 	@override String get fetchVolumes => 'Обложки томов';
 	@override String get fetchingVolumes => 'Загрузка томов…';
@@ -459,18 +498,34 @@ class _Translations$createModal$ru extends Translations$createModal$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override late final _Translations$createModal$actions$ru actions = _Translations$createModal$actions$ru._(_root);
 	@override String get addSeason => 'Добавить сезон';
 	@override late final _Translations$createModal$altTitlesModule$ru altTitlesModule = _Translations$createModal$altTitlesModule$ru._(_root);
 	@override String get editTitle => 'Редактировать медиа';
+
+	/// Season row episode count label ({count})
+	@override String episodesCountLabel({required int count}) => 'Эпизоды: ${count}';
+
 	@override String get eyebrow => 'Новая запись';
 	@override String get eyebrowEdit => 'Редактирование';
 	@override late final _Translations$createModal$fields$ru fields = _Translations$createModal$fields$ru._(_root);
 	@override late final _Translations$createModal$imagesModule$ru imagesModule = _Translations$createModal$imagesModule$ru._(_root);
 	@override late final _Translations$createModal$modules$ru modules = _Translations$createModal$modules$ru._(_root);
 	@override late final _Translations$createModal$placeholders$ru placeholders = _Translations$createModal$placeholders$ru._(_root);
+
+	/// Remove a season row in the TV show form
+	@override String get removeSeason => 'Удалить';
+
+	/// Season chip label with season number ({number})
+	@override String seasonNumber({required int number}) => 'Сезон ${number}';
+
+	/// Season row header with number ({number}) and custom title ({title})
+	@override String seasonNumberWithTitle({required int number, required String title}) => 'Сезон ${number} — ${title}';
+
 	@override String get seasonsReadonly => 'Сезоны редактируются на странице сериала';
 	@override String get title => 'Добавить медиа';
 	@override late final _Translations$createModal$validation$ru validation = _Translations$createModal$validation$ru._(_root);
+	@override late final _Translations$createModal$workspaceWindow$ru workspaceWindow = _Translations$createModal$workspaceWindow$ru._(_root);
 }
 
 // Path: creator
@@ -519,6 +574,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get actionsMore => 'Другие действия';
 	@override String get actionsTitle => 'Действия';
 	@override String get activity => 'Активность';
+	@override late final _Translations$detail$activityModal$ru activityModal = _Translations$detail$activityModal$ru._(_root);
 	@override String get addNoteHint => '+ Добавить личные заметки или впечатления';
 	@override String get addToLists => 'В списки';
 	@override String get addVolume => 'Добавить том';
@@ -547,8 +603,16 @@ class _Translations$detail$ru extends Translations$detail$en {
 	);
 
 	@override String get autoRefreshTitle => 'Автообновление';
+
+	/// Back button on media detail header
+	@override String get backToLibrary => 'Назад';
+
 	@override String get bannerCompleted => 'Все серии просмотрены';
 	@override String get bannerNextEpisode => 'Следующая серия';
+
+	/// Episodes tab banner highlighting next unwatched {season} and {episode}
+	@override String bannerNextEpisodeTag({required int season, required int episode}) => 'Следующая серия S${season}E${episode}';
+
 	@override String get byCriteria => 'По критериям';
 	@override String get cachedForDays => 'Кэшируется на 30 дней';
 	@override String get castTitle => 'В главных ролях';
@@ -571,6 +635,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get countryOfOrigin => 'Страна';
 	@override String get currentTitleBadge => 'Текущий тайтл';
 	@override String get detailedAverage => 'Среднее';
+
+	/// Label before average criteria score
+	@override String get detailedAverageLabel => 'Среднее:';
+
 	@override String get detailedScoreTitle => 'Детальная оценка';
 	@override String get detailsTitle => 'Характеристики';
 	@override String get durationLabel => 'Хронометраж';
@@ -584,6 +652,58 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get externalRating => 'Рейтинг базы';
 	@override String get externalRatingEmpty => 'Нет данных';
 	@override String get eyebrow => 'Карточка медиа';
+
+	/// Manga chapter count chip in Quick Facts ({count})
+	@override String factsChapters({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} главы',
+		many: '${count} глав',
+		one: '${count} глава',
+		other: '${count} главы',
+		zero: '${count} глав',
+	);
+
+	/// Series episode count chip in Quick Facts ({count})
+	@override String factsEpisodes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} серии',
+		many: '${count} серий',
+		one: '${count} серия',
+		other: '${count} серии',
+		zero: '${count} серий',
+	);
+
+	/// Game hours played chip in Quick Facts ({count})
+	@override String factsHours({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} часа',
+		many: '${count} часов',
+		one: '${count} час',
+		other: '${count} часа',
+		zero: '${count} часов',
+	);
+
+	/// Episode runtime chip in Quick Facts ({minutes})
+	@override String factsMinPerEp({required int minutes}) => '${minutes} мин. / эп.';
+
+	/// Movie runtime chip in Quick Facts ({minutes})
+	@override String factsMinutes({required int minutes}) => '${minutes} мин.';
+
+	/// Book page count chip in Quick Facts ({count})
+	@override String factsPages({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} страницы',
+		many: '${count} страниц',
+		one: '${count} страница',
+		other: '${count} страницы',
+		zero: '${count} страниц',
+	);
+
+	/// Manga volume count chip in Quick Facts ({count})
+	@override String factsVolumes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} тома',
+		many: '${count} томов',
+		one: '${count} том',
+		other: '${count} тома',
+		zero: '${count} томов',
+	);
+
 	@override String get filesAttach => 'Прикрепить файл';
 	@override String get filesAttachFailed => 'Не удалось прикрепить файл';
 	@override String get filesAttached => 'Файл прикреплён';
@@ -591,6 +711,9 @@ class _Translations$detail$ru extends Translations$detail$en {
 
 	/// Confirmation dialog asking whether to delete attached file {name} from disk
 	@override String filesDeleteConfirm({required String name}) => 'Удалить файл «${name}» с диска?';
+
+	/// Confirm button in attached file delete dialog
+	@override String get filesDeleteConfirmBtn => 'Удалить';
 
 	@override String get filesDeleteFailed => 'Не удалось удалить файл';
 	@override String get filesDeleted => 'Файл удалён';
@@ -613,6 +736,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get filesTitle => 'Файлы и документы';
 	@override String get filesUploading => 'Загрузка файла…';
 	@override String get fillMissing => 'Дополнить данные…';
+
+	/// Cancel button in Fill Missing Data modal
+	@override String get fillMissingCancel => 'Отмена';
+
 	@override String get fillMissingDone => 'Пустые поля дополнены из источника.';
 	@override String get fillMissingHint => 'Заполнит только пустые поля из выбранного источника. Уже заполненное не изменится.';
 	@override String get fillMissingRunning => 'Дополняю поля…';
@@ -639,6 +766,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get galleryCopyUrl => 'Скопировать ссылку';
 	@override String get galleryDelete => 'Удалить из галереи';
 	@override String get galleryDeleteConfirm => 'Удалить этот скриншот из галереи?';
+
+	/// Confirm button in gallery screenshot delete dialog
+	@override String get galleryDeleteConfirmBtn => 'Удалить';
+
 	@override String get galleryDeleteFailed => 'Не удалось удалить скриншот';
 	@override String get galleryDeleted => 'Скриншот удалён';
 	@override String get galleryDownloadFailed => 'Не удалось скачать изображение';
@@ -711,6 +842,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get metadataUpdated => 'Метаданные обновлены.';
 	@override String get minPerEp => 'мин. / эп.';
 	@override String get minShort => 'мин.';
+
+	/// Formatted episode runtime ({minutes})
+	@override String minutesPerEpisodeValue({required num minutes}) => '${minutes} мин. / эп.';
+
 	@override String get noRecommendations => 'Рекомендации отсутствуют.';
 	@override String get noSynopsis => 'Описание отсутствует.';
 	@override String get notFound => 'Тайтл не найден.';
@@ -720,6 +855,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get originalLanguage => 'Язык';
 	@override String get originalTitle => 'Оригинальное название';
 	@override String get overviewBadge => 'Обзор';
+
+	/// Cancel button in Overwrite Confirm modal
+	@override String get overwriteCancel => 'Отмена';
+
 	@override String get overwriteFull => 'Перезаписать всё из источника';
 	@override String get overwriteHint => 'Что сделать с данными, которые вы изменяли вручную?';
 	@override String get overwriteSafe => 'Обновить только пустые (сохранить мои правки)';
@@ -738,6 +877,13 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get quotesAdd => 'Добавить цитату';
 	@override String get quotesCancel => 'Отмена';
 	@override String get quotesContextPlaceholder => 'Страница или глава (напр. стр. 84)';
+
+	/// Delete button on a quote item
+	@override String get quotesDelete => 'Удалить';
+
+	/// Confirm button in quote delete dialog
+	@override String get quotesDeleteConfirmBtn => 'Удалить';
+
 	@override String get quotesEmpty => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.';
 	@override String get quotesPlaceholder => 'Введите цитату или запоминающийся отрывок...';
 	@override String get quotesSave => 'Сохранить цитату';
@@ -760,6 +906,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 	];
 
 	@override String get relatedEmpty => 'Этот тайтл не входит ни в одну франшизу.';
+	@override late final _Translations$detail$relatedPreview$ru relatedPreview = _Translations$detail$relatedPreview$ru._(_root);
 	@override String get relatedSubtitle => 'Связанные части франшизы, сиквелы, спин-оффы и адаптации';
 	@override String get relatedTitle => 'Связанные тайтлы';
 	@override late final _Translations$detail$relations$ru relations = _Translations$detail$relations$ru._(_root);
@@ -794,6 +941,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get statusAnnounced => 'Анонс';
 	@override String get statusFinished => 'Завершён';
 	@override String get statusOngoing => 'Онгоинг';
+
+	/// Status row or toast showing {status}
+	@override String statusWithValue({required String status}) => 'Статус: ${status}';
+
 	@override String get synopsisTitle => 'Синопсис';
 	@override String get tabEpisodes => 'Эпизоды';
 	@override String get tabGallery => 'Галерея';
@@ -851,6 +1002,9 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get volumeProgress => 'Прогресс тома';
 	@override String get volumesLabel => 'Тома';
 
+	/// Volumes summary badge in external detail preview ({count})
+	@override String volumesWithCount({required num count}) => 'Тома: ${count}';
+
 	/// Number of user votes backing an external rating ({count})
 	@override String votes({required num count}) => 'Голосов: ${count}';
 
@@ -859,6 +1013,9 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get watchedOnPlaceholder => 'Выберите или введите';
 	@override String get yourNotes => 'Ваши заметки и мысли';
 	@override String get yourRating => 'Ваша личная оценка';
+
+	/// Tooltip showing user score ({score})
+	@override String yourRatingWithScore({required num score}) => 'Ваша личная оценка: ${score}';
 }
 
 // Path: detailModal
@@ -918,6 +1075,10 @@ class _Translations$episodes$ru extends Translations$episodes$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+
+	/// Cancel button when confirming episode progress reset
+	@override String get cancelReset => 'Отмена';
+
 	@override String get confirmReset => 'Точно сбросить?';
 
 	/// Episode list filter showing both watched and unwatched episodes
@@ -933,6 +1094,10 @@ class _Translations$episodes$ru extends Translations$episodes$en {
 	@override String get markUpTo => 'все до этой';
 	@override String get nextBadge => 'Следующая';
 	@override String get noEpisodes => 'Список серий недоступен';
+
+	/// Pace label before episodes-per-day badge
+	@override String get paceLabelColon => 'Темп:';
+
 	@override String get perDay => 'эп./день';
 	@override String get resetAll => 'Сбросить всё';
 
@@ -949,6 +1114,10 @@ class _Translations$episodes$ru extends Translations$episodes$en {
 	@override String get sortOldFirst => 'Сначала старые';
 	@override String get sortTitle => 'Порядок серий';
 	@override String get titlePrefixPattern => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*';
+
+	/// Total episode suffix next to watched counter ({total})
+	@override String totalEpProgress({required int total}) => '  / ${total} эп.';
+
 	@override String get unmarkSeason => 'Снять сезон';
 }
 
@@ -971,6 +1140,10 @@ class _Translations$goals$ru extends Translations$goals$en {
 
 	// Translations
 	@override String get completedBadge => 'Выполнено';
+
+	/// Confirm button when deleting a goal
+	@override String get confirmDeleteBtn => 'Удалить';
+
 	@override String get createGoal => 'Новая цель';
 
 	/// Confirmation prompt before deleting goal {title}
@@ -1106,6 +1279,10 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get clipboardEmpty => 'Буфер обмена пуст. Сначала скопируйте скрипт, выполните его в консоли любого Lib-сайта, а затем нажмите эту кнопку.';
 	@override String get clipboardNoJson => 'В буфере обмена нет JSON данных закладок. Убедитесь, что скрипт в консоли завершил сбор.';
 	@override String get clipboardUnavailable => 'Буфер обмена недоступен в вашем браузере. Выберите способ «Файл» и загрузите сохраненный tsundoku-sociallib.json.';
+
+	/// Close button on the import modal/panel
+	@override String get close => 'Закрыть';
+
 	@override String get collectViaScript => 'Собрать закладки через скрипт браузера (100% обход Cloudflare)';
 	@override String get completed => 'Прочитано';
 	@override String get continueImport => 'Продолжить импорт';
@@ -1314,6 +1491,9 @@ class _Translations$progress$ru extends Translations$progress$en {
 	// Translations
 	@override String get completedBadge => 'Завершено';
 
+	/// Completed duration summary with action {verb} and formatted {minutes}
+	@override String doneMinutes({required String verb, required String minutes}) => '${verb} ${minutes} мин';
+
 	/// Duration formatted in whole hours ({hours})
 	@override String durationH({required num hours}) => '${hours} ч';
 
@@ -1329,6 +1509,10 @@ class _Translations$progress$ru extends Translations$progress$en {
 	@override String get finishedOn => 'Дата окончания';
 	@override String get manualInputTitle => 'Нажмите для ручного ввода';
 	@override String get minShort => 'мин';
+
+	/// Formatted short duration in minutes ({minutes})
+	@override String minutesValue({required num minutes}) => '${minutes} мин';
+
 	@override String get paceLabel => 'Темп';
 
 	/// Reading/watching pace suffix per day ({unit})
@@ -1345,8 +1529,14 @@ class _Translations$progress$ru extends Translations$progress$en {
 
 	@override String get remainingTimeLabel => 'Осталось';
 
+	/// Season label with episode count ({season}, {count})
+	@override String seasonEpisodesSummary({required String season, required String count}) => '${season}: ${count}';
+
 	/// Season label with season number {n}
 	@override String seasonN({required num n}) => 'Сезон ${n}';
+
+	/// Season header with watched {current} of {total} episodes
+	@override String seasonProgressSummary({required String season, required int current, required int total}) => '${season} · ${current}/${total}';
 
 	@override String get startButton => 'Начать';
 	@override String get startChapters => 'Начните с 1-й главы';
@@ -1359,6 +1549,9 @@ class _Translations$progress$ru extends Translations$progress$en {
 	@override String totalDuration({required String time}) => 'всего ${time}';
 
 	@override String get totalTimeLabel => 'Всего';
+
+	/// Unit duration and total runtime caption ({noun}, {unitDuration}, {totalDuration})
+	@override String unitAndTotalDuration({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · всего ${totalDuration}';
 
 	/// Average duration per unit: unit noun {noun} and formatted duration {minutes}
 	@override String unitDuration({required String noun, required String minutes}) => '${noun} ${minutes}';
@@ -1384,12 +1577,17 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override late final _Translations$searchModal$actions$ru actions = _Translations$searchModal$actions$ru._(_root);
 	@override String get added => 'Добавлено';
 	@override String get allCategories => 'Все';
 	@override String get allSources => 'Все / По приоритету';
 	@override String get badgeIsbn => 'ISBN';
 	@override String get badgeLink => 'Ссылка';
 	@override String get categoriesLabel => 'Категории поиска';
+
+	/// Close button on the external search modal
+	@override String get close => 'Закрыть';
+
 	@override late final _Translations$searchModal$countUnits$ru countUnits = _Translations$searchModal$countUnits$ru._(_root);
 
 	/// Active creator filter chip label ({name})
@@ -1514,6 +1712,16 @@ class _Translations$staleTriage$ru extends Translations$staleTriage$en {
 	@override String foundCount({required num count}) => 'Найдено висяков: ${count}';
 
 	@override String get staleBadge => 'без активности >180 дн.';
+
+	/// Home toolbar badge showing {count} stale titles inactive >180 days
+	@override String staleCountBadge({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} без активности >180 дн.',
+		many: '${count} без активности >180 дн.',
+		one: '${count} без активности >180 дн.',
+		other: '${count} без активности >180 дн.',
+		zero: '${count} без активности >180 дн.',
+	);
+
 	@override String get staleTriageSubtitle => 'Тайтлы в процессе, к которым вы давно не возвращались. Разгрузите список в 1 клик.';
 	@override String get staleTriageTitle => 'Ревизия заброшенного бэклога';
 	@override String get threshold180 => '180 дней (полгода)';
@@ -1550,12 +1758,20 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String get averageByCategory => 'Средний балл по категориям';
 	@override String get averagePrefix => 'Средняя';
 	@override String get averageScore => 'Средний балл';
+
+	/// Rating psychology average score pill ({score})
+	@override String averageScoreChip({required num score}) => 'Средняя: ${score} ★';
+
 	@override String get backlogTitle => 'Баланс медиатеки (Индекс Цундоку)';
 	@override late final _Translations$stats$badges$ru badges = _Translations$stats$badges$ru._(_root);
 	@override String get balancedVerdict => '🟡 Здоровый культурный баланс. Коллекция планомерно пополняется и осваивается.';
 	@override String get books => 'Книги';
 	@override String get booksCompleted => 'Прочитано книг';
 	@override String get chapters => 'Глав прочитано';
+
+	/// Chapters metric with formatted {count}
+	@override String chaptersFormattedValue({required String count}) => '${count} гл.';
+
 	@override String get chaptersShort => 'гл.';
 	@override String get completed => 'Завершено';
 
@@ -1564,11 +1780,18 @@ class _Translations$stats$ru extends Translations$stats$en {
 
 	@override String get completedItems => 'Завершено';
 
+	/// Monthly completions bar tooltip ({date}, {completedText})
+	@override String completedOnDateTooltip({required String date, required String completedText}) => '${date}: ${completedText}';
+
 	/// Chart tooltip suffix showing {count} completed titles in a month
 	@override String completedTooltip({required num count}) => '${count} завершено';
 
 	@override String get emptyVerdict => 'Ваша медиатека пока пуста. Добавьте свои первые произведения!';
 	@override String get episodes => 'Серий просмотрено';
+
+	/// Episodes metric with formatted {count}
+	@override String episodesFormattedValue({required String count}) => '${count} эп.';
+
 	@override String get episodesShort => 'эп.';
 	@override String get games => 'Игры';
 	@override String get gamesCompleted => 'Пройдено игр';
@@ -1601,7 +1824,15 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String heroTitle({required String hours, required String titles}) => 'Вы провели ${hours} ч. за ${titles} тайтлами.';
 
 	@override String get hours => 'Часов в играх';
+
+	/// Hours badge with formatted {hours}
+	@override String hoursFormattedValue({required String hours}) => '${hours} ч.';
+
 	@override String get hoursShort => 'ч.';
+
+	/// Hours badge with numeric {hours}
+	@override String hoursValue({required num hours}) => '${hours} ч.';
+
 	@override String get inProgress => 'В процессе';
 	@override String get inProgressItems => 'В процессе';
 	@override String get less => 'Меньше';
@@ -1612,6 +1843,10 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String get movies => 'Фильмы';
 	@override String get moviesCompleted => 'Просмотрено фильмов';
 	@override String get pages => 'Страниц прочитано';
+
+	/// Pages metric with formatted {count}
+	@override String pagesFormattedValue({required String count}) => '${count} стр.';
+
 	@override String get pagesShort => 'стр.';
 	@override String get planned => 'В планах';
 	@override String get plannedItems => 'Запланировано';
@@ -1714,6 +1949,10 @@ class _Translations$toast$ru extends Translations$toast$en {
 
 	// Translations
 	@override String get actionFailed => 'Действие не выполнено';
+
+	/// Tooltip for close button on a toast notification
+	@override String get close => 'Закрыть';
+
 	@override String get collapse => 'Свернуть';
 	@override String get descActionDone => 'Действие выполнено успешно.';
 	@override String get descAuth => 'Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.';
@@ -1769,6 +2008,19 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get backlogSubtitle => 'Успеть к релизу';
 	@override String get backlogTitle => 'Дедлайны бэклога';
 	@override String get calendarAllDays => 'Все дни';
+
+	/// Backlog deadline pace when < 1 {unit} per day (1 every {days} days)
+	@override String calendarBacklogPaceEveryDays({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(days,
+		few: 'Темп: 1 ${unit} в ${days} дня',
+		many: 'Темп: 1 ${unit} в ${days} дней',
+		one: 'Темп: 1 ${unit} в ${days} день',
+		other: 'Темп: 1 ${unit} в ${days} дня',
+		zero: 'Темп: 1 ${unit} в ${days} дней',
+	);
+
+	/// Backlog deadline pace when >= 1 {unit} per day ({rate})
+	@override String calendarBacklogPacePerDay({required String rate, required String unit}) => 'Темп: ~${rate} ${unit} в день';
+
 	@override String get calendarCategoryLabel => 'Категория';
 	@override String get calendarCellModeIcons => 'Значки';
 	@override String get calendarCellModePosters => 'Обложки';
@@ -1779,6 +2031,16 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get calendarEmptyHint => 'Здесь появятся даты автопроверок ваших онгоингов и расписание выхода серий';
 	@override String get calendarEmptyTitle => 'В этом месяце нет запланированных событий';
 	@override String get calendarEventKindLabel => 'Тип события';
+
+	/// Calendar feed/day panel event counter ({count})
+	@override String calendarEventsCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		few: '${count} события',
+		many: '${count} событий',
+		one: '${count} событие',
+		other: '${count} события',
+		zero: '${count} событий',
+	);
+
 	@override String get calendarExportIcs => 'Экспорт .ICS';
 	@override String get calendarExportIcsTitle => 'Скачать календарь в формате iCalendar (Apple Calendar, Google Calendar, Thunderbird)';
 	@override String get calendarFilterAirDate => 'Выход серий';
@@ -1792,12 +2054,32 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get calendarFilterOnlyRelease => 'Премьеры и релизы';
 	@override String get calendarFilterRelease => 'Релизы';
 
+	/// Calendar feed card badge for auto-refresh check events
+	@override String get calendarKindCheck => 'Проверка';
+
+	/// Calendar feed card badge for upcoming episode events
+	@override String get calendarKindEpisode => 'Эпизод';
+
+	/// Calendar feed card badge for release/other events
+	@override String get calendarKindEvent => 'Событие';
+
 	/// Calendar cell overflow link showing {count} additional events
 	@override String calendarMoreEvents({required num count}) => '+${count} ещё';
 
 	@override String get calendarNextMonth => 'Следующий месяц';
+
+	/// Selected day panel subtitle when no events exist
+	@override String get calendarNoEvents => 'Нет событий';
+
+	/// Empty state message in calendar selected-day panel
+	@override String get calendarNoEventsOnDate => 'В этот день нет запланированных событий';
+
 	@override String get calendarPrevMonth => 'Предыдущий месяц';
 	@override String get calendarReset => 'Сбросить';
+
+	/// Prompt in calendar side panel before a day is selected
+	@override String get calendarSelectDay => 'Выберите день в календаре';
+
 	@override String get calendarSubtitle => 'Расписание выхода серий, премьер и автоматических проверок новых глав';
 	@override String get calendarTitle => 'Календарь релизов и обновлений';
 	@override String get calendarToday => 'Сегодня';
@@ -1812,9 +2094,36 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get filterByDate => 'Фильтр по дате';
 	@override String get goalsTitle => 'Цели и вызовы';
 	@override String get groupByType => 'Группировать по типу';
+
+	/// History event description when achievement {title} is unlocked
+	@override String historyAchievementUnlocked({required String title}) => 'Достижения медиатеки ${title}';
+
 	@override String get historyCleared => 'История очищена';
+
+	/// Confirm button when deleting history entries
+	@override String get historyConfirmDeleteBtn => 'Удалить';
+
 	@override String get historyEntryDeleted => 'Запись удалена из истории';
 	@override String get historyHint => 'Здесь отображаются даты начала и завершения из вашей медиатеки.';
+
+	/// History event description for progress change ({from} to {to})
+	@override String historyProgressChange({required String from, required String to}) => 'Прогресс: ${from} → ${to}';
+
+	/// History event description for single progress point ({value})
+	@override String historyProgressSingle({required String value}) => 'Прогресс: ${value}';
+
+	/// History event description for page reading progress ({from} to {to})
+	@override String historyReadChange({required String from, required String to}) => 'Прочитано: ${from} → ${to}';
+
+	/// History event description for single page reading point ({value})
+	@override String historyReadSingle({required String value}) => 'Прочитано: ${value}';
+
+	/// History event description for rating change ({from} to {to})
+	@override String historyScoreChange({required String from, required String to}) => 'Оценка: ${from} → ${to}';
+
+	/// History event description for status transition ({from} to {to})
+	@override String historyStatusChange({required String from, required String to}) => 'Статус: ${from} → ${to}';
+
 	@override String get historyTitle => 'История активности';
 	@override String get homeTitle => 'Моя медиатека';
 	@override String get includeInProgress => 'Включая начатые';
@@ -1829,6 +2138,9 @@ class _Translations$views$ru extends Translations$views$en {
 	/// Confirmation prompt before deleting custom list {name}
 	@override String listConfirmDelete({required String name}) => 'Удалить список «${name}»? Тайтлы останутся в медиатеке.';
 
+	/// Confirm button when deleting a custom list
+	@override String get listConfirmDeleteBtn => 'Удалить';
+
 	@override String get listCreate => 'Создать список';
 	@override String get listCreateFirst => 'Создать первый список';
 	@override String get listDelete => 'Удалить список';
@@ -1838,6 +2150,11 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get listEdit => 'Редактировать список';
 	@override String get listIcon => 'Иконка';
 	@override String get listLoadError => 'Не удалось загрузить списки';
+
+	/// List card subtitle combining {titles} count and last updated {date}
+	@override String listMetaUpdated({required String titles, required String date}) => '${titles} · Обновлён ${date}';
+
+	@override late final _Translations$views$listModal$ru listModal = _Translations$views$listModal$ru._(_root);
 	@override String get listModalHint => 'Подберите название и стиль для вашей коллекции.';
 	@override String get listName => 'Название';
 	@override String get listNamePlaceholder => 'Напр. Любимая фантастика';
@@ -1879,6 +2196,9 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get scaleMonths => 'По месяцам';
 	@override String get scaleYears => 'По годам';
 	@override String get scorePrefix => 'Оценка:';
+
+	/// Back button on the Show Seasons view
+	@override String get seasonsBack => 'Назад';
 
 	/// Page title for the seasons management view of {title}
 	@override String seasonsOf({required String title}) => 'Сезоны: ${title}';
@@ -1976,6 +2296,27 @@ class _Translations$views$ru extends Translations$views$en {
 	);
 }
 
+// Path: createModal.actions
+class _Translations$createModal$actions$ru extends Translations$createModal$actions$en {
+	_Translations$createModal$actions$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Cancel button on the create/edit media modal
+	@override String get cancel => 'Отмена';
+
+	/// Loading label on the create/edit modal save button
+	@override String get saving => 'Сохранение…';
+
+	/// Primary submit button when creating a new media entry
+	@override String get submitAdd => 'Добавить';
+
+	/// Primary submit button when saving changes to an existing media entry
+	@override String get submitSave => 'Сохранить';
+}
+
 // Path: createModal.altTitlesModule
 class _Translations$createModal$altTitlesModule$ru extends Translations$createModal$altTitlesModule$en {
 	_Translations$createModal$altTitlesModule$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1984,8 +2325,15 @@ class _Translations$createModal$altTitlesModule$ru extends Translations$createMo
 
 	// Translations
 	@override String get add => 'Добавить';
+
+	/// Cancel adding an alternative title
+	@override String get cancel => 'Отмена';
+
 	@override String get empty => 'Пока нет альтернативных названий';
 	@override String get quickAddPlaceholder => 'Название 1 / Название 2';
+
+	/// Remove an alternative title chip
+	@override String get remove => 'Удалить';
 }
 
 // Path: createModal.fields
@@ -2075,6 +2423,39 @@ class _Translations$createModal$validation$ru extends Translations$createModal$v
 	@override String get titleRequired => 'Укажите название.';
 }
 
+// Path: createModal.workspaceWindow
+class _Translations$createModal$workspaceWindow$ru extends Translations$createModal$workspaceWindow$en {
+	_Translations$createModal$workspaceWindow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Collapse an expanded edit module window
+	@override String get collapse => 'Свернуть';
+
+	/// Expand a docked edit module window
+	@override String get expand => 'Развернуть';
+}
+
+// Path: detail.activityModal
+class _Translations$detail$activityModal$ru extends Translations$detail$activityModal$en {
+	_Translations$detail$activityModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Close button in media activity history modal
+	@override String get close => 'Закрыть';
+
+	/// Confirm button when deleting an activity log entry
+	@override String get deleteConfirmBtn => 'Удалить';
+
+	/// Label before date picker in activity modal
+	@override String get filterByDateLabel => 'Фильтр по дате:';
+}
+
 // Path: detail.formats
 class _Translations$detail$formats$ru extends Translations$detail$formats$en {
 	_Translations$detail$formats$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2123,6 +2504,9 @@ class _Translations$detail$previewModal$ru extends Translations$detail$previewMo
 	/// Chapter count badge in the external search preview modal ({count})
 	@override String chaptersCount({required num count}) => 'Глав: ${count}';
 
+	/// Close button in external detail preview modal
+	@override String get close => 'Закрыть';
+
 	@override String get count => 'Количество';
 	@override String get description => 'Описание';
 
@@ -2133,12 +2517,28 @@ class _Translations$detail$previewModal$ru extends Translations$detail$previewMo
 	@override String episodesList({required num count}) => 'Список эпизодов (${count})';
 
 	@override String get initialStatus => 'Начальный статус';
+
+	/// Field label before initial status selector
+	@override String get initialStatusLabel => 'Начальный статус:';
+
 	@override String get noData => 'Нет данных';
 	@override String get noDescription => 'Описание отсутствует';
 	@override String get noRatings => 'Рейтинг: Нет данных';
 	@override String get platform => 'Платформа';
 	@override String get studio => 'Студия / Сеть';
 	@override String get year => 'Год';
+}
+
+// Path: detail.relatedPreview
+class _Translations$detail$relatedPreview$ru extends Translations$detail$relatedPreview$en {
+	_Translations$detail$relatedPreview$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Close button in related media preview modal
+	@override String get close => 'Закрыть';
 }
 
 // Path: detail.relations
@@ -2270,6 +2670,10 @@ class _Translations$importModal$mangalibAuth$ru extends Translations$importModal
 	@override String connectedAs({required String id}) => 'Профиль ${id}';
 
 	@override String get connectedToast => 'MangaLib успешно подключен!';
+
+	/// Connected SocialLib status line including user {id}
+	@override String connectedWithId({required String id}) => 'Аккаунт подключен · ID: ${id}';
+
 	@override String get detectButton => 'Подхватить сессию';
 	@override String get detectFailedToast => 'Не удалось проверить браузерные профили';
 	@override String get detectHint => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.';
@@ -2287,6 +2691,21 @@ class _Translations$importModal$mangalibAuth$ru extends Translations$importModal
 	@override String get reconnect => 'Сменить аккаунт';
 	@override String get saveFailed => 'Не удалось сохранить токен MangaLib';
 	@override String get userIdRequired => 'Укажите User ID или ссылку на профиль SocialLib.';
+}
+
+// Path: searchModal.actions
+class _Translations$searchModal$actions$ru extends Translations$searchModal$actions$en {
+	_Translations$searchModal$actions$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Button on search result card to add title to library
+	@override String get addToLibrary => 'Добавить';
+
+	/// Loading label while adding search result to library
+	@override String get addingToLibrary => 'Добавление…';
 }
 
 // Path: searchModal.countUnits
@@ -2317,16 +2736,28 @@ class _Translations$settingsModal$apiTokens$ru extends Translations$settingsModa
 	@override String get copyToken => 'Скопировать';
 	@override String get createButton => 'Сгенерировать новый токен';
 	@override String get created => 'Создан';
+
+	/// API token creation date metadata ({date})
+	@override String createdAtValue({required String date}) => 'Создан: ${date}';
+
 	@override String get createdToast => 'Токен создан';
 	@override String get description => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.';
 	@override String get docsButton => 'Документация API (/api/docs)';
 	@override String get emptyState => 'У вас пока нет активных API-токенов';
 	@override String get expiresAt => 'Истекает';
+
+	/// API token expiration date metadata ({date})
+	@override String expiresAtValue({required String date}) => 'Истекает: ${date}';
+
 	@override String get expiresInDaysLabel => 'Срок действия (дней, опционально)';
 	@override String get expiresInDaysPlaceholder => 'Бессрочно';
 	@override String get generateSubmit => 'Сгенерировать';
 	@override String get generating => 'Генерация...';
 	@override String get lastUsed => 'Использовался';
+
+	/// API token last-used date metadata ({date})
+	@override String lastUsedValue({required String date}) => 'Использовался: ${date}';
+
 	@override String get modalTitle => 'Новый токен доступа';
 	@override String get nameLabel => 'Название токена';
 	@override String get namePlaceholder => 'Например: Home Assistant в гостиной';
@@ -2359,6 +2790,13 @@ class _Translations$settingsModal$appearance$ru extends Translations$settingsMod
 	@override String get iconAltTitle => 'Альтернативная';
 	@override String get iconDefaultDescription => 'Классическая фирменная иконка';
 	@override String get iconDefaultTitle => 'Основная (Tsundoku)';
+
+	/// Helper text under interface language selector
+	@override String get languageDescription => 'Выберите основной язык для элементов управления и навигации';
+
+	/// Section title for selecting interface language in Appearance settings
+	@override String get languageTitle => 'Язык интерфейса';
+
 	@override String get title => 'Внешний вид';
 }
 
@@ -2410,6 +2848,13 @@ class _Translations$settingsModal$closeBehavior$ru extends Translations$settings
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+
+	/// Radio option title to prompt on window close
+	@override String get ask => 'Спрашивать при закрытии (по умолчанию)';
+
+	/// Description for Ask on close behavior
+	@override String get askDescription => 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.';
+
 	@override String get description => 'Выберите, как Tsundoku должен вести себя при закрытии окна интерфейса';
 	@override String get exit => 'Полный выход';
 	@override String get exitDescription => 'При закрытии окна крестиком полностью останавливать сервер Tsundoku.';
@@ -2521,6 +2966,10 @@ class _Translations$settingsModal$sources$ru extends Translations$settingsModal$
 
 	// Translations
 	@override String get currentKey => 'Текущий ключ:';
+
+	/// Prefix label before masked API key
+	@override String get currentKeyColon => 'Текущий ключ: ';
+
 	@override String get description => 'Источники данных для поиска и синхронизации метаданных.';
 
 	/// Button to disable an external metadata source
@@ -2534,6 +2983,10 @@ class _Translations$settingsModal$sources$ru extends Translations$settingsModal$
 	@override String get enabledBadge => 'Включен';
 	@override String get filterAll => 'Все типы';
 	@override String get filterLabel => 'Фильтр по типу';
+
+	/// Label before media type filter chips in Sources tab
+	@override String get filterLabelColon => 'Фильтр по типу:';
+
 	@override String get inputPlaceholder => 'Введите API ключ...';
 	@override String get keyConfigured => 'Ключ настроен (зашифрован в SQLite)';
 	@override String get keyMissing => 'Ключ не задан';
@@ -2559,9 +3012,20 @@ class _Translations$settingsModal$sources$ru extends Translations$settingsModal$
 	@override String get saveError => 'Ошибка при сохранении ключа';
 	@override String get saveKey => 'Сохранить ключ';
 	@override String get saved => 'Ключ успешно сохранён и зашифрован в базе данных';
+
+	/// Loading label while saving a source API key
+	@override String get savingKey => 'Сохранение…';
+
 	@override String get scraperBadge => 'Веб-парсер (Без API)';
 	@override String get scraperEmptyText => 'Веб-парсеры позволяют находить и добавлять тайтлы с площадок, у которых нет публичного API (в стиле расширений Mihon/Tachiyomi). Когда такие источники появятся, они будут перечислены здесь — со своим тумблером и проверкой доступности.';
 	@override String get scraperEmptyTitle => 'Веб-парсеров пока нет';
+
+	/// Toast title when {source} is disabled
+	@override String sourceDisabledStatus({required String source}) => '${source}: Отключен';
+
+	/// Toast title when {source} is enabled
+	@override String sourceEnabledStatus({required String source}) => '${source}: Включен';
+
 	@override String get testConnection => 'Проверить связь';
 	@override String get testFailed => 'Ошибка подключения';
 
@@ -2811,7 +3275,14 @@ class _Translations$stats$taste$ru extends Translations$stats$taste$en {
 	@override late final _Translations$stats$taste$personas$ru personas = _Translations$stats$taste$personas$ru._(_root);
 	@override String get radarHint => 'Площадь — доля жанра в библиотеке, ★ — средняя ваша оценка';
 	@override String get radarTitle => 'Радар вкуса';
+
+	/// Column header in Critical Divergence table
+	@override String get scoreComparisonHeader => 'Ваша оценка · Мировая оценка';
+
 	@override String get sunkCostAdvice => 'Учитываются брошенные тайтлы и оценки 5 и ниже.';
+
+	/// Sunk cost legend row showing {category} and {hours}
+	@override String sunkCostCategoryHours({required String category, required num hours}) => '${category}: ${hours} ч.';
 
 	/// Summary showing {hours} and {percent}% of time spent on low-rated/dropped titles
 	@override String sunkCostMessage({required String hours, required String percent}) => '${hours} ч. (${percent}% всего времени) ушло на непонравившиеся или брошенные произведения';
@@ -2843,6 +3314,24 @@ class _Translations$timeBudget$options$ru extends Translations$timeBudget$option
 	@override String get m45 => '45 м';
 }
 
+// Path: views.listModal
+class _Translations$views$listModal$ru extends Translations$views$listModal$en {
+	_Translations$views$listModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+
+	/// Cancel button on the create/edit list modal
+	@override String get cancel => 'Отмена';
+
+	/// Save button on the create/edit list modal
+	@override String get save => 'Сохранить';
+
+	/// Saving indicator on the create/edit list modal
+	@override String get saving => 'Сохранение…';
+}
+
 // Path: createModal.fields.bookFormats
 class _Translations$createModal$fields$bookFormats$ru extends Translations$createModal$fields$bookFormats$en {
 	_Translations$createModal$fields$bookFormats$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2866,6 +3355,10 @@ class _Translations$settingsModal$search$navCategories$ru extends Translations$s
 
 	// Translations
 	@override String get addBtn => 'Добавить в навигацию';
+
+	/// Cancel creating a promoted sidebar category
+	@override String get cancel => 'Отмена';
+
 	@override String get customOpen => 'Своя категория';
 	@override String get emptyText => 'Пока нет вынесенных категорий — добавьте пресет или создайте свою.';
 	@override String get hint => 'Подкатегории вроде «Комиксов» или «Ранобэ» показываются отдельным разделом навигации и скрываются из родительской категории, пока активны. Убираете из списка — элементы возвращаются в родителя.';
@@ -2893,6 +3386,10 @@ class _Translations$settingsModal$sources$offline$ru extends Translations$settin
 
 	// Translations
 	@override String get activeBadge => '✓ Активно (0.3 мс)';
+
+	/// Confirm button when deleting a raw offline dump
+	@override String get confirmDeleteBtn => 'Удалить';
+
 	@override String get dbDisableTitle => 'Отключить эту базу из поиска';
 	@override String get dbEnableTitle => 'Включить эту базу в поиск';
 	@override String get deleteDumpBtn => 'Удалить исходный файл';
@@ -2937,6 +3434,10 @@ class _Translations$settingsModal$sources$proxy$ru extends Translations$settings
 	@override String get passwordStoredHint => 'Пароль сохранён (шифруется в SQLite). Введите новый, чтобы заменить.';
 	@override String get perSourceHint => 'Запросы этого источника (API и обложки) пойдут через настроенный прокси';
 	@override String get perSourceToggle => 'Через прокси';
+
+	/// Toast title when proxy toggle changes for {source} ({status})
+	@override String perSourceToggleStatus({required String source, required String status}) => '${source}: Через прокси ${status}';
+
 	@override String get saveButton => 'Сохранить';
 	@override String get savedToast => 'Настройки прокси сохранены — применяются сразу, без рестарта';
 	@override String get saving => 'Сохраняю...';
@@ -3028,10 +3529,22 @@ class _Translations$stats$taste$dropAnalytics$ru extends Translations$stats$tast
 	@override String avgDropText({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути';
 
 	@override String get earlyDrop => 'Ранний дроп (<20%)';
+
+	/// Early drop legend entry with {count} and {percent}%
+	@override String earlyDropStat({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)';
+
 	@override String get empty => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.';
 	@override String get insight => 'Большинство дропов происходит на раннем этапе (до 20% прогресса).';
 	@override String get lateDrop => 'В шаге от финала (>70%)';
+
+	/// Late drop legend entry with {count} and {percent}%
+	@override String lateDropStat({required int count, required int percent}) => 'В шаге от финала (>70%): ${count} (${percent}%)';
+
 	@override String get midDrop => 'В середине (20–70%)';
+
+	/// Midway drop legend entry with {count} and {percent}%
+	@override String midDropStat({required int count, required int percent}) => 'В середине (20–70%): ${count} (${percent}%)';
+
 	@override String get noReturnTitle => 'Точка невозврата';
 	@override String get title => 'Анатомия дропа';
 	@override String get topReasonsTitle => 'Топ причин дропа';
@@ -3408,8 +3921,10 @@ extension on TranslationsRu {
 			'activity.syncing' => 'Синхронизация',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
 			'backgroundJobs.choose' => 'Выбрать',
+			'backgroundJobs.close' => 'Закрыть',
 			'backgroundJobs.delete' => 'Удалить',
 			'backgroundJobs.deletedToast' => 'Тайтл удален из библиотеки',
+			'backgroundJobs.details' => 'Подробнее',
 			'backgroundJobs.duplicateIntro' => ({required String incoming, required String existing}) => 'Возможный дубликат: добавляемый тайтл «${incoming}» совпадает с уже существующим «${existing}». Объедините их, чтобы источники жили в одной карточке.',
 			'backgroundJobs.duplicateKeep' => 'Оставить отдельной записью',
 			'backgroundJobs.duplicateKeepToast' => 'Тайтл сохранён как отдельная запись.',
@@ -3430,6 +3945,7 @@ extension on TranslationsRu {
 			'backgroundJobs.pendingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Требуют уточнения: ${count}', many: 'Требуют уточнения: ${count}', one: 'Требует уточнения: ${count}', other: 'Требуют уточнения: ${count}', zero: 'Требуют уточнения: ${count}', ), 
 			'backgroundJobs.pendingShort' => 'тайтлов',
 			'backgroundJobs.progress' => ({required num current, required num total}) => 'Прогресс: ${current} / ${total}',
+			'backgroundJobs.progressPercentFailed' => ({required String percent}) => 'Ошибка · ${percent}%',
 			'backgroundJobs.refineBadge' => 'Уточнить',
 			'backgroundJobs.remainingMin' => ({required num min}) => '~${min} мин. осталось',
 			'backgroundJobs.resolveAllPriority' => 'Выбрать все по приоритету',
@@ -3446,6 +3962,7 @@ extension on TranslationsRu {
 			'card.chapters' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${current} / ${total} гл.', many: '${current} / ${total} гл.', one: '${current} / ${total} гл.', other: '${current} / ${total} гл.', zero: '${current} / — гл.', ), 
 			'card.chaptersTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${total} гл.', many: '${total} гл.', one: '${total} гл.', other: '${total} гл.', zero: '— гл.', ), 
 			'card.confirmDelete' => ({required String title}) => 'Удалить «${title}»?',
+			'card.copiedToast' => 'Скопировано!',
 			'card.decrement' => 'Уменьшить прогресс',
 			'card.deleteAria' => ({required String title}) => 'Удалить ${title}',
 			'card.episodes' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${current} / ${total} эп.', many: '${current} / ${total} эп.', one: '${current} / ${total} эп.', other: '${current} / ${total} эп.', zero: '${current} / — эп.', ), 
@@ -3461,6 +3978,7 @@ extension on TranslationsRu {
 			'closeAppModal.backgroundDescription' => 'Интерфейс закрывается, сервер продолжает работать в фоне, иконка остаётся в системном трее.',
 			'closeAppModal.backgroundTitle' => 'Сворачивать в трей',
 			'closeAppModal.backgroundToast' => 'Tsundoku работает в фоне — иконка в системном трее. Можно закрыть вкладку.',
+			'closeAppModal.cancel' => 'Отмена',
 			'closeAppModal.exitDescription' => 'Останавливает сервер, закрывает окно и выгружает иконку из трея.',
 			'closeAppModal.exitTitle' => 'Полный выход из Tsundoku',
 			'closeAppModal.forcePromptHint' => 'Окно открыто по нажатию кнопки завершения в панели приложения — здесь всегда можно разово выбрать действие. Для системного крестика окна (✕) действует сохранённая настройка в разделе Настройки → Приложение.',
@@ -3510,16 +4028,22 @@ extension on TranslationsRu {
 			'contextMenu.searchInLibrary' => 'Искать в библиотеке',
 			'contextMenu.title' => 'Контекстное меню',
 			'coversModal.activeBadge' => 'Активная',
+			'coversModal.addAction' => 'Добавить',
 			'coversModal.addByUrl' => 'URL',
 			'coversModal.addCover' => 'Добавить обложку',
+			'coversModal.addCoverWithCount' => ({required int count}) => 'Добавить обложку (${count})',
 			'coversModal.addedAt' => 'Добавлена',
+			'coversModal.cancel' => 'Отмена',
 			'coversModal.chooseFile' => 'Выберите изображение',
+			'coversModal.close' => 'Закрыть',
 			'coversModal.coverAdded' => 'Обложка добавлена',
 			'coversModal.coverDeleted' => 'Обложка удалена',
 			'coversModal.coverSelected' => 'Обложка выбрана',
 			'coversModal.coverUploaded' => 'Обложка загружена',
 			'coversModal.delete' => 'Удалить',
 			'coversModal.deleteConfirm' => 'Удалить эту обложку?',
+			'coversModal.deleteConfirmBtn' => 'Удалить',
+			'coversModal.deleteShortConfirm' => 'Удалить?',
 			'coversModal.downloading' => 'Скачивание…',
 			'coversModal.fetchVolumes' => 'Обложки томов',
 			'coversModal.fetchingVolumes' => 'Загрузка томов…',
@@ -3534,11 +4058,18 @@ extension on TranslationsRu {
 			'coversModal.uploading' => 'Загрузка…',
 			'coversModal.urlPlaceholder' => 'https://example.com/cover.jpg',
 			'coversModal.volumesLoaded' => 'Обложки томов загружены',
+			'createModal.actions.cancel' => 'Отмена',
+			'createModal.actions.saving' => 'Сохранение…',
+			'createModal.actions.submitAdd' => 'Добавить',
+			'createModal.actions.submitSave' => 'Сохранить',
 			'createModal.addSeason' => 'Добавить сезон',
 			'createModal.altTitlesModule.add' => 'Добавить',
+			'createModal.altTitlesModule.cancel' => 'Отмена',
 			'createModal.altTitlesModule.empty' => 'Пока нет альтернативных названий',
 			'createModal.altTitlesModule.quickAddPlaceholder' => 'Название 1 / Название 2',
+			'createModal.altTitlesModule.remove' => 'Удалить',
 			'createModal.editTitle' => 'Редактировать медиа',
+			'createModal.episodesCountLabel' => ({required int count}) => 'Эпизоды: ${count}',
 			'createModal.eyebrow' => 'Новая запись',
 			'createModal.eyebrowEdit' => 'Редактирование',
 			'createModal.fields.altTitles' => 'Альтернативные названия',
@@ -3586,10 +4117,15 @@ extension on TranslationsRu {
 			'createModal.placeholders.season' => 'Название сезона',
 			'createModal.placeholders.studio' => 'Студия',
 			'createModal.placeholders.title' => 'Например, The Witcher 3',
+			'createModal.removeSeason' => 'Удалить',
+			'createModal.seasonNumber' => ({required int number}) => 'Сезон ${number}',
+			'createModal.seasonNumberWithTitle' => ({required int number, required String title}) => 'Сезон ${number} — ${title}',
 			'createModal.seasonsReadonly' => 'Сезоны редактируются на странице сериала',
 			'createModal.title' => 'Добавить медиа',
 			'createModal.validation.coverUrlInvalid' => 'Обложка: ссылка http(s) или локальный путь, например /media-assets/...',
 			'createModal.validation.titleRequired' => 'Укажите название.',
+			'createModal.workspaceWindow.collapse' => 'Свернуть',
+			'createModal.workspaceWindow.expand' => 'Развернуть',
 			'creator.author' => 'Автор',
 			'creator.averageScore' => 'Средний балл',
 			'creator.completedOf' => ({required num completed, required num total}) => 'Завершено: ${completed} из ${total}',
@@ -3609,6 +4145,9 @@ extension on TranslationsRu {
 			'detail.actionsMore' => 'Другие действия',
 			'detail.actionsTitle' => 'Действия',
 			'detail.activity' => 'Активность',
+			'detail.activityModal.close' => 'Закрыть',
+			'detail.activityModal.deleteConfirmBtn' => 'Удалить',
+			'detail.activityModal.filterByDateLabel' => 'Фильтр по дате:',
 			'detail.addNoteHint' => '+ Добавить личные заметки или впечатления',
 			'detail.addToLists' => 'В списки',
 			'detail.addVolume' => 'Добавить том',
@@ -3623,8 +4162,10 @@ extension on TranslationsRu {
 			'detail.autoRefreshHiatus' => 'На паузе у автора',
 			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(days, few: 'раз в ${days} дн.', many: 'раз в ${days} дн.', one: 'раз в ${days} дн.', other: 'раз в ${days} дн.', zero: 'раз в ${days} дн.', ), 
 			'detail.autoRefreshTitle' => 'Автообновление',
+			'detail.backToLibrary' => 'Назад',
 			'detail.bannerCompleted' => 'Все серии просмотрены',
 			'detail.bannerNextEpisode' => 'Следующая серия',
+			'detail.bannerNextEpisodeTag' => ({required int season, required int episode}) => 'Следующая серия S${season}E${episode}',
 			'detail.byCriteria' => 'По критериям',
 			'detail.cachedForDays' => 'Кэшируется на 30 дней',
 			'detail.castTitle' => 'В главных ролях',
@@ -3638,6 +4179,7 @@ extension on TranslationsRu {
 			'detail.countryOfOrigin' => 'Страна',
 			'detail.currentTitleBadge' => 'Текущий тайтл',
 			'detail.detailedAverage' => 'Среднее',
+			'detail.detailedAverageLabel' => 'Среднее:',
 			'detail.detailedScoreTitle' => 'Детальная оценка',
 			'detail.detailsTitle' => 'Характеристики',
 			'detail.durationLabel' => 'Хронометраж',
@@ -3648,11 +4190,19 @@ extension on TranslationsRu {
 			'detail.externalRating' => 'Рейтинг базы',
 			'detail.externalRatingEmpty' => 'Нет данных',
 			'detail.eyebrow' => 'Карточка медиа',
+			'detail.factsChapters' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} главы', many: '${count} глав', one: '${count} глава', other: '${count} главы', zero: '${count} глав', ), 
+			'detail.factsEpisodes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} серии', many: '${count} серий', one: '${count} серия', other: '${count} серии', zero: '${count} серий', ), 
+			'detail.factsHours' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} часа', many: '${count} часов', one: '${count} час', other: '${count} часа', zero: '${count} часов', ), 
+			'detail.factsMinPerEp' => ({required int minutes}) => '${minutes} мин. / эп.',
+			'detail.factsMinutes' => ({required int minutes}) => '${minutes} мин.',
+			'detail.factsPages' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} страницы', many: '${count} страниц', one: '${count} страница', other: '${count} страницы', zero: '${count} страниц', ), 
+			'detail.factsVolumes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} тома', many: '${count} томов', one: '${count} том', other: '${count} тома', zero: '${count} томов', ), 
 			'detail.filesAttach' => 'Прикрепить файл',
 			'detail.filesAttachFailed' => 'Не удалось прикрепить файл',
 			'detail.filesAttached' => 'Файл прикреплён',
 			'detail.filesDelete' => 'Удалить файл',
 			'detail.filesDeleteConfirm' => ({required String name}) => 'Удалить файл «${name}» с диска?',
+			'detail.filesDeleteConfirmBtn' => 'Удалить',
 			'detail.filesDeleteFailed' => 'Не удалось удалить файл',
 			'detail.filesDeleted' => 'Файл удалён',
 			'detail.filesDownload' => 'Скачать',
@@ -3667,6 +4217,7 @@ extension on TranslationsRu {
 			'detail.filesTitle' => 'Файлы и документы',
 			'detail.filesUploading' => 'Загрузка файла…',
 			'detail.fillMissing' => 'Дополнить данные…',
+			'detail.fillMissingCancel' => 'Отмена',
 			'detail.fillMissingDone' => 'Пустые поля дополнены из источника.',
 			'detail.fillMissingHint' => 'Заполнит только пустые поля из выбранного источника. Уже заполненное не изменится.',
 			'detail.fillMissingRunning' => 'Дополняю поля…',
@@ -3698,6 +4249,7 @@ extension on TranslationsRu {
 			'detail.galleryCopyUrl' => 'Скопировать ссылку',
 			'detail.galleryDelete' => 'Удалить из галереи',
 			'detail.galleryDeleteConfirm' => 'Удалить этот скриншот из галереи?',
+			'detail.galleryDeleteConfirmBtn' => 'Удалить',
 			'detail.galleryDeleteFailed' => 'Не удалось удалить скриншот',
 			'detail.galleryDeleted' => 'Скриншот удалён',
 			'detail.galleryDownloadFailed' => 'Не удалось скачать изображение',
@@ -3759,6 +4311,7 @@ extension on TranslationsRu {
 			'detail.metadataUpdated' => 'Метаданные обновлены.',
 			'detail.minPerEp' => 'мин. / эп.',
 			'detail.minShort' => 'мин.',
+			'detail.minutesPerEpisodeValue' => ({required num minutes}) => '${minutes} мин. / эп.',
 			'detail.noRecommendations' => 'Рекомендации отсутствуют.',
 			'detail.noSynopsis' => 'Описание отсутствует.',
 			'detail.notFound' => 'Тайтл не найден.',
@@ -3768,6 +4321,7 @@ extension on TranslationsRu {
 			'detail.originalLanguage' => 'Язык',
 			'detail.originalTitle' => 'Оригинальное название',
 			'detail.overviewBadge' => 'Обзор',
+			'detail.overwriteCancel' => 'Отмена',
 			'detail.overwriteFull' => 'Перезаписать всё из источника',
 			'detail.overwriteHint' => 'Что сделать с данными, которые вы изменяли вручную?',
 			'detail.overwriteSafe' => 'Обновить только пустые (сохранить мои правки)',
@@ -3778,11 +4332,13 @@ extension on TranslationsRu {
 			'detail.previewModal.addingToLibrary' => 'Добавление…',
 			'detail.previewModal.author' => 'Автор',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
+			'detail.previewModal.close' => 'Закрыть',
 			'detail.previewModal.count' => 'Количество',
 			'detail.previewModal.description' => 'Описание',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Эпизодов: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Список эпизодов (${count})',
 			'detail.previewModal.initialStatus' => 'Начальный статус',
+			'detail.previewModal.initialStatusLabel' => 'Начальный статус:',
 			'detail.previewModal.noData' => 'Нет данных',
 			'detail.previewModal.noDescription' => 'Описание отсутствует',
 			'detail.previewModal.noRatings' => 'Рейтинг: Нет данных',
@@ -3797,6 +4353,8 @@ extension on TranslationsRu {
 			'detail.quotesAdd' => 'Добавить цитату',
 			'detail.quotesCancel' => 'Отмена',
 			'detail.quotesContextPlaceholder' => 'Страница или глава (напр. стр. 84)',
+			'detail.quotesDelete' => 'Удалить',
+			'detail.quotesDeleteConfirmBtn' => 'Удалить',
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
@@ -3809,6 +4367,7 @@ extension on TranslationsRu {
 			'detail.readingFormatPresets.1' => 'Печатная',
 			'detail.readingFormatPresets.2' => 'Аудиокнига',
 			'detail.relatedEmpty' => 'Этот тайтл не входит ни в одну франшизу.',
+			'detail.relatedPreview.close' => 'Закрыть',
 			'detail.relatedSubtitle' => 'Связанные части франшизы, сиквелы, спин-оффы и адаптации',
 			'detail.relatedTitle' => 'Связанные тайтлы',
 			'detail.relations.adaptation' => 'Адаптация',
@@ -3844,6 +4403,7 @@ extension on TranslationsRu {
 			'detail.statusAnnounced' => 'Анонс',
 			'detail.statusFinished' => 'Завершён',
 			'detail.statusOngoing' => 'Онгоинг',
+			'detail.statusWithValue' => ({required String status}) => 'Статус: ${status}',
 			'detail.synopsisTitle' => 'Синопсис',
 			'detail.tabEpisodes' => 'Эпизоды',
 			'detail.tabGallery' => 'Галерея',
@@ -3851,6 +4411,8 @@ extension on TranslationsRu {
 			'detail.tabRecommendations' => 'Рекомендации',
 			'detail.tabRelatedMedia' => 'Связанное',
 			'detail.tabVolumes' => 'Тома',
+			_ => null,
+		} ?? switch (path) {
 			'detail.tagsLabel' => 'Теги',
 			'detail.trailerNotFound' => 'Трейлер не найден',
 			'detail.trailerTitle' => 'Трейлер',
@@ -3883,12 +4445,14 @@ extension on TranslationsRu {
 			'detail.volumeLabel' => 'Текущий том',
 			'detail.volumeProgress' => 'Прогресс тома',
 			'detail.volumesLabel' => 'Тома',
+			'detail.volumesWithCount' => ({required num count}) => 'Тома: ${count}',
 			'detail.votes' => ({required num count}) => 'Голосов: ${count}',
 			'detail.watchAction' => 'Отметить как просмотрено',
 			'detail.watchedOnLabel' => 'Где смотрено',
 			'detail.watchedOnPlaceholder' => 'Выберите или введите',
 			'detail.yourNotes' => 'Ваши заметки и мысли',
 			'detail.yourRating' => 'Ваша личная оценка',
+			'detail.yourRatingWithScore' => ({required num score}) => 'Ваша личная оценка: ${score}',
 			'detailModal.author' => 'Автор',
 			'detailModal.dateEmpty' => '—',
 			'detailModal.delete' => 'Удалить',
@@ -3898,8 +4462,6 @@ extension on TranslationsRu {
 			'detailModal.network' => 'Сеть',
 			'detailModal.platform' => 'Платформа',
 			'detailModal.scoreEmpty' => 'Без оценки',
-			_ => null,
-		} ?? switch (path) {
 			'detailModal.startedAt' => 'Начало',
 			'detailModal.studio' => 'Студия',
 			'detailModal.typeLabel' => 'Тип',
@@ -3927,6 +4489,7 @@ extension on TranslationsRu {
 			'dropReason.save' => 'Сохранить',
 			'dropReason.skip' => 'Пропустить',
 			'editWorkspace.resetLayout' => 'Сбросить раскладку',
+			'episodes.cancelReset' => 'Отмена',
 			'episodes.confirmReset' => 'Точно сбросить?',
 			'episodes.filterAll' => 'Все',
 			'episodes.filterUnwatched' => 'Не просмотрены',
@@ -3936,6 +4499,7 @@ extension on TranslationsRu {
 			'episodes.markUpTo' => 'все до этой',
 			'episodes.nextBadge' => 'Следующая',
 			'episodes.noEpisodes' => 'Список серий недоступен',
+			'episodes.paceLabelColon' => 'Темп:',
 			'episodes.perDay' => 'эп./день',
 			'episodes.resetAll' => 'Сбросить всё',
 			'episodes.seriesHeading' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(n, few: 'Сериал · ${n} сезона', many: 'Сериал · ${n} сезонов', one: 'Сериал · ${n} сезон', other: 'Сериал · ${n} сезона', zero: 'Сериал · ${n} сезонов', ), 
@@ -3943,10 +4507,12 @@ extension on TranslationsRu {
 			'episodes.sortOldFirst' => 'Сначала старые',
 			'episodes.sortTitle' => 'Порядок серий',
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
+			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} эп.',
 			'episodes.unmarkSeason' => 'Снять сезон',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
 			'goals.completedBadge' => 'Выполнено',
+			'goals.confirmDeleteBtn' => 'Удалить',
 			'goals.createGoal' => 'Новая цель',
 			'goals.deleteConfirm' => ({required String title}) => 'Удалить цель «${title}»?',
 			'goals.deleteGoal' => 'Удалить цель',
@@ -4026,6 +4592,7 @@ extension on TranslationsRu {
 			'importModal.clipboardEmpty' => 'Буфер обмена пуст. Сначала скопируйте скрипт, выполните его в консоли любого Lib-сайта, а затем нажмите эту кнопку.',
 			'importModal.clipboardNoJson' => 'В буфере обмена нет JSON данных закладок. Убедитесь, что скрипт в консоли завершил сбор.',
 			'importModal.clipboardUnavailable' => 'Буфер обмена недоступен в вашем браузере. Выберите способ «Файл» и загрузите сохраненный tsundoku-sociallib.json.',
+			'importModal.close' => 'Закрыть',
 			'importModal.collectViaScript' => 'Собрать закладки через скрипт браузера (100% обход Cloudflare)',
 			'importModal.completed' => 'Прочитано',
 			'importModal.continueImport' => 'Продолжить импорт',
@@ -4087,6 +4654,7 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.connected' => 'Аккаунт подключен',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Профиль ${id}',
 			'importModal.mangalibAuth.connectedToast' => 'MangaLib успешно подключен!',
+			'importModal.mangalibAuth.connectedWithId' => ({required String id}) => 'Аккаунт подключен · ID: ${id}',
 			'importModal.mangalibAuth.detectButton' => 'Подхватить сессию',
 			'importModal.mangalibAuth.detectFailedToast' => 'Не удалось проверить браузерные профили',
 			'importModal.mangalibAuth.detectHint' => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.',
@@ -4191,6 +4759,7 @@ extension on TranslationsRu {
 			'navigation.toolsLabel' => 'Инструменты',
 			'navigation.tvshow' => 'Сериалы',
 			'progress.completedBadge' => 'Завершено',
+			'progress.doneMinutes' => ({required String verb, required String minutes}) => '${verb} ${minutes} мин',
 			'progress.durationH' => ({required num hours}) => '${hours} ч',
 			'progress.durationHM' => ({required num hours, required num minutes}) => '${hours} ч ${minutes} мин',
 			'progress.durationM' => ({required num minutes}) => '${minutes} мин',
@@ -4198,6 +4767,7 @@ extension on TranslationsRu {
 			'progress.finishedOn' => 'Дата окончания',
 			'progress.manualInputTitle' => 'Нажмите для ручного ввода',
 			'progress.minShort' => 'мин',
+			'progress.minutesValue' => ({required num minutes}) => '${minutes} мин',
 			'progress.paceLabel' => 'Темп',
 			'progress.pacePerDay' => ({required String unit}) => '${unit}/день',
 			'progress.playedVerb' => 'Наиграно',
@@ -4207,7 +4777,9 @@ extension on TranslationsRu {
 			'progress.remainWatchVerb' => 'Осталось смотреть',
 			'progress.remainingOf' => ({required num remaining, required num total}) => 'Осталось ${remaining} из ${total}',
 			'progress.remainingTimeLabel' => 'Осталось',
+			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
 			'progress.seasonN' => ({required num n}) => 'Сезон ${n}',
+			'progress.seasonProgressSummary' => ({required String season, required int current, required int total}) => '${season} · ${current}/${total}',
 			'progress.startButton' => 'Начать',
 			'progress.startChapters' => 'Начните с 1-й главы',
 			'progress.startGeneric' => 'Отметьте первый шаг',
@@ -4216,6 +4788,7 @@ extension on TranslationsRu {
 			'progress.startSeries' => 'Начните с 1-й серии',
 			'progress.totalDuration' => ({required String time}) => 'всего ${time}',
 			'progress.totalTimeLabel' => 'Всего',
+			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · всего ${totalDuration}',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Глава',
 			'progress.unitNounPage' => 'Страница',
@@ -4229,12 +4802,15 @@ extension on TranslationsRu {
 			'progress.unitsHours' => 'Часы',
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
+			'searchModal.actions.addToLibrary' => 'Добавить',
+			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
 			'searchModal.allCategories' => 'Все',
 			'searchModal.allSources' => 'Все / По приоритету',
 			'searchModal.badgeIsbn' => 'ISBN',
 			'searchModal.badgeLink' => 'Ссылка',
 			'searchModal.categoriesLabel' => 'Категории поиска',
+			'searchModal.close' => 'Закрыть',
 			'searchModal.countUnits.anime' => 'эп.',
 			'searchModal.countUnits.book' => 'стр.',
 			'searchModal.countUnits.game' => 'ч.',
@@ -4285,16 +4861,19 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.copyToken' => 'Скопировать',
 			'settingsModal.apiTokens.createButton' => 'Сгенерировать новый токен',
 			'settingsModal.apiTokens.created' => 'Создан',
+			'settingsModal.apiTokens.createdAtValue' => ({required String date}) => 'Создан: ${date}',
 			'settingsModal.apiTokens.createdToast' => 'Токен создан',
 			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
 			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
 			'settingsModal.apiTokens.emptyState' => 'У вас пока нет активных API-токенов',
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
+			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
 			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			'settingsModal.apiTokens.generateSubmit' => 'Сгенерировать',
 			'settingsModal.apiTokens.generating' => 'Генерация...',
 			'settingsModal.apiTokens.lastUsed' => 'Использовался',
+			'settingsModal.apiTokens.lastUsedValue' => ({required String date}) => 'Использовался: ${date}',
 			'settingsModal.apiTokens.modalTitle' => 'Новый токен доступа',
 			'settingsModal.apiTokens.nameLabel' => 'Название токена',
 			'settingsModal.apiTokens.namePlaceholder' => 'Например: Home Assistant в гостиной',
@@ -4318,6 +4897,8 @@ extension on TranslationsRu {
 			'settingsModal.appearance.iconAltTitle' => 'Альтернативная',
 			'settingsModal.appearance.iconDefaultDescription' => 'Классическая фирменная иконка',
 			'settingsModal.appearance.iconDefaultTitle' => 'Основная (Tsundoku)',
+			'settingsModal.appearance.languageDescription' => 'Выберите основной язык для элементов управления и навигации',
+			'settingsModal.appearance.languageTitle' => 'Язык интерфейса',
 			'settingsModal.appearance.title' => 'Внешний вид',
 			'settingsModal.backup.cancelButton' => 'Отмена',
 			'settingsModal.backup.confirmButton' => 'Да, восстановить базу',
@@ -4344,6 +4925,8 @@ extension on TranslationsRu {
 			'settingsModal.backup.resetWarning' => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.',
 			'settingsModal.backup.resetting' => 'Очистка медиатеки...',
 			'settingsModal.backup.restoreDescription' => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.backup.restoreSuccess' => 'База данных успешно восстановлена. Страница будет перезагружена...',
 			'settingsModal.backup.restoreTitle' => 'Восстановление из резервной копии',
 			'settingsModal.backup.restoring' => 'Восстановление...',
@@ -4351,6 +4934,8 @@ extension on TranslationsRu {
 			'settingsModal.backup.selectedFileLabel' => 'Выбранный файл:',
 			'settingsModal.backup.title' => 'Резервное копирование и восстановление',
 			'settingsModal.backup.typeToConfirm' => 'Введите проверочное слово, чтобы подтвердить удаление:',
+			'settingsModal.closeBehavior.ask' => 'Спрашивать при закрытии (по умолчанию)',
+			'settingsModal.closeBehavior.askDescription' => 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.',
 			'settingsModal.closeBehavior.description' => 'Выберите, как Tsundoku должен вести себя при закрытии окна интерфейса',
 			'settingsModal.closeBehavior.exit' => 'Полный выход',
 			'settingsModal.closeBehavior.exitDescription' => 'При закрытии окна крестиком полностью останавливать сервер Tsundoku.',
@@ -4385,6 +4970,7 @@ extension on TranslationsRu {
 			'settingsModal.search.moveDown' => 'Вниз',
 			'settingsModal.search.moveUp' => 'Вверх',
 			'settingsModal.search.navCategories.addBtn' => 'Добавить в навигацию',
+			'settingsModal.search.navCategories.cancel' => 'Отмена',
 			'settingsModal.search.navCategories.customOpen' => 'Своя категория',
 			'settingsModal.search.navCategories.emptyText' => 'Пока нет вынесенных категорий — добавьте пресет или создайте свою.',
 			'settingsModal.search.navCategories.hint' => 'Подкатегории вроде «Комиксов» или «Ранобэ» показываются отдельным разделом навигации и скрываются из родительской категории, пока активны. Убираете из списка — элементы возвращаются в родителя.',
@@ -4410,15 +4996,15 @@ extension on TranslationsRu {
 			'settingsModal.search.sourcePriorityHint' => 'Если в первом источнике ничего не найдено, поиск автоматически переходит к следующему.',
 			'settingsModal.search.sourcePriorityTitle' => 'Приоритет источников по типам',
 			'settingsModal.sources.currentKey' => 'Текущий ключ:',
+			'settingsModal.sources.currentKeyColon' => 'Текущий ключ: ',
 			'settingsModal.sources.description' => 'Источники данных для поиска и синхронизации метаданных.',
 			'settingsModal.sources.disable' => 'Отключить',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.disabledBadge' => 'Отключен',
 			'settingsModal.sources.enable' => 'Включить',
 			'settingsModal.sources.enabledBadge' => 'Включен',
 			'settingsModal.sources.filterAll' => 'Все типы',
 			'settingsModal.sources.filterLabel' => 'Фильтр по типу',
+			'settingsModal.sources.filterLabelColon' => 'Фильтр по типу:',
 			'settingsModal.sources.inputPlaceholder' => 'Введите API ключ...',
 			'settingsModal.sources.keyConfigured' => 'Ключ настроен (зашифрован в SQLite)',
 			'settingsModal.sources.keyMissing' => 'Ключ не задан',
@@ -4427,6 +5013,7 @@ extension on TranslationsRu {
 			'settingsModal.sources.kindScrapers' => 'Веб-парсеры сайтов',
 			'settingsModal.sources.noKeyRequired' => 'Ключ не требуется',
 			'settingsModal.sources.offline.activeBadge' => '✓ Активно (0.3 мс)',
+			'settingsModal.sources.offline.confirmDeleteBtn' => 'Удалить',
 			'settingsModal.sources.offline.dbDisableTitle' => 'Отключить эту базу из поиска',
 			'settingsModal.sources.offline.dbEnableTitle' => 'Включить эту базу в поиск',
 			'settingsModal.sources.offline.deleteDumpBtn' => 'Удалить исходный файл',
@@ -4456,6 +5043,7 @@ extension on TranslationsRu {
 			'settingsModal.sources.proxy.passwordStoredHint' => 'Пароль сохранён (шифруется в SQLite). Введите новый, чтобы заменить.',
 			'settingsModal.sources.proxy.perSourceHint' => 'Запросы этого источника (API и обложки) пойдут через настроенный прокси',
 			'settingsModal.sources.proxy.perSourceToggle' => 'Через прокси',
+			'settingsModal.sources.proxy.perSourceToggleStatus' => ({required String source, required String status}) => '${source}: Через прокси ${status}',
 			'settingsModal.sources.proxy.saveButton' => 'Сохранить',
 			'settingsModal.sources.proxy.savedToast' => 'Настройки прокси сохранены — применяются сразу, без рестарта',
 			'settingsModal.sources.proxy.saving' => 'Сохраняю...',
@@ -4471,9 +5059,12 @@ extension on TranslationsRu {
 			'settingsModal.sources.saveError' => 'Ошибка при сохранении ключа',
 			'settingsModal.sources.saveKey' => 'Сохранить ключ',
 			'settingsModal.sources.saved' => 'Ключ успешно сохранён и зашифрован в базе данных',
+			'settingsModal.sources.savingKey' => 'Сохранение…',
 			'settingsModal.sources.scraperBadge' => 'Веб-парсер (Без API)',
 			'settingsModal.sources.scraperEmptyText' => 'Веб-парсеры позволяют находить и добавлять тайтлы с площадок, у которых нет публичного API (в стиле расширений Mihon/Tachiyomi). Когда такие источники появятся, они будут перечислены здесь — со своим тумблером и проверкой доступности.',
 			'settingsModal.sources.scraperEmptyTitle' => 'Веб-парсеров пока нет',
+			'settingsModal.sources.sourceDisabledStatus' => ({required String source}) => '${source}: Отключен',
+			'settingsModal.sources.sourceEnabledStatus' => ({required String source}) => '${source}: Включен',
 			'settingsModal.sources.testConnection' => 'Проверить связь',
 			'settingsModal.sources.testFailed' => 'Ошибка подключения',
 			'settingsModal.sources.testSuccess' => ({required num ms}) => 'Доступен (${ms} мс)',
@@ -4528,6 +5119,7 @@ extension on TranslationsRu {
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Без активности: ${days} дн. (с ${date})',
 			'staleTriage.foundCount' => ({required num count}) => 'Найдено висяков: ${count}',
 			'staleTriage.staleBadge' => 'без активности >180 дн.',
+			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} без активности >180 дн.', many: '${count} без активности >180 дн.', one: '${count} без активности >180 дн.', other: '${count} без активности >180 дн.', zero: '${count} без активности >180 дн.', ), 
 			'staleTriage.staleTriageSubtitle' => 'Тайтлы в процессе, к которым вы давно не возвращались. Разгрузите список в 1 клик.',
 			'staleTriage.staleTriageTitle' => 'Ревизия заброшенного бэклога',
 			'staleTriage.threshold180' => '180 дней (полгода)',
@@ -4546,6 +5138,7 @@ extension on TranslationsRu {
 			'stats.averageByCategory' => 'Средний балл по категориям',
 			'stats.averagePrefix' => 'Средняя',
 			'stats.averageScore' => 'Средний балл',
+			'stats.averageScoreChip' => ({required num score}) => 'Средняя: ${score} ★',
 			'stats.backlogTitle' => 'Баланс медиатеки (Индекс Цундоку)',
 			'stats.badges.bibliophile.description' => 'Прочитать 1,000+ страниц или глав',
 			'stats.badges.bibliophile.title' => 'Библиофил',
@@ -4563,13 +5156,16 @@ extension on TranslationsRu {
 			'stats.books' => 'Книги',
 			'stats.booksCompleted' => 'Прочитано книг',
 			'stats.chapters' => 'Глав прочитано',
+			'stats.chaptersFormattedValue' => ({required String count}) => '${count} гл.',
 			'stats.chaptersShort' => 'гл.',
 			'stats.completed' => 'Завершено',
 			'stats.completedInYear' => ({required num count}) => '${count} за год',
 			'stats.completedItems' => 'Завершено',
+			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',
 			'stats.completedTooltip' => ({required num count}) => '${count} завершено',
 			'stats.emptyVerdict' => 'Ваша медиатека пока пуста. Добавьте свои первые произведения!',
 			'stats.episodes' => 'Серий просмотрено',
+			'stats.episodesFormattedValue' => ({required String count}) => '${count} эп.',
 			'stats.episodesShort' => 'эп.',
 			'stats.games' => 'Игры',
 			'stats.gamesCompleted' => 'Пройдено игр',
@@ -4676,7 +5272,9 @@ extension on TranslationsRu {
 			'stats.heroSubtitle' => ({required String days}) => 'Это ${days} дн. непрерывных историй, миров и приключений.',
 			'stats.heroTitle' => ({required String hours, required String titles}) => 'Вы провели ${hours} ч. за ${titles} тайтлами.',
 			'stats.hours' => 'Часов в играх',
+			'stats.hoursFormattedValue' => ({required String hours}) => '${hours} ч.',
 			'stats.hoursShort' => 'ч.',
+			'stats.hoursValue' => ({required num hours}) => '${hours} ч.',
 			'stats.inProgress' => 'В процессе',
 			'stats.inProgressItems' => 'В процессе',
 			'stats.less' => 'Меньше',
@@ -4698,6 +5296,7 @@ extension on TranslationsRu {
 			'stats.movies' => 'Фильмы',
 			'stats.moviesCompleted' => 'Просмотрено фильмов',
 			'stats.pages' => 'Страниц прочитано',
+			'stats.pagesFormattedValue' => ({required String count}) => '${count} стр.',
 			'stats.pagesShort' => 'стр.',
 			'stats.planned' => 'В планах',
 			'stats.plannedItems' => 'Запланировано',
@@ -4719,10 +5318,13 @@ extension on TranslationsRu {
 			'stats.taste.divergenceTitle' => 'Я против всего мира',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
 			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
+			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',
 			'stats.taste.dropAnalytics.insight' => 'Большинство дропов происходит на раннем этапе (до 20% прогресса).',
 			'stats.taste.dropAnalytics.lateDrop' => 'В шаге от финала (>70%)',
+			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'В шаге от финала (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'В середине (20–70%)',
+			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'В середине (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Точка невозврата',
 			'stats.taste.dropAnalytics.title' => 'Анатомия дропа',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Топ причин дропа',
@@ -4824,7 +5426,9 @@ extension on TranslationsRu {
 			'stats.taste.personas.visionary.traits.2' => 'Широкий горизонт',
 			'stats.taste.radarHint' => 'Площадь — доля жанра в библиотеке, ★ — средняя ваша оценка',
 			'stats.taste.radarTitle' => 'Радар вкуса',
+			'stats.taste.scoreComparisonHeader' => 'Ваша оценка · Мировая оценка',
 			'stats.taste.sunkCostAdvice' => 'Учитываются брошенные тайтлы и оценки 5 и ниже.',
+			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} ч.',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} ч. (${percent}% всего времени) ушло на непонравившиеся или брошенные произведения',
 			'stats.taste.sunkCostOther' => 'Остальное',
 			'stats.taste.sunkCostTitle' => 'Синдром потерянного времени',
@@ -4835,6 +5439,8 @@ extension on TranslationsRu {
 			'stats.taste.traits.chapter_hunter' => 'Охотник за главами',
 			'stats.taste.traits.complex_plotlines' => 'Сюжетные арки',
 			'stats.taste.traits.cozy_vibes' => 'Уютная атмосфера',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.traits.deep_immersion' => 'Глубокое погружение',
 			'stats.taste.traits.depth_over_speed' => 'Глубина, а не скорость',
 			'stats.taste.traits.directorial_style' => 'Режиссерский почерк',
@@ -4910,6 +5516,7 @@ extension on TranslationsRu {
 			'timeBudget.unitHours' => 'ч',
 			'timeBudget.unitMin' => 'мин',
 			'toast.actionFailed' => 'Действие не выполнено',
+			'toast.close' => 'Закрыть',
 			'toast.collapse' => 'Свернуть',
 			'toast.descActionDone' => 'Действие выполнено успешно.',
 			'toast.descAuth' => 'Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.',
@@ -4926,8 +5533,6 @@ extension on TranslationsRu {
 			'toast.descUpdated' => 'Данные успешно обновлены в библиотеке.',
 			'toast.descValidation' => 'Проверьте введённые значения и исправьте выделенные поля.',
 			'toast.expand' => 'Развернуть',
-			_ => null,
-		} ?? switch (path) {
 			'toast.keepStatus' => 'Не менять статус',
 			'toast.ok' => 'Ок',
 			'toast.statusAutoChangedDesc' => ({required String title}) => 'Прогресс по тайтлу «${title}» увеличен с 0 до 1, поэтому статус автоматически переведён в «В процессе».',
@@ -4942,6 +5547,8 @@ extension on TranslationsRu {
 			'views.backlogSubtitle' => 'Успеть к релизу',
 			'views.backlogTitle' => 'Дедлайны бэклога',
 			'views.calendarAllDays' => 'Все дни',
+			'views.calendarBacklogPaceEveryDays' => ({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(days, few: 'Темп: 1 ${unit} в ${days} дня', many: 'Темп: 1 ${unit} в ${days} дней', one: 'Темп: 1 ${unit} в ${days} день', other: 'Темп: 1 ${unit} в ${days} дня', zero: 'Темп: 1 ${unit} в ${days} дней', ), 
+			'views.calendarBacklogPacePerDay' => ({required String rate, required String unit}) => 'Темп: ~${rate} ${unit} в день',
 			'views.calendarCategoryLabel' => 'Категория',
 			'views.calendarCellModeIcons' => 'Значки',
 			'views.calendarCellModePosters' => 'Обложки',
@@ -4952,6 +5559,7 @@ extension on TranslationsRu {
 			'views.calendarEmptyHint' => 'Здесь появятся даты автопроверок ваших онгоингов и расписание выхода серий',
 			'views.calendarEmptyTitle' => 'В этом месяце нет запланированных событий',
 			'views.calendarEventKindLabel' => 'Тип события',
+			'views.calendarEventsCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} события', many: '${count} событий', one: '${count} событие', other: '${count} события', zero: '${count} событий', ), 
 			'views.calendarExportIcs' => 'Экспорт .ICS',
 			'views.calendarExportIcsTitle' => 'Скачать календарь в формате iCalendar (Apple Calendar, Google Calendar, Thunderbird)',
 			'views.calendarFilterAirDate' => 'Выход серий',
@@ -4964,10 +5572,16 @@ extension on TranslationsRu {
 			'views.calendarFilterOnlyAutoRefresh' => 'Только автопроверки',
 			'views.calendarFilterOnlyRelease' => 'Премьеры и релизы',
 			'views.calendarFilterRelease' => 'Релизы',
+			'views.calendarKindCheck' => 'Проверка',
+			'views.calendarKindEpisode' => 'Эпизод',
+			'views.calendarKindEvent' => 'Событие',
 			'views.calendarMoreEvents' => ({required num count}) => '+${count} ещё',
 			'views.calendarNextMonth' => 'Следующий месяц',
+			'views.calendarNoEvents' => 'Нет событий',
+			'views.calendarNoEventsOnDate' => 'В этот день нет запланированных событий',
 			'views.calendarPrevMonth' => 'Предыдущий месяц',
 			'views.calendarReset' => 'Сбросить',
+			'views.calendarSelectDay' => 'Выберите день в календаре',
 			'views.calendarSubtitle' => 'Расписание выхода серий, премьер и автоматических проверок новых глав',
 			'views.calendarTitle' => 'Календарь релизов и обновлений',
 			'views.calendarToday' => 'Сегодня',
@@ -4982,9 +5596,17 @@ extension on TranslationsRu {
 			'views.filterByDate' => 'Фильтр по дате',
 			'views.goalsTitle' => 'Цели и вызовы',
 			'views.groupByType' => 'Группировать по типу',
+			'views.historyAchievementUnlocked' => ({required String title}) => 'Достижения медиатеки ${title}',
 			'views.historyCleared' => 'История очищена',
+			'views.historyConfirmDeleteBtn' => 'Удалить',
 			'views.historyEntryDeleted' => 'Запись удалена из истории',
 			'views.historyHint' => 'Здесь отображаются даты начала и завершения из вашей медиатеки.',
+			'views.historyProgressChange' => ({required String from, required String to}) => 'Прогресс: ${from} → ${to}',
+			'views.historyProgressSingle' => ({required String value}) => 'Прогресс: ${value}',
+			'views.historyReadChange' => ({required String from, required String to}) => 'Прочитано: ${from} → ${to}',
+			'views.historyReadSingle' => ({required String value}) => 'Прочитано: ${value}',
+			'views.historyScoreChange' => ({required String from, required String to}) => 'Оценка: ${from} → ${to}',
+			'views.historyStatusChange' => ({required String from, required String to}) => 'Статус: ${from} → ${to}',
 			'views.historyTitle' => 'История активности',
 			'views.homeTitle' => 'Моя медиатека',
 			'views.includeInProgress' => 'Включая начатые',
@@ -4993,6 +5615,7 @@ extension on TranslationsRu {
 			'views.listBack' => 'Назад к спискам',
 			'views.listColor' => 'Цвет',
 			'views.listConfirmDelete' => ({required String name}) => 'Удалить список «${name}»? Тайтлы останутся в медиатеке.',
+			'views.listConfirmDeleteBtn' => 'Удалить',
 			'views.listCreate' => 'Создать список',
 			'views.listCreateFirst' => 'Создать первый список',
 			'views.listDelete' => 'Удалить список',
@@ -5002,6 +5625,10 @@ extension on TranslationsRu {
 			'views.listEdit' => 'Редактировать список',
 			'views.listIcon' => 'Иконка',
 			'views.listLoadError' => 'Не удалось загрузить списки',
+			'views.listMetaUpdated' => ({required String titles, required String date}) => '${titles} · Обновлён ${date}',
+			'views.listModal.cancel' => 'Отмена',
+			'views.listModal.save' => 'Сохранить',
+			'views.listModal.saving' => 'Сохранение…',
 			'views.listModalHint' => 'Подберите название и стиль для вашей коллекции.',
 			'views.listName' => 'Название',
 			'views.listNamePlaceholder' => 'Напр. Любимая фантастика',
@@ -5032,6 +5659,7 @@ extension on TranslationsRu {
 			'views.scaleMonths' => 'По месяцам',
 			'views.scaleYears' => 'По годам',
 			'views.scorePrefix' => 'Оценка:',
+			'views.seasonsBack' => 'Назад',
 			'views.seasonsOf' => ({required String title}) => 'Сезоны: ${title}',
 			'views.smartBadge' => 'Умный',
 			'views.smartCategories' => 'Типы медиа',

@@ -13,6 +13,8 @@
   },
   "@confirmDelete": "Confirmation prompt before deleting {title} from the library",
   "confirmDelete": "Delete “{title: String}”?",
+  "@copiedToast": "Toast title after copying title or cover from a media card",
+  "copiedToast": "Copied!",
   "decrement": "Decrease progress",
   "@deleteAria": "Accessibility label for deleting media card {title}",
   "deleteAria": "Delete {title: String}",

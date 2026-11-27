@@ -1,11 +1,27 @@
 {
+  "actions": {
+    "@cancel": "Cancel button on the create/edit media modal",
+    "cancel": "Отмена",
+    "@saving": "Loading label on the create/edit modal save button",
+    "saving": "Сохранение…",
+    "@submitAdd": "Primary submit button when creating a new media entry",
+    "submitAdd": "Добавить",
+    "@submitSave": "Primary submit button when saving changes to an existing media entry",
+    "submitSave": "Сохранить"
+  },
   "addSeason": "Добавить сезон",
   "altTitlesModule": {
     "add": "Добавить",
+    "@cancel": "Cancel adding an alternative title",
+    "cancel": "Отмена",
     "empty": "Пока нет альтернативных названий",
-    "quickAddPlaceholder": "Название 1 / Название 2"
+    "quickAddPlaceholder": "Название 1 / Название 2",
+    "@remove": "Remove an alternative title chip",
+    "remove": "Удалить"
   },
   "editTitle": "Редактировать медиа",
+  "@episodesCountLabel": "Season row episode count label ({count})",
+  "episodesCountLabel": "Эпизоды: {count: int}",
   "eyebrow": "Новая запись",
   "eyebrowEdit": "Редактирование",
   "fields": {
@@ -63,10 +79,22 @@
     "studio": "Студия",
     "title": "Например, The Witcher 3"
   },
+  "@removeSeason": "Remove a season row in the TV show form",
+  "removeSeason": "Удалить",
+  "@seasonNumber": "Season chip label with season number ({number})",
+  "seasonNumber": "Сезон {number: int}",
+  "@seasonNumberWithTitle": "Season row header with number ({number}) and custom title ({title})",
+  "seasonNumberWithTitle": "Сезон {number: int} — {title: String}",
   "seasonsReadonly": "Сезоны редактируются на странице сериала",
   "title": "Добавить медиа",
   "validation": {
     "coverUrlInvalid": "Обложка: ссылка http(s) или локальный путь, например /media-assets/...",
     "titleRequired": "Укажите название."
+  },
+  "workspaceWindow": {
+    "@collapse": "Collapse an expanded edit module window",
+    "collapse": "Свернуть",
+    "@expand": "Expand a docked edit module window",
+    "expand": "Развернуть"
   }
 }

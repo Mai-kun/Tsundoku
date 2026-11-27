@@ -1,5 +1,7 @@
 {
   "completedBadge": "Выполнено",
+  "@confirmDeleteBtn": "Confirm button when deleting a goal",
+  "confirmDeleteBtn": "Удалить",
   "createGoal": "Новая цель",
   "@deleteConfirm": "Confirmation prompt before deleting goal {title}",
   "deleteConfirm": "Удалить цель «{title: String}»?",

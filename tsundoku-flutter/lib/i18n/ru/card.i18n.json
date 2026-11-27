@@ -17,6 +17,8 @@
   },
   "@confirmDelete": "Confirmation prompt before deleting {title} from the library",
   "confirmDelete": "Удалить «{title: String}»?",
+  "@copiedToast": "Toast title after copying title or cover from a media card",
+  "copiedToast": "Скопировано!",
   "decrement": "Уменьшить прогресс",
   "@deleteAria": "Accessibility label for deleting media card {title}",
   "deleteAria": "Удалить {title: String}",

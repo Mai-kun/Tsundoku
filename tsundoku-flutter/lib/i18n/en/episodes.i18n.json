@@ -1,4 +1,6 @@
 {
+  "@cancelReset": "Cancel button when confirming episode progress reset",
+  "cancelReset": "Cancel",
   "confirmReset": "Really reset?",
   "@filterAll": "Episode list filter showing both watched and unwatched episodes",
   "filterAll": "All",
@@ -10,6 +12,8 @@
   "markUpTo": "watch up to this",
   "nextBadge": "Next",
   "noEpisodes": "Episode list unavailable",
+  "@paceLabelColon": "Pace label before episodes-per-day badge",
+  "paceLabelColon": "Pace:",
   "perDay": "ep./day",
   "resetAll": "Reset all",
   "@seriesHeading": "Header above the seasons list showing total number of seasons ({n})",
@@ -21,5 +25,7 @@
   "sortOldFirst": "Oldest first",
   "sortTitle": "Episode sort order",
   "titlePrefixPattern": "^(?:Episode|Ep\\\\.?|Серия|Эпизод)\\\\s*\\\\d+\\\\s*[-–—:.]\\\\s*",
+  "@totalEpProgress": "Total episode suffix next to watched counter ({total})",
+  "totalEpProgress": "  / {total: int} ep.",
   "unmarkSeason": "Clear season"
 }

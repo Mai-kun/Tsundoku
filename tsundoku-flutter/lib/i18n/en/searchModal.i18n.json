@@ -1,10 +1,18 @@
 {
+  "actions": {
+    "@addToLibrary": "Button on search result card to add title to library",
+    "addToLibrary": "Add",
+    "@addingToLibrary": "Loading label while adding search result to library",
+    "addingToLibrary": "Adding…"
+  },
   "added": "Added",
   "allCategories": "All",
   "allSources": "All / By priority",
   "badgeIsbn": "ISBN",
   "badgeLink": "Link",
   "categoriesLabel": "Search categories",
+  "@close": "Close button on the external search modal",
+  "close": "Close",
   "countUnits": {
     "anime": "ep.",
     "book": "pp.",

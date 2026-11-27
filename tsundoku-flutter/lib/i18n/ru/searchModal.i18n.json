@@ -1,10 +1,18 @@
 {
+  "actions": {
+    "@addToLibrary": "Button on search result card to add title to library",
+    "addToLibrary": "Добавить",
+    "@addingToLibrary": "Loading label while adding search result to library",
+    "addingToLibrary": "Добавление…"
+  },
   "added": "Добавлено",
   "allCategories": "Все",
   "allSources": "Все / По приоритету",
   "badgeIsbn": "ISBN",
   "badgeLink": "Ссылка",
   "categoriesLabel": "Категории поиска",
+  "@close": "Close button on the external search modal",
+  "close": "Закрыть",
   "countUnits": {
     "anime": "эп.",
     "book": "стр.",

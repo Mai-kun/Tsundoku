@@ -28,6 +28,8 @@ class GenreParadoxCard extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final filteredParadox =
+        paradox.where((s) => !isMediaTypeGenre(s.genre)).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -119,7 +121,7 @@ class GenreParadoxCard extends ConsumerWidget {
           ),
           const SizedBox(height: 16), // mb-4
 
-          if (paradox.isEmpty)
+          if (filteredParadox.isEmpty)
             Container(
               constraints: const BoxConstraints(minHeight: 96), // min-h-24
               alignment: Alignment.center,
@@ -136,11 +138,11 @@ class GenreParadoxCard extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (int i = 0; i < paradox.length; i++) ...[
+                for (int i = 0; i < filteredParadox.length; i++) ...[
                   if (i > 0) const SizedBox(height: 12), // space-y-3
                   _GenreParadoxRow(
-                    stat: paradox[i],
-                    label: genreLabel(paradox[i].genre, t, locale),
+                    stat: filteredParadox[i],
+                    label: genreLabel(filteredParadox[i].genre, t, locale),
                   ),
                 ],
               ],

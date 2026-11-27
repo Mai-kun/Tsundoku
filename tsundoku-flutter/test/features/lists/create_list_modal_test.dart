@@ -126,6 +126,8 @@ void main() {
     expect(find.text('Создать список'), findsWidgets);
     expect(find.text('Обычный список'), findsOneWidget);
     expect(find.text('Умный список'), findsOneWidget);
+    expect(find.text('Напр. Любимая фантастика'), findsOneWidget);
+    expect(find.text('О чём эта подборка...'), findsOneWidget);
 
     final saveButtonFinder =
         find.widgetWithText(ElevatedButton, 'Создать список');

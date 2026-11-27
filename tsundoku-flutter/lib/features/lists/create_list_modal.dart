@@ -14,7 +14,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
-import 'package:tsundoku_flutter/shared/ui/media_cover_placeholder.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -318,7 +317,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     TsundokuTextField(
                       controller: _nameController,
                       maxLength: 100,
-                      placeholder: t.tr('views.listName'),
+                      placeholder: t.tr('views.listNamePlaceholder'),
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 16),
@@ -339,7 +338,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                       multiline: true,
                       minLines: 3,
                       maxLines: 4,
-                      placeholder: t.tr('views.listDescription'),
+                      placeholder: t.tr('views.listDescriptionPlaceholder'),
                     ),
                     const SizedBox(height: 16),
 
@@ -516,29 +515,66 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                               ),
                               if (_matchedItems.isNotEmpty) ...[
                                 const SizedBox(width: 8),
-                                ..._matchedItems.take(5).map((item) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 4.0),
-                                    child: Container(
-                                      width: 24,
-                                      height: 36,
-                                      clipBehavior: Clip.antiAlias,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(
-                                          color: const Color(0x1AFFFFFF),
-                                        ),
-                                      ),
-                                      child: item.coverUrl != null
-                                          ? TsundokuImage(
-                                              imageUrl: fullSizeCoverUrl(item.coverUrl!),
-                                              fit: BoxFit.cover,
-                                              errorWidget: const MediaCoverPlaceholder(),
-                                            )
-                                          : const MediaCoverPlaceholder(),
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        for (var i = 0;
+                                            i < _matchedItems.take(5).length;
+                                            i++) ...[
+                                          if (i > 0) const SizedBox(width: 4),
+                                          SizedBox(
+                                            width: 24,
+                                            height: 34,
+                                            child: Container(
+                                              clipBehavior: Clip.antiAlias,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF1A1E28),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                                border: Border.all(
+                                                  color:
+                                                      const Color(0x1AFFFFFF),
+                                                ),
+                                              ),
+                                              child: _matchedItems[i].coverUrl !=
+                                                          null &&
+                                                      _matchedItems[i]
+                                                          .coverUrl!
+                                                          .isNotEmpty
+                                                  ? TsundokuImage(
+                                                      imageUrl: fullSizeCoverUrl(
+                                                          _matchedItems[i]
+                                                              .coverUrl!),
+                                                      width: 24,
+                                                      height: 34,
+                                                      fit: BoxFit.cover,
+                                                      errorWidget: const Center(
+                                                        child: Icon(
+                                                          LucideIcons.image,
+                                                          size: 12,
+                                                          color:
+                                                              Color(0xFF64748B),
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : const Center(
+                                                      child: Icon(
+                                                        LucideIcons.image,
+                                                        size: 12,
+                                                        color:
+                                                            Color(0xFF64748B),
+                                                      ),
+                                                    ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                  );
-                                }),
+                                  ),
+                                ),
                               ],
                             ],
                           )

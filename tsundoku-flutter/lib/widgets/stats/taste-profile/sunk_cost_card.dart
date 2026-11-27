@@ -231,25 +231,14 @@ class SunkCostCard extends ConsumerWidget {
             ),
           ],
 
-          // Совет
-          const SizedBox(height: 16), // mt-4
-          Container(
-            decoration: const BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: Color(0x6610B981), // border-emerald-500/40
-                  width: 2, // border-l-2
-                ),
-              ),
-            ),
-            padding: const EdgeInsets.only(left: 12), // pl-3
-            child: Text(
-              t.tr('stats.taste.sunkCostAdvice'),
-              style: const TextStyle(
-                fontSize: 14, // text-sm
-                height: 1.625, // leading-relaxed
-                color: Color(0xE66EE7B7), // text-emerald-300/90
-              ),
+          // Примечание
+          const SizedBox(height: 12),
+          Text(
+            t.tr('stats.taste.sunkCostAdvice'),
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.5,
+              color: Color(0xFF94A3B8), // text-slate-400
             ),
           ),
         ],

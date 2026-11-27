@@ -73,7 +73,8 @@ class ActivityHeatmap extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final th = TsundokuTheme.of(context);
     final cells = _cells(today ?? DateTime.now());
-    final totalActivity = dailyActivity.values.fold<num>(0, (s, c) => s + c);
+    final totalActivity =
+        dailyActivity.values.fold<num>(0, (s, c) => s + c).round();
     final totalLabel = t.tf('stats.heatmapTotal', [totalActivity]);
 
     return Container(
@@ -143,7 +144,7 @@ class ActivityHeatmap extends ConsumerWidget {
                             return Tooltip(
                               message: t.tf('stats.heatmapTooltip', [
                                 _formatDate(cell.date!, locale),
-                                cell.count,
+                                cell.count.round(),
                               ]),
                               child: Container(
                                 margin:
@@ -176,15 +177,8 @@ class ActivityHeatmap extends ConsumerWidget {
           }),
           const SizedBox(height: 8), // mt-2
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(
-                totalLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: const Color(0xFF94A3B8), // text-slate-400
-                ),
-              ),
               Row(
                 children: [
                   Text(

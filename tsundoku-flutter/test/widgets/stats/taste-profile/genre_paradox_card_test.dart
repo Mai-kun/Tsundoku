@@ -133,4 +133,30 @@ void main() {
     expect(find.text('Dropped'), findsOneWidget);
     expect(find.text('Action'), findsOneWidget);
   });
+
+  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (tester) async {
+    const stats = [
+      GenreCompletionStat(
+        genre: 'Игра',
+        total: 10,
+        completed: 5,
+        dropped: 1,
+        completionRate: 50.0,
+        dropRate: 10.0,
+      ),
+      GenreCompletionStat(
+        genre: 'Board & Card',
+        total: 8,
+        completed: 6,
+        dropped: 1,
+        completionRate: 75.0,
+        dropRate: 12.5,
+      ),
+    ];
+
+    await pumpGenreParadoxCard(tester, paradox: stats);
+
+    expect(find.text('Игра'), findsNothing);
+    expect(find.text('Настольные и карточные'), findsOneWidget);
+  });
 }

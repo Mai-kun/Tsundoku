@@ -115,14 +115,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
                       ),
                     );
                   } else {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: cards[0]),
-                        const SizedBox(width: 16),
-                        const Spacer(),
-                      ],
-                    );
+                    return cards[0];
                   }
                 } else {
                   return Column(
@@ -234,9 +227,10 @@ class _DivergenceItemCard extends StatelessWidget {
                     // Блок заголовка: иконка + ТАЙНЫЙ ШЕДЕВР / РАЗОЧАРОВАНИЕ
                     Row(
                       children: [
-                        Text(
-                          isGem ? '💎' : '💔',
-                          style: const TextStyle(fontSize: 11),
+                        Icon(
+                          isGem ? LucideIcons.gem : LucideIcons.heartCrack,
+                          size: 13,
+                          color: headerColor,
                         ),
                         const SizedBox(width: 6),
                         Expanded(

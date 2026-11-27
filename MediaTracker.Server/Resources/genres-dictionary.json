@@ -1077,22 +1077,20 @@
     ]
   },
   "board & card": {
-    "ru": "Настольные игры",
+    "ru": "Настольные и карточные",
     "en": "Board & Card",
     "isGenre": true,
     "aliases": [
       "Board & Card",
+      "board and card",
       "board games",
       "card",
       "настольные игры",
+      "настольные и карточные",
       "карточные игры",
       "traditional games",
       "mahjong",
-      "маджонг",
-      "game",
-      "игра",
-      "video games",
-      "видеоигры"
+      "маджонг"
     ]
   },
   "free to play": {

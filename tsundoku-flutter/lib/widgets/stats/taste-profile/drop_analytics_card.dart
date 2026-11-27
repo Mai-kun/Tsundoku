@@ -32,17 +32,17 @@ class DropAnalyticsCard extends ConsumerWidget {
     if (analytics.totalDropped == 0) return '';
     if (analytics.earlyDropCount >= analytics.totalDropped * 0.5) {
       return isRu
-          ? 'Вы не боитесь бросать скучное в самом начале — это экономит сотни часов жизни для действительно любимых историй.'
-          : "You aren't afraid to drop boring titles early — saving hundreds of hours of life for stories you truly love.";
+          ? 'Большинство дропов происходит до 20% прогресса.'
+          : 'Most drops happen early, before 20% progress.';
     }
     if (analytics.lateDropCount >= analytics.totalDropped * 0.4) {
       return isRu
-          ? 'Вы даете произведениям шанс раскрыться до самого конца. Помните: дропать никогда не поздно, если история перестала приносить удовольствие.'
-          : "You give stories a chance to unfold until the very end. Remember: it's never too late to drop something that stopped bringing joy.";
+          ? 'Значительная доля дропов приходится на этап после 70% прогресса.'
+          : 'A large share of drops occur late, after 70% progress.';
     }
     return isRu
-        ? 'Вы тонко чувствуете момент, когда история перестает радовать, и освобождаете место для новых открытий.'
-        : 'You have a keen sense of when a story stops resonating, freeing up time for new discoveries.';
+        ? 'Дропы распределены равномерно по мере прохождения.'
+        : 'Drops are spread evenly across progress stages.';
   }
 
   @override
@@ -300,26 +300,15 @@ class DropAnalyticsCard extends ConsumerWidget {
               ),
             ],
 
-            // Инсайт-цитата
+            // Сводка по распределению
             if (insightText.isNotEmpty) ...[
-              const SizedBox(height: 20), // mt-5
-              Container(
-                decoration: const BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: Color(0x6610B981), // border-emerald-500/40
-                      width: 2, // border-l-2
-                    ),
-                  ),
-                ),
-                padding: const EdgeInsets.only(left: 12), // pl-3
-                child: Text(
-                  insightText,
-                  style: const TextStyle(
-                    fontSize: 14, // text-sm
-                    height: 1.625, // leading-relaxed
-                    color: Color(0xE66EE7B7), // text-emerald-300/90
-                  ),
+              const SizedBox(height: 16),
+              Text(
+                insightText,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: Color(0xFF94A3B8), // text-slate-400
                 ),
               ),
             ],

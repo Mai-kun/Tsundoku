@@ -24,18 +24,55 @@ public static class GenreNormalizer
     private const string ExternalOverrideFolder = "data/dictionaries";
     private const string DictionaryFileName = "genres-dictionary.json";
 
+    private static readonly HashSet<string> MediaTypeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "anime",
+        "book",
+        "books",
+        "manga",
+        "movie",
+        "movies",
+        "tv show",
+        "tv shows",
+        "tvshow",
+        "series",
+        "game",
+        "games",
+        "аниме",
+        "книга",
+        "книги",
+        "манга",
+        "сериал",
+        "сериалы",
+        "фильм",
+        "фильмы",
+        "игра",
+        "игры",
+    };
+
     private static readonly Lazy<Dictionary<string, string>> LazyAliases = new(LoadAliases);
     private static readonly Lazy<Dictionary<string, GenreEntry>> LazyEntries = new(LoadEntries);
 
     private static Dictionary<string, GenreEntry> Entries => LazyEntries.Value;
     private static Dictionary<string, string> Aliases => LazyAliases.Value;
 
+    /// <summary>True when the tag is a media format/type name (Anime, Book, Game, etc.) rather than a genre.</summary>
+    public static bool IsMediaType(string? rawGenre)
+    {
+        if (string.IsNullOrWhiteSpace(rawGenre))
+        {
+            return false;
+        }
+
+        return MediaTypeNames.Contains(BuildLookupKey(rawGenre));
+    }
+
     public static string Normalize(string rawGenre)
     {
         var value = rawGenre.Trim();
-        if (value.Length == 0)
+        if (value.Length == 0 || IsMediaType(value))
         {
-            return value;
+            return string.Empty;
         }
 
         var key = BuildLookupKey(value);
@@ -47,14 +84,14 @@ public static class GenreNormalizer
     }
 
     /// <summary>True when the raw tag resolves to any registered entry (genre or format).</summary>
-    public static bool IsKnownGenre(string? rawGenre) => Resolve(rawGenre) is not null;
+    public static bool IsKnownGenre(string? rawGenre) => !IsMediaType(rawGenre) && Resolve(rawGenre) is not null;
 
     /// <summary>
     /// True when the raw tag resolves to an entry flagged <c>isGenre</c> — the filter that keeps
     /// story tropes out of the Genres column during offline imports and cleanups.
     /// </summary>
     public static bool IsPrimaryGenre(string? rawGenre) =>
-        Resolve(rawGenre) is { } entry && Entries.GetValueOrDefault(entry)?.IsGenre is true;
+        !IsMediaType(rawGenre) && Resolve(rawGenre) is { } entry && Entries.GetValueOrDefault(entry)?.IsGenre is true;
 
     /// <summary>The Russian display name for a registered tag; falls back to the raw value.</summary>
     public static string ToRussian(string rawTag)

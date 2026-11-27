@@ -36,8 +36,8 @@ void main() {
   testWidgets('heatmap: тайтл, итоги, легенда', (tester) async {
     await pumpHeatmap(tester);
     expect(find.text('Активность за год'), findsOneWidget);
-    // 3+6+10+1 = 20 действий; total в шапке и футере (2 места).
-    expect(find.text('20 действий за год'), findsNWidgets(2));
+    // 3+6+10+1 = 20 действий; total только в шапке (1 место).
+    expect(find.text('20 действий за год'), findsOneWidget);
     expect(find.text('Меньше'), findsOneWidget);
     expect(find.text('Больше'), findsOneWidget);
   });
@@ -104,5 +104,30 @@ void main() {
     final scroll = tester.widget<SingleChildScrollView>(
         find.byType(SingleChildScrollView));
     expect(scroll.scrollDirection, Axis.horizontal);
+  });
+
+  testWidgets('целое число без .0 и без дублирования при double-значениях',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: 900,
+              height: 320,
+              child: ActivityHeatmap(
+                dailyActivity: const {'2026-01-14': 10.0, '2026-01-13': 20.0},
+                today: kToday,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('30 действий за год'), findsOneWidget);
+    expect(find.textContaining('30.0'), findsNothing);
   });
 }

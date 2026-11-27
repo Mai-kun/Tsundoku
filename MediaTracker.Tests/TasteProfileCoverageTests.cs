@@ -667,4 +667,27 @@ public class GetMediaStatsHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.SunkCost.LowScoreHours.Should().Be(2.5); // 60 pages * 2.5 minutes
     }
+
+    [Fact]
+    public void GenreNormalizer_ShouldFilterMediaTypesAndTranslateBoardAndCard()
+    {
+        GenreNormalizer.ToRussian("Board & Card").Should().Be("Настольные и карточные");
+
+        var normalized = GenreNormalizer.NormalizeList(
+            ["Anime", "Book", "Manga", "Movie", "TV Show", "Game", "Аниме", "Книга", "Манга", "Сериал", "Фильм", "Игра", "Action", "Board & Card"]);
+        normalized.Should().BeEquivalentTo(["Action", "Board & Card"], o => o.WithStrictOrdering());
+
+        var items = new List<MediaItem>
+        {
+            new Movie { Title = "M1", Status = MediaStatus.Completed, Genres = "Anime, Book, Action, Game", Score = 8 },
+            new Movie { Title = "M2", Status = MediaStatus.Completed, Genres = "Книга, Игра, Board & Card", Score = 9 },
+        };
+
+        var stats = AdvancedStatsCalculator.Calculate(items, new DateTime(2026, 10, 7, 12, 0, 0, DateTimeKind.Utc), onlyCompleted: true);
+        stats.TopGenres.Select(g => g.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
+
+        var profile = TasteProfileCalculator.Calculate(items, stats, onlyCompleted: true);
+        profile.GenreRadar.Select(a => a.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
+        profile.GenreParadox.Select(p => p.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
+    }
 }

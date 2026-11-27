@@ -250,7 +250,7 @@ void main() {
     await saveScreenshot(tester, '05_lists.png', expandVertical: true);
 
     // 6. 06_lists_create_regular.png
-    await tapText(tester, t.tr('views.listsCreate'));
+    await tapText(tester, t.tr('views.listCreate'));
     await saveScreenshot(
       tester,
       '06_lists_create_regular.png',

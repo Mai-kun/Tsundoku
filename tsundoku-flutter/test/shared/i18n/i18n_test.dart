@@ -22,11 +22,11 @@ void main() {
     return n;
   }
 
-  test('страж генерации: 1530 строковых + 16 массивных + 112 функциональных',
+  test('страж генерации: 1532 строковых + 16 массивных + 113 функциональных',
       () {
-    expect(countLeaves(translations), 1530 + 16,
+    expect(countLeaves(translations), 1532 + 16,
         reason: 'строковые + массивные листья должны совпадать с TS-файлом');
-    expect(translationFunctions.length, 112,
+    expect(translationFunctions.length, 113,
         reason: 'функциональные листья должны совпадать с TS-файлом');
   });
 

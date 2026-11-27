@@ -166,10 +166,10 @@ void main() {
 
     await pumpGoalsView(tester, api: api);
 
-    // 1 из 2 выполнена = 50%
-    expect(find.text('50%'), findsOneWidget);
+    // 15/15 + 3/10 -> 18/25 = 72%
+    expect(find.text('72%'), findsOneWidget);
     expect(find.text('Выполнено 1 из 2 целей'), findsOneWidget);
-    expect(find.text('Общий прогресс'), findsOneWidget);
+    expect(find.text('Всего шагов: 18 из 25 (72%)'), findsOneWidget);
 
     // Карточки
     expect(find.text('Прочитать 15 книг'), findsOneWidget);
@@ -258,5 +258,23 @@ void main() {
     expect(find.text('Быстрые шаблоны'), findsNothing);
     expect(mediaChanged, isTrue);
     expect(createdPayload, isNotNull);
+  });
+
+  testWidgets('кольцо сводки считает суммарный прогресс шагов: 2/4+2/5+2/4+10/12 = 64%',
+      (tester) async {
+    final goals = [
+      _makeGoal(id: 'g1', title: 'Аниме', targetCount: 4, currentCount: 2),
+      _makeGoal(id: 'g2', title: 'Книги', targetCount: 5, currentCount: 2),
+      _makeGoal(id: 'g3', title: 'Игры', targetCount: 4, currentCount: 2),
+      _makeGoal(id: 'g4', title: 'Фильмы', targetCount: 12, currentCount: 10),
+    ];
+    final api = _StubGoalsViewApi(onGetGoals: (_) => Future.value(goals));
+
+    await pumpGoalsView(tester, api: api);
+
+    expect(find.text('64%'), findsOneWidget);
+    expect(find.text('Выполнено 0 из 4 целей'), findsOneWidget);
+    expect(find.text('Всего шагов: 16 из 25 (64%)'), findsOneWidget);
+    expect(find.text('Завершайте тайтлы — прогресс обновится сам'), findsNothing);
   });
 }

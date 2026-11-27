@@ -64,9 +64,11 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
       theme.chartViolet,
     ];
 
-    final currentGenres = _selectedType == 'all'
+    final rawGenres = _selectedType == 'all'
         ? widget.genres
         : (widget.genresByType[_selectedType] ?? const []);
+    final currentGenres =
+        rawGenres.where((g) => !isMediaTypeGenre(g.genre)).toList();
     final displayGenres =
         currentGenres.length > 8 ? currentGenres.sublist(0, 8) : currentGenres;
 

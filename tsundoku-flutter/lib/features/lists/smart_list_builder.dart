@@ -153,7 +153,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
             runSpacing: 8,
             children: [
               _buildPresetChip(
-                icon: '🏆',
+                icon: LucideIcons.trophy,
                 label: t.tr('views.smartPresetMasterpieces'),
                 onTap: () => _applyPreset(const SmartListQuery(
                   minScore: 9,
@@ -162,7 +162,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 )),
               ),
               _buildPresetChip(
-                icon: '🎬',
+                icon: LucideIcons.film,
                 label: t.tr('views.smartPresetMovieNight'),
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['movie'],
@@ -171,7 +171,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 )),
               ),
               _buildPresetChip(
-                icon: '⚡',
+                icon: LucideIcons.zap,
                 label: t.tr('views.smartPresetShortAnime'),
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['anime'],
@@ -180,7 +180,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 )),
               ),
               _buildPresetChip(
-                icon: '💎',
+                icon: LucideIcons.gem,
                 label: t.tr('views.smartPresetHighRated'),
                 onTap: () => _applyPreset(const SmartListQuery(
                   statuses: [0],
@@ -190,7 +190,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 )),
               ),
               _buildPresetChip(
-                icon: '📚',
+                icon: LucideIcons.bookOpen,
                 label: t.tr('views.smartPresetShortBooks'),
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['book'],
@@ -799,7 +799,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
   }
 
   Widget _buildPresetChip({
-    required String icon,
+    required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
@@ -816,7 +816,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(icon, style: const TextStyle(fontSize: 13)),
+            Icon(icon, size: 14, color: const Color(0xFF94A3B8)),
             const SizedBox(width: 6),
             Text(
               label,

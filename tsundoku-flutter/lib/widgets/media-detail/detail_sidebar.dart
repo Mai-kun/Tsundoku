@@ -281,7 +281,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     for (final part in widget.media.genres ?? const <String>[]) {
       final value = part.trim();
       final key = value.toLowerCase();
-      if (value.isEmpty || seen.contains(key)) continue;
+      if (isMediaTypeGenre(value) || seen.contains(key)) continue;
       seen.add(key);
       result.add(value);
     }

@@ -770,69 +770,38 @@ class ListsViewState extends ConsumerState<ListsView> {
       children: [
         // Top Bar
         Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: 16,
-          runSpacing: 16,
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.tr('library.collectionLabel').toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 2.0,
-                    color: tokens.accentSoft,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  t.tr('views.listsTitle'),
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: tokens.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TsundokuButton(
-                  variant: ButtonVariant.secondary,
-                  size: ButtonSize.lg,
-                  onPressed: openImport,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.layers, size: 16),
-                      const SizedBox(width: 8),
-                      Text(t.tr('importModal.start')),
-                    ],
-                  ),
-                ),
-                if (_lists.isNotEmpty) ...[
+            TsundokuButton(
+              variant: ButtonVariant.secondary,
+              size: ButtonSize.lg,
+              onPressed: openImport,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.layers, size: 16),
                   const SizedBox(width: 8),
-                  TsundokuButton(
-                    variant: ButtonVariant.primary,
-                    size: ButtonSize.lg,
-                    onPressed: () => openCreate(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.plus, size: 16),
-                        const SizedBox(width: 8),
-                        Text(t.tr('views.listsCreate')),
-                      ],
-                    ),
-                  ),
+                  Text(t.tr('importModal.start')),
                 ],
-              ],
+              ),
             ),
+            if (_lists.isNotEmpty)
+              TsundokuButton(
+                variant: ButtonVariant.primary,
+                size: ButtonSize.lg,
+                onPressed: () => openCreate(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.plus, size: 16),
+                    const SizedBox(width: 8),
+                    Text(t.tr('views.listCreate')),
+                  ],
+                ),
+              ),
           ],
         ),
 
@@ -1006,20 +975,30 @@ class ListsViewState extends ConsumerState<ListsView> {
                     ? 2
                     : 1;
 
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _lists.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            childAspectRatio: 0.78,
-          ),
-          itemBuilder: (context, index) {
-            final list = _lists[index];
-            return _buildListCard(list, t, locale, tokens);
-          },
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < _lists.length; i += crossAxisCount) ...[
+              if (i > 0) const SizedBox(height: 16),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < crossAxisCount; c++) ...[
+                      if (c > 0) const SizedBox(width: 16),
+                      if (i + c < _lists.length)
+                        Expanded(
+                          child: _buildListCard(
+                              _lists[i + c], t, locale, tokens),
+                        )
+                      else
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
         );
       },
     );
@@ -1054,88 +1033,90 @@ class ListsViewState extends ConsumerState<ListsView> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 // Clickable top area (Covers + details)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => openList(list),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Cover area (height 176)
-                        SizedBox(
-                          height: 176,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              _buildCardCovers(list, listColor, icon, tokens),
-                              // Gradient shadow at bottom of cover
+                InkWell(
+                  onTap: () => openList(list),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Cover area (height 176)
+                      SizedBox(
+                        height: 176,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _buildCardCovers(list, listColor, icon, tokens),
+                            // Gradient shadow at bottom of cover
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: 64,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [Colors.transparent, Color(0xB3000000)],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // Smart badge
+                            if (list.isSmart)
                               Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                height: 64,
+                                top: 8,
+                                right: 8,
                                 child: Container(
-                                  decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [Colors.transparent, Color(0xB3000000)],
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xCC1E1B4B),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: const Color(0xFFA78BFA).withAlpha(76),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '⚡ ${t.tr('views.smartBadge')}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFFDDD6FE),
                                     ),
                                   ),
                                 ),
                               ),
-                              // Smart badge
-                              if (list.isSmart)
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xCC1E1B4B),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: const Color(0xFFA78BFA).withAlpha(76),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '⚡ ${t.tr('views.smartBadge')}',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFFDDD6FE),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
+                      ),
 
-                        // Info area (Name, description, chips)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                list.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: tokens.textPrimary,
-                                ),
+                      // Info area (Name, description, chips)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              list.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.textPrimary,
                               ),
+                            ),
+                            if (list.description != null &&
+                                list.description!.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(
-                                list.description != null &&
-                                        list.description!.isNotEmpty
-                                    ? list.description!
-                                    : '',
+                                list.description!,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1144,96 +1125,96 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   color: tokens.textMuted,
                                 ),
                               ),
-                              if (list.isSmart && smartQuery != null) ...[
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  children: [
-                                    if (smartQuery.categories.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              const Color(0xFFA78BFA).withAlpha(26),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          smartQuery.categories.join(', '),
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: Color(0xFFC4B5FD),
-                                          ),
-                                        ),
-                                      ),
-                                    if (smartQuery.minScore != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              const Color(0xFFFBBF24).withAlpha(26),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          '★${smartQuery.minScore}+',
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: Color(0xFFFCD34D),
-                                          ),
-                                        ),
-                                      ),
-                                    if (smartQuery.maxEpisodes != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withAlpha(26),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          '≤${smartQuery.maxEpisodes} эп.',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: tokens.textMuted,
-                                          ),
-                                        ),
-                                      ),
-                                    if (smartQuery.maxDurationMinutes != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withAlpha(26),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          '≤${smartQuery.maxDurationMinutes}м',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: tokens.textMuted,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
                             ],
-                          ),
+                            if (list.isSmart && smartQuery != null) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
+                                children: [
+                                  if (smartQuery.categories.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            const Color(0xFFA78BFA).withAlpha(26),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        smartQuery.categories.join(', '),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFFC4B5FD),
+                                        ),
+                                      ),
+                                    ),
+                                  if (smartQuery.minScore != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            const Color(0xFFFBBF24).withAlpha(26),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '★${smartQuery.minScore}+',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFFFCD34D),
+                                        ),
+                                      ),
+                                    ),
+                                  if (smartQuery.maxEpisodes != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withAlpha(26),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '≤${smartQuery.maxEpisodes} эп.',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: tokens.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  if (smartQuery.maxDurationMinutes != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withAlpha(26),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '≤${smartQuery.maxDurationMinutes}м',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: tokens.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
 
                 // Bottom card footer with metadata and actions
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

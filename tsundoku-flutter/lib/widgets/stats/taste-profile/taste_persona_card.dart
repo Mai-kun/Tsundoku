@@ -106,193 +106,121 @@ class TastePersonaCard extends ConsumerWidget {
     final iconData = _getPersonaIcon(persona.icon);
 
     return Container(
-      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(
-          color: theme.accent.withAlpha(64), // border-accent-bright/25
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            theme.accent.withAlpha(64), // from-accent-bright/25
-            const Color(0xFF151A26), // via-[#151a26]
-            const Color(0xFF151A26), // to-[#151a26]
-          ],
-          stops: const [0.0, 0.45, 1.0],
-        ),
+        color: theme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderSubtle),
       ),
-      child: Stack(
-        children: [
-          // Размытые декоративные свечения
-          Positioned(
-            top: -64, // -top-16
-            right: -64, // -right-16
-            width: 224, // size-56
-            height: 224,
-            child: IgnorePointer(
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.accent.withAlpha(77), // bg-accent-bright/30
-                      blurRadius: 96,
-                      spreadRadius: 32,
-                    ),
-                  ],
+      padding: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isSm = constraints.maxWidth >= 640;
+
+          final iconBox = Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: theme.bgElevated,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: theme.borderSubtle),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              iconData,
+              size: 20,
+              color: theme.accentSoft,
+            ),
+          );
+
+          final details = Column(
+            crossAxisAlignment:
+                isSm ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              Text(
+                t.tr('stats.taste.personaBadge').toUpperCase(),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.2,
+                  color: theme.accentSoft,
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: -80, // -bottom-20
-            left: -40, // -left-10
-            width: 160, // size-40
-            height: 160,
-            child: IgnorePointer(
-              child: Container(
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x1AFBBF24), // bg-amber-400/10
-                      blurRadius: 96,
-                      spreadRadius: 32,
-                    ),
-                  ],
+              const SizedBox(height: 4),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.5,
+                  color: theme.textPrimary,
                 ),
               ),
-            ),
-          ),
-
-          // Основной контент
-          Padding(
-            padding: const EdgeInsets.all(24), // p-6
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isSm = constraints.maxWidth >= 640;
-
-                final iconBox = Container(
-                  width: 80, // size-20
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: theme.accent.withAlpha(77), // bg-accent-bright/30
-                    borderRadius: BorderRadius.circular(16), // rounded-2xl
-                    border: Border.all(
-                      color: Colors.white.withAlpha(26), // ring-white/10
-                    ),
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 672),
+                child: Text(
+                  description,
+                  textAlign: isSm ? TextAlign.left : TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: theme.textSecondary,
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    iconData,
-                    size: 40, // size-10
-                    color: Colors.white,
-                    shadows: const [
-                      Shadow(
-                        color: Colors.black45,
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: isSm ? WrapAlignment.start : WrapAlignment.center,
+                children: [
+                  for (final trait in traits)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
                       ),
-                    ],
-                  ),
-                );
-
-                final details = Column(
-                  crossAxisAlignment: isSm
-                      ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      t.tr('stats.taste.personaBadge').toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600, // font-semibold
-                        letterSpacing: 1.2, // tracking-widest
-                        color: Color(0xFFA5B4FC), // text-[#a5b4fc]
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(13),
+                        border: Border.all(
+                          color: Colors.white.withAlpha(26),
+                        ),
+                        borderRadius: BorderRadius.circular(9999),
                       ),
-                    ),
-                    const SizedBox(height: 4), // mt-1
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 24, // text-2xl
-                        fontWeight: FontWeight.bold, // font-bold
-                        letterSpacing: -0.6, // tracking-tight
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8), // mt-2
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 672), // max-w-2xl
                       child: Text(
-                        description,
-                        textAlign: isSm ? TextAlign.left : TextAlign.center,
+                        trait,
                         style: const TextStyle(
-                          fontSize: 14, // text-sm
-                          height: 1.625, // leading-relaxed
-                          color: Color(0xFFCBD5E1), // text-slate-300
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFFE2E8F0),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16), // mt-4
-                    Wrap(
-                      spacing: 8, // gap-2
-                      runSpacing: 8,
-                      alignment:
-                          isSm ? WrapAlignment.start : WrapAlignment.center,
-                      children: [
-                        for (final trait in traits)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ), // px-3 py-1
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(13), // bg-white/5
-                              border: Border.all(
-                                color: Colors.white.withAlpha(26), // border-white/10
-                              ),
-                              borderRadius: BorderRadius.circular(9999), // rounded-full
-                            ),
-                            child: Text(
-                              trait,
-                              style: const TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: Color(0xFFE2E8F0), // text-slate-200
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                );
+                ],
+              ),
+            ],
+          );
 
-                if (isSm) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      iconBox,
-                      const SizedBox(width: 20), // gap-5
-                      Expanded(child: details),
-                    ],
-                  );
-                } else {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      iconBox,
-                      const SizedBox(height: 20), // gap-5
-                      details,
-                    ],
-                  );
-                }
-              },
-            ),
-          ),
-        ],
+          if (isSm) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                iconBox,
+                const SizedBox(width: 16),
+                Expanded(child: details),
+              ],
+            );
+          } else {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                iconBox,
+                const SizedBox(height: 16),
+                details,
+              ],
+            );
+          }
+        },
       ),
     );
   }

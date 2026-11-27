@@ -195,12 +195,15 @@ void main() {
     expect(createdList, isNull);
   });
 
-  testWidgets('renders gallery of lists with titles, counts and smart badges',
+  testWidgets('renders gallery of lists without header duplication or double plus',
       (tester) async {
     await _pumpListsView(tester);
 
-    expect(find.text('Списки'), findsOneWidget);
-    expect(find.text('МЕДИАТЕКА'), findsOneWidget);
+    expect(find.text('Списки'), findsNothing);
+    expect(find.text('МЕДИАТЕКА'), findsNothing);
+    expect(find.textContaining('+ +'), findsNothing);
+    expect(find.text('Создать список'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.plus), findsOneWidget);
     expect(find.text('Избранное аниме'), findsOneWidget);
     expect(find.text('Умный топ'), findsOneWidget);
 
@@ -236,7 +239,7 @@ void main() {
     // Clicking back button returns to gallery
     await tester.tap(find.text('Назад к спискам'));
     await tester.pumpAndSettle();
-    expect(find.text('МЕДИАТЕКА'), findsOneWidget);
+    expect(find.text('Избранное аниме'), findsOneWidget);
   });
 
   testWidgets('smart list detail view shows smart rules banner', (tester) async {

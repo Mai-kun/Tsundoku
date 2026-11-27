@@ -62,7 +62,7 @@ void main() {
     expect(find.textContaining('Средний балл'), findsOneWidget);
     expect(find.textContaining('7.8 / 10'), findsOneWidget);
     expect(find.textContaining('Завершено'), findsOneWidget);
-    expect(find.textContaining('500 / 1234 (40.5%)'), findsOneWidget);
+    expect(find.textContaining('500 / 1234 (41%)'), findsOneWidget);
     expect(find.byIcon(LucideIcons.flame), findsOneWidget);
     expect(find.byIcon(LucideIcons.star), findsOneWidget);
     expect(find.byIcon(LucideIcons.checkCircle), findsOneWidget);

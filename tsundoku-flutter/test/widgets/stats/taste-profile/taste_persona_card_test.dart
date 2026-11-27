@@ -66,9 +66,20 @@ void main() {
 
     // Локализованное описание
     expect(
-      find.textContaining('Вы держите свою медиатеку на самых высоких стандартах'),
+      find.textContaining('Ваши оценки в среднем строже большинства'),
       findsOneWidget,
     );
+
+    // Плоский фон и компактная иконка 40x40 без glowing orb (Stack/LinearGradient)
+    expect(find.byType(Stack), findsNothing);
+    final iconBox = tester.getSize(
+      find.ancestor(
+        of: find.byIcon(LucideIcons.scale),
+        matching: find.byType(Container),
+      ).first,
+    );
+    expect(iconBox.width, 40.0);
+    expect(iconBox.height, 40.0);
 
     // Черты
     expect(find.text('Высокие стандарты'), findsOneWidget);
@@ -119,7 +130,7 @@ void main() {
     expect(find.text('TASTE ARCHETYPE'), findsOneWidget);
     expect(find.text('Strict Critic'), findsOneWidget);
     expect(
-      find.textContaining('You hold your library to sky-high standards'),
+      find.textContaining('Your scores are stricter than average'),
       findsOneWidget,
     );
     expect(find.text('High standards'), findsOneWidget);

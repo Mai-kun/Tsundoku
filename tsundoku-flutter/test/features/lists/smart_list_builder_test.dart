@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/lists/smart_list_builder.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -74,7 +75,7 @@ Widget _buildSubject({
 }
 
 void main() {
-  testWidgets('renders all 5 presets', (tester) async {
+  testWidgets('renders all 5 presets with Lucide icons and no emojis', (tester) async {
     await tester.pumpWidget(_buildSubject());
     await tester.pumpAndSettle();
 
@@ -83,6 +84,16 @@ void main() {
     expect(find.textContaining('Короткое аниме'), findsOneWidget);
     expect(find.textContaining('Высокий рейтинг'), findsOneWidget);
     expect(find.textContaining('Быстрые книги'), findsOneWidget);
+
+    expect(find.byIcon(LucideIcons.trophy), findsOneWidget);
+    expect(find.byIcon(LucideIcons.film), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsOneWidget);
+    expect(find.byIcon(LucideIcons.gem), findsOneWidget);
+    expect(find.byIcon(LucideIcons.bookOpen), findsOneWidget);
+
+    for (final emoji in ['🏆', '🎬', '⚡', '💎', '📚']) {
+      expect(find.text(emoji), findsNothing);
+    }
   });
 
   testWidgets('clicking preset applies filter', (tester) async {

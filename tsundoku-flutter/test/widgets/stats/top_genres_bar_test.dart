@@ -136,4 +136,19 @@ void main() {
     expect(find.text('genre8'), findsNothing);
     expect(find.text('genre9'), findsNothing);
   });
+
+  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (tester) async {
+    final genres = [
+      const GenreCount(genre: 'Anime', count: 30, percentage: 30.0),
+      const GenreCount(genre: 'Книга', count: 20, percentage: 20.0),
+      const GenreCount(genre: 'Board & Card', count: 15, percentage: 15.0),
+      const GenreCount(genre: 'action', count: 10, percentage: 10.0),
+    ];
+    await pumpTopGenresBar(tester, genres: genres);
+
+    expect(find.text('Anime'), findsNothing);
+    expect(find.text('Книга'), findsNothing);
+    expect(find.text('Настольные и карточные'), findsOneWidget);
+    expect(find.text('Боевик'), findsOneWidget);
+  });
 }

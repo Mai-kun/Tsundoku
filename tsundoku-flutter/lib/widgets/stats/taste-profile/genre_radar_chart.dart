@@ -31,6 +31,8 @@ class GenreRadarChart extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final filteredAxes =
+        axes.where((a) => !isMediaTypeGenre(a.genre)).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -74,7 +76,7 @@ class GenreRadarChart extends ConsumerWidget {
           const SizedBox(height: 8), // mb-2
 
           // Радар или пустой стейт
-          if (axes.isEmpty)
+          if (filteredAxes.isEmpty)
             Container(
               constraints: const BoxConstraints(minHeight: 256), // min-h-64
               alignment: Alignment.center,
@@ -95,7 +97,9 @@ class GenreRadarChart extends ConsumerWidget {
                   aspectRatio: 430 / 340, // viewBox="-45 0 430 340"
                   child: CustomPaint(
                     painter: _RadarChartPainter(
-                      axes: axes.length > 6 ? axes.sublist(0, 6) : axes,
+                      axes: filteredAxes.length > 6
+                          ? filteredAxes.sublist(0, 6)
+                          : filteredAxes,
                       t: t,
                       locale: locale,
                       accentColor: theme.accent,

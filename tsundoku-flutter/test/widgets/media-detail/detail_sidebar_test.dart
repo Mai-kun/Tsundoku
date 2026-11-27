@@ -341,17 +341,21 @@ void main() {
     expect(find.textContaining('offline'), findsOneWidget);
   });
 
-  testWidgets('жанры: чипы с genreLabel-локализацией + alt-тайтлы',
+  testWidgets('жанры: чипы с genreLabel-локализацией + alt-тайтлы, без типов медиа',
       (tester) async {
     await pumpSidebar(
       tester,
       media: media({
-        'genres': ['Фэнтези', 'Драма'],
+        'genres': ['Аниме', 'Фэнтези', 'Драма', 'Book'],
         'altTitles': ['Sousou no Frieren', '葬送のフリーレン'],
       }),
     );
 
     expect(find.text('Жанры'), findsOneWidget);
+    expect(find.text('Фэнтези'), findsOneWidget);
+    expect(find.text('Драма'), findsOneWidget);
+    expect(find.text('Аниме'), findsNothing);
+    expect(find.text('Book'), findsNothing);
     expect(find.text('• Sousou no Frieren'), findsOneWidget);
     expect(find.text('• 葬送のフリーレン'), findsOneWidget);
   });

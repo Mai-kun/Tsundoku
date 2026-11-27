@@ -108,8 +108,19 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
 
   int get _completedCount => _goals.where((g) => g.isCompleted).length;
 
-  int get _overallPercent =>
-      _goals.isEmpty ? 0 : ((_completedCount / _goals.length) * 100).round();
+  int get _totalStepsTarget =>
+      _goals.fold<int>(0, (sum, g) => sum + math.max(0, g.targetCount));
+
+  int get _totalStepsCurrent => _goals.fold<int>(
+        0,
+        (sum, g) =>
+            sum +
+            (g.targetCount > 0 ? g.currentCount.clamp(0, g.targetCount) : 0),
+      );
+
+  int get _overallPercent => _totalStepsTarget > 0
+      ? ((_totalStepsCurrent / _totalStepsTarget) * 100).round()
+      : 0;
 
   Future<void> _removeGoal(GoalDto goal) async {
     final t = ref.read(tProvider);
@@ -220,10 +231,17 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  t.tr('goals.overallProgress'),
+                  _goals.isEmpty
+                      ? t.tr('goals.overallProgress')
+                      : t.tf('goals.stepsSummary', [
+                          _totalStepsCurrent,
+                          _totalStepsTarget,
+                          percent,
+                        ]),
                   style: TextStyle(
                     fontSize: 12,
                     color: tokens.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -367,53 +385,45 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
   }
 
   Widget _buildGoalsGrid(I18nDictionary t) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final crossAxisCount = width >= 1280 // xl:grid-cols-3
-                ? 3
-                : width >= 768 // md:grid-cols-2
-                    ? 2
-                    : 1;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final crossAxisCount = width >= 1280 // xl:grid-cols-3
+            ? 3
+            : width >= 768 // md:grid-cols-2
+                ? 2
+                : 1;
 
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _goals.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 1.5,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < _goals.length; i += crossAxisCount) ...[
+              if (i > 0) const SizedBox(height: 16),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < crossAxisCount; c++) ...[
+                      if (c > 0) const SizedBox(width: 16),
+                      if (i + c < _goals.length)
+                        Expanded(
+                          child: GoalCard(
+                            goal: _goals[i + c],
+                            onOpenMedia: widget.onOpenMedia,
+                            onDelete: (g) => _removeGoal(g),
+                          ),
+                        )
+                      else
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ],
+                ),
               ),
-              itemBuilder: (context, index) {
-                final goal = _goals[index];
-                return GoalCard(
-                  goal: goal,
-                  onOpenMedia: widget.onOpenMedia,
-                  onDelete: (g) => _removeGoal(g),
-                );
-              },
-            );
-          },
-        ),
-        if (_goals.isNotEmpty && _completedCount == 0) ...[
-          const SizedBox(height: 16),
-          Text(
-            t.tr('goals.finishHint'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context)
-                  .extension<TsundokuTheme>()!
-                  .textMuted,
-            ),
-          ),
-        ],
-      ],
+            ],
+          ],
+        );
+      },
     );
   }
 }

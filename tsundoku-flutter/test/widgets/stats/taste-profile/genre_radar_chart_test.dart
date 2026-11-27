@@ -79,4 +79,21 @@ void main() {
 
     expect(find.byType(AspectRatio), findsOneWidget);
   });
+
+  testWidgets('типы медиа отфильтровываются: если только типы медиа, показывается empty state',
+      (tester) async {
+    const mediaTypeAxes = [
+      RadarAxis(genre: 'Anime', volumeScore: 100, averageScore: 8.5),
+      RadarAxis(genre: 'Книга', volumeScore: 50, averageScore: 8.0),
+    ];
+    await pumpGenreRadarChart(tester, axes: mediaTypeAxes);
+
+    expect(find.byType(AspectRatio), findsNothing);
+    expect(
+      find.text(
+        'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
+      ),
+      findsOneWidget,
+    );
+  });
 }

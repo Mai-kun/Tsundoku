@@ -67,11 +67,9 @@ void main() {
     expect(find.text('17 ч.'), findsOneWidget);
     expect(find.text('Аниме'), findsNothing);
 
-    // Совет
+    // Примечание (без боковой полосы)
     expect(
-      find.text(
-        'Смелее бросайте то, что не приносит радости — впереди тысячи отличных историй.',
-      ),
+      find.text('Учитываются брошенные тайтлы и оценки 5 и ниже.'),
       findsOneWidget,
     );
   });
@@ -117,9 +115,7 @@ void main() {
     expect(find.text('Books'), findsOneWidget);
     expect(find.text('10 h'), findsOneWidget);
     expect(
-      find.text(
-        "Don't be afraid to drop what brings no joy — thousands of great stories lie ahead.",
-      ),
+      find.text('Includes dropped titles and scores of 5 or lower.'),
       findsOneWidget,
     );
   });

@@ -90,9 +90,13 @@ void main() {
     expect(find.text('Steins;Gate'), findsOneWidget);
     expect(find.text('Overhyped Show'), findsOneWidget);
 
-    // Заголовки блоков
+    // Заголовки блоков и векторные иконки вместо эмодзи
     expect(find.textContaining('МОЙ ТАЙНЫЙ ШЕДЕВР'), findsOneWidget);
     expect(find.textContaining('ГЛАВНОЕ РАЗОЧАРОВАНИЕ'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.gem), findsOneWidget);
+    expect(find.byIcon(LucideIcons.heartCrack), findsOneWidget);
+    expect(find.text('💎'), findsNothing);
+    expect(find.text('💔'), findsNothing);
 
     // Дельты
     expect(find.text('+2.5'), findsOneWidget);
@@ -137,6 +141,7 @@ void main() {
     expect(find.text('Steins;Gate'), findsOneWidget);
     expect(find.text('Overhyped Show'), findsNothing);
     expect(find.text('+2.5'), findsOneWidget);
+    expect(find.byType(Spacer), findsNothing);
   });
 
   testWidgets('английская локаль', (tester) async {

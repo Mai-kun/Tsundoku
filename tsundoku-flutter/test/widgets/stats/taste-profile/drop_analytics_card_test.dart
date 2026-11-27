@@ -113,7 +113,7 @@ void main() {
 
     // Инсайт раннего дропа
     expect(
-      find.textContaining('Вы не боитесь бросать скучное в самом начале'),
+      find.text('Большинство дропов происходит до 20% прогресса.'),
       findsOneWidget,
     );
   });
@@ -131,7 +131,7 @@ void main() {
     await pumpDropAnalyticsCard(tester, analytics: analytics);
 
     expect(
-      find.textContaining('Вы даете произведениям шанс раскрыться до самого конца'),
+      find.text('Значительная доля дропов приходится на этап после 70% прогресса.'),
       findsOneWidget,
     );
   });
@@ -149,7 +149,7 @@ void main() {
     await pumpDropAnalyticsCard(tester, analytics: analytics);
 
     expect(
-      find.textContaining('Вы тонко чувствуете момент'),
+      find.text('Дропы распределены равномерно по мере прохождения.'),
       findsOneWidget,
     );
   });
@@ -178,7 +178,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining("You aren't afraid to drop boring titles early"),
+      find.text('Most drops happen early, before 20% progress.'),
       findsOneWidget,
     );
   });

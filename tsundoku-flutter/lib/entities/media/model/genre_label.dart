@@ -15,19 +15,58 @@ const Map<String, String> _aliases = <String, String>{
   'talk show': 'talkShow',
   'martial arts': 'martialarts',
   'board & card': 'boardAndCard',
+  'board card': 'boardAndCard',
   'board and card': 'boardAndCard',
   'utilities & software': 'utilitiesAndSoftware',
+  'utilities software': 'utilitiesAndSoftware',
   'utilities and software': 'utilitiesAndSoftware',
   'programming & it': 'programmingAndIt',
+  'programming it': 'programmingAndIt',
   'programming and it': 'programmingAndIt',
   'business & economics': 'businessAndEconomics',
+  'business economics': 'businessAndEconomics',
   'business and economics': 'businessAndEconomics',
   'art & design': 'artAndDesign',
+  'art design': 'artAndDesign',
   'art and design': 'artAndDesign',
+  'boys love': 'boysLove',
+  'girls love': 'girlsLove',
   // Legacy canonical names still stored in old rows of tracker.db
   'reality': 'realityTv',
   'kids': 'family',
 };
+
+const Set<String> _mediaTypeNames = <String>{
+  'anime',
+  'book',
+  'books',
+  'manga',
+  'movie',
+  'movies',
+  'tv show',
+  'tv shows',
+  'tvshow',
+  'series',
+  'game',
+  'games',
+  'аниме',
+  'книга',
+  'книги',
+  'манга',
+  'сериал',
+  'сериалы',
+  'фильм',
+  'фильмы',
+  'игра',
+  'игры',
+};
+
+/// Returns true when [genre] is a media format/type name (e.g. Anime, Book,
+/// Аниме, Книга) rather than a genre.
+bool isMediaTypeGenre(String genre) {
+  final normalized = genre.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return normalized.isEmpty || _mediaTypeNames.contains(normalized);
+}
 
 /// Dictionary-driven Russian fallbacks (generated from
 /// MediaTracker.Server/Resources/genres-dictionary.json). Used when the i18n
@@ -41,7 +80,8 @@ const Map<String, String> _ruFallbacks = <String, String>{
   'arcade': 'Аркада',
   'art & design': 'Искусство и дизайн',
   'biography': 'Биография',
-  'board & card': 'Настольные игры',
+  'board & card': 'Настольные и карточные',
+  'board card': 'Настольные и карточные',
   "boys' love": 'Сёнэн-ай',
   'business & economics': 'Бизнес и экономика',
   'casual': 'Казуальная игра',
@@ -151,14 +191,16 @@ String genreLabel(String genre, I18nDictionary t, Locale locale) {
       : genre;
 }
 
-/// Localizes a genre list and removes duplicates, so «Боевик, Боевик» never
-/// renders.
+/// Localizes a genre list, drops media type names and removes duplicates,
+/// so «Боевик, Боевик» never renders.
 List<String> formatGenresList(
     Iterable<String> genres, I18nDictionary t, Locale locale) {
   final seen = <String>{};
   final out = <String>[];
   for (final genre in genres) {
-    final label = genreLabel(genre.trim(), t, locale);
+    final trimmed = genre.trim();
+    if (isMediaTypeGenre(trimmed)) continue;
+    final label = genreLabel(trimmed, t, locale);
     if (label.isNotEmpty && seen.add(label)) {
       out.add(label);
     }

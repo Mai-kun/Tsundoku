@@ -16,7 +16,7 @@ Future<void> pumpEraAffinityCard(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        tProvider.overrideWithValue(I18nDictionary(locale)),
+        tProvider.overrideWithValue(translationsFor(locale)),
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),

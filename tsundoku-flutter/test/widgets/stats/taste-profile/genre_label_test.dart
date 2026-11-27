@@ -5,8 +5,8 @@ import 'package:tsundoku_flutter/widgets/stats/taste-profile/genre_label.dart';
 
 void main() {
   test('реэкспорт genreLabel возвращает локализованные жанры', () {
-    const ruT = I18nDictionary(Locale.ru);
-    const enT = I18nDictionary(Locale.en);
+    final ruT = translationsFor(Locale.ru);
+    final enT = translationsFor(Locale.en);
     expect(genreLabel('action', ruT, Locale.ru), 'Боевик');
     expect(genreLabel('action', enT, Locale.en), 'Action');
     expect(genreLabel('comedy', ruT, Locale.ru), 'Комедия');
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('isMediaTypeGenre распознаёт типы медиа и formatGenresList фильтрует их', () {
-    const ruT = I18nDictionary(Locale.ru);
+    final ruT = translationsFor(Locale.ru);
     for (final mediaType in [
       'Аниме',
       'Книга',

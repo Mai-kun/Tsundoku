@@ -10,8 +10,8 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_formatters.dart';
 void main() {
   const ru = Locale.ru;
   const en = Locale.en;
-  final ruT = I18nDictionary(ru);
-  final enT = I18nDictionary(en);
+  final ruT = translationsFor(ru);
+  final enT = translationsFor(en);
 
   Map<String, Object?> baseJson([Map<String, Object?>? extra]) =>
       {

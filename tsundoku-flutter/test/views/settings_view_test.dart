@@ -83,7 +83,7 @@ Widget _buildTestSubject({
 
   return ProviderScope(
     overrides: [
-      tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+      tProvider.overrideWithValue(translationsFor(Locale.ru)),
       apiClientProvider.overrideWithValue(TsundokuApi(dio)),
     ],
     child: MaterialApp(

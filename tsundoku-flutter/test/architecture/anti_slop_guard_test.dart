@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -124,7 +125,7 @@ void main() {
     });
 
     test('strips media type names from genres and translates Board & Card to Russian', () {
-      const t = I18nDictionary(Locale.ru);
+      final t = translationsFor(Locale.ru);
       const mediaTypes = <String>[
         'Аниме',
         'Книга',
@@ -153,6 +154,107 @@ void main() {
       expect(genreLabel('Board & Card', t, Locale.ru), equals('Настольные и карточные'));
       // Deduplicates identical localized genres
       expect(cleaned.where((g) => g == 'Экшен' || g == 'Боевик').length, 1);
+    });
+  });
+
+  group('Slang i18n architecture guard', () {
+    test('forbids legacy monolithic lib/shared/i18n/translations.dart', () {
+      expect(
+        File('lib/shared/i18n/translations.dart').existsSync(),
+        isFalse,
+        reason:
+            'Legacy translations.dart is removed; all translations live in lib/i18n/**/*.i18n.json + strings.g.dart',
+      );
+    });
+
+    test('forbids manual plural ternaries and legacy i18n lookups in lib/', () {
+      final handWrittenLibFiles = dartFilesInLib()
+          .where((f) => !relativePath(f).contains('/shared/i18n/generated/'))
+          .toList();
+      final violations = scanForPatterns(handWrittenLibFiles, [
+        ('legacy I18nDictionary reference', RegExp(r'\bI18nDictionary\b')),
+        (
+          'legacy string-path i18n call (.tr/.tf/.tl/.tfl)',
+          RegExp(r'\.(?:tr|tf|tl|tfl)\s*\('),
+        ),
+        (
+          'manual plural modulo check (% 10 / % 100)',
+          RegExp(r'%\s*(?:10|100)\b'),
+        ),
+        (
+          'manual singular ternary (count/n == 1 ?)',
+          RegExp(
+            r'\b(?:count|n|days|hours|minutes|episodes|chapters|pages|titles|entries|items)\s*==\s*1\s*\?',
+          ),
+        ),
+      ]);
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Manual pluralization ternaries and legacy .tr/.tf calls are forbidden in lib/:\n${violations.join('\n')}',
+      );
+    });
+
+    test('validates all lib/i18n JSON files and 100% en/ru key tree parity', () {
+      final enDir = Directory('lib/i18n/en');
+      final ruDir = Directory('lib/i18n/ru');
+      expect(enDir.existsSync(), isTrue);
+      expect(ruDir.existsSync(), isTrue);
+
+      Set<String> listJsonFiles(Directory dir) => dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.i18n.json'))
+          .map((f) => f.uri.pathSegments.last)
+          .toSet();
+
+      final enFiles = listJsonFiles(enDir);
+      final ruFiles = listJsonFiles(ruDir);
+      expect(enFiles, isNotEmpty);
+      expect(
+        ruFiles,
+        enFiles,
+        reason: 'en and ru must contain the exact same namespace .i18n.json files',
+      );
+
+      const pluralKeys = {'zero', 'one', 'two', 'few', 'many', 'other'};
+
+      Set<String> extractKeyPaths(Map<String, dynamic> map, String prefix) {
+        final paths = <String>{};
+        for (final entry in map.entries) {
+          if (entry.key.startsWith('@')) continue;
+          final path = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
+          final value = entry.value;
+          if (value is Map<String, dynamic>) {
+            final isPlural =
+                value.isNotEmpty && value.keys.every(pluralKeys.contains);
+            if (isPlural) {
+              paths.add('$path<plural>');
+            } else {
+              paths.addAll(extractKeyPaths(value, path));
+            }
+          } else if (value is List) {
+            paths.add('$path<list:${value.length}>');
+          } else {
+            paths.add(path);
+          }
+        }
+        return paths;
+      }
+
+      for (final fileName in enFiles) {
+        final enRaw = File('${enDir.path}/$fileName').readAsStringSync();
+        final ruRaw = File('${ruDir.path}/$fileName').readAsStringSync();
+        final enJson = jsonDecode(enRaw) as Map<String, dynamic>;
+        final ruJson = jsonDecode(ruRaw) as Map<String, dynamic>;
+
+        expect(
+          extractKeyPaths(ruJson, ''),
+          extractKeyPaths(enJson, ''),
+          reason: 'Key tree mismatch between en and ru in $fileName',
+        );
+      }
     });
   });
 }

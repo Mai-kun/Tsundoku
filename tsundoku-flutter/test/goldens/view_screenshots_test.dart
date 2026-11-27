@@ -401,7 +401,7 @@ void main() {
         overrides: [
           apiClientProvider.overrideWithValue(api),
           jobsClientProvider.overrideWith(_NoopJobsClient.new),
-          tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+          tProvider.overrideWithValue(translationsFor(Locale.ru)),
         ],
         child: MaterialApp(
           theme: buildTsundokuTheme(),

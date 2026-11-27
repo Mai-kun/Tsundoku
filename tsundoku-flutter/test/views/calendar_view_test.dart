@@ -175,7 +175,7 @@ Future<void> _pumpCalendarView(
     ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(api ?? _StubCalendarApi()),
-        tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+        tProvider.overrideWithValue(translationsFor(Locale.ru)),
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),

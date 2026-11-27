@@ -205,7 +205,7 @@ void main() {
   }
 
   testWidgets('capture all 31 docs screenshots', (tester) async {
-    const t = I18nDictionary(Locale.ru);
+    final t = translationsFor(Locale.ru);
     final prefs = await tester.runAsync(() => SharedPreferences.getInstance());
 
     tester.view.devicePixelRatio = 1.0;
@@ -230,15 +230,15 @@ void main() {
     await saveScreenshot(tester, '01_home.png', expandVertical: true);
 
     // 2. 02_category_series.png
-    await tapText(tester, t.tr('navigation.tvshow'));
+    await tapText(tester, t.navigation.tvshow);
     await saveScreenshot(tester, '02_category_series.png', expandVertical: true);
 
     // 3. 03_stats_summary.png
-    await tapText(tester, t.tr('navigation.stats'));
+    await tapText(tester, t.navigation.stats);
     await saveScreenshot(tester, '03_stats_summary.png', expandVertical: true);
 
     // 4. 04_stats_taste_profile.png
-    await tapText(tester, t.tr('stats.tabTaste'));
+    await tapText(tester, t.stats.tabTaste);
     await saveScreenshot(
       tester,
       '04_stats_taste_profile.png',
@@ -246,11 +246,11 @@ void main() {
     );
 
     // 5. 05_lists.png
-    await tapText(tester, t.tr('navigation.lists'));
+    await tapText(tester, t.navigation.lists);
     await saveScreenshot(tester, '05_lists.png', expandVertical: true);
 
     // 6. 06_lists_create_regular.png
-    await tapText(tester, t.tr('views.listCreate'));
+    await tapText(tester, t.views.listCreate);
     await saveScreenshot(
       tester,
       '06_lists_create_regular.png',
@@ -258,7 +258,7 @@ void main() {
     );
 
     // 7. 07_lists_create_smart.png
-    await tapText(tester, t.tr('views.listTypeSmart'));
+    await tapText(tester, t.views.listTypeSmart);
     // Expand viewport so SmartListBuilder inside 0.85*height modal fits completely
     final smartExtra = maxVerticalScrollExtent(tester);
     final smartHeight = smartExtra > 1.0
@@ -271,10 +271,10 @@ void main() {
       initialHeight: smartHeight,
     );
     // Close CreateListModal via Cancel button
-    await tapText(tester, t.tr('common.cancel'));
+    await tapText(tester, t.views.listModal.cancel);
 
     // 8. 08_history_chronicle.png
-    await tapText(tester, t.tr('navigation.history'));
+    await tapText(tester, t.navigation.history);
     await saveScreenshot(
       tester,
       '08_history_chronicle.png',
@@ -282,7 +282,7 @@ void main() {
     );
 
     // 9. 09_history_activity.png
-    await tapText(tester, t.tr('views.tabActivity'));
+    await tapText(tester, t.views.tabActivity);
     await saveScreenshot(
       tester,
       '09_history_activity.png',
@@ -290,75 +290,75 @@ void main() {
     );
 
     // 10. 10_calendar_feed.png
-    await tapText(tester, t.tr('navigation.calendar'));
+    await tapText(tester, t.navigation.calendar);
     await saveScreenshot(tester, '10_calendar_feed.png', expandVertical: true);
 
     // 11. 11_calendar_grid.png
-    await tapText(tester, t.tr('views.calendarViewMonth'));
+    await tapText(tester, t.views.calendarViewMonth);
     await saveScreenshot(tester, '11_calendar_grid.png', expandVertical: true);
 
     // 12. 12_goals.png
-    await tapText(tester, t.tr('navigation.goals'));
+    await tapText(tester, t.navigation.goals);
     await saveScreenshot(tester, '12_goals.png', expandVertical: true);
 
     // 13-21. Settings tabs
-    await tapText(tester, t.tr('navigation.settings'));
+    await tapText(tester, t.navigation.settings);
     await saveScreenshot(
       tester,
       '13_settings_sources.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.search'));
+    await tapText(tester, t.settingsModal.tabs.search);
     await saveScreenshot(
       tester,
       '14_settings_search.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.backup'));
+    await tapText(tester, t.settingsModal.tabs.backup);
     await saveScreenshot(
       tester,
       '15_settings_backup.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.import'));
+    await tapText(tester, t.settingsModal.tabs.import);
     await saveScreenshot(
       tester,
       '16_settings_import.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.reading'));
+    await tapText(tester, t.settingsModal.tabs.reading);
     await saveScreenshot(
       tester,
       '17_settings_reading.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.update'));
+    await tapText(tester, t.settingsModal.tabs.update);
     await saveScreenshot(
       tester,
       '18_settings_update.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.storage'));
+    await tapText(tester, t.settingsModal.tabs.storage);
     await saveScreenshot(
       tester,
       '19_settings_storage.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.appearance'));
+    await tapText(tester, t.settingsModal.tabs.appearance);
     await saveScreenshot(
       tester,
       '20_settings_appearance.png',
       expandVertical: true,
     );
 
-    await tapText(tester, t.tr('settingsModal.tabs.desktop'));
+    await tapText(tester, t.settingsModal.tabs.desktop);
     await saveScreenshot(
       tester,
       '21_settings_desktop.png',
@@ -366,7 +366,7 @@ void main() {
     );
 
     // 22-29. Noragami Detail + Tabs + Modals
-    await tapText(tester, t.tr('navigation.home'));
+    await tapText(tester, t.navigation.home);
     await waitForSettledAndImages(tester);
     await tapText(tester, 'Бездомный бог');
 
@@ -378,7 +378,7 @@ void main() {
     );
 
     // 23. 23_detail_noragami_episodes.png
-    await tapText(tester, t.tr('detail.tabEpisodes'), containing: true);
+    await tapText(tester, t.detail.tabEpisodes, containing: true);
     await saveScreenshot(
       tester,
       '23_detail_noragami_episodes.png',
@@ -386,7 +386,7 @@ void main() {
     );
 
     // 24. 24_detail_noragami_gallery.png
-    await tapText(tester, t.tr('detail.tabGallery'), containing: true);
+    await tapText(tester, t.detail.tabGallery, containing: true);
     await saveScreenshot(
       tester,
       '24_detail_noragami_gallery.png',
@@ -394,7 +394,7 @@ void main() {
     );
 
     // 25. 25_detail_noragami_related.png
-    await tapText(tester, t.tr('detail.tabRelatedMedia'), containing: true);
+    await tapText(tester, t.detail.tabRelatedMedia, containing: true);
     await saveScreenshot(
       tester,
       '25_detail_noragami_related.png',
@@ -404,7 +404,7 @@ void main() {
     // 26. 26_detail_noragami_recommendations.png
     await tapText(
       tester,
-      t.tr('detail.tabRecommendations'),
+      t.detail.tabRecommendations,
       containing: true,
     );
     await saveScreenshot(
@@ -414,10 +414,10 @@ void main() {
     );
 
     // Return to Overview tab for sidebar modals
-    await tapText(tester, t.tr('detail.tabOverview'), containing: true);
+    await tapText(tester, t.detail.tabOverview, containing: true);
 
     // 27. 27_detail_noragami_edit_workspace.png
-    await tapText(tester, t.tr('detailModal.edit'));
+    await tapText(tester, t.detailModal.edit);
     await saveScreenshot(
       tester,
       '27_detail_noragami_edit_workspace.png',
@@ -428,18 +428,18 @@ void main() {
     await pumpReal(tester);
 
     // 28. 28_detail_noragami_fill_missing.png
-    await tapText(tester, t.tr('detail.fillMissing'));
+    await tapText(tester, t.detail.fillMissing);
     await saveScreenshot(
       tester,
       '28_detail_noragami_fill_missing.png',
       expandVertical: false,
     );
-    await tapText(tester, t.tr('common.cancel'));
+    await tapText(tester, t.common.cancel);
 
     // 29. 29_detail_noragami_covers.png
     await tester.tap(find.byIcon(LucideIcons.ellipsis).first);
     await pumpReal(tester);
-    await tapText(tester, t.tr('coversModal.openCovers'));
+    await tapText(tester, t.coversModal.openCovers);
     await pumpReal(tester, wait: const Duration(milliseconds: 550), steps: 6);
     await saveScreenshot(
       tester,
@@ -454,7 +454,7 @@ void main() {
     }
 
     // 30. 30_search_modal_noragami.png
-    await tapText(tester, t.tr('header.searchButton'));
+    await tapText(tester, t.header.searchButton);
     final searchField = find.byType(TextField).last;
     await tester.enterText(searchField, 'Noragami');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -465,22 +465,22 @@ void main() {
       expandVertical: false,
     );
     // Close SearchModal
-    final searchClose = find.byTooltip(t.tr('common.close'));
+    final searchClose = find.byTooltip(t.common.close);
     if (searchClose.evaluate().isNotEmpty) {
       await tester.tap(searchClose.last);
       await pumpReal(tester);
     }
 
     // 31. 31_jobs_review_modal.png
-    final activityBtn = find.byTooltip(t.tr('activity.open'));
+    final activityBtn = find.byTooltip(t.activity.open);
     await tester.tap(activityBtn.first);
     await pumpReal(tester);
     final pendingPrefix =
-        t.tf('backgroundJobs.pendingCount', [0]).split('0').first.trim();
+        t.backgroundJobs.pendingCount(count: 0).split('0').first.trim();
     final pendingBtn = find.textContaining(pendingPrefix);
     await tester.tap(pendingBtn.first);
     await pumpReal(tester);
-    final reviewTab = find.text(t.tr('backgroundJobs.tabReview'));
+    final reviewTab = find.text(t.backgroundJobs.tabReview);
     if (reviewTab.evaluate().isNotEmpty) {
       await tester.tap(reviewTab.last);
       await pumpReal(tester);

@@ -149,7 +149,7 @@ Future<void> _pumpListsView(
     ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(api ?? _StubListsApi()),
-        tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+        tProvider.overrideWithValue(translationsFor(Locale.ru)),
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
@@ -383,7 +383,7 @@ void main() {
       ProviderScope(
         overrides: [
           apiClientProvider.overrideWithValue(api),
-          tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+          tProvider.overrideWithValue(translationsFor(Locale.ru)),
         ],
         child: MaterialApp(
           theme: buildTsundokuTheme(),

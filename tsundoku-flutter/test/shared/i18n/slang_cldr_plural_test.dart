@@ -315,18 +315,18 @@ void main() {
       expect(ru.detail.autoRefreshInterval(days: 3), 'раз в 3 дн.');
     });
 
-    test('I18nDictionary.tf backward compatibility matches CLDR plurals', () {
-      const ruDict = I18nDictionary(Locale.ru);
-      const enDict = I18nDictionary(Locale.en);
-      expect(ruDict.tf('creator.titlesCount', [1]), '1 тайтл');
-      expect(ruDict.tf('creator.titlesCount', [2]), '2 тайтла');
-      expect(ruDict.tf('creator.titlesCount', [5]), '5 тайтлов');
-      expect(ruDict.tf('creator.titlesCount', [11]), '11 тайтлов');
-      expect(ruDict.tf('creator.titlesCount', [21]), '21 тайтл');
-      expect(ruDict.tf('creator.titlesCount', [22]), '22 тайтла');
-      expect(enDict.tf('creator.titlesCount', [0]), '0 titles');
-      expect(enDict.tf('creator.titlesCount', [1]), '1 title');
-      expect(enDict.tf('creator.titlesCount', [2]), '2 titles');
+    test('translationsFor(locale) matches CLDR plurals synchronously', () {
+      final ruDict = translationsFor(Locale.ru);
+      final enDict = translationsFor(Locale.en);
+      expect(ruDict.creator.titlesCount(count: 1), '1 тайтл');
+      expect(ruDict.creator.titlesCount(count: 2), '2 тайтла');
+      expect(ruDict.creator.titlesCount(count: 5), '5 тайтлов');
+      expect(ruDict.creator.titlesCount(count: 11), '11 тайтлов');
+      expect(ruDict.creator.titlesCount(count: 21), '21 тайтл');
+      expect(ruDict.creator.titlesCount(count: 22), '22 тайтла');
+      expect(enDict.creator.titlesCount(count: 0), '0 titles');
+      expect(enDict.creator.titlesCount(count: 1), '1 title');
+      expect(enDict.creator.titlesCount(count: 2), '2 titles');
     });
   });
 

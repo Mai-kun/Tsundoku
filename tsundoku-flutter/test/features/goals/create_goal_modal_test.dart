@@ -54,7 +54,7 @@ Future<void> pumpModal(
     ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(api),
-        tProvider.overrideWithValue(const I18nDictionary(Locale.ru)),
+        tProvider.overrideWithValue(translationsFor(Locale.ru)),
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),

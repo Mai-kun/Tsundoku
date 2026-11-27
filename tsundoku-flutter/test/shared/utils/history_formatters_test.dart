@@ -6,8 +6,8 @@ import 'package:tsundoku_flutter/shared/utils/history_formatters.dart';
 
 /// 1:1 port-тест `historyFormatters.ts`.
 void main() {
-  const ru = I18nDictionary(Locale.ru);
-  const en = I18nDictionary(Locale.en);
+  final ru = translationsFor(Locale.ru);
+  final en = translationsFor(Locale.en);
 
   HistoryEvent event(String type, String? oldV, String? newV) =>
       HistoryEvent.fromJson({
@@ -23,16 +23,16 @@ void main() {
     });
 
     test('именованные и числовые статусы 1-в-1', () {
-      expect(formatStatusName('Planned', ru), ru.tr('status.planned'));
-      expect(formatStatusName('0', ru), ru.tr('status.planned'));
-      expect(formatStatusName('InProgress', en), en.tr('status.inProgress'));
-      expect(formatStatusName('1', en), en.tr('status.inProgress'));
-      expect(formatStatusName('Completed', ru), ru.tr('status.completed'));
-      expect(formatStatusName('2', ru), ru.tr('status.completed'));
-      expect(formatStatusName('OnHold', ru), ru.tr('status.paused'));
-      expect(formatStatusName('3', ru), ru.tr('status.paused'));
-      expect(formatStatusName('Dropped', ru), ru.tr('status.dropped'));
-      expect(formatStatusName('4', ru), ru.tr('status.dropped'));
+      expect(formatStatusName('Planned', ru), ru.status.planned);
+      expect(formatStatusName('0', ru), ru.status.planned);
+      expect(formatStatusName('InProgress', en), en.status.inProgress);
+      expect(formatStatusName('1', en), en.status.inProgress);
+      expect(formatStatusName('Completed', ru), ru.status.completed);
+      expect(formatStatusName('2', ru), ru.status.completed);
+      expect(formatStatusName('OnHold', ru), ru.status.paused);
+      expect(formatStatusName('3', ru), ru.status.paused);
+      expect(formatStatusName('Dropped', ru), ru.status.dropped);
+      expect(formatStatusName('4', ru), ru.status.dropped);
     });
 
     test('неизвестный статус возвращается как есть', () {
@@ -56,22 +56,25 @@ void main() {
   group('formatHistoryEventLabel (полный цикл по типам событий)', () {
     test('Added/Deleted', () {
       expect(formatHistoryEventLabel(event('Added', null, null), ru),
-          ru.tr('views.titleAdded'));
+          ru.views.titleAdded);
       expect(formatHistoryEventLabel(event('Deleted', null, null), en),
-          en.tr('views.titleDeleted'));
+          en.views.titleDeleted);
     });
 
     test('StatusChanged: old → new', () {
       expect(
         formatHistoryEventLabel(event('StatusChanged', 'Planned', '2'), ru),
-        '${ru.tr('views.statusPrefix')} ${ru.tr('status.planned')} → ${ru.tr('status.completed')}',
+        ru.views.historyStatusChange(
+          from: ru.status.planned,
+          to: ru.status.completed,
+        ),
       );
     });
 
     test('ScoreChanged: old → new со ★', () {
       expect(
         formatHistoryEventLabel(event('ScoreChanged', '5', '9'), ru),
-        '${ru.tr('views.scorePrefix')} 5 ★ → 9 ★',
+        ru.views.historyScoreChange(from: '5 ★', to: '9 ★'),
       );
     });
 
@@ -79,41 +82,41 @@ void main() {
       // «стр» в oldValue → readPrefix:
       expect(
         formatHistoryEventLabel(event('ProgressChanged', 'стр. 10', 'стр. 20'), ru),
-        '${ru.tr('views.readPrefix')} стр. 10 → стр. 20',
+        ru.views.historyReadChange(from: 'стр. 10', to: 'стр. 20'),
       );
       // «pp» в newValue → readPrefix:
       expect(
         formatHistoryEventLabel(event('ProgressChanged', null, '12 pp'), en),
-        '${en.tr('views.readPrefix')} 12 pp',
+        en.views.historyReadSingle(value: '12 pp'),
       );
       // «page» → readPrefix:
       expect(
         formatHistoryEventLabel(event('ProgressChanged', 'page 1', 'page 5'), en),
-        '${en.tr('views.readPrefix')} page 1 → page 5',
+        en.views.historyReadChange(from: 'page 1', to: 'page 5'),
       );
       // Без страниц → progressPrefix:
       expect(
         formatHistoryEventLabel(event('ProgressChanged', '2', '5'), ru),
-        '${ru.tr('views.progressPrefix')} 2 → 5',
+        ru.views.historyProgressChange(from: '2', to: '5'),
       );
       // Только newValue:
       expect(
         formatHistoryEventLabel(event('ProgressChanged', null, '5'), ru),
-        '${ru.tr('views.progressPrefix')} 5',
+        ru.views.historyProgressSingle(value: '5'),
       );
       // Только prefix при пустых значениях:
       expect(formatHistoryEventLabel(event('ProgressChanged', null, null), ru),
-          ru.tr('views.progressPrefix'));
+          ru.views.progressPrefix);
     });
 
     test('AchievementUnlocked: префикс + значение (trim)', () {
       expect(
         formatHistoryEventLabel(event('AchievementUnlocked', null, 'Protective'), ru),
-        '${ru.tr('stats.achievements')} Protective',
+        ru.views.historyAchievementUnlocked(title: 'Protective'),
       );
       expect(
         formatHistoryEventLabel(event('AchievementUnlocked', null, ''), ru),
-        ru.tr('stats.achievements'),
+        ru.stats.achievements,
       );
     });
   });

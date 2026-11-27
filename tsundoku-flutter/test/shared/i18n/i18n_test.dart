@@ -20,77 +20,59 @@ void main() {
     expect(ru.$meta.locale, AppLocale.ru);
   });
 
-  group('I18nDictionary.tr / tf / tl', () {
-    test('tr: строковые листья 1-в-1 (ru/en)', () {
-      const ru = I18nDictionary(Locale.ru);
-      const en = I18nDictionary(Locale.en);
-      expect(ru.tr('common.add'), 'Добавить');
-      expect(en.tr('common.add'), 'Add');
-      expect(ru.tr('errors.requestFailed'), isNotEmpty);
-      expect(ru.tr('common.loading'), 'Загрузка…');
-      expect(en.tr('common.loading'), 'Loading…');
+  group('Typed slang Translations / flatStringList / locales', () {
+    test('типобезопасные строковые геттеры (ru/en)', () {
+      final ru = translationsFor(Locale.ru);
+      final en = translationsFor(Locale.en);
+      expect(ru.common.add, 'Добавить');
+      expect(en.common.add, 'Add');
+      expect(ru.errors.requestFailed, isNotEmpty);
+      expect(ru.common.loading, 'Загрузка…');
+      expect(en.common.loading, 'Loading…');
+      expect(ru.locale, Locale.ru);
+      expect(en.locale, Locale.en);
     });
 
-    test('tr: неизвестный путь → ArgumentError с путём', () {
-      const ru = I18nDictionary(Locale.ru);
-      expect(() => ru.tr('common.noSuchKey'), throwsArgumentError);
-      expect(() => ru.tr('no.such.section'), throwsArgumentError);
+    test('slang flat_map: неизвестный путь → null, существующий → строка', () {
+      final ru = translationsFor(Locale.ru);
+      expect(ru['common.noSuchKey'], isNull);
+      expect(ru['no.such.section'], isNull);
+      expect(ru['common.add'], 'Добавить');
     });
 
-    test('tr: функциональный лист через tr() — ошибка с подсказкой tf()', () {
-      const ru = I18nDictionary(Locale.ru);
-      expect(
-        () => ru.tr('views.yearSummaryCount'),
-        throwsA(
-          isA<ArgumentError>().having(
-            (e) => e.message,
-            'message',
-            contains('use tf()'),
-          ),
-        ),
-      );
-    });
-
-    test('tf: plural-функция full cycle (ru склонения, en plural)', () {
-      const ru = I18nDictionary(Locale.ru);
-      const en = I18nDictionary(Locale.en);
-      // Русские склонения (mod10/mod100 логика из исходника):
-      expect(ru.tf('views.yearSummaryCount', [1]), '1 тайтл');
-      expect(ru.tf('views.yearSummaryCount', [3]), '3 тайтла');
-      expect(ru.tf('views.yearSummaryCount', [11]), '11 тайтлов');
-      expect(ru.tf('views.yearSummaryCount', [21]), '21 тайтл');
-      expect(ru.tf('views.yearSummaryCount', [100]), '100 тайтлов');
+    test('plural-метод full cycle (ru склонения, en plural)', () {
+      final ru = translationsFor(Locale.ru);
+      final en = translationsFor(Locale.en);
+      // Русские CLDR-склонения:
+      expect(ru.views.yearSummaryCount(count: 1), '1 тайтл');
+      expect(ru.views.yearSummaryCount(count: 3), '3 тайтла');
+      expect(ru.views.yearSummaryCount(count: 11), '11 тайтлов');
+      expect(ru.views.yearSummaryCount(count: 21), '21 тайтл');
+      expect(ru.views.yearSummaryCount(count: 100), '100 тайтлов');
       // Английский plural:
-      expect(en.tf('views.yearSummaryCount', [1]), '1 title');
-      expect(en.tf('views.yearSummaryCount', [2]), '2 titles');
+      expect(en.views.yearSummaryCount(count: 1), '1 title');
+      expect(en.views.yearSummaryCount(count: 2), '2 titles');
     });
 
-    test(r'tf: интерполяция граничит с литеральной буквой (${sec}s)', () {
-      const en = I18nDictionary(Locale.en);
-      // `Reset in ${sec}s` — $sec + литеральная 's':
-      expect(en.tf('activity.resetInSeconds', [30]), 'Reset in 30s');
+    test(r'интерполяция граничит с литеральной буквой ({sec}s)', () {
+      final en = translationsFor(Locale.en);
+      expect(en.activity.resetInSeconds(sec: 30), 'Reset in 30s');
     });
 
-    test('tf: неизвестная функция → ArgumentError', () {
-      const ru = I18nDictionary(Locale.ru);
-      expect(() => ru.tf('no.such.fn', [1]), throwsArgumentError);
-    });
-
-    test('tl: массивные листья 1-в-1', () {
-      const ru = I18nDictionary(Locale.ru);
-      const en = I18nDictionary(Locale.en);
-      expect(ru.tl('stats.taste.personas.action_junkie.traits'),
-          ['Высокий темп', 'Драйв и зрелищность', 'Боевой дух']);
-      expect(en.tl('stats.taste.personas.action_junkie.traits'),
-          ['High tempo', 'Kinetic spectacle', 'Fighting spirit']);
-    });
-
-    test(r'tf: массивная функция-лист (readingFormatPresets)', () {
-      const ru = I18nDictionary(Locale.ru);
-      const en = I18nDictionary(Locale.en);
-      expect(ru.tfl('detail.readingFormatPresets'),
+    test('flatStringList и списочные геттеры 1-в-1', () {
+      final ru = translationsFor(Locale.ru);
+      final en = translationsFor(Locale.en);
+      expect(
+        flatStringList(ru, 'stats.taste.personas.action_junkie.traits'),
+        ['Высокий темп', 'Драйв и зрелищность', 'Боевой дух'],
+      );
+      expect(
+        flatStringList(en, 'stats.taste.personas.action_junkie.traits'),
+        ['High tempo', 'Kinetic spectacle', 'Fighting spirit'],
+      );
+      expect(ru.detail.readingFormatPresets,
           ['Электронная', 'Печатная', 'Аудиокнига']);
-      expect(en.tfl('detail.readingFormatPresets'),
+      expect(en.detail.readingFormatPresets,
           ['E-book', 'Print', 'Audiobook']);
     });
 
@@ -137,9 +119,9 @@ void main() {
       final ctrl = container.read(i18nProvider.notifier);
       await ctrl.loadStored();
 
-      expect(container.read(tProvider).tr('common.cancel'), 'Отмена');
+      expect(container.read(tProvider).common.cancel, 'Отмена');
       await ctrl.setLocale(Locale.en);
-      expect(container.read(tProvider).tr('common.cancel'), 'Cancel');
+      expect(container.read(tProvider).common.cancel, 'Cancel');
     });
 
     test('stored мусор → ru (localStorage.getItem !== "en")', () async {

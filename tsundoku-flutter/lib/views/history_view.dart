@@ -314,13 +314,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              // ── Header + Activity Controls ──────────────────────────────
-              _buildHeader(context, t, tokens),
-              const SizedBox(height: 24),
-
-              // ── Tab switcher pills ──────────────────────────────────────
-              _buildTabSwitcher(t, tokens),
-              const SizedBox(height: 24),
+              // ── Top bar: Tab switcher + Activity controls ──────────────
+              _buildTopBar(context, t, tokens),
+              const SizedBox(height: 20),
 
               // ── Tab content ─────────────────────────────────────────────
               if (_activeTab == 'chronicle')
@@ -333,185 +329,157 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       );
   }
 
-  // ── Header ───────────────────────────────────────────────────────────────
-  Widget _buildHeader(
+  // ── Top bar ───────────────────────────────────────────────────────────────
+  Widget _buildTopBar(
       BuildContext context, I18nDictionary t, TsundokuTheme tokens) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      spacing: 16,
-      runSpacing: 16,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 12,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.tr('library.collectionLabel').toUpperCase(),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.8,
-                color: tokens.accentSoft,
-              ),
+        TsundokuSegmentedControl<String>(
+          value: _activeTab,
+          options: [
+            SegmentedOption(
+              value: 'chronicle',
+              label: t.tr('views.tabChronicle'),
+              icon: LucideIcons.calendarDays,
             ),
-            const SizedBox(height: 4),
-            Text(
-              t.tr('views.historyTitle'),
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                letterSpacing: -0.5,
-                color: tokens.textPrimary,
-              ),
+            SegmentedOption(
+              value: 'activity',
+              label: t.tr('views.tabActivity'),
+              icon: LucideIcons.history,
             ),
           ],
+          onChanged: _switchTab,
         ),
-
-        // Activity-only controls (date filter + clear all)
         if (_activeTab == 'activity')
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              // Date picker button
-              InkWell(
-                onTap: () async {
-                  DateTime initial = DateTime.now();
-                  if (_selectedDate.isNotEmpty) {
-                    try {
-                      initial = DateTime.parse(_selectedDate);
-                    } catch (_) {}
-                  }
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: initial,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    setState(() {
-                      _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
-                    });
-                    _loadEvents(++_eventsSequence);
-                  }
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: tokens.bgSurface,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withAlpha(26)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.calendar,
-                          size: 14, color: Colors.white70),
-                      const SizedBox(width: 6),
-                      Text(
-                        _selectedDate.isNotEmpty
-                            ? _selectedDate
-                            : t.tr('views.filterByDate'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Reset date button
-              if (_selectedDate.isNotEmpty)
-                InkWell(
-                  onTap: () {
-                    setState(() => _selectedDate = '');
-                    _loadEvents(++_eventsSequence);
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: tokens.bgSurface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withAlpha(26)),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      t.tr('views.resetDate'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Clear all button
-              if (_events.isNotEmpty)
-                InkWell(
-                  onTap: _clearing ? null : _handleClearAll,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: tokens.bgSurface,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white.withAlpha(26)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.trash2,
-                          size: 13,
-                          color: Color(0xFFFB7185), // rose-400
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          t.tr('views.clearHistory'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFFB7185), // rose-400
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          _buildActivityControls(context, t, tokens),
       ],
     );
   }
 
-  // ── Tab switcher pills ────────────────────────────────────────────────────
-  Widget _buildTabSwitcher(I18nDictionary t, TsundokuTheme tokens) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TsundokuSegmentedControl<String>(
-        value: _activeTab,
-        options: [
-          SegmentedOption(
-            value: 'chronicle',
-            label: t.tr('views.tabChronicle'),
-            icon: LucideIcons.calendarDays,
+  Widget _buildActivityControls(
+      BuildContext context, I18nDictionary t, TsundokuTheme tokens) {
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        // Date picker button
+        InkWell(
+          onTap: () async {
+            DateTime initial = DateTime.now();
+            if (_selectedDate.isNotEmpty) {
+              try {
+                initial = DateTime.parse(_selectedDate);
+              } catch (_) {}
+            }
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: initial,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+            );
+            if (picked != null) {
+              setState(() {
+                _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
+              });
+              _loadEvents(++_eventsSequence);
+            }
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: tokens.bgSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white.withAlpha(26)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(LucideIcons.calendar,
+                    size: 14, color: Colors.white70),
+                const SizedBox(width: 6),
+                Text(
+                  _selectedDate.isNotEmpty
+                      ? _selectedDate
+                      : t.tr('views.filterByDate'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
           ),
-          SegmentedOption(
-            value: 'activity',
-            label: t.tr('views.tabActivity'),
-            icon: LucideIcons.history,
+        ),
+
+        // Reset date button
+        if (_selectedDate.isNotEmpty)
+          InkWell(
+            onTap: () {
+              setState(() => _selectedDate = '');
+              _loadEvents(++_eventsSequence);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: tokens.bgSurface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white.withAlpha(26)),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                t.tr('views.resetDate'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: tokens.textMuted,
+                ),
+              ),
+            ),
           ),
-        ],
-        onChanged: (val) => _switchTab(val),
-      ),
+
+        // Clear all button
+        if (_events.isNotEmpty)
+          InkWell(
+            onTap: _clearing ? null : _handleClearAll,
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: tokens.bgSurface,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: Colors.white.withAlpha(26)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    LucideIcons.trash2,
+                    size: 13,
+                    color: Color(0xFFFB7185), // rose-400
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    t.tr('views.clearHistory'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFFB7185), // rose-400
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1157,15 +1125,24 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     TsundokuTheme tokens,
   ) {
     if (_loadingEvents) {
-      return Column(
-        children: List.generate(
-          4,
-          (index) => Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            height: 64,
-            decoration: BoxDecoration(
-              color: tokens.bgCard,
-              borderRadius: BorderRadius.circular(8),
+      return Container(
+        decoration: BoxDecoration(
+          color: tokens.bgSurface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: tokens.borderSubtle),
+        ),
+        child: Column(
+          children: List.generate(
+            5,
+            (index) => Container(
+              height: 44,
+              decoration: BoxDecoration(
+                border: index > 0
+                    ? Border(
+                        top: BorderSide(color: Colors.white.withAlpha(13)),
+                      )
+                    : null,
+              ),
             ),
           ),
         ),
@@ -1251,124 +1228,180 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _events.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final event = _events[index];
-        final icon = historyEventIcons[event.type] ?? LucideIcons.flag;
-        final isDeleted = event.type == HistoryEventType.deleted;
-        final hasMedia = event.title != null && !isDeleted;
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _events.length,
+        separatorBuilder: (context, index) => Divider(
+          height: 1,
+          thickness: 1,
+          color: Colors.white.withAlpha(13), // white/5
+        ),
+        itemBuilder: (context, index) {
+          final event = _events[index];
+          return _ActivityLogRow(
+            event: event,
+            eventLabel: formatHistoryEventLabel(event, t),
+            dateLabel: _formatDate(event.createdAt, locale),
+            isDeleting: _deletingId == event.id,
+            disableDelete: _deletingId != null,
+            onOpenMedia: widget.onOpenMedia,
+            onDelete: () => _handleDeleteEvent(event),
+            tokens: tokens,
+          );
+        },
+      ),
+    );
+  }
+}
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: tokens.bgCard,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              // Event icon
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: tokens.accent.withAlpha(38), // bg-accent/15
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(icon, size: 17, color: tokens.accentSoft),
-              ),
-              const SizedBox(width: 16),
+class _ActivityLogRow extends StatefulWidget {
+  final HistoryEvent event;
+  final String eventLabel;
+  final String dateLabel;
+  final bool isDeleting;
+  final bool disableDelete;
+  final ValueChanged<String>? onOpenMedia;
+  final VoidCallback onDelete;
+  final TsundokuTheme tokens;
 
-              // Title and event label
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasMedia)
-                      InkWell(
-                        onTap: () => widget.onOpenMedia
-                            ?.call(event.mediaId),
-                        borderRadius: BorderRadius.circular(4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                event.title!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: tokens.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              LucideIcons.arrowUpRight,
-                              size: 13,
-                              color: tokens.accentSoft,
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Text(
-                        event.title ?? '—',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textMuted,
-                        ),
-                      ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatHistoryEventLabel(event, t),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: tokens.textMuted,
-                      ),
+  const _ActivityLogRow({
+    required this.event,
+    required this.eventLabel,
+    required this.dateLabel,
+    required this.isDeleting,
+    required this.disableDelete,
+    required this.onOpenMedia,
+    required this.onDelete,
+    required this.tokens,
+  });
+
+  @override
+  State<_ActivityLogRow> createState() => _ActivityLogRowState();
+}
+
+class _ActivityLogRowState extends State<_ActivityLogRow> {
+  bool _trashHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final event = widget.event;
+    final tokens = widget.tokens;
+    final icon = historyEventIcons[event.type] ?? LucideIcons.flag;
+    final isDeleted = event.type == HistoryEventType.deleted;
+    final hasMedia = event.title != null && !isDeleted;
+
+    final titleWidget = hasMedia
+        ? InkWell(
+            onTap: () => widget.onOpenMedia?.call(event.mediaId),
+            borderRadius: BorderRadius.circular(4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    event.title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
+                const SizedBox(width: 3),
+                Icon(
+                  LucideIcons.arrowUpRight,
+                  size: 12,
+                  color: tokens.accentSoft,
+                ),
+              ],
+            ),
+          )
+        : Text(
+            event.title ?? '—',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: tokens.textMuted,
+            ),
+          );
 
-              // Date + Delete button
-              Text(
-                _formatDate(event.createdAt, locale),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: tokens.textMuted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isDeleted ? tokens.textMuted : tokens.accentSoft,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 2,
+                children: [
+                  titleWidget,
+                  Text(
+                    widget.eventLabel,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: tokens.textMuted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: _deletingId != null
-                    ? null
-                    : () => _handleDeleteEvent(event),
-                iconSize: 13,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              widget.dateLabel,
+              style: TextStyle(
+                fontSize: 12,
+                color: tokens.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 6),
+            MouseRegion(
+              onEnter: (_) => setState(() => _trashHovered = true),
+              onExit: (_) => setState(() => _trashHovered = false),
+              child: IconButton(
+                onPressed: widget.disableDelete ? null : widget.onDelete,
+                iconSize: 14,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: _deletingId == event.id
+                constraints:
+                    const BoxConstraints(minWidth: 26, minHeight: 26),
+                icon: widget.isDeleting
                     ? const SizedBox(
                         width: 13,
                         height: 13,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(LucideIcons.trash2, color: tokens.textMuted),
+                    : Icon(
+                        LucideIcons.trash2,
+                        color: _trashHovered
+                            ? const Color(0xFFFB7185)
+                            : tokens.textMuted.withAlpha(140),
+                      ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

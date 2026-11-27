@@ -600,18 +600,46 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     return cells;
   }
 
+  List<BacklogDeadlineDto> get _uniqueBacklogItems {
+    final byMedia = <String, BacklogDeadlineDto>{};
+    for (final item in _backlogItems) {
+      final prev = byMedia[item.mediaId];
+      if (prev == null || _isEarlierBacklog(item, prev)) {
+        byMedia[item.mediaId] = item;
+      }
+    }
+    final list = byMedia.values.toList()
+      ..sort((a, b) {
+        final daysCmp = a.daysLeft.compareTo(b.daysLeft);
+        if (daysCmp != 0) return daysCmp;
+        return a.deadlineDate.compareTo(b.deadlineDate);
+      });
+    return list;
+  }
+
+  bool _isEarlierBacklog(BacklogDeadlineDto a, BacklogDeadlineDto b) {
+    if (a.daysLeft != b.daysLeft) return a.daysLeft < b.daysLeft;
+    final dateCmp = a.deadlineDate.compareTo(b.deadlineDate);
+    if (dateCmp != 0) return dateCmp < 0;
+    final aSeason = a.seasonNumber ?? 0;
+    final bSeason = b.seasonNumber ?? 0;
+    if (aSeason != bSeason) return aSeason < bSeason;
+    return (a.episodeNumber ?? 0) < (b.episodeNumber ?? 0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final backlogItems = _uniqueBacklogItems;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // ── Backlog Deadlines (if any) ──────────────────────────────
-        if (_backlogItems.isNotEmpty) ...[
-          _buildBacklogSection(t, locale, tokens),
+        if (backlogItems.isNotEmpty) ...[
+          _buildBacklogSection(backlogItems, t, locale, tokens),
           const SizedBox(height: 24),
         ],
 
@@ -636,23 +664,24 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   // ── Backlog Deadlines Section ─────────────────────────────────────────────
   Widget _buildBacklogSection(
-      I18nDictionary t, Locale locale, TsundokuTheme tokens) {
+    List<BacklogDeadlineDto> backlogItems,
+    I18nDictionary t,
+    Locale locale,
+    TsundokuTheme tokens,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBBF24).withAlpha(10), // amber-500/4%
+        color: tokens.bgSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFBBF24).withAlpha(51), // amber-500/20%
-        ),
+        border: Border.all(color: tokens.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.clock3,
-                  size: 16, color: Color(0xFFFCD34D)),
+              Icon(LucideIcons.clock3, size: 16, color: tokens.accentSoft),
               const SizedBox(width: 8),
               Text(
                 t.tr('views.backlogTitle'),
@@ -671,18 +700,17 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBBF24).withAlpha(38),
+                  color: tokens.bgCard,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: const Color(0xFFFBBF24).withAlpha(76),
-                  ),
+                  border: Border.all(color: tokens.borderSubtle),
                 ),
                 child: Text(
-                  _backlogItems.length.toString(),
-                  style: const TextStyle(
+                  backlogItems.length.toString(),
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFFFCD34D),
+                    color: tokens.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -700,7 +728,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: _backlogItems.length,
+                itemCount: backlogItems.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: 8,
@@ -708,7 +736,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                   childAspectRatio: 3.8,
                 ),
                 itemBuilder: (context, index) {
-                  final item = _backlogItems[index];
+                  final item = backlogItems[index];
                   return InkWell(
                     onTap: () => widget.onOpenMedia?.call(item.mediaId),
                     borderRadius: BorderRadius.circular(12),
@@ -1130,21 +1158,15 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
               ),
               const SizedBox(height: 12),
 
-              // Cards grid
+              // Cards grid (compact horizontal cards: 2–3 per row on desktop)
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final crossAxisCount = width >= 1500
-                      ? 7
-                      : width >= 1200
-                          ? 6
-                          : width >= 900
-                              ? 5
-                              : width >= 700
-                                  ? 4
-                                  : width >= 500
-                                      ? 3
-                                      : 2;
+                  final crossAxisCount = width >= 1150
+                      ? 3
+                      : width >= 700
+                          ? 2
+                          : 1;
 
                   return GridView.builder(
                     shrinkWrap: true,
@@ -1152,9 +1174,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                     itemCount: items.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.62,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      mainAxisExtent: 98,
                     ),
                     itemBuilder: (context, index) {
                       final item = items[index];
@@ -1235,7 +1257,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 crossAxisCount: 7,
                 crossAxisSpacing: 6,
                 mainAxisSpacing: 6,
-                childAspectRatio: 0.9,
+                mainAxisExtent: 136,
               ),
               itemBuilder: (context, index) {
                 final cell = cells[index];
@@ -1245,7 +1267,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
                 if (!cell.inMonth) {
                   return Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: const Color(0xFF12151C).withAlpha(51),
                       borderRadius: BorderRadius.circular(10),
@@ -1261,11 +1283,13 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                   );
                 }
 
+                final visibleItems = cellItems.take(2).toList();
+
                 return InkWell(
                   onTap: () => setState(() => _selectedDay = cell.date),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? tokens.accent.withAlpha(26)
@@ -1286,90 +1310,71 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Top row of cell: Day number + overflow count
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            if (isToday)
-                              Container(
-                                width: 20,
-                                height: 20,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: tokens.accent,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  cell.dayOfMonth.toString(),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              )
-                            else
-                              Text(
-                                cell.dayOfMonth.toString(),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isSelected
-                                      ? tokens.accentSoft
-                                      : tokens.textPrimary,
-                                ),
-                              ),
-                            if (cellItems.length > 3)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: tokens.accent.withAlpha(38),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '+${cellItems.length - 3}',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: tokens.accentSoft,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const Spacer(),
-
-                        // Cell content: Posters or Icons
-                        if (cellItems.isNotEmpty)
-                          if (_cellMode == 'icons')
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 4,
-                              runSpacing: 4,
-                              children:
-                                  cellItems.take(3).map((item) {
-                                return _buildMiniIcon(item);
-                              }).toList(),
-                            )
-                          else
-                            Center(
-                              child: SizedBox(
-                                height: 46,
-                                child: Stack(
+                        SizedBox(
+                          height: 20,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              if (isToday)
+                                Container(
+                                  width: 20,
+                                  height: 20,
                                   alignment: Alignment.center,
-                                  children: [
-                                    for (var i = 0;
-                                        i < cellItems.take(3).length;
-                                        i++)
-                                      Positioned(
-                                        left: i * 16.0,
-                                        child: _buildMiniPoster(
-                                            cellItems[i]),
-                                      ),
-                                  ],
+                                  decoration: BoxDecoration(
+                                    color: tokens.accent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    cell.dayOfMonth.toString(),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Text(
+                                  cell.dayOfMonth.toString(),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected
+                                        ? tokens.accentSoft
+                                        : tokens.textPrimary,
+                                  ),
                                 ),
-                              ),
-                            ),
+                              if (cellItems.length > 2)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: tokens.accent.withAlpha(38),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '+${cellItems.length - 2}',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: tokens.accentSoft,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (visibleItems.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          for (var i = 0; i < visibleItems.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 4),
+                            _buildGridEventTile(
+                                visibleItems[i], locale, tokens),
+                          ],
+                        ],
                       ],
                     ),
                   ),
@@ -1495,9 +1500,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 3, child: calendarSection),
-              const SizedBox(width: 24),
-              Expanded(flex: 2, child: selectedDayPanel),
+              Expanded(child: calendarSection),
+              const SizedBox(width: 20),
+              SizedBox(width: 340, child: selectedDayPanel),
             ],
           );
         }
@@ -1770,25 +1775,92 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     );
   }
 
-  Widget _buildMiniPoster(CalendarItemDto item) {
+  Color _eventAccentColor(CalendarItemDto item) {
+    if (item.kind == CalendarEventKind.autoRefresh) {
+      return const Color(0xFFA5B4FC);
+    }
+    if (item.kind == CalendarEventKind.airDate) {
+      return const Color(0xFF34D399);
+    }
+    return const Color(0xFFFCD34D);
+  }
+
+  String _gridEventSubtitle(CalendarItemDto item, Locale locale) {
+    if (item.kind == CalendarEventKind.airDate &&
+        item.seasonNumber != null &&
+        item.episodeNumber != null) {
+      return 'S${item.seasonNumber}E${item.episodeNumber}';
+    }
+    return _formatEventShortLabel(item, locale);
+  }
+
+  Widget _buildGridEventTile(
+    CalendarItemDto item,
+    Locale locale,
+    TsundokuTheme tokens,
+  ) {
     return Container(
-      width: 28,
-      height: 42,
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.white.withAlpha(51)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(102),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+        color: tokens.bgCard,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white.withAlpha(15)),
+      ),
+      child: Row(
+        children: [
+          if (_cellMode == 'icons')
+            SizedBox(
+              width: 28,
+              height: 40,
+              child: Center(child: _buildMiniIcon(item)),
+            )
+          else
+            _buildMiniPoster(item),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _gridEventSubtitle(item, locale),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: _eventAccentColor(item),
+                    height: 1.1,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: item.coverUrl != null &&
-                !_brokenCovers.contains(item.coverUrl)
+    );
+  }
+
+  Widget _buildMiniPoster(CalendarItemDto item) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        width: 28,
+        height: 40,
+        child: item.coverUrl != null && !_brokenCovers.contains(item.coverUrl)
             ? TsundokuImage(
                 src: item.coverUrl,
                 fit: BoxFit.cover,
@@ -1914,127 +1986,138 @@ class _FeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final badgeColor = item.kind == CalendarEventKind.autoRefresh
+        ? const Color(0xFFA5B4FC)
+        : item.kind == CalendarEventKind.airDate
+            ? const Color(0xFF34D399)
+            : const Color(0xFFFCD34D);
+
     return InkWell(
       onTap: onOpenMedia,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: tokens.bgCard,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withAlpha(15)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: tokens.borderSubtle),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Poster with auto-refresh button on top-right
+            // Left: crisp 56x80 poster
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 56,
+                height: 80,
+                child: item.coverUrl != null && item.coverUrl!.isNotEmpty
+                    ? TsundokuImage(
+                        src: item.coverUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const MediaCoverPlaceholder(),
+                        placeholder: const MediaCoverPlaceholder(),
+                      )
+                    : const MediaCoverPlaceholder(),
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // Right: title, type/progress, badge, optional quick-refresh
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: item.coverUrl != null && item.coverUrl!.isNotEmpty
-                        ? TsundokuImage(
-                            src: item.coverUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const MediaCoverPlaceholder(),
-                            placeholder: const MediaCoverPlaceholder(),
-                          )
-                        : const MediaCoverPlaceholder(),
-                  ),
-                  if (item.kind == CalendarEventKind.autoRefresh)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xCC0D0F14),
-                          borderRadius: BorderRadius.circular(6),
-                          border:
-                              Border.all(color: Colors.white.withAlpha(38)),
-                        ),
-                        child: IconButton(
-                          onPressed: isChecking ? null : onCheckNow,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                              minWidth: 28, minHeight: 28),
-                          icon: isChecking
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2),
-                                )
-                              : const Icon(LucideIcons.refreshCw,
-                                  size: 14, color: Color(0xFFA5B4FC)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Title & Info
-            Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: tokens.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              typeAndProgress,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: tokens.textMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Event tag banner at bottom
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: tokens.bgSurface,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+                      if (item.kind == CalendarEventKind.autoRefresh) ...[
+                        const SizedBox(width: 4),
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: IconButton(
+                            onPressed: isChecking ? null : onCheckNow,
+                            padding: EdgeInsets.zero,
+                            iconSize: 14,
+                            icon: isChecking
+                                ? const SizedBox(
+                                    width: 13,
+                                    height: 13,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(
+                                    LucideIcons.refreshCw,
+                                    color: Color(0xFFA5B4FC),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
                   Text(
-                    kindLabel,
+                    typeAndProgress,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: tokens.textMuted,
                     ),
                   ),
-                  Flexible(
-                    child: Text(
-                      eventLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: item.kind == CalendarEventKind.autoRefresh
-                            ? const Color(0xFFA5B4FC)
-                            : item.kind == CalendarEventKind.airDate
-                                ? const Color(0xFF34D399)
-                                : const Color(0xFFFCD34D),
-                        fontFeatures: const [
-                          FontFeature.tabularFigures()
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withAlpha(26),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: badgeColor.withAlpha(76)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (item.kind != CalendarEventKind.release) ...[
+                          Text(
+                            kindLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: badgeColor.withAlpha(217),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
                         ],
-                      ),
+                        Flexible(
+                          child: Text(
+                            eventLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: badgeColor,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

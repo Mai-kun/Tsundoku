@@ -219,7 +219,47 @@ void main() {
     expect(openedMediaId, 'm-backlog-1');
   });
 
-  testWidgets('renders feed mode with day groups and cards', (tester) async {
+  testWidgets(
+      'backlog deadlines deduplicate multiple steps for the same mediaId',
+      (tester) async {
+    final now = DateTime.now();
+    BacklogDeadlineDto step(int ep, int days) => BacklogDeadlineDto(
+          mediaId: 'noragami-1',
+          title: 'Бездомный бог',
+          type: 'tvshow',
+          coverUrl: null,
+          kind: CalendarEventKind.airDate,
+          deadlineDate:
+              DateFormat('yyyy-MM-dd').format(now.add(Duration(days: days))),
+          daysLeft: days,
+          episodeNumber: ep,
+          seasonNumber: 1,
+          behindCount: 2,
+          blockerTitle: null,
+          blockerProgress: null,
+          blockerTotalCount: null,
+        );
+
+    final api = _StubCalendarApi(
+      onGetBacklogDeadlines: () => Future.value([
+        step(5, 6),
+        step(4, 3),
+        step(6, 9),
+      ]),
+    );
+
+    await _pumpCalendarView(tester, api: api);
+
+    // Строго 1 карточка и только ближайший шаг (S1E4 Через 3 дн.)
+    expect(find.text('Бездомный бог'), findsOneWidget);
+    expect(find.text('Через 3 дн.'), findsOneWidget);
+    expect(find.text('Через 6 дн.'), findsNothing);
+    expect(find.text('Через 9 дн.'), findsNothing);
+    expect(find.text('1'), findsWidgets);
+  });
+
+  testWidgets('renders feed mode with compact horizontal cards',
+      (tester) async {
     String? openedMediaId;
     await _pumpCalendarView(
       tester,
@@ -229,6 +269,16 @@ void main() {
     // Dandadan card in today's group
     expect(find.text('Dandadan'), findsOneWidget);
     expect(find.text('Серия 6'), findsOneWidget);
+
+    // Карточка ленты компактная и горизонтальная (~98px)
+    final cardBox = tester.getSize(
+      find.ancestor(
+        of: find.text('Dandadan'),
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    expect(cardBox.height, lessThanOrEqualTo(110));
+    expect(cardBox.width, greaterThan(cardBox.height * 2));
 
     // Elden Ring DLC card
     expect(find.text('Elden Ring DLC'), findsOneWidget);
@@ -288,13 +338,18 @@ void main() {
     expect(find.text('ПН'), findsOneWidget);
     expect(find.text('ВС'), findsOneWidget);
 
+    // В ячейках сетки отображаются названия событий, подпись S1E6 и бейдж +1 (>2 событий)
+    expect(find.text('Dandadan'), findsWidgets);
+    expect(find.text('S1E6'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+
     // Clicking a day cell opens the sidebar panel
     final dayNumFinder = find.text('${DateTime.now().day}').first;
     await tester.tap(dayNumFinder);
     await tester.pumpAndSettle();
 
-    // Selected day panel shows events for that day
-    expect(find.text('Dandadan'), findsOneWidget);
+    // Selected day panel shows events for that day (plus cell title = 2)
+    expect(find.text('Dandadan'), findsNWidgets(2));
 
     // Switch back to Feed mode (LucideIcons.list)
     final feedBtn = find.byIcon(LucideIcons.list);

@@ -227,10 +227,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Тайтл и вкладки
-    expect(find.text('История активности'), findsOneWidget);
+    // Нет кикера МЕДИАТЕКА и дубля заголовка в теле страницы; вкладки на месте
+    expect(find.text('МЕДИАТЕКА'), findsNothing);
+    expect(find.text('История активности'), findsNothing);
     expect(find.text('Хроника'), findsOneWidget);
     expect(find.text('Активность'), findsOneWidget);
+
+    // Бейдж «Топ года» использует иконку LucideIcons.trophy, а не эмодзи 🏆
+    expect(find.byIcon(LucideIcons.trophy), findsWidgets);
+    expect(find.textContaining('🏆'), findsNothing);
 
     // Контролы хроники
     expect(find.text('По месяцам'), findsOneWidget);
@@ -302,9 +307,12 @@ void main() {
     await tester.tap(find.text('Активность'));
     await tester.pumpAndSettle();
 
-    // События отображаются
+    // События отображаются в единой компактной таблице-логе с разделителями
     expect(find.text('Elden Ring'), findsOneWidget);
     expect(find.text('Sousou no Frieren'), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+    final rowRect = tester.getRect(find.text('Elden Ring'));
+    expect(rowRect.height, lessThan(46));
 
     // Тап по корзине первого события
     final trashButtons = find.byIcon(LucideIcons.trash2);

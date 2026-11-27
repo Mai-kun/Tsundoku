@@ -21,7 +21,6 @@ using MediaTracker.Server.SelfChecks;
 using Dapper;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.AspNetCore.StaticFiles;
 
 using Microsoft.Extensions.FileProviders;
 using Serilog;
@@ -35,7 +34,6 @@ using Microsoft.OpenApi;
 MemoryOptimizer.ConfigureGlibcAllocators();
 
 var options = CommandLineOptions.Parse(args);
-BrowserLauncher.PreferWebBrowser = options.PreferWebBrowser;
 
 if (options.ShowHelp)
 {
@@ -57,6 +55,11 @@ if (options.RunSelfCheck)
 {
     ConsoleOutput.Attach();
     return await RefactorSelfCheck.Run() == 0 ? 0 : 1;
+}
+
+if (options.NoUi || options.IsHeadless)
+{
+    ConsoleOutput.Attach();
 }
 
 // Экспорт OpenAPI-схемы (--export-openapi): изолированный CLI-режим. Данные перенаправляются
@@ -120,11 +123,10 @@ if (options.ImportOfflineDb)
 var fileLockGuard = new FileLockGuard(appPaths);
 appPaths.LockGuard = fileLockGuard;
 
-// Links for the tray menu, the launcher and /api/system/* endpoints. The server binds
-// 0.0.0.0 but the desktop UI is always reached over loopback.
+// Links for the tray menu, the launcher and /api/system/* endpoints.
 var links = new DesktopLinks(
     UiUrl: $"http://127.0.0.1:{options.EffectivePort}",
-    LogsUrl: $"http://127.0.0.1:{options.EffectivePort}/logs.html");
+    LogsUrl: $"http://127.0.0.1:{options.EffectivePort}/api/logs/latest");
 
 // Desktop shell: tray icon + automatic browser window, unless running as a service.
 var enableDesktopShell = !options.IsHeadless && !isContainer && !exportMode;
@@ -197,13 +199,21 @@ try
 
     builder.Host.UseSerilog();
 
+    var effectiveHost = string.IsNullOrWhiteSpace(options.Host) && isContainer
+        ? "0.0.0.0"
+        : options.EffectiveHost;
+
     var listenUrl = exportMode
         // Эфемерный loopback-порт: не пересекается с работающим приложением, живёт секунды.
         ? "http://127.0.0.1:0"
-        : options.Port is { } kestrelPort
-            ? $"http://0.0.0.0:{kestrelPort}"
-            : Environment.GetEnvironmentVariable("ASPNETCORE_URLS")
-                ?? $"http://0.0.0.0:{CommandLineOptions.DefaultPort}";
+        : options.Port is null
+          && options.Host is null
+          && !options.NoUi
+          && !options.IsHeadless
+          && !isContainer
+          && Environment.GetEnvironmentVariable("ASPNETCORE_URLS") is { Length: > 0 } envUrls
+            ? envUrls
+            : $"http://{effectiveHost}:{options.EffectivePort}";
 
     builder.WebHost.UseUrls(listenUrl);
 
@@ -387,12 +397,11 @@ try
     if (enableDesktopShell)
     {
         // The window's taskbar icon must match the tray even when no installer ran (dev runs,
-        // portable folders): register the colored icon and the Wayland class shim idempotently.
-        var trayIcon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icons", "default.png");
+        // portable folders): register the colored icon idempotently.
+        var trayIcon = Path.Combine(AppContext.BaseDirectory, "icon.png");
         if (!File.Exists(trayIcon))
         {
-            // dotnet run / Rider: wwwroot lives in the project folder, not in bin/.
-            var devIcon = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot", "icons", "default.png");
+            var devIcon = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tsundoku-flutter", "web", "icons", "default.png");
             if (File.Exists(devIcon)) trayIcon = Path.GetFullPath(devIcon);
         }
 
@@ -426,66 +435,6 @@ try
         app.MapGet("/api/docs", () => Results.Redirect("/openapi-ui")).ExcludeFromDescription();
     }
 
-    var wwwrootCandidates = new[]
-    {
-        // 1. Режим разработки (dotnet run): папка фронтенда внутри репозитория
-        Path.Combine(builder.Environment.ContentRootPath, "wwwroot"),
-        Path.Combine(builder.Environment.ContentRootPath, "MediaTracker.Server", "wwwroot"),
-
-        // 2. Портативный запуск рядом с бинарником (для архивов, папки dist и Docker /app/wwwroot)
-        Path.Combine(AppContext.BaseDirectory, "wwwroot"),
-
-        // 3. Системный стандарт Linux (для будущих пакетов AUR / pacman / deb / rpm)
-        "/usr/share/tsundoku/wwwroot",
-        "/usr/lib/tsundoku/wwwroot",
-
-        // 4. Пользовательский оверрайд тем (бонус для кастомизации)
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tsundoku", "custom-wwwroot")
-    };
-
-    var wwwrootPath = wwwrootCandidates.FirstOrDefault(Directory.Exists)
-        ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
-
-    Directory.CreateDirectory(wwwrootPath);
-    Log.Information("Static files path: {StaticFilesPath}", wwwrootPath);
-    IFileProvider staticFileProvider = new PhysicalFileProvider(wwwrootPath);
-
-    var contentTypeProvider = new FileExtensionContentTypeProvider();
-    contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
-    contentTypeProvider.Mappings[".wasm"] = "application/wasm";
-    contentTypeProvider.Mappings[".mjs"] = "text/javascript";
-    contentTypeProvider.Mappings[".js"] = "text/javascript";
-
-    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = staticFileProvider });
-
-    app.UseStaticFiles(
-        new StaticFileOptions
-        {
-            FileProvider = staticFileProvider,
-            ContentTypeProvider = contentTypeProvider,
-            OnPrepareResponse = context =>
-            {
-                // Flutter Web Wasm (CanvasKit/Skwasm) SharedArrayBuffer support
-                context.Context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
-                context.Context.Response.Headers["Cross-Origin-Embedder-Policy"] = "credentialless";
-
-                // Vite/Flutter emit content-hashed filenames, so those are immutable.
-                // index.html and manifest must stay revalidated or a deploy never lands.
-                if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
-                    || context.File.Name.EndsWith(".webmanifest", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(context.File.Name, "sw.js", StringComparison.OrdinalIgnoreCase))
-                {
-                    context.Context.Response.Headers.CacheControl = "no-cache";
-                }
-                else
-                {
-                    context.Context.Response.Headers.CacheControl =
-                        "public, max-age=31536000, immutable";
-                }
-            },
-        }
-    );
-
     // Per-title assets: data/media/{mediaId}/cover/{original,thumb}.webp. Legacy /covers stays mounted
     // below so rows saved before this layout keep resolving their stored URL.
     app.UseStaticFiles(
@@ -518,29 +467,10 @@ try
 
     MapAllEndpoints(app, links, appPaths);
 
-    app.MapFallback(async context =>
+    app.MapFallback(context =>
     {
-        var path = context.Request.Path.Value ?? string.Empty;
-        if (path.StartsWith("/api", StringComparison.OrdinalIgnoreCase))
-        {
-            context.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
-
-        var indexFile = staticFileProvider.GetFileInfo("index.html");
-        if (!indexFile.Exists)
-        {
-            context.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
-
-        context.Response.StatusCode = StatusCodes.Status200OK;
-        context.Response.ContentType = "text/html; charset=utf-8";
-        context.Response.Headers.CacheControl = "no-cache";
-        context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
-        context.Response.Headers["Cross-Origin-Embedder-Policy"] = "credentialless";
-        await using var stream = indexFile.CreateReadStream();
-        await stream.CopyToAsync(context.Response.Body);
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return Task.CompletedTask;
     });
 
     Log.Information(
@@ -548,7 +478,7 @@ try
         Environment.Version.ToString(),
         RuntimeInformation.OSDescription,
         listenUrl,
-        enableDesktopShell ? "desktop (tray + browser)" : "headless");
+        enableDesktopShell ? "desktop (tray + native ui)" : "headless");
 
     // Headless Kestrel service: kick off the backfill concurrently instead of blocking startup.
     StartBackgroundFranchiseBackfill(app);
@@ -575,11 +505,13 @@ try
         });
     });
 
-    app.Lifetime.ApplicationStopping.Register(() => fileLockGuard.Dispose());
+    app.Lifetime.ApplicationStopping.Register(() =>
+    {
+        AppPaths.RemoveServerInstance(Environment.ProcessId);
+        fileLockGuard.Dispose();
+    });
     // The app window must never outlive the server: a kill/crash would otherwise leave an
-    // orphaned Chromium --app window pointing at a dead port. Исключение — внутренний
-    // перезапуск (смена хранилища, обновление): окно остаётся открытым, показывает спиннер
-    // и само перезагружается через waitForServerAndReload(), а новый процесс усыновляет его.
+    // orphaned window pointing at a dead port.
     app.Lifetime.ApplicationStopping.Register(() =>
     {
         if (!AppRestartService.IsRestartScheduled)
@@ -591,13 +523,25 @@ try
     try
     {
         await app.StartAsync();
+        var boundAddress = app.Urls.FirstOrDefault() ?? listenUrl;
+        var actualPort = Uri.TryCreate(
+            boundAddress.Replace("://*:", "://127.0.0.1:", StringComparison.Ordinal)
+                .Replace("://0.0.0.0:", "://127.0.0.1:", StringComparison.Ordinal),
+            UriKind.Absolute,
+            out var parsedBound) && parsedBound.Port > 0
+            ? parsedBound.Port
+            : options.EffectivePort;
+
+        AppPaths.WriteServerInstance(actualPort);
+        Console.WriteLine($"Tsundoku API server listening at http://{effectiveHost}:{actualPort} (local: http://127.0.0.1:{actualPort})");
+        Log.Information("Tsundoku API server listening at {Address} (local: http://127.0.0.1:{Port})", boundAddress, actualPort);
+
         await windowLaunch;
 
         if (deferredWindow)
         {
             // --port 0: the bound port is only known now, so this run launches sequentially.
-            var boundPort = new Uri(app.Urls.First()).Port;
-            BrowserLauncher.OpenUrl($"http://127.0.0.1:{boundPort}");
+            BrowserLauncher.OpenUrl($"http://127.0.0.1:{actualPort}");
         }
 
         await app.WaitForShutdownAsync();
@@ -613,6 +557,7 @@ try
 }
 finally
 {
+    AppPaths.RemoveServerInstance(Environment.ProcessId);
     fileLockGuard.Dispose();
     Log.CloseAndFlush();
     SingleInstanceService.ReleaseLock();

@@ -98,7 +98,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ResetDataRequest))]
 [JsonSerializable(typeof(StorageRequest))]
 [JsonSerializable(typeof(AppSettingsDto))]
-[JsonSerializable(typeof(SystemEndpoints.SwitchToBrowserRequest))]
+[JsonSerializable(typeof(ServerInstanceInfo))]
 [JsonSerializable(typeof(SystemEndpoints.RevealInExplorerRequest))]
 [JsonSerializable(typeof(ToggleSourceRequest))]
 [JsonSerializable(typeof(UpdateKeyRequest))]

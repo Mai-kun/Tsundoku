@@ -43,6 +43,7 @@ public sealed class TrayBackgroundService(
                 WindowsTray.Shutdown();
             }
             BrowserLauncher.CloseBrowser();
+            MediaTracker.Server.Infrastructure.Storage.AppPaths.RemoveServerInstance(Environment.ProcessId);
             lifetime.StopApplication(); // releases the ports and disposes the data lock
             // Graceful shutdown can stall on in-flight requests (SSE, background jobs):
             // force process exit shortly after, so "Выход" is always instant.

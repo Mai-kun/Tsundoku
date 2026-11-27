@@ -12,6 +12,8 @@ public sealed class StorageConfig
     public string? CustomPath { get; set; }
 }
 
+public sealed record ServerInstanceInfo(string Url, int Pid);
+
 public sealed class AppPaths
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -368,6 +370,76 @@ public sealed class AppPaths
         }
 
         return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath);
+    }
+
+    public static IReadOnlyList<string> GetServerInstancePaths()
+    {
+        var candidates = new[]
+        {
+            Path.GetFullPath(Path.Combine(GetSystemDataRoot(), "server-instance.json")),
+            Path.GetFullPath(Path.Combine(GetAppDirectory(), "data", "server-instance.json")),
+        };
+        return candidates.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static void WriteServerInstance(int port, int? pid = null, IEnumerable<string>? paths = null)
+    {
+        var info = new ServerInstanceInfo($"http://127.0.0.1:{port}", pid ?? Environment.ProcessId);
+        var json = JsonSerializer.Serialize(info, AppJsonSerializerContext.Default.ServerInstanceInfo);
+        foreach (var path in paths ?? GetServerInstancePaths())
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                File.WriteAllText(path, json);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "Failed to write discovery file {Path}", path);
+            }
+        }
+    }
+
+    public static void RemoveServerInstance(int? expectedPid = null, IEnumerable<string>? paths = null)
+    {
+        foreach (var path in paths ?? GetServerInstancePaths())
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                if (expectedPid is { } pid)
+                {
+                    try
+                    {
+                        var info = JsonSerializer.Deserialize(
+                            File.ReadAllText(path),
+                            AppJsonSerializerContext.Default.ServerInstanceInfo);
+                        if (info is not null && info.Pid != pid)
+                        {
+                            continue;
+                        }
+                    }
+                    catch
+                    {
+                        // Malformed file: safe to clean up on shutdown.
+                    }
+                }
+
+                File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Debug(ex, "Failed to remove discovery file {Path}", path);
+            }
+        }
     }
 }
 

@@ -62,7 +62,7 @@ void main() {
     expect(find.text('Прочитать 12 книг'), findsOneWidget);
     expect(find.text('3 / 12'), findsOneWidget);
     expect(find.text('25%'), findsOneWidget);
-    expect(find.text('🎉 Выполнено!'), findsNothing);
+    expect(find.text('Выполнено'), findsNothing);
     expect(find.text('Пока ни одного тайтла в зачёте'), findsOneWidget);
   });
 
@@ -105,7 +105,7 @@ void main() {
     );
     expect(find.text('5 / 5'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
-    expect(find.text('🎉 Выполнено!'), findsOneWidget);
+    expect(find.text('Выполнено'), findsOneWidget);
 
     // Превью завершенных тайтлов
     expect(find.text('Пока ни одного тайтла в зачёте'), findsNothing);
@@ -167,7 +167,7 @@ void main() {
       locale: Locale.en,
     );
 
-    expect(find.text('🎉 Completed!'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
     expect(
       find.text('No titles count toward this goal yet'),
       findsOneWidget,

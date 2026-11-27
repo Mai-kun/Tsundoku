@@ -13,12 +13,17 @@
  *   and warmed search cache for "Noragami".
  */
 
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFile, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -138,33 +143,161 @@ async function apiJson(endpoint, method = "GET", body = undefined) {
   return txt ? JSON.parse(txt) : null;
 }
 
-async function downloadBuffer(url, headers = {}) {
-  if (!url) return null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+function getBufferOnce(url, headers = {}, redirectsLeft = 4, timeoutMs = 10000) {
+  return new Promise((resolve, reject) => {
+    let parsed;
     try {
-      const res = await fetch(url, {
+      parsed = new URL(url);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    const lib = parsed.protocol === "http:" ? http : https;
+    const req = lib.get(
+      parsed,
+      {
         headers: {
           "User-Agent": "Tsundoku-DevSeeder/1.0",
           ...headers,
         },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) {
-        if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-          continue;
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400 && res.headers.location && redirectsLeft > 0) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, parsed).toString();
+          getBufferOnce(nextUrl, headers, redirectsLeft - 1, timeoutMs).then(resolve, reject);
+          return;
         }
-        return null;
+        if (status < 200 || status >= 300) {
+          res.resume();
+          resolve(null);
+          return;
+        }
+        const ct = String(res.headers["content-type"] || "");
+        if (!ct.startsWith("image/") && !ct.includes("octet-stream")) {
+          res.resume();
+          resolve(null);
+          return;
+        }
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const buf = Buffer.concat(chunks);
+          resolve(buf.length > 512 ? { buf, ct } : null);
+        });
+        res.on("error", reject);
       }
-      const ct = res.headers.get("content-type") || "";
-      if (!ct.startsWith("image/") && !ct.includes("octet-stream")) return null;
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length > 512) return { buf, ct };
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("Request timeout"));
+    });
+    req.on("error", reject);
+  });
+}
+
+function detectImageContentType(buf) {
+  if (!buf || buf.length <= 512) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+async function getBufferViaCurl(url, headers = {}, timeoutSec = 6) {
+  const curlBin = process.platform === "win32" ? "curl.exe" : "curl";
+  const args = [
+    "-fsSL",
+    "--max-time",
+    String(timeoutSec),
+    "-A",
+    "Tsundoku-DevSeeder/1.0",
+    ...Object.entries(headers).flatMap(([k, v]) => ["-H", `${k}: ${v}`]),
+    url,
+  ];
+  const { stdout } = await execFileAsync(curlBin, args, {
+    encoding: "buffer",
+    maxBuffer: 25 * 1024 * 1024,
+  });
+  const ct = detectImageContentType(stdout);
+  return ct ? { buf: stdout, ct } : null;
+}
+
+async function getBufferChunkedViaCurl(url, headers = {}, chunkSize = 14336) {
+  const curlBin = process.platform === "win32" ? "curl.exe" : "curl";
+  const baseArgs = ["-fsSL", "--max-time", "5", "-A", "Tsundoku-DevSeeder/1.0"];
+  for (const [k, v] of Object.entries(headers)) baseArgs.push("-H", `${k}: ${v}`);
+  const { stdout: headOut } = await execFileAsync(curlBin, ["-I", ...baseArgs, url], {
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+  });
+  const lenMatch = headOut.match(/content-length:\s*(\d+)/i);
+  const total = lenMatch ? Number(lenMatch[1]) : 0;
+  if (!total || total <= chunkSize) return null;
+
+  const ranges = [];
+  for (let start = 0; start < total; start += chunkSize) {
+    ranges.push([start, Math.min(total - 1, start + chunkSize - 1)]);
+  }
+  const parts = new Array(ranges.length);
+  for (let i = 0; i < ranges.length; i += 4) {
+    await Promise.all(
+      ranges.slice(i, i + 4).map(async ([s, e], offset) => {
+        const { stdout } = await execFileAsync(
+          curlBin,
+          [...baseArgs, "-H", `Range: bytes=${s}-${e}`, url],
+          { encoding: "buffer", maxBuffer: chunkSize * 2 }
+        );
+        parts[i + offset] = stdout;
+      })
+    );
+  }
+  const buf = Buffer.concat(parts);
+  if (buf.length !== total) return null;
+  const ct = detectImageContentType(buf);
+  return ct ? { buf, ct } : null;
+}
+
+async function downloadBuffer(url, headers = {}) {
+  if (!url) return null;
+  const preferChunked = url.includes("s4.anilist.co");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (preferChunked) {
+      try {
+        const chunked = await getBufferChunkedViaCurl(url, headers);
+        if (chunked) return chunked;
+      } catch {
+        // fall through
+      }
+    }
+    try {
+      const viaCurl = await getBufferViaCurl(url, headers);
+      if (viaCurl) return viaCurl;
     } catch {
-      if (attempt < 2) {
-        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-        continue;
+      // fall through
+    }
+    if (!preferChunked) {
+      try {
+        const chunked = await getBufferChunkedViaCurl(url, headers);
+        if (chunked) return chunked;
+      } catch {
+        // fall through
       }
+    }
+    try {
+      const result = await getBufferOnce(url, headers, 4, 5000);
+      if (result) return result;
+    } catch {
+      // retry
+    }
+    if (attempt === 0) {
+      await new Promise((r) => setTimeout(r, 250));
     }
   }
   return null;
@@ -574,7 +707,7 @@ async function seedWithRunningServer(srv) {
       fetchItunesPoster("The Last of Us", "tvShow"),
       fetchItunesPoster("Interstellar", "movie"),
       fetchItunesPoster("Inception", "movie"),
-      fetchItunesPoster("The Matrix", "movie"),
+      fetchImdbPoster("Matrix Reloaded"),
       fetchSteamAchievements(1086940),
     ]);
 
@@ -616,11 +749,10 @@ async function seedWithRunningServer(srv) {
     ];
     for (let i = 1; i <= 12; i++) {
       const ep = jikanEps.find((e) => e.mal_id === i);
-      // Put episode 3..5 airDates around current month so Calendar feed & grid shine!
-      const epAirDate =
-        i >= 3 && i <= 6
-          ? addDays(now, (i - 3) * 3).toISOString().slice(0, 10)
-          : `2014-${String(Math.min(12, Math.floor((i - 1) / 4) + 1)).padStart(2, "0")}-${String(((i - 1) % 4) * 7 + 5).padStart(2, "0")}`;
+      // Historical Winter 2014 weekly Sunday air dates (2014-01-05 .. 2014-03-23)
+      const epAirDate = new Date(Date.UTC(2014, 0, 5 + (i - 1) * 7))
+        .toISOString()
+        .slice(0, 10);
       noragamiEpisodes.push({
         number: i,
         title: ep?.title || fallbackEpTitles[i - 1],
@@ -642,9 +774,9 @@ async function seedWithRunningServer(srv) {
       releaseYear: 2014,
       releaseDate: "2014-01-05T00:00:00Z",
       endDate: "2014-03-23T00:00:00Z",
-      releaseStatus: "RELEASING",
+      releaseStatus: "FINISHED",
       episodeDurationMinutes: 24,
-      genres: "Аниме, Экшен, Приключения, Комедия, Сверхъестественное",
+      genres: "Боевик, Приключения, Комедия, Сверхъестественное",
       tags: "Боги, Ёкаи, Синки, Сёнэн, Токио, Клинки",
       description:
         "Ято — безымянный бог без собственного храма, мечтающий однажды стать самым почитаемым божеством Японии. Чтобы накопить на святилище, он берётся за любые поручения всего за 5 иен. Случайная встреча со школьницей Хиёри Ики и непокорным духом Юкинэ навсегда меняет его судьбу.",
@@ -694,6 +826,10 @@ async function seedWithRunningServer(srv) {
         i === 0
       );
       uploadedCovers++;
+    }
+    const refreshedNoragami = await apiJson(`/api/media/${noragami.id}`).catch(() => null);
+    if (refreshedNoragami?.coverUrl) {
+      noragami.coverUrl = refreshedNoragami.coverUrl;
     }
     console.log(`  ✓ Uploaded ${uploadedCovers} covers for Noragami`);
 
@@ -841,7 +977,7 @@ async function seedWithRunningServer(srv) {
           releaseYear: 2015,
           releaseDate: addDays(now, 9).toISOString(),
           episodeDurationMinutes: 24,
-          genres: "Аниме, Экшен, Приключения, Сверхъестественное",
+          genres: "Боевик, Приключения, Сверхъестественное",
           tags: "Бисямонтэн, Эбису, Сиквел, Сёнэн",
           description: "Второй сезон истории о боге без храма: прошлое Бисямонтэн и заговор на небесах Такамагахары.",
           externalId: "21128",
@@ -869,7 +1005,7 @@ async function seedWithRunningServer(srv) {
           releaseDate: "2023-09-29T00:00:00Z",
           releaseStatus: "RELEASING",
           episodeDurationMinutes: 24,
-          genres: "Аниме, Приключения, Драма, Фэнтези",
+          genres: "Приключения, Драма, Фэнтези",
           tags: "Эльфы, Магия, Дорога, Меланхолия",
           description: "Эльфийка Фрирен отправляется в новое путешествие к краю земли, чтобы переосмыслить годы, проведённые с отрядом героев.",
           externalId: "154587",
@@ -883,11 +1019,21 @@ async function seedWithRunningServer(srv) {
               currentEpisode: 18,
               status: 1,
               episodesData: JSON.stringify(
-                Array.from({ length: 28 }, (_, idx) => ({
-                  number: idx + 1,
-                  title: `Эпизод ${idx + 1}`,
-                  airDate: idx === 18 ? addDays(now, 2).toISOString().slice(0, 10) : `2023-10-${String((idx % 28) + 1).padStart(2, "0")}`,
-                }))
+                Array.from({ length: 28 }, (_, idx) => {
+                  let airDate;
+                  if (idx === 18) {
+                    airDate = addDays(now, -4).toISOString().slice(0, 10);
+                  } else if (idx === 19) {
+                    airDate = addDays(now, 3).toISOString().slice(0, 10);
+                  } else {
+                    airDate = `2023-10-${String((idx % 28) + 1).padStart(2, "0")}`;
+                  }
+                  return {
+                    number: idx + 1,
+                    title: `Эпизод ${idx + 1}`,
+                    airDate,
+                  };
+                })
               ),
             },
           ],
@@ -907,7 +1053,7 @@ async function seedWithRunningServer(srv) {
           releaseYear: 2009,
           releaseDate: "2009-04-05T00:00:00Z",
           episodeDurationMinutes: 24,
-          genres: "Аниме, Экшен, Приключения, Драма, Фэнтези",
+          genres: "Боевик, Приключения, Драма, Фэнтези",
           tags: "Алхимия, Братья, Философский камень",
           description: "Братья Элрики ищут Философский камень, чтобы вернуть утраченные тела.",
           externalId: "5114",
@@ -932,7 +1078,7 @@ async function seedWithRunningServer(srv) {
           durationMinutes: 106,
           releaseYear: 2016,
           releaseDate: "2016-08-26T00:00:00Z",
-          genres: "Аниме, Драма, Романтика, Сверхъестественное",
+          genres: "Драма, Романтика, Сверхъестественное",
           tags: "Комета, Обмен телами, Токио",
           description: "История юноши из Токио и девушки из провинции, которые внезапно меняются телами во сне.",
           externalId: "21519",
@@ -955,7 +1101,7 @@ async function seedWithRunningServer(srv) {
           releaseYear: 2019,
           releaseDate: "2019-04-06T00:00:00Z",
           episodeDurationMinutes: 24,
-          genres: "Аниме, Экшен, Фэнтези",
+          genres: "Боевик, Фэнтези",
           tags: "Демоны, Катана, Сёнэн",
           description: "Тандзиро вступает в корпус истребителей демонов ради спасения сестры.",
           externalId: "101922",
@@ -983,7 +1129,7 @@ async function seedWithRunningServer(srv) {
           releaseYear: 2008,
           releaseDate: "2008-01-20T00:00:00Z",
           episodeDurationMinutes: 47,
-          genres: "Сериал, Криминал, Драма, Триллер",
+          genres: "Криминал, Драма, Триллер",
           tags: "Альбукерке, Хайзенберг, Химия",
           description: "Учитель химии Уолтер Уайт превращается в безжалостного наркобарона.",
           externalId: "1396",
@@ -1013,7 +1159,7 @@ async function seedWithRunningServer(srv) {
           releaseDate: "2022-02-18T00:00:00Z",
           releaseStatus: "RELEASING",
           episodeDurationMinutes: 50,
-          genres: "Сериал, Научная фантастика, Триллер, Драма",
+          genres: "Научная фантастика, Триллер, Драма",
           tags: "Офис, Память, Антиутопия, Тайна",
           description: "Сотрудники корпорации Lumon проходят процедуру разделения рабочих и личных воспоминаний.",
           externalId: "95396",
@@ -1028,11 +1174,21 @@ async function seedWithRunningServer(srv) {
               currentEpisode: 4,
               status: 1,
               episodesData: JSON.stringify(
-                Array.from({ length: 10 }, (_, idx) => ({
-                  number: idx + 1,
-                  title: `Глава ${idx + 1}`,
-                  airDate: idx === 4 ? addDays(now, 1).toISOString().slice(0, 10) : `2025-02-${String(idx + 10).padStart(2, "0")}`,
-                }))
+                Array.from({ length: 10 }, (_, idx) => {
+                  let airDate;
+                  if (idx === 4) {
+                    airDate = addDays(now, -2).toISOString().slice(0, 10);
+                  } else if (idx === 5) {
+                    airDate = addDays(now, 5).toISOString().slice(0, 10);
+                  } else {
+                    airDate = `2025-02-${String(idx + 10).padStart(2, "0")}`;
+                  }
+                  return {
+                    number: idx + 1,
+                    title: `Глава ${idx + 1}`,
+                    airDate,
+                  };
+                })
               ),
             },
           ],
@@ -1052,7 +1208,7 @@ async function seedWithRunningServer(srv) {
           releaseYear: 2023,
           releaseDate: "2023-01-15T00:00:00Z",
           episodeDurationMinutes: 55,
-          genres: "Сериал, Драма, Постапокалипсис, Экшен",
+          genres: "Драма, Постапокалипсис, Боевик",
           tags: "Выживание, Элли, Джоэл",
           description: "Контрабандист Джоэл сопровождает девочку Элли через разрушенные США.",
           externalId: "100088",
@@ -1078,7 +1234,7 @@ async function seedWithRunningServer(srv) {
           durationMinutes: 169,
           releaseYear: 2014,
           releaseDate: "2014-11-07T00:00:00Z",
-          genres: "Фильм, Научная фантастика, Драма, Приключения",
+          genres: "Научная фантастика, Драма, Приключения",
           tags: "Космос, Гравитация, Чёрная дыра, Время",
           description: "Экспедиция сквозь червоточину в поисках нового дома для человечества.",
           externalId: "157336",
@@ -1102,7 +1258,7 @@ async function seedWithRunningServer(srv) {
           durationMinutes: 148,
           releaseYear: 2010,
           releaseDate: "2010-07-16T00:00:00Z",
-          genres: "Фильм, Научная фантастика, Боевик, Триллер",
+          genres: "Научная фантастика, Боевик, Триллер",
           tags: "Сны, Подсознание, Ограбление",
           description: "Кобб и его команда проникают в сны, чтобы внедрить идею в подсознание цели.",
           externalId: "27205",
@@ -1126,7 +1282,7 @@ async function seedWithRunningServer(srv) {
           durationMinutes: 138,
           releaseYear: 2003,
           releaseDate: "2003-05-15T00:00:00Z",
-          genres: "Фильм, Научная фантастика, Боевик",
+          genres: "Научная фантастика, Боевик",
           tags: "Киберпанк, Виртуальная реальность",
           description: "Нео узнаёт больше об архитектуре Матрицы и грядущей атаке машин на Зион.",
           externalId: "604",
@@ -1154,7 +1310,7 @@ async function seedWithRunningServer(srv) {
           currentVolume: 12,
           releaseYear: 2010,
           releaseDate: "2010-12-06T00:00:00Z",
-          genres: "Манга, Экшен, Драма, Сверхъестественное, Сёнэн",
+          genres: "Боевик, Драма, Сверхъестественное, Сёнэн",
           tags: "Боги, Ёкаи, Оригинал",
           description: "Оригинальная манга Адатитоки о скитаниях бога Ято, Хиёри и Юкинэ.",
           externalId: String(noragamiMangaAL?.id || 59692),
@@ -1179,7 +1335,7 @@ async function seedWithRunningServer(srv) {
           currentVolume: 41,
           releaseYear: 1989,
           releaseDate: "1989-08-25T00:00:00Z",
-          genres: "Манга, Тёмное фэнтези, Сэйнэн, Экшен, Драма",
+          genres: "Тёмное фэнтези, Сэйнэн, Боевик, Драма",
           tags: "Гатс, Мечи, Средневековье, Демоны",
           description: "Эпическая сага о Чёрном Мечнике Гатсе и его борьбе против судьбы.",
           externalId: "30002",
@@ -1204,7 +1360,7 @@ async function seedWithRunningServer(srv) {
           currentVolume: 11,
           releaseYear: 2018,
           releaseDate: "2018-12-03T00:00:00Z",
-          genres: "Манга, Экшен, Ужасы, Сёнэн",
+          genres: "Боевик, Ужасы, Сёнэн",
           tags: "Демоны, Безумие, Охотники",
           description: "Дэндзи заключает контракт с демоном Потитой и становится охотником на демонов.",
           externalId: "105778",
@@ -1228,7 +1384,7 @@ async function seedWithRunningServer(srv) {
           studio: "Larian Studios",
           releaseYear: 2023,
           releaseDate: "2023-08-03T00:00:00Z",
-          genres: "Игра, RPG, Тактика, Фэнтези",
+          genres: "RPG, Тактика, Фэнтези",
           tags: "D&D, Пошаговая, Свобода выбора, Кооператив",
           description: bg3Steam?.short_description || "Партийная ролевая игра во вселенной Dungeons & Dragons от Larian Studios.",
           externalId: "1086940",
@@ -1260,7 +1416,7 @@ async function seedWithRunningServer(srv) {
           studio: "CD PROJEKT RED",
           releaseYear: 2020,
           releaseDate: "2020-12-10T00:00:00Z",
-          genres: "Игра, Action-RPG, Открытый мир, Киберпанк",
+          genres: "Action-RPG, Открытый мир, Киберпанк",
           tags: "Найт-Сити, Импланты, Сюжет",
           description: "Приключенческая ролевая игра в мегаполисе Найт-Сити.",
           externalId: "1091500",
@@ -1292,7 +1448,7 @@ async function seedWithRunningServer(srv) {
           studio: "Team Cherry",
           releaseYear: 2017,
           releaseDate: "2017-02-24T00:00:00Z",
-          genres: "Игра, Метроидвания, Инди, Платформер",
+          genres: "Метроидвания, Инди, Платформер",
           tags: "Халлоунест, Сложность, Атмосфера",
           description: "Классическая 2D-метроидвания в заброшенном подземном королевстве насекомых.",
           externalId: "367520",
@@ -1315,7 +1471,7 @@ async function seedWithRunningServer(srv) {
           studio: "Bethesda Game Studios",
           releaseYear: 2023,
           releaseDate: "2023-09-06T00:00:00Z",
-          genres: "Игра, RPG, Научная фантастика, Открытый мир",
+          genres: "RPG, Научная фантастика, Открытый мир",
           tags: "Космос, Планеты, Гринд",
           description: "Космическая RPG от авторов Skyrim и Fallout.",
           externalId: "1716740",
@@ -1342,7 +1498,7 @@ async function seedWithRunningServer(srv) {
           totalPages: 704,
           releaseYear: 1965,
           releaseDate: "1965-08-01T00:00:00Z",
-          genres: "Книга, Научная фантастика, Космоопера, Философия",
+          genres: "Научная фантастика, Космоопера, Философия",
           tags: "Арракис, Пряность, Черви, Империя",
           description: "Монументальная научно-фантастическая сага о пустынной планете Арракис.",
           externalId: "OL893415W",
@@ -1367,7 +1523,7 @@ async function seedWithRunningServer(srv) {
           totalPages: 608,
           releaseYear: 1866,
           releaseDate: "1866-01-01T00:00:00Z",
-          genres: "Книга, Классика, Психологический роман, Детектив",
+          genres: "Классика, Психологический роман, Детектив",
           tags: "Петербург, Философия, Совесть",
           description: "Классический роман о теории Раскольникова и муках совести.",
           externalId: "OL16724722W",
@@ -1392,7 +1548,7 @@ async function seedWithRunningServer(srv) {
           totalPages: 480,
           releaseYear: 2008,
           releaseDate: "2008-01-01T00:00:00Z",
-          genres: "Книга, Научная фантастика, Твёрдая НФ",
+          genres: "Научная фантастика, Твёрдая НФ",
           tags: "Космос, Трисолярис, Физика",
           description: "Первый контакт человечества с инопланетной цивилизацией Трисолярис.",
           externalId: "OL17342297W",
@@ -1415,7 +1571,7 @@ async function seedWithRunningServer(srv) {
           totalPages: 320,
           releaseYear: 1949,
           releaseDate: addDays(now, 14).toISOString(),
-          genres: "Книга, Антиутопия, Классика",
+          genres: "Антиутопия, Классика",
           tags: "Большой Брат, Океания, Тоталитаризм",
           description: "Роман-антиутопия о тоталитарном обществе под вечным наблюдением.",
           externalId: "OL1168083W",
@@ -1490,7 +1646,7 @@ async function seedWithRunningServer(srv) {
     await apiJson("/api/goals", "POST", {
       title: `Пройти 4 игры в ${curYear}`,
       description: "Закрыть ключевые сюжетные RPG и инди-хиты года",
-      icon: "🎮",
+      icon: "game",
       year: curYear,
       targetCount: 4,
       category: "game",
@@ -1498,7 +1654,7 @@ async function seedWithRunningServer(srv) {
     await apiJson("/api/goals", "POST", {
       title: `Посмотреть 5 аниме в ${curYear}`,
       description: "Классика от студии bones и свежие онгоинги",
-      icon: "⛩️",
+      icon: "tv",
       year: curYear,
       targetCount: 5,
       category: "anime",
@@ -1506,7 +1662,7 @@ async function seedWithRunningServer(srv) {
     await apiJson("/api/goals", "POST", {
       title: `Прочитать 4 книги в ${curYear}`,
       description: "Научная фантастика и мировая классика",
-      icon: "📚",
+      icon: "book",
       year: curYear,
       targetCount: 4,
       category: "book",
@@ -1514,7 +1670,7 @@ async function seedWithRunningServer(srv) {
     await apiJson("/api/goals", "POST", {
       title: `Закрыть 12 тайтлов за ${curYear}`,
       description: "Общий годовой вызов по всей библиотеке",
-      icon: "🏆",
+      icon: "trophy",
       year: curYear,
       targetCount: 12,
       category: "all",
@@ -1655,8 +1811,8 @@ async function seedWithRunningServer(srv) {
         FranchiseOrder = 1,
         StartedAt = ?,
         LastActivityAt = ?,
-        NextAutoRefreshAt = ?,
-        ReleaseStatus = 'RELEASING',
+        NextAutoRefreshAt = NULL,
+        ReleaseStatus = 'FINISHED',
         TranslatedSynopsis = ?,
         ExternalId = '20447',
         ExternalSource = 'anilist'
@@ -1677,7 +1833,6 @@ async function seedWithRunningServer(srv) {
       franchiseId,
       toSqliteDate(addDays(now, -14)),
       toSqliteDate(addDays(now, -1)),
-      toSqliteDate(addDays(now, 4)),
       "Ято — незначительный бог без святилища, мечтающий о миллионах последователей. За символические 5 иен он берётся за любую работу, пока не сталкивается с девушкой Хиёри и блудным духом Юкинэ.",
       noragamiIdUpper
     );
@@ -1697,10 +1852,14 @@ async function seedWithRunningServer(srv) {
       toSqliteDate(addDays(now, 14)),
       createdMap.get("book1984").id.toUpperCase()
     );
-    // Set NextAutoRefreshAt on Severance & Noragami Manga & Three-Body
+    // Set NextAutoRefreshAt on current ongoing releases (Severance, Frieren, Noragami Manga)
     db.prepare("UPDATE MediaItems SET NextAutoRefreshAt = ? WHERE Id = ?").run(
       toSqliteDate(addDays(now, 6)),
       createdMap.get("severance").id.toUpperCase()
+    );
+    db.prepare("UPDATE MediaItems SET NextAutoRefreshAt = ? WHERE Id = ?").run(
+      toSqliteDate(addDays(now, 8)),
+      createdMap.get("frieren").id.toUpperCase()
     );
     db.prepare("UPDATE MediaItems SET NextAutoRefreshAt = ? WHERE Id = ?").run(
       toSqliteDate(addDays(now, 11)),
@@ -1773,41 +1932,43 @@ async function seedWithRunningServer(srv) {
       }
     }
 
-    // 8c. Populate rich History Events across multiple months
+    // 8c. Populate rich History Events across multiple months with varied natural times of day
     db.prepare("DELETE FROM Events").run();
     const historyEvents = [
-      { id: createdMap.get("noragami").id, type: 3, oldVal: "1", newVal: "2", daysAgo: 0 },
-      { id: createdMap.get("bg3").id, type: 3, oldVal: "118", newVal: "125", daysAgo: 1 },
-      { id: createdMap.get("severance").id, type: 3, oldVal: "3", newVal: "4", daysAgo: 2 },
-      { id: createdMap.get("hollow").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 3 },
-      { id: createdMap.get("hollow").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 3 },
-      { id: createdMap.get("threebody").id, type: 3, oldVal: "165", newVal: "210", daysAgo: 5 },
-      { id: createdMap.get("noragami_manga").id, type: 3, oldVal: "38", newVal: "45", daysAgo: 7 },
-      { id: createdMap.get("noragami").id, type: 0, oldVal: null, newVal: "Бездомный бог", daysAgo: 14 },
-      { id: createdMap.get("starfield").id, type: 1, oldVal: "1", newVal: "4", daysAgo: 19 },
-      { id: createdMap.get("fmab").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 28 },
-      { id: createdMap.get("fmab").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 28 },
-      { id: createdMap.get("dune").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 35 },
-      { id: createdMap.get("dune").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 35 },
-      { id: createdMap.get("interstellar").id, type: 1, oldVal: "0", newVal: "2", daysAgo: 42 },
-      { id: createdMap.get("yourname").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 58 },
-      { id: createdMap.get("cp2077").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 64 },
-      { id: createdMap.get("berserk").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 72 },
-      { id: createdMap.get("breakingbad").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 95 },
-      { id: createdMap.get("crime").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 118 },
-      { id: createdMap.get("inception").id, type: 1, oldVal: "0", newVal: "2", daysAgo: 130 },
+      { id: createdMap.get("noragami").id, type: 3, oldVal: "1", newVal: "2", daysAgo: 0, hour: 21, minute: 35 },
+      { id: createdMap.get("bg3").id, type: 3, oldVal: "118", newVal: "125", daysAgo: 1, hour: 23, minute: 8 },
+      { id: createdMap.get("severance").id, type: 3, oldVal: "3", newVal: "4", daysAgo: 2, hour: 20, minute: 12 },
+      { id: createdMap.get("hollow").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 3, hour: 18, minute: 45 },
+      { id: createdMap.get("hollow").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 3, hour: 18, minute: 47 },
+      { id: createdMap.get("threebody").id, type: 3, oldVal: "165", newVal: "210", daysAgo: 5, hour: 14, minute: 20 },
+      { id: createdMap.get("noragami_manga").id, type: 3, oldVal: "38", newVal: "45", daysAgo: 7, hour: 19, minute: 15 },
+      { id: createdMap.get("noragami").id, type: 0, oldVal: null, newVal: "Бездомный бог", daysAgo: 14, hour: 12, minute: 5 },
+      { id: createdMap.get("starfield").id, type: 1, oldVal: "1", newVal: "4", daysAgo: 19, hour: 22, minute: 18 },
+      { id: createdMap.get("fmab").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 28, hour: 20, minute: 41 },
+      { id: createdMap.get("fmab").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 28, hour: 20, minute: 43 },
+      { id: createdMap.get("dune").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 35, hour: 16, minute: 52 },
+      { id: createdMap.get("dune").id, type: 2, oldVal: "0", newVal: "10", daysAgo: 35, hour: 16, minute: 54 },
+      { id: createdMap.get("interstellar").id, type: 1, oldVal: "0", newVal: "2", daysAgo: 42, hour: 23, minute: 19 },
+      { id: createdMap.get("yourname").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 58, hour: 19, minute: 48 },
+      { id: createdMap.get("cp2077").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 64, hour: 15, minute: 33 },
+      { id: createdMap.get("berserk").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 72, hour: 21, minute: 7 },
+      { id: createdMap.get("breakingbad").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 95, hour: 22, minute: 14 },
+      { id: createdMap.get("crime").id, type: 1, oldVal: "1", newVal: "2", daysAgo: 118, hour: 17, minute: 26 },
+      { id: createdMap.get("inception").id, type: 1, oldVal: "0", newVal: "2", daysAgo: 130, hour: 13, minute: 50 },
     ];
     const insertEvt = db.prepare(
       "INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES (?, ?, ?, ?, ?, ?)"
     );
     for (const ev of historyEvents) {
+      const evtDate = addDays(now, -ev.daysAgo);
+      evtDate.setUTCHours(ev.hour, ev.minute, (ev.minute * 7) % 60, 0);
       insertEvt.run(
         upperUuid(),
         ev.id.toUpperCase(),
         ev.type,
         ev.oldVal,
         ev.newVal,
-        toSqliteDate(addDays(now, -ev.daysAgo))
+        toSqliteDate(evtDate)
       );
     }
     console.log(`  ✓ Seeded ${historyEvents.length} history events across 4+ months`);

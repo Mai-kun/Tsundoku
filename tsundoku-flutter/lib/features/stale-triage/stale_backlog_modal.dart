@@ -521,7 +521,11 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                 border: Border.all(color: const Color(0x3310B981)),
               ),
               child: const Center(
-                child: Text('🎉', style: TextStyle(fontSize: 26)),
+                child: Icon(
+                  LucideIcons.checkCircle2,
+                  size: 26,
+                  color: Color(0xFF34D399),
+                ),
               ),
             ),
             const SizedBox(height: 16),

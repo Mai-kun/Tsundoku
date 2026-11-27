@@ -266,7 +266,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                       children: [
                         Expanded(
                           child: _buildTypeButton(
-                            icon: '📁',
+                            icon: LucideIcons.folder,
                             label: t.tr('views.listTypeManual'),
                             active: _listType == 'manual',
                             activeColor: accentColor,
@@ -281,7 +281,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: _buildTypeButton(
-                            icon: '⚡',
+                            icon: LucideIcons.zap,
                             label: t.tr('views.listTypeSmart'),
                             active: _listType == 'smart',
                             activeColor: const Color(0xFFA78BFA), // violet-400
@@ -504,13 +504,24 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                     color: const Color(0x668B5CF6),
                                   ),
                                 ),
-                                child: Text(
-                                  '⚡ ${_matchedItems.length}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFDDD6FE),
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.zap,
+                                      size: 12,
+                                      color: Color(0xFFDDD6FE),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${_matchedItems.length}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFDDD6FE),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               if (_matchedItems.isNotEmpty) ...[
@@ -632,7 +643,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
   }
 
   Widget _buildTypeButton({
-    required String icon,
+    required IconData icon,
     required String label,
     required bool active,
     required Color activeColor,
@@ -653,7 +664,11 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(icon, style: const TextStyle(fontSize: 14)),
+            Icon(
+              icon,
+              size: 15,
+              color: active ? activeColor : const Color(0xFF94A3B8),
+            ),
             const SizedBox(width: 6),
             Text(
               label,

@@ -265,7 +265,8 @@ void main() {
     await tester.tap(find.text('Simulate Matches'));
     await tester.pumpAndSettle();
 
-    expect(find.text('⚡ 1'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
   });
 
   testWidgets('switches to smart list with real SmartListBuilder without setState-during-build error',
@@ -283,7 +284,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('⚡ 1'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Аниме'));
     await tester.pump();
@@ -292,6 +294,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('⚡ 0'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsWidgets);
+    expect(find.text('0'), findsOneWidget);
   });
 }

@@ -567,7 +567,7 @@ const Map<String, Object> translations = {
     'unexpected': { 'ru': 'Произошла непредвиденная ошибка.', 'en': 'Something went wrong. Please try again.' },
   },
   'goals':   {
-    'completedBadge': { 'ru': '🎉 Выполнено!', 'en': '🎉 Completed!' },
+    'completedBadge': { 'ru': 'Выполнено', 'en': 'Completed' },
     'createGoal': { 'ru': 'Новая цель', 'en': 'New goal' },
     'deleteGoal': { 'ru': 'Удалить цель', 'en': 'Delete goal' },
     'deleted': { 'ru': 'Цель удалена', 'en': 'Goal deleted' },
@@ -1180,7 +1180,7 @@ const Map<String, Object> translations = {
     'toastOnHold': { 'ru': 'Отложено на паузу', 'en': 'Paused' },
     'toastPlanned': { 'ru': 'Перенесено в планы', 'en': 'Moved to planned' },
     'triageActionLink': { 'ru': 'Провести ревизию заброшенных тайтлов →', 'en': 'Review abandoned titles →' },
-    'triageCompleteTitle': { 'ru': '🎉 Отличная работа!', 'en': '🎉 Great job!' },
+    'triageCompleteTitle': { 'ru': 'Отличная работа!', 'en': 'Great job!' },
   },
   'stats':   {
     'achievements': { 'ru': 'Достижения медиатеки', 'en': 'Library achievements' },
@@ -1362,7 +1362,7 @@ const Map<String, Object> translations = {
     'progress': { 'ru': 'Прогресс', 'en': 'Progress' },
     'ratingDistribution': { 'ru': 'Распределение оценок', 'en': 'Rating distribution' },
     'ratingPsychology': { 'ru': 'Психология оценок', 'en': 'Rating breakdown' },
-    'scopeAll': { 'ru': '⚡ Все с прогрессом', 'en': 'All with progress' },
+    'scopeAll': { 'ru': 'Все с прогрессом', 'en': 'All with progress' },
     'scopeCompleted': { 'ru': '✓ Только завершённые', 'en': 'Completed only' },
     'series': { 'ru': 'Сериалы', 'en': 'TV shows' },
     'tabSummary': { 'ru': 'Сводка', 'en': 'Summary' },
@@ -1544,7 +1544,7 @@ const Map<String, Object> translations = {
     'topGenres': { 'ru': 'Любимые жанры', 'en': 'Top genres' },
     'totalItems': { 'ru': 'Тайтлов в библиотеке', 'en': 'Titles in library' },
     'totalTime': { 'ru': 'Всего времени', 'en': 'Total time' },
-    'tsundokuVerdict': { 'ru': '📚 Истинный дух Цундоку! Стопка запланированного внушительна — библиотека полна будущих открытий. Самое время выбрать тайтл на вечер.', 'en': '📚 The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.' },
+    'tsundokuVerdict': { 'ru': 'Истинный дух Цундоку! Стопка запланированного внушительна — библиотека полна будущих открытий. Самое время выбрать тайтл на вечер.', 'en': 'The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.' },
     'unlocked': { 'ru': 'РАЗБЛОКИРОВАНО ✓', 'en': 'UNLOCKED ✓' },
   },
   'status':   {

@@ -810,7 +810,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 ),
                 _ReviewActionButton(
                   th: th,
-                  label: '⚡ ${t.tr('backgroundJobs.resolveAllPriority')}',
+                  icon: LucideIcons.zap,
+                  label: t.tr('backgroundJobs.resolveAllPriority'),
                   tooltip: 'Автоматически привязать кандидатов с надежным совпадением (балл ≥ 50)',
                   disabled: _resolvingAll || pendingCount == 0,
                   loading: _resolvingAll,
@@ -2417,6 +2418,7 @@ class _JobCard extends StatelessWidget {
 /// Кнопки intro-панели review: resolveAll (accent) / keepAll (secondary).
 class _ReviewActionButton extends StatelessWidget {
   final TsundokuTheme th;
+  final IconData? icon;
   final String label;
   final String tooltip;
   final bool disabled;
@@ -2425,6 +2427,7 @@ class _ReviewActionButton extends StatelessWidget {
 
   const _ReviewActionButton({
     required this.th,
+    this.icon,
     required this.label,
     required this.tooltip,
     required this.disabled,
@@ -2451,14 +2454,22 @@ class _ReviewActionButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (loading)
+              if (loading) ...[
                 const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                       strokeWidth: 2, color: Color(0xFFA5B4FC)),
                 ),
-              const SizedBox(width: 6), // gap-1.5
+                const SizedBox(width: 6), // gap-1.5
+              ] else if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: disabled ? th.textMuted : th.accentSoft,
+                ),
+                const SizedBox(width: 6),
+              ],
               Text(
                 label,
                 style: TextStyle(

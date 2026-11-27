@@ -625,13 +625,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return '${d.toStringAsFixed(i == 0 ? 0 : 1)} ${suffixes[i]}';
   }
 
-  static String _getOfflineDbIcon(String type, String name) {
+  static IconData _getOfflineDbIcon(String type, String name) {
     final lower = '$type $name'.toLowerCase();
-    if (lower.contains('manga') || lower.contains('comic') || lower.contains('ranobe')) return '📚';
-    if (lower.contains('anime')) return '🎬';
-    if (lower.contains('game')) return '🎮';
-    if (lower.contains('book')) return '📖';
-    return '🗄️';
+    if (lower.contains('manga') || lower.contains('comic') || lower.contains('ranobe')) return LucideIcons.bookOpen;
+    if (lower.contains('anime')) return LucideIcons.film;
+    if (lower.contains('game')) return LucideIcons.gamepad2;
+    if (lower.contains('book')) return LucideIcons.book;
+    return LucideIcons.database;
   }
 
   static ({Color accent, Color border, Color surface, Color text}) _sourceTheme(String sourceId, TsundokuTheme theme) {
@@ -980,7 +980,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               Expanded(
                 child: Row(
                   children: [
-                    Text(_getOfflineDbIcon(db.type, db.name), style: const TextStyle(fontSize: 16)),
+                    Icon(
+                      _getOfflineDbIcon(db.type, db.name),
+                      size: 16,
+                      color: const Color(0xFF94A3B8),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

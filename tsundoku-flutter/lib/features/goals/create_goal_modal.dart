@@ -147,28 +147,32 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
     final templates = [
       (
         title: t.tf('goals.modal.templateBooks', [15]),
-        icon: '📚',
+        icon: 'book',
+        iconData: LucideIcons.bookOpen,
         target: 15,
         category: 'book',
         smartQueryJson: null,
       ),
       (
         title: t.tf('goals.modal.templateGames', [10]),
-        icon: '🎮',
+        icon: 'game',
+        iconData: LucideIcons.gamepad2,
         target: 10,
         category: 'game',
         smartQueryJson: null,
       ),
       (
         title: t.tf('goals.modal.templateAnime', [30]),
-        icon: '🍥',
+        icon: 'tv',
+        iconData: LucideIcons.tv,
         target: 30,
         category: 'anime',
         smartQueryJson: null,
       ),
       (
         title: t.tf('goals.modal.templateRetro', [5]),
-        icon: '🕹️',
+        icon: 'film',
+        iconData: LucideIcons.film,
         target: 5,
         category: 'movie',
         smartQueryJson: '{"releaseYearTo":1999,"sortOrder":"desc"}',
@@ -333,8 +337,11 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                         ),
                         child: Row(
                           children: [
-                            Text(tmpl.icon,
-                                style: const TextStyle(fontSize: 20)),
+                            Icon(
+                              tmpl.iconData,
+                              size: 20,
+                              color: const Color(0xFF818CF8),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(

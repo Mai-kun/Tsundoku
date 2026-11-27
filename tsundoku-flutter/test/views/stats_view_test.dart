@@ -202,7 +202,7 @@ void main() {
 
     // Селектор области учета
     expect(find.text('✓ Только завершённые'), findsOneWidget);
-    expect(find.text('⚡ Все с прогрессом'), findsOneWidget);
+    expect(find.text('Все с прогрессом'), findsOneWidget);
 
     // Hero banner
     expect(find.text('35 / 50 (70%)'), findsOneWidget);
@@ -275,7 +275,7 @@ void main() {
       matching: find.byType(AnimatedContainer),
     ).first;
     final allBtn = find.ancestor(
-      of: find.text('⚡ Все с прогрессом'),
+      of: find.text('Все с прогрессом'),
       matching: find.byType(AnimatedContainer),
     ).first;
 

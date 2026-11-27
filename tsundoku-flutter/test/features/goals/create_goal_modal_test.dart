@@ -123,7 +123,7 @@ void main() {
     expect(submittedPayload!.title, 'Прочитать 15 книг 2026');
     expect(submittedPayload!.targetCount, 15);
     expect(submittedPayload!.category, 'book');
-    expect(submittedPayload!.icon, '📚');
+    expect(submittedPayload!.icon, 'book');
     expect(closed, isTrue);
     expect(createdGoal, isNotNull);
   });

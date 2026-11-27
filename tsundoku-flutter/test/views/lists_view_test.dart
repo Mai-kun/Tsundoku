@@ -208,7 +208,8 @@ void main() {
     expect(find.text('Умный топ'), findsOneWidget);
 
     // Smart list badge
-    expect(find.text('⚡ Умный'), findsOneWidget);
+    expect(find.text('Умный'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsOneWidget);
     expect(find.text('anime'), findsOneWidget);
     expect(find.text('★8+'), findsOneWidget);
     expect(find.text('≤24 эп.'), findsOneWidget);
@@ -251,7 +252,8 @@ void main() {
 
     expect(find.text('Sousou no Frieren'), findsOneWidget);
     expect(find.text('Изменить правила'), findsOneWidget);
-    expect(find.text('⚡ Умный'), findsOneWidget);
+    expect(find.text('Умный'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.zap), findsOneWidget);
   });
 
   testWidgets('deleting a list shows confirmation dialog and removes it',

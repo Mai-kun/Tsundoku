@@ -594,13 +594,24 @@ class ListsViewState extends ConsumerState<ListsView> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    Text(
-                      '⚡ ${t.tr('views.smartBadge')}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFC4B5FD),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          LucideIcons.zap,
+                          size: 12,
+                          color: Color(0xFFC4B5FD),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          t.tr('views.smartBadge'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFC4B5FD),
+                          ),
+                        ),
+                      ],
                     ),
                     if (smartQuery.categories.isNotEmpty)
                       Container(
@@ -1081,13 +1092,24 @@ class ListsViewState extends ConsumerState<ListsView> {
                                       color: const Color(0xFFA78BFA).withAlpha(76),
                                     ),
                                   ),
-                                  child: Text(
-                                    '⚡ ${t.tr('views.smartBadge')}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFFDDD6FE),
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.zap,
+                                        size: 11,
+                                        color: Color(0xFFDDD6FE),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        t.tr('views.smartBadge'),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFFDDD6FE),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),

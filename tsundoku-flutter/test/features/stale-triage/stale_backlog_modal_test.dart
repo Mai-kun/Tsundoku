@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ревизия заброшенного бэклога'), findsOneWidget);
-    expect(find.text('🎉 Отличная работа!'), findsOneWidget);
+    expect(find.text('Отличная работа!'), findsOneWidget);
   });
 
   testWidgets('renders stale items with progress and days inactive',

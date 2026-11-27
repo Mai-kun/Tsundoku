@@ -334,6 +334,15 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     ].where((e) => e != null && e.isNotEmpty).join(' · ');
   }
 
+  String? _cleanDescription(String? raw) {
+    if (raw == null) return null;
+    final cleaned = raw
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isEmpty ? null : cleaned;
+  }
+
   String? _countLabel(ExternalMedia result, I18nDictionary t) {
     if (result.totalCount == null) return null;
     final type = _effectiveType(result);
@@ -1064,28 +1073,13 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.tr('searchModal.eyebrow'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.2,
-                              color: Color(0xFFA78BFA), // accent-soft
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            t.tr('searchModal.title'),
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        t.tr('searchModal.title'),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -2124,17 +2118,16 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                   ),
 
                   // Description clamp
-                  if (result.description != null &&
-                      result.description!.isNotEmpty) ...[
+                  if (_cleanDescription(result.description) case final desc?) ...[
                     const SizedBox(height: 6),
                     Text(
-                      result.description!,
+                      desc,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.3,
-                        color: Color(0xFF94A3B8),
+                        color: TsundokuTheme.of(context).textMuted,
                       ),
                     ),
                   ],

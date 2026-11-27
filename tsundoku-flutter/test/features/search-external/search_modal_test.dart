@@ -154,7 +154,7 @@ void main() {
     await tester.pumpWidget(_buildSubject(isOpen: true));
     await tester.pumpAndSettle();
 
-    expect(find.text('Внешние базы'), findsOneWidget);
+    expect(find.text('Внешние базы'), findsNothing);
     expect(find.text('Поиск тайтлов'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Введите название для поиска…'), findsOneWidget);

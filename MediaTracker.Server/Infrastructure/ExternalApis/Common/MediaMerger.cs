@@ -429,9 +429,12 @@ public static class MediaMerger
         return norm is "ranobelib" or "sociallib" or "shikimori" or "mangadex" or "kitsu" or "anilist" or "mangaupdates";
     }
 
+    // Канонические слаги 18+/эротических жанров: классические книги не должны тянуть
+    // эротику из офлайн-дампов ни в каком написании. Сравнение идёт по слагу, который
+    // возвращает GenreNormalizer (отображаемые имена больше не хранятся — локализация на клиенте).
     private static readonly HashSet<string> InappropriateClassicBookGenres = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Hentai", "Хентай", "Эротика", "Ecchi", "Этти", "Эччи", "Etchi", "Adult", "18+", "Smut", "Смат", "Yaoi", "Yuri", "Яой", "Юри", "Erotica", "BDSM", "БДСМ"
+        "hentai", "ecchi", "erotica", "boys_love", "girls_love"
     };
 
     private static IReadOnlyList<string>? FilterIncompatibleGenres(bool isClassicBook, IReadOnlyList<string>? genres)
@@ -439,7 +442,6 @@ public static class MediaMerger
         if (!isClassicBook || genres is null || genres.Count == 0) return genres;
         return genres.Where(g =>
             !InappropriateClassicBookGenres.Contains(g) &&
-            !InappropriateClassicBookGenres.Contains(GenreNormalizer.Normalize(g)) &&
-            !InappropriateClassicBookGenres.Contains(GenreNormalizer.ToRussian(g))).ToList();
+            !InappropriateClassicBookGenres.Contains(GenreNormalizer.Normalize(g))).ToList();
     }
 }

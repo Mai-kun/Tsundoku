@@ -3680,11 +3680,11 @@ public static class RefactorSelfCheck
 
     private static void CheckGenreNormalization(List<string> failures)
     {
-        var expected = new[] { "Action", "Sci-Fi", "UnknownCustomGenre" };
+        var expected = new[] { "action", "sci_fi" };
         AssertTrue(
             failures,
             expected.SequenceEqual(GenreNormalizer.NormalizeList(["Action", "Экшен", "боевик", "Sci-Fi", "Научная фантастика", "UnknownCustomGenre"])),
-            "GenreNormalizer collapses cross-provider duplicates instead of keeping both spellings");
+            "GenreNormalizer collapses cross-provider duplicates into canonical slugs and drops unrecognized tags");
     }
 
     private static void AssertTrue(List<string> failures, bool condition, string label)
@@ -4344,9 +4344,9 @@ public static class RefactorSelfCheck
                 }));
                 var provider = new OpenLibraryMetadataProvider(factory);
                 var dtos = provider.SearchAsync("Dune", CancellationToken.None).GetAwaiter().GetResult();
-                // Subjects are normalized through GenreNormalizer, so the DTO carries the Russian
-                // display name ("Фантастика"), not the raw OpenLibrary subject string.
-                return dtos.FirstOrDefault()?.Genres is { Count: > 0 } && dtos[0].Genres!.Contains("Фантастика");
+                // Subjects are resolved through GenreNormalizer, so the DTO carries the canonical
+                // slug ("sci_fi"), not the raw OpenLibrary subject string.
+                return dtos.FirstOrDefault()?.Genres is { Count: > 0 } && dtos[0].Genres!.Contains("sci_fi");
             }
 
             if (type == typeof(MangaDexMetadataProvider))

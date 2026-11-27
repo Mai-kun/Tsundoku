@@ -423,9 +423,11 @@ public sealed class OpenLibraryMetadataProvider(
         foreach (var sub in subjects)
         {
             if (string.IsNullOrWhiteSpace(sub)) continue;
+            // Контракт хранения жанров — канонические слаги; отображаемые имена
+            // локализуются на клиенте.
             if (GenreNormalizer.IsPrimaryGenre(sub))
             {
-                var normalized = GenreNormalizer.ToRussian(sub);
+                var normalized = GenreNormalizer.Normalize(sub);
                 if (!string.IsNullOrWhiteSpace(normalized) && !list.Contains(normalized, StringComparer.OrdinalIgnoreCase))
                 {
                     list.Add(normalized);

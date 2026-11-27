@@ -26,6 +26,13 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<AppDbContext>(sp => new AppDbContext(connectionString));
 
+        // Карантин жанров: резолвер пишет нераспознанные теги в UnknownGenreTags лениво,
+        // только в момент парсинга. Приёмник подключается до инициализации схемы, чтобы
+        // миграция Genres → канонические слаги тоже карантинила нераспознанные legacy-теги.
+        var genreQuarantineStore = new Features.Settings.GenreQuarantine.UnknownGenreTagStore(connectionString);
+        services.AddSingleton(genreQuarantineStore);
+        Features.Media.GetMediaStats.GenreResolver.SetQuarantineSink(genreQuarantineStore);
+
         services.AddFeatures();
 
         services.AddOptions<ExternalApiOptions>();

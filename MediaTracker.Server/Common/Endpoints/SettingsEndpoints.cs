@@ -9,6 +9,7 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.Storage;
 using MediaTracker.Server.Features.Settings.ApiTokens;
 using MediaTracker.Server.Features.Settings.GetCategoryOrder;
+using MediaTracker.Server.Features.Settings.GenreQuarantine;
 using MediaTracker.Server.Features.Settings.GetSourceKeyStatus;
 using MediaTracker.Server.Features.Settings.GetSourcePriority;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
@@ -636,6 +637,26 @@ public static class SettingsEndpoints
         })
             .WithTags("Настройки / Settings")
             .WithSummary("Очистить кэш поисковых запросов");
+
+        // Карантин жанров: нераспознанные теги, отфильтрованные резолвером при парсинге
+        // (они не попадают в Genres тайтлов). Таблица наполняется лениво, только в момент
+        // парсинга — без фоновых таймеров, так что Idle Sleep не нарушается.
+        group.MapGet("/genres/quarantine", async (
+                [FromServices] UnknownGenreTagStore store,
+                CancellationToken ct) =>
+            Results.Ok(await store.GetTopAsync(UnknownGenreTagStore.DefaultTopLimit, ct)))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Топ нераспознанных жанровых тегов (карантин)");
+
+        group.MapDelete("/genres/quarantine", async (
+            [FromServices] UnknownGenreTagStore store,
+            CancellationToken ct) =>
+        {
+            await store.ClearAsync(ct);
+            return Results.NoContent();
+        })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Очистить карантин жанровых тегов");
 
         // Единый портативный файл настроек settings.jsonc рядом с исполняемым файлом: типизированный
         // снимок, атомарная запись с восстановлением комментариев и перенос между устройствами.

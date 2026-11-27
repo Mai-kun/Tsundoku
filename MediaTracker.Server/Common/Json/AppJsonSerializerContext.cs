@@ -24,6 +24,7 @@ using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Features.Seasons.UpdateSeasonProgress;
 using MediaTracker.Server.Features.Settings.ApiTokens;
+using MediaTracker.Server.Features.Settings.GenreQuarantine;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Features.Settings.ResetData;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
@@ -199,6 +200,14 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(OfflineDatabasesSummaryDto))]
 [JsonSerializable(typeof(SearchCacheInfoDto))]
 [JsonSerializable(typeof(TelemetryDto))]
+// --- Genre dictionary + quarantine (Features/Media/GetMediaStats, Features/Settings/GenreQuarantine) ---
+[JsonSerializable(typeof(GenreDictionaryModel))]
+[JsonSerializable(typeof(GenreTaxonomyNode))]
+[JsonSerializable(typeof(Dictionary<string, GenreTaxonomyNode>))]
+[JsonSerializable(typeof(Dictionary<string, Dictionary<string, string[]>>))]
+[JsonSerializable(typeof(UnknownGenreTagDto))]
+[JsonSerializable(typeof(List<UnknownGenreTagDto>))]
+[JsonSerializable(typeof(IReadOnlyList<UnknownGenreTagDto>))]
 // --- Privacy-first library export (import-compatible with CustomImportParser) ---
 [JsonSerializable(typeof(LibraryExportItemDto))]
 [JsonSerializable(typeof(List<LibraryExportItemDto>))]

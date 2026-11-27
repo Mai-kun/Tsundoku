@@ -239,14 +239,14 @@ public class TasteProfileCoverageTests
 
         var profile = TasteProfileCalculator.Calculate(items, Stats(), onlyCompleted: false);
 
-        profile.GenreParadox.Should().HaveCount(2); // "Solo" (1 tracked) is filtered out
-        profile.GenreParadox[0].Genre.Should().Be("Action");
+        profile.GenreParadox.Should().HaveCount(2); // "Solo" неизвестен резолверу — в жанры не попадает
+        profile.GenreParadox[0].Genre.Should().Be("action");
         profile.GenreParadox[0].Total.Should().Be(3);
         profile.GenreParadox[0].Completed.Should().Be(1);
         profile.GenreParadox[0].Dropped.Should().Be(1);
         profile.GenreParadox[0].CompletionRate.Should().Be(33.3);
         profile.GenreParadox[0].DropRate.Should().Be(33.3);
-        profile.GenreParadox[1].Genre.Should().Be("Drama");
+        profile.GenreParadox[1].Genre.Should().Be("drama");
         profile.GenreParadox[1].CompletionRate.Should().Be(100.0);
         profile.GenreParadox[1].DropRate.Should().Be(0.0);
     }
@@ -263,7 +263,7 @@ public class TasteProfileCoverageTests
         var profile = TasteProfileCalculator.Calculate(items, Stats(), onlyCompleted: false);
 
         profile.GenreParadox.Should().HaveCount(2);
-        profile.GenreParadox.Select(g => g.Genre).Should().Contain(["Action", "Drama"]);
+        profile.GenreParadox.Select(g => g.Genre).Should().Contain(["action", "drama"]);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public class TasteProfileCoverageTests
 
         profile.GenreParadox.Should().HaveCount(6);
         profile.GenreParadox.Select(g => g.Genre)
-            .Should().BeEquivalentTo(["Action", "Comedy", "Drama", "Fantasy", "Horror", "Mystery"], o => o.WithStrictOrdering());
+            .Should().BeEquivalentTo(["action", "comedy", "drama", "fantasy", "horror", "mystery"], o => o.WithStrictOrdering());
     }
 
     [Fact]
@@ -295,7 +295,7 @@ public class TasteProfileCoverageTests
         var profile = TasteProfileCalculator.Calculate(items, Stats(), onlyCompleted: false);
 
         profile.GenreParadox.Select(g => g.Genre).Should()
-            .BeEquivalentTo(["Action", "RPG", "Drama", "Sci-Fi", "Comedy", "Romance"]);
+            .BeEquivalentTo(["action", "rpg", "drama", "sci_fi", "comedy", "romance"]);
     }
 
     [Fact]
@@ -316,14 +316,14 @@ public class TasteProfileCoverageTests
         var profile = TasteProfileCalculator.Calculate(items, Stats(), onlyCompleted: true);
 
         profile.GenreRadar.Should().HaveCount(6); // Western (alphabetically last) is dropped
-        profile.GenreRadar[0].Genre.Should().Be("Romance");
+        profile.GenreRadar[0].Genre.Should().Be("romance");
         profile.GenreRadar[0].VolumeScore.Should().Be(100.0);
         profile.GenreRadar[0].AverageScore.Should().Be(8.5);
-        profile.GenreRadar.Should().Contain(e => e.Genre == "Comedy" && e.AverageScore == 0.0);
-        profile.GenreRadar.Should().Contain(e => e.Genre == "Fantasy" && e.AverageScore == 0.0);
-        profile.GenreRadar.Where(e => e.Genre is "Drama" or "Horror" or "Mystery")
+        profile.GenreRadar.Should().Contain(e => e.Genre == "comedy" && e.AverageScore == 0.0);
+        profile.GenreRadar.Should().Contain(e => e.Genre == "fantasy" && e.AverageScore == 0.0);
+        profile.GenreRadar.Where(e => e.Genre is "drama" or "horror" or "mystery")
             .Should().OnlyContain(e => e.VolumeScore == 50.0);
-        profile.GenreRadar.Should().NotContain(e => e.Genre == "Western");
+        profile.GenreRadar.Should().NotContain(e => e.Genre == "western");
     }
 
     [Fact]
@@ -669,13 +669,13 @@ public class GetMediaStatsHandlerTests
     }
 
     [Fact]
-    public void GenreNormalizer_ShouldFilterMediaTypesAndTranslateBoardAndCard()
+    public void GenreNormalizer_ShouldFilterMediaTypes_AndProduceCanonicalSlugs()
     {
-        GenreNormalizer.ToRussian("Board & Card").Should().Be("Настольные и карточные");
-
+        // Контракт хранения жанров — канонические слаги; форматы («аниме», «книга», «игра»,
+        // «сериал», «фильм») в жанры не попадают вовсе.
         var normalized = GenreNormalizer.NormalizeList(
             ["Anime", "Book", "Manga", "Movie", "TV Show", "Game", "Аниме", "Книга", "Манга", "Сериал", "Фильм", "Игра", "Action", "Board & Card"]);
-        normalized.Should().BeEquivalentTo(["Action", "Board & Card"], o => o.WithStrictOrdering());
+        normalized.Should().BeEquivalentTo(["action", "board_and_card"], o => o.WithStrictOrdering());
 
         var items = new List<MediaItem>
         {
@@ -684,10 +684,10 @@ public class GetMediaStatsHandlerTests
         };
 
         var stats = AdvancedStatsCalculator.Calculate(items, new DateTime(2026, 10, 7, 12, 0, 0, DateTimeKind.Utc), onlyCompleted: true);
-        stats.TopGenres.Select(g => g.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
+        stats.TopGenres.Select(g => g.Genre).Should().BeEquivalentTo(["action", "board_and_card"]);
 
         var profile = TasteProfileCalculator.Calculate(items, stats, onlyCompleted: true);
-        profile.GenreRadar.Select(a => a.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
-        profile.GenreParadox.Select(p => p.Genre).Should().BeEquivalentTo(["Action", "Board & Card"]);
+        profile.GenreRadar.Select(a => a.Genre).Should().BeEquivalentTo(["action", "board_and_card"]);
+        profile.GenreParadox.Select(p => p.Genre).Should().BeEquivalentTo(["action", "board_and_card"]);
     }
 }

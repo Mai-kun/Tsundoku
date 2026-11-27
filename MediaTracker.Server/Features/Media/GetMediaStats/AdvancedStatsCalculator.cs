@@ -311,14 +311,11 @@ public static class AdvancedStatsCalculator
 
             foreach (var genre in GenreNormalizer.ExtractGenres(item.Genres))
             {
-                var normalized = GenreNormalizer.Normalize(genre);
-                if (string.IsNullOrWhiteSpace(normalized))
+                foreach (var slug in GenreResolver.Resolve(genre))
                 {
-                    continue;
+                    genreCounts[slug] = genreCounts.GetValueOrDefault(slug) + 1;
+                    totalGenreOccurrences++;
                 }
-
-                genreCounts[normalized] = genreCounts.GetValueOrDefault(normalized) + 1;
-                totalGenreOccurrences++;
             }
         }
 
@@ -354,10 +351,9 @@ public static class AdvancedStatsCalculator
 
             foreach (var genre in GenreNormalizer.ExtractGenres(item.Genres))
             {
-                var normalized = GenreNormalizer.Normalize(genre);
-                if (!string.IsNullOrWhiteSpace(normalized))
+                foreach (var slug in GenreResolver.Resolve(genre))
                 {
-                    counts[normalized] = counts.GetValueOrDefault(normalized) + 1;
+                    counts[slug] = counts.GetValueOrDefault(slug) + 1;
                 }
             }
         }

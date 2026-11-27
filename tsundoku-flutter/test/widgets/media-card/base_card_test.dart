@@ -302,4 +302,33 @@ void main() {
     await tester.pump();
     expect(openCount, 1);
   });
+
+  testWidgets(
+      'needsReview-бейдж в правом верхнем углу не перекрывает название/автора внизу',
+      (tester) async {
+    final item = bookItem().copyWithFields(syncStatus: SyncStatus.needsReview);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 240,
+            height: 360,
+            child: BaseCard(
+              props: MediaCardProps(item: item),
+              children: const Text('Врата Штейна'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    final badgeRect = tester.getRect(find.text('Уточнить'));
+    final titleRect = tester.getRect(find.text('Врата Штейна'));
+    final cardRect = tester.getRect(find.byType(BaseCard));
+    expect(badgeRect.top, lessThan(cardRect.top + 40));
+    expect(badgeRect.right, greaterThan(cardRect.center.dx));
+    expect(badgeRect.bottom, lessThan(titleRect.top));
+  });
 }

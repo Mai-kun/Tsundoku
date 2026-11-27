@@ -170,12 +170,12 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             ),
           ),
 
-        // needsReview-кнопка
+        // needsReview-пилюля в правом верхнем углу, чтобы не перекрывать
+        // название и автора в нижней части карточки.
         if (widget.needsReview)
           Positioned(
-            left: 10, // inset-x-2.5
-            right: 10,
-            bottom: 10, // bottom-2.5
+            top: widget.actions != null ? 44 : 8,
+            right: 8,
             child: _NeedsReviewButton(onPressed: () {
               ref
                   .read(jobsClientProvider.notifier)
@@ -217,9 +217,8 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
   }
 }
 
-/// `bg-amber-500/90 … hover:bg-amber-400` кнопка «Уточнить» с lucide
-/// AlertTriangle 16px; click не всплывает в карточку (внутренний GestureDetector
-/// выигрывает арену — Svelte stopPropagation эквивалентен).
+/// Компактная пилюля «Уточнить» в правом верхнем углу: тёмно-янтарный фон
+/// `#2A1F0D` и рамка `#F59E0B`; click не всплывает в карточку.
 class _NeedsReviewButton extends StatefulWidget {
   final VoidCallback onPressed;
 
@@ -242,27 +241,18 @@ class _NeedsReviewButtonState extends State<_NeedsReviewButton> {
         child: GestureDetector(
           onTap: widget.onPressed,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // px-2.5 py-1
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              // bg-amber-500/90; hover:bg-amber-400 (без альфы)
               color: _hovered
-                  ? const Color(0xFFFBBF24)
-                  : const Color(0xE6F59E0B),
-              borderRadius: BorderRadius.circular(6), // rounded-md
+                  ? const Color(0xFF3B2B12)
+                  : const Color(0xFF2A1F0D),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFF59E0B)),
               boxShadow: const [
-                // shadow-lg
                 BoxShadow(
-                  color: Color(0x1A000000),
-                  offset: Offset(0, 10),
-                  blurRadius: 15,
-                  spreadRadius: -3,
-                ),
-                BoxShadow(
-                  color: Color(0x1A000000),
+                  color: Color(0x33000000),
                   offset: Offset(0, 4),
-                  blurRadius: 6,
-                  spreadRadius: -4,
+                  blurRadius: 8,
                 ),
               ],
             ),
@@ -271,21 +261,19 @@ class _NeedsReviewButtonState extends State<_NeedsReviewButton> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
-                  LucideIcons.triangleAlert, // AlertTriangle
-                  size: 16,
-                  color: Colors.black,
+                  LucideIcons.triangleAlert,
+                  size: 12,
+                  color: Color(0xFFFBBF24),
                 ),
-                const SizedBox(width: 4), // gap-1
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11, // text-[11px]
-                      fontWeight: FontWeight.w700, // font-bold
-                      color: Colors.black,
-                    ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFFDE68A),
                   ),
                 ),
               ],

@@ -1,0 +1,407 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
+import 'package:tsundoku_flutter/main.dart';
+import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+import 'package:tsundoku_flutter/views/category_view.dart'
+    show SavedCategoryState, categoryCache, savedCategoryState;
+import 'package:tsundoku_flutter/views/home_view.dart'
+    show HomePayload, homeCache, homeKey;
+import 'package:tsundoku_flutter/views/server_connect_view.dart';
+
+class _RecordingAdapter implements HttpClientAdapter {
+  final List<RequestOptions> requests = <RequestOptions>[];
+
+  _RecordingAdapter();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    if (options.responseType == ResponseType.stream) {
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {Headers.contentTypeHeader: ['text/event-stream']},
+      );
+    }
+    return ResponseBody.fromString(
+      jsonEncode(const <dynamic>[]),
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _FakeConnectionsStorage implements ServerConnectionsStorage {
+  ServerConnectionsData? stored;
+  List<String> discovered;
+
+  _FakeConnectionsStorage({
+    this.stored,
+    this.discovered = const <String>[kDefaultLocalServerUrl],
+  });
+
+  @override
+  Future<ServerConnectionsData?> load() async => stored;
+
+  @override
+  Future<void> save(ServerConnectionsData data) async {
+    stored = data;
+  }
+
+  @override
+  Future<List<String>> discoverLocalUrls() async => discovered;
+}
+
+MediaItem _sampleItem(String id) => MediaItem.fromJson(<String, dynamic>{
+      'id': id,
+      'type': 'book',
+      'title': 'Sample $id',
+      'status': 1,
+      'createdAt': '2026-11-01T00:00:00Z',
+    });
+
+MediaDetail _sampleDetail(String id) => MediaDetail.fromJson(<String, dynamic>{
+      'id': id,
+      'type': 'book',
+      'title': 'Detail $id',
+      'status': 1,
+      'createdAt': '2026-11-01T00:00:00Z',
+    });
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    homeCache.clear();
+    categoryCache.clear();
+    savedCategoryState.clear();
+  });
+
+  group('DefaultServerConnectionsStorage (connections.json + SharedPreferences fallback)', () {
+    test('saves and loads multiple ServerProfile entries from connections.json file',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('tsundoku_conn_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+      final filePath = '${tempDir.path}${Platform.pathSeparator}connections.json';
+      final storage = DefaultServerConnectionsStorage(customFilePath: filePath);
+
+      const data = ServerConnectionsData(
+        activeProfileId: 'nas',
+        profiles: [
+          ServerProfile(
+            id: 'local',
+            name: 'Локальный сервер',
+            url: 'http://127.0.0.1:5000',
+            isLocalAuto: true,
+          ),
+          ServerProfile(
+            id: 'nas',
+            name: 'Домашний NAS',
+            url: 'http://192.168.1.50:5002',
+            apiToken: 'tsk_live_secret',
+          ),
+        ],
+      );
+
+      await storage.save(data);
+      expect(await File(filePath).exists(), isTrue);
+
+      final loaded = await storage.load();
+      expect(loaded, isNotNull);
+      expect(loaded!.activeProfileId, 'nas');
+      expect(loaded.profiles.length, 2);
+      expect(loaded.profiles[0].isLocalAuto, isTrue);
+      expect(loaded.profiles[1].name, 'Домашний NAS');
+      expect(loaded.profiles[1].url, 'http://192.168.1.50:5002');
+      expect(loaded.profiles[1].apiToken, 'tsk_live_secret');
+    });
+
+    test('falls back to SharedPreferences when connections.json path is unreadable',
+        () async {
+      final storage = const DefaultServerConnectionsStorage(
+        customFilePath: '/nonexistent_dir_read_only/sub/connections.json',
+      );
+      const data = ServerConnectionsData(
+        activeProfileId: 'p1',
+        profiles: [
+          ServerProfile(
+            id: 'p1',
+            name: 'Порт 5002',
+            url: 'http://127.0.0.1:5002',
+          ),
+        ],
+      );
+      await storage.save(data);
+
+      final loaded = await storage.load();
+      expect(loaded, isNotNull);
+      expect(loaded!.activeProfileId, 'p1');
+      expect(loaded.profiles.single.url, 'http://127.0.0.1:5002');
+    });
+  });
+
+  group('ServerConnectionsController startup, switching, caches and auth token', () {
+    test('CLI --url saves/updates local profile and skips connect screen',
+        () async {
+      final storage = _FakeConnectionsStorage();
+      final container = ProviderContainer(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async =>
+                  const ServerPingResult(ServerPingStatus.offline),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container
+          .read(serverConnectionsProvider.notifier)
+          .resolveStartup(cliUrl: 'http://127.0.0.1:5123/');
+
+      final state = container.read(serverConnectionsProvider);
+      expect(state.isInitialized, isTrue);
+      expect(state.needsServerSelection, isFalse);
+      expect(state.activeProfile?.url, 'http://127.0.0.1:5123');
+      expect(state.activeProfile?.isLocalAuto, isTrue);
+      expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5123');
+      expect(storage.stored?.profiles.single.name, 'Локальный сервер');
+    });
+
+    test('auto-discovers local server on first run when no profiles exist',
+        () async {
+      final storage = _FakeConnectionsStorage(
+        discovered: const ['http://127.0.0.1:5055', 'http://127.0.0.1:5000'],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (url, {apiToken}) async => url == 'http://127.0.0.1:5055'
+                  ? const ServerPingResult(ServerPingStatus.online)
+                  : const ServerPingResult(ServerPingStatus.offline),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+
+      final state = container.read(serverConnectionsProvider);
+      expect(state.needsServerSelection, isFalse);
+      expect(state.activeProfile?.url, 'http://127.0.0.1:5055');
+      expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5055');
+    });
+
+    test('shows ServerConnectView when no saved or local server responds',
+        () async {
+      final storage = _FakeConnectionsStorage();
+      final container = ProviderContainer(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async =>
+                  const ServerPingResult(ServerPingStatus.offline),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+
+      final state = container.read(serverConnectionsProvider);
+      expect(state.isInitialized, isTrue);
+      expect(state.needsServerSelection, isTrue);
+    });
+
+    test('switchToProfile updates URL/token, clears all in-memory caches and bumps epoch',
+        () async {
+      final storage = _FakeConnectionsStorage(
+        stored: const ServerConnectionsData(
+          activeProfileId: 'srv1',
+          profiles: [
+            ServerProfile(
+              id: 'srv1',
+              name: 'Локальный сервер',
+              url: 'http://127.0.0.1:5000',
+              isLocalAuto: true,
+            ),
+            ServerProfile(
+              id: 'srv2',
+              name: 'Домашний NAS',
+              url: 'http://192.168.1.50:5002',
+              apiToken: 'tsk_live_abc',
+            ),
+          ],
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async =>
+                  const ServerPingResult(ServerPingStatus.online),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+
+      // Seed in-memory caches before switching
+      homeCache.set(
+        homeKey,
+        HomePayload(
+          inProgress: [_sampleItem('1')],
+          upNext: const [],
+          recentlyCompleted: const [],
+        ),
+      );
+      categoryCache.set('book', [_sampleItem('2')]);
+      savedCategoryState['book'] = const SavedCategoryState(
+        status: StatusFilter.all(),
+        sort: 'newest',
+        groupBy: 'status',
+        search: 'dune',
+      );
+      container
+          .read(mediaDetailCacheProvider)
+          .set('1', _sampleDetail('1'));
+      final prevEpoch = container.read(serverSessionEpochProvider);
+
+      await container
+          .read(serverConnectionsProvider.notifier)
+          .switchToProfile('srv2');
+
+      expect(container.read(serverConnectionsProvider).activeProfileId, 'srv2');
+      expect(container.read(apiBaseUrlProvider), 'http://192.168.1.50:5002');
+      expect(container.read(apiTokenProvider), 'tsk_live_abc');
+      expect(homeCache.peek(homeKey), isNull);
+      expect(categoryCache.peek('book'), isNull);
+      expect(savedCategoryState.containsKey('book'), isFalse);
+      expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
+      expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
+    });
+
+    test('apiToken propagates to TsundokuApi Dio requests and JobsClient SSE stream',
+        () async {
+      final adapter = _RecordingAdapter();
+      final dio = Dio(BaseOptions(
+        baseUrl: 'http://192.168.1.50:5000',
+        headers: TsundokuApi.authHeadersForToken('tsk_live_xyz'),
+      ))
+        ..httpClientAdapter = adapter;
+      final api = TsundokuApi(dio, apiToken: 'tsk_live_xyz');
+
+      await api.getSources();
+      expect(adapter.requests.single.headers['Authorization'], 'Bearer tsk_live_xyz');
+      expect(adapter.requests.single.headers['X-Api-Key'], 'tsk_live_xyz');
+
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final jobsCtrl = container.read(jobsClientProvider.notifier)
+        ..attachApi(api);
+      jobsCtrl.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      jobsCtrl.disconnect();
+
+      final sseReq =
+          adapter.requests.firstWhere((r) => r.path == '/api/jobs/stream');
+      expect(sseReq.headers['Authorization'], 'Bearer tsk_live_xyz');
+      expect(sseReq.headers['X-Api-Key'], 'tsk_live_xyz');
+    });
+
+    testWidgets('TsundokuImage passes Authorization and X-Api-Key headers from apiTokenProvider',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiBaseUrlProvider.overrideWith(
+              () => ApiBaseUrlController('http://192.168.1.50:5000'),
+            ),
+            apiTokenProvider.overrideWith(
+              () => ApiTokenController('tsk_live_img'),
+            ),
+          ],
+          child: const MaterialApp(
+            home: TsundokuImage(src: '/media-assets/1/cover/thumb.webp'),
+          ),
+        ),
+      );
+
+      final image = tester.widget<Image>(find.byType(Image));
+      final provider = image.image;
+      final net = (provider is ResizeImage ? provider.imageProvider : provider)
+          as NetworkImage;
+      expect(net.url, 'http://192.168.1.50:5000/media-assets/1/cover/thumb.webp');
+      expect(net.headers?['Authorization'], 'Bearer tsk_live_img');
+      expect(net.headers?['X-Api-Key'], 'tsk_live_img');
+    });
+  });
+
+  group('TsundokuRoot & ServerConnectView widget flow', () {
+    testWidgets('renders ServerConnectView when local server is not found',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final storage = _FakeConnectionsStorage();
+      final ctrl = ServerConnectionsController(
+        storage: storage,
+        pinger: (_, {apiToken}) async =>
+            const ServerPingResult(ServerPingStatus.offline, 'Сервер недоступен'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            serverConnectionsProvider.overrideWith(() => ctrl),
+          ],
+          child: const TsundokuRoot(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ServerConnectView), findsOneWidget);
+      expect(find.text('Подключение к серверу Tsundoku'), findsOneWidget);
+      expect(find.text('Подключиться и сохранить'), findsOneWidget);
+      expect(find.text('Искать локальный сервер'), findsOneWidget);
+    });
+  });
+}

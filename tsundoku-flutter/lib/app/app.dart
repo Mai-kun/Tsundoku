@@ -34,6 +34,7 @@ import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
 import '../shared/i18n/index.dart';
 import '../shared/api/offline_mode.dart';
+import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
 import '../shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
 import '../shared/theme/tsundoku_tokens.dart';
@@ -99,14 +100,19 @@ class TsundokuApp extends StatelessWidget {
       },
       home: ProviderScope(
         overrides: (providerOverrides ?? const <dynamic>[]).cast(),
-        child: const _AppRouter(),
+        child: Consumer(
+          builder: (context, ref, _) {
+            final epoch = ref.watch(serverSessionEpochProvider);
+            return _AppRouter(key: ValueKey('app-router-$epoch'));
+          },
+        ),
       ),
     );
   }
 }
 
 class _AppRouter extends ConsumerStatefulWidget {
-  const _AppRouter();
+  const _AppRouter({super.key});
 
   @override
   ConsumerState<_AppRouter> createState() => _AppRouterState();

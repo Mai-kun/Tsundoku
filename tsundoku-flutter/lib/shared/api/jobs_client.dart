@@ -163,15 +163,23 @@ class JobsClientController extends Notifier<JobsState> {
       });
 
   Future<dynamic> _dioFetchStream(String path) {
+    final headers = api.authHeaders;
     return api.dio.fetch<ResponseBody>(
       RequestOptions(
+        baseUrl: api.dio.options.baseUrl,
         path: path,
         method: 'GET',
+        headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
         responseType: ResponseType.stream,
         sendTimeout: TsundokuApi.requestTimeout,
         receiveTimeout: Duration.zero,
       ),
     );
+  }
+
+  void reset() {
+    disconnect();
+    state = const JobsState();
   }
 
   void disconnect() {

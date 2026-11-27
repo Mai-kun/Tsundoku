@@ -45,9 +45,13 @@ String buildCacheBustedImageUrl(
 
 /// Evicts both the base [NetworkImage] and any [ResizeImage] wrapper from
 /// Flutter's in-memory image cache so subsequent attempts hit the server.
-void evictTsundokuImageCache(String url, {int? cacheWidth}) {
+void evictTsundokuImageCache(
+  String url, {
+  int? cacheWidth,
+  Map<String, String>? headers,
+}) {
   if (url.isEmpty) return;
-  final network = NetworkImage(url);
+  final network = NetworkImage(url, headers: headers);
   PaintingBinding.instance.imageCache.evict(network);
   if (cacheWidth != null && cacheWidth > 0) {
     PaintingBinding.instance.imageCache.evict(
@@ -163,6 +167,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
   String? _lastBaseResolvedUrl;
   String? _lastRequestUrl;
   int? _lastCacheWidth;
+  Map<String, String>? _lastHeaders;
 
   int? _resolveCacheWidth(BuildContext context) {
     if (widget.fullSize) return null;
@@ -204,10 +209,18 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     final baseUrl = _lastBaseResolvedUrl;
     final reqUrl = _lastRequestUrl;
     if (baseUrl != null) {
-      evictTsundokuImageCache(baseUrl, cacheWidth: _lastCacheWidth);
+      evictTsundokuImageCache(
+        baseUrl,
+        cacheWidth: _lastCacheWidth,
+        headers: _lastHeaders,
+      );
     }
     if (reqUrl != null && reqUrl != baseUrl) {
-      evictTsundokuImageCache(reqUrl, cacheWidth: _lastCacheWidth);
+      evictTsundokuImageCache(
+        reqUrl,
+        cacheWidth: _lastCacheWidth,
+        headers: _lastHeaders,
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -289,6 +302,9 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     }
 
     final cw = _resolveCacheWidth(context);
+    final apiToken = ref.watch(apiTokenProvider);
+    final authHeaders = TsundokuApi.authHeadersForToken(apiToken);
+    final headers = authHeaders.isEmpty ? null : authHeaders;
     final requestUrl = buildCacheBustedImageUrl(
       resolvedUrl,
       retryAttempt: _retryAttempt,
@@ -297,9 +313,11 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     _lastBaseResolvedUrl = resolvedUrl;
     _lastRequestUrl = requestUrl;
     _lastCacheWidth = cw;
+    _lastHeaders = headers;
 
     return Image.network(
       requestUrl,
+      headers: headers,
       width: widget.width,
       height: widget.height,
       cacheWidth: cw,

@@ -419,6 +419,7 @@ class OfflineModeResponse {
 /// `baseUrl` нигде не хардкодится и приходит извне (аргумент UI-бинаря).
 class TsundokuApi {
   final Dio dio;
+  final String? apiToken;
   final Duration connectionRetryDelay;
 
   /// networkActivity.begin/end — аналоги в [_guard]; в приложении
@@ -430,19 +431,44 @@ class TsundokuApi {
 
   TsundokuApi(
     this.dio, {
+    this.apiToken,
     this.connectionRetryDelay = const Duration(milliseconds: 150),
   });
 
+  /// Заголовки авторизации для `Authorization: Bearer <token>` и `X-Api-Key`.
+  static Map<String, String> authHeadersForToken(String? token) {
+    final trimmed = token?.trim();
+    if (trimmed == null || trimmed.isEmpty) return const <String, String>{};
+    return <String, String>{
+      'Authorization': 'Bearer $trimmed',
+      'X-Api-Key': trimmed,
+    };
+  }
+
+  /// Текущие заголовки авторизации клиента (используются в Dio и SSE-потоке).
+  Map<String, String> get authHeaders {
+    final fromToken = authHeadersForToken(apiToken);
+    if (fromToken.isNotEmpty) return fromToken;
+    final out = <String, String>{};
+    final auth = dio.options.headers['Authorization'];
+    final key = dio.options.headers['X-Api-Key'];
+    if (auth is String && auth.trim().isNotEmpty) out['Authorization'] = auth;
+    if (key is String && key.trim().isNotEmpty) out['X-Api-Key'] = key;
+    return out;
+  }
+
   /// Конструктор приложения: dio с baseUrl + 15s timeouts (аналог
   /// `AbortSignal.timeout(15000)` в apiFetch).
-  factory TsundokuApi.create({required String baseUrl}) {
+  factory TsundokuApi.create({required String baseUrl, String? apiToken}) {
+    final headers = authHeadersForToken(apiToken);
     final dio = Dio(BaseOptions(
       baseUrl: baseUrl,
+      headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
       connectTimeout: requestTimeout,
       receiveTimeout: requestTimeout,
       sendTimeout: requestTimeout,
     ));
-    return TsundokuApi(dio);
+    return TsundokuApi(dio, apiToken: apiToken);
   }
 
   /// Абсолютный URL запроса из baseUrl + path (платформенные вызовы/тесты).
@@ -513,22 +539,25 @@ class TsundokuApi {
     CancelToken? cancelToken,
     ResponseType? responseType,
     String? contentType,
-  }) =>
-      RequestOptions(
-        baseUrl: dio.options.baseUrl,
-        path: path,
-        method: method,
-        data: body,
-        queryParameters: query ?? const <String, dynamic>{},
-        cancelToken: cancelToken,
-        responseType: responseType ?? ResponseType.json,
-        contentType: contentType,
-        // Не-2xx не бросает DioException: статус обрабатывает _isOk/_throwApiError
-        // (1-в-1 с throwApiError(response) из TS).
-        validateStatus: (_) => true,
-        sendTimeout: requestTimeout,
-        receiveTimeout: requestTimeout,
-      );
+  }) {
+    final headers = authHeaders;
+    return RequestOptions(
+      baseUrl: dio.options.baseUrl,
+      path: path,
+      method: method,
+      data: body,
+      headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+      queryParameters: query ?? const <String, dynamic>{},
+      cancelToken: cancelToken,
+      responseType: responseType ?? ResponseType.json,
+      contentType: contentType,
+      // Не-2xx не бросает DioException: статус обрабатывает _isOk/_throwApiError
+      // (1-в-1 с throwApiError(response) из TS).
+      validateStatus: (_) => true,
+      sendTimeout: requestTimeout,
+      receiveTimeout: requestTimeout,
+    );
+  }
 
   Future<Never> _throwApiError(Response<dynamic> response) async {
     Object? payload;
@@ -1772,8 +1801,28 @@ class ApiBaseUrlController extends Notifier<String> {
 final apiBaseUrlProvider =
     NotifierProvider<ApiBaseUrlController, String>(ApiBaseUrlController.new);
 
+class ApiTokenController extends Notifier<String?> {
+  final String? _initialToken;
+
+  ApiTokenController([this._initialToken]);
+
+  @override
+  String? build() => _initialToken;
+
+  void set(String? token) {
+    final trimmed = token?.trim();
+    state = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+}
+
+final apiTokenProvider =
+    NotifierProvider<ApiTokenController, String?>(ApiTokenController.new);
+
 final apiClientProvider = Provider<TsundokuApi>((ref) {
-  final api = TsundokuApi.create(baseUrl: ref.watch(apiBaseUrlProvider));
+  final api = TsundokuApi.create(
+    baseUrl: ref.watch(apiBaseUrlProvider),
+    apiToken: ref.watch(apiTokenProvider),
+  );
   final activity = ref.read(networkActivityProvider.notifier);
   var disposed = false;
   api

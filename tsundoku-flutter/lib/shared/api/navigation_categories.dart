@@ -84,6 +84,12 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
     return null;
   }
 
+  void reset() {
+    _loaded = false;
+    _loadPromise = null;
+    state = const <PromotedSubcategory>[];
+  }
+
   Future<List<PromotedSubcategory>> loadNavigationCategories(
       {bool force = false}) async {
     if (_loaded && !force) return state;

@@ -301,6 +301,29 @@ bool isCancellableJob(JobProgress job) {
   return (background: entry.$1, text: entry.$2, border: entry.$3);
 }
 
+({Color background, Color border, Color text}) _matchScoreColors(
+    int match, TsundokuTheme th) {
+  if (match >= 80) {
+    return (
+      background: th.success.withValues(alpha: 0.16),
+      border: th.success.withValues(alpha: 0.35),
+      text: const Color(0xFF6EE7B7),
+    );
+  }
+  if (match >= 50) {
+    return (
+      background: th.warning.withValues(alpha: 0.16),
+      border: th.warning.withValues(alpha: 0.35),
+      text: th.warningText,
+    );
+  }
+  return (
+    background: th.bgElevated,
+    border: th.borderSubtle,
+    text: th.textMuted,
+  );
+}
+
 /// Manual-search panel state per review card. `results` stays null until the
 /// user searches.
 class ManualSearchData {
@@ -1169,39 +1192,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TsundokuTextField(
-                                controller:
-                                    _queryControllerFor(item.id, search.query),
-                                backgroundColor: th.bgSurface,
-                                borderColor: Colors.white.withAlpha(26),
-                                onSubmitted: (_) =>
-                                    unawaited(_runSearch(item)),
-                                onChanged: (value) {
-                                  search.query = value;
-                                  setState(() {});
-                                },
-                                placeholder: t
-                                    .tr('backgroundJobs.searchPlaceholder'),
-                                hintStyle: TextStyle(
-                                    color: th.textMuted, fontSize: 14),
-                                style: TextStyle(
-                                    fontSize: 14, color: th.textPrimary),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _SearchRunButton(
-                              th: th,
-                              loading: search.loading,
-                              semanticLabel:
-                                  t.tr('backgroundJobs.findManually'),
-                              onTap: () => unawaited(_runSearch(item)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12), // space-y-3
                         if (candidates.isEmpty)
                           Text(
                             t.tr('backgroundJobs.noCandidates'),
@@ -1516,30 +1506,31 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         candidate.author ?? candidate.studio ?? '',
                         maxWidth: 140, // max-w-[140px] truncate
                       ),
-                    // Match score: border-emerald-500/30 bg-emerald-500/15
-                    // text-emerald-300.
-                    Tooltip(
-                      message: t.tf('backgroundJobs.matchScore', [match]),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: const Color(0x4D10B981)), // emerald-500/30
-                          color: const Color(0x2610B981), // emerald-500/15
-                        ),
-                        child: Text(
-                          t.tf('backgroundJobs.matchScore', [match]),
-                          style: const TextStyle(
-                            fontSize: 10, // text-[10px]
-                            fontWeight: FontWeight.w700, // font-bold
-                            color: Color(0xFF6EE7B7), // text-emerald-300
-                            fontFeatures: [FontFeature.tabularFigures()],
+                    // Семантическая шкала совпадения: >=80 success, 50..79 warning, <50 neutral.
+                    Builder(builder: (context) {
+                      final matchColors = _matchScoreColors(match, th);
+                      return Tooltip(
+                        message: t.tf('backgroundJobs.matchScore', [match]),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: matchColors.border),
+                            color: matchColors.background,
+                          ),
+                          child: Text(
+                            t.tf('backgroundJobs.matchScore', [match]),
+                            style: TextStyle(
+                              fontSize: 10, // text-[10px]
+                              fontWeight: FontWeight.w700, // font-bold
+                              color: matchColors.text,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                 ),
                 Padding(

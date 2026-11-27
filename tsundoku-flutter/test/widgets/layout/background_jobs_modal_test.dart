@@ -270,11 +270,69 @@ void main() {
       expect(find.text('Фрирен'), findsOneWidget);
       expect(find.text('2'), findsWidgets); // счётчик кандидатов + [ 1 / 2 ]
       // Detail: карточки кандидатов (название + бейдж источника + балл);
-      // «Frieren» также в двух поисковых полях (query pre-fill) → 3.
-      expect(find.text('Frieren'), findsNWidgets(3));
+      // «Frieren» также в единственном поисковом поле (query pre-fill) → 2.
+      expect(find.text('Frieren'), findsNWidgets(2));
       expect(find.text('Frieren: KN'), findsOneWidget);
       expect(find.text('anilist'), findsOneWidget); // бейдж источника — сырое имя
       expect(find.textContaining('%'), findsWidgets); // match-баллы
+    });
+
+    testWidgets(
+        'ровно 1 поле поиска в detail-панели и серый (не зелёный) бейдж для 15%',
+        (tester) async {
+      // title: 'Steins;Gate' vs candidate 'Stein' (5 chars, contains -> base 40,
+      // year diff > 2 -> -25 => 15% match).
+      final steinsItem = pendingJson({
+        'id': 'sg1',
+        'title': 'Врата Штейна',
+        'romajiTitle': 'Steins;Gate',
+        'releaseYear': 2011,
+        'author': null,
+        'totalCount': null,
+        'candidates': [
+          {
+            'externalId': 'c-low',
+            'externalSource': 'anilist',
+            'title': 'Stein',
+            'type': 'manga',
+            'releaseYear': 1995,
+          },
+        ],
+      });
+      expect(
+        scoreCandidate(
+          PendingMatchItemDto.fromJson(steinsItem as Map<String, dynamic>),
+          ExternalMedia.fromJson(
+              (steinsItem['candidates'] as List).first as Map<String, dynamic>),
+        ),
+        15,
+      );
+
+      setupApi();
+      setPending([steinsItem]);
+      container
+          .read(jobsClientProvider.notifier)
+          .setModalTab(JobsModalTab.review);
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+
+      // Ровно 1 поле поиска кандидата в правой панели (итого 2 TextField:
+      // 1 фильтр в левом списке + 1 поиск кандидата справа).
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text('Steins;Gate'), findsOneWidget);
+      expect(find.text('RU'), findsOneWidget);
+      expect(find.text('EN'), findsOneWidget);
+
+      final scoreFinder = find.text('15% совпадение');
+      expect(scoreFinder, findsOneWidget);
+      final scoreText = tester.widget<Text>(scoreFinder);
+      expect(scoreText.style?.color, const Color(0xFF9CA3AF)); // textMuted, не зелёный
+
+      final badgeBox = tester.widget<Container>(find
+          .ancestor(of: scoreFinder, matching: find.byType(Container))
+          .first);
+      final deco = badgeBox.decoration as BoxDecoration;
+      expect(deco.color, const Color(0xFF171B24)); // bgElevated
     });
 
     testWidgets('resolve: POST resolve-match с payload, строка уходит, '

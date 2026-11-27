@@ -28,6 +28,7 @@ using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Features.Settings.ResetData;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
 using MediaTracker.Server.Features.Settings.ToggleSource;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Features.System.Updates;
 using MediaTracker.Server.Infrastructure.ExternalApis;
@@ -62,6 +63,10 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true,
+    // Терпимое чтение: единый файл настроек и прочие JSONC-блобы правятся руками
+    // (комментарии и висячие запятые не должны ломать ни API, ни чтение настроек).
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 // --- Minimal API: media contract ---
@@ -116,6 +121,22 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyCommand))]
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyRequest))]
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyResponse))]
+// --- Единый файл настроек settings.jsonc (Features/Settings/UnifiedConfig) ---
+[JsonSerializable(typeof(TsundokuSettingsConfig))]
+[JsonSerializable(typeof(UnifiedSettingsPatch))]
+[JsonSerializable(typeof(WindowSettings))]
+[JsonSerializable(typeof(AppearanceSettings))]
+[JsonSerializable(typeof(StorageSettings))]
+[JsonSerializable(typeof(NetworkSettings))]
+[JsonSerializable(typeof(SourcesAndSearchSettings))]
+[JsonSerializable(typeof(ProviderImportPreset))]
+[JsonSerializable(typeof(Dictionary<string, ProviderImportPreset>))]
+[JsonSerializable(typeof(ReadingAndPaceSettings))]
+[JsonSerializable(typeof(MediaDetailSettings))]
+[JsonSerializable(typeof(LibraryViewSettings))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(Dictionary<string, bool>))]
+[JsonSerializable(typeof(Dictionary<string, List<string>>))]
 [JsonSerializable(typeof(CreateListRequest))]
 [JsonSerializable(typeof(UpdateListRequest))]
 [JsonSerializable(typeof(AddMediaToListRequest))]

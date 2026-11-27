@@ -20,6 +20,7 @@ using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Features.Settings.ResetData;
 using MediaTracker.Server.Features.Settings.TestSource;
 using MediaTracker.Server.Features.Settings.ToggleSource;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Features.System.Updates;
@@ -635,6 +636,68 @@ public static class SettingsEndpoints
         })
             .WithTags("Настройки / Settings")
             .WithSummary("Очистить кэш поисковых запросов");
+
+        // Единый портативный файл настроек settings.jsonc рядом с исполняемым файлом: типизированный
+        // снимок, атомарная запись с восстановлением комментариев и перенос между устройствами.
+        group.MapGet("/unified", ([FromServices] IUnifiedSettingsService store) =>
+            Results.Ok(store.Current))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Полный снимок настроек из settings.jsonc");
+
+        group.MapPut("/unified", async (
+                TsundokuSettingsConfig request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                var result = await store.SaveAsync(request, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Заменить весь файл настроек (валидация + атомарная запись settings.jsonc)");
+
+        group.MapPatch("/unified", async (
+                UnifiedSettingsPatch request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                // PATCH — частичное обновление: секция null = не трогать, заданная секция
+                // заменяется целиком. $schema в патче не участвует.
+                var merged = store.Current.ApplyPatch(request);
+                var result = await store.SaveAsync(merged, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Обновить выбранные секции настроек (остальные сохраняются)");
+
+        group.MapGet("/unified/raw", ([FromServices] IUnifiedSettingsService store) =>
+            Results.Text(store.ReadRawText(), contentType: "application/json; charset=utf-8"))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Выгрузить сам файл settings.jsonc (с комментариями) для переноса между устройствами");
+
+        group.MapPost("/unified/import", async (
+                HttpRequest request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                request.EnableBuffering();
+                using var reader = new StreamReader(request.Body, Encoding.UTF8);
+                var raw = await reader.ReadToEndAsync(ct);
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return Results.BadRequest(new ApiErrorDetail("Тело запроса пустое: жду содержимое settings.jsonc."));
+                }
+
+                var result = await store.SaveRawAsync(raw, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Импортировать содержимое settings.jsonc (перенос настроек с другого устройства)");
 
         return app;
     }

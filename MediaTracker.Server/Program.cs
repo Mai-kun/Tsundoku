@@ -651,6 +651,11 @@ static async Task InitializeDatabaseAsync(WebApplication app)
 
     await scope.ServiceProvider.GetRequiredService<StoredSettingsLoader>().LoadAsync();
 
+    // Единый файл настроек settings.jsonc: миграция из SQLite + storage.json при первом старте,
+    // иначе чтение файла (и запуск горячей перечитки с проталкиванием изменений в хендлеры).
+    await scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>()
+        .InitializeAsync();
+
     // Self-heal at startup: rows parked in Syncing by a cancelled or crashed session (an in-memory
     // job queue does not survive a restart) would show a forever-spinning "синхронизация" badge.
     var conn = db.Connection;

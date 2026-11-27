@@ -1,7 +1,7 @@
 /// 1:1 port of `mediatracker-ui/src/shared/utils/historyFormatters.ts`.
 ///
 /// Форматтеры истории: статусы/оценки/события — 1-в-1; `i18n.t` → параметр
-/// [I18nDictionary] (t); `Intl.DateTimeFormat` → `DateFormat` из intl с
+/// [Translations] (t); `Intl.DateTimeFormat` → `DateFormat` из intl с
 /// локалью ru/en (решение #11). HISTORY_EVENT_ICONS → IconData из
 /// lucide_icons_flutter (Icons.ts ⏭️ заменён нативно).
 library;
@@ -15,51 +15,51 @@ import '../i18n/index.dart';
 import '../types/enums.dart';
 import '../types/models.dart';
 
-String formatStatusName(String? status, I18nDictionary t) {
+String formatStatusName(String? status, Translations t) {
   if (status == null || status.isEmpty) return '—';
   switch (status) {
     case 'Planned':
     case '0':
-      return t.tr('status.planned');
+      return t.status.planned;
     case 'InProgress':
     case '1':
-      return t.tr('status.inProgress');
+      return t.status.inProgress;
     case 'Completed':
     case '2':
-      return t.tr('status.completed');
+      return t.status.completed;
     case 'OnHold':
     case '3':
-      return t.tr('status.paused');
+      return t.status.paused;
     case 'Dropped':
     case '4':
-      return t.tr('status.dropped');
+      return t.status.dropped;
     default:
       return status;
   }
 }
 
-String formatScoreName(String? score, I18nDictionary t) {
+String formatScoreName(String? score, Translations t) {
   if (score == null || score.isEmpty || score == '0') return '—';
   return '$score ★';
 }
 
-String formatHistoryEventLabel(HistoryEvent event, I18nDictionary t) {
+String formatHistoryEventLabel(HistoryEvent event, Translations t) {
   switch (event.type) {
     case HistoryEventType.added:
-      return t.tr('views.titleAdded');
+      return t.views.titleAdded;
 
     case HistoryEventType.deleted:
-      return t.tr('views.titleDeleted');
+      return t.views.titleDeleted;
 
     case HistoryEventType.statusChanged:
       final oldStatus = formatStatusName(event.oldValue, t);
       final newStatus = formatStatusName(event.newValue, t);
-      return '${t.tr('views.statusPrefix')} $oldStatus → $newStatus';
+      return t.views.historyStatusChange(from: oldStatus, to: newStatus);
 
     case HistoryEventType.scoreChanged:
       final oldScore = formatScoreName(event.oldValue, t);
       final newScore = formatScoreName(event.newValue, t);
-      return '${t.tr('views.scorePrefix')} $oldScore → $newScore';
+      return t.views.historyScoreChange(from: oldScore, to: newScore);
 
     case HistoryEventType.progressChanged:
       final isPages =
@@ -69,19 +69,26 @@ String formatHistoryEventLabel(HistoryEvent event, I18nDictionary t) {
               (event.newValue?.contains('стр') ?? false) ||
               (event.newValue?.contains('pp') ?? false) ||
               (event.newValue?.contains('page') ?? false);
-      final prefix =
-          isPages ? t.tr('views.readPrefix') : t.tr('views.progressPrefix');
 
       if (event.oldValue != null && event.newValue != null) {
-        return '$prefix ${event.oldValue} → ${event.newValue}';
+        return isPages
+            ? t.views.historyReadChange(
+                from: event.oldValue!, to: event.newValue!)
+            : t.views.historyProgressChange(
+                from: event.oldValue!, to: event.newValue!);
       }
       if (event.newValue != null) {
-        return '$prefix ${event.newValue}';
+        return isPages
+            ? t.views.historyReadSingle(value: event.newValue!)
+            : t.views.historyProgressSingle(value: event.newValue!);
       }
-      return prefix;
+      return isPages ? t.views.readPrefix : t.views.progressPrefix;
 
     case HistoryEventType.achievementUnlocked:
-      return '${t.tr('stats.achievements')} ${event.newValue ?? ''}'.trim();
+      final title = event.newValue ?? '';
+      return title.isEmpty
+          ? t.stats.achievements
+          : t.views.historyAchievementUnlocked(title: title);
   }
 }
 

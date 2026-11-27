@@ -204,7 +204,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -214,10 +214,10 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     }
   }
 
-  String _typeLabel(I18nDictionary t) {
+  String _typeLabel(Translations t) {
     return widget.type == 'anime'
-        ? t.tr('navigation.anime')
-        : t.tr('types.${widget.type}');
+        ? t.navigation.anime
+        : t['types.${widget.type}'] as String;
   }
 
   List<RatingBadge> _ratings(ExternalMedia media) {
@@ -252,15 +252,11 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     return list;
   }
 
-  List<String> _tags(ExternalMedia media, I18nDictionary t) {
+  List<String> _tags(ExternalMedia media, Translations t) {
     final list = <String>[_typeLabel(t)];
     if (media.mangaFormat != null && media.mangaFormat!.isNotEmpty) {
-      // Формат через i18n detail.mangaFormats.
-      try {
-        list.add(t.tr('detail.mangaFormats.${media.mangaFormat}'));
-      } on ArgumentError {
-        // Неизвестный формат — пропускаем (Svelte: formats[key] ?? "").
-      }
+      final fmt = t['detail.mangaFormats.${media.mangaFormat}'];
+      if (fmt is String) list.add(fmt);
     }
     if (media.platform?.isNotEmpty ?? false) list.add(media.platform!);
     if (media.studio?.isNotEmpty ?? false) list.add(media.studio!);
@@ -268,35 +264,35 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     return list.where((v) => v.isNotEmpty).toSet().toList();
   }
 
-  String _formatDate(String? value, int? year, I18nDictionary t, Locale locale) {
+  String _formatDate(String? value, int? year, Translations t, Locale locale) {
     if (value != null && value.isNotEmpty) return value;
     if (year != null && year > 0) {
       return locale.wire == 'ru' ? '$year год' : '$year';
     }
-    return t.tr('detailModal.dateEmpty');
+    return t.detailModal.dateEmpty;
   }
 
-  String _countLabel(String type, I18nDictionary t) {
+  String _countLabel(String type, Translations t) {
     switch (type) {
       case 'manga':
-        return t.tr('detail.chaptersLabel');
+        return t.detail.chaptersLabel;
       case 'book':
-        return t.tr('detail.pagesLabel');
+        return t.detail.pagesLabel;
       case 'game':
-        return t.tr('detail.hoursLabel');
+        return t.detail.hoursLabel;
       default:
-        return t.tr('detail.episodesLabel');
+        return t.detail.episodesLabel;
     }
   }
 
-  String? _countValue(ExternalMedia media, String type, I18nDictionary t) {
+  String? _countValue(ExternalMedia media, String type, Translations t) {
     if (type == 'manga') {
       final chapters = media.chapters ?? media.totalCount;
       final volumes = media.volumes;
       if (chapters == null && volumes == null) return null;
       return [
         chapters != null ? '$chapters' : null,
-        volumes != null ? '${t.tr('detail.volumesLabel')}: $volumes' : null,
+        volumes != null ? t.detail.volumesWithCount(count: volumes) : null,
       ]
           .where((v) => v != null && v.isNotEmpty)
           .join(' · ');
@@ -309,27 +305,27 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 
   /// Release status приходит сырой строкой провайдера — матч по подстроке.
-  String _releaseStatusLabel(ExternalMedia media, I18nDictionary t) {
+  String _releaseStatusLabel(ExternalMedia media, Translations t) {
     final raw = media.releaseStatus?.trim().toUpperCase();
-    if (raw == null || raw.isEmpty) return t.tr('detailModal.valueEmpty');
-    if (raw.contains('CANCEL')) return t.tr('detail.releaseStatuses.cancelled');
+    if (raw == null || raw.isEmpty) return t.detailModal.valueEmpty;
+    if (raw.contains('CANCEL')) return t.detail.releaseStatuses.cancelled;
     if (raw.contains('HIATUS') || raw.contains('ПАУЗ')) {
-      return t.tr('detail.releaseStatuses.hiatus');
+      return t.detail.releaseStatuses.hiatus;
     }
     if (raw.contains('NOT_YET') ||
         raw.contains('UPCOMING') ||
         raw.contains('ANNOUNCE') ||
         raw.contains('СКОРО')) {
-      return t.tr('detail.releaseStatuses.notYetReleased');
+      return t.detail.releaseStatuses.notYetReleased;
     }
     if (raw.contains('RELEASING') ||
         raw.contains('CURRENT') ||
         raw.contains('ONGOING') ||
         raw.contains('ВЫПУСК') ||
         raw.contains('ЭФИР')) {
-      return t.tr('detail.releaseStatuses.releasing');
+      return t.detail.releaseStatuses.releasing;
     }
-    return t.tr('detail.releaseStatuses.finished');
+    return t.detail.releaseStatuses.finished;
   }
 
   /// Провайдеры шлют список или строку через запятую — оба показываем.
@@ -342,62 +338,62 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 
   List<({String label, String value})> _specRows(
-      ExternalMedia media, String type, I18nDictionary t, Locale locale) {
-    final empty = t.tr('detail.previewModal.noData');
+      ExternalMedia media, String type, Translations t, Locale locale) {
+    final empty = t.detail.previewModal.noData;
     final rows = <({String label, String value})>[];
 
     if (type == 'game') {
       rows.add((
-        label: t.tr('detail.releaseDateLabel'),
+        label: t.detail.releaseDateLabel,
         value: _formatDate(media.releaseDate, media.releaseYear, t, locale),
       ));
     } else {
       rows.add((
-        label: t.tr('detail.startDateLabel'),
+        label: t.detail.startDateLabel,
         value: _formatDate(media.releaseDate, media.releaseYear, t, locale),
       ));
       rows.add((
-        label: t.tr('detail.endDateLabel'),
+        label: t.detail.endDateLabel,
         value: media.endDate != null
             ? _formatDate(media.endDate, null, t, locale)
-            : t.tr('detailModal.dateEmpty'),
+            : t.detailModal.dateEmpty,
       ));
     }
 
-    rows.add((label: t.tr('status.label'), value: _releaseStatusLabel(media, t)));
+    rows.add((label: t.status.label, value: _releaseStatusLabel(media, t)));
 
     final count = _countValue(media, type, t);
     if (count != null) rows.add((label: _countLabel(type, t), value: count));
 
     if (media.runtimeMinutes != null && media.runtimeMinutes! > 0) {
       rows.add((
-        label: t.tr('detail.durationLabel'),
+        label: t.detail.durationLabel,
         value: type == 'movie'
-            ? t.tf('card.movie', [media.runtimeMinutes!])
-            : '${media.runtimeMinutes} ${t.tr('detail.minPerEp')}',
+            ? t.card.movie(minutes: media.runtimeMinutes!)
+            : t.detail.minutesPerEpisodeValue(minutes: media.runtimeMinutes!),
       ));
     }
 
     if (media.studio?.isNotEmpty ?? false) {
-      rows.add((label: t.tr('detailModal.studio'), value: media.studio!));
+      rows.add((label: t.detailModal.studio, value: media.studio!));
     }
     if (media.author?.isNotEmpty ?? false) {
-      rows.add((label: t.tr('detailModal.author'), value: media.author!));
+      rows.add((label: t.detailModal.author, value: media.author!));
     }
     if ((media.platform?.isNotEmpty ?? false) && type != 'game') {
-      rows.add((label: t.tr('detailModal.platform'), value: media.platform!));
+      rows.add((label: t.detailModal.platform, value: media.platform!));
     }
 
     final genres = formatGenresList(_list(media.genres), t, locale).join(', ');
     rows.add((
-      label: t.tr('detail.genresLabel'),
+      label: t.detail.genresLabel,
       value: genres.isEmpty ? empty : genres,
     ));
     final tags = _list(media.tags).join(', ');
-    rows.add((label: t.tr('detail.tagsLabel'), value: tags.isEmpty ? empty : tags));
+    rows.add((label: t.detail.tagsLabel, value: tags.isEmpty ? empty : tags));
 
     rows.add((
-      label: t.tr('detail.source'),
+      label: t.detail.source,
       value: media.externalSource?.isNotEmpty ?? false
           ? media.externalSource!
           : empty,
@@ -457,7 +453,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                   ),
                                   const SizedBox(width: 8), // gap-2
                                   Text(
-                                    t.tr('common.loading'),
+                                    t.common.loading,
                                     style: TextStyle(
                                       fontSize: 14, // text-sm
                                       color: th.textMuted, // text-muted
@@ -510,7 +506,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                     top: 16, // top-4
                     right: 16, // right-4
                     child: _CloseButton(
-                      semanticLabel: t.tr('common.close'),
+                      semanticLabel: t.detail.previewModal.close,
                       idleColor: th.textMuted,
                       hoverColor: th.textPrimary, // hover:text-ink
                       hoverBackground: th.bgElevated, // hover:bg-elevated
@@ -546,7 +542,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
 
   /// aside: постер (мобайл w-40 по центру, десктоп w-full) + характеристики.
   /// Ширина самого aside задаётся снаружи (SizedBox на desktop-ветке).
-  Widget _buildAside(ExternalMedia media, I18nDictionary t, Locale locale,
+  Widget _buildAside(ExternalMedia media, Translations t, Locale locale,
       TsundokuTheme th,
       {required bool posterFullWidth}) {
     final poster = AspectRatio(
@@ -606,7 +602,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tr('detail.detailsTitle').toUpperCase(),
+              t.detail.detailsTitle.toUpperCase(),
               style: const TextStyle(
                 fontSize: 12, // text-xs
                 fontWeight: FontWeight.w700, // font-bold
@@ -643,7 +639,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 
   Widget _buildRightColumn(
-      ExternalMedia media, I18nDictionary t, Locale locale, TsundokuTheme th,
+      ExternalMedia media, Translations t, Locale locale, TsundokuTheme th,
       {required String? originalTitle,
       required String synopsisText,
       required bool synopsisExpandable}) {
@@ -686,9 +682,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tf('detail.previewModal.episodesList', [
-                    media.episodes!.length,
-                  ]).toUpperCase(),
+                  t.detail.previewModal.episodesList(count: media.episodes!.length).toUpperCase(),
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w600, // font-semibold
@@ -731,8 +725,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                     child: Text(
                                       ep.title.isNotEmpty
                                           ? ep.title
-                                          : t.tf('detail.episodeTitle',
-                                              [ep.number]),
+                                          : t.detail.episodeTitle(episode: ep.number),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.right,

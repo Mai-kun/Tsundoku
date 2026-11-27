@@ -73,7 +73,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
             Icon(LucideIcons.film, size: 26, color: th.textMuted.withAlpha(153)),
             const SizedBox(height: 8), // mb-2
             Text(
-              t.tr('detail.trailerNotFound'),
+              t.detail.trailerNotFound,
               style: TextStyle(fontSize: 14, color: th.textMuted),
             ),
           ],
@@ -178,7 +178,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                     left: 12, // bottom-3 left-3
                     bottom: 12,
                     child: Text(
-                      t.tr('detail.trailerTitle'),
+                      t.detail.trailerTitle,
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600, // font-semibold

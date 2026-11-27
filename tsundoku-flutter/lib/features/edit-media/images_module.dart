@@ -209,7 +209,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
     return ModuleCard(
       flat: widget.flat,
       showLabel: widget.showLabel,
-      title: t.tr('createModal.modules.images'),
+      title: t.createModal.modules.images,
       count: widget.mediaId != null ? widget.covers.length : null,
       icon: const Icon(LucideIcons.image, size: 15),
       child: Column(
@@ -218,7 +218,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
           if (widget.mediaId == null) ...[
             // Новая запись: обложка едет в payload как простой URL.
             Text(
-              t.tr('createModal.fields.coverUrl'),
+              t.createModal.fields.coverUrl,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -228,12 +228,12 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
             const SizedBox(height: 6), // space-y-1.5
             CreateTextField(
               value: widget.coverUrl,
-              hint: t.tr('coversModal.urlPlaceholder'),
+              hint: t.coversModal.urlPlaceholder,
               onChange: (v) => widget.onCoverUrlChange?.call(v),
             ),
             const SizedBox(height: 12),
             Text(
-              t.tr('createModal.imagesModule.createModeHint'),
+              t.createModal.imagesModule.createModeHint,
               style: TextStyle(
                 fontSize: 12, // text-xs
                 color: th.textMuted.withAlpha(178), // text-muted/70
@@ -242,7 +242,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
           ] else ...[
             // Существующая запись: полный менеджмент обложек.
             Text(
-              t.tr('coversModal.addByUrl'),
+              t.coversModal.addByUrl,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -264,7 +264,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                 border: createFieldBorder(th),
                 enabledBorder: createFieldBorder(th),
                 focusedBorder: createFieldBorder(th, focused: true),
-                hintText: t.tr('createModal.imagesModule.multiUrlsPlaceholder'),
+                hintText: t.createModal.imagesModule.multiUrlsPlaceholder,
                 hintStyle: TextStyle(color: th.textMuted),
               ),
             ),
@@ -290,7 +290,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                       ),
                       const SizedBox(width: 8), // gap-2
                       Text(
-                        t.tr('coversModal.setAsActive'),
+                        t.coversModal.setAsActive,
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: th.textMuted,
@@ -328,8 +328,9 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                         ],
                         Text(
                           _urlDraftCount > 1
-                              ? '${t.tr('coversModal.addCover')} ($_urlDraftCount)'
-                              : t.tr('coversModal.addCover'),
+                              ? t.coversModal.addCoverWithCount(
+                                  count: _urlDraftCount)
+                              : t.coversModal.addCover,
                           style: const TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w600,
@@ -367,7 +368,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                       Icon(LucideIcons.upload, size: 16, color: th.textMuted),
                       const SizedBox(height: 6), // gap-1.5
                       Text(
-                        t.tr('createModal.imagesModule.dropHere'),
+                        t.createModal.imagesModule.dropHere,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12, // text-xs
@@ -436,7 +437,7 @@ class _CoverTile extends StatelessWidget {
   final double width;
   final VoidCallback onSelect;
   final VoidCallback onDelete;
-  final I18nDictionary t;
+  final Translations t;
 
   const _CoverTile({
     required this.cover,
@@ -495,7 +496,7 @@ class _CoverTile extends StatelessWidget {
                             color: Colors.white), // strokeWidth 3 ≈ bold
                         const SizedBox(width: 2), // gap-0.5
                         Text(
-                          t.tr('coversModal.activeBadge'),
+                          t.coversModal.activeBadge,
                           style: const TextStyle(
                             fontSize: 10, // text-[10px]
                             fontWeight: FontWeight.w700,
@@ -509,7 +510,7 @@ class _CoverTile extends StatelessWidget {
               else
                 // Выбор активной обложки.
                 Tooltip(
-                  message: t.tr('coversModal.select'),
+                  message: t.coversModal.select,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: busy ? null : onSelect,
@@ -537,7 +538,7 @@ class _CoverTile extends StatelessWidget {
                 top: 4,
                 child: _CoverDeleteButton(
                   busy: busy,
-                  tooltip: t.tr('coversModal.delete'),
+                  tooltip: t.coversModal.delete,
                   onDelete: onDelete,
                 ),
               ),

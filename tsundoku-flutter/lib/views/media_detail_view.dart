@@ -92,7 +92,7 @@ int? _yearOf(String? releaseDate) =>
 /// shape (from backend MediaEnrichmentJob: RelationType/relationType + Media)
 /// or a RelatedEntry shape (from client persistRelated).
 RelatedEntry _normalizeStoredRelatedEntry(
-    Object? raw, int index, I18nDictionary t) {
+    Object? raw, int index, Translations t) {
   if (raw is! Map<String, Object?>) {
     return const RelatedEntry(
         id: 'rel-?', title: 'Unknown', type: 'anime');
@@ -280,7 +280,7 @@ int? _intOrNull(Object? v) => v is num ? v.toInt() : null;
 /// so a reload used to come back empty and the user had to name a source
 /// again. Reading the copy stored on the row costs nothing and puts the list
 /// back on F5.
-List<RelatedEntry>? _readStoredRelated(MediaDetail? item, I18nDictionary t) {
+List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
   final json = item?.relatedMediaJson;
   if (json == null || json.isEmpty) return null;
   try {
@@ -1539,8 +1539,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         showToast(
           ref,
           ToastOptions(
-            title: _t.tr('searchModal.inLibrary'),
-            description: _t.tr('toast.descCreated'),
+            title: _t.searchModal.inLibrary,
+            description: _t.toast.descCreated,
           ),
         );
       }
@@ -1593,7 +1593,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         showToast(
           ref,
           ToastOptions(
-            title: _t.tr('toast.actionFailed'),
+            title: _t.toast.actionFailed,
             description: errorMessage(e, _t.locale),
             type: ToastType.error,
           ),
@@ -1803,7 +1803,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -1917,7 +1917,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -1976,7 +1976,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2057,7 +2057,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2233,8 +2233,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: '${_t.tr('status.label')}: ${statusLabel(value, _t)}',
-          description: _t.tr('toast.descUpdated'),
+          title: _t.detail.statusWithValue(status: statusLabel(value, _t)),
+          description: _t.toast.descUpdated,
         ),
       );
       if (value == MediaStatus.dropped) {
@@ -2282,7 +2282,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2312,8 +2312,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: next != null ? '\$next ★' : _t.tr('detail.clearRating'),
-          description: _t.tr('toast.descUpdated'),
+          title: next != null ? '\$next ★' : _t.detail.clearRating,
+          description: _t.toast.descUpdated,
         ),
       );
       widget.onUpdate();
@@ -2325,7 +2325,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2371,8 +2371,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('detail.clearRating'),
-          description: _t.tr('toast.descUpdated'),
+          title: _t.detail.clearRating,
+          description: _t.toast.descUpdated,
         ),
       );
       widget.onUpdate();
@@ -2385,7 +2385,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2421,9 +2421,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ToastOptions(
           title: (newScore != null && newScore != 0)
               ? '\$newScore ★'
-              : _t.tr('detail.notesSaved'),
+              : _t.detail.notesSaved,
           description:
-              (newScore != null && newScore != 0) ? _t.tr('toast.descUpdated') : _t.tr('toast.descSaved'),
+              (newScore != null && newScore != 0) ? _t.toast.descUpdated : _t.toast.descSaved,
         ),
       );
       widget.onUpdate();
@@ -2436,7 +2436,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2470,8 +2470,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('detailModal.delete'),
-          description: _t.tr('toast.descDeleted'),
+          title: _t.detailModal.delete,
+          description: _t.toast.descDeleted,
           type: ToastType.warning,
         ),
       );
@@ -2482,7 +2482,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2546,7 +2546,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2610,9 +2610,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ref,
           ToastOptions(
             title: completing
-                ? _t.tr('detail.markSeasonWatched')
-                : _t.tr('detail.resetSeason'),
-            description: _t.tr('toast.descUpdated'),
+                ? _t.detail.markSeasonWatched
+                : _t.detail.resetSeason,
+            description: _t.toast.descUpdated,
             type: completing ? ToastType.success : ToastType.warning,
           ),
         );
@@ -2632,7 +2632,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2665,9 +2665,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ref,
         ToastOptions(
           title: fillMissing
-              ? _t.tr('detail.metadataMergeKept')
-              : _t.tr('detail.metadataUpdated'),
-          description: _t.tr('toast.descUpdated'),
+              ? _t.detail.metadataMergeKept
+              : _t.detail.metadataUpdated,
+          description: _t.toast.descUpdated,
         ),
       );
     } catch (error) {
@@ -2675,7 +2675,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2716,15 +2716,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('detail.fillMissingDone'),
-          description: _t.tr('toast.descUpdated'),
+          title: _t.detail.fillMissingDone,
+          description: _t.toast.descUpdated,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(error, _t.locale),
           type: ToastType.error,
         ),
@@ -2751,7 +2751,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       ref,
       ToastOptions(
         title: _isRu ? 'Источник изменён.' : 'Source changed.',
-        description: _t.tr('toast.descUpdated'),
+        description: _t.toast.descUpdated,
       ),
     );
   }
@@ -2782,7 +2782,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(err, _t.locale),
           type: ToastType.error,
         ),
@@ -2866,7 +2866,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         showToast(
           ref,
           ToastOptions(
-            title: _t.tr('toast.actionFailed'),
+            title: _t.toast.actionFailed,
             description: errorMessage(err, _t.locale),
             type: ToastType.error,
           ),
@@ -2937,7 +2937,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('toast.actionFailed'),
+          title: _t.toast.actionFailed,
           description: errorMessage(err, _t.locale),
           type: ToastType.error,
         ),
@@ -2968,7 +2968,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   ProviderContainer get _container => ProviderScope.containerOf(context);
 
-  I18nDictionary get _t => ref.read(tProvider);
+  Translations get _t => ref.read(tProvider);
   bool get _isRu => ref.read(i18nProvider).wire == 'ru';
   bool get _isEnLocale => ref.read(i18nProvider).wire == 'en';
 
@@ -3062,7 +3062,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             current: eps.current,
             total: eps.total,
             editable: true,
-            label: _t.tr('detail.episodesLabel'),
+            label: _t.detail.episodesLabel,
           )
         : null;
   }
@@ -3295,21 +3295,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final groups = <RelationGroup>[];
     if (main.isNotEmpty) {
       groups.add(RelationGroup(
-          id: 'main', title: _t.tr('detail.groupMain'), items: main));
+          id: 'main', title: _t.detail.groupMain, items: main));
     }
     if (spinoffs.isNotEmpty) {
       groups.add(RelationGroup(
-          id: 'spinoffs', title: _t.tr('detail.groupSpinoffs'), items: spinoffs));
+          id: 'spinoffs', title: _t.detail.groupSpinoffs, items: spinoffs));
     }
     if (adaptations.isNotEmpty) {
       groups.add(RelationGroup(
           id: 'adaptations',
-          title: _t.tr('detail.groupAdaptations'),
+          title: _t.detail.groupAdaptations,
           items: adaptations));
     }
     if (others.isNotEmpty) {
       groups.add(RelationGroup(
-          id: 'others', title: _t.tr('detail.groupOthers'), items: others));
+          id: 'others', title: _t.detail.groupOthers, items: others));
     }
 
     return groups;
@@ -3325,7 +3325,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       coverUrl: media.coverUrl,
       year: _yearOf(media.releaseDate),
       formatDisplay: currentFormatLabel(media, _t),
-      relationType: _t.tr('detail.currentTitleBadge'),
+      relationType: _t.detail.currentTitleBadge,
       isCurrent: true,
       localItem: media,
     );
@@ -3338,7 +3338,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             coverUrl: r.coverUrl,
             year: r.year,
             formatDisplay: formatMediaDisplayType(r.type, r.format, _t),
-            relationType: r.relationType ?? _t.tr('detail.relations.other'),
+            relationType: r.relationType ?? _t.detail.relations.other,
             isCurrent: false,
             localItem: r.localItem,
             rawItem: r,
@@ -3409,7 +3409,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(_refreshError!, t.locale),
             type: ToastType.error,
           ),
@@ -3471,7 +3471,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 th: th,
                 message: _loadError != null
                     ? errorMessage(_loadError!, t.locale)
-                    : t.tr('detail.notFound'),
+                    : t.detail.notFound,
                 canRetry: _loadError != null,
                 onRetry: _retry,
               )
@@ -3649,7 +3649,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
 /// Back-кнопка (uppercase tracking-wider).
 class _BackRow extends ConsumerStatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onBack;
 
@@ -3678,7 +3678,7 @@ class _BackRowState extends ConsumerState<_BackRow> {
                 color: _hovered ? Colors.white : widget.th.textSecondary),
             const SizedBox(width: 6), // gap-1.5
             Text(
-              widget.t.tr('common.back').toUpperCase(),
+              widget.t.detail.backToLibrary.toUpperCase(),
               style: TextStyle(
                 fontSize: 12, // text-xs
                 fontWeight: FontWeight.w600, // font-semibold
@@ -3774,7 +3774,7 @@ class _DetailSkeleton extends StatelessWidget {
 
 /// Error-box (min-h-72 rose).
 class _ErrorBoxView extends ConsumerStatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final String message;
   final bool canRetry;
@@ -3836,7 +3836,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
                           size: 15, color: Colors.white),
                       const SizedBox(width: 8), // gap-2
                       Text(
-                        widget.t.tr('common.retry'),
+                        widget.t.common.retry,
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
@@ -3858,7 +3858,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
 /// Правая колонка: DetailHeader + DetailTabs + панель табов + превью-модал.
 class _RightColumn extends ConsumerStatefulWidget {
   final _MediaDetailViewState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final MediaDetail media;
 
@@ -3969,7 +3969,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
   }
 
   Widget _buildTabPanel(
-      _MediaDetailViewState st, I18nDictionary t, MediaDetail media) {
+      _MediaDetailViewState st, Translations t, MediaDetail media) {
     switch (st._activeSubTab) {
       case SubTab.overview:
         return OverviewTab(
@@ -4080,7 +4080,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         // Related/Recommendations.
         if (media.type != MediaType.tvshow) return const SizedBox.shrink();
         if (st._isSyncing && st._seasons.isEmpty) {
-          return SyncRowsSkeleton(label: t.tr('activity.loadingSeasons'));
+          return SyncRowsSkeleton(label: t.activity.loadingSeasons);
         }
         return EpisodesTab(
           seasons: st._seasons,

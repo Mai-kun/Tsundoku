@@ -199,7 +199,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                             borderRadius: BorderRadius.circular(6), // rounded-md
                           ),
                           child: Text(
-                            t.tr('goals.completedBadge'),
+                            t.goals.completedBadge,
                             style: const TextStyle(
                               fontSize: 11, // text-[11px]
                               fontWeight: FontWeight.w600, // font-semibold
@@ -215,7 +215,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                   // Обложки выполненных тайтлов
                   if (widget.goal.completedItems.isNotEmpty)
                     Tooltip(
-                      message: t.tr('goals.overallProgress'),
+                      message: t.goals.overallProgress,
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -237,7 +237,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                     )
                   else
                     Text(
-                      t.tr('goals.noMatches'),
+                      t.goals.noMatches,
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         color: theme.textSecondary, // text-muted
@@ -256,7 +256,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                 curve: Curves.easeOutCubic,
                 opacity: _hovered ? 1.0 : 0.0,
                 child: Tooltip(
-                  message: t.tr('goals.deleteGoal'),
+                  message: t.goals.deleteGoal,
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(

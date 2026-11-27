@@ -115,8 +115,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('coversModal.coverAdded'),
-          description: t.tr('toast.descCreated'),
+          title: t.coversModal.coverAdded,
+          description: t.toast.descCreated,
         ),
       );
     } catch (err) {
@@ -144,8 +144,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('coversModal.coverUploaded'),
-          description: t.tr('toast.descCreated'),
+          title: t.coversModal.coverUploaded,
+          description: t.toast.descCreated,
         ),
       );
     } catch (err) {
@@ -171,8 +171,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('coversModal.coverSelected'),
-          description: t.tr('toast.descSaved'),
+          title: t.coversModal.coverSelected,
+          description: t.toast.descSaved,
         ),
       );
     } catch (err) {
@@ -204,8 +204,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('coversModal.coverDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.coversModal.coverDeleted,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (err) {
@@ -236,8 +236,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('coversModal.volumesLoaded'),
-          description: t.tr('toast.descCreated'),
+          title: t.coversModal.volumesLoaded,
+          description: t.toast.descCreated,
         ),
       );
     } catch (err) {
@@ -292,7 +292,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
   // ---- Header ----
 
   Widget _buildHeader(
-      I18nDictionary t, TsundokuTheme th, List<MediaCoverItem> covers) {
+      Translations t, TsundokuTheme th, List<MediaCoverItem> covers) {
     return Container(
       decoration: const BoxDecoration(
         border: Border(
@@ -306,7 +306,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           const SizedBox(width: 8), // gap-2
           Flexible(
             child: Text(
-              t.tr('coversModal.title'),
+              t.coversModal.title,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 16, // text-base
@@ -331,7 +331,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             ),
           ],
           const Spacer(),
-          _HoverCloseButton(onClose: widget.onClose, label: t.tr('common.close')),
+          _HoverCloseButton(onClose: widget.onClose, label: t.coversModal.close),
         ],
       ),
     );
@@ -339,7 +339,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
 
   // ---- Add cover section ----
 
-  Widget _buildAddSection(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildAddSection(Translations t, TsundokuTheme th) {
     final isManga = widget.media.type == MediaType.manga;
     return Container(
       decoration: const BoxDecoration(
@@ -376,13 +376,13 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                           children: [
                             _SegmentButton(
                               icon: LucideIcons.link2,
-                              label: t.tr('coversModal.addByUrl'),
+                              label: t.coversModal.addByUrl,
                               active: _addMode == _AddMode.url,
                               onTap: () => setState(() => _addMode = _AddMode.url),
                             ),
                             _SegmentButton(
                               icon: LucideIcons.upload,
-                              label: t.tr('coversModal.uploadFile'),
+                              label: t.coversModal.uploadFile,
                               active: _addMode == _AddMode.file,
                               onTap: () =>
                                   setState(() => _addMode = _AddMode.file),
@@ -392,11 +392,11 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                       ),
                       if (isManga)
                         _FetchVolumesButton(
-                          label: t.tr('coversModal.fetchVolumes'),
-                          fetchingLabel: t.tr('coversModal.fetchingVolumes'),
+                          label: t.coversModal.fetchVolumes,
+                          fetchingLabel: t.coversModal.fetchingVolumes,
                           busy: _busy,
                           fetching: _fetchingVolumes,
-                          tooltip: t.tr('coversModal.fetchVolumes'),
+                          tooltip: t.coversModal.fetchVolumes,
                           onTap: () => unawaited(_fetchVolumes()),
                         ),
                     ],
@@ -434,7 +434,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                       ),
                       const SizedBox(width: 8), // gap-2
                       Text(
-                        t.tr('coversModal.setAsActive'),
+                        t.coversModal.setAsActive,
                         style: const TextStyle(
                             fontSize: 12, color: _kSlate300), // text-xs
                       ),
@@ -457,7 +457,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                     onSubmitted: (_) => unawaited(_addByUrl()),
                     style: const TextStyle(
                         fontSize: 12, color: Colors.white), // text-xs
-                    placeholder: t.tr('coversModal.urlPlaceholder'),
+                    placeholder: t.coversModal.urlPlaceholder,
                     hintStyle: const TextStyle(fontSize: 12, color: _kSlate500),
                     backgroundColor: _kInputBg,
                     borderColor: Colors.white.withAlpha(26),
@@ -466,8 +466,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                 ),
                 const SizedBox(width: 8), // gap-2
                 _AddSubmitButton(
-                  label: t.tr('common.add'),
-                  busyLabel: t.tr('coversModal.downloading'),
+                  label: t.coversModal.addAction,
+                  busyLabel: t.coversModal.downloading,
                   busy: _busy,
                   showSpinner: _busy && _actionId == null,
                   enabledIcon: LucideIcons.plus,
@@ -491,7 +491,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                     },
                     child: _FileChooseField(
                       label:
-                          _selectedFile?.name ?? t.tr('coversModal.chooseFile'),
+                          _selectedFile?.name ?? t.coversModal.chooseFile,
                       busy: _busy,
                       onPick: () async {
                         final picked = await platformService.pickFile();
@@ -503,8 +503,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                 ),
                 const SizedBox(width: 8),
                 _AddSubmitButton(
-                  label: t.tr('common.add'),
-                  busyLabel: t.tr('coversModal.uploading'),
+                  label: t.coversModal.addAction,
+                  busyLabel: t.coversModal.uploading,
                   busy: _busy,
                   showSpinner: _busy && _actionId == null,
                   enabledIcon: LucideIcons.upload,
@@ -531,7 +531,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
 
   // ---- Gallery grid ----
 
-  Widget _buildGallery(I18nDictionary t, List<MediaCoverItem> covers) {
+  Widget _buildGallery(Translations t, List<MediaCoverItem> covers) {
     final coverUrl = widget.media.coverUrl;
     final vw = MediaQuery.sizeOf(context).width;
     // grid-cols-2 sm:grid-cols-3 md:grid-cols-4 — брейкпоинты вьюпорта.
@@ -551,7 +551,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                       size: 36, color: _kSlate500), // text-slate-500
                   const SizedBox(height: 8), // mb-2
                   Text(
-                    t.tr('coversModal.noCovers'),
+                    t.coversModal.noCovers,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14, // text-sm
@@ -578,12 +578,12 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           busy: _busy,
           actionId: null,
           deleting: false,
-          selectLabel: t.tr('coversModal.select'),
-          deleteLabel: t.tr('coversModal.delete'),
-          activeBadgeLabel: t.tr('coversModal.activeBadge'),
-          deleteConfirmLabel: '${t.tr('coversModal.delete')}?',
-          deleteButtonLabel: t.tr('common.delete'),
-          cancelButtonLabel: t.tr('common.cancel'),
+          selectLabel: t.coversModal.select,
+          deleteLabel: t.coversModal.delete,
+          activeBadgeLabel: t.coversModal.activeBadge,
+          deleteConfirmLabel: t.coversModal.deleteShortConfirm,
+          deleteButtonLabel: t.coversModal.deleteConfirmBtn,
+          cancelButtonLabel: t.coversModal.cancel,
           onSelect: null, // активная не выбирается
           onRequestDelete: null, // легаси-обложка не удаляется из галереи
           onCancelDelete: () {},
@@ -600,12 +600,12 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             busy: _busy,
             actionId: _actionId,
             deleting: _deletingId == cover.id,
-            selectLabel: t.tr('coversModal.select'),
-            deleteLabel: t.tr('coversModal.delete'),
-            activeBadgeLabel: t.tr('coversModal.activeBadge'),
-            deleteConfirmLabel: '${t.tr('coversModal.delete')}?',
-            deleteButtonLabel: t.tr('common.delete'),
-            cancelButtonLabel: t.tr('common.cancel'),
+            selectLabel: t.coversModal.select,
+            deleteLabel: t.coversModal.delete,
+            activeBadgeLabel: t.coversModal.activeBadge,
+            deleteConfirmLabel: t.coversModal.deleteShortConfirm,
+            deleteButtonLabel: t.coversModal.deleteConfirmBtn,
+            cancelButtonLabel: t.coversModal.cancel,
             source: cover.source,
             onSelect: active ? null : () => unawaited(_select(cover.id)),
             onRequestDelete: () => setState(() => _deletingId = cover.id),

@@ -75,7 +75,7 @@ class ActivityHeatmap extends ConsumerWidget {
     final cells = _cells(today ?? DateTime.now());
     final totalActivity =
         dailyActivity.values.fold<num>(0, (s, c) => s + c).round();
-    final totalLabel = t.tf('stats.heatmapTotal', [totalActivity]);
+    final totalLabel = t.stats.heatmapTotal(count: totalActivity);
 
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -92,7 +92,7 @@ class ActivityHeatmap extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                t.tr('stats.heatmapTitle'),
+                t.stats.heatmapTitle,
                 style: const TextStyle(
                   fontSize: 16, // text-base
                   fontWeight: FontWeight.w600, // font-semibold
@@ -142,10 +142,7 @@ class ActivityHeatmap extends ConsumerWidget {
                               );
                             }
                             return Tooltip(
-                              message: t.tf('stats.heatmapTooltip', [
-                                _formatDate(cell.date!, locale),
-                                cell.count.round(),
-                              ]),
+                              message: t.stats.heatmapTooltip(date: _formatDate(cell.date!, locale), count: cell.count.round()),
                               child: Container(
                                 margin:
                                     const EdgeInsets.all(2), // m-0.5
@@ -182,7 +179,7 @@ class ActivityHeatmap extends ConsumerWidget {
               Row(
                 children: [
                   Text(
-                    t.tr('stats.less'),
+                    t.stats.less,
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF94A3B8), // text-slate-400
@@ -207,7 +204,7 @@ class ActivityHeatmap extends ConsumerWidget {
                     const SizedBox(width: 6), // gap-1.5
                   ],
                   Text(
-                    t.tr('stats.more'),
+                    t.stats.more,
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF94A3B8), // text-slate-400

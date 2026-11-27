@@ -55,7 +55,7 @@ class GenreRadarChart extends ConsumerWidget {
               ),
               const SizedBox(width: 8), // gap-2
               Text(
-                t.tr('stats.taste.radarTitle'),
+                t.stats.taste.radarTitle,
                 style: const TextStyle(
                   fontSize: 16, // text-base
                   fontWeight: FontWeight.w600, // font-semibold
@@ -67,7 +67,7 @@ class GenreRadarChart extends ConsumerWidget {
           ),
           const SizedBox(height: 12), // mb-3
           Text(
-            t.tr('stats.taste.radarHint'),
+            t.stats.taste.radarHint,
             style: const TextStyle(
               fontSize: 12, // text-xs
               color: Color(0xFF94A3B8), // text-slate-400
@@ -81,7 +81,7 @@ class GenreRadarChart extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 256), // min-h-64
               alignment: Alignment.center,
               child: Text(
-                t.tr('stats.taste.emptyData'),
+                t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12, // text-xs
@@ -116,7 +116,7 @@ class GenreRadarChart extends ConsumerWidget {
 
 class _RadarChartPainter extends CustomPainter {
   final List<RadarAxis> axes;
-  final I18nDictionary t;
+  final Translations t;
   final Locale locale;
   final Color accentColor;
 

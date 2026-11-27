@@ -102,19 +102,19 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   Future<bool> saveMangalibToken(String token) async {
     final trimmed = token.trim();
     if (trimmed.isEmpty) return false;
-    final dict = I18nDictionary(ref.read(i18nProvider));
+    final dict = translationsFor(ref.read(i18nProvider));
     try {
       await ref.read(apiClientProvider).saveSourceKey('mangalib', trimmed);
       await readMangalibStatus();
       showToast(
-        title: dict.tr('importModal.mangalibAuth.connectedToast'),
-        description: dict.tr('toast.descAuth'),
+        title: dict.importModal.mangalibAuth.connectedToast,
+        description: dict.toast.descAuth,
       );
       return true;
     } catch (error) {
       showToast(
-        title: dict.tr('importModal.mangalibAuth.saveFailed'),
-        description: dict.tr('toast.descRetry'),
+        title: dict.importModal.mangalibAuth.saveFailed,
+        description: dict.toast.descRetry,
         type: 'error',
       );
       return false;
@@ -137,16 +137,16 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
     // Read the server status directly: the detector already persisted the
     // token.
     await readMangalibStatus();
-    final dict = I18nDictionary(ref.read(i18nProvider));
+    final dict = translationsFor(ref.read(i18nProvider));
     showToast(
-      title: dict.tr('importModal.mangalibAuth.connectedToast'),
-      description: dict.tr('toast.descAuth'),
+      title: dict.importModal.mangalibAuth.connectedToast,
+      description: dict.toast.descAuth,
     );
   }
 
   /// Clears the stored token and the remembered User ID.
   Future<void> disconnectMangalib() async {
-    final dict = I18nDictionary(ref.read(i18nProvider));
+    final dict = translationsFor(ref.read(i18nProvider));
     try {
       await ref.read(apiClientProvider).saveSourceKey('mangalib', '');
       try {
@@ -157,13 +157,13 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
       }
       await refreshMangalibAuth();
       showToast(
-        title: dict.tr('importModal.mangalibAuth.disconnectedToast'),
-        description: dict.tr('toast.descAuthOff'),
+        title: dict.importModal.mangalibAuth.disconnectedToast,
+        description: dict.toast.descAuthOff,
       );
     } catch (_) {
       showToast(
-        title: dict.tr('importModal.mangalibAuth.saveFailed'),
-        description: dict.tr('toast.descRetry'),
+        title: dict.importModal.mangalibAuth.saveFailed,
+        description: dict.toast.descRetry,
         type: 'error',
       );
     }

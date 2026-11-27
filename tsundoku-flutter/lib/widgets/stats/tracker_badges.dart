@@ -107,7 +107,7 @@ class TrackerBadges extends ConsumerWidget {
                     ),
                     const SizedBox(width: 10), // gap-2.5
                     Text(
-                      t.tr('stats.achievements'),
+                      t.stats.achievements,
                       style: TextStyle(
                         fontSize: isSm ? 18 : 16, // text-base sm:text-lg
                         fontWeight: FontWeight.w600, // font-semibold
@@ -130,7 +130,7 @@ class TrackerBadges extends ConsumerWidget {
                     color: const Color(0x1AF59E0B), // bg-amber-500/10
                   ),
                   child: Text(
-                    t.tf('stats.unlockedCount', [unlockedCount, overallPercent]),
+                    t.stats.unlockedCount(count: unlockedCount, percent: overallPercent),
                     style: const TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
@@ -214,7 +214,7 @@ class TrackerBadges extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t.tr('stats.badges.${badge.translationKey}.title'),
+                                t['stats.badges.${badge.translationKey}.title'] as String,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 14, // text-sm
@@ -224,7 +224,7 @@ class TrackerBadges extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2), // mt-0.5
                               Text(
-                                t.tr('stats.badges.${badge.translationKey}.description'),
+                                t['stats.badges.${badge.translationKey}.description'] as String,
                                 style: TextStyle(
                                   fontSize: 12, // text-xs
                                   height: 1.375, // leading-snug
@@ -251,7 +251,7 @@ class TrackerBadges extends ConsumerWidget {
                           color: const Color(0x1AF59E0B), // bg-amber-500/10
                         ),
                         child: Text(
-                          t.tr('stats.unlocked'),
+                          t.stats.unlocked,
                           style: const TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w600, // font-semibold
@@ -287,7 +287,7 @@ class TrackerBadges extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                t.tr('stats.progress'),
+                                t.stats.progress,
                                 style: TextStyle(
                                   fontSize: 11, // text-[11px]
                                   color: theme.textSecondary, // text-muted

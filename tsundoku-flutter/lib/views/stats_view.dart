@@ -165,12 +165,12 @@ class _StatsViewState extends ConsumerState<StatsView> {
                     options: [
                       SegmentedOption(
                         value: _StatsTab.summary,
-                        label: t.tr('stats.tabSummary'),
+                        label: t.stats.tabSummary,
                         icon: LucideIcons.barChart3,
                       ),
                       SegmentedOption(
                         value: _StatsTab.taste,
-                        label: t.tr('stats.tabTaste'),
+                        label: t.stats.tabTaste,
                         icon: LucideIcons.sparkles,
                       ),
                     ],
@@ -185,11 +185,11 @@ class _StatsViewState extends ConsumerState<StatsView> {
                     options: [
                       SegmentedOption(
                         value: 'completed',
-                        label: t.tr('stats.scopeCompleted'),
+                        label: t.stats.scopeCompleted,
                       ),
                       SegmentedOption(
                         value: 'all',
-                        label: t.tr('stats.scopeAll'),
+                        label: t.stats.scopeAll,
                       ),
                     ],
                     activeColor: currentScope == 'completed'
@@ -227,7 +227,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                 if (_loadError != null)
                   _ErrorBox(
                     errorText: errorMessage(_loadError!, locale),
-                    retryLabel: t.tr('common.retry'),
+                    retryLabel: t.common.retry,
                     accentColor: theme.accent,
                     onRetry: _retry,
                   )
@@ -340,7 +340,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                 if (_profileError != null)
                   _ErrorBox(
                     errorText: errorMessage(_profileError!, locale),
-                    retryLabel: t.tr('common.retry'),
+                    retryLabel: t.common.retry,
                     accentColor: theme.accent,
                     onRetry: _retry,
                   )

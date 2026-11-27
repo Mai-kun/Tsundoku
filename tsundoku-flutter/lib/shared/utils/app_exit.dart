@@ -44,10 +44,10 @@ class AppExit {
     Timer(const Duration(milliseconds: 400), () {
       final closed = isWindowClosed?.call() ?? false;
       if (!closed) {
+        final dict = translationsFor(locale);
         showStoppedScreen(StoppedScreenText(
-          title: I18nDictionary(locale).tr('closeAppModal.stoppedTitle'),
-          description:
-              I18nDictionary(locale).tr('closeAppModal.stoppedDescription'),
+          title: dict.closeAppModal.stoppedTitle,
+          description: dict.closeAppModal.stoppedDescription,
         ));
       }
     });
@@ -64,10 +64,10 @@ class AppExit {
     Timer(const Duration(milliseconds: 400), () {
       final closed = isWindowClosed?.call() ?? false;
       if (!closed) {
-        final dict = I18nDictionary(locale);
+        final dict = translationsFor(locale);
         showToast(
-          title: dict.tr('closeAppModal.backgroundToast'),
-          description: dict.tr('toast.descActionDone'),
+          title: dict.closeAppModal.backgroundToast,
+          description: dict.toast.descActionDone,
         );
       }
     });

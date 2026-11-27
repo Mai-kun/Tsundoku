@@ -99,7 +99,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
       if (!mounted) return;
       final t = ref.read(tProvider);
       setState(() {
-        _error = t.tr('goals.modal.createFailed');
+        _error = t.goals.modal.createFailed;
         _busy = false;
       });
     }
@@ -135,18 +135,18 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
     final goalYear = int.tryParse(_yearController.text.trim()) ?? widget.year;
 
     final categoryOptions = [
-      PopoverOption(value: 'all', label: t.tr('goals.modal.categoryAll')),
-      PopoverOption(value: 'book', label: t.tr('navigation.book')),
-      PopoverOption(value: 'movie', label: t.tr('navigation.movie')),
-      PopoverOption(value: 'anime', label: t.tr('navigation.anime')),
-      PopoverOption(value: 'manga', label: t.tr('navigation.manga')),
-      PopoverOption(value: 'game', label: t.tr('navigation.game')),
-      PopoverOption(value: 'tvshow', label: t.tr('navigation.tvshow')),
+      PopoverOption(value: 'all', label: t.goals.modal.categoryAll),
+      PopoverOption(value: 'book', label: t.navigation.book),
+      PopoverOption(value: 'movie', label: t.navigation.movie),
+      PopoverOption(value: 'anime', label: t.navigation.anime),
+      PopoverOption(value: 'manga', label: t.navigation.manga),
+      PopoverOption(value: 'game', label: t.navigation.game),
+      PopoverOption(value: 'tvshow', label: t.navigation.tvshow),
     ];
 
     final templates = [
       (
-        title: t.tf('goals.modal.templateBooks', [15]),
+        title: t.goals.modal.templateBooks(n: 15),
         icon: 'book',
         iconData: LucideIcons.bookOpen,
         target: 15,
@@ -154,7 +154,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
         smartQueryJson: null,
       ),
       (
-        title: t.tf('goals.modal.templateGames', [10]),
+        title: t.goals.modal.templateGames(n: 10),
         icon: 'game',
         iconData: LucideIcons.gamepad2,
         target: 10,
@@ -162,7 +162,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
         smartQueryJson: null,
       ),
       (
-        title: t.tf('goals.modal.templateAnime', [30]),
+        title: t.goals.modal.templateAnime(n: 30),
         icon: 'tv',
         iconData: LucideIcons.tv,
         target: 30,
@@ -170,7 +170,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
         smartQueryJson: null,
       ),
       (
-        title: t.tf('goals.modal.templateRetro', [5]),
+        title: t.goals.modal.templateRetro(n: 5),
         icon: 'film',
         iconData: LucideIcons.film,
         target: 5,
@@ -210,7 +210,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                 ),
                 const SizedBox(width: 10), // gap-2.5
                 Text(
-                  t.tr('goals.modal.createTitle'),
+                  t.goals.modal.createTitle,
                   style: TextStyle(
                     fontSize: 16, // text-base
                     fontWeight: FontWeight.w600,
@@ -253,7 +253,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            t.tr('goals.modal.templatesTab'),
+                            t.goals.modal.templatesTab,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: _tab == 'templates'
@@ -289,7 +289,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                         ),
                       ),
                       child: Text(
-                        t.tr('goals.modal.customTab'),
+                        t.goals.modal.customTab,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: _tab == 'custom'
@@ -377,7 +377,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                 children: [
                   // Title field
                   Text(
-                    t.tr('goals.modal.titleField'),
+                    t.goals.modal.titleField,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -400,7 +400,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('goals.modal.yearField'),
+                              t.goals.modal.yearField,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -421,7 +421,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('goals.modal.targetField'),
+                              t.goals.modal.targetField,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -448,7 +448,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('goals.modal.categoryField'),
+                              t.goals.modal.categoryField,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -473,7 +473,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('goals.modal.iconField'),
+                              t.goals.modal.iconField,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -494,7 +494,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
 
                   // Description
                   Text(
-                    t.tr('goals.modal.descriptionField'),
+                    t.goals.modal.descriptionField,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -558,7 +558,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                     ),
                   ),
                   child: Text(
-                    t.tr('goals.modal.create'),
+                    t.goals.modal.create,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,

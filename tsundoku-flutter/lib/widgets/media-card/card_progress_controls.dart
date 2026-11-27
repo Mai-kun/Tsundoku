@@ -44,7 +44,7 @@ class CardProgressControls extends ConsumerWidget {
           children: [
             _StepButton(
               // aria-label={i18n.t.card.decrement}
-              semanticLabel: t.tr('card.decrement'),
+              semanticLabel: t.card.decrement,
               disabled: decrementDisabled,
               onPressed: () => onStep(-1),
               icon: LucideIcons.minus, // Minus size={14}
@@ -72,7 +72,7 @@ class CardProgressControls extends ConsumerWidget {
             ),
             const SizedBox(width: 6), // gap-1.5 (6px)
             _StepButton(
-              semanticLabel: t.tr('card.increment'),
+              semanticLabel: t.card.increment,
               disabled: incrementDisabled,
               onPressed: () => onStep(1),
               icon: LucideIcons.plus, // Plus size={14}

@@ -456,13 +456,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     openContextMenu(ref, position.dx, position.dy, <MenuItem>[
       MenuItem(
         id: 'search',
-        label: t.tr('header.searchButton'),
+        label: t.header.searchButton,
         icon: 'search',
         action: openSearch,
       ),
       MenuItem(
         id: 'logs',
-        label: t.tr('contextMenu.consoleLogs'),
+        label: t.contextMenu.consoleLogs,
         icon: 'logs',
         action: () => unawaited(api
             .requestVoid('/api/system/open-logs', method: 'POST')
@@ -470,7 +470,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       ),
       MenuItem(
         id: 'open-data-dir',
-        label: t.tr('contextMenu.openDataDir'),
+        label: t.contextMenu.openDataDir,
         icon: 'folder',
         action: () => unawaited(api
             .requestVoid('/api/system/open-data-dir', method: 'POST')
@@ -479,13 +479,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       MenuItem(id: 'separator0', kind: 'separator'),
       MenuItem(
         id: 'random-title',
-        label: t.tr('contextMenu.randomTitle'),
+        label: t.contextMenu.randomTitle,
         icon: 'dices',
         action: () => homeRandomPickSignal.value += 1,
       ),
       MenuItem(
         id: 'background-jobs',
-        label: t.tr('contextMenu.backgroundJobs'),
+        label: t.contextMenu.backgroundJobs,
         icon: 'status',
         action: () =>
             ref.read(jobsClientProvider.notifier).openModal(),
@@ -493,13 +493,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       MenuItem(id: 'separator1', kind: 'separator'),
       MenuItem(
         id: 'settings',
-        label: t.tr('navigation.settings'),
+        label: t.navigation.settings,
         icon: 'settings',
         action: () => openSettings(),
       ),
       MenuItem(
         id: 'exit',
-        label: t.tr('header.exit'),
+        label: t.header.exit,
         icon: 'power',
         kind: 'danger',
         action: () => unawaited(handleExitClick(forcePrompt: true)),
@@ -515,30 +515,30 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     final t = ref.read(tProvider);
     switch (view) {
       case AppViews.home:
-        return t.tr('views.homeTitle');
+        return t.views.homeTitle;
       case 'stats':
-        return t.tr('stats.title');
+        return t.stats.title;
       case 'lists':
-        return t.tr('views.listsTitle');
+        return t.views.listsTitle;
       case 'history':
-        return t.tr('views.historyTitle');
+        return t.views.historyTitle;
       case 'calendar':
-        return t.tr('views.calendarTitle');
+        return t.views.calendarTitle;
       case 'goals':
-        return t.tr('views.goalsTitle');
+        return t.views.goalsTitle;
       case 'seasons':
-        return t.tr('navigation.seasons');
+        return t.navigation.seasons;
       case 'detail':
-        return t.tr('detail.eyebrow');
+        return t.detail.eyebrow;
       case 'settings':
-        return t.tr('navigation.settings');
+        return t.navigation.settings;
       default:
         // Вынесенная категория — Label из конфигурации; базовые — из i18n.
         return ref
                 .read(navigationCategoriesProvider.notifier)
                 .promotedCategoryById(view)
                 ?.label ??
-            t.tr('navigation.$view');
+            t['navigation.$view'] as String;
     }
   }
 

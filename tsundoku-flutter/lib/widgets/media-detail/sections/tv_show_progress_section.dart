@@ -58,8 +58,10 @@ class TvShowProgressSection extends ConsumerWidget {
     /// многосезонных.
     final String? totalTooltip = seasons.length > 1
         ? seasons
-            .map((s) =>
-                '${t.tf('progress.seasonN', [s.seasonNumber])}: ${formatNumber(s.totalEpisodes, locale)}')
+            .map((s) => t.progress.seasonEpisodesSummary(
+                  season: t.progress.seasonN(n: s.seasonNumber),
+                  count: formatNumber(s.totalEpisodes, locale),
+                ))
             .join(' · ')
         : null;
 
@@ -67,19 +69,19 @@ class TvShowProgressSection extends ConsumerWidget {
         totalEpisodes > 0 ? totalEpisodes : (progress.total ?? 0);
 
     return ProgressCard(
-      label: t.tr('progress.unitsEpisodes'),
-      unitShort: t.tr('progress.unitShortEp'),
-      unitNoun: t.tr('progress.unitNounSeries'),
+      label: t.progress.unitsEpisodes,
+      unitShort: t.progress.unitShortEp,
+      unitNoun: t.progress.unitNounSeries,
       accent: ProgressAccent.indigo,
       value: value,
       total: effectiveTotal,
       percent: percent,
       minsPerUnit: duration.toDouble(),
-      doneLabel: t.tr('progress.watchedVerb'),
-      remainLabel: t.tr('progress.remainWatchVerb'),
+      doneLabel: t.progress.watchedVerb,
+      remainLabel: t.progress.remainWatchVerb,
       paceOptions: const [1, 2, 3, 5],
       paceDefault: 2,
-      startHint: t.tr('progress.startSeries'),
+      startHint: t.progress.startSeries,
       totalTooltip: totalTooltip,
       finishedAt: media.finishedAt,
       error: error,

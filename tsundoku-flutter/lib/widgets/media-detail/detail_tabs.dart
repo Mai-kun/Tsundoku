@@ -130,7 +130,7 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
     );
   }
 
-  Widget _tabContent(I18nDictionary t, TsundokuTheme th, SubTab tab) {
+  Widget _tabContent(Translations t, TsundokuTheme th, SubTab tab) {
     final badge = switch (tab) {
       SubTab.episodes when widget.seasonProgress != null =>
         _badge(
@@ -145,11 +145,11 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
     };
 
     final label = switch (tab) {
-      SubTab.overview => t.tr('detail.tabOverview'),
-      SubTab.episodes => t.tr('detail.tabEpisodes'),
-      SubTab.gallery => t.tr('detail.tabGallery'),
-      SubTab.related => t.tr('detail.tabRelatedMedia'),
-      SubTab.recommendations => t.tr('detail.tabRecommendations'),
+      SubTab.overview => t.detail.tabOverview,
+      SubTab.episodes => t.detail.tabEpisodes,
+      SubTab.gallery => t.detail.tabGallery,
+      SubTab.related => t.detail.tabRelatedMedia,
+      SubTab.recommendations => t.detail.tabRecommendations,
     };
 
     return Row(

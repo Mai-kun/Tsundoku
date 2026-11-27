@@ -98,7 +98,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                   ),
                   const SizedBox(width: 8), // gap-2
                   Text(
-                    t.tr('stats.topGenres'),
+                    t.stats.topGenres,
                     style: const TextStyle(
                       fontSize: 16, // text-base
                       fontWeight: FontWeight.w600, // font-semibold
@@ -348,7 +348,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
     );
   }
 
-  Widget _buildCategoryBtn(String cat, TsundokuTheme theme, I18nDictionary t) {
+  Widget _buildCategoryBtn(String cat, TsundokuTheme theme, Translations t) {
     final isSelected = _selectedType == cat;
     return GestureDetector(
       onTap: () {
@@ -369,7 +369,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
             borderRadius: BorderRadius.circular(6), // rounded-md
           ),
           child: Text(
-            t.tr('stats.genreCategories.$cat'),
+            t['stats.genreCategories.$cat'] as String,
             maxLines: 1,
             overflow: TextOverflow.clip,
             style: TextStyle(

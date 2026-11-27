@@ -61,20 +61,20 @@ class FranchiseGroup {
 
 /// Строка статус-секции 1-в-1 со statusSections.
 class _CategoryViewSections {
-  final I18nDictionary t;
+  final Translations t;
   _CategoryViewSections(this.t);
 
   List<StatusSection> build() => [
         StatusSection(
-            status: MediaStatus.inProgress, title: t.tr('status.inProgress')),
+            status: MediaStatus.inProgress, title: t.status.inProgress),
         StatusSection(
-            status: MediaStatus.planned, title: t.tr('status.planned')),
+            status: MediaStatus.planned, title: t.status.planned),
         StatusSection(
-            status: MediaStatus.completed, title: t.tr('status.completed')),
+            status: MediaStatus.completed, title: t.status.completed),
         StatusSection(
-            status: MediaStatus.onHold, title: t.tr('status.paused')),
+            status: MediaStatus.onHold, title: t.status.paused),
         StatusSection(
-            status: MediaStatus.dropped, title: t.tr('status.dropped')),
+            status: MediaStatus.dropped, title: t.status.dropped),
       ];
 }
 
@@ -496,8 +496,8 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('errors.unexpected'),
-          description: t.tr('toast.descRetry'),
+          title: t.errors.unexpected,
+          description: t.toast.descRetry,
           type: ToastType.error,
         ),
       );
@@ -612,7 +612,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
 
     if (noFranchise.isNotEmpty) {
       groups.add(FranchiseGroup(
-          name: t.tr('grouping.noFranchise'), items: noFranchise));
+          name: t.grouping.noFranchise, items: noFranchise));
     }
 
     return groups;

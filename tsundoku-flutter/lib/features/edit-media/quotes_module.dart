@@ -160,7 +160,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
     return ModuleCard(
       flat: widget.flat,
       showLabel: widget.showLabel,
-      title: t.tr('createModal.modules.quotes'),
+      title: t.createModal.modules.quotes,
       count: widget.quotes.length,
       icon: const Icon(LucideIcons.quote, size: 15),
       child: Column(
@@ -191,7 +191,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                     ),
                     decoration: _quoteField(
                       th,
-                      hint: t.tr('detail.quotesPlaceholder'),
+                      hint: t.detail.quotesPlaceholder,
                     ),
                   ),
                   const SizedBox(height: 10), // space-y-2.5
@@ -205,7 +205,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                             fontSize: 12, // text-xs
                             color: Color(0xFFF3F4F6),
                           ),
-                          placeholder: t.tr('detail.quotesContextPlaceholder'),
+                          placeholder: t.detail.quotesContextPlaceholder,
                           hintStyle: TextStyle(
                             fontSize: 12,
                             color: th.textMuted,
@@ -229,7 +229,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 6), // px-2.5 py-1.5
                           child: Text(
-                            t.tr('detail.quotesCancel'),
+                            t.detail.quotesCancel,
                             style: TextStyle(
                               fontSize: 12, // text-xs
                               color: th.textMuted,
@@ -251,7 +251,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                                 : _kAmber400.withAlpha(230), // amber-400/90
                           ),
                           child: Text(
-                            t.tr('detail.quotesSave'),
+                            t.detail.quotesSave,
                             style: const TextStyle(
                               fontSize: 12, // text-xs
                               fontWeight: FontWeight.w600,
@@ -285,7 +285,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                         size: 14, color: th.accentSoft), // text-accent-soft
                     const SizedBox(width: 6), // gap-1.5
                     Text(
-                      t.tr('detail.quotesAdd'),
+                      t.detail.quotesAdd,
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600,
@@ -301,7 +301,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4), // px-1
               child: Text(
-                t.tr('detail.quotesEmpty'),
+                t.detail.quotesEmpty,
                 style: TextStyle(fontSize: 14, color: th.textMuted),
               ),
             )
@@ -349,7 +349,7 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                                           color: Color(0xFFF3F4F6),
                                         ),
                                         placeholder: t
-                                            .tr('detail.quotesContextPlaceholder'),
+                                            .detail.quotesContextPlaceholder,
                                         hintStyle: TextStyle(
                                           fontSize: 12,
                                           color: th.textMuted,
@@ -452,13 +452,13 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                                   children: [
                                     _QuoteActionBtn(
                                       icon: LucideIcons.pencil,
-                                      semanticLabel: t.tr('detailModal.edit'),
+                                      semanticLabel: t.detailModal.edit,
                                       onTap: () => _startEditing(quote),
                                     ),
                                     const SizedBox(width: 4), // gap-1
                                     _QuoteActionBtn(
                                       icon: LucideIcons.trash2,
-                                      semanticLabel: t.tr('common.delete'),
+                                      semanticLabel: t.detail.quotesDelete,
                                       danger: true,
                                       onTap: () => _removeQuote(quote.id),
                                     ),

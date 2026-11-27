@@ -36,7 +36,7 @@ class AppearanceTab extends ConsumerWidget {
             children: [
             // Title & Description
             Text(
-              t.tr('settingsModal.appearance.title'),
+              t.settingsModal.appearance.title,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -45,7 +45,7 @@ class AppearanceTab extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              t.tr('settingsModal.appearance.description'),
+              t.settingsModal.appearance.description,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -66,7 +66,7 @@ class AppearanceTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    currentLocale == Locale.ru ? 'Язык интерфейса' : 'Interface Language',
+                    t.settingsModal.appearance.languageTitle,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -75,9 +75,7 @@ class AppearanceTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    currentLocale == Locale.ru
-                        ? 'Выберите основной язык для элементов управления и навигации'
-                        : 'Choose the primary language for controls and navigation',
+                    t.settingsModal.appearance.languageDescription,
                     style: TextStyle(fontSize: 12, color: theme.textMuted),
                   ),
                   const SizedBox(height: 16),
@@ -117,7 +115,7 @@ class AppearanceTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tr('settingsModal.appearance.appIconTitle'),
+                    t.settingsModal.appearance.appIconTitle,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -126,7 +124,7 @@ class AppearanceTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    t.tr('settingsModal.appearance.appIconDescription'),
+                    t.settingsModal.appearance.appIconDescription,
                     style: TextStyle(fontSize: 12, color: theme.textMuted),
                   ),
                   const SizedBox(height: 16),
@@ -135,16 +133,16 @@ class AppearanceTab extends ConsumerWidget {
                       final isWide = constraints.maxWidth > 500;
                       final defaultCard = _buildIconCard(
                         iconId: 'default',
-                        title: t.tr('settingsModal.appearance.iconDefaultTitle'),
-                        description: t.tr('settingsModal.appearance.iconDefaultDescription'),
+                        title: t.settingsModal.appearance.iconDefaultTitle,
+                        description: t.settingsModal.appearance.iconDefaultDescription,
                         isSelected: uiSettings.appIcon == 'default',
                         onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('default'),
                         theme: theme,
                       );
                       final altCard = _buildIconCard(
                         iconId: 'alt',
-                        title: t.tr('settingsModal.appearance.iconAltTitle'),
-                        description: t.tr('settingsModal.appearance.iconAltDescription'),
+                        title: t.settingsModal.appearance.iconAltTitle,
+                        description: t.settingsModal.appearance.iconAltDescription,
                         isSelected: uiSettings.appIcon == 'alt',
                         onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('alt'),
                         theme: theme,
@@ -190,7 +188,7 @@ class AppearanceTab extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          t.tr('settingsModal.appearance.accentColorTitle'),
+                          t.settingsModal.appearance.accentColorTitle,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -205,7 +203,7 @@ class AppearanceTab extends ConsumerWidget {
                             border: Border.all(color: Colors.white.withAlpha(20)),
                           ),
                           child: Text(
-                            t.tr('settingsModal.appearance.comingSoon').toUpperCase(),
+                            t.settingsModal.appearance.comingSoon.toUpperCase(),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -218,7 +216,7 @@ class AppearanceTab extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tr('settingsModal.appearance.accentColorDescription'),
+                      t.settingsModal.appearance.accentColorDescription,
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                     const SizedBox(height: 14),

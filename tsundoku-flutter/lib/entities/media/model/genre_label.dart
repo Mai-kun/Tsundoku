@@ -165,7 +165,7 @@ const Map<String, String> _ruFallbacks = <String, String>{
 
 /// Localizes a canonical (or already-normalized) genre name; unknown genres
 /// pass through untouched.
-String genreLabel(String genre, I18nDictionary t, Locale locale) {
+String genreLabel(String genre, Translations t, Locale locale) {
   final normalized = genre
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
@@ -180,11 +180,9 @@ String genreLabel(String genre, I18nDictionary t, Locale locale) {
             RegExp(r'^([a-z])'),
             (m) => m.group(1)!.toLowerCase(),
           );
-  try {
-    return t.tr('stats.genres.$key');
-  } on ArgumentError {
-    // No localized stats entry: fall back to the server genre dictionary
-    // (RU locale only — the dictionary carries Russian names by design).
+  final found = t['stats.genres.$key'];
+  if (found is String) {
+    return found;
   }
   return locale == Locale.ru
       ? (_ruFallbacks[normalized] ?? _ruFallbacks[key] ?? genre)
@@ -194,7 +192,7 @@ String genreLabel(String genre, I18nDictionary t, Locale locale) {
 /// Localizes a genre list, drops media type names and removes duplicates,
 /// so «Боевик, Боевик» never renders.
 List<String> formatGenresList(
-    Iterable<String> genres, I18nDictionary t, Locale locale) {
+    Iterable<String> genres, Translations t, Locale locale) {
   final seen = <String>{};
   final out = <String>[];
   for (final genre in genres) {

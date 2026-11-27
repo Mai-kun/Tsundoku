@@ -61,7 +61,7 @@ class MonthlyActivityChart extends ConsumerWidget {
                     const SizedBox(width: 8), // gap-2
                     Flexible(
                       child: Text(
-                        t.tr('stats.monthlyActivity'),
+                        t.stats.monthlyActivity,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 16, // text-base
@@ -84,7 +84,7 @@ class MonthlyActivityChart extends ConsumerWidget {
                   color: const Color(0x26818CF8),
                 ),
                 child: Text(
-                  t.tf('stats.completedInYear', [totalCompletions]),
+                  t.stats.completedInYear(count: totalCompletions),
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w600,
@@ -231,11 +231,14 @@ class _MonthColumn extends ConsumerWidget {
     );
   }
 
-  String _tooltip(MonthlyCompletionItem item, I18nDictionary t, Locale locale) {
+  String _tooltip(MonthlyCompletionItem item, Translations t, Locale locale) {
     final date = DateTime.tryParse('${item.monthYear}-01');
     final formattedDate = date == null
         ? item.monthYear
         : DateFormat('MMM y', locale.wire).format(date);
-    return '$formattedDate: ${t.tf('stats.completedTooltip', [item.count])}';
+    return t.stats.completedOnDateTooltip(
+      date: formattedDate,
+      completedText: t.stats.completedTooltip(count: item.count),
+    );
   }
 }

@@ -24,8 +24,8 @@ class TsundokuTotalBadge extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final shownValue = shown ?? total;
     final text = shownValue < total
-        ? t.tf('library.resultCountWithShown', [total, shownValue])
-        : t.tf('library.resultCount', [total]);
+        ? t.library.resultCountWithShown(total: total, shown: shownValue)
+        : t.library.resultCount(count: total);
     return Text(
       text,
       style: const TextStyle(

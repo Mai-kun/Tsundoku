@@ -36,8 +36,8 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
     final th = TsundokuTheme.of(context);
 
     final hasNotes = widget.notes?.trim().isNotEmpty ?? false;
-    final title = t.tr('detail.yourNotes');
-    final placeholder = t.tr('detail.notesPlaceholder');
+    final title = t.detail.yourNotes;
+    final placeholder = t.detail.notesPlaceholder;
 
     if (hasNotes) {
       return Container(
@@ -74,7 +74,7 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
                     ],
                   ),
                 ),
-                _EditNotesButton(label: t.tr('detailModal.edit'), onTap: widget.onEdit),
+                _EditNotesButton(label: t.detailModal.edit, onTap: widget.onEdit),
               ],
             ),
             const SizedBox(height: 8), // space-y-2

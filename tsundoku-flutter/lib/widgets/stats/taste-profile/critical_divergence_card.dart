@@ -51,7 +51,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8), // gap-2
               Text(
-                t.tr('stats.taste.divergenceTitle'),
+                t.stats.taste.divergenceTitle,
                 style: const TextStyle(
                   fontSize: 16, // text-base
                   fontWeight: FontWeight.w600, // font-semibold
@@ -67,7 +67,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 128), // min-h-32
               alignment: Alignment.center,
               child: Text(
-                t.tr('stats.taste.divergenceEmpty'),
+                t.stats.taste.divergenceEmpty,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12, // text-xs
@@ -132,7 +132,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
             ),
             const SizedBox(height: 12), // mt-3
             Text(
-              '${t.tr('stats.taste.yourScore')} · ${t.tr('stats.taste.worldScore')}',
+              t.stats.taste.scoreComparisonHeader,
               style: const TextStyle(
                 fontSize: 11, // text-[11px]
                 color: Color(0xFF64748B), // text-slate-500
@@ -149,7 +149,7 @@ class _DivergenceItemCard extends StatelessWidget {
   final DivergenceItem item;
   final bool isGem;
   final VoidCallback? onTap;
-  final I18nDictionary t;
+  final Translations t;
 
   const _DivergenceItemCard({
     required this.item,
@@ -169,10 +169,10 @@ class _DivergenceItemCard extends StatelessWidget {
     return '$prefix$val';
   }
 
-  static String _typeLabel(I18nDictionary t, String type) {
+  static String _typeLabel(Translations t, String type) {
     const known = {'all', 'anime', 'book', 'game', 'manga', 'movie', 'series'};
     if (known.contains(type)) {
-      return t.tr('stats.genreCategories.$type');
+      return t['stats.genreCategories.$type'] as String;
     }
     return type;
   }
@@ -180,10 +180,10 @@ class _DivergenceItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final headerText =
-        isGem ? t.tr('stats.taste.hiddenGem') : t.tr('stats.taste.disappointment');
+        isGem ? t.stats.taste.hiddenGem : t.stats.taste.disappointment;
     final hintText = isGem
-        ? t.tr('stats.taste.hiddenGemHint')
-        : t.tr('stats.taste.disappointmentHint');
+        ? t.stats.taste.hiddenGemHint
+        : t.stats.taste.disappointmentHint;
     final headerColor =
         isGem ? const Color(0xFF6EE7B7) : const Color(0xFFFDA4AF); // emerald-300 / rose-300
     final borderColor = isGem
@@ -380,7 +380,7 @@ class _DivergenceItemCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      t.tr('stats.taste.divergenceBadge'),
+                      t.stats.taste.divergenceBadge,
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         color: Color(0xFF94A3B8), // text-slate-400

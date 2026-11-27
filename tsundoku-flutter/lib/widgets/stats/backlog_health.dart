@@ -61,13 +61,13 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
 
     final String verdictText;
     if (widget.stats.totalTitles == 0) {
-      verdictText = t.tr('stats.emptyVerdict');
+      verdictText = t.stats.emptyVerdict;
     } else if (widget.stats.completionRatePercent >= 60) {
-      verdictText = t.tr('stats.productiveVerdict');
+      verdictText = t.stats.productiveVerdict;
     } else if (widget.stats.completionRatePercent >= 30) {
-      verdictText = t.tr('stats.balancedVerdict');
+      verdictText = t.stats.balancedVerdict;
     } else {
-      verdictText = t.tr('stats.tsundokuVerdict');
+      verdictText = t.stats.tsundokuVerdict;
     }
 
     return Container(
@@ -92,7 +92,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
-                  t.tr('stats.backlogTitle'),
+                  t.stats.backlogTitle,
                   style: const TextStyle(
                     fontSize: 16, // text-base
                     fontWeight: FontWeight.w600, // font-semibold
@@ -134,11 +134,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: cW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.tf('stats.segmentTooltip', [
-                                    t.tr('stats.completed'),
-                                    completedTitles,
-                                    completedPercent.round(),
-                                  ]),
+                                  message: t.stats.segmentTooltip(label: t.stats.completed, count: completedTitles, percent: completedPercent.round()),
                                   child: ColoredBox(color: theme.chartEmerald),
                                 ),
                               ),
@@ -147,11 +143,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: iW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.tf('stats.segmentTooltip', [
-                                    t.tr('stats.inProgress'),
-                                    inProgressCount,
-                                    inProgressPercent.round(),
-                                  ]),
+                                  message: t.stats.segmentTooltip(label: t.stats.inProgress, count: inProgressCount, percent: inProgressPercent.round()),
                                   child: ColoredBox(color: theme.chartViolet),
                                 ),
                               ),
@@ -160,11 +152,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: pW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.tf('stats.segmentTooltip', [
-                                    t.tr('stats.planned'),
-                                    plannedCount,
-                                    plannedPercent.round(),
-                                  ]),
+                                  message: t.stats.segmentTooltip(label: t.stats.planned, count: plannedCount, percent: plannedPercent.round()),
                                   child: ColoredBox(color: theme.chartBlue),
                                 ),
                               ),
@@ -186,17 +174,17 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                 children: [
                   _LegendItem(
                     color: theme.chartEmerald,
-                    label: t.tr('stats.completed'),
+                    label: t.stats.completed,
                     count: completedTitles,
                   ),
                   _LegendItem(
                     color: theme.chartViolet,
-                    label: t.tr('stats.inProgress'),
+                    label: t.stats.inProgress,
                     count: inProgressCount,
                   ),
                   _LegendItem(
                     color: theme.chartBlue,
-                    label: t.tr('stats.planned'),
+                    label: t.stats.planned,
                     count: plannedCount,
                   ),
                 ],
@@ -232,7 +220,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
                 child: Text(
-                  t.tr('staleTriage.triageActionLink'),
+                  t.staleTriage.triageActionLink,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium

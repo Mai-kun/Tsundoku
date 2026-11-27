@@ -117,7 +117,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
     return ModuleCard(
       flat: widget.flat,
       showLabel: widget.showLabel,
-      title: t.tr('createModal.modules.altTitles'),
+      title: t.createModal.modules.altTitles,
       count: widget.altTitles.length,
       icon: const Icon(LucideIcons.tag, size: 15),
       child: Column(
@@ -129,14 +129,14 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
               Expanded(
                 child: _AltInput(
                   controller: _quickController,
-                  hint: t.tr('createModal.altTitlesModule.quickAddPlaceholder'),
+                  hint: t.createModal.altTitlesModule.quickAddPlaceholder,
                   onSubmitted: (_) => _commitQuickInput(),
                   onChanged: (_) => setState(() {}), // реактивная disabled-кнопка
                 ),
               ),
               const SizedBox(width: 8), // gap-2
               Tooltip(
-                message: t.tr('createModal.altTitlesModule.add'),
+                message: t.createModal.altTitlesModule.add,
                 child: GestureDetector(
                   onTap: _quickController.text.trim().isEmpty
                       ? null
@@ -164,7 +164,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4), // px-1
               child: Text(
-                t.tr('createModal.altTitlesModule.empty'),
+                t.createModal.altTitlesModule.empty,
                 style: TextStyle(
                   fontSize: 14, // text-sm
                   color: th.textMuted,
@@ -196,14 +196,14 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                                 onSubmitted: (_) => _commitEditing(),
                                 onEscape: _cancelEditing,
                                 ariaLabel:
-                                    t.tr('createModal.fields.altTitles'),
+                                    t.createModal.fields.altTitles,
                               ),
                             ),
                             const SizedBox(width: 8),
                             _SmallIconButton(
                               icon: LucideIcons.x,
                               size: 13,
-                              semanticLabel: t.tr('common.cancel'),
+                              semanticLabel: t.createModal.altTitlesModule.cancel,
                               onTap: _cancelEditing,
                             ),
                           ] else ...[
@@ -221,15 +221,15 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                             _SmallIconButton(
                               icon: LucideIcons.pencil,
                               size: 13,
-                              semanticLabel: t.tr('detailModal.edit'),
-                              tooltip: t.tr('detailModal.edit'),
+                              semanticLabel: t.detailModal.edit,
+                              tooltip: t.detailModal.edit,
                               onTap: () => _startEditing(index),
                             ),
                             _SmallIconButton(
                               icon: LucideIcons.trash2,
                               size: 13,
-                              semanticLabel: t.tr('common.delete'),
-                              tooltip: t.tr('common.delete'),
+                              semanticLabel: t.createModal.altTitlesModule.remove,
+                              tooltip: t.createModal.altTitlesModule.remove,
                               danger: true,
                               onTap: () => _removeTitle(index),
                             ),

@@ -36,49 +36,59 @@ class TimeDistributionDonut extends ConsumerWidget {
     final categories = [
       (
         id: 'game',
-        label: t.tr('stats.games'),
+        label: t.stats.games,
         hours: stats.gameHours,
         color: theme.chartIndigo,
         extraText: null,
       ),
       (
         id: 'series',
-        label: t.tr('stats.series'),
+        label: t.stats.series,
         hours: stats.seriesHours,
         color: theme.chartCyan,
-        extraText:
-            '${formatStatsNumber(stats.seriesEpisodesWatched ?? stats.totalEpisodesWatched, locale)} ${t.tr('stats.episodesShort')}',
+        extraText: t.stats.episodesFormattedValue(
+          count: formatStatsNumber(
+            stats.seriesEpisodesWatched ?? stats.totalEpisodesWatched,
+            locale,
+          ),
+        ),
       ),
       (
         id: 'movie',
-        label: t.tr('stats.movies'),
+        label: t.stats.movies,
         hours: stats.movieHours,
         color: theme.chartBlue,
         extraText: null,
       ),
       (
         id: 'anime',
-        label: t.tr('stats.anime'),
+        label: t.stats.anime,
         hours: stats.animeHours,
         color: theme.chartPurple,
-        extraText:
-            '${formatStatsNumber(stats.animeEpisodesWatched ?? stats.totalEpisodesWatched, locale)} ${t.tr('stats.episodesShort')}',
+        extraText: t.stats.episodesFormattedValue(
+          count: formatStatsNumber(
+            stats.animeEpisodesWatched ?? stats.totalEpisodesWatched,
+            locale,
+          ),
+        ),
       ),
       (
         id: 'book',
-        label: t.tr('stats.books'),
+        label: t.stats.books,
         hours: stats.bookHours,
         color: theme.chartAmber,
-        extraText:
-            '${formatStatsNumber(stats.totalPagesRead, locale)} ${t.tr('stats.pagesShort')}',
+        extraText: t.stats.pagesFormattedValue(
+          count: formatStatsNumber(stats.totalPagesRead, locale),
+        ),
       ),
       (
         id: 'manga',
-        label: t.tr('stats.manga'),
+        label: t.stats.manga,
         hours: stats.mangaHours,
         color: theme.chartEmerald,
-        extraText:
-            '${formatStatsNumber(stats.totalChaptersRead, locale)} ${t.tr('stats.chaptersShort')}',
+        extraText: t.stats.chaptersFormattedValue(
+          count: formatStatsNumber(stats.totalChaptersRead, locale),
+        ),
       ),
     ];
 
@@ -170,7 +180,9 @@ class TimeDistributionDonut extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${formatStatsNumber(cat.hours.round(), locale)} ${t.tr('stats.hoursShort')}',
+                      t.stats.hoursFormattedValue(
+                        hours: formatStatsNumber(cat.hours.round(), locale),
+                      ),
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600, // font-semibold
@@ -241,7 +253,9 @@ class TimeDistributionDonut extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '${formatStatsNumber(stats.totalHours.round(), locale)} ${t.tr('stats.hoursShort')}',
+                    t.stats.hoursFormattedValue(
+                      hours: formatStatsNumber(stats.totalHours.round(), locale),
+                    ),
                     style: TextStyle(
                       fontSize: 24, // text-2xl
                       fontWeight: FontWeight.w900, // font-black
@@ -251,7 +265,7 @@ class TimeDistributionDonut extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    t.tr('stats.totalTime'),
+                    t.stats.totalTime,
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w500, // font-medium

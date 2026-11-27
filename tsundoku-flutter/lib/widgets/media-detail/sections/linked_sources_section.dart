@@ -136,7 +136,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   List<_SourceOption> _fallbackOptions() {
     final t = ref.read(tProvider);
     final kinopoisk = _SourceOption(
-        value: 'kinopoisk', label: t.tr('detail.linkedSourcesKinopoisk'));
+        value: 'kinopoisk', label: t.detail.linkedSourcesKinopoisk);
     return switch (widget.mediaType) {
       'anime' => const [
           _SourceOption(value: 'anilist', label: 'AniList'),
@@ -256,7 +256,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         ref,
         ToastOptions(
           title: successMessage,
-          description: t.tr('toast.descUpdated'),
+          description: t.toast.descUpdated,
         ),
       );
       widget.onChanged?.call();
@@ -265,7 +265,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -298,7 +298,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       () => ref
           .read(apiClientProvider)
           .addLinkedSource(widget.mediaId, sourceKey, externalId),
-      t.tr('detail.linkedSourcesAdded'),
+      t.detail.linkedSourcesAdded,
     );
     if (!mounted) return;
     setState(() {
@@ -317,7 +317,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       () => ref
           .read(apiClientProvider)
           .makeLinkedSourcePrimary(widget.mediaId, source.source),
-      t.tr('detail.linkedSourcesUpdated'),
+      t.detail.linkedSourcesUpdated,
     );
     if (mounted) setState(() => _busy = '');
   }
@@ -330,7 +330,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       () => ref
           .read(apiClientProvider)
           .removeLinkedSource(widget.mediaId, source.source),
-      t.tr('detail.linkedSourcesUpdated'),
+      t.detail.linkedSourcesUpdated,
     );
     if (mounted) setState(() => _busy = '');
   }
@@ -364,7 +364,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
                   children: [
                     Flexible(
                       child: Text(
-                        t.tr('detail.linkedSourcesTitle').toUpperCase(),
+                        t.detail.linkedSourcesTitle.toUpperCase(),
                         style: const TextStyle(
                           fontSize: 12, // text-xs
                           fontWeight: FontWeight.w700, // font-bold
@@ -396,7 +396,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
                 ),
               ),
               _AddSourceButton(
-                label: t.tr('detail.linkedSourcesAdd'),
+                label: t.detail.linkedSourcesAdd,
                 th: th,
                 onTap: () => setState(() => _addOpen = !_addOpen),
               ),
@@ -427,12 +427,12 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
             )
           else if (_loadError != null)
             Text(
-              t.tr('detail.linkedSourcesLoadError'),
+              t.detail.linkedSourcesLoadError,
               style: TextStyle(fontSize: 12, color: th.textMuted),
             )
           else if (_sources.isEmpty)
             Text(
-              t.tr('detail.linkedSourcesEmpty'),
+              t.detail.linkedSourcesEmpty,
               style: TextStyle(fontSize: 12, color: th.textMuted),
             )
           else
@@ -523,7 +523,7 @@ class _AddSourceButtonState extends State<_AddSourceButton> {
 
 /// Форма добавления: Select источника + ID/ссылка + «Привязать».
 class _AddSourceForm extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final List<_SourceOption> options;
   final String addSource;
@@ -565,7 +565,7 @@ class _AddSourceForm extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('detail.linkedSourcesSourceLabel'),
+                  t.detail.linkedSourcesSourceLabel,
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium
@@ -588,7 +588,7 @@ class _AddSourceForm extends StatelessWidget {
                   onChange: (option) => onSourceChanged(option.value),
                   disabled: options.isEmpty, // availableOptions == [] → disabled
                   placeholder: options.isEmpty ? '—' : '',
-                  label: t.tr('detail.linkedSourcesSourceLabel'),
+                  label: t.detail.linkedSourcesSourceLabel,
                 ),
               ],
             ),
@@ -601,7 +601,7 @@ class _AddSourceForm extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('detail.linkedSourcesIdLabel'),
+                  t.detail.linkedSourcesIdLabel,
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -646,7 +646,7 @@ class _AddSourceForm extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  t.tr('detail.linkedSourcesLink'),
+                  t.detail.linkedSourcesLink,
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w600, // font-semibold
@@ -667,7 +667,7 @@ class _AddSourceForm extends StatelessWidget {
 class _LinkedSourceRow extends StatelessWidget {
   final LinkedSource item;
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final String busy;
   final bool expanded;
   final String mediaType;
@@ -752,9 +752,7 @@ class _LinkedSourceRow extends StatelessWidget {
                   if (hasFields)
                     _FieldsCountButton(
                       count: item.providedFields!.length,
-                      tooltip: t.tf(
-                          'detail.linkedSourcesFieldsCount',
-                          [item.providedFields!.length]),
+                      tooltip: t.detail.linkedSourcesFieldsCount(count: item.providedFields!.length),
                       expanded: expanded,
                       th: th,
                       onTap: onToggleFields,
@@ -762,7 +760,7 @@ class _LinkedSourceRow extends StatelessWidget {
                   if (siteUrl != null)
                     _IconLinkButton(
                       icon: LucideIcons.externalLink,
-                      tooltip: t.tr('detail.linkedSourcesOpen'),
+                      tooltip: t.detail.linkedSourcesOpen,
                       url: siteUrl,
                       th: th,
                     )
@@ -770,7 +768,7 @@ class _LinkedSourceRow extends StatelessWidget {
                     const SizedBox(width: 28, height: 28),
                   if (item.isPrimary)
                     Tooltip(
-                      message: t.tr('detail.linkedSourcesPrimarySource'),
+                      message: t.detail.linkedSourcesPrimarySource,
                       child: const SizedBox(
                         width: 28, // h-7 w-7
                         height: 28,
@@ -780,21 +778,21 @@ class _LinkedSourceRow extends StatelessWidget {
                     )
                   else
                     _CrownButton(
-                      tooltip: t.tr('detail.linkedSourcesMakePrimary'),
+                      tooltip: t.detail.linkedSourcesMakePrimary,
                       busy: busy == 'primary:${item.source}',
                       th: th,
                       onTap: onMakePrimary,
                     ),
                   _PlainIconButton(
                     icon: LucideIcons.pencil,
-                    tooltip: t.tr('detail.linkedSourcesRelink'),
+                    tooltip: t.detail.linkedSourcesRelink,
                     th: th,
                     onTap: onRelink,
                   ),
                   if (!item.isPrimary)
                     _PlainIconButton(
                       icon: LucideIcons.trash2,
-                      tooltip: t.tr('detail.linkedSourcesRemove'),
+                      tooltip: t.detail.linkedSourcesRemove,
                       danger: true,
                       th: th,
                       onTap: onRemove,
@@ -863,7 +861,7 @@ class _LinkedSourceRow extends StatelessWidget {
                                 Padding(
                                   padding: const EdgeInsets.only(right: 4), // mr-1
                                   child: Text(
-                                    t.tr('detail.linkedSourcesTakenLabel'),
+                                    t.detail.linkedSourcesTakenLabel,
                                     style: const TextStyle(
                                       fontSize: 11, // text-[11px]
                                       color: Color(0xFF64748B), // text-slate-500

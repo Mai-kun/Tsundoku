@@ -50,7 +50,7 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
         ref,
         ToastOptions(
           title: locale.wire == 'ru' ? 'ISBN скопирован' : 'ISBN copied to clipboard',
-          description: t.tr('toast.descCopied'),
+          description: t.toast.descCopied,
         ),
       );
       _copyTimeout?.cancel();

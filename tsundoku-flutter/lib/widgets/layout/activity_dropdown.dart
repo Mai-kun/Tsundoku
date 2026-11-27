@@ -100,16 +100,16 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
     ref.read(jobsClientProvider.notifier).openModal(tab);
   }
 
-  String _statusLabel(JobProgress job, I18nDictionary t) {
+  String _statusLabel(JobProgress job, Translations t) {
     switch (job.status) {
       case JobStatus.queued:
-        return t.tr('activity.queued');
+        return t.activity.queued;
       case JobStatus.completed:
-        return t.tr('activity.completed');
+        return t.activity.completed;
       case JobStatus.failed:
-        return t.tr('activity.failed');
+        return t.activity.failed;
       case JobStatus.cancelled:
-        return t.tr('activity.cancelled');
+        return t.activity.cancelled;
       default:
         return job.currentStep;
     }
@@ -188,7 +188,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
 /// Кнопка 36×36: bg-elevated, border-white/[0.08], Activity 17px (спин 3s
 /// при активных задачах), бейдж active (accent-bright) / pending (amber).
 class _ActivityButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final int activeCount;
   final int pendingCount;
@@ -270,7 +270,7 @@ class _ActivityButtonState extends State<_ActivityButton>
     return GestureDetector(
       onTap: widget.onPressed,
       child: Tooltip(
-        message: widget.t.tr('activity.open'),
+        message: widget.t.activity.open,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -312,7 +312,7 @@ class _ActivityButtonState extends State<_ActivityButton>
 /// лимиты API, кнопка «Открыть окно процессов».
 class _Popover extends StatelessWidget {
   final _ActivityDropdownState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final JobsState jobs;
 
@@ -371,7 +371,7 @@ class _Popover extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        t.tr('activity.empty'),
+                        t.activity.empty,
                         style: TextStyle(
                           fontSize: 14, // text-sm
                           fontWeight: FontWeight.w500, // font-medium
@@ -380,7 +380,7 @@ class _Popover extends StatelessWidget {
                       ),
                       const SizedBox(height: 4), // mt-1
                       Text(
-                        t.tr('activity.emptyHint'),
+                        t.activity.emptyHint,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12, // text-xs
@@ -420,7 +420,7 @@ class _Popover extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final int activeCount;
 
   const _Header({required this.th, required this.t, required this.activeCount});
@@ -431,7 +431,7 @@ class _Header extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            t.tr('activity.label').toUpperCase(), // uppercase
+            t.activity.label.toUpperCase(), // uppercase
             style: TextStyle(
               fontSize: 12, // text-xs
               fontWeight: FontWeight.w700, // font-bold
@@ -463,7 +463,7 @@ class _Header extends StatelessWidget {
 }
 
 class _PendingReviewButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final int pendingCount;
   final VoidCallback onPressed;
 
@@ -498,7 +498,7 @@ class _PendingReviewButtonState extends State<_PendingReviewButton> {
           ),
           child: Center(
             child: Text(
-              widget.t.tf('backgroundJobs.pendingCount', [widget.pendingCount]),
+              widget.t.backgroundJobs.pendingCount(count: widget.pendingCount),
               style: const TextStyle(
                 fontSize: 12, // text-xs
                 fontWeight: FontWeight.w700, // font-bold
@@ -516,7 +516,7 @@ class _PendingReviewButtonState extends State<_PendingReviewButton> {
 /// статус/ошибка + проценты.
 class _JobCard extends StatelessWidget {
   final JobProgress job;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final String statusLabel;
   final bool cancellable;
@@ -617,7 +617,7 @@ class _JobCard extends StatelessWidget {
 /// Кнопка отмены задачи: h-6 w-6 rounded-full, hover:bg-rose-500/20
 /// hover:text-rose-300.
 class _CancelButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final String title;
   final VoidCallback onCancel;
 
@@ -640,12 +640,12 @@ class _CancelButtonState extends State<_CancelButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Tooltip(
-        message: widget.t.tr('activity.cancel'),
+        message: widget.t.activity.cancel,
         child: GestureDetector(
           onTap: widget.onCancel,
           child: Semantics(
             button: true,
-            label: widget.t.tf('activity.cancelAria', [widget.title]),
+            label: widget.t.activity.cancelAria(title: widget.title),
             child: Container(
               width: 24, // h-6 w-6
               height: 24,
@@ -674,7 +674,7 @@ class _CancelButtonState extends State<_CancelButton> {
 /// родителе), refresh-кнопка, unlimited-ветка, цветные полосы.
 class _RateLimitsSection extends StatelessWidget {
   final _ActivityDropdownState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
 
   const _RateLimitsSection({
@@ -698,7 +698,7 @@ class _RateLimitsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  t.tr('activity.rateLimitsTitle').toUpperCase(),
+                  t.activity.rateLimitsTitle.toUpperCase(),
                   style: TextStyle(
                     fontSize: 11, // text-[11px]
                     fontWeight: FontWeight.w700, // font-bold
@@ -724,7 +724,7 @@ class _RateLimitsSection extends StatelessWidget {
 }
 
 class _RefreshButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final bool refreshing;
   final VoidCallback onRefresh;
 
@@ -773,7 +773,7 @@ class _RefreshButtonState extends State<_RefreshButton>
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: Tooltip(
-        message: t.tr('activity.rateLimitsRefresh'),
+        message: t.activity.rateLimitsRefresh,
         child: GestureDetector(
           onTap: widget.onRefresh,
           child: Container(
@@ -802,7 +802,7 @@ class _RefreshButtonState extends State<_RefreshButton>
 /// reset-секундами.
 class _RateLimitCard extends StatelessWidget {
   final ApiRateLimitStatus limit;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
 
   const _RateLimitCard({
@@ -838,7 +838,7 @@ class _RateLimitCard extends StatelessWidget {
               ),
             ),
             Text(
-              t.tr('activity.rateLimitsUnlimited'),
+              t.activity.rateLimitsUnlimited,
               style: TextStyle(
                 fontSize: 11, // text-[11px]
                 color: th.textMuted, // text-muted
@@ -883,7 +883,7 @@ class _RateLimitCard extends StatelessWidget {
                 ),
               ),
               Text(
-                t.tf('activity.remaining', [limit.remaining, limit.limit]),
+                t.activity.remaining(remaining: limit.remaining, limit: limit.limit),
                 style: const TextStyle(
                   fontSize: 11, // text-[11px]
                   fontWeight: FontWeight.w500, // font-medium
@@ -913,8 +913,8 @@ class _RateLimitCard extends StatelessWidget {
             children: [
               Text(
                 limit.resetSecondsRemaining > 0
-                    ? t.tf('activity.resetInSeconds', [limit.resetSecondsRemaining])
-                    : t.tr('activity.resetReady'),
+                    ? t.activity.resetInSeconds(sec: limit.resetSecondsRemaining)
+                    : t.activity.resetReady,
                 style: TextStyle(
                   fontSize: 10, // text-[10px]
                   color: th.textMuted, // text-muted
@@ -940,7 +940,7 @@ class _RateLimitCard extends StatelessWidget {
 /// Кнопка «Открыть окно процессов»: bg-field, border-white/10,
 /// hover:bg-elevated hover:text-white.
 class _OpenWindowButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onPressed;
 
@@ -978,7 +978,7 @@ class _OpenWindowButtonState extends State<_OpenWindowButton> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                widget.t.tr('backgroundJobs.openWindow'),
+                widget.t.backgroundJobs.openWindow,
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w600, // font-semibold

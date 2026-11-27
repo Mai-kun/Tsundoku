@@ -312,7 +312,7 @@ IconData? _actionIcon(String actionId) {
 
 class _ToastCard extends StatelessWidget {
   final ToastItem toast;
-  final I18nDictionary t;
+  final Translations t;
   final bool isExpanded;
   final bool isHovered;
   final double progress;
@@ -443,7 +443,7 @@ class _IconSlot extends StatelessWidget {
   final _ToastTypeStyle style;
   final bool showChevron;
   final bool isExpanded;
-  final I18nDictionary t;
+  final Translations t;
   final VoidCallback onToggle;
 
   const _IconSlot({
@@ -491,7 +491,7 @@ class _IconSlot extends StatelessWidget {
               child: GestureDetector(
                 onTap: onToggle,
                 child: Tooltip(
-                  message: isExpanded ? t.tr('toast.collapse') : t.tr('toast.expand'),
+                  message: isExpanded ? t.toast.collapse : t.toast.expand,
                   child: Container(
                     width: 32,
                     height: 32,
@@ -518,7 +518,7 @@ class _IconSlot extends StatelessWidget {
 /// Compact icon row: undo / actions / OK (collapses into the expanded footer).
 class _CompactButtons extends StatelessWidget {
   final ToastItem toast;
-  final I18nDictionary t;
+  final Translations t;
   final void Function(void Function() onClick) onRunAction;
 
   const _CompactButtons({
@@ -534,7 +534,7 @@ class _CompactButtons extends StatelessWidget {
     if (undo != null) {
       buttons.add(_SquareButton(
         size: 28,
-        semanticLabel: t.tr('toast.undo'),
+        semanticLabel: t.toast.undo,
         icon: LucideIcons.rotateCw, // RotateCcw size={14}
         iconSize: 14,
         onPressed: () => onRunAction(undo),
@@ -554,7 +554,7 @@ class _CompactButtons extends StatelessWidget {
     if (toast.showOk) {
       buttons.add(_SquareButton(
         size: 28,
-        semanticLabel: t.tr('toast.ok'),
+        semanticLabel: t.toast.ok,
         icon: LucideIcons.check, // Check size={15}
         iconSize: 15,
         background: const Color(0xFF4F46E5), // bg-indigo-600
@@ -652,7 +652,7 @@ class _SquareButtonState extends State<_SquareButton> {
 /// hover:text-white.
 class _CloseButton extends StatefulWidget {
   final VoidCallback onClose;
-  final I18nDictionary t;
+  final Translations t;
 
   const _CloseButton({required this.onClose, required this.t});
 
@@ -671,7 +671,7 @@ class _CloseButtonState extends State<_CloseButton> {
       child: GestureDetector(
         onTap: widget.onClose,
         child: Tooltip(
-          message: widget.t.tr('common.close'),
+          message: widget.t.toast.close,
           child: Container(
             padding: const EdgeInsets.all(4), // p-1
             decoration: BoxDecoration(
@@ -695,7 +695,7 @@ class _CloseButtonState extends State<_CloseButton> {
 /// Развёрнутый футер: description (max-h-40, scroll) + подписанные кнопки.
 class _ExpandedBody extends StatelessWidget {
   final ToastItem toast;
-  final I18nDictionary t;
+  final Translations t;
   final bool hasButtons;
   final void Function(void Function() onClick) onRunAction;
 
@@ -745,7 +745,7 @@ class _ExpandedBody extends StatelessWidget {
               children: [
                 if (toast.undo != null)
                   _PillButton(
-                    label: t.tr('toast.undo'),
+                    label: t.toast.undo,
                     onPressed: () => onRunAction(toast.undo!),
                   ),
                 for (final action in toast.actions)
@@ -755,7 +755,7 @@ class _ExpandedBody extends StatelessWidget {
                   ),
                 if (toast.showOk)
                   _PillButton(
-                    label: t.tr('toast.ok'),
+                    label: t.toast.ok,
                     filled: true, // bg-indigo-600
                     onPressed: () => onRunAction(() {}),
                   ),

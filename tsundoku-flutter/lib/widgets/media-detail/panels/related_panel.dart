@@ -145,9 +145,9 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     final isRu = locale.wire == 'ru';
 
     final views = <({RelatedViewMode mode, String title, IconData icon})>[
-      (mode: RelatedViewMode.grouped, title: t.tr('detail.viewGrouped'), icon: LucideIcons.layers),
-      (mode: RelatedViewMode.timeline, title: t.tr('detail.viewTimeline'), icon: LucideIcons.gitBranch),
-      (mode: RelatedViewMode.grid, title: t.tr('detail.viewGrid'), icon: LucideIcons.layoutGrid),
+      (mode: RelatedViewMode.grouped, title: t.detail.viewGrouped, icon: LucideIcons.layers),
+      (mode: RelatedViewMode.timeline, title: t.detail.viewTimeline, icon: LucideIcons.gitBranch),
+      (mode: RelatedViewMode.grid, title: t.detail.viewGrid, icon: LucideIcons.layoutGrid),
     ];
 
     return Column(
@@ -161,7 +161,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tr('detail.relatedTitle').toUpperCase(),
+                    t.detail.relatedTitle.toUpperCase(),
                     style: const TextStyle(
                       fontSize: 14, // text-sm
                       fontWeight: FontWeight.w700, // font-bold
@@ -171,7 +171,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    t.tr('detail.relatedSubtitle'),
+                    t.detail.relatedSubtitle,
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       color: th.textMuted, // text-muted
@@ -419,7 +419,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _errorBlock(I18nDictionary t, TsundokuTheme th, bool isRu) {
+  Widget _errorBlock(Translations t, TsundokuTheme th, bool isRu) {
     final locale = ref.read(i18nProvider);
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -453,7 +453,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _emptyBlock(I18nDictionary t, TsundokuTheme th, bool isRu) {
+  Widget _emptyBlock(Translations t, TsundokuTheme th, bool isRu) {
     return Container(
       padding: const EdgeInsets.all(32), // p-8
       decoration: BoxDecoration(
@@ -464,7 +464,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            t.tr('detail.relatedEmpty'),
+            t.detail.relatedEmpty,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14, // text-sm
@@ -740,7 +740,7 @@ class _RelatedCard extends ConsumerWidget {
 class _TimelineRow extends StatelessWidget {
   final TimelineEntry item;
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final VoidCallback onOpen;
 
   const _TimelineRow({
@@ -983,7 +983,7 @@ class _TimelineRow extends StatelessWidget {
                                     color: Colors.white.withAlpha(13), // /5
                                   ),
                                   child: Text(
-                                    t.tr('detail.overviewBadge'),
+                                    t.detail.overviewBadge,
                                     style: TextStyle(
                                       fontSize: 12, // text-xs
                                       fontWeight: FontWeight.w500, // font-medium

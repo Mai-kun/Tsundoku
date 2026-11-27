@@ -163,8 +163,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       ref,
       ConfirmRequest(
         key: 'delete-history-entry',
-        title: t.tr('views.confirmDeleteHistoryEntry'),
-        confirmLabel: t.tr('common.delete'),
+        title: t.views.confirmDeleteHistoryEntry,
+        confirmLabel: t.views.historyConfirmDeleteBtn,
         danger: true,
       ),
     );
@@ -182,8 +182,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('views.historyEntryDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.historyEntryDeleted,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (err) {
@@ -192,7 +192,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(err, locale),
           type: ToastType.error,
         ),
@@ -209,8 +209,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       ref,
       ConfirmRequest(
         key: 'clear-history',
-        title: t.tr('views.confirmClearHistory'),
-        confirmLabel: t.tr('common.delete'),
+        title: t.views.confirmClearHistory,
+        confirmLabel: t.views.historyConfirmDeleteBtn,
         danger: true,
       ),
     );
@@ -226,8 +226,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('views.historyCleared'),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.historyCleared,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (err) {
@@ -236,7 +236,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(err, locale),
           type: ToastType.error,
         ),
@@ -286,13 +286,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     return DateFormat.MMMd(loc).format(date);
   }
 
-  String _typeLabel(MediaItem item, I18nDictionary t) {
+  String _typeLabel(MediaItem item, Translations t) {
     final isAnime = item.isAnime == true;
     if (isAnime &&
         (item.type == MediaType.tvshow || item.type == MediaType.movie)) {
-      return t.tr('navigation.anime');
+      return t.navigation.anime;
     }
-    return t.tr('types.${item.type.wire}');
+    return t['types.${item.type.wire}'] as String;
   }
 
   @override
@@ -331,7 +331,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   // ── Top bar ───────────────────────────────────────────────────────────────
   Widget _buildTopBar(
-      BuildContext context, I18nDictionary t, TsundokuTheme tokens) {
+      BuildContext context, Translations t, TsundokuTheme tokens) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -343,12 +343,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           options: [
             SegmentedOption(
               value: 'chronicle',
-              label: t.tr('views.tabChronicle'),
+              label: t.views.tabChronicle,
               icon: LucideIcons.calendarDays,
             ),
             SegmentedOption(
               value: 'activity',
-              label: t.tr('views.tabActivity'),
+              label: t.views.tabActivity,
               icon: LucideIcons.history,
             ),
           ],
@@ -361,7 +361,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   Widget _buildActivityControls(
-      BuildContext context, I18nDictionary t, TsundokuTheme tokens) {
+      BuildContext context, Translations t, TsundokuTheme tokens) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
@@ -407,7 +407,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 Text(
                   _selectedDate.isNotEmpty
                       ? _selectedDate
-                      : t.tr('views.filterByDate'),
+                      : t.views.filterByDate,
                   style: const TextStyle(
                     fontSize: 12,
                     color: Colors.white,
@@ -436,7 +436,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               ),
               alignment: Alignment.center,
               child: Text(
-                t.tr('views.resetDate'),
+                t.views.resetDate,
                 style: TextStyle(
                   fontSize: 12,
                   color: tokens.textMuted,
@@ -468,7 +468,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    t.tr('views.clearHistory'),
+                    t.views.clearHistory,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -487,7 +487,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   // CHRONICLE TAB
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildChronicleTab(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
     ChronicleResult chronicle,
@@ -541,7 +541,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   ),
                 ),
                 icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(t.tr('common.retry')),
+                label: Text(t.common.retry),
               ),
             ],
           ),
@@ -550,13 +550,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     }
 
     final categoryChips = <({TimelineCategoryFilter key, String label})>[
-      (key: 'all', label: t.tr('status.all')),
-      (key: 'game', label: t.tr('navigation.game')),
-      (key: 'anime', label: t.tr('navigation.anime')),
-      (key: 'manga', label: t.tr('navigation.manga')),
-      (key: 'movie', label: t.tr('navigation.movie')),
-      (key: 'tvshow', label: t.tr('navigation.tvshow')),
-      (key: 'book', label: t.tr('navigation.book')),
+      (key: 'all', label: t.status.all),
+      (key: 'game', label: t.navigation.game),
+      (key: 'anime', label: t.navigation.anime),
+      (key: 'manga', label: t.navigation.manga),
+      (key: 'movie', label: t.navigation.movie),
+      (key: 'tvshow', label: t.navigation.tvshow),
+      (key: 'book', label: t.navigation.book),
     ];
 
     return Column(
@@ -578,11 +578,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               options: [
                 SegmentedOption(
                   value: 'months',
-                  label: t.tr('views.scaleMonths'),
+                  label: t.views.scaleMonths,
                 ),
                 SegmentedOption(
                   value: 'years',
-                  label: t.tr('views.scaleYears'),
+                  label: t.views.scaleYears,
                 ),
               ],
               onChanged: (val) => setState(() => _scale = val),
@@ -647,7 +647,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      t.tr('views.includeInProgress'),
+                      t.views.includeInProgress,
                       style: TextStyle(
                         fontSize: 12,
                         color: tokens.textMuted,
@@ -719,7 +719,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    t.tr('views.emptyChronicleTitle'),
+                    t.views.emptyChronicleTitle,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -728,7 +728,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    t.tr('views.emptyChronicleHint'),
+                    t.views.emptyChronicleHint,
                     style: TextStyle(
                       fontSize: 14,
                       color: tokens.textMuted,
@@ -772,7 +772,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   Widget _buildYearSection(
     ChronicleYearGroup yg,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -824,7 +824,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   border: Border.all(color: Colors.white.withAlpha(26)),
                 ),
                 child: Text(
-                  t.tf('views.yearSummaryCount', [yg.totalCount]),
+                  t.views.yearSummaryCount(count: yg.totalCount),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -844,7 +844,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     ),
                   ),
                   child: Text(
-                    t.tf('views.yearAvgScore', [yg.averageScore.toString()]),
+                    t.views.yearAvgScore(score: yg.averageScore.toString()),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -877,8 +877,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            t.tf('views.yearFavorite',
-                                [yg.topRatedItem!.title]),
+                            t.views.yearFavorite(title: yg.topRatedItem!.title),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
@@ -991,7 +990,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                                 entry: entry,
                                 typeLabel: _typeLabel(entry.item, t),
                                 shortDate: _shortDate(entry.date, locale),
-                                inProgressText: t.tr('status.inProgress'),
+                                inProgressText: t.status.inProgress,
                                 onTap: () => widget.onOpenMedia
                                     ?.call(entry.item.id),
                                 tokens: tokens,
@@ -1047,7 +1046,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   // ── Undated completed section ─────────────────────────────────────────────
   Widget _buildUndatedSection(
     List<MediaItem> undated,
-    I18nDictionary t,
+    Translations t,
     TsundokuTheme tokens,
   ) {
     return Column(
@@ -1067,7 +1066,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  t.tf('views.undatedCompletedTitle', [undated.length]),
+                  t.views.undatedCompletedTitle(count: undated.length),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1120,7 +1119,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   // ACTIVITY TAB
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildActivityTab(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -1182,7 +1181,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   ),
                 ),
                 icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(t.tr('common.retry')),
+                label: Text(t.common.retry),
               ),
             ],
           ),
@@ -1215,8 +1214,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               const SizedBox(height: 12),
               Text(
                 _selectedDate.isNotEmpty
-                    ? t.tr('views.noActivityForDate')
-                    : t.tr('common.noData'),
+                    ? t.views.noActivityForDate
+                    : t.common.noData,
                 style: TextStyle(
                   fontSize: 14,
                   color: tokens.textMuted,

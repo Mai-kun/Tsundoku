@@ -320,8 +320,8 @@ class ListsViewState extends ConsumerState<ListsView> {
       ref,
       ConfirmRequest(
         key: 'delete-list',
-        title: t.tf('views.listConfirmDelete', [list.name]),
-        confirmLabel: t.tr('common.delete'),
+        title: t.views.listConfirmDelete(name: list.name),
+        confirmLabel: t.views.listConfirmDeleteBtn,
         danger: true,
       ),
     );
@@ -339,8 +339,8 @@ class ListsViewState extends ConsumerState<ListsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('views.listDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.listDeleted,
+          description: t.toast.descDeleted,
         ),
       );
 
@@ -350,7 +350,7 @@ class ListsViewState extends ConsumerState<ListsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(caught, locale),
           type: ToastType.error,
         ),
@@ -389,8 +389,8 @@ class ListsViewState extends ConsumerState<ListsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tf('views.listRemoved', [active.name]),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.listRemoved(name: active.name),
+          description: t.toast.descDeleted,
         ),
       );
 
@@ -400,7 +400,7 @@ class ListsViewState extends ConsumerState<ListsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(caught, locale),
           type: ToastType.error,
         ),
@@ -439,7 +439,7 @@ class ListsViewState extends ConsumerState<ListsView> {
   // ── Selected List View ───────────────────────────────────────────────────
   Widget _buildSelectedView(
     CustomListDetail selected,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -469,7 +469,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('← '),
-                      Text(t.tr('views.listBack')),
+                      Text(t.views.listBack),
                     ],
                   ),
                 ),
@@ -504,7 +504,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          t.tf('views.listTitles', [selected.items.length]),
+                          t.views.listTitles(count: selected.items.length),
                           style: TextStyle(
                             fontSize: 14,
                             color: tokens.textMuted,
@@ -547,7 +547,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                       children: [
                         const Icon(LucideIcons.pencil, size: 15),
                         const SizedBox(width: 8),
-                        Text(t.tr('views.listEdit')),
+                        Text(t.views.listEdit),
                       ],
                     ),
                   ),
@@ -561,7 +561,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                       children: [
                         const Icon(LucideIcons.trash2, size: 15),
                         const SizedBox(width: 8),
-                        Text(t.tr('views.listDelete')),
+                        Text(t.views.listDelete),
                       ],
                     ),
                   ),
@@ -604,7 +604,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          t.tr('views.smartBadge'),
+                          t.views.smartBadge,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -736,7 +736,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                             size: 12, color: Color(0xFFE9D5FF)),
                         const SizedBox(width: 6),
                         Text(
-                          t.tr('views.smartEditRules'),
+                          t.views.smartEditRules,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -772,7 +772,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
   // ── Lists Gallery View ───────────────────────────────────────────────────
   Widget _buildListsView(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -795,7 +795,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                 children: [
                   const Icon(LucideIcons.layers, size: 16),
                   const SizedBox(width: 8),
-                  Text(t.tr('importModal.start')),
+                  Text(t.importModal.start),
                 ],
               ),
             ),
@@ -809,7 +809,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                   children: [
                     const Icon(LucideIcons.plus, size: 16),
                     const SizedBox(width: 8),
-                    Text(t.tr('views.listCreate')),
+                    Text(t.views.listCreate),
                   ],
                 ),
               ),
@@ -867,7 +867,7 @@ class ListsViewState extends ConsumerState<ListsView> {
     );
   }
 
-  Widget _buildErrorBox(I18nDictionary t, TsundokuTheme tokens) {
+  Widget _buildErrorBox(Translations t, TsundokuTheme tokens) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -887,7 +887,7 @@ class ListsViewState extends ConsumerState<ListsView> {
             TextButton(
               onPressed: _loadLists,
               child: Text(
-                t.tr('common.retry'),
+                t.common.retry,
                 style: const TextStyle(
                   decoration: TextDecoration.underline,
                   color: Color(0xFFFECDD3),
@@ -900,7 +900,7 @@ class ListsViewState extends ConsumerState<ListsView> {
     );
   }
 
-  Widget _buildEmptyBox(I18nDictionary t, TsundokuTheme tokens) {
+  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 56),
       decoration: BoxDecoration(
@@ -929,7 +929,7 @@ class ListsViewState extends ConsumerState<ListsView> {
             ),
             const SizedBox(height: 20),
             Text(
-              t.tr('views.listsEmptyTitle'),
+              t.views.listsEmptyTitle,
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
@@ -940,7 +940,7 @@ class ListsViewState extends ConsumerState<ListsView> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Text(
-                t.tr('views.listsEmptyHint'),
+                t.views.listsEmptyHint,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -960,7 +960,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                   children: [
                     const Icon(LucideIcons.plus, size: 16),
                     const SizedBox(width: 8),
-                    Text(t.tr('views.listCreateFirst')),
+                    Text(t.views.listCreateFirst),
                   ],
                 ),
               ),
@@ -972,7 +972,7 @@ class ListsViewState extends ConsumerState<ListsView> {
   }
 
   Widget _buildListsGrid(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -1017,7 +1017,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
   Widget _buildListCard(
     CustomListSummary list,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -1102,7 +1102,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        t.tr('views.smartBadge'),
+                                        t.views.smartBadge,
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -1242,7 +1242,10 @@ class ListsViewState extends ConsumerState<ListsView> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${t.tf('views.listTitles', [list.itemsCount])} · ${t.tr('views.listUpdated')} ${_formatUpdatedDate(list.updatedAt, locale)}',
+                          t.views.listMetaUpdated(
+                            titles: t.views.listTitles(count: list.itemsCount),
+                            date: _formatUpdatedDate(list.updatedAt, locale),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1260,7 +1263,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           children: [
                             IconButton(
                               icon: const Icon(LucideIcons.pencil, size: 15),
-                              tooltip: t.tr('views.listEdit'),
+                              tooltip: t.views.listEdit,
                               onPressed: () => openCreate(list),
                               padding: EdgeInsets.zero,
                               constraints:
@@ -1268,7 +1271,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                             ),
                             IconButton(
                               icon: const Icon(LucideIcons.trash2, size: 15),
-                              tooltip: t.tr('views.listDelete'),
+                              tooltip: t.views.listDelete,
                               onPressed: () => removeList(list),
                               padding: EdgeInsets.zero,
                               constraints:

@@ -72,7 +72,7 @@ class _MovieCardState extends ConsumerState<MovieCard> {
         title: item.title,
         subtitle: (item.director?.trim().isNotEmpty ?? false)
             ? item.director!.trim()
-            : t.tr('types.movie'),
+            : t.types.movie,
       ),
     );
   }

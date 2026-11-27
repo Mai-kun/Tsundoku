@@ -98,7 +98,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -132,9 +132,9 @@ class ListPickerState extends ConsumerState<ListPicker> {
         ref,
         ToastOptions(
           title: wasIncluded
-              ? t.tf('views.listRemoved', [list.name])
-              : t.tf('views.listAdded', [list.name]),
-          description: t.tr('toast.descCreated'),
+              ? t.views.listRemoved(name: list.name)
+              : t.views.listAdded(name: list.name),
+          description: t.toast.descCreated,
         ),
       );
     } catch (error) {
@@ -147,7 +147,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -175,7 +175,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -203,7 +203,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
               children: [
                 Expanded(
                   child: Text(
-                    t.tr('views.listPickerTitle'),
+                    t.views.listPickerTitle,
                     style: TextStyle(
                       fontSize: 18, // text-lg
                       fontWeight: FontWeight.w700, // font-bold
@@ -212,7 +212,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
                   ),
                 ),
                 _CreateListButton(
-                  label: t.tr('views.listNew'),
+                  label: t.views.listNew,
                   th: th,
                   onPressed: widget.onCreateList,
                 ),
@@ -222,7 +222,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32), // py-8
                 child: Text(
-                  t.tr('common.loading'),
+                  t.common.loading,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14, // text-sm
@@ -234,7 +234,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32), // py-8
                 child: Text(
-                  t.tr('views.listPickerEmpty'),
+                  t.views.listPickerEmpty,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -279,7 +279,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _TriggerButton(
-          label: t.tr('views.listAddTo'),
+          label: t.views.listAddTo,
           th: th,
           onPressed: () => unawaited(_showPicker()),
         ),
@@ -406,7 +406,7 @@ class _ListRow extends StatelessWidget {
   final bool included;
   final bool busy;
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final VoidCallback onToggle;
 
   const _ListRow({
@@ -477,7 +477,7 @@ class _ListRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  t.tf('views.listTitles', [list.itemsCount]),
+                  t.views.listTitles(count: list.itemsCount),
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     color: th.textMuted, // text-muted

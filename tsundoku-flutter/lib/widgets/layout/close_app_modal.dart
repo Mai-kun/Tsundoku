@@ -154,7 +154,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  t.tr('closeAppModal.title'),
+                  t.closeAppModal.title,
                   style: TextStyle(
                     fontSize: 16, // text-base
                     fontWeight: FontWeight.w700, // font-bold
@@ -164,8 +164,8 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                 const SizedBox(height: 16), // mt-4
                 _CloseChoiceCard(
                   selected: _choice == _CloseChoice.tray,
-                  title: t.tr('closeAppModal.backgroundTitle'),
-                  description: t.tr('closeAppModal.backgroundDescription'),
+                  title: t.closeAppModal.backgroundTitle,
+                  description: t.closeAppModal.backgroundDescription,
                   // tray: indigo-500/60 border, indigo-500/15 bg,
                   // ring indigo-500/30, radio indigo-400.
                   selectedBorder: const Color(0x996366F1),
@@ -178,8 +178,8 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                 const SizedBox(height: 10), // space-y-2.5
                 _CloseChoiceCard(
                   selected: _choice == _CloseChoice.exit,
-                  title: t.tr('closeAppModal.exitTitle'),
-                  description: t.tr('closeAppModal.exitDescription'),
+                  title: t.closeAppModal.exitTitle,
+                  description: t.closeAppModal.exitDescription,
                   // exit: rose-500/60 border, rose-500/15 bg,
                   // ring rose-500/30, radio rose-400.
                   selectedBorder: const Color(0x99F43F5E),
@@ -214,7 +214,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            t.tr('closeAppModal.forcePromptHint'),
+                            t.closeAppModal.forcePromptHint,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -259,7 +259,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              t.tr('closeAppModal.rememberChoice'),
+                              t.closeAppModal.rememberChoice,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: th.textSecondary,
@@ -276,13 +276,13 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       _CancelButton(
-                        label: t.tr('common.cancel'),
+                        label: t.closeAppModal.cancel,
                         th: th,
                         onPressed: widget.onClose,
                       ),
                       const SizedBox(width: 10), // gap-2.5
                       _ApplyButton(
-                        label: t.tr('closeAppModal.apply'),
+                        label: t.closeAppModal.apply,
                         th: th,
                         disabled: _isApplying,
                         onPressed: () => unawaitedApply(),

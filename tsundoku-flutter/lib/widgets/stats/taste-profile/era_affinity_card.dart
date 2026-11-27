@@ -22,7 +22,7 @@ class EraAffinityCard extends ConsumerWidget {
     required this.eras,
   });
 
-  static String _eraLabel(I18nDictionary t, String era) {
+  static String _eraLabel(Translations t, String era) {
     const knownEras = {
       '1980s',
       '1990s',
@@ -32,7 +32,7 @@ class EraAffinityCard extends ConsumerWidget {
       'pre-1980',
     };
     if (knownEras.contains(era)) {
-      return t.tr('stats.taste.eras.$era');
+      return t['stats.taste.eras.$era'] as String;
     }
     return era;
   }
@@ -71,7 +71,7 @@ class EraAffinityCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8), // gap-2
               Text(
-                t.tr('stats.taste.eraTitle'),
+                t.stats.taste.eraTitle,
                 style: const TextStyle(
                   fontSize: 16, // text-base
                   fontWeight: FontWeight.w600, // font-semibold
@@ -83,7 +83,7 @@ class EraAffinityCard extends ConsumerWidget {
           ),
           const SizedBox(height: 4), // mb-1
           Text(
-            t.tr('stats.taste.eraHint'),
+            t.stats.taste.eraHint,
             style: const TextStyle(
               fontSize: 12, // text-xs
               color: Color(0xFF94A3B8), // text-slate-400
@@ -96,7 +96,7 @@ class EraAffinityCard extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 96), // min-h-24
               alignment: Alignment.center,
               child: Text(
-                t.tr('stats.taste.emptyData'),
+                t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12, // text-xs

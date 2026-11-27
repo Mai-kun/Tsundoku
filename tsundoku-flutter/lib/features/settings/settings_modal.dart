@@ -89,7 +89,7 @@ class SettingsModal extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      t.tr('settingsModal.title'),
+                      t.settingsModal.title,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,

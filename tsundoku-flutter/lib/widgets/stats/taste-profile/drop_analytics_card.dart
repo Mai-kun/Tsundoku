@@ -98,7 +98,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8), // gap-2
                   Text(
-                    t.tr('stats.taste.dropAnalytics.title'),
+                    t.stats.taste.dropAnalytics.title,
                     style: const TextStyle(
                       fontSize: 16, // text-base
                       fontWeight: FontWeight.w600, // font-semibold
@@ -121,8 +121,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(9999), // rounded-full
                 ),
                 child: Text(
-                  t.tf('stats.taste.dropAnalytics.totalDropped',
-                      [analytics.totalDropped]),
+                  t.stats.taste.dropAnalytics.totalDropped(count: analytics.totalDropped),
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.bold, // font-bold
@@ -140,7 +139,7 @@ class DropAnalyticsCard extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 96), // min-h-24
               alignment: Alignment.center,
               child: Text(
-                t.tr('stats.taste.dropAnalytics.empty'),
+                t.stats.taste.dropAnalytics.empty,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12, // text-xs
@@ -158,7 +157,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      t.tr('stats.taste.dropAnalytics.noReturnTitle')
+                      t.stats.taste.dropAnalytics.noReturnTitle
                           .toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12, // text-xs
@@ -180,7 +179,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  t.tf('stats.taste.dropAnalytics.avgDropText', [avgProgressNum]),
+                  t.stats.taste.dropAnalytics.avgDropText(avg: avgProgressNum),
                   style: const TextStyle(
                     fontSize: 14, // text-sm
                     height: 1.625, // leading-relaxed
@@ -203,7 +202,10 @@ class DropAnalyticsCard extends ConsumerWidget {
                             flex: earlyShare,
                             child: Tooltip(
                               message:
-                                  '${t.tr('stats.taste.dropAnalytics.earlyDrop')}: ${analytics.earlyDropCount} ($earlyShare%)',
+                                  t.stats.taste.dropAnalytics.earlyDropStat(
+                                    count: analytics.earlyDropCount,
+                                    percent: earlyShare,
+                                  ),
                               child: Container(
                                 color: const Color(0xE634D399), // bg-emerald-400/90
                               ),
@@ -213,8 +215,10 @@ class DropAnalyticsCard extends ConsumerWidget {
                           Expanded(
                             flex: midShare,
                             child: Tooltip(
-                              message:
-                                  '${t.tr('stats.taste.dropAnalytics.midDrop')}: ${analytics.midDropCount} ($midShare%)',
+                              message: t.stats.taste.dropAnalytics.midDropStat(
+                                count: analytics.midDropCount,
+                                percent: midShare,
+                              ),
                               child: Container(
                                 color: const Color(0xE6FBBF24), // bg-amber-400/90
                               ),
@@ -224,8 +228,10 @@ class DropAnalyticsCard extends ConsumerWidget {
                           Expanded(
                             flex: lateShare,
                             child: Tooltip(
-                              message:
-                                  '${t.tr('stats.taste.dropAnalytics.lateDrop')}: ${analytics.lateDropCount} ($lateShare%)',
+                              message: t.stats.taste.dropAnalytics.lateDropStat(
+                                count: analytics.lateDropCount,
+                                percent: lateShare,
+                              ),
                               child: Container(
                                 color: const Color(0xE6FB7185), // bg-rose-400/90
                               ),
@@ -244,17 +250,17 @@ class DropAnalyticsCard extends ConsumerWidget {
                   children: [
                     _LegendItem(
                       dotColor: const Color(0xE634D399),
-                      label: t.tr('stats.taste.dropAnalytics.earlyDrop'),
+                      label: t.stats.taste.dropAnalytics.earlyDrop,
                       count: analytics.earlyDropCount,
                     ),
                     _LegendItem(
                       dotColor: const Color(0xE6FBBF24),
-                      label: t.tr('stats.taste.dropAnalytics.midDrop'),
+                      label: t.stats.taste.dropAnalytics.midDrop,
                       count: analytics.midDropCount,
                     ),
                     _LegendItem(
                       dotColor: const Color(0xE6FB7185),
-                      label: t.tr('stats.taste.dropAnalytics.lateDrop'),
+                      label: t.stats.taste.dropAnalytics.lateDrop,
                       count: analytics.lateDropCount,
                     ),
                   ],
@@ -278,7 +284,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('stats.taste.dropAnalytics.topReasonsTitle')
+                      t.stats.taste.dropAnalytics.topReasonsTitle
                           .toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12, // text-xs

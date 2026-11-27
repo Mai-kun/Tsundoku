@@ -251,8 +251,8 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                           // Кнопка сворачивания (не начинает драг шапки).
                           Semantics(
                             label: collapsed
-                                ? t.tr('common.expand')
-                                : t.tr('common.collapse'),
+                                ? t.createModal.workspaceWindow.expand
+                                : t.createModal.workspaceWindow.collapse,
                             button: true,
                             child: GestureDetector(
                               onTap: () =>

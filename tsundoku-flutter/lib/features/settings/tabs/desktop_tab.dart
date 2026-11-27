@@ -84,8 +84,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
       );
 
       _toast(
-        title: t.tr('settingsModal.closeBehavior.savedToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.closeBehavior.savedToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } finally {
@@ -335,8 +335,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     await ref.read(confirmDialogProvider.notifier).clearMemory();
     await _loadConfirmMemory();
     _toast(
-      title: t.tr('settingsModal.confirmMemory.clearedTitle'),
-      description: t.tr('settingsModal.confirmMemory.clearedDesc'),
+      title: t.settingsModal.confirmMemory.clearedTitle,
+      description: t.settingsModal.confirmMemory.clearedDesc,
       type: ToastType.success,
     );
   }
@@ -487,7 +487,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
 
               // 2. Close Action Section (3 radio options, default 'ask')
               Text(
-                t.tr('settingsModal.closeBehavior.title'),
+                t.settingsModal.closeBehavior.title,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -496,7 +496,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               ),
               const SizedBox(height: 4),
               Text(
-                t.tr('settingsModal.closeBehavior.description'),
+                t.settingsModal.closeBehavior.description,
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.4,
@@ -506,28 +506,24 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               const SizedBox(height: 14),
 
               _buildRadioOption(
-                title: ref.read(i18nProvider) == Locale.en
-                    ? 'Ask on close (default)'
-                    : 'Спрашивать при закрытии (по умолчанию)',
-                description: ref.read(i18nProvider) == Locale.en
-                    ? 'Show a prompt when closing the window: minimize to tray or exit.'
-                    : 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.',
+                title: t.settingsModal.closeBehavior.ask,
+                description: t.settingsModal.closeBehavior.askDescription,
                 isSelected: onCloseAction == OnCloseActionPref.ask,
                 onTap: () => _selectCloseAction(OnCloseActionPref.ask),
                 theme: theme,
               ),
               const SizedBox(height: 10),
               _buildRadioOption(
-                title: t.tr('settingsModal.closeBehavior.tray'),
-                description: t.tr('settingsModal.closeBehavior.trayDescription'),
+                title: t.settingsModal.closeBehavior.tray,
+                description: t.settingsModal.closeBehavior.trayDescription,
                 isSelected: onCloseAction == OnCloseActionPref.tray,
                 onTap: () => _selectCloseAction(OnCloseActionPref.tray),
                 theme: theme,
               ),
               const SizedBox(height: 10),
               _buildRadioOption(
-                title: t.tr('settingsModal.closeBehavior.exit'),
-                description: t.tr('settingsModal.closeBehavior.exitDescription'),
+                title: t.settingsModal.closeBehavior.exit,
+                description: t.settingsModal.closeBehavior.exitDescription,
                 isSelected: onCloseAction == OnCloseActionPref.exit,
                 onTap: () => _selectCloseAction(OnCloseActionPref.exit),
                 theme: theme,
@@ -547,7 +543,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('settingsModal.confirmMemory.title'),
+                      t.settingsModal.confirmMemory.title,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -556,10 +552,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tf(
-                        'settingsModal.confirmMemory.hint',
-                        [_confirmMemoryCount],
-                      ),
+                      t.settingsModal.confirmMemory.hint(count: _confirmMemoryCount),
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.4,
@@ -583,7 +576,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           _confirmMemoryCount > 0 ? _clearConfirmMemory : null,
                       icon: const Icon(LucideIcons.rotateCcw, size: 14),
                       label: Text(
-                        t.tr('settingsModal.confirmMemory.clear'),
+                        t.settingsModal.confirmMemory.clear,
                         style: const TextStyle(fontSize: 13),
                       ),
                     ),
@@ -609,7 +602,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 onPressed: _handleExitApp,
                 icon: const Icon(LucideIcons.x, size: 15),
                 label: Text(
-                  t.tr('settingsModal.exitApp.button'),
+                  t.settingsModal.exitApp.button,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

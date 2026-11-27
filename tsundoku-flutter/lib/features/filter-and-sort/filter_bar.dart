@@ -120,8 +120,8 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     super.dispose();
   }
 
-  String _labelForStatus(StatusFilter value, I18nDictionary t) {
-    if (value.isAll) return t.tr('status.all');
+  String _labelForStatus(StatusFilter value, Translations t) {
+    if (value.isAll) return t.status.all;
     return statusLabel(MediaStatus.tryValue(value.status!)!, t);
   }
 
@@ -140,15 +140,15 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     final groupOptions = <PopoverOption<String>>[
       PopoverOption(
           value: groupByStatus,
-          label: t.tr('grouping.byStatus'),
+          label: t.grouping.byStatus,
           leading: groupIcon(groupByStatus)),
       PopoverOption(
           value: groupByFranchise,
-          label: t.tr('grouping.byFranchise'),
+          label: t.grouping.byFranchise,
           leading: groupIcon(groupByFranchise)),
       PopoverOption(
           value: groupByAll,
-          label: t.tr('grouping.all'),
+          label: t.grouping.all,
           leading: groupIcon(groupByAll)),
     ];
 
@@ -157,10 +157,10 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     ];
 
     final sortOptions = <PopoverOption<LibrarySort>>[
-      PopoverOption(value: 'newest', label: t.tr('sort.newest'), leading: sortIcon('newest')),
-      PopoverOption(value: 'oldest', label: t.tr('sort.oldest'), leading: sortIcon('oldest')),
-      PopoverOption(value: 'rating', label: t.tr('sort.rating'), leading: sortIcon('rating')),
-      PopoverOption(value: 'title', label: t.tr('sort.title'), leading: sortIcon('title')),
+      PopoverOption(value: 'newest', label: t.sort.newest, leading: sortIcon('newest')),
+      PopoverOption(value: 'oldest', label: t.sort.oldest, leading: sortIcon('oldest')),
+      PopoverOption(value: 'rating', label: t.sort.rating, leading: sortIcon('rating')),
+      PopoverOption(value: 'title', label: t.sort.title, leading: sortIcon('title')),
     ];
 
     final count = widget.counts[widget.status];
@@ -192,12 +192,12 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   options: groupOptions,
                   selected: widget.groupBy,
                   onSelect: (value) => widget.onGroupByChange?.call(value),
-                  label: t.tr('grouping.label'),
+                  label: t.grouping.label,
                   placement: PopoverPlacement.bottomStart,
                   openOnHover: true,
                   closeDelay: 220,
                   trigger: (context, ctx) => _IconButtonTrigger(
-                    tooltip: t.tr('grouping.label'),
+                    tooltip: t.grouping.label,
                     icon: groupIcon(widget.groupBy),
                     th: th,
                     showTooltip: !ctx.isOpen,
@@ -210,7 +210,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   options: statusOptions,
                   selected: widget.status,
                   onSelect: (value) => widget.onStatusChange(value),
-                  label: t.tr('status.label'),
+                  label: t.status.label,
                   placement: PopoverPlacement.bottomStart,
                   openOnHover: true,
                   closeDelay: 220,
@@ -242,7 +242,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                     constraints: const BoxConstraints(maxWidth: 220),
                     child: _SearchField(
                       initial: widget.search,
-                      hint: t.tr('header.searchButton'),
+                      hint: t.header.searchButton,
                       th: th,
                       onChanged: _debouncedSearch,
                     ),
@@ -254,12 +254,12 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   options: sortOptions,
                   selected: widget.sort,
                   onSelect: (value) => widget.onSortChange(value),
-                  label: t.tr('sort.label'),
+                  label: t.sort.label,
                   placement: PopoverPlacement.bottomEnd,
                   openOnHover: true,
                   closeDelay: 220,
                   trigger: (context, ctx) => _IconButtonTrigger(
-                    tooltip: t.tr('sort.label'),
+                    tooltip: t.sort.label,
                     icon: sortIcon(widget.sort),
                     th: th,
                     showTooltip: !ctx.isOpen,

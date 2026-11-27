@@ -222,25 +222,28 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
           ? (_remainingUnits / _pace).ceil()
           : null;
 
-  String? _finishEstimate(I18nDictionary t, Locale locale) {
+  String? _finishEstimate(Translations t, Locale locale) {
     final days = _daysAtPace;
     if (days == null) return null;
     final date = DateTime.now().add(Duration(days: days));
     initializeDateFormatting(locale.wire, null);
     final label = DateFormat('d MMMM', locale.wire).format(date);
-    return t.tf('progress.finishAt', [label, days]);
+    return t.progress.finishAt(date: label, days: days);
   }
 
-  String _doneCaption(I18nDictionary t, Locale locale) {
+  String _doneCaption(Translations t, Locale locale) {
     if (widget.minsPerUnit != null && widget.minsPerUnit! > 0) {
-      return '${widget.doneLabel} ${formatNumber(_watchedMinutes, locale)} ${t.tr('progress.minShort')}';
+      return t.progress.doneMinutes(
+        verb: widget.doneLabel,
+        minutes: formatNumber(_watchedMinutes, locale),
+      );
     }
     final caption =
         '${widget.doneLabel} ${formatNumber(widget.value, locale)} ${widget.unitShort}';
     return caption.trim();
   }
 
-  String? _unitDurationCaption(I18nDictionary t, Locale locale) {
+  String? _unitDurationCaption(Translations t, Locale locale) {
     final minsPerUnit = widget.minsPerUnit;
     if (minsPerUnit == null ||
         minsPerUnit <= 0 ||
@@ -248,9 +251,12 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
         widget.total <= 0) {
       return null;
     }
-    final mins =
-        '${minsPerUnit.round()} ${t.tr('progress.minShort')}';
-    return '${t.tf('progress.unitDuration', [widget.unitNoun!, mins])} · ${t.tf('progress.totalDuration', [_formatDuration(_totalMinutes, t)])}';
+    final mins = t.progress.minutesValue(minutes: minsPerUnit.round());
+    return t.progress.unitAndTotalDuration(
+      noun: widget.unitNoun!,
+      unitDuration: mins,
+      totalDuration: _formatDuration(_totalMinutes, t),
+    );
   }
 
   String? _finishedDateLabel(Locale locale) {
@@ -263,12 +269,12 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
     return DateFormat('d MMM y', locale.wire).format(date);
   }
 
-  String _formatDuration(int minutes, I18nDictionary t) {
+  String _formatDuration(int minutes, Translations t) {
     final hours = minutes ~/ 60;
     final mins = (minutes % 60).round();
-    if (hours > 0 && mins > 0) return t.tf('progress.durationHM', [hours, mins]);
-    if (hours > 0) return t.tf('progress.durationH', [hours]);
-    return t.tf('progress.durationM', [mins]);
+    if (hours > 0 && mins > 0) return t.progress.durationHM(hours: hours, minutes: mins);
+    if (hours > 0) return t.progress.durationH(hours: hours);
+    return t.progress.durationM(minutes: mins);
   }
 
   void _applyValue(int nextVal) {
@@ -409,7 +415,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                                     size: 11, color: Color(0xFF6EE7B7)),
                                 const SizedBox(width: 4), // gap-1
                                 Text(
-                                  t.tr('progress.completedBadge'),
+                                  t.progress.completedBadge,
                                   style: const TextStyle(
                                     fontSize: 11, // text-[11px]
                                     fontWeight: FontWeight.w700, // font-bold
@@ -437,7 +443,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           _CounterButton(
                             value: widget.value,
                             locale: locale,
-                            title: t.tr('progress.manualInputTitle'),
+                            title: t.progress.manualInputTitle,
                             onTap: _startEditing,
                           ),
                         if (widget.total > 0)
@@ -468,21 +474,21 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   if (isCompleted) ...[
                     _QuietButton(
                       icon: LucideIcons.minus,
-                      label: t.tr('card.decrement'),
+                      label: t.card.decrement,
                       accent: a,
                       disabled: widget.value <= 0,
                       onTap: () => widget.onStep(-1),
                     ),
                   ] else if (_isEmpty) ...[
                     _StartButton(
-                      label: t.tr('progress.startButton'),
+                      label: t.progress.startButton,
                       accent: a,
                       onTap: () => widget.onStep(1),
                     ),
                   ] else ...[
                     _QuietButton(
                       icon: LucideIcons.minus,
-                      label: t.tr('card.decrement'),
+                      label: t.card.decrement,
                       accent: a,
                       disabled: widget.value <= 0,
                       onTap: () => widget.onStep(-1),
@@ -656,8 +662,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 const Spacer(),
                 if (!isCompleted)
                   Text(
-                    t.tf('progress.remainingOf',
-                        [_remainingUnits, widget.total]),
+                    t.progress.remainingOf(remaining: _remainingUnits, total: widget.total),
                     style: TextStyle(
                       fontSize: 11,
                       color: th.textMuted,
@@ -702,7 +707,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('progress.totalTimeLabel').toUpperCase(),
+                              t.progress.totalTimeLabel.toUpperCase(),
                               style: const TextStyle(
                                 fontSize: 11, // text-[11px]
                                 fontWeight: FontWeight.w600, // font-semibold
@@ -727,7 +732,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              t.tr('progress.finishedOn'),
+                              t.progress.finishedOn,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: th.textMuted,
@@ -766,7 +771,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   Text(
                     (widget.remainLabel.isNotEmpty
                             ? widget.remainLabel
-                            : t.tr('progress.remainingTimeLabel'))
+                            : t.progress.remainingTimeLabel)
                         .toUpperCase(),
                     style: TextStyle(
                       fontSize: 11,
@@ -813,7 +818,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         Icon(LucideIcons.clock, size: 13, color: a.text),
                         const SizedBox(width: 6),
                         Text(
-                          t.tr('progress.paceLabel'),
+                          t.progress.paceLabel,
                           style: TextStyle(
                             fontSize: 12,
                             color: th.textMuted,
@@ -830,7 +835,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         onTap: () => setState(() => _pace = p),
                       ),
                     Text(
-                      t.tf('progress.pacePerDay', [widget.unitShort]),
+                      t.progress.pacePerDay(unit: widget.unitShort),
                       style: TextStyle(
                         fontSize: 12,
                         color: th.textMuted,

@@ -63,7 +63,7 @@ class PeopleSizeToggle extends ConsumerWidget {
         children: [
           _ToggleChip(
             icon: LucideIcons.list,
-            tooltip: t.tr('detail.compactViewTooltip'),
+            tooltip: t.detail.compactViewTooltip,
             active: !isLarge, // aria-pressed={!isLarge}
             activeColor: th.accent,
             th: th,
@@ -72,7 +72,7 @@ class PeopleSizeToggle extends ConsumerWidget {
           const SizedBox(width: 2), // gap-0.5
           _ToggleChip(
             icon: LucideIcons.layoutGrid,
-            tooltip: t.tr('detail.largeViewTooltip'),
+            tooltip: t.detail.largeViewTooltip,
             active: isLarge,
             activeColor: th.accent,
             th: th,

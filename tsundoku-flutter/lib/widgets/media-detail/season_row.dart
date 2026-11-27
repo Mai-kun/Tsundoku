@@ -156,8 +156,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${t.tr('createModal.fields.season')} ${season.seasonNumber}'
-              .toUpperCase(),
+          t.createModal.seasonNumber(number: season.seasonNumber).toUpperCase(),
           style: TextStyle(
             fontSize: 10, // text-[10px]
             fontWeight: FontWeight.w700, // font-bold
@@ -183,7 +182,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               children: [
                 Expanded(
                   child: Text(
-                    t.tf('card.episodes', [_currentEpisode, season.totalEpisodes]),
+                    t.card.episodes(current: _currentEpisode, total: season.totalEpisodes),
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       color: th.textMuted, // text-muted
@@ -253,7 +252,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
         children: [
           _StepperButton(
             icon: LucideIcons.minus,
-            label: t.tr('card.decrement'),
+            label: t.card.decrement,
             th: th,
             borderRadius:
                 const BorderRadius.horizontal(left: Radius.circular(6)),
@@ -278,7 +277,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
           ),
           _StepperButton(
             icon: LucideIcons.plus,
-            label: t.tr('card.increment'),
+            label: t.card.increment,
             th: th,
             borderRadius:
                 const BorderRadius.horizontal(right: Radius.circular(6)),

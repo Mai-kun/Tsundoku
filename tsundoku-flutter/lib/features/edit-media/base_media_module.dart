@@ -159,7 +159,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
 
     return ModuleCard(
       flat: widget.flat,
-      title: t.tr('createModal.modules.base'),
+      title: t.createModal.modules.base,
       count: null,
       icon: const Icon(LucideIcons.layers, size: 15),
       child: Column(
@@ -173,13 +173,13 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('createModal.fields.type')),
+                    _FieldLabel(t.createModal.fields.type),
                     TsundokuSelect<String>(
                       id: '${widget.idPrefix}-type',
                       options: kEditMediaTypes
                           .map((w) => PopoverOption<String>(
                                 value: w,
-                                label: t.tr('types.$w'),
+                                label: t['types.$w'] as String,
                               ))
                           .toList(),
                       value: widget.type.wire,
@@ -194,10 +194,10 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('createModal.fields.title')),
+                    _FieldLabel(t.createModal.fields.title),
                     _TextBinding(
                       value: widget.title,
-                      placeholder: t.tr('createModal.placeholders.title'),
+                      placeholder: t.createModal.placeholders.title,
                       onChange: (v) => widget.onTitleChange?.call(v),
                     ),
                   ],
@@ -214,7 +214,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('createModal.fields.score')),
+                    _FieldLabel(t.createModal.fields.score),
                     _TextBinding(
                       value: widget.score,
                       keyboardType: TextInputType.number,
@@ -231,7 +231,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('status.label')),
+                    _FieldLabel(t.status.label),
                     TsundokuSelect<MediaStatus>(
                       id: '${widget.idPrefix}-status',
                       options: statusOptions,
@@ -253,9 +253,9 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('createModal.fields.startedAt')),
+                    _FieldLabel(t.createModal.fields.startedAt),
                     _DatePickerField(
-                      label: t.tr('createModal.fields.startedAt'),
+                      label: t.createModal.fields.startedAt,
                       value: widget.startedAt,
                       onChange: (v) => widget.onStartedAtChange?.call(v),
                     ),
@@ -267,9 +267,9 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel(t.tr('createModal.fields.finishedAt')),
+                    _FieldLabel(t.createModal.fields.finishedAt),
                     _DatePickerField(
-                      label: t.tr('createModal.fields.finishedAt'),
+                      label: t.createModal.fields.finishedAt,
                       value: widget.finishedAt,
                       onChange: (v) => widget.onFinishedAtChange?.call(v),
                     ),

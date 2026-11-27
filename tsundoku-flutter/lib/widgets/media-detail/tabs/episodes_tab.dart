@@ -105,12 +105,12 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
   double get _pct =>
       math.min(100, math.max(0, widget.seriesProgressPercent));
 
-  String _heading(I18nDictionary t) {
+  String _heading(Translations t) {
     if (widget.seasons.length > 1) {
-      return t.tf('episodes.seriesHeading', [widget.seasons.length]);
+      return t.episodes.seriesHeading(n: widget.seasons.length);
     }
     final first = widget.seasons.firstOrNull;
-    return first != null ? t.tf('progress.seasonN', [first.seasonNumber]) : '';
+    return first != null ? t.progress.seasonN(n: first.seasonNumber) : '';
   }
 
   int get _watchedMinutes =>
@@ -119,15 +119,15 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
       math.max(0, widget.seriesEpisodes.total - widget.seriesEpisodes.current);
   int get _remainingMinutes => _remainingEpisodes * widget.episodeDuration;
 
-  String _formatDuration(int minutes, I18nDictionary t) {
+  String _formatDuration(int minutes, Translations t) {
     final hours = minutes ~/ 60;
     final mins = (minutes % 60).round();
-    if (hours > 0 && mins > 0) return t.tf('progress.durationHM', [hours, mins]);
-    if (hours > 0) return t.tf('progress.durationH', [hours]);
-    return t.tf('progress.durationM', [mins]);
+    if (hours > 0 && mins > 0) return t.progress.durationHM(hours: hours, minutes: mins);
+    if (hours > 0) return t.progress.durationH(hours: hours);
+    return t.progress.durationM(minutes: mins);
   }
 
-  String? _finishEstimate(I18nDictionary t, Locale locale) {
+  String? _finishEstimate(Translations t, Locale locale) {
     final days = _pace > 0 && _remainingEpisodes > 0
         ? (_remainingEpisodes / _pace).ceil()
         : null;
@@ -135,7 +135,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
     initializeDateFormatting(locale.wire, null);
     final label = DateFormat('d MMMM', locale.wire)
         .format(DateTime.now().add(Duration(days: days)));
-    return t.tf('progress.finishAt', [label, days]);
+    return t.progress.finishAt(date: label, days: days);
   }
 
   /// Сегменты: ≤60 серий — по сегменту на эпизод.
@@ -219,7 +219,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
       widget.nextUp!.seasonId == _activeSeason?.id &&
       widget.nextUp!.episodeNumber == episode.number;
 
-  void _requestReset(I18nDictionary t) {
+  void _requestReset(Translations t) {
     if (!_resetArmed) {
       setState(() => _resetArmed = true);
       _resetTimer?.cancel();
@@ -359,8 +359,8 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                               ),
                             ),
                             TextSpan(
-                              text:
-                                  '  / ${widget.seriesEpisodes.total} ${t.tr('progress.unitShortEp')}',
+                              text: t.episodes.totalEpProgress(
+                                  total: widget.seriesEpisodes.total),
                               style: TextStyle(
                                 fontSize: 18, // text-lg
                                 fontWeight: FontWeight.w600, // font-semibold
@@ -380,9 +380,11 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   children: [
                     if (widget.nextUp != null)
                       _NextUpButton(
-                        label:
-                            '${t.tr('detail.bannerNextEpisode')} S${widget.nextUp!.seasonNumber}E${widget.nextUp!.episodeNumber}',
-                        tooltip: t.tr('detail.bannerNextEpisode'),
+                        label: t.detail.bannerNextEpisodeTag(
+                          season: widget.nextUp!.seasonNumber,
+                          episode: widget.nextUp!.episodeNumber,
+                        ),
+                        tooltip: t.detail.bannerNextEpisode,
                         disabled: busy,
                         onTap: () =>
                             widget.onWatchNextUp(widget.nextUp!),
@@ -407,7 +409,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                 size: 14, color: Color(0xFF6EE7B7)),
                             const SizedBox(width: 6), // gap-1.5
                             Text(
-                              t.tr('detail.bannerCompleted'),
+                              t.detail.bannerCompleted,
                               style: const TextStyle(
                                 fontSize: 12, // text-xs
                                 fontWeight: FontWeight.w700, // font-bold
@@ -418,7 +420,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         ),
                       ),
                     _MarkAllButton(
-                      label: t.tr('episodes.markAll'),
+                      label: t.episodes.markAll,
                       disabled: _seriesFinished || busy,
                       onTap: widget.onMarkAll,
                     ),
@@ -513,7 +515,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               children: [
                 Text.rich(
                   TextSpan(
-                    text: '${t.tr('progress.watchedVerb')} ',
+                    text: '${t.progress.watchedVerb} ',
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       color: th.textMuted, // text-muted
@@ -531,7 +533,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                 ),
                 Text.rich(
                   TextSpan(
-                    text: '${t.tr('progress.remainingTimeLabel')} ',
+                    text: '${t.progress.remainingTimeLabel} ',
                     style: TextStyle(
                       fontSize: 12,
                       color: th.textMuted,
@@ -549,7 +551,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                 ),
                 Text.rich(
                   TextSpan(
-                    text: '${t.tr('detail.startedLabel')}: ',
+                    text: '${t.detail.startedLabel}: ',
                     style: TextStyle(
                       fontSize: 12,
                       color: th.textMuted,
@@ -567,7 +569,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                 if (widget.finishedAt != null)
                   Text.rich(
                     TextSpan(
-                      text: '${t.tr('detail.endedLabel')}: ',
+                      text: '${t.detail.endedLabel}: ',
                       style: TextStyle(
                         fontSize: 12,
                         color: th.textMuted,
@@ -584,7 +586,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   ),
                 if (widget.episodeDuration > 0)
                   Text(
-                    '${widget.episodeDuration} ${t.tr('detail.minPerEp')}',
+                    '${widget.episodeDuration} ${t.detail.minPerEp}',
                     style: TextStyle(
                       fontSize: 12,
                       color: th.textMuted,
@@ -610,7 +612,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                           size: 13, color: _kPurple), // #8b7cf6
                       const SizedBox(width: 6),
                       Text(
-                        '${t.tr('progress.paceLabel')}:',
+                        '${t.progress.paceLabel}:',
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: th.textMuted, // text-muted
@@ -626,7 +628,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         const SizedBox(width: 6),
                       ],
                       Text(
-                        t.tr('episodes.perDay'),
+                        t.episodes.perDay,
                         style: TextStyle(
                           fontSize: 12,
                           color: th.textMuted,
@@ -681,15 +683,15 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
           builder: (context, constraints) {
             final filterChips = <Widget>[
               for (final f in [
-                (_EpisodeFilter.all, t.tr('episodes.filterAll'), activeAll),
+                (_EpisodeFilter.all, t.episodes.filterAll, activeAll),
                 (
                   _EpisodeFilter.unwatched,
-                  t.tr('episodes.filterUnwatched'),
+                  t.episodes.filterUnwatched,
                   activeAll - activeWatched
                 ),
                 (
                   _EpisodeFilter.watched,
-                  t.tr('episodes.filterWatched'),
+                  t.episodes.filterWatched,
                   activeWatched
                 ),
               ])
@@ -703,9 +705,9 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
             final actionButtons = <Widget>[
               _SortButton(
                 label: widget.sortOrder == 'asc'
-                    ? t.tr('episodes.sortOldFirst')
-                    : t.tr('episodes.sortNewFirst'),
-                tooltip: t.tr('episodes.sortTitle'),
+                    ? t.episodes.sortOldFirst
+                    : t.episodes.sortNewFirst,
+                tooltip: t.episodes.sortTitle,
                 onToggle: widget.onToggleSort,
                 th: th,
               ),
@@ -713,8 +715,8 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                 _SeasonToggleTextButton(
                   finished: _isFinished(_activeSeason!),
                   disabled: busy || _activeSeason!.totalEpisodes <= 0,
-                  markLabel: t.tr('episodes.markSeason'),
-                  unmarkLabel: t.tr('episodes.unmarkSeason'),
+                  markLabel: t.episodes.markSeason,
+                  unmarkLabel: t.episodes.unmarkSeason,
                   onTap: () => widget
                       .onToggleSeasonCompleteOf(_activeSeason!.id),
                 ),
@@ -724,14 +726,14 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   children: [
                     _ConfirmResetButton(
                       disabled: widget.seriesEpisodes.current == 0 || busy,
-                      label: t.tr('episodes.confirmReset'),
+                      label: t.episodes.confirmReset,
                       onTap: () => _requestReset(t),
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     GestureDetector(
                       onTap: () => setState(() => _resetArmed = false),
                       child: Text(
-                        t.tr('common.cancel'),
+                        t.episodes.cancelReset,
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: th.textMuted, // text-muted
@@ -743,7 +745,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               else
                 _ResetAllButton(
                   disabled: widget.seriesEpisodes.current == 0 || busy,
-                  label: t.tr('episodes.resetAll'),
+                  label: t.episodes.resetAll,
                   onTap: () => _requestReset(t),
                 ),
             ];
@@ -805,8 +807,8 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               ),
               child: Text(
                 activeAll == 0
-                    ? t.tr('episodes.noEpisodes')
-                    : t.tr('common.noData'),
+                    ? t.episodes.noEpisodes
+                    : t.common.noData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14, // text-sm
@@ -831,10 +833,10 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         formatDate: widget.formatDate,
                         cleanTitle: cleanEpisodeTitle,
                         seasonId: _activeSeason?.id ?? '',
-                        markUpToLabel: t.tr('episodes.markUpTo'),
-                        nextBadgeLabel: t.tr('episodes.nextBadge'),
-                        unwatchLabel: t.tr('detail.unwatchAction'),
-                        markWatchedLabel: t.tr('detail.markWatched'),
+                        markUpToLabel: t.episodes.markUpTo,
+                        nextBadgeLabel: t.episodes.nextBadge,
+                        unwatchLabel: t.detail.unwatchAction,
+                        markWatchedLabel: t.detail.markWatched,
                         th: th,
                         onMarkUpTo: () => widget.onSetSeasonProgressOf(
                             _activeSeason?.id ?? '', episode.number),
@@ -1005,7 +1007,7 @@ class _MarkAllButton extends StatelessWidget {
 class _SeasonBar extends StatelessWidget {
   final TvSeason season;
   final bool finished;
-  final I18nDictionary t;
+  final Translations t;
   final void Function(int value) onTap;
 
   const _SeasonBar({
@@ -1030,8 +1032,11 @@ class _SeasonBar extends StatelessWidget {
             onTap(value);
           },
           child: Tooltip(
-            message:
-                '${t.tf('progress.seasonN', [season.seasonNumber])} · ${season.currentEpisode}/${season.totalEpisodes}',
+            message: t.progress.seasonProgressSummary(
+              season: t.progress.seasonN(n: season.seasonNumber),
+              current: season.currentEpisode,
+              total: season.totalEpisodes,
+            ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4), // rounded-[4px]
               child: Container(
@@ -1114,7 +1119,7 @@ class _SeasonRibbonCard extends StatelessWidget {
   final TvSeason season;
   final bool active;
   final bool finished;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onTap;
 
@@ -1150,7 +1155,7 @@ class _SeasonRibbonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tf('progress.seasonN', [season.seasonNumber]),
+              t.progress.seasonN(n: season.seasonNumber),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -1160,7 +1165,7 @@ class _SeasonRibbonCard extends StatelessWidget {
               ),
             ),
             Text(
-              t.tf('card.episodes', [season.currentEpisode, season.totalEpisodes]),
+              t.card.episodes(current: season.currentEpisode, total: season.totalEpisodes),
               style: TextStyle(
                 fontSize: 11, // text-[11px]
                 color: th.textMuted, // text-muted

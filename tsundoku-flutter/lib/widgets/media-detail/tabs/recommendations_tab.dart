@@ -28,7 +28,7 @@ class RecommendationsTab extends ConsumerWidget {
 
     if (items.isEmpty) {
       return Text(
-        t.tr('detail.noRecommendations'),
+        t.detail.noRecommendations,
         style: TextStyle(
           fontSize: 14, // text-sm
           color: th.textMuted, // text-muted

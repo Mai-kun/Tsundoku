@@ -104,8 +104,8 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
       ref,
       ConfirmRequest(
         key: 'delete-history-entry',
-        title: t.tr('views.confirmDeleteHistoryEntry'),
-        confirmLabel: t.tr('common.delete'),
+        title: t.views.confirmDeleteHistoryEntry,
+        confirmLabel: t.detail.activityModal.deleteConfirmBtn,
         danger: true,
       ),
     ))) {
@@ -123,8 +123,8 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('views.historyEntryDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.historyEntryDeleted,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (error) {
@@ -141,7 +141,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: errorMessage(error, locale),
         type: ToastType.error,
       ),
@@ -184,7 +184,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          t.tr('views.historyTitle'),
+                          t.views.historyTitle,
                           style: const TextStyle(
                             fontSize: 14, // text-sm
                             fontWeight: FontWeight.w700, // font-bold
@@ -204,7 +204,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                     ),
                   ),
                   _ActivityCloseButton(
-                    label: t.tr('common.close'),
+                    label: t.detail.activityModal.close,
                     th: th,
                     onClose: widget.onClose,
                   ),
@@ -222,7 +222,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
             child: Row(
               children: [
                 Text(
-                  '${t.tr('views.filterByDate')}:',
+                  t.detail.activityModal.filterByDateLabel,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium
@@ -284,7 +284,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                         color: th.bgSurface, // bg-field
                       ),
                       child: Text(
-                        t.tr('views.resetDate'),
+                        t.views.resetDate,
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: th.textMuted, // text-muted
@@ -336,7 +336,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                               ),
                               const SizedBox(height: 12), // gap-3
                               _RetryActivityButton(
-                                label: t.tr('common.retry'),
+                                label: t.common.retry,
                                 th: th,
                                 onTap: _retry,
                               ),
@@ -368,8 +368,8 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                                   const SizedBox(height: 12), // gap-3
                                   Text(
                                     _selectedDate.isNotEmpty
-                                        ? t.tr('views.noActivityForDate')
-                                        : t.tr('views.noActivity'),
+                                        ? t.views.noActivityForDate
+                                        : t.views.noActivity,
                                     style: TextStyle(
                                       fontSize: 12, // text-xs
                                       color: th.textMuted, // text-muted
@@ -391,7 +391,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                                       deleting:
                                           _deletingId == event.id,
                                       deleteLabel: t
-                                          .tr('views.confirmDeleteHistoryEntry'),
+                                          .views.confirmDeleteHistoryEntry,
                                       onDelete: () => _handleDeleteEvent(event),
                                     ),
                                 ],
@@ -410,7 +410,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
 class _ActivityRow extends StatelessWidget {
   final HistoryEvent event;
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final Locale locale;
   final bool busy;
   final bool deleting;

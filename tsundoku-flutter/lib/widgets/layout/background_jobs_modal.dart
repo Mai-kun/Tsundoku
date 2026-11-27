@@ -264,16 +264,16 @@ int? etaMinutes(JobProgress job) {
   return ((counts.total - counts.current) * 2.5 / 60).ceil();
 }
 
-String? statusLabelOf(JobProgress job, I18nDictionary t) {
+String? statusLabelOf(JobProgress job, Translations t) {
   switch (job.status) {
     case JobStatus.queued:
-      return t.tr('activity.queued');
+      return t.activity.queued;
     case JobStatus.completed:
-      return t.tr('activity.completed');
+      return t.activity.completed;
     case JobStatus.failed:
-      return t.tr('activity.failed');
+      return t.activity.failed;
     case JobStatus.cancelled:
-      return t.tr('activity.cancelled');
+      return t.activity.cancelled;
     case JobStatus.running:
       return job.currentStep;
   }
@@ -408,7 +408,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   TsundokuApi get _api => ref.read(apiClientProvider);
 
-  I18nDictionary get _t => ref.read(tProvider);
+  Translations get _t => ref.read(tProvider);
 
   Locale get _locale => ref.read(i18nProvider);
 
@@ -416,7 +416,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     showToast(
       ref,
       ToastOptions(
-        title: _t.tr('toast.actionFailed'),
+        title: _t.toast.actionFailed,
         description: errorMessage(error, _locale),
         type: ToastType.error,
       ),
@@ -548,7 +548,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   // ─── Header + табы ────────────────────────────────────────────────────────
 
-  Widget _buildHeader(I18nDictionary t, TsundokuTheme th, JobsState jobs,
+  Widget _buildHeader(Translations t, TsundokuTheme th, JobsState jobs,
       int pendingCount, int activeCount) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -573,7 +573,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               ),
               const SizedBox(width: 12),
               Text(
-                t.tr('activity.label'),
+                t.activity.label,
                 style: TextStyle(
                   fontSize: 16, // text-base
                   fontWeight: FontWeight.w700, // font-bold
@@ -582,7 +582,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               ),
               const Spacer(),
               _HeaderCloseButton(
-                semanticLabel: t.tr('common.close'),
+                semanticLabel: t.backgroundJobs.close,
                 onClose: () {
                   ref.read(jobsClientProvider.notifier).closeModal();
                 },
@@ -601,7 +601,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _JobsTabButton(
-                  label: t.tr('backgroundJobs.tabQueue'),
+                  label: t.backgroundJobs.tabQueue,
                   count: activeCount > 0 ? activeCount : null,
                   active: jobs.modalTab == JobsModalTab.jobs,
                   activeBackground: th.accentBright,
@@ -613,7 +613,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 ),
                 if (pendingCount > 0)
                   _JobsTabButton(
-                    label: t.tr('backgroundJobs.tabReview'),
+                    label: t.backgroundJobs.tabReview,
                     count: pendingCount,
                     active: jobs.modalTab == JobsModalTab.review,
                     activeBackground: const Color(0xE6F59E0B), // bg-amber-500/90
@@ -633,7 +633,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   // ─── Таб «Очередь» ────────────────────────────────────────────────────────
 
-  Widget _buildJobsTab(I18nDictionary t, TsundokuTheme th, JobsState jobs,
+  Widget _buildJobsTab(Translations t, TsundokuTheme th, JobsState jobs,
       int pendingCount) {
     return TsundokuSmoothScrollView(
       key: const ValueKey('jobs-queue-scroll'),
@@ -659,7 +659,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      t.tf('backgroundJobs.banner', [pendingCount]),
+                      t.backgroundJobs.banner(count: pendingCount),
                       style: const TextStyle(
                         fontSize: 14, // text-sm
                         fontWeight: FontWeight.w500,
@@ -680,7 +680,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         color: const Color(0xE6F59E0B), // bg-amber-500/90
                       ),
                       child: Text(
-                        t.tr('backgroundJobs.gotoReview'),
+                        t.backgroundJobs.gotoReview,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700, // font-bold
@@ -714,7 +714,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _emptyState(I18nDictionary t, TsundokuTheme th,
+  Widget _emptyState(Translations t, TsundokuTheme th,
       {bool amber = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
@@ -737,7 +737,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           ),
           const SizedBox(height: 8),
           Text(
-            t.tr('activity.empty'),
+            t.activity.empty,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600, // font-semibold
@@ -748,7 +748,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
             child: Text(
-              t.tr('activity.emptyHint'),
+              t.activity.emptyHint,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
@@ -763,7 +763,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   // ─── Таб «Review» ─────────────────────────────────────────────────────────
 
-  Widget _buildReviewTab(I18nDictionary t, TsundokuTheme th, JobsState jobs,
+  Widget _buildReviewTab(Translations t, TsundokuTheme th, JobsState jobs,
       List<PendingMatchItemDto> visible,
       PendingMatchItemDto? selectedItem,
       int selectedIndex,
@@ -800,7 +800,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   constraints: BoxConstraints(
                       maxWidth: MediaQuery.sizeOf(context).width * 0.4),
                   child: Text(
-                    t.tr('backgroundJobs.reviewIntro'),
+                    t.backgroundJobs.reviewIntro,
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.625, // leading-relaxed
@@ -811,7 +811,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 _ReviewActionButton(
                   th: th,
                   icon: LucideIcons.zap,
-                  label: t.tr('backgroundJobs.resolveAllPriority'),
+                  label: t.backgroundJobs.resolveAllPriority,
                   tooltip: 'Автоматически привязать кандидатов с надежным совпадением (балл ≥ 50)',
                   disabled: _resolvingAll || pendingCount == 0,
                   loading: _resolvingAll,
@@ -819,7 +819,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 ),
                 _ReviewSecondaryButton(
                   th: th,
-                  label: t.tr('backgroundJobs.keepAll'),
+                  label: t.backgroundJobs.keepAll,
                   tooltip: 'Оставить все как есть (без привязки)',
                   disabled: _dismissingAll || pendingCount == 0,
                   loading: _dismissingAll,
@@ -864,7 +864,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   }
 
   /// Master list: every unresolved title, filterable and keyboard-driven.
-  Widget _masterList(I18nDictionary t, TsundokuTheme th,
+  Widget _masterList(Translations t, TsundokuTheme th,
       List<PendingMatchItemDto> visible,
       PendingMatchItemDto? selectedItem,
       int selectedIndex) {
@@ -892,7 +892,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                   prefixIcon: Icon(LucideIcons.search,
                       size: 14, color: th.textMuted),
-                  placeholder: t.tr('backgroundJobs.listSearchPlaceholder'),
+                  placeholder: t.backgroundJobs.listSearchPlaceholder,
                   hintStyle: TextStyle(color: th.textMuted, fontSize: 12),
                   style: TextStyle(
                       fontSize: 12, color: th.textPrimary), // text-xs
@@ -911,7 +911,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     ),
                     const Spacer(),
                     Text(
-                      t.tr('backgroundJobs.pendingShort'),
+                      t.backgroundJobs.pendingShort,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -929,7 +929,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 ? Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      t.tr('backgroundJobs.noListResults'),
+                      t.backgroundJobs.noListResults,
                       style: TextStyle(fontSize: 12, color: th.textMuted),
                     ),
                   )
@@ -944,7 +944,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             active: item.id == selectedItem?.id,
                             candidateCount: _candidateCount(item),
                             th: th,
-                            suggestionsTitle: t.tr('backgroundJobs.suggestions'),
+                            suggestionsTitle: t.backgroundJobs.suggestions,
                             onTap: () =>
                                 setState(() => _selectedMatchId = item.id),
                           ),
@@ -963,7 +963,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 Padding(
                   padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
                   child: Text(
-                    t.tr('backgroundJobs.hotkeysHint'),
+                    t.backgroundJobs.hotkeysHint,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 10, // text-[10px]
@@ -989,7 +989,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             size: 14, color: Colors.white),
                         const SizedBox(width: 6),
                         Text(
-                          t.tr('backgroundJobs.skipNext'),
+                          t.backgroundJobs.skipNext,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600, // font-semibold
@@ -1010,7 +1010,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   /// Detail: the selected title and its candidate grid.
   Widget _detailPane(
-      I18nDictionary t, TsundokuTheme th, PendingMatchItemDto? selectedItem) {
+      Translations t, TsundokuTheme th, PendingMatchItemDto? selectedItem) {
     if (selectedItem == null) return const SizedBox.shrink();
     final item = selectedItem;
     final search =
@@ -1102,13 +1102,13 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                       icon: LucideIcons.x,
                       size: 15,
                       tooltip: 'Оставить как есть (без привязки)',
-                      semanticLabel: t.tr('backgroundJobs.keepAsIs'),
+                      semanticLabel: t.backgroundJobs.keepAsIs,
                       th: th,
                       onTap: () => unawaited(_keep(item)),
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     _DeleteActionButton(
-                      semanticLabel: t.tr('backgroundJobs.delete'),
+                      semanticLabel: t.backgroundJobs.delete,
                       onTap: () => _deleteItem(item.id),
                     ),
                   ],
@@ -1130,7 +1130,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             setState(() {}); // активность RU/EN-тогглов
                           },
                           placeholder:
-                              t.tr('backgroundJobs.searchPlaceholder'),
+                              t.backgroundJobs.searchPlaceholder,
                           hintStyle: TextStyle(
                               color: Colors.white.withAlpha(115),
                               fontSize: 14), // placeholder:text-zinc-500
@@ -1174,7 +1174,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                       _SearchRunButton(
                         th: th,
                         loading: search.loading,
-                        semanticLabel: t.tr('backgroundJobs.findManually'),
+                        semanticLabel: t.backgroundJobs.findManually,
                         onTap: () => unawaited(_runSearch(item)),
                       ),
                     ],
@@ -1195,7 +1195,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                       children: [
                         if (candidates.isEmpty)
                           Text(
-                            t.tr('backgroundJobs.noCandidates'),
+                            t.backgroundJobs.noCandidates,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.625, // leading-relaxed
@@ -1239,7 +1239,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _typePill(I18nDictionary t, TsundokuTheme th, PendingMatchItemDto item) {
+  Widget _typePill(Translations t, TsundokuTheme th, PendingMatchItemDto item) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -1257,7 +1257,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _duplicateCard(I18nDictionary t, TsundokuTheme th,
+  Widget _duplicateCard(Translations t, TsundokuTheme th,
       PendingMatchItemDto item, DuplicateConflictDto duplicate) {
     final merging = _mergingDuplicates[item.id] ?? false;
     return Container(
@@ -1272,10 +1272,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            t.tf('backgroundJobs.duplicateIntro', [
-              duplicate.incomingTitle ?? item.title,
-              duplicate.existingTitle,
-            ]),
+            t.backgroundJobs.duplicateIntro(incoming: duplicate.incomingTitle ?? item.title, existing: duplicate.existingTitle),
             style: const TextStyle(
               fontSize: 14, // text-sm
               height: 1.625, // leading-relaxed
@@ -1311,7 +1308,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             size: 14, color: Colors.white), // stroke-width 2.5 (#26)
                       const SizedBox(width: 6), // gap-1.5
                       Text(
-                        t.tr('backgroundJobs.duplicateMerge'),
+                        t.backgroundJobs.duplicateMerge,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700, // font-bold
@@ -1340,7 +1337,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                           size: 14, color: Color(0xFFCBD5E1)),
                       const SizedBox(width: 6),
                       Text(
-                        t.tr('backgroundJobs.duplicateKeep'),
+                        t.backgroundJobs.duplicateKeep,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500, // font-medium
@@ -1358,7 +1355,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _candidateCard(I18nDictionary t, TsundokuTheme th,
+  Widget _candidateCard(Translations t, TsundokuTheme th,
       PendingMatchItemDto item, ExternalMedia candidate, int index) {
     final key = '${candidate.externalSource}${candidate.externalId}';
     final candKey =
@@ -1511,7 +1508,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     Builder(builder: (context) {
                       final matchColors = _matchScoreColors(match, th);
                       return Tooltip(
-                        message: t.tf('backgroundJobs.matchScore', [match]),
+                        message: t.backgroundJobs.matchScore(score: match),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
@@ -1521,7 +1518,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             color: matchColors.background,
                           ),
                           child: Text(
-                            t.tf('backgroundJobs.matchScore', [match]),
+                            t.backgroundJobs.matchScore(score: match),
                             style: TextStyle(
                               fontSize: 10, // text-[10px]
                               fontWeight: FontWeight.w700, // font-bold
@@ -1566,7 +1563,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    t.tr('backgroundJobs.choose'),
+                                    t.backgroundJobs.choose,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -1605,7 +1602,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                                     size: 14, color: Color(0xFFCBD5E1)),
                                 const SizedBox(width: 6),
                                 Text(
-                                  t.tr('common.details'),
+                                  t.backgroundJobs.details,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
@@ -1657,7 +1654,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       ({ExternalMedia item, PendingMatchItemDto parentItem}) preview) {
     final t = ref.watch(tProvider);
     return _PreviewChooseButton(
-      label: t.tr('backgroundJobs.choose'),
+      label: t.backgroundJobs.choose,
       onTap: () {
         setState(() => _previewCandidate = null);
         _resolve(preview.parentItem, preview.item);
@@ -1766,8 +1763,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           showToast(
             ref,
             ToastOptions(
-              title: t.tr('searchModal.directLinkError'),
-              description: t.tr('toast.descRetry'),
+              title: t.searchModal.directLinkError,
+              description: t.toast.descRetry,
               type: ToastType.error,
             ),
           );
@@ -1782,8 +1779,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('searchModal.unsupportedLinkError'),
-            description: t.tr('toast.descValidation'),
+            title: t.searchModal.unsupportedLinkError,
+            description: t.toast.descValidation,
             type: ToastType.error,
           ),
         );
@@ -1833,7 +1830,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, _locale),
           type: ToastType.error,
         ),
@@ -1854,8 +1851,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('backgroundJobs.resolvedAsyncToast'),
-        description: t.tr('toast.descResolved'),
+        title: t.backgroundJobs.resolvedAsyncToast,
+        description: t.toast.descResolved,
       ),
     );
     unawaited(() async {
@@ -1908,8 +1905,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     showToast(
       ref,
       ToastOptions(
-        title: _t.tr('backgroundJobs.duplicateKeepToast'),
-        description: _t.tr('toast.descResolved'),
+        title: _t.backgroundJobs.duplicateKeepToast,
+        description: _t.toast.descResolved,
       ),
     );
   }
@@ -1929,8 +1926,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       showToast(
         ref,
         ToastOptions(
-          title: _t.tr('backgroundJobs.duplicateMergeToast'),
-          description: _t.tr('toast.descResolved'),
+          title: _t.backgroundJobs.duplicateMergeToast,
+          description: _t.toast.descResolved,
         ),
       );
     } catch (error) {
@@ -1958,8 +1955,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tf('backgroundJobs.keptToast', [count]),
-            description: t.tr('toast.descResolved'),
+            title: t.backgroundJobs.keptToast(count: count),
+            description: t.toast.descResolved,
           ),
         );
       }
@@ -1984,10 +1981,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tf(
-              'backgroundJobs.resolvedByPriorityToast',
-              [result.resolvedCount, result.skippedCount]),
-          description: t.tr('toast.descResolved'),
+          title: t.backgroundJobs.resolvedByPriorityToast(applied: result.resolvedCount, skipped: result.skippedCount),
+          description: t.toast.descResolved,
         ),
       );
       // Weak rows stay in review on purpose: reread so they appear back in
@@ -2023,8 +2018,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('backgroundJobs.deletedToast'),
-            description: t.tr('toast.descDeleted'),
+            title: t.backgroundJobs.deletedToast,
+            description: t.toast.descDeleted,
           ),
         );
       } catch (error) {
@@ -2232,7 +2227,7 @@ class _JobsTabButton extends StatelessWidget {
 class _JobCard extends StatelessWidget {
   final JobProgress job;
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final VoidCallback onCancel;
 
   const _JobCard({
@@ -2283,7 +2278,11 @@ class _JobCard extends StatelessWidget {
               ),
               const SizedBox(width: 12), // gap-3
               Text(
-                '${failed ? '${t.tr('activity.failed')} · ' : ''}$_percentText%',
+                failed
+                    ? t.backgroundJobs.progressPercentFailed(
+                        percent: _percentText,
+                      )
+                    : '$_percentText%',
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -2294,7 +2293,7 @@ class _JobCard extends StatelessWidget {
               if (cancellable) ...[
                 const SizedBox(width: 12),
                 Tooltip(
-                  message: t.tr('activity.cancel'),
+                  message: t.activity.cancel,
                   child: GestureDetector(
                     onTap: onCancel,
                     child: Container(
@@ -2307,7 +2306,7 @@ class _JobCard extends StatelessWidget {
                         color: th.bgSurface, // bg-field
                       ),
                       child: Text(
-                        t.tr('activity.cancel'),
+                        t.activity.cancel,
                         style: const TextStyle(
                           fontSize: 11, // text-[11px]
                           fontWeight: FontWeight.w500,
@@ -2365,7 +2364,7 @@ class _JobCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      t.tr('backgroundJobs.throttleNotice'),
+                      t.backgroundJobs.throttleNotice,
                       style: const TextStyle(
                         fontSize: 11, // text-[11px]
                         height: 1.625, // leading-relaxed
@@ -2383,7 +2382,7 @@ class _JobCard extends StatelessWidget {
                         color: th.accentBright, // bg-accent-bright
                       ),
                       child: Text(
-                        t.tf('backgroundJobs.remainingMin', [eta]),
+                        t.backgroundJobs.remainingMin(min: eta),
                         style: const TextStyle(
                           fontSize: 10, // text-[10px]
                           fontWeight: FontWeight.w700, // font-bold

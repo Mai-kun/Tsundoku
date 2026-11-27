@@ -2,7 +2,7 @@
 ///
 /// Чистые форматтеры детальной страницы: тип/формат, providerLink (URL внешнего
 /// источника), статусы релиза, прогресс чтения/просмотра, серии сезона,
-/// specRows «Характеристик». i18n через [I18nDictionary] (t, в нём же locale —
+/// specRows «Характеристик». i18n через [Translations] (t, в нём же locale —
 /// аналог i18n.current); Intl.DateTimeFormat → DateFormat yMMMMd (конвенция
 /// history_formatters, решение #11). Вытащен вперёд из Фазы 4: зависимость
 /// BaseCard → providerLink.
@@ -34,16 +34,16 @@ bool isAnime(MediaItem item) =>
     (item.type == MediaType.tvshow || item.type == MediaType.movie) &&
     (item.isAnime ?? false);
 
-String typeLabel(MediaItem item, I18nDictionary t) {
+String typeLabel(MediaItem item, Translations t) {
   return isAnime(item)
-      ? t.tr('navigation.anime')
-      : t.tr('types.${item.type.wire}');
+      ? t.navigation.anime
+      : t['types.${item.type.wire}'] as String;
 }
 
 /// Manga is stored as one type, but the origin decides how it is read: a
 /// manhwa or an OEL title called just "Манга" is wrong. Falls back to the
 /// plain type label when no source knew.
-String formatLabel(MediaItem item, I18nDictionary t) {
+String formatLabel(MediaItem item, Translations t) {
   if (item.type == MediaType.book) {
     final isRu = t.locale.wire == 'ru';
     switch (item.format) {
@@ -65,12 +65,8 @@ String formatLabel(MediaItem item, I18nDictionary t) {
   final known = item.mangaFormat;
   if (known == null || known.isEmpty) return typeLabel(item, t);
 
-  // labels[known] ?? typeLabel(item): неизвестный ключ → фолбэк.
-  try {
-    return t.tr('detail.mangaFormats.$known');
-  } on ArgumentError {
-    return typeLabel(item, t);
-  }
+  final translated = t['detail.mangaFormats.$known'];
+  return translated is String ? translated : typeLabel(item, t);
 }
 
 /// The crowned source from "Внешние источники". The stored `IsPrimary` flag is
@@ -262,7 +258,7 @@ String _slugify(String title) {
       .replaceAll(RegExp(r'^-+|-+$'), '');
 }
 
-List<String> tags(MediaItem item, I18nDictionary t) {
+List<String> tags(MediaItem item, Translations t) {
   final list = <String>[typeLabel(item, t)];
 
   switch (item.type) {
@@ -293,7 +289,7 @@ List<String> tags(MediaItem item, I18nDictionary t) {
   return list.where((s) => s.isNotEmpty).toSet().toList();
 }
 
-String releaseStatusLabel(MediaItem item, I18nDictionary t) {
+String releaseStatusLabel(MediaItem item, Translations t) {
   final raw = item.releaseStatus?.trim().toUpperCase();
 
   if (item.type == MediaType.game) {
@@ -331,21 +327,21 @@ String releaseStatusLabel(MediaItem item, I18nDictionary t) {
 
   if (raw != null && raw.isNotEmpty) {
     if (raw == 'RELEASING' || raw == 'CURRENT' || raw == 'RETURNING SERIES') {
-      return t.tr('detail.releaseStatuses.releasing');
+      return t.detail.releaseStatuses.releasing;
     }
     if (raw == 'FINISHED' || raw == 'COMPLETED' || raw == 'ENDED') {
-      return t.tr('detail.releaseStatuses.finished');
+      return t.detail.releaseStatuses.finished;
     }
     if (raw == 'NOT_YET_RELEASED' ||
         raw == 'UPCOMING' ||
         raw == 'IN PRODUCTION') {
-      return t.tr('detail.releaseStatuses.notYetReleased');
+      return t.detail.releaseStatuses.notYetReleased;
     }
     if (raw == 'CANCELLED' || raw == 'CANCELED') {
-      return t.tr('detail.releaseStatuses.cancelled');
+      return t.detail.releaseStatuses.cancelled;
     }
     if (raw == 'HIATUS' || raw == 'ON HIATUS') {
-      return t.tr('detail.releaseStatuses.hiatus');
+      return t.detail.releaseStatuses.hiatus;
     }
   }
 
@@ -356,7 +352,7 @@ String releaseStatusLabel(MediaItem item, I18nDictionary t) {
   if (item.endDate != null) {
     final end = _tryParseDate(item.endDate!);
     if (end != null && !end.isAfter(today)) {
-      return t.tr('detail.releaseStatuses.finished');
+      return t.detail.releaseStatuses.finished;
     }
   }
 
@@ -364,13 +360,13 @@ String releaseStatusLabel(MediaItem item, I18nDictionary t) {
     final start = _tryParseDate(item.releaseDate!);
     if (start != null) {
       if (start.isAfter(today)) {
-        return t.tr('detail.releaseStatuses.notYetReleased');
+        return t.detail.releaseStatuses.notYetReleased;
       }
-      return t.tr('detail.releaseStatuses.releasing');
+      return t.detail.releaseStatuses.releasing;
     }
   }
 
-  return t.tr('detailModal.valueEmpty');
+  return t.detailModal.valueEmpty;
 }
 
 /// Chapters for the detail screen, read from the same `totalChapters` the card
@@ -389,14 +385,14 @@ String releaseStatusLabel(MediaItem item, I18nDictionary t) {
   return (current: item.currentChapter ?? 0, total: item.totalChapters);
 }
 
-ProgressInfo? readProgress(MediaItem item, I18nDictionary t) {
+ProgressInfo? readProgress(MediaItem item, Translations t) {
   switch (item.type) {
     case MediaType.game:
       return ProgressInfo(
         current: item.hoursPlayed ?? 0,
         total: null,
         editable: true,
-        label: t.tr('detail.hoursLabel'),
+        label: t.detail.hoursLabel,
       );
     case MediaType.book:
       final isNovel =
@@ -406,8 +402,8 @@ ProgressInfo? readProgress(MediaItem item, I18nDictionary t) {
         total: isNovel ? item.totalChapters : item.totalPages,
         editable: true,
         label: isNovel
-            ? t.tr('detail.chaptersLabel')
-            : t.tr('detail.pagesLabel'),
+            ? t.detail.chaptersLabel
+            : t.detail.pagesLabel,
       );
     case MediaType.manga:
       final chapters = mangaChapterProgress(item);
@@ -415,14 +411,14 @@ ProgressInfo? readProgress(MediaItem item, I18nDictionary t) {
         current: chapters.current,
         total: chapters.total,
         editable: true,
-        label: t.tr('detail.chaptersLabel'),
+        label: t.detail.chaptersLabel,
       );
     case MediaType.tvshow:
       return ProgressInfo(
         current: item.totalEpisodesWatched ?? 0,
         total: item.totalEpisodesCount,
         editable: false,
-        label: t.tr('detail.episodesLabel'),
+        label: t.detail.episodesLabel,
       );
     default:
       return null;
@@ -459,10 +455,10 @@ String? readRomajiTitle(MediaItem item) {
   return (value != null && value.isNotEmpty) ? value : null;
 }
 
-String formatDate(String? value, I18nDictionary t) {
-  if (value == null || value.isEmpty) return t.tr('detailModal.dateEmpty');
+String formatDate(String? value, Translations t) {
+  if (value == null || value.isEmpty) return t.detailModal.dateEmpty;
   final parsed = _tryParseDate(value);
-  if (parsed == null) return t.tr('detailModal.dateEmpty');
+  if (parsed == null) return t.detailModal.dateEmpty;
   initializeDateFormatting(t.locale.wire, null);
   return DateFormat.yMMMd(t.locale.wire).format(parsed);
 }
@@ -480,20 +476,20 @@ String formatDate(String? value, I18nDictionary t) {
 /// [isEndDate] + [explicitDate] (named-пара).
 String formatReleaseDate(
   MediaItem item,
-  I18nDictionary t, {
+  Translations t, {
   String? explicitDate,
   bool isEndDate = false,
 }) {
   final raw = isEndDate ? explicitDate : item.releaseDate;
 
   if (raw != null && raw.isNotEmpty) return formatDate(raw, t);
-  if (isEndDate) return t.tr('detailModal.dateEmpty');
+  if (isEndDate) return t.detailModal.dateEmpty;
 
   final year = item.releaseYear;
   if (year != null && year > 0) {
     return t.locale.wire == 'ru' ? '$year год' : '$year';
   }
-  return t.tr('detailModal.dateEmpty');
+  return t.detailModal.dateEmpty;
 }
 
 /// Number.MAX_SAFE_INTEGER.
@@ -501,7 +497,7 @@ const int _maxSafeInteger = 9007199254740991;
 
 int orderOf(MediaItem item) => item.franchiseOrder ?? _maxSafeInteger;
 
-List<EpisodeRow> buildEpisodes(TvSeason value, I18nDictionary t) {
+List<EpisodeRow> buildEpisodes(TvSeason value, Translations t) {
   var parsed = const <Map<String, Object?>>[];
   if (value.episodesData?.isNotEmpty ?? false) {
     try {
@@ -530,7 +526,7 @@ List<EpisodeRow> buildEpisodes(TvSeason value, I18nDictionary t) {
       number: number,
       title: (found?['title'] as String?)?.isNotEmpty ?? false
           ? found!['title'] as String
-          : t.tf('detail.episodeTitle', [number]),
+          : t.detail.episodeTitle(episode: number),
       airDate: (found?['airDate'] as String?) ?? value.airDate,
       description: (found?['description'] as String?) ?? value.notes,
       watched: number <= watched,
@@ -598,57 +594,57 @@ RelatedStatusColors relatedStatusColors(MediaStatus status) {
 
 /// Relation label for a related entry, falling back to its media format.
 String formatMediaDisplayType(
-    String type, String? format, I18nDictionary t) {
+    String type, String? format, Translations t) {
   final isRu = t.locale.wire == 'ru';
   if (type == 'game') return isRu ? 'Игра' : 'Game';
   if (type == 'book') return isRu ? 'Книга' : 'Book';
   final f = format?.toUpperCase();
-  if (f == 'MOVIE') return t.tr('detail.formats.movie');
-  if (f == 'TV' || f == 'TV_SHORT') return t.tr('detail.formats.tv');
-  if (f == 'OVA') return t.tr('detail.formats.ova');
-  if (f == 'ONA') return t.tr('detail.formats.ona');
-  if (f == 'SPECIAL') return t.tr('detail.formats.special');
-  if (f == 'MANGA') return t.tr('detail.formats.manga');
-  if (f == 'NOVEL') return t.tr('detail.formats.novel');
-  if (f == 'ONE_SHOT') return t.tr('detail.formats.oneShot');
-  if (f == 'MUSIC') return t.tr('detail.formats.music');
+  if (f == 'MOVIE') return t.detail.formats.movie;
+  if (f == 'TV' || f == 'TV_SHORT') return t.detail.formats.tv;
+  if (f == 'OVA') return t.detail.formats.ova;
+  if (f == 'ONA') return t.detail.formats.ona;
+  if (f == 'SPECIAL') return t.detail.formats.special;
+  if (f == 'MANGA') return t.detail.formats.manga;
+  if (f == 'NOVEL') return t.detail.formats.novel;
+  if (f == 'ONE_SHOT') return t.detail.formats.oneShot;
+  if (f == 'MUSIC') return t.detail.formats.music;
   return type == 'manga'
-      ? t.tr('detail.formats.manga')
+      ? t.detail.formats.manga
       : type == 'movie'
-          ? t.tr('detail.formats.movie')
-          : t.tr('detail.formats.tv');
+          ? t.detail.formats.movie
+          : t.detail.formats.tv;
 }
 
-String formatRelationType(String? relType, I18nDictionary t) {
+String formatRelationType(String? relType, Translations t) {
   switch (relType) {
     case 'SEQUEL':
-      return t.tr('detail.relations.sequel');
+      return t.detail.relations.sequel;
     case 'PREQUEL':
-      return t.tr('detail.relations.prequel');
+      return t.detail.relations.prequel;
     case 'ADAPTATION':
-      return t.tr('detail.relations.adaptation');
+      return t.detail.relations.adaptation;
     case 'SIDE_STORY':
-      return t.tr('detail.relations.sideStory');
+      return t.detail.relations.sideStory;
     case 'SPIN_OFF':
-      return t.tr('detail.relations.spinOff');
+      return t.detail.relations.spinOff;
     case 'SUMMARY':
-      return t.tr('detail.relations.summary');
+      return t.detail.relations.summary;
     case 'ALTERNATIVE':
-      return t.tr('detail.relations.alternative');
+      return t.detail.relations.alternative;
     case 'CHARACTER':
-      return t.tr('detail.relations.character');
+      return t.detail.relations.character;
     default:
-      return t.tr('detail.relations.other');
+      return t.detail.relations.other;
   }
 }
 
-String currentFormatLabel(MediaItem item, I18nDictionary t) {
+String currentFormatLabel(MediaItem item, Translations t) {
   return isTvShowDetail(item)
-      ? t.tr('detail.formats.tv')
+      ? t.detail.formats.tv
       : item.type == MediaType.movie
-          ? t.tr('detail.formats.movie')
+          ? t.detail.formats.movie
           : item.type == MediaType.manga
-              ? t.tr('detail.formats.manga')
+              ? t.detail.formats.manga
               : item.type.wire;
 }
 
@@ -697,10 +693,10 @@ List<String> _parseGenresList(Object? genres) {
   return const [];
 }
 
-List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
-  final empty = t.tr('detailModal.valueEmpty');
+List<SpecRow> specRows(MediaItem item, Translations t) {
+  final empty = t.detailModal.valueEmpty;
   final rows = <SpecRow>[
-    SpecRow(label: t.tr('detail.formatLabel'), value: formatLabel(item, t)),
+    SpecRow(label: t.detail.formatLabel, value: formatLabel(item, t)),
   ];
 
   if (item.type == MediaType.game) {
@@ -709,7 +705,7 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
       value: formatReleaseDate(item, t),
     ));
     rows.add(SpecRow(
-      label: t.tr('status.label'),
+      label: t.status.label,
       value: releaseStatusLabel(item, t),
     ));
     final tagsValue = (item.tags ?? const <String>[]).join(', ').trim();
@@ -734,22 +730,22 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
         item.releaseStatus == 'RELEASING' || item.releaseStatus == 'releasing';
     if (!isOngoing || !_hasAlreadyReleased(item)) {
       rows.add(SpecRow(
-        label: t.tr('status.label'),
+        label: t.status.label,
         value: releaseStatusLabel(item, t),
       ));
     }
   } else {
     rows.add(SpecRow(
-      label: t.tr('detail.startDateLabel'),
+      label: t.detail.startDateLabel,
       value: formatReleaseDate(item, t),
     ));
     rows.add(SpecRow(
-      label: t.tr('detail.endDateLabel'),
+      label: t.detail.endDateLabel,
       value: formatReleaseDate(item, t,
           explicitDate: item.endDate, isEndDate: true),
     ));
     rows.add(SpecRow(
-      label: t.tr('status.label'),
+      label: t.status.label,
       value: releaseStatusLabel(item, t),
     ));
   }
@@ -759,8 +755,8 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
     // "0 / 12" repeat next to it read as a second, competing counter.
     case MediaType.tvshow:
       rows.add(SpecRow(
-        label: t.tr('detail.episodesLabel'),
-        value: t.tf('card.episodesTotal', [item.totalEpisodesCount ?? 0]),
+        label: t.detail.episodesLabel,
+        value: t.card.episodesTotal(total: item.totalEpisodesCount ?? 0),
       ));
       break;
     case MediaType.book:
@@ -770,27 +766,27 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
         final totalChapters = item.totalChapters;
         final totalVolumes = item.totalVolumes;
         rows.add(SpecRow(
-          label: t.tr('detail.chaptersLabel'),
-          value: t.tf('card.chaptersTotal', [totalChapters ?? 0]),
+          label: t.detail.chaptersLabel,
+          value: t.card.chaptersTotal(total: totalChapters ?? 0),
         ));
         if (totalVolumes != null && totalVolumes > 0) {
           rows.add(SpecRow(
-            label: t.tr('detail.volumesLabel'),
+            label: t.detail.volumesLabel,
             value: '$totalVolumes',
           ));
         }
       } else {
         rows.add(SpecRow(
-          label: t.tr('detail.pagesLabel'),
-          value: t.tf('card.pagesTotal', [item.totalPages ?? 0]),
+          label: t.detail.pagesLabel,
+          value: t.card.pagesTotal(total: item.totalPages ?? 0),
         ));
       }
       break;
     case MediaType.manga:
       final chapters = mangaChapterProgress(item);
       rows.add(SpecRow(
-        label: t.tr('detail.chaptersLabel'),
-        value: t.tf('card.chaptersTotal', [chapters.total ?? 0]),
+        label: t.detail.chaptersLabel,
+        value: t.card.chaptersTotal(total: chapters.total ?? 0),
       ));
 
       // TS runtime-cast `(item as { volumes?: unknown }).volumes` — список
@@ -798,7 +794,7 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
       final vols = item is MediaDetail ? item.volumes : null;
       final totalVols = item.totalVolumes ?? vols?.length;
       rows.add(SpecRow(
-        label: t.tr('detail.volumesLabel'),
+        label: t.detail.volumesLabel,
         value: totalVols != null && totalVols > 0 ? '$totalVols' : '—',
       ));
       break;
@@ -813,17 +809,17 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
     final durationMinutes = item.durationMinutes ?? 0;
     final duration = durationMinutes > 0
         ? item.type == MediaType.movie
-            ? t.tf('card.movie', [durationMinutes])
-            : '$durationMinutes ${t.tr('detail.minPerEp')}'
+            ? t.card.movie(minutes: durationMinutes)
+            : t.detail.minutesPerEpisodeValue(minutes: durationMinutes)
         : empty;
-    rows.add(SpecRow(label: t.tr('detail.durationLabel'), value: duration));
+    rows.add(SpecRow(label: t.detail.durationLabel, value: duration));
   }
 
   switch (item.type) {
     case MediaType.tvshow:
     case MediaType.movie:
       rows.add(SpecRow(
-        label: t.tr('detailModal.studio'),
+        label: t.detailModal.studio,
         value: item.studio?.isNotEmpty ?? false ? item.studio! : empty,
       ));
       // A romaji title only means something for anime; a live-action show or
@@ -831,7 +827,7 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
       // there is just noise.
       if (isAnime(item) && (item.romajiTitle?.isNotEmpty ?? false)) {
         rows.add(SpecRow(
-          label: t.tr('detail.romajiTitle'),
+          label: t.detail.romajiTitle,
           value: item.romajiTitle!,
         ));
       }
@@ -839,21 +835,21 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
     case MediaType.book:
     case MediaType.manga:
       rows.add(SpecRow(
-        label: t.tr('detailModal.author'),
+        label: t.detailModal.author,
         value: item.author?.isNotEmpty ?? false ? item.author! : empty,
       ));
       // A romaji title only means something for anime; see the comment above.
       if (item.type == MediaType.manga &&
           (item.romajiTitle?.isNotEmpty ?? false)) {
         rows.add(SpecRow(
-          label: t.tr('detail.romajiTitle'),
+          label: t.detail.romajiTitle,
           value: item.romajiTitle!,
         ));
       }
       break;
     case MediaType.game:
       rows.add(SpecRow(
-        label: t.tr('detailModal.platform'),
+        label: t.detailModal.platform,
         value: item.platform?.isNotEmpty ?? false ? item.platform! : empty,
       ));
       break;
@@ -861,7 +857,7 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
 
   final genreList = formatGenresList(_parseGenresList(item.genres), t, t.locale);
   rows.add(SpecRow(
-    label: t.tr('detail.genresLabel'),
+    label: t.detail.genresLabel,
     value: genreList.isNotEmpty ? genreList.join(', ') : '—',
     badges: genreList.isNotEmpty ? genreList : null,
   ));
@@ -877,7 +873,7 @@ List<SpecRow> specRows(MediaItem item, I18nDictionary t) {
       importSrc.toLowerCase() != targetSource.toLowerCase();
 
   rows.add(SpecRow(
-    label: t.tr('detail.source'),
+    label: t.detail.source,
     value: targetSource,
     href: link?.url,
     importSource: showLineage ? importSrc : null,

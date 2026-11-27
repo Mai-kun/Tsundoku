@@ -296,17 +296,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final t = ref.read(tProvider);
     switch (key) {
       case 'game':
-        return t.tr('navigation.game');
+        return t.navigation.game;
       case 'anime':
-        return t.tr('navigation.anime');
+        return t.navigation.anime;
       case 'manga':
-        return t.tr('navigation.manga');
+        return t.navigation.manga;
       case 'movie':
-        return t.tr('navigation.movie');
+        return t.navigation.movie;
       case 'tvshow':
-        return t.tr('navigation.tvshow');
+        return t.navigation.tvshow;
       default:
-        return t.tr('navigation.book');
+        return t.navigation.book;
     }
   }
 
@@ -532,7 +532,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     List<MediaItem> items,
     String title, {
     bool isProgressSection = false,
-    required I18nDictionary t,
+    required Translations t,
     required int staleCount,
   }) {
     final th = TsundokuTheme.of(context);
@@ -603,18 +603,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
     ]);
   }
 
-  String _activeBudgetLabel(I18nDictionary t) {
+  String _activeBudgetLabel(Translations t) {
     final budget = _timeBudget;
     if (budget == null) return '';
     const options = <int?>[null, 15, 30, 45, 60, 90, 120];
     final labels = <String>[
-      t.tr('timeBudget.options.all'),
-      t.tr('timeBudget.options.m15'),
-      t.tr('timeBudget.options.m30'),
-      t.tr('timeBudget.options.m45'),
-      t.tr('timeBudget.options.h1'),
-      t.tr('timeBudget.options.h1_5'),
-      t.tr('timeBudget.options.h2_plus'),
+      t.timeBudget.options.all,
+      t.timeBudget.options.m15,
+      t.timeBudget.options.m30,
+      t.timeBudget.options.m45,
+      t.timeBudget.options.h1,
+      t.timeBudget.options.h1_5,
+      t.timeBudget.options.h2_plus,
     ];
     for (var i = 0; i < options.length; i++) {
       final o = options[i];
@@ -862,8 +862,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('errors.unexpected'),
-          description: t.tr('toast.descRetry'),
+          title: t.errors.unexpected,
+          description: t.toast.descRetry,
           type: ToastType.error,
         ),
       );
@@ -958,8 +958,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       showToast(
         ref,
         ToastOptions(
-          title: ref.read(tProvider).tr('home.randomEmpty'),
-          description: ref.read(tProvider).tr('toast.descNoItems'),
+          title: ref.read(tProvider).home.randomEmpty,
+          description: ref.read(tProvider).toast.descNoItems,
           type: ToastType.warning,
         ),
       );
@@ -971,8 +971,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       ToastOptions(
         title: ref
             .read(tProvider)
-            .tf('home.randomPickToast', [pick.title]),
-        description: ref.read(tProvider).tr('toast.descActionDone'),
+            .home.randomPickToast(title: pick.title),
+        description: ref.read(tProvider).toast.descActionDone,
       ),
     );
     widget.onOpen(pick);
@@ -999,7 +999,7 @@ final _homeSearchDebounceProvider = Provider<int>((ref) => 0);
 
 /// 🕸 stale-бейдж: amber-кнопка «N устаревших».
 class _StaleBadge extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final int count;
   final VoidCallback? onTap;
@@ -1032,7 +1032,7 @@ class _StaleBadge extends StatelessWidget {
               const Text('🕸'),
               const SizedBox(width: 6), // gap-1.5
               Text(
-                '$count ${t.tr('staleTriage.staleBadge')}',
+                t.staleTriage.staleCountBadge(count: count),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -1049,7 +1049,7 @@ class _StaleBadge extends StatelessWidget {
 
 /// Сводка времени: accent-рамка + reset.
 class _TimeBudgetSummary extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final int totalFitting;
   final int totalFinishable;
@@ -1091,7 +1091,7 @@ class _TimeBudgetSummary extends StatelessWidget {
             const SizedBox(width: 8), // gap-2
             Expanded(
               child: Text(
-                t.tf('timeBudget.summary', [totalFitting, totalFinishable]),
+                t.timeBudget.summary(fitting: totalFitting, finishable: totalFinishable),
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -1102,7 +1102,7 @@ class _TimeBudgetSummary extends StatelessWidget {
             GestureDetector(
               onTap: onReset,
               child: Text(
-                t.tr('timeBudget.reset'),
+                t.timeBudget.reset,
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -1120,7 +1120,7 @@ class _TimeBudgetSummary extends StatelessWidget {
 
 /// Пустой экран бюджета времени.
 class _TimeBudgetEmpty extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final String label;
   final VoidCallback onReset;
@@ -1160,7 +1160,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
           ),
           const SizedBox(height: 12), // gap-3
           Text(
-            t.tr('timeBudget.emptyTitle'),
+            t.timeBudget.emptyTitle,
             style: TextStyle(
               fontWeight: FontWeight.w600, // font-semibold
               color: th.textPrimary, // text-ink
@@ -1170,7 +1170,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
             child: Text(
-              t.tf('timeBudget.emptyHint', [label]),
+              t.timeBudget.emptyHint(timeLabel: label),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14, // text-sm
@@ -1189,7 +1189,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8), // rounded-lg
               ),
               child: Text(
-                t.tr('timeBudget.reset'),
+                t.timeBudget.reset,
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w600, // font-semibold
@@ -1208,7 +1208,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
 /// поиск/лимит/сортировка + чипы фильтров.
 class _ControlPanel extends ConsumerWidget {
   final _HomeViewState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final int filteredTotal;
   final bool hasActiveFilters;
@@ -1230,30 +1230,30 @@ class _ControlPanel extends ConsumerWidget {
     final groupingOptions = <PopoverOption<String>>[
       PopoverOption(
           value: homeGroupStatus,
-          label: t.tr('home.groupByStatus'),
+          label: t.home.groupByStatus,
           leading: groupModeIcon(homeGroupStatus)),
       PopoverOption(
           value: homeGroupType,
-          label: t.tr('home.groupByType'),
+          label: t.home.groupByType,
           leading: groupModeIcon(homeGroupType)),
       PopoverOption(
           value: homeGroupNone,
-          label: t.tr('home.groupNone'),
+          label: t.home.groupNone,
           leading: groupModeIcon(homeGroupNone)),
     ];
 
     final promoted = ref.watch(navigationCategoriesProvider);
     final categoryOptions = <PopoverOption<String>>[
-      PopoverOption(value: 'all', label: t.tr('home.allCategories')),
+      PopoverOption(value: 'all', label: t.home.allCategories),
       for (final sub in promoted
           .where((s) => promotedParentType(s) == 'anime'))
         PopoverOption(value: sub.id, label: sub.label),
-      PopoverOption(value: 'anime', label: t.tr('navigation.anime')),
-      PopoverOption(value: 'manga', label: t.tr('navigation.manga')),
-      PopoverOption(value: 'game', label: t.tr('navigation.game')),
-      PopoverOption(value: 'movie', label: t.tr('navigation.movie')),
-      PopoverOption(value: 'tvshow', label: t.tr('navigation.tvshow')),
-      PopoverOption(value: 'book', label: t.tr('navigation.book')),
+      PopoverOption(value: 'anime', label: t.navigation.anime),
+      PopoverOption(value: 'manga', label: t.navigation.manga),
+      PopoverOption(value: 'game', label: t.navigation.game),
+      PopoverOption(value: 'movie', label: t.navigation.movie),
+      PopoverOption(value: 'tvshow', label: t.navigation.tvshow),
+      PopoverOption(value: 'book', label: t.navigation.book),
       for (final sub in promoted.where((s) =>
           ['book', 'manga', 'game', 'movie', 'tvshow']
               .contains(promotedParentType(s))))
@@ -1261,21 +1261,21 @@ class _ControlPanel extends ConsumerWidget {
     ];
 
     final timeBudgetOptions = <PopoverOption<int?>>[
-      PopoverOption(value: null, label: t.tr('timeBudget.options.all')),
-      PopoverOption(value: 15, label: t.tr('timeBudget.options.m15')),
-      PopoverOption(value: 30, label: t.tr('timeBudget.options.m30')),
-      PopoverOption(value: 45, label: t.tr('timeBudget.options.m45')),
-      PopoverOption(value: 60, label: t.tr('timeBudget.options.h1')),
-      PopoverOption(value: 90, label: t.tr('timeBudget.options.h1_5')),
-      PopoverOption(value: 120, label: t.tr('timeBudget.options.h2_plus')),
+      PopoverOption(value: null, label: t.timeBudget.options.all),
+      PopoverOption(value: 15, label: t.timeBudget.options.m15),
+      PopoverOption(value: 30, label: t.timeBudget.options.m30),
+      PopoverOption(value: 45, label: t.timeBudget.options.m45),
+      PopoverOption(value: 60, label: t.timeBudget.options.h1),
+      PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
+      PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
     ];
 
     final sortOptions = <PopoverOption<String>>[
-      PopoverOption(value: 'updated', label: t.tr('sort.updated'), leading: homeSortIcon('updated')),
-      PopoverOption(value: 'created', label: t.tr('sort.created'), leading: homeSortIcon('created')),
-      PopoverOption(value: 'oldest', label: t.tr('sort.oldest'), leading: homeSortIcon('oldest')),
-      PopoverOption(value: 'rating', label: t.tr('sort.rating'), leading: homeSortIcon('rating')),
-      PopoverOption(value: 'title', label: t.tr('sort.title'), leading: homeSortIcon('title')),
+      PopoverOption(value: 'updated', label: t.sort.updated, leading: homeSortIcon('updated')),
+      PopoverOption(value: 'created', label: t.sort.created, leading: homeSortIcon('created')),
+      PopoverOption(value: 'oldest', label: t.sort.oldest, leading: homeSortIcon('oldest')),
+      PopoverOption(value: 'rating', label: t.sort.rating, leading: homeSortIcon('rating')),
+      PopoverOption(value: 'title', label: t.sort.title, leading: homeSortIcon('title')),
     ];
 
     String categoryLabel(String value) {
@@ -1319,12 +1319,12 @@ class _ControlPanel extends ConsumerWidget {
                             .read(uiSettingsProvider.notifier)
                             .setGroupByType(value == homeGroupType));
                       },
-                      label: t.tr('home.grouping'),
+                      label: t.home.grouping,
                       placement: PopoverPlacement.bottomStart,
                       openOnHover: true,
                       closeDelay: 220,
                       trigger: (context, ctx) => _PanelIconButton(
-                        tooltip: t.tr('home.grouping'),
+                        tooltip: t.home.grouping,
                         icon: groupModeIcon(state._groupByMode),
                         th: th,
                         showTooltip: !ctx.isOpen,
@@ -1337,7 +1337,7 @@ class _ControlPanel extends ConsumerWidget {
                       options: categoryOptions,
                       selected: state._selectedCategory,
                       onSelect: (value) => state.updateCategory(value),
-                      label: t.tr('home.categories'),
+                      label: t.home.categories,
                       placement: PopoverPlacement.bottomStart,
                       openOnHover: true,
                       closeDelay: 220,
@@ -1353,7 +1353,7 @@ class _ControlPanel extends ConsumerWidget {
                       options: timeBudgetOptions,
                       selected: state._timeBudget,
                       onSelect: (value) => state.updateTimeBudget(value),
-                      label: t.tr('timeBudget.filterTitle'),
+                      label: t.timeBudget.filterTitle,
                       placement: PopoverPlacement.bottomStart,
                       openOnHover: true,
                       closeDelay: 220,
@@ -1366,7 +1366,7 @@ class _ControlPanel extends ConsumerWidget {
                               th: th,
                             )
                           : _PanelIconButton(
-                              tooltip: t.tr('timeBudget.filterTitle'),
+                              tooltip: t.timeBudget.filterTitle,
                               icon: LucideIcons.clock3,
                               th: th,
                               showTooltip: !ctx.isOpen,
@@ -1375,7 +1375,7 @@ class _ControlPanel extends ConsumerWidget {
                     const SizedBox(width: 8),
                     // 🎲 Случайный тайтл.
                     Tooltip(
-                      message: t.tr('home.randomPick'),
+                      message: t.home.randomPick,
                       child: GestureDetector(
                         onTap: state.randomPick,
                         child: Container(
@@ -1417,7 +1417,7 @@ class _ControlPanel extends ConsumerWidget {
                     const SizedBox(width: 8),
                     // Лимит секций: role="switch".
                     Tooltip(
-                      message: t.tr('home.limitTooltip'),
+                      message: t.home.limitTooltip,
                       child: GestureDetector(
                         onTap: state.toggleShowAll,
                         child: Container(
@@ -1437,7 +1437,7 @@ class _ControlPanel extends ConsumerWidget {
                           child: Center(
                             child: Text(
                               state._showAll
-                                  ? t.tr('home.limitAll')
+                                  ? t.home.limitAll
                                   : '${state._sectionLimit}',
                               style: TextStyle(
                                 fontSize: 13,
@@ -1457,12 +1457,12 @@ class _ControlPanel extends ConsumerWidget {
                       options: sortOptions,
                       selected: state._sort,
                       onSelect: (value) => state.updateSort(value),
-                      label: t.tr('sort.label'),
+                      label: t.sort.label,
                       placement: PopoverPlacement.bottomEnd,
                       openOnHover: true,
                       closeDelay: 220,
                       trigger: (context, ctx) => _PanelIconButton(
-                        tooltip: t.tr('sort.label'),
+                        tooltip: t.sort.label,
                         icon: homeSortIcon(state._sort),
                         th: th,
                         showTooltip: !ctx.isOpen,
@@ -1512,7 +1512,7 @@ class _ControlPanel extends ConsumerWidget {
                   GestureDetector(
                     onTap: state.resetFilters,
                     child: Text(
-                      t.tr('home.resetFilters'),
+                      t.home.resetFilters,
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         color: th.textMuted, // text-muted
@@ -1712,7 +1712,7 @@ class _HomeSearchFieldState extends State<_HomeSearchField> {
   Widget build(BuildContext context) {
     final th = widget.th;
     final hint =
-        widget.state.ref.read(tProvider).tr('home.searchPlaceholder');
+        widget.state.ref.read(tProvider).home.searchPlaceholder;
     return TsundokuTextField(
       controller: _controller,
       height: 36,

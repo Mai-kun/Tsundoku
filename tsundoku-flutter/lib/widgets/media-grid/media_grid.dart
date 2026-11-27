@@ -109,7 +109,7 @@ class MediaGrid extends ConsumerWidget {
         label: res.sessionLabel, canFinishNow: res.canFinishNow);
   }
 
-  Widget _card(WidgetRef ref, MediaItem item, I18nDictionary t) {
+  Widget _card(WidgetRef ref, MediaItem item, Translations t) {
     final locale = ref.watch(i18nProvider);
     final timeHint = _timeHint(ref, item, locale);
 
@@ -137,7 +137,7 @@ class MediaGrid extends ConsumerWidget {
           top: 8, // top-2
           right: 8, // right-2
           child: _RemoveFromListButton(
-            semanticLabel: t.tr('views.listRemoveItem'),
+            semanticLabel: t.views.listRemoveItem,
             onPressed: () => unawaited(removeFromList(item)),
           ),
         ),
@@ -165,7 +165,7 @@ class MediaGrid extends ConsumerWidget {
           child: Visibility(
             visible: false,
             maintainState: true,
-            child: Text(t.tr('common.loading')),
+            child: Text(t.common.loading),
           ),
         ),
       ));
@@ -199,7 +199,7 @@ class MediaGrid extends ConsumerWidget {
               const SizedBox(height: 12), // gap-3
               Center(
                 child: _RetryButton(
-                  label: t.tr('common.retry'),
+                  label: t.common.retry,
                   onRetry: onRetry ?? () {},
                 ),
               ),
@@ -238,7 +238,7 @@ class MediaGrid extends ConsumerWidget {
               ),
               const SizedBox(height: 12), // gap-3
               Text(
-                t.tr('library.emptyTitle'),
+                t.library.emptyTitle,
                 style: TextStyle(
                   fontWeight: FontWeight.w600, // font-semibold
                   color: TsundokuTheme.of(context).textPrimary, // text-ink
@@ -248,7 +248,7 @@ class MediaGrid extends ConsumerWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
                 child: Text(
-                  t.tr('library.emptyHint'),
+                  t.library.emptyHint,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14, // text-sm

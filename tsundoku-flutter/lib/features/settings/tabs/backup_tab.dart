@@ -52,7 +52,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     return '$date-${pad(dt.hour)}${pad(dt.minute)}${pad(dt.second)}';
   }
 
-  Future<void> _handleExportBackup(I18nDictionary t) async {
+  Future<void> _handleExportBackup(Translations t) async {
     if (_isExporting) return;
     setState(() => _isExporting = true);
     try {
@@ -61,7 +61,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       await platformService.saveFile(suggestedName: filename, bytes: bytes);
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -70,7 +70,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     }
   }
 
-  Future<void> _handleExportTable(String format, I18nDictionary t) async {
+  Future<void> _handleExportTable(String format, Translations t) async {
     if (_exportingTableFormat != null) return;
     setState(() => _exportingTableFormat = format);
     try {
@@ -85,7 +85,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       await platformService.saveFile(suggestedName: filename, bytes: bytes);
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -94,7 +94,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     }
   }
 
-  Future<void> _handlePickAndRestore(I18nDictionary t) async {
+  Future<void> _handlePickAndRestore(Translations t) async {
     if (_isRestoring) return;
     try {
       final picked = await platformService.pickFile();
@@ -108,13 +108,13 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       await ref.read(apiClientProvider).restoreBackup(picked.bytes, fileName: picked.name);
 
       _toast(
-        title: t.tr('settingsModal.backup.restoreSuccess'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.backup.restoreSuccess,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -127,7 +127,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     BuildContext context,
     String fileName,
     int byteSize,
-    I18nDictionary t,
+    Translations t,
   ) {
     final sizeMb = (byteSize / (1024 * 1024)).toStringAsFixed(2);
     final theme = TsundokuTheme.of(context);
@@ -168,7 +168,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t.tr('settingsModal.backup.confirmModalTitle'),
+                            t.settingsModal.backup.confirmModalTitle,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -177,7 +177,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            t.tr('settingsModal.backup.confirmModalWarning'),
+                            t.settingsModal.backup.confirmModalWarning,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -195,7 +195,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             child: Row(
                               children: [
                                 Text(
-                                  t.tr('settingsModal.backup.selectedFileLabel'),
+                                  t.settingsModal.backup.selectedFileLabel,
                                   style: TextStyle(fontSize: 12, color: theme.textMuted),
                                 ),
                                 const SizedBox(width: 6),
@@ -226,7 +226,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(false),
                       child: Text(
-                        t.tr('settingsModal.backup.cancelButton'),
+                        t.settingsModal.backup.cancelButton,
                         style: TextStyle(color: theme.textMuted),
                       ),
                     ),
@@ -239,7 +239,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       ),
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
                       icon: const Icon(LucideIcons.triangleAlert, size: 14),
-                      label: Text(t.tr('settingsModal.backup.confirmButton')),
+                      label: Text(t.settingsModal.backup.confirmButton),
                     ),
                   ],
                 ),
@@ -251,11 +251,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     );
   }
 
-  Future<void> _handleResetModal(I18nDictionary t) async {
+  Future<void> _handleResetModal(Translations t) async {
     if (_isResetting) return;
 
     final theme = TsundokuTheme.of(context);
-    final confirmWord = t.tr('settingsModal.backup.confirmationWord');
+    final confirmWord = t.settingsModal.backup.confirmationWord;
 
     bool keepApiKeys = true;
     final textController = TextEditingController();
@@ -300,7 +300,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t.tr('settingsModal.backup.resetConfirmTitle'),
+                                t.settingsModal.backup.resetConfirmTitle,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -309,7 +309,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                t.tr('settingsModal.backup.resetWarning'),
+                                t.settingsModal.backup.resetWarning,
                                 style: TextStyle(
                                   fontSize: 12,
                                   height: 1.4,
@@ -332,7 +332,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                       },
                                     ),
                                     Text(
-                                      t.tr('settingsModal.backup.keepApiKeys'),
+                                      t.settingsModal.backup.keepApiKeys,
                                       style: TextStyle(fontSize: 12, color: theme.textPrimary),
                                     ),
                                   ],
@@ -341,7 +341,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               const SizedBox(height: 12),
                               RichText(
                                 text: TextSpan(
-                                  text: t.tr('settingsModal.backup.typeToConfirm'),
+                                  text: t.settingsModal.backup.typeToConfirm,
                                   style: TextStyle(fontSize: 12, color: theme.textMuted),
                                   children: [
                                     const TextSpan(text: ' '),
@@ -378,7 +378,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                         TextButton(
                           onPressed: () => Navigator.of(dialogCtx).pop(false),
                           child: Text(
-                            t.tr('settingsModal.backup.cancelButton'),
+                            t.settingsModal.backup.cancelButton,
                             style: TextStyle(color: theme.textMuted),
                           ),
                         ),
@@ -393,7 +393,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ),
                           onPressed: isMatch ? () => Navigator.of(dialogCtx).pop(true) : null,
                           icon: const Icon(LucideIcons.trash2, size: 14),
-                          label: Text(t.tr('settingsModal.backup.resetConfirmButton')),
+                          label: Text(t.settingsModal.backup.resetConfirmButton),
                         ),
                       ],
                     ),
@@ -411,13 +411,13 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       try {
         await ref.read(apiClientProvider).resetAllData(keepApiKeys: keepApiKeys);
         _toast(
-          title: t.tr('settingsModal.backup.resetSuccess'),
-          description: t.tr('toast.descSaved'),
+          title: t.settingsModal.backup.resetSuccess,
+          description: t.toast.descSaved,
           type: ToastType.success,
         );
       } catch (e) {
         _toast(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: e.toString(),
           type: ToastType.error,
         );
@@ -457,7 +457,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t.tr('settingsModal.backup.exportTitle'),
+                            t.settingsModal.backup.exportTitle,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -466,7 +466,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            t.tr('settingsModal.backup.exportDescription'),
+                            t.settingsModal.backup.exportDescription,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -491,8 +491,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ],
                           Text(
                             _isExporting
-                                ? t.tr('settingsModal.backup.exporting')
-                                : t.tr('settingsModal.backup.exportButton'),
+                                ? t.settingsModal.backup.exporting
+                                : t.settingsModal.backup.exportButton,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -519,7 +519,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t.tr('settingsModal.backup.exportDataTitle'),
+                            t.settingsModal.backup.exportDataTitle,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -528,7 +528,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            t.tr('settingsModal.backup.exportDataDescription'),
+                            t.settingsModal.backup.exportDataDescription,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -560,8 +560,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               ],
                               Text(
                                 _exportingTableFormat == 'json'
-                                    ? t.tr('settingsModal.backup.exportingTable')
-                                    : t.tr('settingsModal.backup.exportJsonButton'),
+                                    ? t.settingsModal.backup.exportingTable
+                                    : t.settingsModal.backup.exportJsonButton,
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -584,8 +584,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               ],
                               Text(
                                 _exportingTableFormat == 'csv'
-                                    ? t.tr('settingsModal.backup.exportingTable')
-                                    : t.tr('settingsModal.backup.exportCsvButton'),
+                                    ? t.settingsModal.backup.exportingTable
+                                    : t.settingsModal.backup.exportCsvButton,
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -610,7 +610,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('settingsModal.backup.restoreTitle'),
+                      t.settingsModal.backup.restoreTitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -619,7 +619,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tr('settingsModal.backup.restoreDescription'),
+                      t.settingsModal.backup.restoreDescription,
                       style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
@@ -638,8 +638,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             ],
                             Text(
                               _isRestoring
-                                  ? t.tr('settingsModal.backup.restoring')
-                                  : t.tr('settingsModal.backup.selectFileButton'),
+                                  ? t.settingsModal.backup.restoring
+                                  : t.settingsModal.backup.selectFileButton,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -663,7 +663,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('settingsModal.backup.resetTitle'),
+                      t.settingsModal.backup.resetTitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -672,7 +672,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tr('settingsModal.backup.resetDescription'),
+                      t.settingsModal.backup.resetDescription,
                       style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
@@ -691,8 +691,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             ],
                             Text(
                               _isResetting
-                                  ? t.tr('settingsModal.backup.resetting')
-                                  : t.tr('settingsModal.backup.resetButton'),
+                                  ? t.settingsModal.backup.resetting
+                                  : t.settingsModal.backup.resetButton,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                             ),
                           ],

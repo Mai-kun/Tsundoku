@@ -72,8 +72,8 @@ class _BookCardState extends ConsumerState<BookCard> {
         item.format == 'light_novel' || item.format == 'web_novel';
     final value = _progress!.value;
     final progressText = isNovel
-        ? t.tf('card.chapters', [value, item.totalChapters ?? 0])
-        : t.tf('card.pages', [value, item.totalPages ?? 0]);
+        ? t.card.chapters(current: value, total: item.totalChapters ?? 0)
+        : t.card.pages(current: value, total: item.totalPages ?? 0);
 
     return BaseCard(
       props: widget.props,
@@ -92,9 +92,9 @@ class _BookCardState extends ConsumerState<BookCard> {
             ? item.author!
             : isNovel
                 ? item.format == 'web_novel'
-                    ? t.tr('detail.mangaFormats.web_novel')
-                    : t.tr('detail.mangaFormats.light_novel')
-                : t.tr('types.book'),
+                    ? t.detail.mangaFormats.web_novel
+                    : t.detail.mangaFormats.light_novel
+                : t.types.book,
       ),
     );
   }

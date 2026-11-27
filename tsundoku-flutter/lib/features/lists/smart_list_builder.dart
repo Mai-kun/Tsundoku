@@ -146,7 +146,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
       children: [
         // 1. Presets
         _buildSection(
-          title: t.tr('views.smartPresets'),
+          title: t.views.smartPresets,
           showDivider: false,
           child: Wrap(
             spacing: 8,
@@ -154,7 +154,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
             children: [
               _buildPresetChip(
                 icon: LucideIcons.trophy,
-                label: t.tr('views.smartPresetMasterpieces'),
+                label: t.views.smartPresetMasterpieces,
                 onTap: () => _applyPreset(const SmartListQuery(
                   minScore: 9,
                   sortBy: 'score',
@@ -163,7 +163,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               ),
               _buildPresetChip(
                 icon: LucideIcons.film,
-                label: t.tr('views.smartPresetMovieNight'),
+                label: t.views.smartPresetMovieNight,
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['movie'],
                   statuses: [0],
@@ -172,7 +172,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               ),
               _buildPresetChip(
                 icon: LucideIcons.zap,
-                label: t.tr('views.smartPresetShortAnime'),
+                label: t.views.smartPresetShortAnime,
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['anime'],
                   statuses: [0],
@@ -181,7 +181,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               ),
               _buildPresetChip(
                 icon: LucideIcons.gem,
-                label: t.tr('views.smartPresetHighRated'),
+                label: t.views.smartPresetHighRated,
                 onTap: () => _applyPreset(const SmartListQuery(
                   statuses: [0],
                   minExternalRating: 8.0,
@@ -191,7 +191,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               ),
               _buildPresetChip(
                 icon: LucideIcons.bookOpen,
-                label: t.tr('views.smartPresetShortBooks'),
+                label: t.views.smartPresetShortBooks,
                 onTap: () => _applyPreset(const SmartListQuery(
                   categories: ['book'],
                   statuses: [0],
@@ -205,7 +205,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
 
         // 2. Scope: categories + statuses + releaseStatus
         _buildSection(
-          title: t.tr('views.smartSectionScope'),
+          title: t.views.smartSectionScope,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -214,12 +214,12 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  ('game', t.tr('views.smartCategoryGame')),
-                  ('anime', t.tr('views.smartCategoryAnime')),
-                  ('manga', t.tr('views.smartCategoryManga')),
-                  ('movie', t.tr('views.smartCategoryMovie')),
-                  ('tvshow', t.tr('views.smartCategoryTvShow')),
-                  ('book', t.tr('views.smartCategoryBook')),
+                  ('game', t.views.smartCategoryGame),
+                  ('anime', t.views.smartCategoryAnime),
+                  ('manga', t.views.smartCategoryManga),
+                  ('movie', t.views.smartCategoryMovie),
+                  ('tvshow', t.views.smartCategoryTvShow),
+                  ('book', t.views.smartCategoryBook),
                 ].map((item) {
                   final active =
                       (widget.query.categories ?? const []).contains(item.$1);
@@ -267,7 +267,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartReleaseStatusLabel'),
+                      t.views.smartReleaseStatusLabel,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -302,11 +302,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         ),
                       ),
                       items: [
-                        ('', t.tr('views.smartReleaseStatusAny')),
-                        ('FINISHED', t.tr('views.smartReleaseStatusFinished')),
-                        ('RELEASING', t.tr('views.smartReleaseStatusReleasing')),
+                        ('', t.views.smartReleaseStatusAny),
+                        ('FINISHED', t.views.smartReleaseStatusFinished),
+                        ('RELEASING', t.views.smartReleaseStatusReleasing),
                         ('NOT_YET_RELEASED',
-                            t.tr('views.smartReleaseStatusAnnounced')),
+                            t.views.smartReleaseStatusAnnounced),
                       ].map((opt) {
                         return DropdownMenuItem<String>(
                           value: opt.$1,
@@ -329,7 +329,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
 
         // 3. Quality & Score
         _buildSection(
-          title: t.tr('views.smartSectionQuality'),
+          title: t.views.smartSectionQuality,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -340,7 +340,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartMinScore'),
+                      t.views.smartMinScore,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -376,7 +376,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartMinExternalRating'),
+                      t.views.smartMinExternalRating,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -428,7 +428,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         },
                       ),
                       Text(
-                        t.tr('views.smartOnlyUnrated'),
+                        t.views.smartOnlyUnrated,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -446,16 +446,16 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
 
         // 4. Volumes (2x2 grid)
         _buildSection(
-          title: t.tr('views.smartSectionVolumes'),
+          title: t.views.smartSectionVolumes,
           child: Column(
             children: [
               Row(
                 children: [
                   Expanded(
                     child: _buildVolumeField(
-                      label: t.tr('views.smartMaxDuration'),
-                      hint: t.tr('views.smartMaxDurationPlaceholder'),
-                      unit: t.tr('views.smartUnitMinutes'),
+                      label: t.views.smartMaxDuration,
+                      hint: t.views.smartMaxDurationPlaceholder,
+                      unit: t.views.smartUnitMinutes,
                       controller: _durationController,
                       onChanged: (val) {
                         widget.onQueryChange(widget.query.copyWith(
@@ -467,9 +467,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildVolumeField(
-                      label: t.tr('views.smartMaxEpisodes'),
-                      hint: t.tr('views.smartMaxEpisodesPlaceholder'),
-                      unit: t.tr('views.smartUnitEpisodes'),
+                      label: t.views.smartMaxEpisodes,
+                      hint: t.views.smartMaxEpisodesPlaceholder,
+                      unit: t.views.smartUnitEpisodes,
                       controller: _episodesController,
                       onChanged: (val) {
                         widget.onQueryChange(widget.query.copyWith(
@@ -485,9 +485,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 children: [
                   Expanded(
                     child: _buildVolumeField(
-                      label: t.tr('views.smartMaxPages'),
-                      hint: t.tr('views.smartMaxPagesPlaceholder'),
-                      unit: t.tr('views.smartUnitPages'),
+                      label: t.views.smartMaxPages,
+                      hint: t.views.smartMaxPagesPlaceholder,
+                      unit: t.views.smartUnitPages,
                       controller: _pagesController,
                       onChanged: (val) {
                         widget.onQueryChange(widget.query.copyWith(
@@ -499,9 +499,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildVolumeField(
-                      label: t.tr('views.smartMaxChapters'),
-                      hint: t.tr('views.smartMaxChaptersPlaceholder'),
-                      unit: t.tr('views.smartUnitChapters'),
+                      label: t.views.smartMaxChapters,
+                      hint: t.views.smartMaxChaptersPlaceholder,
+                      unit: t.views.smartUnitChapters,
                       controller: _chaptersController,
                       onChanged: (val) {
                         widget.onQueryChange(widget.query.copyWith(
@@ -519,7 +519,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
 
         // 5. Period and authorship
         _buildSection(
-          title: t.tr('views.smartSectionPeriod'),
+          title: t.views.smartSectionPeriod,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -532,7 +532,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          t.tr('views.smartYearFrom'),
+                          t.views.smartYearFrom,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -563,7 +563,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          t.tr('views.smartYearTo'),
+                          t.views.smartYearTo,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -591,7 +591,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tr('views.smartCreator'),
+                    t.views.smartCreator,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -601,7 +601,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   const SizedBox(height: 6),
                   TsundokuTextField(
                     controller: _creatorController,
-                    placeholder: t.tr('views.smartCreatorPlaceholder'),
+                    placeholder: t.views.smartCreatorPlaceholder,
                     prefixIcon: const Icon(
                       LucideIcons.search,
                       size: 14,
@@ -622,7 +622,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
 
         // 6. Sort and Limit
         _buildSection(
-          title: t.tr('views.smartSectionSort'),
+          title: t.views.smartSectionSort,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -631,7 +631,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartSortBy'),
+                      t.views.smartSortBy,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -666,11 +666,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         ),
                       ),
                       items: [
-                        ('createdAt', t.tr('views.smartSortCreatedAt')),
-                        ('score', t.tr('views.smartSortScore')),
-                        ('externalRating', t.tr('views.smartSortExternalRating')),
-                        ('releaseYear', t.tr('views.smartSortReleaseYear')),
-                        ('title', t.tr('views.smartSortTitle')),
+                        ('createdAt', t.views.smartSortCreatedAt),
+                        ('score', t.views.smartSortScore),
+                        ('externalRating', t.views.smartSortExternalRating),
+                        ('releaseYear', t.views.smartSortReleaseYear),
+                        ('title', t.views.smartSortTitle),
                       ].map((opt) {
                         return DropdownMenuItem<String>(
                           value: opt.$1,
@@ -692,7 +692,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartSortOrder'),
+                      t.views.smartSortOrder,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -727,8 +727,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         ),
                       ),
                       items: [
-                        ('desc', t.tr('views.smartSortDesc')),
-                        ('asc', t.tr('views.smartSortAsc')),
+                        ('desc', t.views.smartSortDesc),
+                        ('asc', t.views.smartSortAsc),
                       ].map((opt) {
                         return DropdownMenuItem<String>(
                           value: opt.$1,
@@ -751,7 +751,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('views.smartLimit'),
+                      t.views.smartLimit,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,

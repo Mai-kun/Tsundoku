@@ -14,18 +14,18 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
 
-String statusLabel(MediaStatus status, I18nDictionary t) {
+String statusLabel(MediaStatus status, Translations t) {
   switch (status) {
     case MediaStatus.planned:
-      return t.tr('status.planned');
+      return t.status.planned;
     case MediaStatus.inProgress:
-      return t.tr('status.inProgress');
+      return t.status.inProgress;
     case MediaStatus.completed:
-      return t.tr('status.completed');
+      return t.status.completed;
     case MediaStatus.onHold:
-      return t.tr('status.paused');
+      return t.status.paused;
     case MediaStatus.dropped:
-      return t.tr('status.dropped');
+      return t.status.dropped;
   }
 }
 
@@ -98,11 +98,11 @@ MediaStatusBadgeColors statusBadgeClasses(MediaStatus status) {
   }
 }
 
-String cardTypeLabel(MediaItem media, I18nDictionary t) {
+String cardTypeLabel(MediaItem media, Translations t) {
   if (media.type == MediaType.tvshow && (media.isAnime ?? false)) {
-    return t.tr('navigation.anime');
+    return t.navigation.anime;
   }
-  return t.tr('types.${media.type.wire}');
+  return t['types.${media.type.wire}'] as String;
 }
 
 /// `new Intl.NumberFormat(i18n.current).format(value)`.

@@ -147,7 +147,7 @@ class _ConfirmModalState extends ConsumerState<ConfirmModal> {
 class _ConfirmBody extends ConsumerWidget {
   final ConfirmRequest request;
   final ConfirmRemember remember;
-  final I18nDictionary t;
+  final Translations t;
   final void Function(ConfirmRemember which) onToggleRemember;
   final void Function(bool confirmed) onChoose;
   final FocusNode focusNode;
@@ -207,7 +207,7 @@ class _ConfirmBody extends ConsumerWidget {
                         Text(
                           request.description ??
                               (request.danger
-                                  ? t.tr('confirmDialog.irreversible')
+                                  ? t.confirmDialog.irreversible
                                   : ''),
                           style: TextStyle(
                             fontSize: 14, // text-sm
@@ -233,14 +233,14 @@ class _ConfirmBody extends ConsumerWidget {
               child: Column(
                 children: [
                   _RememberRow(
-                    label: t.tr('confirmDialog.rememberForever'),
+                    label: t.confirmDialog.rememberForever,
                     checked: remember == ConfirmRemember.forever,
                     th: th,
                     onToggle: () =>
                         onToggleRemember(ConfirmRemember.forever),
                   ),
                   _RememberRow(
-                    label: t.tr('confirmDialog.rememberHour'),
+                    label: t.confirmDialog.rememberHour,
                     checked: remember == ConfirmRemember.hour,
                     th: th,
                     onToggle: () => onToggleRemember(ConfirmRemember.hour),
@@ -265,7 +265,7 @@ class _ConfirmBody extends ConsumerWidget {
                     size: ButtonSize.lg,
                     onPressed: () => onChoose(false),
                     child: Text(
-                        request.cancelLabel ?? t.tr('confirmDialog.cancel')),
+                        request.cancelLabel ?? t.confirmDialog.cancel),
                   ),
                   const SizedBox(width: 8), // gap-2
                   TsundokuButton(
@@ -275,7 +275,7 @@ class _ConfirmBody extends ConsumerWidget {
                     size: ButtonSize.lg,
                     onPressed: () => onChoose(true),
                     child: Text(request.confirmLabel ??
-                        t.tr('confirmDialog.confirm')),
+                        t.confirmDialog.confirm),
                   ),
                 ],
               ),

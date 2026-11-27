@@ -49,7 +49,7 @@ class CategoryFieldsModule extends ConsumerWidget {
 
     return ModuleCard(
       flat: flat,
-      title: t.tr('createModal.modules.category'),
+      title: t.createModal.modules.category,
       count: null,
       icon: const Icon(LucideIcons.clapperboard, size: 15),
       child: Column(
@@ -150,10 +150,10 @@ class _TvShowEditingFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.studio'),
+                label: t.createModal.fields.studio,
                 child: CreateTextField(
                   value: category.studio,
-                  hint: t.tr('createModal.placeholders.studio'),
+                  hint: t.createModal.placeholders.studio,
                   onChange: (v) => on?.call(category.copyWith(studio: v)),
                 ),
               ),
@@ -161,10 +161,10 @@ class _TvShowEditingFields extends ConsumerWidget {
             const SizedBox(width: 12), // gap-3
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.network'),
+                label: t.createModal.fields.network,
                 child: CreateTextField(
                   value: category.network,
-                  hint: t.tr('createModal.placeholders.network'),
+                  hint: t.createModal.placeholders.network,
                   onChange: (v) => on?.call(category.copyWith(network: v)),
                 ),
               ),
@@ -191,7 +191,7 @@ class _TvShowEditingFields extends ConsumerWidget {
               ),
               const SizedBox(width: 8), // gap-2
               Text(
-                t.tr('createModal.fields.isAnime'),
+                t.createModal.fields.isAnime,
                 style: TextStyle(fontSize: 14, color: th.textMuted),
               ),
             ],
@@ -212,7 +212,7 @@ class _TvShowEditingFields extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('navigation.seasons'),
+                  t.navigation.seasons,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -220,40 +220,51 @@ class _TvShowEditingFields extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8), // space-y-2
-                for (final season in category.seasons)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            season.title.isEmpty
-                                ? '${t.tr('createModal.fields.season')} ${season.seasonNumber}'
-                                : '${t.tr('createModal.fields.season')} ${season.seasonNumber} — ${season.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFFCBD5E1), // text-slate-300
+                for (final season in category.seasons) ...[
+                  () {
+                    final seasonNum =
+                        int.tryParse(season.seasonNumber.trim()) ?? 0;
+                    final epCount =
+                        int.tryParse(season.totalEpisodes.trim()) ?? 0;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              season.title.isEmpty
+                                  ? t.createModal.seasonNumber(
+                                      number: seasonNum)
+                                  : t.createModal.seasonNumberWithTitle(
+                                      number: seasonNum,
+                                      title: season.title,
+                                    ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFFCBD5E1), // text-slate-300
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12), // gap-3
-                        Text(
-                          '${t.tr('createModal.fields.episodes')}: ${season.totalEpisodes}',
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            color: th.textMuted,
+                          const SizedBox(width: 12), // gap-3
+                          Text(
+                            t.createModal.episodesCountLabel(count: epCount),
+                            style: TextStyle(
+                              fontSize: 12, // text-xs
+                              color: th.textMuted,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
+                        ],
+                      ),
+                    );
+                  }(),
+                ],
                 const SizedBox(height: 4),
                 Text(
-                  t.tr('createModal.seasonsReadonly'),
+                  t.createModal.seasonsReadonly,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     color: th.textMuted.withAlpha(178), // text-muted/70

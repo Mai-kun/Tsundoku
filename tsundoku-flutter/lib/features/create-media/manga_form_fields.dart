@@ -46,10 +46,10 @@ class MangaFormFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.author'),
+                label: t.createModal.fields.author,
                 child: CreateTextField(
                   value: author,
-                  hint: t.tr('createModal.placeholders.author'),
+                  hint: t.createModal.placeholders.author,
                   onChange: (v) => onAuthorChange?.call(v),
                 ),
               ),
@@ -57,7 +57,7 @@ class MangaFormFields extends ConsumerWidget {
             const SizedBox(width: 16), // gap-4
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.totalChapters'),
+                label: t.createModal.fields.totalChapters,
                 child: CreateTextField(
                   value: totalChapters,
                   number: true,
@@ -73,7 +73,7 @@ class MangaFormFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.currentVolume'),
+                label: t.createModal.fields.currentVolume,
                 child: CreateTextField(
                   value: currentVolume,
                   number: true,
@@ -84,7 +84,7 @@ class MangaFormFields extends ConsumerWidget {
             const SizedBox(width: 16),
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('detail.tabVolumes'),
+                label: t.detail.tabVolumes,
                 child: CreateTextField(
                   value: totalVolumes,
                   number: true,

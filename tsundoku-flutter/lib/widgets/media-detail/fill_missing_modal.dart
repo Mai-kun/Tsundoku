@@ -421,7 +421,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                         size: 16, color: _kAccentSoft),
                     const SizedBox(width: 8), // gap-2
                     Text(
-                      t.tr('detail.fillMissingTitle'),
+                      t.detail.fillMissingTitle,
                       style: const TextStyle(
                         fontSize: 16, // text-base
                         fontWeight: FontWeight.w600, // font-semibold
@@ -433,7 +433,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6), // mt-1.5
                   child: Text(
-                    t.tr('detail.fillMissingHint'),
+                    t.detail.fillMissingHint,
                     style: TextStyle(
                       fontSize: 14, // text-sm
                       color: th.textMuted, // text-muted
@@ -455,7 +455,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             child: Row(
               children: [
                 Text(
-                  t.tr('detail.fillMissingSource'),
+                  t.detail.fillMissingSource,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium
@@ -478,7 +478,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                     },
                     disabled: options.isEmpty,
                     placeholder: '—',
-                    label: t.tr('detail.fillMissingSource'),
+                    label: t.detail.fillMissingSource,
                     height: 36,
                   ),
                 ),
@@ -494,7 +494,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), // px-5 pb-3
               child: Text(
-                t.tr('detail.fillMissingSourcesFailed'),
+                t.detail.fillMissingSourcesFailed,
                 style: const TextStyle(
                     fontSize: 12, color: _kRose300), // text-xs text-rose-300
               ),
@@ -536,7 +536,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                                 : th.bgSurface,
                           ),
                           child: Text(
-                            t.tr('common.cancel'),
+                            t.detail.fillMissingCancel,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -588,8 +588,8 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                                 ],
                                 Text(
                                   widget.busy
-                                      ? t.tr('detail.fillMissingRunning')
-                                      : t.tr('detail.fillMissing'),
+                                      ? t.detail.fillMissingRunning
+                                      : t.detail.fillMissing,
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -612,7 +612,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     );
   }
 
-  Widget _buildPreview(I18nDictionary t, TsundokuTheme th, bool isRu) {
+  Widget _buildPreview(Translations t, TsundokuTheme th, bool isRu) {
     final emptyFields =
         _candidateFields.where((f) => f.isEmpty).toList();
     // Скелетон: min(emptyFields.length || 3, 4) строк.

@@ -47,22 +47,22 @@ class BookFormFields extends ConsumerWidget {
     final formatOptions = <PopoverOption<String>>[
       PopoverOption(
           value: 'book',
-          label: t.tr('createModal.fields.bookFormats.book')),
+          label: t.createModal.fields.bookFormats.book),
       PopoverOption(
           value: 'light_novel',
-          label: t.tr('createModal.fields.bookFormats.light_novel')),
+          label: t.createModal.fields.bookFormats.light_novel),
       PopoverOption(
           value: 'web_novel',
-          label: t.tr('createModal.fields.bookFormats.web_novel')),
+          label: t.createModal.fields.bookFormats.web_novel),
       PopoverOption(
           value: 'comics',
-          label: t.tr('createModal.fields.bookFormats.comics')),
+          label: t.createModal.fields.bookFormats.comics),
       PopoverOption(
           value: 'ebook',
-          label: t.tr('createModal.fields.bookFormats.ebook')),
+          label: t.createModal.fields.bookFormats.ebook),
       PopoverOption(
           value: 'audiobook',
-          label: t.tr('createModal.fields.bookFormats.audiobook')),
+          label: t.createModal.fields.bookFormats.audiobook),
     ];
 
     return Column(
@@ -73,10 +73,10 @@ class BookFormFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.author'),
+                label: t.createModal.fields.author,
                 child: CreateTextField(
                   value: author,
-                  hint: t.tr('createModal.placeholders.author'),
+                  hint: t.createModal.placeholders.author,
                   onChange: (v) => onAuthorChange?.call(v),
                 ),
               ),
@@ -84,7 +84,7 @@ class BookFormFields extends ConsumerWidget {
             const SizedBox(width: 16), // gap-4
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.format'),
+                label: t.createModal.fields.format,
                 child: TsundokuSelect<String>(
                   id: 'book-format-select',
                   options: formatOptions,
@@ -102,7 +102,7 @@ class BookFormFields extends ConsumerWidget {
             children: [
               Expanded(
                 child: TsundokuFormField(
-                  label: t.tr('createModal.fields.totalChapters'),
+                  label: t.createModal.fields.totalChapters,
                   child: CreateTextField(
                     value: totalChapters,
                     number: true,
@@ -113,7 +113,7 @@ class BookFormFields extends ConsumerWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: TsundokuFormField(
-                  label: t.tr('createModal.fields.totalVolumes'),
+                  label: t.createModal.fields.totalVolumes,
                   child: CreateTextField(
                     value: totalVolumes,
                     number: true,
@@ -128,7 +128,7 @@ class BookFormFields extends ConsumerWidget {
             children: [
               Expanded(
                 child: TsundokuFormField(
-                  label: t.tr('createModal.fields.totalPages'),
+                  label: t.createModal.fields.totalPages,
                   child: CreateTextField(
                     value: totalPages,
                     number: true,

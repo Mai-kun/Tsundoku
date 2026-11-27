@@ -149,7 +149,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: errorMessage(error, locale),
         type: ToastType.error,
       ),
@@ -204,7 +204,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                   ),
                 ),
                 Text(
-                  t.tr('detail.quotesTitle').toUpperCase(),
+                  t.detail.quotesTitle.toUpperCase(),
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
@@ -214,7 +214,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                 ),
                 const SizedBox(height: 8), // mt-2
                 Text(
-                  t.tr('detail.quotesEmpty'),
+                  t.detail.quotesEmpty,
                   style: TextStyle(
                     fontSize: 14, // text-sm
                     height: 1.625, // leading-relaxed
@@ -251,7 +251,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                   children: [
                     Flexible(
                       child: Text(
-                        t.tr('detail.quotesTitle').toUpperCase(),
+                        t.detail.quotesTitle.toUpperCase(),
                         style: const TextStyle(
                           fontSize: 12, // text-xs
                           fontWeight: FontWeight.w700, // font-bold
@@ -283,7 +283,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                 ),
               ),
               _AddQuoteButton(
-                label: t.tr('detail.quotesAdd'),
+                label: t.detail.quotesAdd,
                 th: th,
                 isAdding: _isAdding,
                 onTap: () => setState(() => _isAdding = !_isAdding),
@@ -303,7 +303,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
             _QuoteCard(
               quote: quote,
               th: th,
-              deleteLabel: t.tr('common.delete'),
+              deleteLabel: t.detail.quotesDeleteConfirmBtn,
               onDelete: () => _handleDelete(quote.id),
             ),
         ],
@@ -376,7 +376,7 @@ class _AddQuoteButtonState extends State<_AddQuoteButton> {
 
 /// Форма добавления: textarea + контекст + Отмена/Сохранить.
 class _AddQuoteForm extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final bool isSaving;
   final Future<void> Function(
@@ -438,7 +438,7 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
               color: th.textPrimary, // text-ink
             ),
             decoration: InputDecoration(
-              hintText: t.tr('detail.quotesPlaceholder'),
+              hintText: t.detail.quotesPlaceholder,
               hintStyle: TextStyle(
                   color: th.textMuted.withAlpha(153)), // placeholder muted/60
               filled: true,
@@ -472,7 +472,7 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
                     fontSize: 12, // text-xs
                     color: th.textPrimary,
                   ),
-                  placeholder: t.tr('detail.quotesContextPlaceholder'),
+                  placeholder: t.detail.quotesContextPlaceholder,
                   hintStyle: TextStyle(
                     fontSize: 12,
                     color: th.textMuted.withAlpha(153),
@@ -500,7 +500,7 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
 }
 
 class _CancelButton extends StatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onTap;
 
@@ -530,7 +530,7 @@ class _CancelButtonState extends State<_CancelButton> {
                 : Colors.transparent,
           ),
           child: Text(
-            widget.t.tr('detail.quotesCancel'),
+            widget.t.detail.quotesCancel,
             style: TextStyle(
               fontSize: 12, // text-xs
               color: _hovered
@@ -545,7 +545,7 @@ class _CancelButtonState extends State<_CancelButton> {
 }
 
 class _SaveButton extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final bool enabled;
   final VoidCallback onTap;
 
@@ -569,7 +569,7 @@ class _SaveButton extends StatelessWidget {
               : const Color(0x80FBBF24), // disabled:opacity-50
         ),
         child: Text(
-          t.tr('detail.quotesSave'),
+          t.detail.quotesSave,
           style: const TextStyle(
             fontSize: 12, // text-xs
             fontWeight: FontWeight.w600, // font-semibold

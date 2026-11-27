@@ -79,10 +79,10 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.studio'),
+                label: t.createModal.fields.studio,
                 child: CreateTextField(
                   value: widget.studio,
-                  hint: t.tr('createModal.placeholders.studio'),
+                  hint: t.createModal.placeholders.studio,
                   onChange: (v) => widget.onStudioChange?.call(v),
                 ),
               ),
@@ -90,10 +90,10 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
             const SizedBox(width: 16), // gap-4
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.network'),
+                label: t.createModal.fields.network,
                 child: CreateTextField(
                   value: widget.network,
-                  hint: t.tr('createModal.placeholders.network'),
+                  hint: t.createModal.placeholders.network,
                   onChange: (v) => widget.onNetworkChange?.call(v),
                 ),
               ),
@@ -119,7 +119,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
               ),
               const SizedBox(width: 8),
               Text(
-                t.tr('createModal.fields.isAnime'),
+                t.createModal.fields.isAnime,
                 style: TextStyle(fontSize: 14, color: th.textMuted),
               ),
             ],
@@ -143,7 +143,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                 children: [
                   Expanded(
                     child: Text(
-                      t.tr('navigation.seasons'),
+                      t.navigation.seasons,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -162,7 +162,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                             size: 14, color: th.accentSoft), // text-accent-soft
                         const SizedBox(width: 6), // gap-1.5
                         Text(
-                          t.tr('createModal.addSeason'),
+                          t.createModal.addSeason,
                           style: TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w600,
@@ -188,7 +188,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                         child: _SeasonField(
                           value: widget.seasons[index].seasonNumber,
                           number: true,
-                          ariaLabel: t.tr('createModal.fields.season'),
+                          ariaLabel: t.createModal.fields.season,
                           onChange: (v) => _updateSeason(
                             index,
                             widget.seasons[index].copyWith(seasonNumber: v),
@@ -199,7 +199,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                       Expanded(
                         child: _SeasonField(
                           value: widget.seasons[index].title,
-                          hint: t.tr('createModal.placeholders.season'),
+                          hint: t.createModal.placeholders.season,
                           onChange: (v) => _updateSeason(
                             index,
                             widget.seasons[index].copyWith(title: v),
@@ -212,7 +212,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                         child: _SeasonField(
                           value: widget.seasons[index].totalEpisodes,
                           number: true,
-                          hint: t.tr('createModal.fields.episodes'),
+                          hint: t.createModal.fields.episodes,
                           onChange: (v) => _updateSeason(
                             index,
                             widget.seasons[index].copyWith(totalEpisodes: v),
@@ -222,7 +222,7 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                       const SizedBox(width: 8),
                       // Кнопка удаления сезона (hover rose).
                       _SeasonDeleteButton(
-                        semanticLabel: t.tr('common.delete'),
+                        semanticLabel: t.createModal.removeSeason,
                         onTap: () => _removeSeason(index),
                       ),
                     ],

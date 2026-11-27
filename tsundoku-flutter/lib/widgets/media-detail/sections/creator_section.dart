@@ -399,7 +399,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     children: [
                       Expanded(
                         child: Text(
-                          t.tr('creator.staffHeading').toUpperCase(),
+                          t.creator.staffHeading.toUpperCase(),
                           style: const TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w700, // font-bold
@@ -451,7 +451,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('creator.otherWorks').toUpperCase(),
+                  t.creator.otherWorks.toUpperCase(),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

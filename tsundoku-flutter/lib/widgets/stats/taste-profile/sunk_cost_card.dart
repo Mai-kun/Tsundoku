@@ -40,12 +40,12 @@ class SunkCostCard extends ConsumerWidget {
     }
   }
 
-  static String _categoryLabel(I18nDictionary t, String type) {
+  static String _categoryLabel(Translations t, String type) {
     const known = {'all', 'anime', 'book', 'game', 'manga', 'movie', 'series'};
     if (known.contains(type)) {
-      return t.tr('stats.genreCategories.$type');
+      return t['stats.genreCategories.$type'] as String;
     }
-    return t.tr('stats.taste.sunkCostOther');
+    return t.stats.taste.sunkCostOther;
   }
 
   static String _formatPercentage(double percent) {
@@ -96,7 +96,7 @@ class SunkCostCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8), // gap-2
                   Text(
-                    t.tr('stats.taste.sunkCostTitle'),
+                    t.stats.taste.sunkCostTitle,
                     style: const TextStyle(
                       fontSize: 16, // text-base
                       fontWeight: FontWeight.w600, // font-semibold
@@ -134,7 +134,7 @@ class SunkCostCard extends ConsumerWidget {
 
           // Текст сообщения о потерянном времени
           Text(
-            t.tf('stats.taste.sunkCostMessage', [hoursStr, percentStr]),
+            t.stats.taste.sunkCostMessage(hours: hoursStr, percent: percentStr),
             style: const TextStyle(
               fontSize: 14, // text-sm
               height: 1.625, // leading-relaxed
@@ -154,7 +154,7 @@ class SunkCostCard extends ConsumerWidget {
               borderRadius: BorderRadius.circular(4), // rounded
             ),
             child: Text(
-              t.tf('stats.taste.sunkCostTitlesCount', [sunkCost.titlesCount]),
+              t.stats.taste.sunkCostTitlesCount(count: sunkCost.titlesCount),
               style: const TextStyle(
                 fontSize: 12, // text-xs
                 color: Color(0xFF94A3B8), // text-slate-400
@@ -178,8 +178,10 @@ class SunkCostCard extends ConsumerWidget {
                       Expanded(
                         flex: (entry.value * 1000).round(),
                         child: Tooltip(
-                          message:
-                              '${_categoryLabel(t, entry.key)}: ${entry.value.round()} ${t.tr('stats.hoursShort')}',
+                          message: t.stats.taste.sunkCostCategoryHours(
+                            category: _categoryLabel(t, entry.key),
+                            hours: entry.value.round(),
+                          ),
                           child: Container(
                             color: _getCategoryColor(entry.key, theme),
                           ),
@@ -218,7 +220,7 @@ class SunkCostCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '${entry.value.round()} ${t.tr('stats.hoursShort')}',
+                        t.stats.hoursValue(hours: entry.value.round()),
                         style: const TextStyle(
                           fontSize: 12, // text-xs
                           color: Color(0xFF64748B), // text-slate-500
@@ -234,7 +236,7 @@ class SunkCostCard extends ConsumerWidget {
           // Примечание
           const SizedBox(height: 12),
           Text(
-            t.tr('stats.taste.sunkCostAdvice'),
+            t.stats.taste.sunkCostAdvice,
             style: const TextStyle(
               fontSize: 12,
               height: 1.5,

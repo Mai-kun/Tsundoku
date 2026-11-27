@@ -109,7 +109,7 @@ class StatsHeroBanner extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tf('stats.heroTitle', [hours, titles]),
+              t.stats.heroTitle(hours: hours, titles: titles),
               style: TextStyle(
                 fontSize: isSm ? 30 : 24, // text-2xl sm:text-3xl
                 fontWeight: FontWeight.w800, // font-extrabold
@@ -121,7 +121,7 @@ class StatsHeroBanner extends ConsumerWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 672), // max-w-2xl
               child: Text(
-                t.tf('stats.heroSubtitle', [days]),
+                t.stats.heroSubtitle(days: days),
                 style: TextStyle(
                   fontSize: isSm ? 16 : 14, // text-sm sm:text-base
                   color: th.textMuted, // text-muted
@@ -139,8 +139,8 @@ class StatsHeroBanner extends ConsumerWidget {
                     icon: LucideIcons.flame,
                     iconBg: const Color(0x1AF59E0B), // bg-amber-500/10
                     iconColor: const Color(0xFFF59E0B), // text-amber-500
-                    label: t.tr('stats.activityStreak'),
-                    value: t.tf('stats.streakDays', [stats.currentStreakDays]),
+                    label: t.stats.activityStreak,
+                    value: t.stats.streakDays(count: stats.currentStreakDays),
                   ),
                 ),
                 SizedBox(
@@ -149,7 +149,7 @@ class StatsHeroBanner extends ConsumerWidget {
                     icon: LucideIcons.star,
                     iconBg: const Color(0x1AEAB308), // bg-yellow-500/10
                     iconColor: const Color(0xFFFACC15), // text-yellow-400
-                    label: t.tr('stats.averageScore'),
+                    label: t.stats.averageScore,
                     value:
                         '${stats.averageScore > 0 ? stats.averageScore : '—'} / 10',
                   ),
@@ -160,7 +160,7 @@ class StatsHeroBanner extends ConsumerWidget {
                     icon: LucideIcons.checkCircle,
                     iconBg: const Color(0x1A10B981), // bg-emerald-500/10
                     iconColor: const Color(0xFF34D399), // text-emerald-400
-                    label: t.tr('stats.completed'),
+                    label: t.stats.completed,
                     value:
                         '${stats.completedTitles} / ${stats.totalTitles} (${stats.completionRatePercent.round()}%)',
                   ),

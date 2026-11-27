@@ -53,7 +53,7 @@ String errorMessage(Object error, Locale locale) {
       return validationMessage.trim();
     }
     if (error.detail.trim().isNotEmpty) return error.detail.trim();
-    return I18nDictionary(locale).tr('errors.requestFailed');
+    return translationsFor(locale).errors.requestFailed;
   }
   if (error is DioException) {
     final problem = readProblemDetails(error.response?.data);
@@ -79,7 +79,7 @@ String errorMessage(Object error, Locale locale) {
       return str.substring(11).trim();
     }
   }
-  return I18nDictionary(locale).tr('errors.unexpected');
+  return translationsFor(locale).errors.unexpected;
 }
 
 class ProblemDetails {

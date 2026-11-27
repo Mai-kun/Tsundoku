@@ -19,7 +19,7 @@ class MediaCoverPlaceholder extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final text = label ?? t.tr('activity.coverMissing');
+    final text = label ?? t.activity.coverMissing;
     return SizedBox.expand(
       child: Stack(
         fit: StackFit.expand,

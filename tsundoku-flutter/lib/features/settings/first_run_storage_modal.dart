@@ -161,7 +161,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('settings.storageSetupRequired'),
+                        t.settings.storageSetupRequired,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -170,7 +170,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        t.tr('settingsModal.storage.description'),
+                        t.settingsModal.storage.description,
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF94A3B8),
@@ -200,7 +200,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      t.tr('settings.storageApplying'),
+                      t.settings.storageApplying,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -231,7 +231,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                   _buildOptionCard(
                     mode: StorageMode.defaultMode,
                     icon: LucideIcons.server,
-                    title: t.tr('settings.storageDefault'),
+                    title: t.settings.storageDefault,
                     subtitle: _settings?.defaultDirectory ??
                         '~/.local/share/Tsundoku',
                   ),
@@ -239,15 +239,15 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                   _buildOptionCard(
                     mode: StorageMode.portable,
                     icon: LucideIcons.archive,
-                    title: t.tr('settings.storagePortable'),
+                    title: t.settings.storagePortable,
                     subtitle: _settings?.portableDirectory ?? './data',
                   ),
                   const SizedBox(height: 10),
                   _buildOptionCard(
                     mode: StorageMode.custom,
                     icon: LucideIcons.folderOpen,
-                    title: t.tr('settings.storageCustom'),
-                    subtitle: t.tr('settingsModal.storage.customPathLabel'),
+                    title: t.settings.storageCustom,
+                    subtitle: t.settingsModal.storage.customPathLabel,
                   ),
                   if (_mode == StorageMode.custom) ...[
                     const SizedBox(height: 10),
@@ -258,7 +258,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                       borderColor: const Color(0x1AFFFFFF),
                       focusedBorderColor: const Color(0x806366F1),
                       placeholder: t
-                          .tr('settingsModal.storage.customPathPlaceholder'),
+                          .settingsModal.storage.customPathPlaceholder,
                       hintStyle: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF64748B),
@@ -292,7 +292,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
                         ? null
                         : _handleSave,
                     child: Text(
-                      t.tr('settings.storageConfirm'),
+                      t.settings.storageConfirm,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

@@ -63,11 +63,11 @@ class RelatedPreviewModal extends ConsumerWidget {
     // Episodes / chapters / volumes: в порядке приоритета провайдера.
     ({int value, String unit})? count;
     if (entry.episodes != null && entry.episodes! > 0) {
-      count = (value: entry.episodes!, unit: t.tr('searchModal.countUnits.anime'));
+      count = (value: entry.episodes!, unit: t.searchModal.countUnits.anime);
     } else if (entry.chapters != null && entry.chapters! > 0) {
-      count = (value: entry.chapters!, unit: t.tr('searchModal.countUnits.manga'));
+      count = (value: entry.chapters!, unit: t.searchModal.countUnits.manga);
     } else if (entry.volumes != null && entry.volumes! > 0) {
-      count = (value: entry.volumes!, unit: t.tr('searchModal.countUnits.manga'));
+      count = (value: entry.volumes!, unit: t.searchModal.countUnits.manga);
     }
 
     final isMangaLike = entry.type == 'manga' ||
@@ -325,7 +325,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                                 color: th.textMuted),
                                             const SizedBox(width: 4),
                                             Text(
-                                              t.tr('detail.previewModal.noRatings'),
+                                              t.detail.previewModal.noRatings,
                                               style: TextStyle(
                                                 fontSize: 12, // text-xs
                                                 color: th.textMuted,
@@ -375,7 +375,8 @@ class RelatedPreviewModal extends ConsumerWidget {
                                               // сжимается, select держит 200.
                                               Flexible(
                                                 child: Text(
-                                                  '${t.tr('detail.previewModal.initialStatus')}:',
+                                                  t.detail.previewModal
+                                                      .initialStatusLabel,
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -404,8 +405,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                                   ],
                                                   value: status,
                                                   onChange: onStatusChange,
-                                                  label: t.tr(
-                                                      'detail.previewModal.initialStatus'),
+                                                  label: t.detail.previewModal.initialStatus,
                                                 ),
                                               ),
                                             ],
@@ -413,9 +413,9 @@ class RelatedPreviewModal extends ConsumerWidget {
                                           _AddToLibraryButton(
                                             adding: adding,
                                             addingLabel: t
-                                                .tr('detail.previewModal.addingToLibrary'),
+                                                .detail.previewModal.addingToLibrary,
                                             addLabel: t
-                                                .tr('detail.previewModal.addToLibrary'),
+                                                .detail.previewModal.addToLibrary,
                                             th: th,
                                             onTap: () => onAdd(status),
                                           ),
@@ -440,7 +440,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  t.tr('detail.previewModal.description')
+                                  t.detail.previewModal.description
                                       .toUpperCase(),
                                   style: TextStyle(
                                     fontSize: 12, // text-xs
@@ -455,7 +455,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                   child: Text(
                                     entry.description?.isNotEmpty ?? false
                                         ? entry.description!
-                                        : t.tr('detail.previewModal.noDescription'),
+                                        : t.detail.previewModal.noDescription,
                                     style: TextStyle(
                                       fontSize: 12, // text-xs
                                       height: 1.625, // leading-relaxed
@@ -482,7 +482,7 @@ class RelatedPreviewModal extends ConsumerWidget {
             top: 16, // top-4
             right: 16,
             child: _PreviewCloseButton(
-              label: t.tr('common.close'),
+              label: t.detail.relatedPreview.close,
               th: th,
               onClose: onClose,
             ),
@@ -494,7 +494,7 @@ class RelatedPreviewModal extends ConsumerWidget {
   }
 
   Widget _factRow(
-      I18nDictionary t, TsundokuTheme th, String labelKey, String? value) {
+      Translations t, TsundokuTheme th, String labelKey, String? value) {
     final locale = t.locale;
     final isRu = locale.wire == 'ru';
     final noData = isRu ? 'Нет данных' : 'No data'; // previewModal.noData
@@ -504,7 +504,7 @@ class RelatedPreviewModal extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${t.tr(labelKey)}:',
+            '${t[labelKey] as String}:',
             style: TextStyle(
               fontSize: 12, // text-xs
               fontWeight: FontWeight.w500, // font-medium

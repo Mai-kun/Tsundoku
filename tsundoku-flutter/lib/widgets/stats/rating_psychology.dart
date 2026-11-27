@@ -27,12 +27,12 @@ class RatingPsychology extends ConsumerWidget {
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
     final typeLabels = <String, String>{
-      'game': t.tr('stats.games'),
-      'movie': t.tr('stats.movies'),
-      'series': t.tr('stats.series'),
-      'anime': t.tr('stats.anime'),
-      'book': t.tr('stats.books'),
-      'manga': t.tr('stats.manga'),
+      'game': t.stats.games,
+      'movie': t.stats.movies,
+      'series': t.stats.series,
+      'anime': t.stats.anime,
+      'book': t.stats.books,
+      'manga': t.stats.manga,
     };
 
     final distribution = _scores.map((score) {
@@ -61,7 +61,7 @@ class RatingPsychology extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              t.tr('stats.ratingPsychology'),
+              t.stats.ratingPsychology,
               style: TextStyle(
                 fontSize: 16, // text-base
                 fontWeight: FontWeight.w600, // font-semibold
@@ -71,7 +71,7 @@ class RatingPsychology extends ConsumerWidget {
             ),
             if (stats.averageScore > 0)
               Text(
-                '${t.tr('stats.averagePrefix')}: ${stats.averageScore} ★',
+                t.stats.averageScoreChip(score: stats.averageScore),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -84,7 +84,7 @@ class RatingPsychology extends ConsumerWidget {
 
         // Список распределения оценок 1..10
         Semantics(
-          label: t.tr('stats.ratingDistribution'),
+          label: t.stats.ratingDistribution,
           child: Column(
             children: [
               for (int i = 0; i < distribution.length; i++) ...[
@@ -115,7 +115,7 @@ class RatingPsychology extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('stats.averageByCategory').toUpperCase(),
+                  t.stats.averageByCategory.toUpperCase(),
                   style: TextStyle(
                     fontSize: 11, // text-[11px]
                     fontWeight: FontWeight.w500, // font-medium

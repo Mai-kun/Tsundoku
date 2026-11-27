@@ -147,7 +147,7 @@ class TvShowDetail {
 }
 
 class _BackButton extends ConsumerStatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onBack;
 
@@ -177,7 +177,7 @@ class _BackButtonState extends ConsumerState<_BackButton> {
                 size: 16, color: th.textSecondary), // text-muted
             const SizedBox(width: 8), // gap-2
             Text(
-              widget.t.tr('common.back'),
+              widget.t.views.seasonsBack,
               style: TextStyle(
                 fontSize: 14, // text-sm
                 fontWeight: FontWeight.w600, // font-semibold
@@ -227,7 +227,7 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _ErrorBox extends ConsumerStatefulWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final Object error;
   final VoidCallback onRetry;
@@ -284,7 +284,7 @@ class _ErrorBoxState extends ConsumerState<_ErrorBox> {
                     Icon(LucideIcons.refreshCw, size: 15, color: Colors.white),
                     const SizedBox(width: 8), // gap-2
                     Text(
-                      t.tr('common.retry'),
+                      t.common.retry,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -303,7 +303,7 @@ class _ErrorBoxState extends ConsumerState<_ErrorBox> {
 }
 
 class _ShowHeaderCard extends ConsumerWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final TvShowDetail show;
 
@@ -350,7 +350,7 @@ class _ShowHeaderCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    t.tr('navigation.tvshow'),
+                    t.navigation.tvshow,
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
@@ -393,7 +393,7 @@ class _ShowHeaderCard extends ConsumerWidget {
 }
 
 class _SeasonsSection extends StatelessWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final TvShowDetail show;
   final Future<void> Function(String id, int currentEpisode) onProgress;
@@ -413,7 +413,7 @@ class _SeasonsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          t.tf('views.seasonsOf', [show.title]),
+          t.views.seasonsOf(title: show.title),
           style: const TextStyle(
             fontSize: 18, // text-lg
             fontWeight: FontWeight.w700, // font-bold
@@ -431,7 +431,7 @@ class _SeasonsSection extends StatelessWidget {
             ),
             padding: const EdgeInsets.all(32), // p-8
             child: Text(
-              t.tr('views.noSeasons'),
+              t.views.noSeasons,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: th.textMuted), // text-sm
             ),

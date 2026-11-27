@@ -114,17 +114,17 @@ class _SidebarState extends ConsumerState<Sidebar> {
         }
       }
 
-      nav(AppViews.home, t.tr('navigation.home'), LucideIcons.home);
-      nav(MediaType.tvshow.wire, t.tr('navigation.tvshow'), LucideIcons.tv);
+      nav(AppViews.home, t.navigation.home, LucideIcons.home);
+      nav(MediaType.tvshow.wire, t.navigation.tvshow, LucideIcons.tv);
       promoted('tvshow'); // promotedParentType — lowercase
-      nav('movie', t.tr('navigation.movie'), LucideIcons.film);
+      nav('movie', t.navigation.movie, LucideIcons.film);
       promoted('movie');
-      nav('anime', t.tr('navigation.anime'), LucideIcons.clapperboard);
-      nav('manga', t.tr('navigation.manga'), LucideIcons.library);
+      nav('anime', t.navigation.anime, LucideIcons.clapperboard);
+      nav('manga', t.navigation.manga, LucideIcons.library);
       promoted('manga');
-      nav('game', t.tr('navigation.game'), LucideIcons.gamepad2);
+      nav('game', t.navigation.game, LucideIcons.gamepad2);
       promoted('game');
-      nav('book', t.tr('navigation.book'), LucideIcons.bookOpen);
+      nav('book', t.navigation.book, LucideIcons.bookOpen);
       promoted('book');
       return children;
     }
@@ -149,7 +149,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
       // Добавить медиа — действие, не view (onCreate).
       _NavItem(
         view: '',
-        label: t.tr('navigation.create'),
+        label: t.navigation.create,
         icon: LucideIcons.plus,
         iconSize: 17,
         desktop: true,
@@ -157,12 +157,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
         th: th,
         onNavigate: (_) => widget.onCreate(),
       ),
-      toolsItem(AppViews.stats, t.tr('navigation.stats'), LucideIcons.barChart3),
-      toolsItem(AppViews.lists, t.tr('navigation.lists'), LucideIcons.list),
-      toolsItem(AppViews.history, t.tr('navigation.history'), LucideIcons.history),
-      toolsItem(AppViews.calendar, t.tr('navigation.calendar'), LucideIcons.calendarDays),
-      toolsItem(AppViews.goals, t.tr('navigation.goals'), LucideIcons.trophy),
-      toolsItem(AppViews.settings, t.tr('navigation.settings'), LucideIcons.settings),
+      toolsItem(AppViews.stats, t.navigation.stats, LucideIcons.barChart3),
+      toolsItem(AppViews.lists, t.navigation.lists, LucideIcons.list),
+      toolsItem(AppViews.history, t.navigation.history, LucideIcons.history),
+      toolsItem(AppViews.calendar, t.navigation.calendar, LucideIcons.calendarDays),
+      toolsItem(AppViews.goals, t.navigation.goals, LucideIcons.trophy),
+      toolsItem(AppViews.settings, t.navigation.settings, LucideIcons.settings),
     ];
 
     final Widget toolsColumn = Column(
@@ -175,7 +175,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
     );
 
     final Widget toolsLabel = TsundokuSectionHeader(
-      t.tr('navigation.toolsLabel'),
+      t.navigation.toolsLabel,
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8), // px-3 pb-2
     );
 
@@ -201,7 +201,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 ),
                 const SizedBox(height: 4), // mt-1
                 Text(
-                  t.tr('navigation.brand').toUpperCase(),
+                  t.navigation.brand.toUpperCase(),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -271,13 +271,13 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TsundokuSectionHeader(
-                    t.tr('navigation.toolsLabel'),
+                    t.navigation.toolsLabel,
                     padding: const EdgeInsets.only(left: 12, right: 12, top: 4, bottom: 4),
                   ),
                   // py-2.5 = 10px у мобильных tools-пунктов.
                   _NavItem(
                     view: '',
-                    label: t.tr('navigation.create'),
+                    label: t.navigation.create,
                     icon: LucideIcons.plus,
                     iconSize: 18,
                     desktop: true,
@@ -290,22 +290,22 @@ class _SidebarState extends ConsumerState<Sidebar> {
                     },
                     py: 10,
                   ),
-                  toolsItem(AppViews.stats, t.tr('navigation.stats'),
+                  toolsItem(AppViews.stats, t.navigation.stats,
                       LucideIcons.barChart3,
                       py: 10),
-                  toolsItem(AppViews.lists, t.tr('navigation.lists'),
+                  toolsItem(AppViews.lists, t.navigation.lists,
                       LucideIcons.list,
                       py: 10),
-                  toolsItem(AppViews.history, t.tr('navigation.history'),
+                  toolsItem(AppViews.history, t.navigation.history,
                       LucideIcons.history,
                       py: 10),
-                  toolsItem(AppViews.calendar, t.tr('navigation.calendar'),
+                  toolsItem(AppViews.calendar, t.navigation.calendar,
                       LucideIcons.calendarDays,
                       py: 10),
-                  toolsItem(AppViews.goals, t.tr('navigation.goals'),
+                  toolsItem(AppViews.goals, t.navigation.goals,
                       LucideIcons.trophy,
                       py: 10),
-                  toolsItem(AppViews.settings, t.tr('navigation.settings'),
+                  toolsItem(AppViews.settings, t.navigation.settings,
                       LucideIcons.settings,
                       py: 10),
                 ],
@@ -332,7 +332,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
         }
       },
       child: Semantics(
-        label: ref.watch(tProvider).tr('navigation.toolsLabel'),
+        label: ref.watch(tProvider).navigation.toolsLabel,
         button: true,
         child: Container(
           width: 40, // h-10 w-10

@@ -78,12 +78,9 @@ class TastePersonaCard extends ConsumerWidget {
     'visionary',
   };
 
-  static String _traitLabel(I18nDictionary t, String trait) {
-    try {
-      return t.tr('stats.taste.traits.$trait');
-    } on ArgumentError {
-      return trait;
-    }
+  static String _traitLabel(Translations t, String trait) {
+    final found = t['stats.taste.traits.$trait'];
+    return found is String ? found : trait;
   }
 
   @override
@@ -94,13 +91,13 @@ class TastePersonaCard extends ConsumerWidget {
 
     final isKnown = _knownPersonas.contains(persona.icon);
     final title = isKnown
-        ? t.tr('stats.taste.personas.${persona.icon}.title')
+        ? t['stats.taste.personas.${persona.icon}.title'] as String
         : persona.title;
     final description = isKnown
-        ? t.tr('stats.taste.personas.${persona.icon}.description')
+        ? t['stats.taste.personas.${persona.icon}.description'] as String
         : persona.description;
     final traits = isKnown
-        ? t.tl('stats.taste.personas.${persona.icon}.traits')
+        ? flatStringList(t, 'stats.taste.personas.${persona.icon}.traits')
         : persona.traits.map((trait) => _traitLabel(t, trait)).toList();
 
     final iconData = _getPersonaIcon(persona.icon);
@@ -137,7 +134,7 @@ class TastePersonaCard extends ConsumerWidget {
                 isSm ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Text(
-                t.tr('stats.taste.personaBadge').toUpperCase(),
+                t.stats.taste.personaBadge.toUpperCase(),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

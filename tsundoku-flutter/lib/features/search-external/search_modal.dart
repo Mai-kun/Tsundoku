@@ -319,10 +319,10 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     return index != null ? '$base:$index' : base;
   }
 
-  String _labelForCategory(String category, I18nDictionary t) {
-    if (category == 'all') return t.tr('searchModal.allCategories');
-    if (category == 'anime') return t.tr('navigation.anime');
-    return t.tr('types.$category');
+  String _labelForCategory(String category, Translations t) {
+    if (category == 'all') return t.searchModal.allCategories;
+    if (category == 'anime') return t.navigation.anime;
+    return t['types.$category'] as String;
   }
 
   String _metaLine(ExternalMedia result) {
@@ -343,7 +343,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     return cleaned.isEmpty ? null : cleaned;
   }
 
-  String? _countLabel(ExternalMedia result, I18nDictionary t) {
+  String? _countLabel(ExternalMedia result, Translations t) {
     if (result.totalCount == null) return null;
     final type = _effectiveType(result);
     final isNovel = result.type == 'book' &&
@@ -353,15 +353,15 @@ class _SearchModalState extends ConsumerState<SearchModal> {
 
     final String unit;
     if (type == 'anime' || type == 'tvshow') {
-      unit = t.tr('searchModal.countUnits.tvshow');
+      unit = t.searchModal.countUnits.tvshow;
     } else if (type == 'manga' || isNovel) {
-      unit = t.tr('searchModal.countUnits.manga');
+      unit = t.searchModal.countUnits.manga;
     } else if (type == 'movie') {
-      unit = t.tr('searchModal.countUnits.movie');
+      unit = t.searchModal.countUnits.movie;
     } else if (type == 'game') {
-      unit = t.tr('searchModal.countUnits.game');
+      unit = t.searchModal.countUnits.game;
     } else {
-      unit = t.tr('searchModal.countUnits.book');
+      unit = t.searchModal.countUnits.book;
     }
 
     return '${result.totalCount} $unit';
@@ -382,7 +382,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     ];
   }
 
-  CreateMediaBase _buildPayload(ExternalMedia result, I18nDictionary t) {
+  CreateMediaBase _buildPayload(ExternalMedia result, Translations t) {
     final releaseDate = normalizeIsoDate(result.releaseDate, result.releaseYear);
     final endDate = normalizeIsoDate(result.endDate);
     final ratingsJson = result.ratings != null && result.ratings!.isNotEmpty
@@ -535,7 +535,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
         return CreateBookPayload(
           author: (result.author != null && result.author!.trim().isNotEmpty)
               ? result.author!.trim()
-              : t.tr('searchModal.unknownAuthor'),
+              : t.searchModal.unknownAuthor,
           studio: result.studio,
           isbn: result.isbn,
           format: isNovel ? 'light_novel' : (result.format ?? 'book'),
@@ -693,7 +693,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
           _resultsByCategory = {};
           _loadingByCategory = {};
           _searching = false;
-          _searchError = t.tr('searchModal.unsupportedLinkError');
+          _searchError = t.searchModal.unsupportedLinkError;
         });
       }
       return;
@@ -759,7 +759,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
           _resultsByCategory = {};
           _loadingByCategory = {};
           _searching = false;
-          _searchError = t.tr('searchModal.directLinkError');
+          _searchError = t.searchModal.directLinkError;
         });
       }
     } catch (e) {
@@ -1011,7 +1011,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: _formatErrorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -1074,7 +1074,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                   children: [
                     Expanded(
                       child: Text(
-                        t.tr('searchModal.title'),
+                        t.searchModal.title,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -1086,7 +1086,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                       icon: const Icon(LucideIcons.x, size: 18),
                       color: const Color(0xFF94A3B8),
                       hoverColor: const Color(0x1AFFFFFF),
-                      tooltip: t.tr('common.close'),
+                      tooltip: t.searchModal.close,
                       onPressed: widget.onClose,
                     ),
                   ],
@@ -1132,8 +1132,8 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                                     ),
                                     child: Text(
                                       badge.type == QueryBadgeType.link
-                                          ? t.tr('searchModal.badgeLink')
-                                          : t.tr('searchModal.badgeIsbn'),
+                                          ? t.searchModal.badgeLink
+                                          : t.searchModal.badgeIsbn,
                                       style: const TextStyle(
                                         fontSize: 10,
                                         fontFamily: 'monospace',
@@ -1142,8 +1142,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                                     ),
                                   )
                                 : null,
-                            placeholder: t.tf('searchModal.placeholder',
-                                [_labelForCategory(_activeType, t)]),
+                            placeholder: t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
                             onChanged: (_) => _triggerSearch(),
                             onSubmitted: (_) => _triggerSearch(immediate: true),
                           ),
@@ -1275,7 +1274,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                               DropdownMenuItem<String>(
                                 value: '',
                                 child: Text(
-                                  t.tr('searchModal.allSources'),
+                                  t.searchModal.allSources,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -1319,8 +1318,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  t.tf('searchModal.creatorFilter',
-                                      [_creatorFilter!]),
+                                  t.searchModal.creatorFilter(name: _creatorFilter!),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -1374,7 +1372,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     );
   }
 
-  Widget _buildPreviewActions(ExternalMedia item, I18nDictionary t) {
+  Widget _buildPreviewActions(ExternalMedia item, Translations t) {
     final key = _resultKey(item);
     final isAdded = _addedKeys.containsKey(key);
     final isAdding = _addingKey == key;
@@ -1403,8 +1401,8 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                     size: 14, color: Color(0xFF34D399)),
             label: Text(
               isAdding
-                  ? t.tr('common.adding')
-                  : t.tr('searchModal.inLibrary'),
+                  ? t.searchModal.actions.addingToLibrary
+                  : t.searchModal.inLibrary,
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -1425,7 +1423,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             icon: const Icon(LucideIcons.arrowRight,
                 size: 14, color: Colors.white),
             label: Text(
-              t.tr('searchModal.preview'),
+              t.searchModal.preview,
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -1453,7 +1451,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             )
           : const Icon(LucideIcons.plus, size: 14, color: Colors.white),
       label: Text(
-        isAdding ? t.tr('common.adding') : t.tr('common.add'),
+        isAdding ? t.searchModal.actions.addingToLibrary : t.searchModal.actions.addToLibrary,
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -1464,7 +1462,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   }
 
   Widget _buildBody(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     bool canSearch,
     Set<String> disabledSources,
@@ -1495,7 +1493,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   }
 
   Widget _buildInnerBody(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     bool canSearch,
     Set<String> disabledSources,
@@ -1520,7 +1518,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             ),
             const SizedBox(height: 12),
             Text(
-              t.tr('searchModal.emptyQueryTitle'),
+              t.searchModal.emptyQueryTitle,
               style: const TextStyle(
                 fontSize: 14,
                 color: Color(0xFF94A3B8),
@@ -1529,7 +1527,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             ),
             const SizedBox(height: 4),
             Text(
-              t.tr('searchModal.emptyQueryHint'),
+              t.searchModal.emptyQueryHint,
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
           ],
@@ -1553,7 +1551,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             ),
             const SizedBox(height: 6),
             Text(
-              t.tr('searchModal.errorHint'),
+              t.searchModal.errorHint,
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               textAlign: TextAlign.center,
             ),
@@ -1568,7 +1566,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              t.tr('searchModal.emptyTitle'),
+              t.searchModal.emptyTitle,
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -1577,7 +1575,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
             ),
             const SizedBox(height: 4),
             Text(
-              t.tr('searchModal.emptyHint'),
+              t.searchModal.emptyHint,
               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
           ],
@@ -1659,7 +1657,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   }
 
   Widget _buildGroupedResults(
-    I18nDictionary t,
+    Translations t,
     Set<String> disabledSources,
   ) {
     final ordered = _orderedSearchTypes;
@@ -1723,8 +1721,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                             child: Row(
                               children: [
                                 Text(
-                                  t.tf('searchModal.showMoreCount',
-                                      [items.length]),
+                                  t.searchModal.showMoreCount(count: items.length),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
@@ -1773,7 +1770,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   }
 
   Widget _buildSingleCategoryList(
-    I18nDictionary t,
+    Translations t,
     List<ExternalMedia> items,
     Set<String> disabledSources,
   ) {
@@ -1794,7 +1791,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   }
 
   Widget _buildResultCard(
-    I18nDictionary t,
+    Translations t,
     ExternalMedia result,
     Set<String> disabledSources, {
     int? index,
@@ -1917,7 +1914,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                                   side: BorderSide(color: Color(0x3310B981)),
                                 ),
                               ),
-                              tooltip: t.tr('searchModal.added'),
+                              tooltip: t.searchModal.added,
                               onPressed:
                                   isAdding ? null : () => _addResult(result),
                               icon: isAdding
@@ -1946,7 +1943,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                                   side: BorderSide(color: Color(0x1AFFFFFF)),
                                 ),
                               ),
-                              tooltip: t.tr('searchModal.goToTitle'),
+                              tooltip: t.searchModal.goToTitle,
                               onPressed: () {
                                 final targetId = _addedKeys[key];
                                 if (targetId != null) {
@@ -1973,7 +1970,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                               side: BorderSide(color: Color(0x1AFFFFFF)),
                             ),
                           ),
-                          tooltip: t.tr('common.add'),
+                          tooltip: t.searchModal.actions.addToLibrary,
                           onPressed: isAdding ? null : () => _addResult(result),
                           icon: isAdding
                               ? const SizedBox(
@@ -2010,7 +2007,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                             border: Border.all(color: const Color(0x6610B981)),
                           ),
                           child: Text(
-                            t.tr('searchModal.foundViaDirectLink'),
+                            t.searchModal.foundViaDirectLink,
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,

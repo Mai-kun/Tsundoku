@@ -36,10 +36,10 @@ class GameFormFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.platform'),
+                label: t.createModal.fields.platform,
                 child: CreateTextField(
                   value: platform,
-                  hint: t.tr('createModal.placeholders.platform'),
+                  hint: t.createModal.placeholders.platform,
                   onChange: (v) => onPlatformChange?.call(v),
                 ),
               ),
@@ -47,7 +47,7 @@ class GameFormFields extends ConsumerWidget {
             const SizedBox(width: 16), // gap-4
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.hoursPlayed'),
+                label: t.createModal.fields.hoursPlayed,
                 child: CreateTextField(
                   value: hoursPlayed,
                   number: true,

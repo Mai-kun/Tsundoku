@@ -72,8 +72,8 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesAttached'),
-          description: t.tr('toast.descCreated'),
+          title: t.detail.filesAttached,
+          description: t.toast.descCreated,
         ),
       );
       widget.onChanged?.call();
@@ -81,7 +81,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesAttachFailed'),
+          title: t.detail.filesAttachFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -110,15 +110,15 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesOpened'),
-          description: t.tr('toast.descOpened'),
+          title: t.detail.filesOpened,
+          description: t.toast.descOpened,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesOpenFailed'),
+          title: t.detail.filesOpenFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -150,8 +150,8 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       ref,
       ConfirmRequest(
         key: 'delete-media-file',
-        title: t.tf('detail.filesDeleteConfirm', [attachment.fileName]),
-        confirmLabel: ref.read(tProvider).tr('common.delete'),
+        title: t.detail.filesDeleteConfirm(name: attachment.fileName),
+        confirmLabel: ref.read(tProvider).detail.filesDeleteConfirmBtn,
         danger: true,
       ),
     ))) {
@@ -165,8 +165,8 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.detail.filesDeleted,
+          description: t.toast.descDeleted,
         ),
       );
       widget.onChanged?.call();
@@ -174,7 +174,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.filesDeleteFailed'),
+          title: t.detail.filesDeleteFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -222,7 +222,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
-                  t.tr('detail.filesTitle').toUpperCase(),
+                  t.detail.filesTitle.toUpperCase(),
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
@@ -251,7 +251,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
               const SizedBox(width: 8),
               _AttachButton(
                 uploading: _uploading,
-                label: t.tr('detail.filesAttach'),
+                label: t.detail.filesAttach,
                 th: th,
                 onTap: _pickAndUpload,
               ),
@@ -260,7 +260,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
           const SizedBox(height: 12), // space-y-3
           if (widget.attachments.isEmpty)
             Text(
-              t.tr('detail.filesEmpty'),
+              t.detail.filesEmpty,
               style: TextStyle(
                 fontSize: 14, // text-sm
                 color: th.textMuted, // text-muted
@@ -274,11 +274,11 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
                     attachment: attachment,
                     th: th,
                     busy: _busyId == attachment.id,
-                    openLabel: t.tr('detail.filesOpen'),
-                    downloadLabel: t.tr('detail.filesDownload'),
-                    deleteLabel: t.tr('detail.filesDelete'),
+                    openLabel: t.detail.filesOpen,
+                    downloadLabel: t.detail.filesDownload,
+                    deleteLabel: t.detail.filesDelete,
                     icon: _iconFor(attachment.fileName),
-                    sizeText: t.tf('detail.filesSize', [attachment.fileSizeBytes]),
+                    sizeText: formatLocalizedFileSize(t, attachment.fileSizeBytes),
                     onOpen: () => _open(attachment),
                     onDownload: () => _download(attachment),
                     onDelete: () => _remove(attachment),

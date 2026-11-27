@@ -53,7 +53,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('detail.overwriteTitle'),
+                  t.detail.overwriteTitle,
                   style: const TextStyle(
                     fontSize: 16, // text-base
                     fontWeight: FontWeight.w600, // font-semibold
@@ -63,7 +63,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6), // mt-1.5
                   child: Text(
-                    t.tr('detail.overwriteHint'),
+                    t.detail.overwriteHint,
                     style: TextStyle(
                       fontSize: 14, // text-sm
                       color: th.textMuted, // text-muted
@@ -84,7 +84,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
               children: [
                 // Safe: bg-accent, hover accent-hover.
                 _OverwriteButton(
-                  label: t.tr('detail.overwriteSafe'),
+                  label: t.detail.overwriteSafe,
                   busy: busy,
                   background: th.accent, // bg-accent
                   foreground: Colors.white,
@@ -93,7 +93,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
                 const SizedBox(height: 8), // gap-2
                 // Full overwrite: text-muted + hover rose.
                 _OverwriteFullButton(
-                  label: t.tr('detail.overwriteFull'),
+                  label: t.detail.overwriteFull,
                   busy: busy,
                   th: th,
                   onTap: onOverwrite,
@@ -102,7 +102,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4), // mt-1
                   child: _OverwriteCancelButton(
-                    label: t.tr('common.cancel'),
+                    label: t.detail.overwriteCancel,
                     busy: busy,
                     th: th,
                     onTap: onClose,

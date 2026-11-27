@@ -265,8 +265,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final t = ref.read(tProvider);
     final altTitles = _splitAltTitles;
     return widget.specRows.where((row) {
-      if (row.label == t.tr('detail.genresLabel')) return false;
-      if (row.label != t.tr('detail.romajiTitle')) return true;
+      if (row.label == t.detail.genresLabel) return false;
+      if (row.label != t.detail.romajiTitle) return true;
       final value = row.value.trim().toLowerCase();
       if (value.isEmpty || value == widget.media.title.trim().toLowerCase()) {
         return false;
@@ -300,7 +300,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool get _isRu => ref.read(i18nProvider).wire == 'ru';
 
   /// Чтение словаря вне build (для под-виджетов без Ref).
-  I18nDictionary readT() => ref.read(tProvider);
+  Translations readT() => ref.read(tProvider);
 
   /// setState-обёртка для под-виджетов поповера рейтинга.
   void sidebarSetState(VoidCallback fn) => setState(fn);
@@ -332,11 +332,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   List<String> get _comboPresets {
     final scope = _comboScope;
     if (scope == VoiceOptionScope.read) {
-      return ref.read(tProvider).tfl('detail.readingFormatPresets');
+      return ref.read(tProvider).detail.readingFormatPresets;
     }
-    return ref
-        .read(tProvider)
-        .tfl('detail.voiceStudioPresets', [_isAnimeMedia]);
+    final t = ref.read(tProvider);
+    return _isAnimeMedia
+        ? t.detail.voiceStudioPresetsAnime
+        : t.detail.voiceStudioPresetsOther;
   }
 
   VoiceOptionMemory? get _comboMemory {
@@ -399,15 +400,15 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.autoRefreshDone'),
-          description: t.tr('toast.descUpdated'),
+          title: t.detail.autoRefreshDone,
+          description: t.toast.descUpdated,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -526,7 +527,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Постер ----
 
-  Widget _buildPoster(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildPoster(Translations t, TsundokuTheme th) {
     ref.listen<int>(
       jobsClientProvider.select((s) => s.settledVersion),
       (previous, next) {
@@ -553,7 +554,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(
-                t.tr('activity.loadingCover'),
+                t.activity.loadingCover,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 12, color: th.textMuted), // text-muted text-xs
@@ -633,7 +634,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                       onTap: () => setState(() => _isCoverManagerOpen = true),
                       child: Semantics(
                         button: true,
-                        label: t.tr('coversModal.openCovers'),
+                        label: t.coversModal.openCovers,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4), // px-2.5 py-1
@@ -656,7 +657,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                   size: 13, color: Colors.white),
                               const SizedBox(width: 6), // gap-1.5
                               Text(
-                                t.tr('coversModal.openCovers'),
+                                t.coversModal.openCovers,
                                 style: const TextStyle(
                                   fontSize: 12, // text-xs
                                   fontWeight: FontWeight.w600,
@@ -700,7 +701,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Статус + рейтинг ----
 
-  Widget _buildStatusRow(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildStatusRow(Translations t, TsundokuTheme th) {
     return Row(
       children: [
         Expanded(
@@ -712,7 +713,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ],
             selected: widget.media.status,
             onSelect: (value) => unawaited(widget.onChangeStatus(value)),
-            label: t.tr('status.label'),
+            label: t.status.label,
             matchTriggerWidth: true,
             placement: PopoverPlacement.bottomEnd,
             trigger: (context, ctx) => IgnorePointer(
@@ -772,7 +773,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     );
   }
 
-  Widget _buildRatingButton(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildRatingButton(Translations t, TsundokuTheme th) {
     final score = widget.scoreValue;
     final hasScore = score != null && score > 0;
 
@@ -790,8 +791,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               button: true,
               // title/aria-label
               label: hasScore
-                  ? '${t.tr('detail.yourRating')}: $score'
-                  : t.tr('detail.yourRating'),
+                  ? t.detail.yourRatingWithScore(score: score)
+                  : t.detail.yourRating,
               child: _HoverBuilder(
                 builder: (context, hovered) => Container(
                   width: 40, // h-10 w-10
@@ -859,7 +860,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Сохранённая детальная оценка ----
 
-  Widget _buildSavedDetailedCard(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildSavedDetailedCard(Translations t, TsundokuTheme th) {
     final savedSummary = _savedSummary!;
     final savedMap = _savedDetailedMap;
     return GestureDetector(
@@ -890,7 +891,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    t.tr('detail.detailedScoreTitle'),
+                    t.detail.detailedScoreTitle,
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
@@ -982,7 +983,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Панель «Ваша история» ----
 
-  Widget _buildHistoryPanel(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildHistoryPanel(Translations t, TsundokuTheme th) {
     final media = widget.media;
     final isRu = _isRu;
     final rows = <Widget>[];
@@ -1014,7 +1015,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     // Фильмы смотрятся за один присест: started-строка не добавляет смысла.
     if (media.type != MediaType.movie) {
       addRow(dlRow(
-        left: Text(t.tr('detail.startedLabel'),
+        left: Text(t.detail.startedLabel,
             style: TextStyle(fontSize: 12, color: th.textMuted)),
         right: Text(
           widget.formatDate(media.startedAt),
@@ -1026,7 +1027,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ), first: true);
     }
     addRow(dlRow(
-      left: Text(t.tr('detail.endedLabel'),
+      left: Text(t.detail.endedLabel,
           style: TextStyle(fontSize: 12, color: th.textMuted)),
       right: Text(
         widget.formatDate(media.finishedAt),
@@ -1042,13 +1043,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         !_finishedRelease) {
       final status = (media.releaseStatus ?? '').toUpperCase();
       final value = status == 'HIATUS'
-          ? t.tr('detail.autoRefreshHiatus')
+          ? t.detail.autoRefreshHiatus
           : (media.autoRefreshIntervalDays != null
-              ? t.tf('detail.autoRefreshInterval',
-                  [media.autoRefreshIntervalDays!])
+              ? t.detail.autoRefreshInterval(days: media.autoRefreshIntervalDays!)
               : '');
       addRow(dlRow(
-        left: Text(t.tr('detail.autoRefreshTitle'),
+        left: Text(t.detail.autoRefreshTitle,
             style: TextStyle(fontSize: 12, color: th.textMuted)),
         right: Text(
           value,
@@ -1069,9 +1069,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         child: Row(
           children: [
             Text(
-              t.tr(comboScope == VoiceOptionScope.read
+              t[comboScope == VoiceOptionScope.read
                   ? 'detail.readingFormatLabel'
-                  : 'detail.voiceStudioLabel'),
+                  : 'detail.voiceStudioLabel'] as String,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, color: th.textMuted),
@@ -1096,7 +1096,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Text(t.tr('detailModal.platform'),
+            Text(t.detailModal.platform,
                 style: TextStyle(fontSize: 12, color: th.textMuted)),
             const Spacer(),
             if (widget.platformOptions.isNotEmpty)
@@ -1115,7 +1115,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8), // mb-2
           child: Text(
-            t.tr('detail.historyTitle').toUpperCase(),
+            t.detail.historyTitle.toUpperCase(),
             style: const TextStyle(
               fontSize: 12, // text-xs
               fontWeight: FontWeight.w700, // font-bold
@@ -1136,7 +1136,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Панель «Действия» ----
 
-  Widget _buildActionsPanel(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildActionsPanel(Translations t, TsundokuTheme th) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1144,7 +1144,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           children: [
             Expanded(
               child: Text(
-                t.tr('detail.actionsTitle').toUpperCase(),
+                t.detail.actionsTitle.toUpperCase(),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -1158,17 +1158,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               id: 'detail-actions-more-${widget.media.id}',
               options: [
                 PopoverOption(
-                    value: 'covers', label: t.tr('coversModal.openCovers')),
-                PopoverOption(value: 'lists', label: t.tr('views.listAddTo')),
-                PopoverOption(value: 'relink', label: t.tr('detail.changeSource')),
-                PopoverOption(value: 'activity', label: t.tr('detail.activity')),
+                    value: 'covers', label: t.coversModal.openCovers),
+                PopoverOption(value: 'lists', label: t.views.listAddTo),
+                PopoverOption(value: 'relink', label: t.detail.changeSource),
+                PopoverOption(value: 'activity', label: t.detail.activity),
               ],
               selected: '',
               onSelect: (value) =>
                   _runMoreAction(_MoreAction.values.firstWhere(
                 (a) => a.name == value,
               )),
-              label: t.tr('detail.actionsMore'),
+              label: t.detail.actionsMore,
               placement: PopoverPlacement.bottomEnd,
               matchTriggerWidth: false,
               optionClass: 'text-xs',
@@ -1204,7 +1204,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 icon: LucideIcons.refreshCw,
                 iconColor: _kSuccessLine,
                 spin: widget.refreshBusy,
-                label: t.tr('detail.updateMetadata'),
+                label: t.detail.updateMetadata,
                 disabled: widget.refreshBusy,
                 onTap: () => unawaited(widget.onRefreshMetadata()),
               ),
@@ -1233,8 +1233,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   iconColor: _kAccentSoft,
                   spin: _autoRefreshBusy,
                   label: _autoRefreshBusy
-                      ? t.tr('views.calendarChecking')
-                      : t.tr('detail.autoRefreshCheckNow'),
+                      ? t.views.calendarChecking
+                      : t.detail.autoRefreshCheckNow,
                   disabled: _autoRefreshBusy,
                   onTap: () => unawaited(_handleAutoRefresh()),
                 ),
@@ -1244,8 +1244,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 iconColor: _kAccentSoft,
                 pulse: widget.fillMissingBusy,
                 label: widget.fillMissingBusy
-                    ? t.tr('detail.fillMissingRunning')
-                    : t.tr('detail.fillMissing'),
+                    ? t.detail.fillMissingRunning
+                    : t.detail.fillMissing,
                 disabled: widget.fillMissingBusy || widget.refreshBusy,
                 onTap: widget.onFillMissing,
               ),
@@ -1253,7 +1253,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 th: th,
                 icon: LucideIcons.pencil,
                 iconColor: _kInfoSoft,
-                label: t.tr('detailModal.edit'),
+                label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
               // Hold-to-delete: удержание 1 сек = подтверждение, без модалки.
@@ -1283,7 +1283,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   // ---- Панель «Характеристики» ----
 
-  Widget _buildDetailsPanel(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildDetailsPanel(Translations t, TsundokuTheme th) {
     final altTitles = _splitAltTitles;
     final genreChips = _genreChips;
     final specRows = _filteredSpecRows;
@@ -1294,7 +1294,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            t.tr('detail.detailsTitle').toUpperCase(),
+            t.detail.detailsTitle.toUpperCase(),
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -1313,7 +1313,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('detail.altTitlesLabel'),
+                      t.detail.altTitlesLabel,
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1366,9 +1366,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                         th: th,
                         expanded: _showAllAltTitles,
                         label: _showAllAltTitles
-                            ? t.tr('detail.altTitlesLess')
-                            : t.tf('detail.altTitlesMore',
-                                [altTitles.length - 2]),
+                            ? t.detail.altTitlesLess
+                            : t.detail.altTitlesMore(count: altTitles.length - 2),
                         onPressed: () => setState(
                             () => _showAllAltTitles = !_showAllAltTitles),
                       ),
@@ -1391,7 +1390,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('detail.genresLabel'),
+                      t.detail.genresLabel,
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1446,9 +1445,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                         th: th,
                         expanded: _showAllGenres,
                         label: _showAllGenres
-                            ? t.tr('detail.altTitlesLess')
-                            : t.tf('detail.genresMore',
-                                [genreChips.length - 6]),
+                            ? t.detail.altTitlesLess
+                            : t.detail.genresMore(count: genreChips.length - 6),
                         onPressed: () => sidebarSetState(
                             () => _showAllGenres = !_showAllGenres),
                       ),
@@ -1601,7 +1599,7 @@ class _DropReasonPill extends ConsumerWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: t.tr('dropReason.badgePrefix'),
+                        text: t.dropReason.badgePrefix,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1699,8 +1697,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                       ),
                     ),
                   TextSpan(
-                    text: t.tr(
-                        score != null ? 'detail.yourRating' : 'detail.rateButton'),
+                    text: t[score != null ? 'detail.yourRating' : 'detail.rateButton'] as String,
                   ),
                 ],
               ),
@@ -1739,7 +1736,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 child: Row(
                   children: [
                     Text(
-                      t.tr('detail.byCriteria'),
+                      t.detail.byCriteria,
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1800,7 +1797,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    '${t.tr('detail.detailedAverage')}:',
+                                    t.detail.detailedAverageLabel,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1848,8 +1845,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                                               51), // bg-amber-400/20
                                     ),
                                     child: Text(
-                                      t.tf('detail.saveDetailedScore',
-                                          [draftSummary.rounded]),
+                                      t.detail.saveDetailedScore(score: draftSummary.rounded),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 12, // text-xs
@@ -1888,7 +1884,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                                                 .withAlpha(13), // white/5
                                       ),
                                       child: Text(
-                                        t.tr('detail.saveCriteriaOnly'),
+                                        t.detail.saveCriteriaOnly,
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 11, // text-[11px]
@@ -1925,7 +1921,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                     st.widget.onRatingHide();
                   },
                   child: Text(
-                    t.tr('detail.clearRating'),
+                    t.detail.clearRating,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12, // text-xs
@@ -2100,7 +2096,7 @@ class _AxisSlider extends StatelessWidget {
 /// список открывается сразу при вводе текста или по нажатию на шеврон.
 class _VoiceCombo extends ConsumerStatefulWidget {
   final _DetailSidebarState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final bool isRu;
 
@@ -2210,9 +2206,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
     final widget = this.widget;
     final state = widget.state;
     final t = widget.t;
-    final comboLabel = t.tr(state._comboScope == VoiceOptionScope.read
+    final comboLabel = t[state._comboScope == VoiceOptionScope.read
         ? 'detail.readingFormatLabel'
-        : 'detail.voiceStudioLabel');
+        : 'detail.voiceStudioLabel'] as String;
     final watchedOnInput = state.widget.watchedOnInput;
 
     return OverlayPortal(
@@ -2314,7 +2310,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 state._commitComboValue(state.widget.watchedOnInput);
               },
               textAlign: TextAlign.right,
-              placeholder: t.tr('detail.watchedOnPlaceholder'),
+              placeholder: t.detail.watchedOnPlaceholder,
               style: const TextStyle(fontSize: 12, color: Colors.white),
               contentPadding: const EdgeInsets.only(left: 12, right: 4),
               suffix: Semantics(
@@ -2353,7 +2349,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
 /// Платформа (игры): поповер выбора.
 class _PlatformPicker extends ConsumerWidget {
   final _DetailSidebarState state;
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
 
   const _PlatformPicker({
@@ -2373,7 +2369,7 @@ class _PlatformPicker extends ConsumerWidget {
       ],
       selected: media.userPlatform ?? '',
       onSelect: (value) => unawaited(state.widget.onSelectPlatform(value)),
-      label: t.tr('detailModal.platform'),
+      label: t.detailModal.platform,
       placement: PopoverPlacement.bottomEnd,
       matchTriggerWidth: false,
       optionClass: 'text-xs',
@@ -2401,7 +2397,7 @@ class _PlatformPicker extends ConsumerWidget {
                 Text(
                   media.userPlatform?.isNotEmpty ?? false
                       ? media.userPlatform!
-                      : t.tr('detail.platformNotSelected'),
+                      : t.detail.platformNotSelected,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: Colors.white),
@@ -2485,7 +2481,7 @@ class _ActionRow extends StatelessWidget {
 /// Кнопка удаления с hold-to-delete.
 class _HoldDeleteButton extends StatelessWidget {
   final TsundokuTheme th;
-  final I18nDictionary t;
+  final Translations t;
   final HoldToDeleteController hold;
   final bool deleteBusy;
   final VoidCallback onTapDown;
@@ -2513,10 +2509,10 @@ class _HoldDeleteButton extends StatelessWidget {
           listenable: hold.changes,
           builder: (context, _) {
             final label = hold.holding
-                ? t.tr('holdToDelete.deleting')
+                ? t.holdToDelete.deleting
                 : hold.hintVisible
-                    ? t.tr('holdToDelete.hint')
-                    : t.tr('detailModal.delete');
+                    ? t.holdToDelete.hint
+                    : t.detailModal.delete;
 
             return TsundokuButton(
               variant: ButtonVariant.ghost,
@@ -2785,9 +2781,9 @@ class _ComboOptionRow extends StatelessWidget {
           onTap: () => state._toggleComboFavorite(option.value),
           child: Semantics(
             button: true,
-            label: t.tr(isFavorite
+            label: t[isFavorite
                 ? 'detail.unmarkFavorite'
-                : 'detail.markFavorite'),
+                : 'detail.markFavorite'] as String,
             child: Container(
               width: 20, // size-5
               height: 20,

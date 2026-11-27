@@ -64,31 +64,6 @@ String _flagFromCode(String code) {
       code.codeUnits.map((c) => 127397 + c));
 }
 
-/// Русская плюрализация (1-в-1 с counted()).
-String counted(
-  int count,
-  String enSingular,
-  String enPlural,
-  String ruSingular,
-  String ruFew,
-  String ruMany, {
-  required String localeWire,
-}) {
-  if (localeWire == 'en') {
-    return '$count ${count == 1 ? enSingular : enPlural}';
-  }
-  final lastTwo = count % 100;
-  final last = count % 10;
-  final word = (lastTwo >= 11 && lastTwo <= 14)
-      ? ruMany
-      : last == 1
-          ? ruSingular
-          : (last >= 2 && last <= 4)
-              ? ruFew
-              : ruMany;
-  return '$count $word';
-}
-
 /// Быстрые факты (1-в-1 с QuickFactsSection.svelte).
 class QuickFactsSection extends ConsumerWidget {
   final MediaDetail media;
@@ -99,22 +74,21 @@ class QuickFactsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
 
     final typeWire = media.type.wire;
     String typeLabel;
     if (typeWire == 'game') {
-      typeLabel = t.tr('detail.formatGame');
+      typeLabel = t.detail.formatGame;
     } else if (typeWire == 'book') {
-      typeLabel = t.tr('detail.formatBook');
+      typeLabel = t.detail.formatBook;
     } else if (typeWire == 'manga') {
-      typeLabel = t.tr('detail.formatManga');
+      typeLabel = t.detail.formatManga;
     } else if ((typeWire == 'movie' || typeWire == 'tvshow') &&
         (media.isAnime ?? false)) {
-      typeLabel = t.tr('detail.formatAnime');
+      typeLabel = t.detail.formatAnime;
     } else {
       typeLabel =
-          typeWire == 'movie' ? t.tr('detail.formatMovie') : t.tr('detail.formatSeries');
+          typeWire == 'movie' ? t.detail.formatMovie : t.detail.formatSeries;
     }
 
     String? statusLabel;
@@ -123,16 +97,16 @@ class QuickFactsSection extends ConsumerWidget {
       if (status == 'releasing' ||
           status == 'returning series' ||
           status == 'ongoing') {
-        statusLabel = t.tr('detail.statusOngoing');
+        statusLabel = t.detail.statusOngoing;
       } else if (status == 'finished' ||
           status == 'ended' ||
           status == 'released') {
-        statusLabel = t.tr('detail.statusFinished');
+        statusLabel = t.detail.statusFinished;
       } else if (status == 'not yet released' ||
           status == 'planned' ||
           status == 'announced' ||
           status == 'upcoming') {
-        statusLabel = t.tr('detail.statusAnnounced');
+        statusLabel = t.detail.statusAnnounced;
       } else {
         statusLabel = media.releaseStatus;
       }
@@ -140,35 +114,29 @@ class QuickFactsSection extends ConsumerWidget {
 
     String? measure;
     if (typeWire == 'movie' && (media.durationMinutes ?? 0) > 0) {
-      measure = '${media.durationMinutes} ${t.tr('detail.minShort')}';
+      measure = t.detail.factsMinutes(minutes: media.durationMinutes!);
     } else if (typeWire == 'tvshow' &&
         media.durationMinutes != null &&
         media.durationMinutes! > 0) {
-      measure = '${media.durationMinutes} ${t.tr('detail.minPerEp')}';
+      measure = t.detail.factsMinPerEp(minutes: media.durationMinutes!);
     } else if (typeWire == 'book' && (media.totalPages ?? 0) > 0) {
-      measure = counted(media.totalPages ?? 0, 'page', 'pages', 'страница',
-          'страницы', 'страниц',
-          localeWire: locale.wire);
+      measure = t.detail.factsPages(count: media.totalPages!);
     } else if (typeWire == 'manga') {
       final parts = <String>[
         if (media.totalVolumes != null && media.totalVolumes! > 0)
-          counted(media.totalVolumes!, 'volume', 'volumes', 'том', 'тома',
-              'томов',
-              localeWire: locale.wire),
+          t.detail.factsVolumes(count: media.totalVolumes!),
         if (media.totalChapters != null && media.totalChapters! > 0)
-          counted(media.totalChapters!, 'chapter', 'chapters', 'глава',
-              'главы', 'глав',
-              localeWire: locale.wire),
+          t.detail.factsChapters(count: media.totalChapters!),
       ];
       measure = parts.isNotEmpty ? parts.join(' · ') : null;
-    } else if (typeWire == 'tvshow' && media.totalEpisodesCount != null && media.totalEpisodesCount! > 0) {
-      measure = counted(media.totalEpisodesCount!, 'episode', 'episodes',
-          'серия', 'серии', 'серий',
-          localeWire: locale.wire);
-    } else if (typeWire == 'game' && media.hoursPlayed != null && media.hoursPlayed! > 0) {
-      measure = counted(media.hoursPlayed!, 'hour', 'hours', 'час', 'часа',
-          'часов',
-          localeWire: locale.wire);
+    } else if (typeWire == 'tvshow' &&
+        media.totalEpisodesCount != null &&
+        media.totalEpisodesCount! > 0) {
+      measure = t.detail.factsEpisodes(count: media.totalEpisodesCount!);
+    } else if (typeWire == 'game' &&
+        media.hoursPlayed != null &&
+        media.hoursPlayed! > 0) {
+      measure = t.detail.factsHours(count: media.hoursPlayed!);
     }
 
     // Язык: карта литералов → фолбэк на сырой код (Intl.DisplayNames ⏭️).
@@ -202,7 +170,7 @@ class QuickFactsSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          t.tr('detail.quickFacts').toUpperCase(),
+          t.detail.quickFacts.toUpperCase(),
           style: TextStyle(
             fontSize: 12, // text-xs
             fontWeight: FontWeight.w600, // font-semibold

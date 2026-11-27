@@ -59,7 +59,7 @@ class GenreParadoxCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8), // gap-2
                   Text(
-                    t.tr('stats.taste.paradoxTitle'),
+                    t.stats.taste.paradoxTitle,
                     style: const TextStyle(
                       fontSize: 16, // text-base
                       fontWeight: FontWeight.w600, // font-semibold
@@ -85,7 +85,7 @@ class GenreParadoxCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 6), // gap-1.5
                       Text(
-                        t.tr('stats.taste.paradoxCompletion'),
+                        t.stats.taste.paradoxCompletion,
                         style: const TextStyle(
                           fontSize: 11, // text-[11px]
                           color: Color(0xFF94A3B8), // text-slate-400
@@ -107,7 +107,7 @@ class GenreParadoxCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 6), // gap-1.5
                       Text(
-                        t.tr('stats.taste.paradoxDrop'),
+                        t.stats.taste.paradoxDrop,
                         style: const TextStyle(
                           fontSize: 11, // text-[11px]
                           color: Color(0xFF94A3B8), // text-slate-400
@@ -126,7 +126,7 @@ class GenreParadoxCard extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 96), // min-h-24
               alignment: Alignment.center,
               child: Text(
-                t.tr('stats.taste.emptyData'),
+                t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12, // text-xs

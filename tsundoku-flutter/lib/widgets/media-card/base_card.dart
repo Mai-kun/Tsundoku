@@ -104,7 +104,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
     return [
       MenuItem(
         id: 'edit',
-        label: t.tr('detailModal.edit'),
+        label: t.detailModal.edit,
         icon: 'edit',
         action: () => widget.props.onEdit != null
             ? widget.props.onEdit!(item)
@@ -112,7 +112,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       ),
       MenuItem(
         id: 'status',
-        label: t.tr('status.label'),
+        label: t.status.label,
         icon: 'status',
         children: [
           for (final status in const <MediaStatus>[
@@ -130,13 +130,13 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       ),
       MenuItem(
         id: 'add-to-list',
-        label: t.tr('views.listAddTo'),
+        label: t.views.listAddTo,
         icon: 'list',
         action: () => openListPicker(ref, item.id),
       ),
       MenuItem(
         id: 'copy-title',
-        label: t.tr('contextMenu.copyTitle'), // ?? common.copy — ключ есть
+        label: t.contextMenu.copyTitle, // ?? common.copy — ключ есть
         icon: 'copy',
         action: () async {
           try {
@@ -147,8 +147,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           showToast(
             ref,
             ToastOptions(
-              title: t.tr('common.copied'),
-              description: t.tr('toast.descCopied'),
+              title: t.card.copiedToast,
+              description: t.toast.descCopied,
             ),
           );
         },
@@ -157,26 +157,26 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       if (posterDataPath != null)
         MenuItem(
           id: 'reveal-poster',
-          label: t.tr('contextMenu.revealPoster'),
+          label: t.contextMenu.revealPoster,
           icon: 'image',
           action: () => unawaited(_revealInExplorer(posterDataPath)),
         ),
       if (item.coverUrl != null) ...[
         MenuItem(
           id: 'save-poster',
-          label: t.tr('contextMenu.savePosterAs'),
+          label: t.contextMenu.savePosterAs,
           icon: 'download',
           action: _savePosterAs,
         ),
         MenuItem(
           id: 'copy-image',
-          label: t.tr('contextMenu.copyImage'),
+          label: t.contextMenu.copyImage,
           icon: 'copy',
           action: () => unawaited(_copyPosterToClipboard()),
         ),
         MenuItem(
           id: 'copy-cover-url',
-          label: t.tr('contextMenu.copyCoverUrl'),
+          label: t.contextMenu.copyCoverUrl,
           icon: 'link',
           action: () async {
             try {
@@ -186,8 +186,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
             showToast(
               ref,
               ToastOptions(
-                title: t.tr('common.copied'),
-                description: t.tr('toast.descCopied'),
+                title: t.card.copiedToast,
+                description: t.toast.descCopied,
               ),
             );
           },
@@ -196,21 +196,21 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       if (sourceLink != null)
         MenuItem(
           id: 'open-on-source',
-          label: t.tf('contextMenu.openOnSource', [sourceLink.name]),
+          label: t.contextMenu.openOnSource(source: sourceLink.name),
           icon: 'browser',
           action: () =>
               unawaited(platformService.openExternalUrl(sourceLink.url)),
         ),
       MenuItem(
         id: 'open-title-folder',
-        label: t.tr('contextMenu.openTitleFolder'),
+        label: t.contextMenu.openTitleFolder,
         icon: 'folder',
         action: () => unawaited(_revealInExplorer('media/${item.id}')),
       ),
       const MenuItem(id: 'separator1', kind: 'separator'),
       MenuItem(
         id: 'delete',
-        label: t.tr('detailModal.delete'),
+        label: t.detailModal.delete,
         icon: 'delete',
         kind: 'danger',
         holdToDelete: true,
@@ -266,15 +266,15 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('contextMenu.revealed'),
-          description: t.tr('toast.descRevealed'),
+          title: t.contextMenu.revealed,
+          description: t.toast.descRevealed,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -304,7 +304,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -342,15 +342,15 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('common.copied'),
-          description: t.tr('toast.descCopied'),
+          title: t.card.copiedToast,
+          description: t.toast.descCopied,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),

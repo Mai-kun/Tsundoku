@@ -133,20 +133,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleReindexOffline(I18nDictionary t) async {
+  Future<void> _handleReindexOffline(Translations t) async {
     if (_offlineReindexing) return;
     setState(() => _offlineReindexing = true);
     try {
       await ref.read(apiClientProvider).reindexOfflineDatabases();
       _toast(
-        title: t.tr('settingsModal.sources.offline.reindexToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.sources.offline.reindexToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
       await _loadOfflineDatabases();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -157,7 +157,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleToggleOfflineMode(I18nDictionary t) async {
+  Future<void> _handleToggleOfflineMode(Translations t) async {
     if (_offlineModeToggling) return;
     setState(() => _offlineModeToggling = true);
     final offlineState = ref.read(offlineModeProvider);
@@ -165,7 +165,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       await ref.read(offlineModeProvider.notifier).toggle(!offlineState.isOffline);
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -176,7 +176,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleToggleOfflineDb(String fileName, bool enabled, I18nDictionary t) async {
+  Future<void> _handleToggleOfflineDb(String fileName, bool enabled, Translations t) async {
     if (_offlineDbToggling.isNotEmpty) return;
     setState(() => _offlineDbToggling = fileName);
     try {
@@ -185,7 +185,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       await _loadSources();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -196,14 +196,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleDeleteDump(OfflineDatabaseStatusDto db, I18nDictionary t) async {
+  Future<void> _handleDeleteDump(OfflineDatabaseStatusDto db, Translations t) async {
     if (_deletingDump.isNotEmpty || db.sourceDumpFileName == null) return;
     final confirmed = await confirmAction(
       ref,
       ConfirmRequest(
         key: 'delete-source-dump',
-        title: t.tf('settingsModal.sources.offline.deleteDumpConfirm', [db.sourceDumpFileName!]),
-        confirmLabel: t.tr('common.delete'),
+        title: t.settingsModal.sources.offline.deleteDumpConfirm(file: db.sourceDumpFileName!),
+        confirmLabel: t.settingsModal.sources.offline.confirmDeleteBtn,
         danger: true,
       ),
     );
@@ -213,14 +213,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     try {
       await ref.read(apiClientProvider).deleteOfflineDatabaseDump(db.sourceDumpFileName!);
       _toast(
-        title: t.tr('settingsModal.sources.offline.deleteDumpDone'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.sources.offline.deleteDumpDone,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
       await _loadOfflineDatabases();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -253,7 +253,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleSaveProxy(I18nDictionary t) async {
+  Future<void> _handleSaveProxy(Translations t) async {
     setState(() => _savingProxy = true);
     try {
       final res = await ref.read(apiClientProvider).saveProxySettings(
@@ -285,13 +285,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
       await _loadSources();
       _toast(
-        title: t.tr('settingsModal.sources.proxy.savedToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.sources.proxy.savedToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -302,7 +302,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleTestProxy(I18nDictionary t) async {
+  Future<void> _handleTestProxy(Translations t) async {
     setState(() {
       _testingProxy = true;
       _proxyTestResult = null;
@@ -323,14 +323,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
       _toast(
         title: res.success
-            ? t.tr('settingsModal.sources.proxy.testOk')
-            : t.tr('settingsModal.sources.proxy.testFailed'),
+            ? t.settingsModal.sources.proxy.testOk
+            : t.settingsModal.sources.proxy.testFailed,
         description: '${res.message}${res.success ? ' (${res.latencyMs} мс)' : ''}',
         type: res.success ? ToastType.success : ToastType.error,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -341,7 +341,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleToggleSourceProxy(SourceInfo source, I18nDictionary t) async {
+  Future<void> _handleToggleSourceProxy(SourceInfo source, Translations t) async {
     setState(() => _togglingProxySource = source.id);
     try {
       final res = await ref.read(apiClientProvider).toggleSourceProxy(
@@ -357,14 +357,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         });
       }
       _toast(
-        title: '${source.name}: ${t.tr('settingsModal.sources.proxy.perSourceToggle')} ${res.isProxied ? "ON" : "OFF"}',
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.sources.proxy.perSourceToggleStatus(
+          source: source.name,
+          status: res.isProxied ? 'ON' : 'OFF',
+        ),
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
         title: e.toString(),
-        description: t.tr('toast.actionFailed'),
+        description: t.toast.actionFailed,
         type: ToastType.error,
       );
     } finally {
@@ -435,7 +438,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleToggleSource(SourceInfo source, I18nDictionary t) async {
+  Future<void> _handleToggleSource(SourceInfo source, Translations t) async {
     setState(() => _togglingSource = source.id);
     try {
       final nextState = !source.isEnabled;
@@ -447,14 +450,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
       _toast(
         title: res.isEnabled
-            ? '${source.name}: ${t.tr('settingsModal.sources.enabledBadge')}'
-            : '${source.name}: ${t.tr('settingsModal.sources.disabledBadge')}',
-        description: t.tr('toast.descSaved'),
+            ? t.settingsModal.sources.sourceEnabledStatus(source: source.name)
+            : t.settingsModal.sources.sourceDisabledStatus(source: source.name),
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -465,7 +468,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleTestSource(String sourceId, I18nDictionary t) async {
+  Future<void> _handleTestSource(String sourceId, Translations t) async {
     setState(() => _testingSource = sourceId);
     try {
       final res = await ref.read(apiClientProvider).testSourceConnection(sourceId);
@@ -474,8 +477,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
       if (!res.success) {
         _toast(
-          title: res.message.isNotEmpty ? res.message : t.tr('settingsModal.sources.testFailed'),
-          description: t.tr('toast.descRetry'),
+          title: res.message.isNotEmpty ? res.message : t.settingsModal.sources.testFailed,
+          description: t.toast.descRetry,
           type: ToastType.error,
         );
       }
@@ -490,7 +493,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         });
       }
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -501,7 +504,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleSaveKey(String sourceId, I18nDictionary t) async {
+  Future<void> _handleSaveKey(String sourceId, Translations t) async {
     final controller = _getKeyController(sourceId);
     final key = controller.text.trim();
     setState(() {
@@ -514,7 +517,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       final res = await ref.read(apiClientProvider).saveSourceKey(sourceId, key);
       if (mounted) {
         setState(() {
-          _keySuccess[sourceId] = t.tr('settingsModal.sources.saved');
+          _keySuccess[sourceId] = t.settingsModal.sources.saved;
           _sources = _sources.map((s) {
             if (s.id == sourceId) {
               return s.copyWith(
@@ -529,8 +532,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         });
       }
       _toast(
-        title: t.tr('settingsModal.sources.saved'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.sources.saved,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
@@ -538,7 +541,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         setState(() => _keyErrors[sourceId] = e.toString());
       }
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -549,14 +552,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleDetectSocialLibSession(I18nDictionary t) async {
+  Future<void> _handleDetectSocialLibSession(Translations t) async {
     setState(() => _detectingSocialLib = true);
     try {
       final res = await ref.read(apiClientProvider).detectMangalibBrowserSession();
       if (res != null && res.success) {
         _toast(
           title: 'Авторизация MangaLib успешно подхвачена из браузера',
-          description: t.tr('toast.descSaved'),
+          description: t.toast.descSaved,
           type: ToastType.success,
         );
         await _loadSources();
@@ -569,7 +572,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -580,14 +583,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleDetectSimklSession(I18nDictionary t) async {
+  Future<void> _handleDetectSimklSession(Translations t) async {
     setState(() => _detectingSimkl = true);
     try {
       final res = await ref.read(apiClientProvider).detectSimklBrowserSession();
       if (res != null && res.success) {
         _toast(
           title: 'Авторизация Simkl успешно подхвачена из браузера',
-          description: t.tr('toast.descSaved'),
+          description: t.toast.descSaved,
           type: ToastType.success,
         );
         await _loadSources();
@@ -600,7 +603,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -639,14 +642,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return (accent: st.accent, border: st.border, surface: st.surface, text: st.text);
   }
 
-  static String _categoryLabel(String key, I18nDictionary t) {
+  static String _categoryLabel(String key, Translations t) {
     return switch (key) {
-      'anime' => t.tr('navigation.anime'),
-      'manga' => t.tr('types.manga'),
-      'movie' => t.tr('types.movie'),
-      'tvshow' => t.tr('types.tvshow'),
-      'game' => t.tr('types.game'),
-      'book' => t.tr('types.book'),
+      'anime' => t.navigation.anime,
+      'manga' => t.types.manga,
+      'movie' => t.types.movie,
+      'tvshow' => t.types.tvshow,
+      'game' => t.types.game,
+      'book' => t.types.book,
       _ => key,
     };
   }
@@ -700,7 +703,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   // ── Block Builders ──────────────────────────────────────────────────────────
 
   Widget _buildOfflineDatabasesBlock(
-    I18nDictionary t,
+    Translations t,
     TsundokuTheme theme,
     OfflineModeState offlineState,
   ) {
@@ -755,7 +758,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           runSpacing: 4,
                           children: [
                             Text(
-                              t.tr('settingsModal.sources.offline.title'),
+                              t.settingsModal.sources.offline.title,
                               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             if (totalTitles > 0)
@@ -775,7 +778,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          t.tr('settingsModal.sources.offline.subtitle'),
+                          t.settingsModal.sources.offline.subtitle,
                           style: TextStyle(fontSize: 12, color: theme.textMuted),
                         ),
                       ],
@@ -801,7 +804,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       )
                     : const Icon(LucideIcons.refreshCw, size: 14, color: Color(0xFFA5B4FC)),
                 label: Text(
-                  t.tr('settingsModal.sources.offline.reindexBtn'),
+                  t.settingsModal.sources.offline.reindexBtn,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFC7D2FE)),
                 ),
               );
@@ -846,7 +849,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         Row(
                           children: [
                             Text(
-                              t.tr('settingsModal.sources.offline.offlineModeTitle'),
+                              t.settingsModal.sources.offline.offlineModeTitle,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             if (offlineState.isOffline) ...[
@@ -859,7 +862,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                                   border: Border.all(color: const Color(0x4DF59E0B)),
                                 ),
                                 child: Text(
-                                  t.tr('settingsModal.sources.offline.offlineModeActive'),
+                                  t.settingsModal.sources.offline.offlineModeActive,
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFFBBF24)),
                                 ),
                               ),
@@ -868,7 +871,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          t.tr('settingsModal.sources.offline.offlineModeDesc'),
+                          t.settingsModal.sources.offline.offlineModeDesc,
                           style: TextStyle(fontSize: 11, color: theme.textMuted),
                         ),
                       ],
@@ -903,7 +906,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      t.tf('settingsModal.sources.offline.pendingDumpsWarning', [pendingDumps.join(', ')]),
+                      t.settingsModal.sources.offline.pendingDumpsWarning(files: pendingDumps.join(', ')),
                       style: const TextStyle(fontSize: 12, color: Color(0xFFFDE68A)),
                     ),
                   ),
@@ -950,7 +953,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    t.tr('settingsModal.sources.offline.hint'),
+                    t.settingsModal.sources.offline.hint,
                     style: TextStyle(fontSize: 11, color: theme.textMuted),
                   ),
                 ),
@@ -962,7 +965,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildDatabaseCard(OfflineDatabaseStatusDto db, I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildDatabaseCard(OfflineDatabaseStatusDto db, Translations t, TsundokuTheme theme) {
     return _HoverSurfaceCard(
       padding: const EdgeInsets.all(12),
       borderRadius: 12,
@@ -1051,7 +1054,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         border: Border.all(color: const Color(0x4DF43F5E)),
                       ),
                       child: Text(
-                        t.tr('settingsModal.sources.offline.deleteDumpBtn'),
+                        t.settingsModal.sources.offline.deleteDumpBtn,
                         style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFFDA4AF)),
                       ),
                     ),
@@ -1068,7 +1071,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         border: Border.all(color: const Color(0x4D6366F1)),
                       ),
                       child: Text(
-                        '🔍 ${t.tr('settingsModal.sources.offline.testSearchBtn')}',
+                        '🔍 ${t.settingsModal.sources.offline.testSearchBtn}',
                         style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFC7D2FE)),
                       ),
                     ),
@@ -1081,7 +1084,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildProxyBlock(I18nDictionary t, TsundokuTheme theme, bool proxyReady) {
+  Widget _buildProxyBlock(Translations t, TsundokuTheme theme, bool proxyReady) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1117,7 +1120,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       runSpacing: 4,
                       children: [
                         Text(
-                          t.tr('settingsModal.sources.proxy.title'),
+                          t.settingsModal.sources.proxy.title,
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         if (_proxySettings?.enabled == true && proxyReady)
@@ -1126,7 +1129,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      t.tr('settingsModal.sources.proxy.description'),
+                      t.settingsModal.sources.proxy.description,
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                   ],
@@ -1148,13 +1151,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           else ...[
             const SizedBox(height: 16),
             Text(
-              t.tr('settingsModal.sources.proxy.urlLabel'),
+              t.settingsModal.sources.proxy.urlLabel,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
             ),
             const SizedBox(height: 6),
             TsundokuTextField(
               controller: _proxyUrlController,
-              placeholder: t.tr('settingsModal.sources.proxy.urlPlaceholder'),
+              placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
             ),
             const SizedBox(height: 12),
             Row(
@@ -1165,7 +1168,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('settingsModal.sources.proxy.usernameLabel'),
+                        t.settingsModal.sources.proxy.usernameLabel,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
                       ),
                       const SizedBox(height: 6),
@@ -1181,7 +1184,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('settingsModal.sources.proxy.passwordLabel'),
+                        t.settingsModal.sources.proxy.passwordLabel,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
                       ),
                       const SizedBox(height: 6),
@@ -1189,7 +1192,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         controller: _proxyPasswordController,
                         obscureText: true,
                         onChanged: (_) => _proxyPasswordDirty = true,
-                        placeholder: t.tr('settingsModal.sources.proxy.passwordPlaceholder'),
+                        placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
                       ),
                     ],
                   ),
@@ -1200,7 +1203,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  t.tr('settingsModal.sources.proxy.passwordStoredHint'),
+                  t.settingsModal.sources.proxy.passwordStoredHint,
                   style: TextStyle(fontSize: 10, color: theme.textMuted),
                 ),
               ),
@@ -1225,8 +1228,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       : const Icon(LucideIcons.refreshCw, size: 13),
                   label: Text(
                     _testingProxy
-                        ? t.tr('settingsModal.sources.proxy.testing')
-                        : t.tr('settingsModal.sources.proxy.testButton'),
+                        ? t.settingsModal.sources.proxy.testing
+                        : t.settingsModal.sources.proxy.testButton,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -1241,8 +1244,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   icon: const Icon(LucideIcons.check, size: 13),
                   label: Text(
                     _savingProxy
-                        ? t.tr('settingsModal.sources.proxy.saving')
-                        : t.tr('settingsModal.sources.proxy.saveButton'),
+                        ? t.settingsModal.sources.proxy.saving
+                        : t.settingsModal.sources.proxy.saveButton,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -1264,7 +1267,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildSourcesHeader(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildSourcesHeader(Translations t, TsundokuTheme theme) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -1275,12 +1278,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tr('settingsModal.sources.title'),
+              t.settingsModal.sources.title,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             const SizedBox(height: 2),
             Text(
-              t.tr('settingsModal.sources.description'),
+              t.settingsModal.sources.description,
               style: TextStyle(fontSize: 12, color: theme.textMuted),
             ),
           ],
@@ -1296,12 +1299,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               options: [
                 SegmentedOption(
                   value: 'api',
-                  label: t.tr('settingsModal.sources.kindApi'),
+                  label: t.settingsModal.sources.kindApi,
                   icon: LucideIcons.zap,
                 ),
                 SegmentedOption(
                   value: 'scraper',
-                  label: t.tr('settingsModal.sources.kindScrapers'),
+                  label: t.settingsModal.sources.kindScrapers,
                   icon: LucideIcons.globe,
                 ),
               ],
@@ -1312,7 +1315,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${t.tr('settingsModal.sources.filterLabel')}:',
+                  t.settingsModal.sources.filterLabelColon,
                   style: TextStyle(fontSize: 12, color: theme.textMuted),
                 ),
                 const SizedBox(width: 6),
@@ -1322,13 +1325,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   height: 36,
                   value: _selectedTypeFilter,
                   options: [
-                    PopoverOption(value: 'all', label: t.tr('settingsModal.sources.filterAll')),
-                    PopoverOption(value: 'anime', label: t.tr('navigation.anime')),
-                    PopoverOption(value: 'manga', label: t.tr('types.manga')),
-                    PopoverOption(value: 'movie', label: t.tr('types.movie')),
-                    PopoverOption(value: 'tvshow', label: t.tr('types.tvshow')),
-                    PopoverOption(value: 'game', label: t.tr('types.game')),
-                    PopoverOption(value: 'book', label: t.tr('types.book')),
+                    PopoverOption(value: 'all', label: t.settingsModal.sources.filterAll),
+                    PopoverOption(value: 'anime', label: t.navigation.anime),
+                    PopoverOption(value: 'manga', label: t.types.manga),
+                    PopoverOption(value: 'movie', label: t.types.movie),
+                    PopoverOption(value: 'tvshow', label: t.types.tvshow),
+                    PopoverOption(value: 'game', label: t.types.game),
+                    PopoverOption(value: 'book', label: t.types.book),
                   ],
                   onChange: (val) {
                     setState(() => _selectedTypeFilter = val);
@@ -1343,7 +1346,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildSourcesList(
-    I18nDictionary t,
+    Translations t,
     TsundokuTheme theme,
     List<SourceInfo> filteredSources,
     bool proxyReady,
@@ -1389,12 +1392,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
             const SizedBox(height: 12),
             Text(
-              t.tr('settingsModal.sources.scraperEmptyTitle'),
+              t.settingsModal.sources.scraperEmptyTitle,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             const SizedBox(height: 4),
             Text(
-              t.tr('settingsModal.sources.scraperEmptyText'),
+              t.settingsModal.sources.scraperEmptyText,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: theme.textMuted),
             ),
@@ -1417,7 +1420,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   Widget _buildSourceCard(
     SourceInfo source,
-    I18nDictionary t,
+    Translations t,
     TsundokuTheme theme,
     bool proxyReady,
   ) {
@@ -1465,12 +1468,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         if (!source.isEnabled)
-                          TsundokuBadge(size: BadgeSize.sm, child: Text(t.tr('settingsModal.sources.disabledBadge')))
+                          TsundokuBadge(size: BadgeSize.sm, child: Text(t.settingsModal.sources.disabledBadge))
                         else if (source.isScraper)
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text(t.tr('settingsModal.sources.scraperBadge')),
+                            child: Text(t.settingsModal.sources.scraperBadge),
                           )
                         else if (source.id == 'sociallib')
                           const TsundokuBadge(
@@ -1482,7 +1485,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text(t.tr('settingsModal.sources.optionalKey')),
+                            child: Text(t.settingsModal.sources.optionalKey),
                           )
                         else if (source.requiresApiKey) ...[
                           TsundokuBadge(
@@ -1490,8 +1493,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             size: BadgeSize.sm,
                             child: Text(
                               source.hasKey
-                                  ? t.tr('settingsModal.sources.keyConfigured')
-                                  : t.tr('settingsModal.sources.keyRequired'),
+                                  ? t.settingsModal.sources.keyConfigured
+                                  : t.settingsModal.sources.keyRequired,
                             ),
                           ),
                           if (source.id == 'simkl' && source.hasSession)
@@ -1505,7 +1508,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text(t.tr('settingsModal.sources.noKeyRequired')),
+                            child: Text(t.settingsModal.sources.noKeyRequired),
                           ),
                       ],
                     ),
@@ -1556,7 +1559,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
                           : Icon(LucideIcons.globe, size: 12, color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted),
                       label: Text(
-                        t.tr('settingsModal.sources.proxy.perSourceToggle'),
+                        t.settingsModal.sources.proxy.perSourceToggle,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1577,7 +1580,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(LucideIcons.refreshCw, size: 12),
                       label: Text(
-                        isTesting ? t.tr('settingsModal.sources.testing') : t.tr('settingsModal.sources.testConnection'),
+                        isTesting ? t.settingsModal.sources.testing : t.settingsModal.sources.testConnection,
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
@@ -1614,7 +1617,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
                         const SizedBox(width: 4),
                         Text(
-                          t.tf('settingsModal.sources.testSuccess', [testRes.latencyMs]),
+                          t.settingsModal.sources.testSuccess(ms: testRes.latencyMs),
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF34D399)),
                         ),
                       ],
@@ -1633,7 +1636,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         const Icon(LucideIcons.circleAlert, size: 12, color: Color(0xFFFB7185)),
                         const SizedBox(width: 4),
                         Text(
-                          testRes.message.isNotEmpty ? testRes.message : t.tr('settingsModal.sources.testFailed'),
+                          testRes.message.isNotEmpty ? testRes.message : t.settingsModal.sources.testFailed,
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFFB7185)),
                         ),
                       ],
@@ -1659,7 +1662,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildKeyForm(SourceInfo source, I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildKeyForm(SourceInfo source, Translations t, TsundokuTheme theme) {
     if (source.id == 'sociallib') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1766,7 +1769,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   Widget _buildStandardKeyInput(
     SourceInfo source,
-    I18nDictionary t,
+    Translations t,
     TsundokuTheme theme,
     String? customPlaceholder,
   ) {
@@ -1782,7 +1785,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         if (source.maskedKey != null) ...[
           Row(
             children: [
-              Text('${t.tr('settingsModal.sources.currentKey')}: ', style: TextStyle(fontSize: 11, color: theme.textMuted)),
+              Text(t.settingsModal.sources.currentKeyColon, style: TextStyle(fontSize: 11, color: theme.textMuted)),
               Text(source.maskedKey!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
             ],
           ),
@@ -1796,8 +1799,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 obscureText: !showKey,
                 placeholder: customPlaceholder ??
                     (source.hasKey
-                        ? t.tr('settingsModal.sources.replaceKeyPlaceholder')
-                        : t.tr('settingsModal.sources.inputPlaceholder')),
+                        ? t.settingsModal.sources.replaceKeyPlaceholder
+                        : t.settingsModal.sources.inputPlaceholder),
                 suffix: IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
@@ -1822,7 +1825,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(LucideIcons.shieldCheck, size: 13),
               label: Text(
-                isSaving ? t.tr('common.saving') : t.tr('settingsModal.sources.saveKey'),
+                isSaving ? t.settingsModal.sources.savingKey : t.settingsModal.sources.saveKey,
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ),

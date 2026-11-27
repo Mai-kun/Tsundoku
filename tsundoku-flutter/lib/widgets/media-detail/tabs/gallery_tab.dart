@@ -61,8 +61,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryScreenshotAdded'),
-          description: t.tr('toast.descCreated'),
+          title: t.detail.galleryScreenshotAdded,
+          description: t.toast.descCreated,
         ),
       );
       widget.onChanged?.call();
@@ -70,7 +70,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryUploadFailed'),
+          title: t.detail.galleryUploadFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -103,8 +103,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       ref,
       ConfirmRequest(
         key: 'delete-gallery-photo',
-        title: t.tr('detail.galleryDeleteConfirm'),
-        confirmLabel: t.tr('common.delete'),
+        title: t.detail.galleryDeleteConfirm,
+        confirmLabel: t.detail.galleryDeleteConfirmBtn,
         danger: true,
       ),
     ))) {
@@ -119,8 +119,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryDeleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.detail.galleryDeleted,
+          description: t.toast.descDeleted,
         ),
       );
       widget.onChanged?.call();
@@ -128,7 +128,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryDeleteFailed'),
+          title: t.detail.galleryDeleteFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -144,7 +144,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     openContextMenu(ref, position.dx, position.dy, [
       MenuItem(
         id: 'view',
-        label: t.tr('detail.galleryViewFull'),
+        label: t.detail.galleryViewFull,
         icon: 'browser',
         action: () => ref
             .read(lightboxProvider.notifier)
@@ -152,38 +152,38 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       ),
       MenuItem(
         id: 'reveal',
-        label: t.tr('detail.galleryReveal'),
+        label: t.detail.galleryReveal,
         icon: 'folder',
         action: () => _reveal(entry),
       ),
       MenuItem(
         id: 'copy-image',
-        label: t.tr('detail.galleryCopyImage'),
+        label: t.detail.galleryCopyImage,
         icon: 'copy',
         action: () => _copyImage(entry),
       ),
       MenuItem(
         id: 'copy-url',
-        label: t.tr('detail.galleryCopyUrl'),
+        label: t.detail.galleryCopyUrl,
         icon: 'link',
         action: () => _copyUrl(entry),
       ),
       MenuItem(
         id: 'download',
-        label: t.tr('detail.galleryDownloadImage'),
+        label: t.detail.galleryDownloadImage,
         icon: 'download',
         action: () => _downloadImage(entry),
       ),
       MenuItem(
         id: 'set-cover',
-        label: t.tr('detail.gallerySetCover'),
+        label: t.detail.gallerySetCover,
         icon: 'image',
         action: () => _setCover(entry),
       ),
       const MenuItem(id: 'sep', kind: 'separator'),
       MenuItem(
         id: 'delete',
-        label: t.tr('detail.galleryDelete'),
+        label: t.detail.galleryDelete,
         icon: 'delete',
         kind: 'danger',
         action: () => _remove(entry),
@@ -203,7 +203,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryRevealFailed'),
+          title: t.detail.galleryRevealFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -225,15 +225,15 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryImageCopied'),
-          description: t.tr('toast.descCopied'),
+          title: t.detail.galleryImageCopied,
+          description: t.toast.descCopied,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryCopyFailed'),
+          title: t.detail.galleryCopyFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -250,15 +250,15 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryUrlCopied'),
-          description: t.tr('toast.descCopied'),
+          title: t.detail.galleryUrlCopied,
+          description: t.toast.descCopied,
         ),
       );
     } catch (error) {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.galleryCopyFailed'),
+          title: t.detail.galleryCopyFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -288,8 +288,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.gallerySetCoverDone'),
-          description: t.tr('toast.descSaved'),
+          title: t.detail.gallerySetCoverDone,
+          description: t.toast.descSaved,
         ),
       );
       // Сайдбар кэширует постер по URL: рефеч приносит cache-buster.
@@ -298,7 +298,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.gallerySetCoverFailed'),
+          title: t.detail.gallerySetCoverFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
           durationMs: 5000,
@@ -348,7 +348,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
                     children: [
                       Expanded(
                         child: Text(
-                          t.tr('detail.galleryPasteHint'),
+                          t.detail.galleryPasteHint,
                           style: TextStyle(
                             fontSize: 12, // text-xs
                             color: th.textMuted, // text-muted
@@ -358,8 +358,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
                       const SizedBox(width: 8), // gap-2
                       _UploadButton(
                         uploading: _uploading,
-                        uploadLabel: t.tr('detail.galleryUpload'),
-                        uploadingLabel: t.tr('detail.galleryUploading'),
+                        uploadLabel: t.detail.galleryUpload,
+                        uploadingLabel: t.detail.galleryUploading,
                         th: th,
                         onTap: _pickAndUpload,
                       ),
@@ -382,7 +382,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
                           Icon(LucideIcons.image, size: 28, color: th.textMuted),
                           const SizedBox(height: 8), // gap-2
                           Text(
-                            t.tr('detail.galleryEmpty'),
+                            t.detail.galleryEmpty,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 14, // text-sm
@@ -404,7 +404,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
                             height: cardHeight,
                             deletingId: _deletingId,
                             deleteConfirmLabel:
-                                t.tr('detail.galleryDeleteConfirm'),
+                                t.detail.galleryDeleteConfirm,
                             th: th,
                             apiBaseUrl: apiBaseUrl,
                             onTap: () => ref

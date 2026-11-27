@@ -127,7 +127,7 @@ class SeriesProgressController {
           // the visible counter resnaps without any extra plumbing.
           context.item = writeCardProgress(context.item, context.previousTotal);
           showToast(
-            title: ref.read(tProvider).tr('toast.actionFailed'),
+            title: ref.read(tProvider).toast.actionFailed,
             description: errorMessage(failure, ref.read(i18nProvider)),
             type: 'error',
           );

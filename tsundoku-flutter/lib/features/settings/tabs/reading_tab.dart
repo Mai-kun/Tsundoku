@@ -53,7 +53,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
         );
   }
 
-  Future<void> _handleSave(I18nDictionary t) async {
+  Future<void> _handleSave(Translations t) async {
     if (_isSaving) return;
 
     final bookMin = double.tryParse(_bookPageController.text.trim().replaceAll(',', '.'));
@@ -61,8 +61,8 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
 
     if (bookMin == null || bookMin < 0.2 || bookMin > 10.0) {
       _toast(
-        title: t.tr('settingsModal.reading.bookSpeedValidation'),
-        description: t.tr('toast.descValidation'),
+        title: t.settingsModal.reading.bookSpeedValidation,
+        description: t.toast.descValidation,
         type: ToastType.error,
       );
       return;
@@ -70,8 +70,8 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
 
     if (mangaMin == null || mangaMin < 0.5 || mangaMin > 30.0) {
       _toast(
-        title: t.tr('settingsModal.reading.mangaSpeedValidation'),
-        description: t.tr('toast.descValidation'),
+        title: t.settingsModal.reading.mangaSpeedValidation,
+        description: t.toast.descValidation,
         type: ToastType.error,
       );
       return;
@@ -81,13 +81,13 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
     try {
       await ref.read(uiSettingsProvider.notifier).setReadingSpeed(bookMin, mangaMin);
       _toast(
-        title: t.tr('settingsModal.reading.savedToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.reading.savedToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -100,7 +100,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final isRu = t.locale == Locale.ru;
+    final isRu = t.$meta.locale == AppLocale.ru;
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
@@ -112,7 +112,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.tr('settingsModal.reading.title'),
+                t.settingsModal.reading.title,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -121,7 +121,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
               ),
               const SizedBox(height: 4),
               Text(
-                t.tr('settingsModal.reading.description'),
+                t.settingsModal.reading.description,
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.4,
@@ -132,7 +132,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
 
               _buildSpeedRow(
                 theme: theme,
-                title: t.tr('settingsModal.reading.bookPageMinutes'),
+                title: t.settingsModal.reading.bookPageMinutes,
                 caption: isRu
                     ? 'По умолчанию: 1.5 мин/стр. · Диапазон: 0.2–10.0'
                     : 'Default: 1.5 min/p. · Range: 0.2–10.0',
@@ -143,7 +143,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
 
               _buildSpeedRow(
                 theme: theme,
-                title: t.tr('settingsModal.reading.mangaChapterMinutes'),
+                title: t.settingsModal.reading.mangaChapterMinutes,
                 caption: isRu
                     ? 'По умолчанию: 6.0 мин/гл. · Диапазон: 0.5–30.0'
                     : 'Default: 6.0 min/ch. · Range: 0.5–30.0',
@@ -168,7 +168,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
                     : Text(
-                        t.tr('settingsModal.reading.saveButton'),
+                        t.settingsModal.reading.saveButton,
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
               ),

@@ -66,7 +66,7 @@ class _NotesModuleState extends ConsumerState<NotesModule> {
     return ModuleCard(
       flat: widget.flat,
       showLabel: widget.showLabel,
-      title: t.tr('createModal.modules.notes'),
+      title: t.createModal.modules.notes,
       count: null,
       icon: const Icon(LucideIcons.fileText, size: 15),
       // Flat-режим живёт в окне workspace (тело окна — Expanded, высота
@@ -98,7 +98,7 @@ class _NotesModuleState extends ConsumerState<NotesModule> {
             decoration: InputDecoration(
               contentPadding: const EdgeInsets.all(12), // p-3
               border: InputBorder.none,
-              hintText: t.tr('createModal.placeholders.notes'),
+              hintText: t.createModal.placeholders.notes,
               hintStyle:
                   TextStyle(color: th.textMuted), // placeholder:text-muted
               isDense: true,

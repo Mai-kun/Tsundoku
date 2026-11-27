@@ -118,7 +118,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     } catch (_) {}
   }
 
-  Future<void> _handleSaveStorage(I18nDictionary t) async {
+  Future<void> _handleSaveStorage(Translations t) async {
     if (_isSavingStorage) return;
     setState(() => _isSavingStorage = true);
     final api = ref.read(apiClientProvider);
@@ -133,8 +133,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
       );
 
       _toast(
-        title: t.tr('settingsModal.storage.savedToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.storage.savedToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
 
@@ -150,7 +150,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
       await _loadStorage();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -159,19 +159,19 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     }
   }
 
-  Future<void> _handleRescanFranchises(I18nDictionary t) async {
+  Future<void> _handleRescanFranchises(Translations t) async {
     if (_franchiseRescanning) return;
     setState(() => _franchiseRescanning = true);
     try {
       await ref.read(apiClientProvider).reindexFranchises();
       _toast(
-        title: t.tr('settingsModal.storage.franchiseDoneToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.storage.franchiseDoneToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -180,15 +180,15 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     }
   }
 
-  Future<void> _handleClearSearchCache(I18nDictionary t) async {
+  Future<void> _handleClearSearchCache(Translations t) async {
     if (_searchCacheClearing) return;
 
     final confirmed = await confirmAction(
       ref,
       ConfirmRequest(
         key: 'clear-search-cache',
-        title: t.tr('settingsModal.storage.searchCacheConfirm'),
-        confirmLabel: t.tr('settingsModal.storage.searchCacheClearButton'),
+        title: t.settingsModal.storage.searchCacheConfirm,
+        confirmLabel: t.settingsModal.storage.searchCacheClearButton,
         danger: true,
       ),
     );
@@ -198,14 +198,14 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     try {
       await ref.read(apiClientProvider).clearSearchCache();
       _toast(
-        title: t.tr('settingsModal.storage.searchCacheClearedToast'),
-        description: t.tr('toast.descSaved'),
+        title: t.settingsModal.storage.searchCacheClearedToast,
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
       await _loadSearchCacheInfo();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -231,7 +231,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             children: [
             // Title & Description
             Text(
-              t.tr('settingsModal.storage.title'),
+              t.settingsModal.storage.title,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -240,7 +240,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             ),
             const SizedBox(height: 4),
             Text(
-              t.tr('settingsModal.storage.description'),
+              t.settingsModal.storage.description,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -285,19 +285,19 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           _buildModeCard(
                             mode: StorageMode.defaultMode,
                             icon: LucideIcons.server,
-                            label: t.tr('settingsModal.storage.modeDefault'),
+                            label: t.settingsModal.storage.modeDefault,
                             theme: theme,
                           ),
                           _buildModeCard(
                             mode: StorageMode.portable,
                             icon: LucideIcons.archive,
-                            label: t.tr('settingsModal.storage.modePortable'),
+                            label: t.settingsModal.storage.modePortable,
                             theme: theme,
                           ),
                           _buildModeCard(
                             mode: StorageMode.custom,
                             icon: LucideIcons.folderOpen,
-                            label: t.tr('settingsModal.storage.modeCustom'),
+                            label: t.settingsModal.storage.modeCustom,
                             theme: theme,
                           ),
                         ];
@@ -322,13 +322,13 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     if (_storageMode == StorageMode.custom) ...[
                       const SizedBox(height: 16),
                       Text(
-                        t.tr('settingsModal.storage.customPathLabel'),
+                        t.settingsModal.storage.customPathLabel,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.textSecondary),
                       ),
                       const SizedBox(height: 6),
                       TsundokuTextField(
                         controller: _customPathController,
-                        placeholder: t.tr('settingsModal.storage.customPathPlaceholder'),
+                        placeholder: t.settingsModal.storage.customPathPlaceholder,
                       ),
                     ],
 
@@ -345,7 +345,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           ),
                           Flexible(
                             child: Text(
-                              t.tr('settingsModal.storage.migrateLabel'),
+                              t.settingsModal.storage.migrateLabel,
                               style: TextStyle(fontSize: 13, color: theme.textSecondary),
                             ),
                           ),
@@ -382,19 +382,19 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             ),
                             const SizedBox(height: 6),
                             _buildPathRow(
-                              t.tr('settingsModal.storage.dbPathLabel'),
+                              t.settingsModal.storage.dbPathLabel,
                               current.databaseFilePath,
                               theme,
                             ),
                             const Divider(color: Color(0x0DFFFFFF), height: 1),
                             _buildPathRow(
-                              t.tr('settingsModal.storage.coversPathLabel'),
+                              t.settingsModal.storage.coversPathLabel,
                               current.mediaDirectory,
                               theme,
                             ),
                             const Divider(color: Color(0x0DFFFFFF), height: 1),
                             _buildPathRow(
-                              t.tr('settingsModal.storage.logsPathLabel'),
+                              t.settingsModal.storage.logsPathLabel,
                               current.logsDirectory,
                               theme,
                             ),
@@ -435,28 +435,28 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                     const SizedBox(height: 8),
                                     if (targetPreview != null) ...[
                                       _buildPathRow(
-                                        t.tr('settingsModal.storage.dbPathLabel'),
+                                        t.settingsModal.storage.dbPathLabel,
                                         '→ ${targetPreview.databaseFilePath}',
                                         theme,
                                         highlight: true,
                                       ),
                                       const Divider(color: Color(0x0DFFFFFF), height: 1),
                                       _buildPathRow(
-                                        t.tr('settingsModal.storage.coversPathLabel'),
+                                        t.settingsModal.storage.coversPathLabel,
                                         '→ ${targetPreview.mediaDirectory}',
                                         theme,
                                         highlight: true,
                                       ),
                                       const Divider(color: Color(0x0DFFFFFF), height: 1),
                                       _buildPathRow(
-                                        t.tr('settingsModal.storage.logsPathLabel'),
+                                        t.settingsModal.storage.logsPathLabel,
                                         '→ ${targetPreview.logsDirectory}',
                                         theme,
                                         highlight: true,
                                       ),
                                     ] else
                                       Text(
-                                        t.tr('settingsModal.storage.customPathPlaceholder'),
+                                        t.settingsModal.storage.customPathPlaceholder,
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: theme.textMuted,
@@ -489,8 +489,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           : const SizedBox.shrink(),
                       label: Text(
                         _isSavingStorage
-                            ? t.tr('settingsModal.storage.saving')
-                            : t.tr('settingsModal.storage.saveButton'),
+                            ? t.settingsModal.storage.saving
+                            : t.settingsModal.storage.saveButton,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -511,7 +511,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('settingsModal.storage.franchiseRescanTitle'),
+                      t.settingsModal.storage.franchiseRescanTitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -520,7 +520,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tr('settingsModal.storage.franchiseRescanDescription'),
+                      t.settingsModal.storage.franchiseRescanDescription,
                       style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
@@ -540,7 +540,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             )
                           : const Icon(LucideIcons.gitFork, size: 14),
                       label: Text(
-                        t.tr('settingsModal.storage.franchiseRescanButton'),
+                        t.settingsModal.storage.franchiseRescanButton,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -561,7 +561,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.tr('settingsModal.storage.searchCacheTitle'),
+                      t.settingsModal.storage.searchCacheTitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -570,7 +570,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t.tr('settingsModal.storage.searchCacheDescription'),
+                      t.settingsModal.storage.searchCacheDescription,
                       style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                     ),
                     const SizedBox(height: 16),
@@ -595,7 +595,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 )
                               : const Icon(LucideIcons.trash2, size: 14),
                           label: Text(
-                            t.tr('settingsModal.storage.searchCacheClearButton'),
+                            t.settingsModal.storage.searchCacheClearButton,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ),

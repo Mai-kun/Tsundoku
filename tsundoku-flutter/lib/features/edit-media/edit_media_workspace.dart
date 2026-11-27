@@ -458,7 +458,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         seasonNumber: _numberOrNull(season.seasonNumber) ?? index + 1,
         title: season.title.trim().isNotEmpty
             ? season.title.trim()
-            : '${t.tr('createModal.fields.season')} ${index + 1}',
+            : t.createModal.seasonNumber(number: index + 1),
         coverUrl: null,
         totalEpisodes: math.max(_numberOrNull(season.totalEpisodes) ?? 0, 0),
         status: MediaStatus.planned,
@@ -671,13 +671,13 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
     if (_title.trim().isEmpty) {
       setState(
-          () => _validationError = t.tr('createModal.validation.titleRequired'));
+          () => _validationError = t.createModal.validation.titleRequired);
       return;
     }
 
     if (!isValidCoverUrl(_coverUrl)) {
       setState(() =>
-          _validationError = t.tr('createModal.validation.coverUrlInvalid'));
+          _validationError = t.createModal.validation.coverUrlInvalid);
       return;
     }
 
@@ -765,11 +765,11 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
   }
 
-  String _windowTitle(I18nDictionary t, String id) {
+  String _windowTitle(Translations t, String id) {
     // Ключ 'altTitles', а не 'alt' (Svelte: modules[id] с ключом altTitles).
-    if (id == 'main') return t.tr('createModal.modules.main');
-    if (id == 'alt') return t.tr('createModal.modules.altTitles');
-    return t.tr('createModal.modules.$id');
+    if (id == 'main') return t.createModal.modules.main;
+    if (id == 'alt') return t.createModal.modules.altTitles;
+    return t['createModal.modules.$id'] as String;
   }
 
   int? _windowCount(String id) {
@@ -818,7 +818,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     );
   }
 
-  Widget _buildControlBar(I18nDictionary t, TsundokuTheme th) {
+  Widget _buildControlBar(Translations t, TsundokuTheme th) {
     return Positioned(
       top: 16, // top-4
       left: 0,
@@ -848,8 +848,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 children: [
                   Text(
                     (widget.editingItem != null
-                            ? t.tr('createModal.editTitle')
-                            : t.tr('createModal.title'))
+                            ? t.createModal.editTitle
+                            : t.createModal.title)
                         .toUpperCase(),
                     style: TextStyle(
                       fontSize: 12, // text-xs
@@ -873,7 +873,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                                 size: 13, color: th.textMuted),
                             const SizedBox(width: 6), // gap-1.5
                             Text(
-                              t.tr('editWorkspace.resetLayout'),
+                              t.editWorkspace.resetLayout,
                               style: TextStyle(
                                 fontSize: 12, // text-xs
                                 fontWeight: FontWeight.w600,
@@ -898,7 +898,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       child: Text(
-                        t.tr('common.cancel'),
+                        t.createModal.actions.cancel,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -922,10 +922,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       ),
                       child: Text(
                         _submitting
-                            ? t.tr('common.saving')
+                            ? t.createModal.actions.saving
                             : widget.editingItem != null
-                                ? t.tr('common.save')
-                                : t.tr('common.add'),
+                                ? t.createModal.actions.submitSave
+                                : t.createModal.actions.submitAdd,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1009,7 +1009,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   List<Widget> _buildDesktop(
-      I18nDictionary t, TsundokuTheme th, Size size) {
+      Translations t, TsundokuTheme th, Size size) {
     // Окна в фиксированном DOM-порядке; z-стек — порядком детей Stack (по
     // возрастанию z), поэтому bringToFront при драге не «отрывает» узлы —
     // дети с ключами.
@@ -1065,7 +1065,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 borderRadius: BorderRadius.circular(12),
                 child: _coverUrl.isEmpty
                     ? MediaCoverPlaceholder(
-                        label: t.tr('activity.coverMissing'))
+                        label: t.activity.coverMissing)
                     : TsundokuImage(
                         imageUrl: fullSizeCoverUrl(_coverUrl),
                         fit: BoxFit.cover,
@@ -1104,7 +1104,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     ];
   }
 
-  List<Widget> _buildMobile(I18nDictionary t, TsundokuTheme th) {
+  List<Widget> _buildMobile(Translations t, TsundokuTheme th) {
     Widget section(Widget child) => Container(
           padding: const EdgeInsets.all(16), // p-4
           decoration: BoxDecoration(
@@ -1137,7 +1137,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     borderRadius: BorderRadius.circular(12),
                     child: _coverUrl.isEmpty
                         ? MediaCoverPlaceholder(
-                            label: t.tr('activity.coverMissing'))
+                            label: t.activity.coverMissing)
                         : TsundokuImage(
                             imageUrl: fullSizeCoverUrl(_coverUrl),
                             fit: BoxFit.cover,
@@ -1217,7 +1217,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Widget _buildWindowBody(
-    I18nDictionary t,
+    Translations t,
     String winId, {
     required bool flat,
     required bool showLabel,

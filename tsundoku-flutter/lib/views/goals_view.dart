@@ -128,8 +128,8 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       ref,
       ConfirmRequest(
         key: 'delete-goal',
-        title: t.tf('goals.deleteConfirm', [goal.title]),
-        confirmLabel: t.tr('common.delete'),
+        title: t.goals.deleteConfirm(title: goal.title),
+        confirmLabel: t.goals.confirmDeleteBtn,
         danger: true,
       ),
     );
@@ -142,8 +142,8 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('goals.deleted'),
-          description: t.tr('toast.descDeleted'),
+          title: t.goals.deleted,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (_) {
@@ -151,8 +151,8 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('errors.unexpected'),
-          description: t.tr('toast.descRetry'),
+          title: t.errors.unexpected,
+          description: t.toast.descRetry,
           type: ToastType.error,
         ),
       );
@@ -200,7 +200,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     );
   }
 
-  Widget _buildTopBar(I18nDictionary t, TsundokuTheme tokens) {
+  Widget _buildTopBar(Translations t, TsundokuTheme tokens) {
     final percent = _overallPercent;
     final done = _completedCount;
     final total = _goals.length;
@@ -222,7 +222,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  t.tf('goals.summaryOf', [done, total]),
+                  t.goals.summaryOf(done: done, total: total),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -232,12 +232,8 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
                 const SizedBox(height: 2),
                 Text(
                   _goals.isEmpty
-                      ? t.tr('goals.overallProgress')
-                      : t.tf('goals.stepsSummary', [
-                          _totalStepsCurrent,
-                          _totalStepsTarget,
-                          percent,
-                        ]),
+                      ? t.goals.overallProgress
+                      : t.goals.stepsSummary(current: _totalStepsCurrent, target: _totalStepsTarget, percent: percent),
                   style: TextStyle(
                     fontSize: 12,
                     color: tokens.textMuted,
@@ -319,7 +315,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
               ),
               icon: const Icon(LucideIcons.trophy, size: 16),
               label: Text(
-                t.tr('goals.createGoal'),
+                t.goals.createGoal,
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -332,7 +328,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     );
   }
 
-  Widget _buildErrorBox(I18nDictionary t) {
+  Widget _buildErrorBox(Translations t) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -350,7 +346,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              t.tr('goals.loadFailed'),
+              t.goals.loadFailed,
               style: const TextStyle(
                 fontSize: 12,
                 color: Color(0xFFFECDD3),
@@ -362,7 +358,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     );
   }
 
-  Widget _buildEmptyBox(I18nDictionary t, TsundokuTheme tokens) {
+  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
@@ -375,7 +371,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       ),
       alignment: Alignment.center,
       child: Text(
-        t.tr('goals.empty'),
+        t.goals.empty,
         style: TextStyle(
           fontSize: 14,
           color: tokens.textMuted,
@@ -384,7 +380,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     );
   }
 
-  Widget _buildGoalsGrid(I18nDictionary t) {
+  Widget _buildGoalsGrid(Translations t) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;

@@ -230,8 +230,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                         children: [
                           Text(
                             widget.list != null
-                                ? t.tr('views.listEdit')
-                                : t.tr('views.listCreate'),
+                                ? t.views.listEdit
+                                : t.views.listCreate,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -240,7 +240,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            t.tr('views.listModalHint'),
+                            t.views.listModalHint,
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF94A3B8),
@@ -267,7 +267,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                         Expanded(
                           child: _buildTypeButton(
                             icon: LucideIcons.folder,
-                            label: t.tr('views.listTypeManual'),
+                            label: t.views.listTypeManual,
                             active: _listType == 'manual',
                             activeColor: accentColor,
                             onTap: () {
@@ -282,7 +282,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                         Expanded(
                           child: _buildTypeButton(
                             icon: LucideIcons.zap,
-                            label: t.tr('views.listTypeSmart'),
+                            label: t.views.listTypeSmart,
                             active: _listType == 'smart',
                             activeColor: const Color(0xFFA78BFA), // violet-400
                             onTap: () {
@@ -306,7 +306,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                   children: [
                     // Name
                     Text(
-                      t.tr('views.listName'),
+                      t.views.listName,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -317,14 +317,14 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     TsundokuTextField(
                       controller: _nameController,
                       maxLength: 100,
-                      placeholder: t.tr('views.listNamePlaceholder'),
+                      placeholder: t.views.listNamePlaceholder,
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 16),
 
                     // Description
                     Text(
-                      t.tr('views.listDescription'),
+                      t.views.listDescription,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -338,13 +338,13 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                       multiline: true,
                       minLines: 3,
                       maxLines: 4,
-                      placeholder: t.tr('views.listDescriptionPlaceholder'),
+                      placeholder: t.views.listDescriptionPlaceholder,
                     ),
                     const SizedBox(height: 16),
 
                     // Color
                     Text(
-                      t.tr('views.listColor'),
+                      t.views.listColor,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -388,7 +388,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
 
                     // Icon
                     Text(
-                      t.tr('views.listIcon'),
+                      t.views.listIcon,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -596,7 +596,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                   TextButton(
                     onPressed: widget.onClose,
                     child: Text(
-                      t.tr('common.cancel'),
+                      t.views.listModal.cancel,
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF94A3B8),
@@ -623,10 +623,10 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     ),
                     child: Text(
                       _busy
-                          ? t.tr('common.saving')
+                          ? t.views.listModal.saving
                           : widget.list != null
-                              ? t.tr('common.save')
-                              : t.tr('views.listCreate'),
+                              ? t.views.listModal.save
+                              : t.views.listCreate,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

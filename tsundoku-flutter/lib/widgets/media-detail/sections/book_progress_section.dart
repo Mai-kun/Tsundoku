@@ -59,21 +59,21 @@ class BookProgressSection extends ConsumerWidget {
         : (totalPages > 0 ? totalPages : (progress.total ?? 0));
 
     return ProgressCard(
-      label: isNovel ? t.tr('progress.unitsChapters') : t.tr('progress.unitsPages'),
-      unitShort: isNovel ? t.tr('progress.unitShortCh') : t.tr('progress.unitShortPg'),
+      label: isNovel ? t.progress.unitsChapters : t.progress.unitsPages,
+      unitShort: isNovel ? t.progress.unitShortCh : t.progress.unitShortPg,
       unitNoun: isNovel
-          ? t.tr('progress.unitNounChapter')
-          : t.tr('progress.unitNounPage'),
+          ? t.progress.unitNounChapter
+          : t.progress.unitNounPage,
       accent: ProgressAccent.amber,
       value: value,
       total: effectiveTotal,
       percent: percent,
       minsPerUnit: minsPerUnit,
-      doneLabel: t.tr('progress.readVerb'),
-      remainLabel: t.tr('progress.remainReadVerb'),
+      doneLabel: t.progress.readVerb,
+      remainLabel: t.progress.remainReadVerb,
       paceOptions: isNovel ? const [1, 2, 3, 5] : const [10, 20, 30, 50],
       paceDefault: isNovel ? 3 : 20,
-      startHint: isNovel ? t.tr('progress.startChapters') : t.tr('progress.startPages'),
+      startHint: isNovel ? t.progress.startChapters : t.progress.startPages,
       finishedAt: finishedAt,
       error: error,
       onStep: onStep,

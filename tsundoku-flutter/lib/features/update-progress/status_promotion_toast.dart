@@ -71,14 +71,14 @@ void notifyAutoInProgress(
   MediaStatus previousStatus, {
   required StatusPromotionHandlers handlers,
   required StatusPromotionToastShower show,
-  I18nDictionary? t,
+  Translations? t,
   Locale locale = Locale.ru,
 }) {
-  final dict = t ?? I18nDictionary(locale);
+  final dict = t ?? translationsFor(locale);
   show(StatusPromotionToastSpec(
-    title: dict.tr('toast.statusAutoChangedTitle'),
+    title: dict.toast.statusAutoChangedTitle,
     description:
-        dict.tf('toast.statusAutoChangedDesc', [item.title.trim().isEmpty ? item.type.wire : item.title.trim()]),
+        dict.toast.statusAutoChangedDesc(title: item.title.trim().isEmpty ? item.type.wire : item.title.trim()),
     type: 'info',
     durationMs: 8000,
     showOk: true,
@@ -86,7 +86,7 @@ void notifyAutoInProgress(
     actions: [
       StatusPromotionToastAction(
         id: 'keepStatus',
-        label: dict.tr('toast.keepStatus'),
+        label: dict.toast.keepStatus,
         onClick: handlers.keepStatus,
       ),
     ],

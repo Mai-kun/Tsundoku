@@ -85,7 +85,7 @@ class OverviewTab extends ConsumerWidget {
     this.onChangeStatus,
   });
 
-  ({String name, CreatorRole role, String label})? _creator(I18nDictionary t) {
+  ({String name, CreatorRole role, String label})? _creator(Translations t) {
     final media = this.media;
     final typeWire = media.type.wire;
     if (typeWire == 'movie') {
@@ -94,21 +94,21 @@ class OverviewTab extends ConsumerWidget {
         return (
           name: media.studio!.trim(),
           role: CreatorRole.studio,
-          label: t.tr('creator.studio'),
+          label: t.creator.studio,
         );
       }
       if (media.director?.trim().isNotEmpty ?? false) {
         return (
           name: media.director!.trim(),
           role: CreatorRole.director,
-          label: t.tr('creator.director'),
+          label: t.creator.director,
         );
       }
       if (media.studio?.trim().isNotEmpty ?? false) {
         return (
           name: media.studio!.trim(),
           role: CreatorRole.studio,
-          label: t.tr('creator.studio'),
+          label: t.creator.studio,
         );
       }
     } else if (typeWire == 'tvshow') {
@@ -116,14 +116,14 @@ class OverviewTab extends ConsumerWidget {
         return (
           name: media.studio!.trim(),
           role: CreatorRole.studio,
-          label: t.tr('creator.studio'),
+          label: t.creator.studio,
         );
       }
       if (media.network?.trim().isNotEmpty ?? false) {
         return (
           name: media.network!.trim(),
           role: CreatorRole.studio,
-          label: t.tr('creator.network'),
+          label: t.creator.network,
         );
       }
     } else if (typeWire == 'book' || typeWire == 'manga') {
@@ -132,8 +132,8 @@ class OverviewTab extends ConsumerWidget {
           name: media.author!.trim(),
           role: CreatorRole.author,
           label: typeWire == 'manga'
-              ? t.tr('creator.mangaka')
-              : t.tr('creator.author'),
+              ? t.creator.mangaka
+              : t.creator.author,
         );
       }
     } else if (typeWire == 'game' &&
@@ -141,7 +141,7 @@ class OverviewTab extends ConsumerWidget {
       return (
         name: media.studio!.trim(),
         role: CreatorRole.studio,
-        label: t.tr('creator.developer'),
+        label: t.creator.developer,
       );
     }
     return null;
@@ -163,18 +163,18 @@ class OverviewTab extends ConsumerWidget {
     return typeWire;
   }
 
-  String _statusLabel(I18nDictionary t) {
+  String _statusLabel(Translations t) {
     switch (media.status) {
       case MediaStatus.planned:
-        return t.tr('status.planned');
+        return t.status.planned;
       case MediaStatus.inProgress:
-        return t.tr('status.inProgress');
+        return t.status.inProgress;
       case MediaStatus.completed:
-        return t.tr('status.completed');
+        return t.status.completed;
       case MediaStatus.onHold:
-        return t.tr('status.paused');
+        return t.status.paused;
       case MediaStatus.dropped:
-        return t.tr('status.dropped');
+        return t.status.dropped;
     }
   }
 
@@ -206,7 +206,7 @@ class OverviewTab extends ConsumerWidget {
       if (media.type == MediaType.game) {
         return GameDetailSection(
           progressValue: progressValue,
-          progressLabel: support?.label ?? t.tr('detail.hoursLabel'),
+          progressLabel: support?.label ?? t.detail.hoursLabel,
           progressError: progressError,
           onCounterChange: onCounterChange,
           achievements: achievements,
@@ -295,7 +295,7 @@ class OverviewTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.tr('status.label').toUpperCase(),
+              t.status.label.toUpperCase(),
               style: TextStyle(
                 fontSize: 12, // text-xs
                 fontWeight: FontWeight.w700, // font-bold
@@ -348,7 +348,7 @@ class OverviewTab extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                t.tr('creator.noCreator'),
+                t.creator.noCreator,
                 style: TextStyle(
                   fontSize: 14, // text-sm
                   color: th.textMuted, // text-muted

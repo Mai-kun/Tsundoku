@@ -46,7 +46,7 @@ class ProgressStepper extends ConsumerWidget {
       doneLabel: progress.label,
       remainLabel: progress.label,
       paceOptions: const [],
-      startHint: t.tr('progress.startGeneric'),
+      startHint: t.progress.startGeneric,
       error: error,
       onStep: onStep,
       onCounterChange: onCounterChange,

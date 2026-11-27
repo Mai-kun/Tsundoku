@@ -94,7 +94,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -109,31 +109,31 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         .toList();
   }
 
-  String _formatProgress(MediaItem item, I18nDictionary t) {
+  String _formatProgress(MediaItem item, Translations t) {
     if (item.type == MediaType.tvshow) {
       final cur = item.totalEpisodesWatched ?? 0;
       final tot = item.totalEpisodesCount ?? 0;
       final pct = tot > 0 ? ' (${((cur / tot) * 100).round()}%)' : '';
-      return '${t.tf('card.episodes', [cur, tot])}$pct';
+      return '${t.card.episodes(current: cur, total: tot)}$pct';
     }
     if (item.type == MediaType.book) {
       final cur = item.currentPage ?? 0;
       final tot = item.totalPages ?? 0;
       final pct = tot > 0 ? ' (${((cur / tot) * 100).round()}%)' : '';
-      return '${t.tf('card.pages', [cur, tot])}$pct';
+      return '${t.card.pages(current: cur, total: tot)}$pct';
     }
     if (item.type == MediaType.manga) {
       final cur = item.currentChapter ?? 0;
       final tot = item.totalChapters ?? 0;
       final pct = tot > 0 ? ' (${((cur / tot) * 100).round()}%)' : '';
-      return '${t.tf('card.chapters', [cur, tot])}$pct';
+      return '${t.card.chapters(current: cur, total: tot)}$pct';
     }
     if (item.type == MediaType.game) {
-      return t.tf('card.hours', [item.hoursPlayed ?? 0]);
+      return t.card.hours(hours: item.hoursPlayed ?? 0);
     }
     if (item.type == MediaType.movie) {
       return item.durationMinutes != null
-          ? t.tf('card.movie', [item.durationMinutes!])
+          ? t.card.movie(minutes: item.durationMinutes!)
           : '';
     }
     return '';
@@ -189,8 +189,8 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('staleTriage.toastFocus'),
-        description: t.tr('toast.descUpdated'),
+        title: t.staleTriage.toastFocus,
+        description: t.toast.descUpdated,
       ),
     );
 
@@ -208,7 +208,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -227,8 +227,8 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('staleTriage.toastOnHold'),
-        description: t.tr('toast.descUpdated'),
+        title: t.staleTriage.toastOnHold,
+        description: t.toast.descUpdated,
       ),
     );
 
@@ -241,7 +241,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -260,8 +260,8 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('staleTriage.toastDropped'),
-        description: t.tr('toast.descUpdated'),
+        title: t.staleTriage.toastDropped,
+        description: t.toast.descUpdated,
       ),
     );
 
@@ -286,7 +286,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -305,8 +305,8 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     showToast(
       ref,
       ToastOptions(
-        title: t.tr('staleTriage.toastPlanned'),
-        description: t.tr('toast.descUpdated'),
+        title: t.staleTriage.toastPlanned,
+        description: t.toast.descUpdated,
       ),
     );
 
@@ -319,7 +319,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         showToast(
           ref,
           ToastOptions(
-            title: t.tr('toast.actionFailed'),
+            title: t.toast.actionFailed,
             description: errorMessage(e, locale),
             type: ToastType.error,
           ),
@@ -337,9 +337,9 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     final stale = _staleItems;
 
     final thresholdOptions = [
-      (90, t.tr('staleTriage.threshold90')),
-      (180, t.tr('staleTriage.threshold180')),
-      (365, t.tr('staleTriage.threshold365')),
+      (90, t.staleTriage.threshold90),
+      (180, t.staleTriage.threshold180),
+      (365, t.staleTriage.threshold365),
     ];
 
     return TsundokuModal(
@@ -380,7 +380,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('staleTriage.staleTriageTitle'),
+                        t.staleTriage.staleTriageTitle,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -389,7 +389,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        t.tr('staleTriage.staleTriageSubtitle'),
+                        t.staleTriage.staleTriageSubtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -471,7 +471,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  t.tf('staleTriage.foundCount', [stale.length]),
+                  t.staleTriage.foundCount(count: stale.length),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF94A3B8),
@@ -494,14 +494,14 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
   }
 
   Widget _buildBody(
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     List<MediaItem> stale,
   ) {
     if (_loading) {
       return Center(
         child: Text(
-          t.tr('common.loading'),
+          t.common.loading,
           style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
         ),
       );
@@ -530,7 +530,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
             ),
             const SizedBox(height: 16),
             Text(
-              t.tr('staleTriage.triageCompleteTitle'),
+              t.staleTriage.triageCompleteTitle,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -541,7 +541,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
-                t.tf('staleTriage.triageCompleteText', [_threshold]),
+                t.staleTriage.triageCompleteText(threshold: _threshold),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 12,
@@ -663,8 +663,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     ],
                     const SizedBox(height: 4),
                     Text(
-                      t.tf('staleTriage.daysInactive',
-                          [days, _formatDate(rawDate, locale)]),
+                      t.staleTriage.daysInactive(days: days, date: _formatDate(rawDate, locale)),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -684,7 +683,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                   children: [
                     _buildActionButton(
                       icon: LucideIcons.flame,
-                      label: t.tr('staleTriage.actionFocus'),
+                      label: t.staleTriage.actionFocus,
                       color: const Color(0xFFFB923C), // orange-400
                       bgColor: const Color(0x1AFB923C),
                       borderColor: const Color(0x33FB923C),
@@ -693,7 +692,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     const SizedBox(width: 8),
                     _buildActionButton(
                       icon: LucideIcons.pause,
-                      label: t.tr('staleTriage.actionOnHold'),
+                      label: t.staleTriage.actionOnHold,
                       color: const Color(0xFFFBBF24), // amber-400
                       bgColor: const Color(0x1AFBBF24),
                       borderColor: const Color(0x33FBBF24),
@@ -702,7 +701,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     const SizedBox(width: 8),
                     _buildActionButton(
                       icon: LucideIcons.ban,
-                      label: t.tr('staleTriage.actionDrop'),
+                      label: t.staleTriage.actionDrop,
                       color: const Color(0xFFFB7185), // rose-400
                       bgColor: const Color(0x1AFB7185),
                       borderColor: const Color(0x33FB7185),
@@ -711,7 +710,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     const SizedBox(width: 8),
                     _buildActionButton(
                       icon: LucideIcons.bookmark,
-                      label: t.tr('staleTriage.actionToPlanned'),
+                      label: t.staleTriage.actionToPlanned,
                       color: const Color(0xFF60A5FA), // blue-400
                       bgColor: const Color(0x1A60A5FA),
                       borderColor: const Color(0x3360A5FA),

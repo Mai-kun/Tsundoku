@@ -121,8 +121,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
     bool isMainRole(String? raw) => raw?.trim().toUpperCase() == 'MAIN';
     String? roleLabel(String? raw) {
       final value = raw?.trim().toUpperCase();
-      if (value == 'MAIN') return t.tr('detail.roleMain');
-      if (value == 'SUPPORTING') return t.tr('detail.roleSupporting');
+      if (value == 'MAIN') return t.detail.roleMain;
+      if (value == 'SUPPORTING') return t.detail.roleSupporting;
       final trimmed = raw?.trim();
       return (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
     }
@@ -159,7 +159,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
         voice.characters.add(character);
       }
       return _CastDisplay(
-        title: t.tr('detail.voiceActorsTitle'),
+        title: t.detail.voiceActorsTitle,
         voiceMode: true,
         voices: voices,
         members: headless,
@@ -169,7 +169,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
     // Manga (и любые payload с чистыми персонажами): карточка на персонажа.
     if (_isManga) {
       return _CastDisplay(
-        title: t.tr('detail.charactersTitle'),
+        title: t.detail.charactersTitle,
         voiceMode: false,
         voices: const [],
         members: [
@@ -188,7 +188,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
 
     // Legacy flat layout: «актёр + сыгранная роль».
     return _CastDisplay(
-      title: t.tr('detail.castTitle'),
+      title: t.detail.castTitle,
       voiceMode: false,
       voices: const [],
       members: [
@@ -319,8 +319,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
               if (hasSupporting)
                 _CollapseChevron(
                   collapsed: _supportingCollapsed,
-                  showLabel: t.tr('detail.showSupporting'),
-                  hideLabel: t.tr('detail.hideSupporting'),
+                  showLabel: t.detail.showSupporting,
+                  hideLabel: t.detail.hideSupporting,
                   onTap: () => setState(
                       () => _supportingCollapsed = !_supportingCollapsed),
                 ),

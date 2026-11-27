@@ -85,7 +85,7 @@ class Header extends ConsumerWidget {
                 children: [
                   if (isUpdating)
                     Tooltip(
-                      message: t.tr('header.updatingData'),
+                      message: t.header.updatingData,
                       child: const SizedBox(
                         width: 36, // size-9
                         height: 36,
@@ -112,7 +112,7 @@ class Header extends ConsumerWidget {
                       unawaited(
                           ref.read(i18nProvider.notifier).setLocale(next));
                     },
-                    label: t.tr('header.language'),
+                    label: t.header.language,
                     placement: PopoverPlacement.bottomEnd,
                     trigger: (context, ctx) => SizedBox(
                       width: 88, // w-[88px]
@@ -148,7 +148,7 @@ class Header extends ConsumerWidget {
                   if (onExitClick != null) ...[
                     const SizedBox(width: 10), // gap-2.5
                     Tooltip(
-                      message: t.tr('header.exit'),
+                      message: t.header.exit,
                       child: TsundokuButton(
                         variant: ButtonVariant.secondary,
                         size: ButtonSize.icon,
@@ -184,7 +184,7 @@ class Header extends ConsumerWidget {
 /// Центральный поиск: офлайн-бейдж + Button secondary 28rem/32rem + kbd
 /// Ctrl K; ActivityDropdown прижат справа (absolute left-full ml-2.5).
 class _CenteredSearch extends ConsumerWidget {
-  final I18nDictionary t;
+  final Translations t;
   final TsundokuTheme th;
   final bool isOffline;
   final VoidCallback onSearch;
@@ -205,7 +205,7 @@ class _CenteredSearch extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(right: 10), // mr-2.5
             child: Tooltip(
-              message: t.tr('header.offlineBadgeTooltip'),
+              message: t.header.offlineBadgeTooltip,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 10, vertical: 4), // px-2.5 py-1
@@ -225,7 +225,7 @@ class _CenteredSearch extends ConsumerWidget {
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     Text(
-                      t.tr('header.offlineBadgeText'),
+                      t.header.offlineBadgeText,
                       style: const TextStyle(
                         fontSize: 11, // text-[11px]
                         fontWeight: FontWeight.w600, // font-semibold
@@ -244,7 +244,7 @@ class _CenteredSearch extends ConsumerWidget {
             final compact = MediaQuery.sizeOf(context).width < 640; // sm:
             if (compact) {
               return Tooltip(
-                message: t.tr('header.searchTooltip'),
+                message: t.header.searchTooltip,
                 child: TsundokuButton(
                   variant: ButtonVariant.secondary,
                   size: ButtonSize.icon,
@@ -262,7 +262,7 @@ class _CenteredSearch extends ConsumerWidget {
                 ? 512.0 // sm:w-[32rem] (lg ≥1024)
                 : 448.0; // w-[28rem]
             return Tooltip(
-              message: t.tr('header.searchTooltip'),
+              message: t.header.searchTooltip,
               child: SizedBox(
                 width: width,
                 child: TsundokuButton(
@@ -281,7 +281,7 @@ class _CenteredSearch extends ConsumerWidget {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            t.tr('header.searchButton'),
+                            t.header.searchButton,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis, // truncate
                             style: const TextStyle(

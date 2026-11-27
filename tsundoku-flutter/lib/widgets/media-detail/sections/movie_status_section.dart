@@ -87,7 +87,7 @@ class MovieStatusSection extends ConsumerWidget {
                   ),
                 ),
               ),
-              _EditButton(label: t.tr('detailModal.edit'), onTap: onEdit),
+              _EditButton(label: t.detailModal.edit, onTap: onEdit),
             ],
           ),
           const SizedBox(height: 16), // space-y-4
@@ -137,7 +137,7 @@ class MovieStatusSection extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _StatusPill(
-                      label: t.tr('status.planned'),
+                      label: t.status.planned,
                       selected: isPlanned,
                       selectedBg: th.accentBright, // bg-accent-bright
                       selectedRing: th.accentBright,
@@ -150,7 +150,7 @@ class MovieStatusSection extends ConsumerWidget {
                       onTap: () => onChangeStatus?.call(MediaStatus.planned),
                     ),
                     _StatusPill(
-                      label: t.tr('status.completed'),
+                      label: t.status.completed,
                       selected: isCompleted,
                       selectedBg:
                           const Color(0xE6059669), // bg-emerald-600/90

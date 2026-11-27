@@ -227,26 +227,26 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
-  String _getHelpText(I18nDictionary t) {
+  String _getHelpText(Translations t) {
     switch (_provider) {
       case ImportProvider.anilist:
-        return t.tr('importModal.helpAnilist');
+        return t.importModal.helpAnilist;
       case ImportProvider.mangalib:
-        return t.tr('importModal.helpMangalib');
+        return t.importModal.helpMangalib;
       case ImportProvider.mal:
-        return t.tr('importModal.helpMal');
+        return t.importModal.helpMal;
       case ImportProvider.shikimori:
-        return t.tr('importModal.helpShikimori');
+        return t.importModal.helpShikimori;
       case ImportProvider.letterboxd:
-        return t.tr('importModal.helpLetterboxd');
+        return t.importModal.helpLetterboxd;
       case ImportProvider.goodreads:
-        return t.tr('importModal.helpGoodreads');
+        return t.importModal.helpGoodreads;
       case ImportProvider.steam:
-        return t.tr('importModal.helpSteam');
+        return t.importModal.helpSteam;
       case ImportProvider.anixart:
-        return t.tr('importModal.helpAnixart');
+        return t.importModal.helpAnixart;
       case ImportProvider.custom:
-        return t.tr('importModal.helpCustom');
+        return t.importModal.helpCustom;
     }
   }
 
@@ -326,7 +326,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
     if (anilistProfile) {
       if (_anilistUsernameController.text.trim().isEmpty) {
-        setState(() => _error = t.tr('importModal.anilistUsernameError'));
+        setState(() => _error = t.importModal.anilistUsernameError);
         return;
       }
     } else if (steamProfile) {
@@ -357,7 +357,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
 
     if (_addToList && _listMode == 'existing' && _targetListId == null) {
-      setState(() => _error = t.tr('importModal.chooseListError'));
+      setState(() => _error = t.importModal.chooseListError);
       return;
     }
     if (_addToList &&
@@ -490,7 +490,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tr('importModal.title'),
+                    t.importModal.title,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -499,7 +499,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ),
                   const SizedBox(height: 4), // mt-1 = 4
                   Text(
-                    t.tr('importModal.description'),
+                    t.importModal.description,
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.textMuted,
@@ -579,7 +579,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildResultBanner(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildResultBanner(Translations t, TsundokuTheme theme) {
     final res = _result!;
 
     return Container(
@@ -620,7 +620,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tr('importModal.success'),
+                    t.importModal.success,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -643,7 +643,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             children: [
               Expanded(
                 child: _buildMetricCard(
-                  label: t.tr('importModal.total'),
+                  label: t.importModal.total,
                   value: '${res.totalFound}',
                   valueColor: const Color(0xFFF1F5F9),
                   bgColor: const Color(0x99181E2C), // card/60
@@ -653,7 +653,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(width: 12), // gap-3 = 12
               Expanded(
                 child: _buildMetricCard(
-                  label: t.tr('importModal.imported'),
+                  label: t.importModal.imported,
                   value: '${res.importedCount}',
                   valueColor: const Color(0xFFA7F3D0), // emerald-200
                   bgColor: const Color(0x0D10B981), // emerald-400/5
@@ -663,7 +663,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(width: 12), // gap-3 = 12
               Expanded(
                 child: _buildMetricCard(
-                  label: t.tr('importModal.skipped'),
+                  label: t.importModal.skipped,
                   value: '${res.skippedDuplicates}',
                   valueColor: const Color(0xFFF1F5F9),
                   bgColor: const Color(0x99181E2C), // card/60
@@ -693,8 +693,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          t.tf('importModal.skippedDuplicatesWithCount',
-                              [res.skippedTitles!.length]),
+                          t.importModal.skippedDuplicatesWithCount(count: res.skippedTitles!.length),
                           style: TextStyle(fontSize: 12, color: theme.textMuted),
                         ),
                         AnimatedRotation(
@@ -722,8 +721,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           ? Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                t.tf('importModal.duplicatesWithTitles',
-                                    [res.skippedTitles!.join(', ')]),
+                                t.importModal.duplicatesWithTitles(titles: res.skippedTitles!.join(', ')),
                                 style: TextStyle(
                                     fontSize: 12, color: theme.textMuted, height: 1.5),
                               ),
@@ -746,20 +744,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   size: ButtonSize.md,
                   onPressed: () =>
                       widget.onNavigateToList?.call(res.targetListId!),
-                  child: Text(t.tr('importModal.openList')),
+                  child: Text(t.importModal.openList),
                 ),
               TsundokuButton(
                 variant: ButtonVariant.secondary,
                 size: ButtonSize.lg,
                 onPressed: _resetResult,
-                child: Text(t.tr('importModal.importAnother')),
+                child: Text(t.importModal.importAnother),
               ),
               if (widget.showCloseButton && widget.onClose != null)
                 TsundokuButton(
                   variant: ButtonVariant.ghost,
                   size: ButtonSize.lg,
                   onPressed: widget.onClose,
-                  child: Text(t.tr('common.close')),
+                  child: Text(t.importModal.close),
                 ),
             ],
           ),
@@ -829,14 +827,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildProviderSelector(TsundokuTheme theme, I18nDictionary t) {
+  Widget _buildProviderSelector(TsundokuTheme theme, Translations t) {
     final curTheme = theme.sourceTheme(_provider.id);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.tr('importModal.source'),
+          title: t.importModal.source,
           dotColor: curTheme.accent,
         ),
         const SizedBox(height: 10),
@@ -970,7 +968,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildProviderBody(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildProviderBody(Translations t, TsundokuTheme theme) {
     switch (_provider) {
       case ImportProvider.anilist:
         return _buildAniListBody(t, theme);
@@ -988,14 +986,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
-  Widget _buildAniListBody(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildAniListBody(Translations t, TsundokuTheme theme) {
     final st = theme.sourceTheme('anilist');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.tr('importModal.fileLabel'),
+          title: t.importModal.fileLabel,
           dotColor: st.accent,
         ),
         const SizedBox(height: 10),
@@ -1003,7 +1001,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           children: [
             Expanded(
               child: _buildTabPill(
-                label: t.tr('importModal.anilistProfileTab'),
+                label: t.importModal.anilistProfileTab,
                 active: _anilistMode == 'profile',
                 onTap: () => setState(() => _anilistMode = 'profile'),
                 st: st,
@@ -1012,7 +1010,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             const SizedBox(width: 8),
             Expanded(
               child: _buildTabPill(
-                label: t.tr('importModal.anilistFileTab'),
+                label: t.importModal.anilistFileTab,
                 active: _anilistMode == 'file',
                 onTap: () => setState(() => _anilistMode = 'file'),
                 st: st,
@@ -1026,7 +1024,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.tr('importModal.anilistUsername'),
+                t.importModal.anilistUsername,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1037,7 +1035,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               TsundokuTextField(
                 controller: _anilistUsernameController,
                 onSubmitted: (_) => _runImport(),
-                placeholder: t.tr('importModal.anilistUsernamePlaceholder'),
+                placeholder: t.importModal.anilistUsernamePlaceholder,
               ),
             ],
           ),
@@ -1052,7 +1050,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
         ] else ...[
           _buildFileDropArea(
-            hint: t.tf('importModal.formats', [_fileAccept]),
+            hint: t.importModal.formats(formats: _fileAccept),
             st: st,
           ),
           const SizedBox(height: 8),
@@ -1069,14 +1067,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildSteamBody(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildSteamBody(Translations t, TsundokuTheme theme) {
     final st = theme.sourceTheme('steam');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.tr('importModal.fileLabel'),
+          title: t.importModal.fileLabel,
           dotColor: st.accent,
         ),
         const SizedBox(height: 10),
@@ -1152,7 +1150,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           size: 14, color: Color(0xFF6EE7B7)),
                       const SizedBox(width: 6),
                       Text(
-                        t.tr('importModal.steamKeyConfigured'),
+                        t.importModal.steamKeyConfigured,
                         style: const TextStyle(
                             fontSize: 12, color: Color(0xFF6EE7B7)),
                       ),
@@ -1197,7 +1195,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
         ] else ...[
           _buildFileDropArea(
-            hint: t.tf('importModal.formats', [_fileAccept]),
+            hint: t.importModal.formats(formats: _fileAccept),
             st: st,
           ),
           const SizedBox(height: 8),
@@ -1214,7 +1212,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildMangaLibBody(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildMangaLibBody(Translations t, TsundokuTheme theme) {
     final mangalibAuth = ref.watch(mangalibAuthProvider);
     final st = theme.sourceTheme('mangalib');
 
@@ -1222,7 +1220,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.tr('importModal.fileLabel'),
+          title: t.importModal.fileLabel,
           dotColor: st.accent,
         ),
         const SizedBox(height: 10),
@@ -1242,7 +1240,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    t.tr('importModal.socialLibSites'),
+                    t.importModal.socialLibSites,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1250,8 +1248,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                   ),
                   Text(
-                    t.tf('importModal.selectedOf',
-                        [_mangalibSites.length, _socialLibSites.length]),
+                    t.importModal.selectedOf(selected: _mangalibSites.length, total: _socialLibSites.length),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
@@ -1375,7 +1372,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    t.tr('importModal.listsToImport'),
+                    t.importModal.listsToImport,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1383,10 +1380,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                   ),
                   Text(
-                    t.tf('importModal.selectedOf', [
-                      _selectedStatuses.length,
-                      _folderOptions.length
-                    ]),
+                    t.importModal.selectedOf(selected: _selectedStatuses.length, total: _folderOptions.length),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
@@ -1486,12 +1480,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           options: [
             SegmentedOption(
               value: 'collector',
-              label: t.tr('importModal.instantCollector'),
+              label: t.importModal.instantCollector,
               icon: LucideIcons.sparkles,
             ),
             SegmentedOption(
               value: 'file',
-              label: t.tr('importModal.fileJsonCsv'),
+              label: t.importModal.fileJsonCsv,
             ),
           ],
           onChanged: (val) => setState(() => _mangalibMode = val),
@@ -1526,7 +1520,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             size: 12, color: Color(0xFF6EE7B7)),
                         const SizedBox(width: 6),
                         Text(
-                          '${t.tr('importModal.mangalibAuth.connected')}${mangalibAuth.userId.isNotEmpty ? ' · ID: ${mangalibAuth.userId}' : ''}',
+                          mangalibAuth.userId.isNotEmpty
+                              ? t.importModal.mangalibAuth.connectedWithId(
+                                  id: mangalibAuth.userId)
+                              : t.importModal.mangalibAuth.connected,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -1538,7 +1535,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    t.tr('importModal.mangalibAuth.oneClickHint'),
+                    t.importModal.mangalibAuth.oneClickHint,
                     style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFFCBD5E1),
@@ -1568,7 +1565,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                         children: [
                           const Icon(LucideIcons.sparkles, size: 14),
                           const SizedBox(width: 6),
-                          Text(t.tr('importModal.mangalibAuth.detectButton')),
+                          Text(t.importModal.mangalibAuth.detectButton),
                         ],
                       ),
                     ),
@@ -1579,7 +1576,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
         ] else ...[
           _buildFileDropArea(
-            hint: t.tr('importModal.supportsMangaLibFiles'),
+            hint: t.importModal.supportsMangaLibFiles,
             st: st,
           ),
         ],
@@ -1596,19 +1593,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildFilePickerBody(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildFilePickerBody(Translations t, TsundokuTheme theme) {
     final st = theme.sourceTheme(_provider.id);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.tr('importModal.fileLabel'),
+          title: t.importModal.fileLabel,
           dotColor: st.accent,
         ),
         const SizedBox(height: 10),
         _buildFileDropArea(
-          hint: t.tf('importModal.formats', [_fileAccept]),
+          hint: t.importModal.formats(formats: _fileAccept),
           st: st,
         ),
         const SizedBox(height: 8),
@@ -1645,8 +1642,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             const SizedBox(width: 8),
                             Text(
                               _showTemplate
-                                  ? t.tr('importModal.hideTemplate')
-                                  : t.tr('importModal.showTemplate'),
+                                  ? t.importModal.hideTemplate
+                                  : t.importModal.showTemplate,
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -1682,7 +1679,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              t.tr('importModal.templateJsonLabel')
+                              t.importModal.templateJsonLabel
                                   .toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
@@ -1707,8 +1704,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                   const SizedBox(width: 4),
                                   Text(
                                     _templateCopied
-                                        ? t.tr('importModal.templateCopied')
-                                        : t.tr('importModal.copyTemplate'),
+                                        ? t.importModal.templateCopied
+                                        : t.importModal.copyTemplate,
                                   ),
                                 ],
                               ),
@@ -1740,7 +1737,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              t.tr('importModal.templateCsvLabel')
+                              t.importModal.templateCsvLabel
                                   .toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
@@ -1758,7 +1755,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                 children: [
                                   const Icon(LucideIcons.copy, size: 12),
                                   const SizedBox(width: 4),
-                                  Text(t.tr('importModal.copyTemplate')),
+                                  Text(t.importModal.copyTemplate),
                                 ],
                               ),
                             ),
@@ -1886,7 +1883,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           _file = null;
                         });
                       },
-                      child: Text(t.tr('importModal.changeFile')),
+                      child: Text(t.importModal.changeFile),
                     ),
                   ],
                 )
@@ -1908,7 +1905,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      t.tr('importModal.dropFile'),
+                      t.importModal.dropFile,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -1930,7 +1927,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildCommonOptions(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildCommonOptions(Translations t, TsundokuTheme theme) {
     final st = theme.sourceTheme(_provider.id);
 
     return Container(
@@ -1944,7 +1941,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            t.tr('importModal.optionsTitle').toUpperCase(),
+            t.importModal.optionsTitle.toUpperCase(),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -1954,13 +1951,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
           const SizedBox(height: 12),
           _buildCheckboxRow(
-            label: t.tr('importModal.skipDuplicates'),
+            label: t.importModal.skipDuplicates,
             value: _skipDuplicates,
             accentColor: st.accent,
             onChanged: (v) => setState(() => _skipDuplicates = v ?? true),
           ),
           _buildCheckboxRow(
-            label: t.tr('importModal.addToList'),
+            label: t.importModal.addToList,
             value: _addToList,
             accentColor: st.accent,
             onChanged: (v) => setState(() => _addToList = v ?? false),
@@ -1982,14 +1979,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   Row(
                     children: [
                       _buildTabPill(
-                        label: t.tr('importModal.newList'),
+                        label: t.importModal.newList,
                         active: _listMode == 'new',
                         onTap: () => setState(() => _listMode = 'new'),
                         st: st,
                       ),
                       const SizedBox(width: 8),
                       _buildTabPill(
-                        label: t.tr('importModal.existingList'),
+                        label: t.importModal.existingList,
                         active: _listMode == 'existing',
                         onTap: () => setState(() => _listMode = 'existing'),
                         st: st,
@@ -2009,11 +2006,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: _newListNameController,
-                      placeholder: t.tf('importModal.defaultList', [_provider.label]),
+                      placeholder: t.importModal.defaultList(provider: _provider.label),
                     ),
                   ] else ...[
                     Text(
-                      t.tr('importModal.selectList'),
+                      t.importModal.selectList,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -2075,7 +2072,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  t.tr('importModal.listsToImport'),
+                  t.importModal.listsToImport,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -2083,10 +2080,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ),
                 ),
                 Text(
-                  t.tf('importModal.selectedOf', [
-                    _selectedStatuses.length,
-                    _folderOptions.length
-                  ]),
+                  t.importModal.selectedOf(selected: _selectedStatuses.length, total: _folderOptions.length),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -2183,7 +2177,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _buildSubmitButton(I18nDictionary t, TsundokuTheme theme) {
+  Widget _buildSubmitButton(Translations t, TsundokuTheme theme) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -2194,8 +2188,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             loading: _busy,
             onPressed: _busy ? null : _runImport,
             child: Text(_busy
-                ? t.tr('importModal.importing')
-                : t.tr('importModal.start')),
+                ? t.importModal.importing
+                : t.importModal.start),
           ),
         ),
       ],

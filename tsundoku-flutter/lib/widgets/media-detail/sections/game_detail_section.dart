@@ -140,16 +140,16 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
         // Games track hours without a known total: teal, no ring, no time math.
         ProgressCard(
           label: widget.progressLabel,
-          unitShort: t.tr('progress.unitShortH'),
+          unitShort: t.progress.unitShortH,
           accent: ProgressAccent.teal,
           value: widget.progressValue,
           total: 0,
           percent: 0,
           minsPerUnit: null,
-          doneLabel: t.tr('progress.playedVerb'),
-          remainLabel: t.tr('progress.remainPlayVerb'),
+          doneLabel: t.progress.playedVerb,
+          remainLabel: t.progress.remainPlayVerb,
           paceOptions: const [],
-          startHint: t.tr('progress.startHours'),
+          startHint: t.progress.startHours,
           error: widget.progressError,
           onStep: (delta) =>
               widget.onCounterChange(widget.progressValue + delta),
@@ -161,7 +161,7 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
     );
   }
 
-  Widget _achievementsSection(I18nDictionary t, TsundokuTheme th, bool isRu) {
+  Widget _achievementsSection(Translations t, TsundokuTheme th, bool isRu) {
     final filtered = _filteredAchievements;
     final paged = _pagedAchievements;
 

@@ -184,9 +184,9 @@ class _ContextMenuState extends ConsumerState<ContextMenu> {
                 listenable: _menuHold.changes,
                 builder: (context, _) => _MenuPanel(
                   items: state.items,
-                  deletingLabel: t.tr('holdToDelete.deleting'),
-                  hintLabel: t.tr('holdToDelete.hint'),
-                  title: t.tr('contextMenu.title'),
+                  deletingLabel: t.holdToDelete.deleting,
+                  hintLabel: t.holdToDelete.hint,
+                  title: t.contextMenu.title,
                   onEscape: _closeMenu,
                   expandedSubmenu: _expandedSubmenu,
                   openSubmenuToLeft: _openSubmenuToLeft,

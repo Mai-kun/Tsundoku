@@ -70,7 +70,7 @@ class _GameCardState extends ConsumerState<GameCard> {
       props: widget.props,
       hover: widget.props.showProgress
           ? CardProgressControls(
-              text: t.tf('card.hours', [_progress!.value]),
+              text: t.card.hours(hours: _progress!.value),
               onStep: _progress!.step,
               decrementDisabled: _progress!.value <= 0,
               error: _progress!.error,
@@ -80,7 +80,7 @@ class _GameCardState extends ConsumerState<GameCard> {
         title: item.title,
         subtitle: (platform?.isNotEmpty ?? false)
             ? platform!
-            : t.tr('types.game'),
+            : t.types.game,
       ),
     );
   }

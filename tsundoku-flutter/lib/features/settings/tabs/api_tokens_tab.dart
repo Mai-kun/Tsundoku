@@ -67,7 +67,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     return '${dt.year}-${pad(dt.month)}-${pad(dt.day)}';
   }
 
-  Future<void> _showCreateTokenDialog(I18nDictionary t) async {
+  Future<void> _showCreateTokenDialog(Translations t) async {
     final nameController = TextEditingController();
     final daysController = TextEditingController();
     bool isSubmitting = false;
@@ -112,7 +112,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t.tr('settingsModal.apiTokens.modalTitle'),
+                                t.settingsModal.apiTokens.modalTitle,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -121,7 +121,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                t.tr('settingsModal.apiTokens.description'),
+                                t.settingsModal.apiTokens.description,
                                 style: TextStyle(fontSize: 11, color: theme.textMuted),
                               ),
                             ],
@@ -134,7 +134,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     // Name input
                     RichText(
                       text: TextSpan(
-                        text: t.tr('settingsModal.apiTokens.nameLabel'),
+                        text: t.settingsModal.apiTokens.nameLabel,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.textSecondary),
                         children: const [
                           TextSpan(text: ' *', style: TextStyle(color: Colors.redAccent)),
@@ -145,20 +145,20 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     TsundokuTextField(
                       controller: nameController,
                       onChanged: (_) => setDialogState(() {}),
-                      placeholder: t.tr('settingsModal.apiTokens.namePlaceholder'),
+                      placeholder: t.settingsModal.apiTokens.namePlaceholder,
                     ),
                     const SizedBox(height: 14),
 
                     // Expiration days input
                     Text(
-                      t.tr('settingsModal.apiTokens.expiresInDaysLabel'),
+                      t.settingsModal.apiTokens.expiresInDaysLabel,
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.textSecondary),
                     ),
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: daysController,
                       keyboardType: TextInputType.number,
-                      placeholder: t.tr('settingsModal.apiTokens.expiresInDaysPlaceholder'),
+                      placeholder: t.settingsModal.apiTokens.expiresInDaysPlaceholder,
                     ),
                     const SizedBox(height: 24),
 
@@ -168,7 +168,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         TextButton(
                           onPressed: isSubmitting ? null : () => Navigator.of(dialogCtx).pop(null),
                           child: Text(
-                            t.tr('settingsModal.apiTokens.cancel'),
+                            t.settingsModal.apiTokens.cancel,
                             style: TextStyle(color: theme.textMuted),
                           ),
                         ),
@@ -195,7 +195,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                   } catch (e) {
                                     setDialogState(() => isSubmitting = false);
                                     _toast(
-                                      title: t.tr('toast.actionFailed'),
+                                      title: t.toast.actionFailed,
                                       description: e.toString(),
                                       type: ToastType.error,
                                     );
@@ -210,8 +210,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                               : const Icon(LucideIcons.plus, size: 14),
                           label: Text(
                             isSubmitting
-                                ? t.tr('settingsModal.apiTokens.generating')
-                                : t.tr('settingsModal.apiTokens.generateSubmit'),
+                                ? t.settingsModal.apiTokens.generating
+                                : t.settingsModal.apiTokens.generateSubmit,
                           ),
                         ),
                       ],
@@ -233,7 +233,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     }
   }
 
-  Future<void> _showTokenRevealDialog(CreateApiTokenResponse token, I18nDictionary t) async {
+  Future<void> _showTokenRevealDialog(CreateApiTokenResponse token, Translations t) async {
     bool hasCopied = false;
     final theme = TsundokuTheme.of(context);
 
@@ -283,7 +283,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                t.tr('settingsModal.apiTokens.modalTitle'),
+                                t.settingsModal.apiTokens.modalTitle,
                                 style: TextStyle(fontSize: 12, color: theme.textMuted),
                               ),
                             ],
@@ -311,7 +311,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  t.tr('settingsModal.apiTokens.warningTitle'),
+                                  t.settingsModal.apiTokens.warningTitle,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
@@ -320,7 +320,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  t.tr('settingsModal.apiTokens.warningText'),
+                                  t.settingsModal.apiTokens.warningText,
                                   style: const TextStyle(fontSize: 11, height: 1.35, color: Color(0xFFFDE68A)),
                                 ),
                               ],
@@ -367,8 +367,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             icon: Icon(hasCopied ? LucideIcons.check : LucideIcons.copy, size: 13),
                             label: Text(
                               hasCopied
-                                  ? t.tr('settingsModal.apiTokens.copied')
-                                  : t.tr('settingsModal.apiTokens.copyToken'),
+                                  ? t.settingsModal.apiTokens.copied
+                                  : t.settingsModal.apiTokens.copyToken,
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -385,7 +385,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                           side: BorderSide(color: theme.borderSubtle),
                         ),
                         onPressed: () => Navigator.of(dialogCtx).pop(),
-                        child: Text(t.tr('settingsModal.apiTokens.closeModal')),
+                        child: Text(t.settingsModal.apiTokens.closeModal),
                       ),
                     ),
                   ],
@@ -398,7 +398,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     );
   }
 
-  Future<void> _handleRevokeToken(ApiTokenSummary token, I18nDictionary t) async {
+  Future<void> _handleRevokeToken(ApiTokenSummary token, Translations t) async {
     final theme = TsundokuTheme.of(context);
 
     final confirmed = await showDialog<bool>(
@@ -437,7 +437,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t.tr('settingsModal.apiTokens.revokeConfirmTitle'),
+                            t.settingsModal.apiTokens.revokeConfirmTitle,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -446,7 +446,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            t.tr('settingsModal.apiTokens.revokeConfirmText'),
+                            t.settingsModal.apiTokens.revokeConfirmText,
                             style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
                           ),
                           const SizedBox(height: 12),
@@ -487,7 +487,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(false),
                       child: Text(
-                        t.tr('settingsModal.apiTokens.cancel'),
+                        t.settingsModal.apiTokens.cancel,
                         style: TextStyle(color: theme.textMuted),
                       ),
                     ),
@@ -500,7 +500,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       ),
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
                       icon: const Icon(LucideIcons.trash2, size: 14),
-                      label: Text(t.tr('settingsModal.apiTokens.revokeButton')),
+                      label: Text(t.settingsModal.apiTokens.revokeButton),
                     ),
                   ],
                 ),
@@ -515,14 +515,14 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       try {
         await ref.read(apiClientProvider).revokeApiToken(token.id);
         _toast(
-          title: t.tr('settingsModal.apiTokens.revokedToast'),
-          description: t.tr('toast.descSaved'),
+          title: t.settingsModal.apiTokens.revokedToast,
+          description: t.toast.descSaved,
           type: ToastType.success,
         );
         await _loadTokens();
       } catch (e) {
         _toast(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: e.toString(),
           type: ToastType.error,
         );
@@ -553,7 +553,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('settingsModal.apiTokens.title'),
+                        t.settingsModal.apiTokens.title,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -562,7 +562,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        t.tr('settingsModal.apiTokens.description'),
+                        t.settingsModal.apiTokens.description,
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.4,
@@ -587,7 +587,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       onPressed: () => platformService.openExternalUrl('/api/docs'),
                       icon: const Icon(LucideIcons.externalLink, size: 13),
                       label: Text(
-                        t.tr('settingsModal.apiTokens.docsButton'),
+                        t.settingsModal.apiTokens.docsButton,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -602,7 +602,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         onPressed: () => _showCreateTokenDialog(t),
                         icon: const Icon(LucideIcons.plus, size: 14),
                         label: Text(
-                          t.tr('settingsModal.apiTokens.createButton'),
+                          t.settingsModal.apiTokens.createButton,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -640,7 +640,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      t.tr('settingsModal.apiTokens.emptyState'),
+                      t.settingsModal.apiTokens.emptyState,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -649,7 +649,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      t.tr('settingsModal.apiTokens.description'),
+                      t.settingsModal.apiTokens.description,
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
@@ -664,7 +664,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       onPressed: () => _showCreateTokenDialog(t),
                       icon: const Icon(LucideIcons.plus, size: 14),
                       label: Text(
-                        t.tr('settingsModal.apiTokens.createButton'),
+                        t.settingsModal.apiTokens.createButton,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -730,18 +730,23 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    '${t.tr('settingsModal.apiTokens.created')}: ${_formatDate(token.createdAt)}',
+                                    t.settingsModal.apiTokens.createdAtValue(
+                                        date: _formatDate(token.createdAt)),
                                     style: TextStyle(fontSize: 11, color: theme.textMuted),
                                   ),
                                   Text('•', style: TextStyle(fontSize: 11, color: theme.textMuted)),
                                   Text(
-                                    '${t.tr('settingsModal.apiTokens.lastUsed')}: ${token.lastUsedAt != null ? _formatDate(token.lastUsedAt!) : t.tr('settingsModal.apiTokens.neverUsed')}',
+                                    t.settingsModal.apiTokens.lastUsedValue(
+                                        date: token.lastUsedAt != null
+                                            ? _formatDate(token.lastUsedAt!)
+                                            : t.settingsModal.apiTokens.neverUsed),
                                     style: TextStyle(fontSize: 11, color: theme.textSecondary),
                                   ),
                                   if (token.expiresAt != null) ...[
                                     Text('•', style: TextStyle(fontSize: 11, color: theme.textMuted)),
                                     Text(
-                                      '${t.tr('settingsModal.apiTokens.expiresAt')}: ${_formatDate(token.expiresAt!)}',
+                                      t.settingsModal.apiTokens.expiresAtValue(
+                                          date: _formatDate(token.expiresAt!)),
                                       style: const TextStyle(fontSize: 11, color: Colors.amber),
                                     ),
                                   ],
@@ -752,7 +757,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         ),
                         IconButton(
                           icon: const Icon(LucideIcons.trash2, size: 16, color: Color(0xFFF87171)),
-                          tooltip: t.tr('settingsModal.apiTokens.revokeButton'),
+                          tooltip: t.settingsModal.apiTokens.revokeButton,
                           onPressed: () => _handleRevokeToken(token, t),
                         ),
                       ],

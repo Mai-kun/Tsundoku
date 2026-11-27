@@ -212,8 +212,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('detail.autoRefreshDone'),
-          description: t.tr('toast.descUpdated'),
+          title: t.detail.autoRefreshDone,
+          description: t.toast.descUpdated,
         ),
       );
       _loadSchedule();
@@ -222,7 +222,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -249,8 +249,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('views.calendarExportIcs'),
-          description: t.tr('toast.descDeleted'),
+          title: t.views.calendarExportIcs,
+          description: t.toast.descDeleted,
         ),
       );
     } catch (error) {
@@ -258,7 +258,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       showToast(
         ref,
         ToastOptions(
-          title: t.tr('toast.actionFailed'),
+          title: t.toast.actionFailed,
           description: errorMessage(error, locale),
           type: ToastType.error,
         ),
@@ -350,32 +350,32 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     });
   }
 
-  String _kindLabel(CalendarEventKind kind, I18nDictionary t) {
+  String _kindLabel(CalendarEventKind kind, Translations t) {
     switch (kind) {
       case CalendarEventKind.autoRefresh:
-        return t.tr('views.calendarFilterAutoRefresh');
+        return t.views.calendarFilterAutoRefresh;
       case CalendarEventKind.airDate:
-        return t.tr('views.calendarFilterAirDate');
+        return t.views.calendarFilterAirDate;
       case CalendarEventKind.release:
-        return t.tr('views.calendarFilterRelease');
+        return t.views.calendarFilterRelease;
     }
   }
 
-  String _typeLabel(CalendarItemDto item, I18nDictionary t) {
+  String _typeLabel(CalendarItemDto item, Translations t) {
     if (item.isAnime == true || item.type == 'anime') {
-      return t.tr('navigation.anime');
+      return t.navigation.anime;
     }
     switch (item.type) {
       case 'manga':
-        return t.tr('types.manga');
+        return t.types.manga;
       case 'tvshow':
-        return t.tr('types.tvshow');
+        return t.types.tvshow;
       case 'movie':
-        return t.tr('types.movie');
+        return t.types.movie;
       case 'game':
-        return t.tr('types.game');
+        return t.types.game;
       case 'book':
-        return t.tr('types.book');
+        return t.types.book;
       default:
         return item.type;
     }
@@ -393,19 +393,19 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     return locale == Locale.ru ? 'эп.' : 'ep.';
   }
 
-  String _backlogTypeLabel(String type, I18nDictionary t) {
-    if (type == 'anime') return t.tr('navigation.anime');
+  String _backlogTypeLabel(String type, Translations t) {
+    if (type == 'anime') return t.navigation.anime;
     switch (type) {
       case 'manga':
-        return t.tr('types.manga');
+        return t.types.manga;
       case 'tvshow':
-        return t.tr('types.tvshow');
+        return t.types.tvshow;
       case 'movie':
-        return t.tr('types.movie');
+        return t.types.movie;
       case 'game':
-        return t.tr('types.game');
+        return t.types.game;
       case 'book':
-        return t.tr('types.book');
+        return t.types.book;
       default:
         return type;
     }
@@ -419,37 +419,25 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         : '${item.behindCount} $unit left';
   }
 
-  String? _formatBacklogPace(BacklogDeadlineDto item, Locale locale) {
+  String? _formatBacklogPace(BacklogDeadlineDto item, Translations t, Locale locale) {
     if (item.behindCount == null ||
         item.behindCount! <= 0 ||
         item.daysLeft <= 0) {
       return null;
     }
     final unit = _backlogUnit(item, locale);
-    final ru = locale == Locale.ru;
     final pacePerDay = item.behindCount! / item.daysLeft;
     if (pacePerDay >= 1) {
       final perDay = (pacePerDay * 10).ceil() / 10;
       final formatted =
           perDay.toStringAsFixed(perDay.truncateToDouble() == perDay ? 0 : 1);
-      return ru
-          ? 'Темп: ~$formatted $unit в день'
-          : 'Pace: ~$formatted $unit/day';
+      return t.views.calendarBacklogPacePerDay(rate: formatted, unit: unit);
     }
     final daysPerUnit = (item.daysLeft / item.behindCount!).ceil();
-    if (ru) {
-      final mod10 = daysPerUnit % 10;
-      final mod100 = daysPerUnit % 100;
-      final word = (mod100 >= 11 && mod100 <= 19)
-          ? 'дней'
-          : mod10 == 1
-              ? 'день'
-              : (mod10 >= 2 && mod10 <= 4)
-                  ? 'дня'
-                  : 'дней';
-      return 'Темп: 1 $unit в $daysPerUnit $word';
-    }
-    return 'Pace: 1 $unit every $daysPerUnit ${daysPerUnit == 1 ? "day" : "days"}';
+    return t.views.calendarBacklogPaceEveryDays(
+      unit: unit,
+      days: daysPerUnit,
+    );
   }
 
   String? _formatBlockerProgress(BacklogDeadlineDto item) {
@@ -461,13 +449,13 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   Widget _buildBacklogSubtitle(
     BacklogDeadlineDto item,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
     if (item.kind == CalendarEventKind.airDate) {
       final behind = _formatBacklogBehind(item, locale);
-      final pace = _formatBacklogPace(item, locale);
+      final pace = _formatBacklogPace(item, t, locale);
       final hasEpisode = item.seasonNumber != null && item.episodeNumber != null;
 
       final spans = <InlineSpan>[];
@@ -529,17 +517,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     }
   }
 
-  String _formatEventsCount(int count, Locale locale) {
-    if (locale == Locale.ru) {
-      final mod10 = count % 10;
-      final mod100 = count % 100;
-      if (mod100 >= 11 && mod100 <= 19) return '$count событий';
-      if (mod10 == 1) return '$count событие';
-      if (mod10 >= 2 && mod10 <= 4) return '$count события';
-      return '$count событий';
-    }
-    return count == 1 ? '1 event' : '$count events';
-  }
+  String _formatEventsCount(int count, Translations t) =>
+      t.views.calendarEventsCount(count: count);
 
   String? _formatItemProgress(CalendarItemDto item, Locale locale) {
     if (item.currentProgress == null) return null;
@@ -665,7 +644,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   // ── Backlog Deadlines Section ─────────────────────────────────────────────
   Widget _buildBacklogSection(
     List<BacklogDeadlineDto> backlogItems,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -684,7 +663,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
               Icon(LucideIcons.clock3, size: 16, color: tokens.accentSoft),
               const SizedBox(width: 8),
               Text(
-                t.tr('views.backlogTitle'),
+                t.views.backlogTitle,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -692,7 +671,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 ),
               ),
               Text(
-                ' · ${t.tr('views.backlogSubtitle')}',
+                ' · ${t.views.backlogSubtitle}',
                 style: TextStyle(fontSize: 12, color: tokens.textMuted),
               ),
               const SizedBox(width: 8),
@@ -835,32 +814,32 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   // ── Control Panel ─────────────────────────────────────────────────────────
   Widget _buildControlPanel(
-      I18nDictionary t, Locale locale, TsundokuTheme tokens) {
+      Translations t, Locale locale, TsundokuTheme tokens) {
     final categoryOptions = [
       PopoverOption(
-          value: 'all', label: t.tr('views.calendarFilterAllCategories')),
-      PopoverOption(value: 'manga', label: t.tr('types.manga')),
-      PopoverOption(value: 'anime', label: t.tr('navigation.anime')),
-      PopoverOption(value: 'tvshow', label: t.tr('types.tvshow')),
-      PopoverOption(value: 'movie', label: t.tr('types.movie')),
-      PopoverOption(value: 'game', label: t.tr('types.game')),
-      PopoverOption(value: 'book', label: t.tr('types.book')),
+          value: 'all', label: t.views.calendarFilterAllCategories),
+      PopoverOption(value: 'manga', label: t.types.manga),
+      PopoverOption(value: 'anime', label: t.navigation.anime),
+      PopoverOption(value: 'tvshow', label: t.types.tvshow),
+      PopoverOption(value: 'movie', label: t.types.movie),
+      PopoverOption(value: 'game', label: t.types.game),
+      PopoverOption(value: 'book', label: t.types.book),
     ];
 
     final eventKindOptions = [
       PopoverOption(
-          value: 'all', label: t.tr('views.calendarFilterAllEvents')),
+          value: 'all', label: t.views.calendarFilterAllEvents),
       PopoverOption(
           value: 'no_auto_refresh',
-          label: t.tr('views.calendarFilterNoAutoRefresh')),
+          label: t.views.calendarFilterNoAutoRefresh),
       PopoverOption(
           value: 'auto_refresh',
-          label: t.tr('views.calendarFilterOnlyAutoRefresh')),
+          label: t.views.calendarFilterOnlyAutoRefresh),
       PopoverOption(
           value: 'air_date',
-          label: t.tr('views.calendarFilterOnlyAirDate')),
+          label: t.views.calendarFilterOnlyAirDate),
       PopoverOption(
-          value: 'release', label: t.tr('views.calendarFilterOnlyRelease')),
+          value: 'release', label: t.views.calendarFilterOnlyRelease),
     ];
 
     return SizedBox(
@@ -892,7 +871,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                     child: IconButton(
                       onPressed: () => _shiftMonth(-1),
                       icon: const Icon(LucideIcons.chevronLeft, size: 17),
-                      tooltip: t.tr('views.calendarPrevMonth'),
+                      tooltip: t.views.calendarPrevMonth,
                       padding: EdgeInsets.zero,
                     ),
                   ),
@@ -929,7 +908,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                     child: IconButton(
                       onPressed: () => _shiftMonth(1),
                       icon: const Icon(LucideIcons.chevronRight, size: 17),
-                      tooltip: t.tr('views.calendarNextMonth'),
+                      tooltip: t.views.calendarNextMonth,
                       padding: EdgeInsets.zero,
                     ),
                   ),
@@ -975,7 +954,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                         const Icon(LucideIcons.rotateCcw, size: 13),
                         const SizedBox(width: 6),
                         Text(
-                          t.tr('views.calendarReset'),
+                          t.views.calendarReset,
                           style: TextStyle(
                               fontSize: 12, color: tokens.textMuted),
                         ),
@@ -1008,7 +987,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 ),
                 icon: const Icon(LucideIcons.download, size: 15),
                 label: Text(
-                  t.tr('views.calendarExportIcs'),
+                  t.views.calendarExportIcs,
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
@@ -1028,14 +1007,14 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                     _IconToggleOption(
                       active: _cellMode == 'posters',
                       icon: LucideIcons.image,
-                      label: t.tr('views.calendarCellModePosters'),
+                      label: t.views.calendarCellModePosters,
                       onTap: () => setState(() => _cellMode = 'posters'),
                       tokens: tokens,
                     ),
                     _IconToggleOption(
                       active: _cellMode == 'icons',
                       icon: LucideIcons.layers,
-                      label: t.tr('views.calendarCellModeIcons'),
+                      label: t.views.calendarCellModeIcons,
                       onTap: () => setState(() => _cellMode = 'icons'),
                       tokens: tokens,
                     ),
@@ -1057,14 +1036,14 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                   _IconToggleOption(
                     active: _mode == 'grid',
                     icon: LucideIcons.layoutGrid,
-                    label: t.tr('views.calendarViewMonth'),
+                    label: t.views.calendarViewMonth,
                     onTap: () => _setMode('grid'),
                     tokens: tokens,
                   ),
                   _IconToggleOption(
                     active: _mode == 'feed',
                     icon: LucideIcons.list,
-                    label: t.tr('views.calendarViewFeed'),
+                    label: t.views.calendarViewFeed,
                     onTap: () => _setMode('feed'),
                     tokens: tokens,
                   ),
@@ -1080,7 +1059,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   // ── Feed Mode ─────────────────────────────────────────────────────────────
   Widget _buildFeedMode(
-      I18nDictionary t, Locale locale, TsundokuTheme tokens) {
+      Translations t, Locale locale, TsundokuTheme tokens) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: _visibleDays.map((entry) {
@@ -1113,7 +1092,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        t.tr('views.calendarToday'),
+                        t.views.calendarToday,
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -1132,7 +1111,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                             color: tokens.accent.withAlpha(76)),
                       ),
                       child: Text(
-                        t.tr('views.calendarTomorrow'),
+                        t.views.calendarTomorrow,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -1142,7 +1121,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                     ),
                   const SizedBox(width: 8),
                   Text(
-                    '· ${_formatEventsCount(items.length, locale)}',
+                    '· ${_formatEventsCount(items.length, t)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textMuted,
@@ -1152,7 +1131,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                   if (_selectedDay != null)
                     TextButton(
                       onPressed: () => setState(() => _selectedDay = null),
-                      child: Text('✕ ${t.tr('views.calendarAllDays')}'),
+                      child: Text('✕ ${t.views.calendarAllDays}'),
                     ),
                 ],
               ),
@@ -1186,14 +1165,10 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                             '${_typeLabel(item, t)}${_formatItemProgress(item, locale) != null ? ' · ${_formatItemProgress(item, locale)}' : ''}',
                         eventLabel: _formatEventShortLabel(item, locale),
                         kindLabel: item.kind == CalendarEventKind.autoRefresh
-                            ? (locale == Locale.ru ? 'Проверка' : 'Check')
+                            ? t.views.calendarKindCheck
                             : item.kind == CalendarEventKind.airDate
-                                ? (locale == Locale.ru
-                                    ? 'Эпизод'
-                                    : 'Episode')
-                                : (locale == Locale.ru
-                                    ? 'Событие'
-                                    : 'Event'),
+                                ? t.views.calendarKindEpisode
+                                : t.views.calendarKindEvent,
                         isChecking: _checkingIds.contains(item.mediaId),
                         onCheckNow: () => _checkNow(item),
                         onOpenMedia: () =>
@@ -1213,7 +1188,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   // ── Grid Mode ─────────────────────────────────────────────────────────────
   Widget _buildGridMode(
-      I18nDictionary t, Locale locale, TsundokuTheme tokens) {
+      Translations t, Locale locale, TsundokuTheme tokens) {
     final cells = _computeGridCells();
     final weekdays = _weekdays(locale);
     final selectedItems =
@@ -1414,11 +1389,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                           const SizedBox(height: 2),
                           Text(
                             selectedItems.isEmpty
-                                ? (locale == Locale.ru
-                                    ? 'Нет событий'
-                                    : 'No events')
+                                ? t.views.calendarNoEvents
                                 : _formatEventsCount(
-                                    selectedItems.length, locale),
+                                    selectedItems.length, t),
                             style: TextStyle(
                                 fontSize: 12, color: tokens.textMuted),
                           ),
@@ -1434,7 +1407,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          t.tr('views.calendarToday'),
+                          t.views.calendarToday,
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -1453,7 +1426,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                               color: tokens.accent.withAlpha(76)),
                         ),
                         child: Text(
-                          t.tr('views.calendarTomorrow'),
+                          t.views.calendarTomorrow,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -1470,9 +1443,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Text(
-                      locale == Locale.ru
-                          ? 'В этот день нет запланированных событий'
-                          : 'No scheduled events on this date',
+                      t.views.calendarNoEventsOnDate,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 12, color: tokens.textMuted),
@@ -1484,9 +1455,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Text(
-                    locale == Locale.ru
-                        ? 'Выберите день в календаре'
-                        : 'Select a day in the calendar',
+                    t.views.calendarSelectDay,
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(fontSize: 12, color: tokens.textMuted),
@@ -1521,7 +1490,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   Widget _buildGroupedDayItems(
     List<CalendarItemDto> items,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -1538,7 +1507,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         if (releases.isNotEmpty) ...[
           _buildGroupHeader(
             LucideIcons.sparkles,
-            t.tr('views.calendarFilterOnlyRelease'),
+            t.views.calendarFilterOnlyRelease,
             releases.length,
             const Color(0xFFFBBF24),
           ),
@@ -1552,7 +1521,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         if (airDates.isNotEmpty) ...[
           _buildGroupHeader(
             LucideIcons.play,
-            t.tr('views.calendarFilterOnlyAirDate'),
+            t.views.calendarFilterOnlyAirDate,
             airDates.length,
             const Color(0xFF34D399),
           ),
@@ -1566,7 +1535,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         if (autoRefresh.isNotEmpty) ...[
           _buildGroupHeader(
             LucideIcons.refreshCw,
-            t.tr('views.calendarFilterOnlyAutoRefresh'),
+            t.views.calendarFilterOnlyAutoRefresh,
             autoRefresh.length,
             const Color(0xFF818CF8),
           ),
@@ -1610,7 +1579,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   Widget _buildItemCard(
     CalendarItemDto item,
-    I18nDictionary t,
+    Translations t,
     Locale locale,
     TsundokuTheme tokens,
   ) {
@@ -1890,7 +1859,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   }
 
   Widget _buildErrorBox(
-      I18nDictionary t, Locale locale, TsundokuTheme tokens) {
+      Translations t, Locale locale, TsundokuTheme tokens) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -1912,7 +1881,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 foregroundColor: Colors.white,
               ),
               icon: const Icon(LucideIcons.refreshCw, size: 15),
-              label: Text(t.tr('common.retry')),
+              label: Text(t.common.retry),
             ),
           ],
         ),
@@ -1920,7 +1889,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     );
   }
 
-  Widget _buildEmptyBox(I18nDictionary t, TsundokuTheme tokens) {
+  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
@@ -1943,7 +1912,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           ),
           const SizedBox(height: 12),
           Text(
-            t.tr('views.calendarEmptyTitle'),
+            t.views.calendarEmptyTitle,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -1952,7 +1921,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           ),
           const SizedBox(height: 4),
           Text(
-            t.tr('views.calendarEmptyHint'),
+            t.views.calendarEmptyHint,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: tokens.textMuted),
           ),

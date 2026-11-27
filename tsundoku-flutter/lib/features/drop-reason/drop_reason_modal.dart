@@ -171,7 +171,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
     }
 
     final t = ref.watch(tProvider);
-    final isRu = t.locale == Locale.ru;
+    final isRu = t.$meta.locale == AppLocale.ru;
     final options = getDropReasonsForMediaType(target.type, isAnime: target.isAnime);
 
     return TsundokuModal(
@@ -215,7 +215,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t.tr('dropReason.modalTitle'),
+                              t.dropReason.modalTitle,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -313,7 +313,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
               controller: _notesController,
               maxLength: 200,
               style: const TextStyle(fontSize: 12, color: Colors.white),
-              placeholder: t.tr('dropReason.notesPlaceholder'),
+              placeholder: t.dropReason.notesPlaceholder,
               hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               backgroundColor: const Color(0x08FFFFFF),
@@ -355,7 +355,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                         color: Color(0xCCFB7185), // rose-400/80
                       ),
                       label: Text(
-                        t.tr('dropReason.deleteReason'),
+                        t.dropReason.deleteReason,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -388,7 +388,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         child: Text(
-                          t.tr('dropReason.skip'),
+                          t.dropReason.skip,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -414,7 +414,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         child: Text(
-                          _saving ? '...' : t.tr('dropReason.save'),
+                          _saving ? '...' : t.dropReason.save,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

@@ -104,28 +104,28 @@ class SettingsViewState extends ConsumerState<SettingsView> {
     setState(() => _activeTab = tab);
   }
 
-  String _tabLabel(SettingsTab tab, I18nDictionary t) {
+  String _tabLabel(SettingsTab tab, Translations t) {
     switch (tab) {
       case SettingsTab.sources:
-        return t.tr('settingsModal.tabs.sources');
+        return t.settingsModal.tabs.sources;
       case SettingsTab.search:
-        return t.tr('settingsModal.tabs.search');
+        return t.settingsModal.tabs.search;
       case SettingsTab.backup:
-        return t.tr('settingsModal.tabs.backup');
+        return t.settingsModal.tabs.backup;
       case SettingsTab.importTab:
-        return t.tr('settingsModal.tabs.import');
+        return t.settingsModal.tabs.import;
       case SettingsTab.reading:
-        return t.tr('settingsModal.tabs.reading');
+        return t.settingsModal.tabs.reading;
       case SettingsTab.update:
-        return t.tr('settingsModal.tabs.update');
+        return t.settingsModal.tabs.update;
       case SettingsTab.storage:
-        return t.tr('settingsModal.tabs.storage');
+        return t.settingsModal.tabs.storage;
       case SettingsTab.appearance:
-        return t.tr('settingsModal.tabs.appearance');
+        return t.settingsModal.tabs.appearance;
       case SettingsTab.desktop:
-        return t.tr('settingsModal.tabs.desktop');
+        return t.settingsModal.tabs.desktop;
       case SettingsTab.apiTokens:
-        return t.tr('settingsModal.tabs.apiTokens');
+        return t.settingsModal.tabs.apiTokens;
     }
   }
 

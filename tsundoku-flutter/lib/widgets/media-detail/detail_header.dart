@@ -171,7 +171,7 @@ class DetailHeader extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      t.tr('detail.synopsisTitle').toUpperCase(),
+                      t.detail.synopsisTitle.toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w700, // font-bold
@@ -195,10 +195,10 @@ class DetailHeader extends ConsumerWidget {
                           const SizedBox(width: 4),
                           Text(
                             translatingSynopsis
-                                ? t.tr('detail.translating')
+                                ? t.detail.translating
                                 : synopsisTranslated
-                                    ? t.tr('detail.showOriginal')
-                                    : t.tr('detail.translate'),
+                                    ? t.detail.showOriginal
+                                    : t.detail.translate,
                             style: TextStyle(color: th.accentSoft),
                           ),
                         ],
@@ -229,8 +229,8 @@ class DetailHeader extends ConsumerWidget {
                           children: [
                             Text(
                               synopsisExpanded
-                                  ? t.tr('detail.collapse')
-                                  : t.tr('detail.readMore'),
+                                  ? t.detail.collapse
+                                  : t.detail.readMore,
                               style: TextStyle(
                                   color: th.accentSoft, fontSize: 12),
                             ),
@@ -248,7 +248,7 @@ class DetailHeader extends ConsumerWidget {
                   ),
               ] else
                 Text(
-                  t.tr('detail.noSynopsis'),
+                  t.detail.noSynopsis,
                   style: TextStyle(
                     fontSize: 14, // text-sm
                     color: th.textMuted, // text-muted

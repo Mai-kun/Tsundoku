@@ -41,7 +41,7 @@ class MovieFormFields extends ConsumerWidget {
           children: [
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.durationMinutes'),
+                label: t.createModal.fields.durationMinutes,
                 child: CreateTextField(
                   value: durationMinutes,
                   number: true,
@@ -52,10 +52,10 @@ class MovieFormFields extends ConsumerWidget {
             const SizedBox(width: 16), // gap-4
             Expanded(
               child: TsundokuFormField(
-                label: t.tr('createModal.fields.studio'),
+                label: t.createModal.fields.studio,
                 child: CreateTextField(
                   value: studio,
-                  hint: t.tr('createModal.placeholders.studio'),
+                  hint: t.createModal.placeholders.studio,
                   onChange: (v) => onStudioChange?.call(v),
                 ),
               ),
@@ -81,7 +81,7 @@ class MovieFormFields extends ConsumerWidget {
               ),
               const SizedBox(width: 8), // gap-2
               Text(
-                t.tr('createModal.fields.isAnime'),
+                t.createModal.fields.isAnime,
                 style: TextStyle(
                   fontSize: 14, // text-sm
                   color: th.textMuted, // text-muted

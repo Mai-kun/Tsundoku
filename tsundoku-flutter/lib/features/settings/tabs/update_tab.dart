@@ -55,7 +55,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     } catch (e) {
       final t = ref.read(tProvider);
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -74,7 +74,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       await api.applyAppUpdate();
       _toast(
         title: 'Обновление применено, сервер перезапускается...',
-        description: t.tr('toast.descActionDone'),
+        description: t.toast.descActionDone,
         type: ToastType.info,
       );
 
@@ -88,13 +88,13 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
 
       _toast(
         title: 'Сервер успешно перезапущен',
-        description: t.tr('toast.descSaved'),
+        description: t.toast.descSaved,
         type: ToastType.success,
       );
       await _handleCheckUpdate();
     } catch (e) {
       _toast(
-        title: t.tr('toast.actionFailed'),
+        title: t.toast.actionFailed,
         description: e.toString(),
         type: ToastType.error,
       );
@@ -119,7 +119,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.tr('settingsModal.tabs.update'),
+                t.settingsModal.tabs.update,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,

@@ -156,7 +156,7 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
                       borderRadius: BorderRadius.circular(999), // rounded-full
                     ),
                     child: Text(
-                      t.tr('activity.syncing'),
+                      t.activity.syncing,
                       style: const TextStyle(
                         fontSize: 10, // text-[10px]
                         fontWeight: FontWeight.w600, // font-semibold
@@ -234,7 +234,7 @@ class _NeedsReviewButtonState extends State<_NeedsReviewButton> {
   @override
   Widget build(BuildContext context) {
     return Consumer(builder: (context, ref, _) {
-      final label = ref.watch(tProvider).tr('backgroundJobs.refineBadge');
+      final label = ref.watch(tProvider).backgroundJobs.refineBadge;
       return MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),

@@ -106,7 +106,7 @@ internal static class SettingsJsoncComposer
         sb.AppendLine();
         sb.AppendLine("    // ─── Пресеты импорта ──────────────────────────────────────────────────");
         sb.AppendLine("    // Ключ — провайдер: anilist, mangalib, mal, shikimori, letterboxd, goodreads, steam, anixart, custom.");
-        sb.AppendLine("    // mode: \"profile\" — импорт по логину, \"file\" — импорт файла выгрузки.");
+        sb.AppendLine("    // mode: \"profile\" — импорт по логину, \"file\" — импорт файла, \"collector\" — сборщик MangaLib.");
         sb.AppendLine("    \"importPresets\": " + Indent(config.ImportPresets, 4) + ',');
 
         Section(sb, "Чтение и темпы прогресса");

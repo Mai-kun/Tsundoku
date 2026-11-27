@@ -146,7 +146,7 @@ public sealed class SourcesAndSearchSettings
 /// <summary>Пресет импорта одного провайдера: как пользователь импортировал библиотеку в последний раз.</summary>
 public sealed class ProviderImportPreset
 {
-    /// <summary>"profile" (импорт по логину) | "file" (импорт выгрузки).</summary>
+    /// <summary>"profile" (импорт по логину) | "file" (импорт выгрузки) | "collector" (сборщик MangaLib).</summary>
     public string Mode { get; set; } = "profile";
 
     public string? LastUsername { get; set; }
@@ -163,6 +163,15 @@ public sealed class ProviderImportPreset
     public bool AddToList { get; set; }
 
     public string? TargetListId { get; set; }
+
+    /// <summary>MangaLib: заходить и в пользовательские папки, а не только в стандартные статусы.</summary>
+    public bool? IncludeCustomFolders { get; set; }
+
+    /// <summary>Steam: синхронизировать достижения после импорта.</summary>
+    public bool? SyncAchievements { get; set; }
+
+    /// <summary>Steam: не учитывать сессии короче двух часов.</summary>
+    public bool? SkipShortSessions { get; set; }
 }
 
 /// <summary>Скорость чтения и темпы по умолчанию для степперов прогресса.</summary>
@@ -230,7 +239,16 @@ public static class UnifiedSettingValues
     public static readonly string[] AppIcon = ["default", "alt"];
     public static readonly string[] CastSize = ["large", "compact"];
     public static readonly string[] StorageMode = ["default", "portable", "custom"];
-    public static readonly string[] ImportMode = ["profile", "file"];
+    public static readonly string[] ImportMode = ["profile", "file", "collector"];
+    // Клиентский словарь сортировок шире серверного (у Flutter свои wire-значения:
+    // "newest", "updated", "rating", …), поэтому валидируется слагом, а не перечислением.
+    // Списки ниже — подсказки для JSON-схемы.
     public static readonly string[] LibrarySort = ["updatedAt", "title", "score", "progress", "releaseYear"];
     public static readonly string[] LibraryGroupBy = ["status", "type", "none"];
+
+    /// <summary>Свободный slug настройки вида библиотеки: a-z, 0-9, "_" и "-", до 32 символов.</summary>
+    public static bool IsViewSlug(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 32
+        && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 }

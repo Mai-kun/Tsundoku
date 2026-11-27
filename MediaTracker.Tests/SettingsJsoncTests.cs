@@ -471,7 +471,7 @@ public class SettingsJsoncTests : IDisposable
             Network = new NetworkSettings { ProxyEnabled = true, ProxyUrl = "ftp://bad" },
             ReadingAndPace = new ReadingAndPaceSettings { BookMinutesPerPage = 0.05, DefaultPagePace = 0 },
             MediaDetail = new MediaDetailSettings { AutoRefreshIntervalDays = 400 },
-            LibraryView = new LibraryViewSettings { DefaultSort = "banana" },
+            LibraryView = new LibraryViewSettings { DefaultSort = "Bad Sort!", DefaultGroupBy = "статус" },
         };
 
         var errors = store.Validate(config);
@@ -484,6 +484,13 @@ public class SettingsJsoncTests : IDisposable
         errors.Should().Contain(e => e.Contains("readingAndPace.defaultPagePace"));
         errors.Should().Contain(e => e.Contains("mediaDetail.autoRefreshIntervalDays"));
         errors.Should().Contain(e => e.Contains("libraryView.defaultSort"));
+        errors.Should().Contain(e => e.Contains("libraryView.defaultGroupBy"));
+        // Клиентские слаги (Flutter-словарь сортировок) валидны:
+        var clientView = new TsundokuSettingsConfig
+        {
+            LibraryView = new LibraryViewSettings { DefaultSort = "newest", DefaultGroupBy = "type" },
+        };
+        store.Validate(clientView).Should().NotContain(e => e.Contains("libraryView"));
         store.Validate(new TsundokuSettingsConfig()).Should().BeEmpty();
     }
 

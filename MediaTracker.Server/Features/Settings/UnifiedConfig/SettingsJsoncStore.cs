@@ -310,8 +310,8 @@ public sealed class SettingsJsoncStore(
         ValidateRange(errors, "readingAndPace.defaultPagePace", pace.DefaultPagePace, 1, 500);
         ValidateRange(errors, "mediaDetail.autoRefreshIntervalDays", detail.AutoRefreshIntervalDays, 1, 60);
 
-        ValidateValue(errors, "libraryView.defaultSort", view.DefaultSort, UnifiedSettingValues.LibrarySort);
-        ValidateValue(errors, "libraryView.defaultGroupBy", view.DefaultGroupBy, UnifiedSettingValues.LibraryGroupBy);
+        ValidateSlug(errors, "libraryView.defaultSort", view.DefaultSort);
+        ValidateSlug(errors, "libraryView.defaultGroupBy", view.DefaultGroupBy);
 
         return errors;
     }
@@ -804,6 +804,14 @@ public sealed class SettingsJsoncStore(
     }
 
     // ── Хелперы валидации ──
+
+    private static void ValidateSlug(IList<string> errors, string field, string? value)
+    {
+        if (!UnifiedSettingValues.IsViewSlug(value))
+        {
+            errors.Add($"{field} должен быть коротким слагом (a-z, 0-9, \"_\", \"-\"), до 32 символов.");
+        }
+    }
 
     private static void ValidateValue(IList<string> errors, string field, string? value, string[] allowed)
     {

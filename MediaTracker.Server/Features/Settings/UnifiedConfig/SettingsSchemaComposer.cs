@@ -197,7 +197,7 @@ internal static class SettingsSchemaComposer
         writer.WriteStartObject("additionalProperties");
         writer.WriteString("type", "object");
         writer.WriteStartObject("properties");
-        WriteStringEnum(writer, "mode", "Способ импорта: по профилю или из файла.", UnifiedSettingValues.ImportMode);
+        WriteStringEnum(writer, "mode", "Способ импорта: по профилю, из файла или сборщиком MangaLib.", UnifiedSettingValues.ImportMode);
         writer.WriteStartObject("lastUsername");
         writer.WriteString("description", "Логин профиля, импортированного в последний раз.");
         WriteTypeUnion(writer, "string", "null");
@@ -209,6 +209,18 @@ internal static class SettingsSchemaComposer
         writer.WriteStartObject("targetListId");
         writer.WriteString("description", "ID списка-приёмника, если импорт добавлял тайтлы в список.");
         WriteTypeUnion(writer, "string", "null");
+        writer.WriteEndObject();
+        writer.WriteStartObject("includeCustomFolders");
+        writer.WriteString("description", "MangaLib: заходить и в пользовательские папки.");
+        WriteTypeUnion(writer, "boolean", "null");
+        writer.WriteEndObject();
+        writer.WriteStartObject("syncAchievements");
+        writer.WriteString("description", "Steam: синхронизировать достижения после импорта.");
+        WriteTypeUnion(writer, "boolean", "null");
+        writer.WriteEndObject();
+        writer.WriteStartObject("skipShortSessions");
+        writer.WriteString("description", "Steam: не учитывать сессии короче двух часов.");
+        WriteTypeUnion(writer, "boolean", "null");
         writer.WriteEndObject();
         writer.WriteEndObject(); // properties
         writer.WriteEndObject(); // additionalProperties
@@ -251,9 +263,18 @@ internal static class SettingsSchemaComposer
         writer.WriteString("description", "Сортировка, группировка и компоновка библиотеки.");
         writer.WriteString("type", "object");
         writer.WriteStartObject("properties");
-        WriteStringEnum(writer, "defaultSort", "Сортировка по умолчанию.", UnifiedSettingValues.LibrarySort);
+        writer.WriteStartObject("defaultSort");
+        writer.WriteString("description",
+            "Сортировка по умолчанию: свободный слаг клиента (updatedAt, newest, updated, rating, title, …).");
+        writer.WriteString("type", "string");
+        writer.WriteString("pattern", "^[a-z0-9_-]{1,32}$");
+        writer.WriteEndObject();
         WriteBool(writer, "sortDescending", "Сортировать по убыванию.");
-        WriteStringEnum(writer, "defaultGroupBy", "Группировка по умолчанию.", UnifiedSettingValues.LibraryGroupBy);
+        writer.WriteStartObject("defaultGroupBy");
+        writer.WriteString("description", "Группировка по умолчанию: свободный слаг клиента (status, type, none, …).");
+        writer.WriteString("type", "string");
+        writer.WriteString("pattern", "^[a-z0-9_-]{1,32}$");
+        writer.WriteEndObject();
         WriteBool(writer, "homeClampRows", "Ограничивать ряды полок на главном экране.");
         writer.WriteEndObject();
         writer.WriteEndObject();

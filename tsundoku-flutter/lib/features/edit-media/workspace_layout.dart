@@ -167,10 +167,11 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
   final rightX = centerRight + 40;
 
   // Левая колонка: basics (выше) над quotes; правая: notes над images.
+  const double columnGap = 20;
   final mainH = (bandH * 0.58).floorToDouble();
-  final quotesH = bandH - mainH - 16;
+  final quotesH = bandH - mainH - columnGap;
   final notesH = (bandH * 0.38).floorToDouble();
-  final imagesH = bandH - notesH - 16;
+  final imagesH = bandH - notesH - columnGap;
 
   // Центральная колонка: alt titles под тулбаром, cover плавает ниже.
   final altH = math.min(260.0, bandH - kCoverSize.h - 60);
@@ -189,7 +190,7 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
         viewportH,
       ),
       'quotes': clampWindowRect(
-        WorkspaceRect(x: leftX, y: bandTop + mainH + 16, w: sideW, h: quotesH),
+        WorkspaceRect(x: leftX, y: bandTop + mainH + columnGap, w: sideW, h: quotesH),
         'quotes',
         viewportW,
         viewportH,
@@ -207,7 +208,7 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
         viewportH,
       ),
       'images': clampWindowRect(
-        WorkspaceRect(x: rightX, y: bandTop + notesH + 16, w: sideW, h: imagesH),
+        WorkspaceRect(x: rightX, y: bandTop + notesH + columnGap, w: sideW, h: imagesH),
         'images',
         viewportW,
         viewportH,

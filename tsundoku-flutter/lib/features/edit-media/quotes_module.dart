@@ -316,8 +316,10 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                       padding: const EdgeInsets.all(12), // p-3
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _kAmber400Faint),
-                        color: const Color(0x05F59E0B), // amber-500/[0.02]
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.07),
+                        ),
+                        color: Colors.white.withValues(alpha: 0.02),
                       ),
                       child: _editingId == quote.id
                           ? Column(

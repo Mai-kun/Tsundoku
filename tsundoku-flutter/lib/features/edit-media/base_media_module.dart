@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart' as intl;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,9 +284,9 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
   }
 }
 
-/// Нативный выбор даты (showDatePicker) с читаемым форматированием,
+/// Нативный выбор даты (showDatePicker) с локализованным отображением,
 /// сохранением ISO-8601 для API и кнопкой быстрой очистки.
-class _DatePickerField extends StatelessWidget {
+class _DatePickerField extends ConsumerWidget {
   final String value;
   final ValueChanged<String> onChange;
   final String label;
@@ -300,8 +302,9 @@ class _DatePickerField extends StatelessWidget {
     return DateTime.tryParse(value);
   }
 
-  String _formatDisplay(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  String _formatDisplay(DateTime date, Locale locale) {
+    initializeDateFormatting(locale.wire, null);
+    return intl.DateFormat('d MMM y', locale.wire).format(date);
   }
 
   Future<void> _pickDate(BuildContext context) async {
@@ -332,10 +335,11 @@ class _DatePickerField extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final date = _parsedDate;
     final th = TsundokuTheme.of(context);
-    final displayText = date != null ? _formatDisplay(date) : '—';
+    final locale = ref.watch(i18nProvider);
+    final displayText = date != null ? _formatDisplay(date, locale) : '—';
 
     return InkWell(
       onTap: () => _pickDate(context),

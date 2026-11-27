@@ -94,9 +94,11 @@ void main() {
       final alt = layout.windows['alt']!;
       // main выше quotes, notes выше images.
       expect(main.y, lessThan(quotes.y));
+      expect(quotes.y - (main.y + main.h), greaterThanOrEqualTo(20));
       expect(main.x, lessThan(alt.x));
       expect(notes.x, greaterThan(alt.x));
       expect(notes.y, lessThan(images.y));
+      expect(images.y - (notes.y + notes.h), greaterThanOrEqualTo(20));
       // Центральная колонка: alt над cover.
       expect(alt.y + alt.h, lessThan(layout.cover.y));
     });

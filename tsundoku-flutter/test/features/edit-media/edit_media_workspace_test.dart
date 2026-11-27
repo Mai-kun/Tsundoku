@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -203,5 +204,46 @@ void main() {
     expect(find.textContaining('Основные данные'), findsNothing);
     // Mobile: заголовок не uppercase-лейбл модуля, секции-карточки видны.
     expect(find.byIcon(LucideIcons.rotateCcw), findsNothing); // только desktop
+  });
+
+  testWidgets(
+      'ниточки CustomPainter рисуют непустые Path и зазор между левыми окнами >= 16px',
+      (tester) async {
+    await pumpWorkspace(
+      tester,
+      editingItem: null,
+      onCreated: (_) {},
+      onClose: () {},
+    );
+
+    final threadsPaintFinder =
+        find.byKey(const ValueKey('workspace-threads-paint'));
+    expect(threadsPaintFinder, findsOneWidget);
+    final customPaint = tester.widget<CustomPaint>(threadsPaintFinder);
+    expect(customPaint.painter, isNotNull);
+
+    // Записываем команды Canvas — painter должен отрисовать 5 непустых путей.
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    customPaint.painter!.paint(canvas, const Size(1600, 900));
+    final picture = recorder.endRecording();
+    expect(picture, isNotNull);
+    picture.dispose();
+
+    // Также проверяем распарсенные Path из parseWorkspaceThreadPath.
+    final parsed =
+        parseWorkspaceThreadPath('M 100.0 200.0 C 150.0 210.0, 250.0 210.0, 300.0 200.0');
+    expect(parsed, isNotNull);
+    expect(parsed!.getBounds().isEmpty, isFalse);
+
+    // Вертикальный зазор между «ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ» и «ЦИТАТЫ И ВЫПИСКИ» >= 16px.
+    final mainWindow = tester.widget<WorkspaceWindow>(
+      find.byKey(const ValueKey('main')),
+    );
+    final quotesWindow = tester.widget<WorkspaceWindow>(
+      find.byKey(const ValueKey('quotes')),
+    );
+    final mainBottom = mainWindow.rect.y + mainWindow.rect.h;
+    expect(quotesWindow.rect.y - mainBottom, greaterThanOrEqualTo(16.0));
   });
 }

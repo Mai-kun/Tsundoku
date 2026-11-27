@@ -212,4 +212,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(started, isNotNull);
   });
+
+  testWidgets('выбранные даты отображаются в локализованном формате',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: SizedBox(
+            width: 620,
+            child: BaseMediaModule(
+              type: MediaType.game,
+              title: 'x',
+              score: '',
+              status: MediaStatus.completed,
+              startedAt: '2026-11-12',
+              finishedAt: '',
+              onTypeChange: (_) {},
+              onTitleChange: (_) {},
+              onScoreChange: (_) {},
+              onStatusChange: (_) {},
+              onStartedAtChange: (_) {},
+              onFinishedAtChange: (_) {},
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('2026-11-12'), findsNothing);
+    expect(find.textContaining('12 нояб. 2026'), findsOneWidget);
+  });
 }

@@ -139,6 +139,12 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncThreadLoop();
+  }
+
+  @override
   void didUpdateWidget(covariant EditMediaWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
 
@@ -163,10 +169,16 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       // Загрузить (или переклампить) сохранённую раскладку при каждом открытии.
       final size = MediaQuery.sizeOf(context);
       loadLayout(size.width, size.height).then((layout) {
-        if (mounted && widget.isOpen) setState(() => _layout = layout);
+        if (!mounted || !widget.isOpen) return;
+        setState(() => _layout = layout);
+        _recomputeThreadPaths();
       });
     }
 
+    _syncThreadLoop();
+  }
+
+  void _syncThreadLoop() {
     // Живые нити: тикер активен, пока открыт + desktop.
     final desktop = MediaQuery.sizeOf(context).width >= 1024;
     if (widget.isOpen && desktop) {
@@ -174,7 +186,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     } else {
       _threadTicker?.dispose();
       _threadTicker = null;
-      if (!widget.isOpen) {
+      if (!widget.isOpen && (_draggingId != null || _hoveredId != null)) {
         setState(() {
           _draggingId = null;
           _hoveredId = null;
@@ -183,16 +195,32 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
   }
 
+  void _recomputeThreadPaths() {
+    if (_springs.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
+    for (final thread in _kThreads) {
+      final spring = _springs[thread.key];
+      if (spring == null) continue;
+      final target =
+          nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
+      _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
+    }
+  }
+
   void _startThreadLoop() {
     if (_threadTicker != null) return;
     final ticker = createTicker(_onTick);
     _threadTicker = ticker;
-    // Инициализация пружин (фаза = index * 1.3, как в Svelte).
+    // Инициализация пружин (фаза = index * 1.3, как в Svelte) + мгновенный
+    // первый шаг, чтобы нити были видны сразу на первом кадре.
     _springs.clear();
+    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
     for (var index = 0; index < _kThreads.length; index++) {
       final thread = _kThreads[index];
       final target = nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
-      _springs[thread.key] = ThreadSpring(target, (index * 1.3 * 100).round());
+      final spring = ThreadSpring(target, (index * 1.3 * 100).round());
+      _springs[thread.key] = spring;
+      _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
     }
     ticker.start();
   }
@@ -264,6 +292,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _zMap['cover'] = 1;
       _topZ = 10;
     });
+    _recomputeThreadPaths();
     await _persist();
   }
 
@@ -988,13 +1017,15 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       ..sort((a, b) => (_zMap[a] ?? 2).compareTo(_zMap[b] ?? 2));
 
     return [
-      // Thread layer (за окнами).
+      // Thread layer (над бэкдропом, за окнами и обложкой).
       Positioned.fill(
         child: IgnorePointer(
           child: CustomPaint(
+            key: const ValueKey('workspace-threads-paint'),
             painter: _ThreadsPainter(
               notifier: _threadsNotifier,
               isThreadActive: _isThreadActive,
+              accentBright: th.accentBright,
             ),
           ),
         ),
@@ -1270,14 +1301,17 @@ class ThreadsNotifier extends ChangeNotifier {
   }
 }
 
-/// Рисование нитей (stroke 1.5; активная — accent 0.65, покой — white 0.16).
+/// Рисование нитей: в покое white/24 stroke 1.8, при наведении/перетаскивании
+/// accentBright/75 stroke 2.2.
 class _ThreadsPainter extends CustomPainter {
   final ThreadsNotifier notifier;
   final bool Function(({String key, String from, String to})) isThreadActive;
+  final Color accentBright;
 
   _ThreadsPainter({
     required this.notifier,
     required this.isThreadActive,
+    required this.accentBright,
   }) : super(repaint: notifier);
 
   @override
@@ -1291,30 +1325,34 @@ class _ThreadsPainter extends CustomPainter {
     ]) {
       final d = notifier.pathOf(thread.key);
       if (d == null) continue;
-      final path = _parseBezierPath(d);
+      final path = parseWorkspaceThreadPath(d);
       if (path == null) continue;
+      final active = isThreadActive(thread);
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = isThreadActive(thread)
-            ? const Color(0xA68B7CF6) // rgba(139, 124, 246, 0.65)
-            : const Color(0x29FFFFFF); // rgba(255, 255, 255, 0.16)
+        ..strokeWidth = active ? 2.2 : 1.8
+        ..color = active
+            ? accentBright.withValues(alpha: 0.75)
+            : Colors.white.withValues(alpha: 0.24);
       canvas.drawPath(path, paint);
     }
   }
 
-  /// Парсер строки `M x y C c1x c1y, c2x c2y, x y` (формат ThreadSpring.step).
-  Path? _parseBezierPath(String d) {
-    final numbers =
-        RegExp(r'-?\d+(?:\.\d+)?').allMatches(d).map((m) => double.parse(m.group(0)!)).toList();
-    if (numbers.length != 8) return null;
-    return Path()
-      ..moveTo(numbers[0], numbers[1])
-      ..cubicTo(numbers[2], numbers[3], numbers[4], numbers[5], numbers[6], numbers[7]);
-  }
-
   @override
-  bool shouldRepaint(_ThreadsPainter oldDelegate) => false;
+  bool shouldRepaint(_ThreadsPainter oldDelegate) =>
+      oldDelegate.accentBright != accentBright;
+}
+
+/// Парсер строки `M x y C c1x c1y, c2x c2y, x y` (формат ThreadSpring.step).
+Path? parseWorkspaceThreadPath(String d) {
+  final numbers = RegExp(r'-?\d+(?:\.\d+)?')
+      .allMatches(d)
+      .map((m) => double.parse(m.group(0)!))
+      .toList();
+  if (numbers.length != 8) return null;
+  return Path()
+    ..moveTo(numbers[0], numbers[1])
+    ..cubicTo(numbers[2], numbers[3], numbers[4], numbers[5], numbers[6], numbers[7]);
 }
 
 /// jsonDecode без throw (обёртка для parseQuotes).

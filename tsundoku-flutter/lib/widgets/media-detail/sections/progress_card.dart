@@ -1033,6 +1033,7 @@ class _QuietButtonState extends State<_QuietButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = !widget.disabled;
+    final th = TsundokuTheme.of(context);
     return Semantics(
       button: true,
       label: widget.label, // aria-label card.decrement
@@ -1065,14 +1066,16 @@ class _QuietButtonState extends State<_QuietButton> {
                     ? Colors.white.withAlpha(15)
                     : Colors.transparent,
               ),
-              child: Icon(
-                widget.icon,
-                size: 15,
-                color: widget.disabled
-                    ? Colors.white.withAlpha(102)
-                    : _hovered
-                        ? Colors.white
-                        : const Color(0xFF94A3B8),
+              child: Center(
+                child: Icon(
+                  widget.icon,
+                  size: 16,
+                  color: widget.disabled
+                      ? th.textMuted.withValues(alpha: 0.45)
+                      : _hovered
+                          ? Colors.white
+                          : th.textSecondary,
+                ),
               ),
             ),
           ),

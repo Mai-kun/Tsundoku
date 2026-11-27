@@ -940,6 +940,29 @@ class _SourceLink extends StatelessWidget {
   }
 }
 
+/// Shared hover wrapper for source row action controls (0.55 at rest → 1.0 on hover).
+class _SourceActionHover extends StatefulWidget {
+  final Widget Function(BuildContext context, bool hovered) builder;
+
+  const _SourceActionHover({required this.builder});
+
+  @override
+  State<_SourceActionHover> createState() => _SourceActionHoverState();
+}
+
+class _SourceActionHoverState extends State<_SourceActionHover> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: widget.builder(context, _hovered),
+    );
+  }
+}
+
 /// Кнопка счётчика полей: число + переворачивающийся шеврон.
 class _FieldsCountButton extends StatelessWidget {
   final int count;
@@ -964,32 +987,38 @@ class _FieldsCountButton extends StatelessWidget {
         button: true,
         label: tooltip,
         toggled: expanded, // aria-expanded
-        child: GestureDetector(
-          onTap: onTap,
-          child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 4, vertical: 4), // px-1 py-1
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: Colors.white.withAlpha(128), // text-white/50
-                  ),
+        child: _SourceActionHover(
+          builder: (context, hovered) {
+            final color = hovered
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.55);
+            return GestureDetector(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 4, vertical: 4), // px-1 py-1
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 12, // text-xs
+                        fontWeight: FontWeight.w500, // font-medium
+                        color: color,
+                      ),
+                    ),
+                    AnimatedRotation(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      turns: expanded ? 0.5 : 0.0, // rotate-180
+                      child: Icon(LucideIcons.chevronDown, size: 12, color: color),
+                    ),
+                  ],
                 ),
-                AnimatedRotation(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  turns: expanded ? 0.5 : 0.0, // rotate-180
-                  child: Icon(LucideIcons.chevronDown,
-                      size: 12, color: Colors.white.withAlpha(128)),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -1017,12 +1046,20 @@ class _IconLinkButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
-        child: GestureDetector(
-          onTap: () => platformService.openExternalUrl(url),
-          child: SizedBox(
-            width: 28, // h-7 w-7
-            height: 28,
-            child: Icon(icon, size: 14, color: Colors.white.withAlpha(115)),
+        child: _SourceActionHover(
+          builder: (context, hovered) => GestureDetector(
+            onTap: () => platformService.openExternalUrl(url),
+            child: SizedBox(
+              width: 28, // h-7 w-7
+              height: 28,
+              child: Icon(
+                icon,
+                size: 14,
+                color: hovered
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.55),
+              ),
+            ),
           ),
         ),
       ),
@@ -1051,17 +1088,21 @@ class _CrownButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
-        child: GestureDetector(
-          onTap: busy ? null : onTap,
-          child: SizedBox(
-            width: 28, // h-7 w-7
-            height: 28,
-            child: Icon(
-              LucideIcons.crown,
-              size: 15,
-              color: busy
-                  ? Colors.white.withAlpha(51) // disabled:opacity-50
-                  : Colors.white.withAlpha(115), // text-white/45 заметная иконка
+        child: _SourceActionHover(
+          builder: (context, hovered) => GestureDetector(
+            onTap: busy ? null : onTap,
+            child: SizedBox(
+              width: 28, // h-7 w-7
+              height: 28,
+              child: Icon(
+                LucideIcons.crown,
+                size: 15,
+                color: busy
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : hovered
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.55),
+              ),
             ),
           ),
         ),
@@ -1071,7 +1112,7 @@ class _CrownButton extends StatelessWidget {
 }
 
 /// Плоская иконочная кнопка (Pencil/Trash2): hover-цвета.
-class _PlainIconButton extends StatefulWidget {
+class _PlainIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final bool danger;
@@ -1087,35 +1128,26 @@ class _PlainIconButton extends StatefulWidget {
   });
 
   @override
-  State<_PlainIconButton> createState() => _PlainIconButtonState();
-}
-
-class _PlainIconButtonState extends State<_PlainIconButton> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.tooltip,
+      message: tooltip,
       child: Semantics(
         button: true,
-        label: widget.tooltip,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
+        label: tooltip,
+        child: _SourceActionHover(
+          builder: (context, hovered) => GestureDetector(
+            onTap: onTap,
             child: SizedBox(
               width: 28, // h-7 w-7
               height: 28,
               child: Icon(
-                widget.icon,
+                widgetIcon,
                 size: 14,
-                color: _hovered
-                    ? (widget.danger
+                color: hovered
+                    ? (danger
                         ? const Color(0xFFF87171) // hover:text-rose-400
                         : Colors.white) // hover:text-white
-                    : Colors.white.withAlpha(115), // text-white/45 заметные иконки
+                    : Colors.white.withValues(alpha: 0.55),
               ),
             ),
           ),
@@ -1123,4 +1155,6 @@ class _PlainIconButtonState extends State<_PlainIconButton> {
       ),
     );
   }
+
+  IconData get widgetIcon => icon;
 }

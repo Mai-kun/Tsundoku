@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
@@ -236,5 +237,21 @@ void main() {
 
     await pumpCard(tester, value: 50, total: 100, percent: 50);
     expect(milestoneDots, findsNWidgets(4));
+  });
+
+  testWidgets('видимая иконка LucideIcons.minus на кнопке уменьшения и шаг -1',
+      (tester) async {
+    final steps = <int>[];
+    await pumpCard(tester, value: 6, total: 12, onStep: steps.add);
+
+    final minusFinder = find.byIcon(LucideIcons.minus);
+    expect(minusFinder, findsOneWidget);
+    final minusIcon = tester.widget<Icon>(minusFinder);
+    expect(minusIcon.size, 16);
+    expect(minusIcon.color, const Color(0xFFD1D5DB)); // textSecondary
+
+    await tester.tap(minusFinder);
+    await tester.pump();
+    expect(steps, [-1]);
   });
 }

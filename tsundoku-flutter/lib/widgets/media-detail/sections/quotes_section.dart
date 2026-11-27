@@ -611,12 +611,10 @@ class _QuoteCardState extends State<_QuoteCard> {
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
           color: _hovered
-              ? const Color(0x66FBBF24) // hover:border-amber-400/40
-              : const Color(0x33FBBF24), // border-amber-400/20
+              ? widget.th.borderStrong
+              : Colors.white.withValues(alpha: 0.07),
         ),
-        color: _hovered
-            ? const Color(0x0AF59E0B) // hover:bg-amber-500/[0.04]
-            : const Color(0x05F59E0B), // bg-amber-500/[0.02]
+        color: Colors.white.withValues(alpha: _hovered ? 0.04 : 0.02),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

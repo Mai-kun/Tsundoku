@@ -8,24 +8,20 @@ namespace MediaTracker.Tests;
 public class FlutterDesktopLauncherTests
 {
     [Fact]
-    public void CommandLineOptions_ShouldParseNoUiAndWebFlags()
+    public void CommandLineOptions_ShouldParseNoUiAndNoBrowserFlags()
     {
         var opts1 = CommandLineOptions.Parse(["--no-ui"]);
         opts1.StartMinimized.Should().BeTrue();
-        opts1.PreferWebBrowser.Should().BeFalse();
+        opts1.NoUi.Should().BeTrue();
 
         var opts2 = CommandLineOptions.Parse(["--no-browser"]);
         opts2.StartMinimized.Should().BeTrue();
-        opts2.PreferWebBrowser.Should().BeFalse();
+        opts2.NoUi.Should().BeTrue();
 
-        var opts3 = CommandLineOptions.Parse(["--web"]);
-        opts3.PreferWebBrowser.Should().BeTrue();
-        opts3.StartMinimized.Should().BeFalse();
-
-        var opts4 = CommandLineOptions.Parse(["--no-ui", "--web", "--port", "5099"]);
-        opts4.StartMinimized.Should().BeTrue();
-        opts4.PreferWebBrowser.Should().BeTrue();
-        opts4.Port.Should().Be(5099);
+        var opts3 = CommandLineOptions.Parse(["--no-ui", "--port", "5099"]);
+        opts3.StartMinimized.Should().BeTrue();
+        opts3.NoUi.Should().BeTrue();
+        opts3.Port.Should().Be(5099);
     }
 
     [Fact]
@@ -137,8 +133,6 @@ public class FlutterDesktopLauncherTests
     [Fact]
     public void OpenUrl_ShouldGracefullyFallbackToHeadlessWhenUiMissing()
     {
-        // When not in web mode and UI binary is missing, OpenUrl must not throw or crash
-        BrowserLauncher.PreferWebBrowser = false;
         BrowserLauncher.ApplySettings(BrowserLauncher.DefaultLaunchMode, BrowserLauncher.DefaultCloseAction);
 
         var act = () => BrowserLauncher.OpenUrl("http://127.0.0.1:5099");
@@ -146,44 +140,21 @@ public class FlutterDesktopLauncherTests
     }
 
     [Fact]
-    public void ResolveLaunchTarget_ShouldRespectBrowserTabSettingOverNativeFlutterUi()
+    public void ResolveLaunchTarget_ShouldPreferNativeFlutterUiOrHeadless()
     {
-        var previousWeb = BrowserLauncher.PreferWebBrowser;
-        var previousMode = BrowserLauncher.LaunchMode;
-        var previousClose = BrowserLauncher.CloseAction;
+        var nativeTarget = BrowserLauncher.ResolveLaunchTarget(
+            "http://127.0.0.1:5000",
+            findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
+        nativeTarget.Should().Be(BrowserLauncher.LaunchTarget.NativeFlutterUi);
 
-        try
-        {
-            BrowserLauncher.PreferWebBrowser = false;
+        var missingTarget = BrowserLauncher.ResolveLaunchTarget(
+            "http://127.0.0.1:5000",
+            findFlutterUiBinary: () => null);
+        missingTarget.Should().Be(BrowserLauncher.LaunchTarget.HeadlessMissingUi);
 
-            // Even when native tsundoku_flutter binary exists, "browser_tab" must open the system browser tab.
-            BrowserLauncher.ApplySettings("browser_tab", "minimize_to_tray");
-            var tabTarget = BrowserLauncher.ResolveLaunchTarget(
-                "http://127.0.0.1:5000",
-                preferAppWindow: true,
-                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
-            tabTarget.Should().Be(BrowserLauncher.LaunchTarget.SystemBrowserTab);
-
-            // In "app_window" mode, native Flutter UI is selected when present.
-            BrowserLauncher.ApplySettings("app_window", "minimize_to_tray");
-            var nativeTarget = BrowserLauncher.ResolveLaunchTarget(
-                "http://127.0.0.1:5000",
-                preferAppWindow: true,
-                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
-            nativeTarget.Should().Be(BrowserLauncher.LaunchTarget.NativeFlutterUi);
-
-            // CLI --web forces system browser tab regardless of LaunchMode.
-            BrowserLauncher.PreferWebBrowser = true;
-            var cliWebTarget = BrowserLauncher.ResolveLaunchTarget(
-                "http://127.0.0.1:5000",
-                preferAppWindow: true,
-                findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
-            cliWebTarget.Should().Be(BrowserLauncher.LaunchTarget.SystemBrowserTab);
-        }
-        finally
-        {
-            BrowserLauncher.PreferWebBrowser = previousWeb;
-            BrowserLauncher.ApplySettings(previousMode, previousClose);
-        }
+        var logsTarget = BrowserLauncher.ResolveLaunchTarget(
+            "http://127.0.0.1:5000/api/logs/latest",
+            findFlutterUiBinary: () => "/fake/ui/tsundoku_flutter.exe");
+        logsTarget.Should().Be(BrowserLauncher.LaunchTarget.SystemBrowserLogs);
     }
 }

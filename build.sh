@@ -89,21 +89,9 @@ fi
 echo "==> Очистка dist/..."
 rm -rf dist && mkdir -p dist/Tsundoku-Portable
 
-# 1. Фронтенд: компиляция Flutter Web Canvas (WASM) и копирование в MediaTracker.Server/wwwroot
-echo "==> Шаг 1: Сборка Flutter Web Canvas (WASM)..."
-rm -rf MediaTracker.Server/wwwroot
-mkdir -p MediaTracker.Server/wwwroot
-(cd tsundoku-flutter && flutter build web --wasm)
-cp -r tsundoku-flutter/build/web/* MediaTracker.Server/wwwroot/
-
-if [ ! -f MediaTracker.Server/wwwroot/index.html ]; then
-  echo "ОШИБКА: MediaTracker.Server/wwwroot/index.html не найден — Web-билд не собрался?" >&2
-  exit 1
-fi
-
-# 2. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
+# 1. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
 if [ "$TARGET" = "windows" ]; then
-  echo "==> Шаг 2: Сборка нативного Flutter Desktop (Windows Release)..."
+  echo "==> Шаг 1: Сборка нативного Flutter Desktop (Windows Release)..."
   (cd tsundoku-flutter && flutter build windows --release)
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/windows/x64/runner/Release/* dist/Tsundoku-Portable/ui/
@@ -112,7 +100,7 @@ if [ "$TARGET" = "windows" ]; then
     exit 1
   fi
 else
-  echo "==> Шаг 2: Сборка нативного Flutter Desktop (Linux Release)..."
+  echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
   (cd tsundoku-flutter && flutter build linux --release)
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/linux/x64/release/bundle/* dist/Tsundoku-Portable/ui/
@@ -123,10 +111,10 @@ else
   fi
 fi
 
-# 3. Актуальная OpenAPI-схема: генерация идёт на обычной (не-AOT) Release-сборке —
+# 2. Актуальная OpenAPI-схема: генерация идёт на обычной (не-AOT) Release-сборке —
 #    процесс строит хост в памяти с временной папкой данных и закрывается сразу после
-#    выгрузки файла: сервер, браузер, трей, воркеры и миграции реальной БД не запускаются.
-echo "==> Шаг 3: Экспорт openapi.json..."
+#    выгрузки файла: сервер, трей, воркеры и миграции реальной БД не запускаются.
+echo "==> Шаг 2: Экспорт openapi.json..."
 if [ "$TARGET" = "windows" ]; then
   MSYS_NO_PATHCONV=1 dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false --nologo -v q
   SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll"
@@ -138,16 +126,16 @@ else
 fi
 dotnet "$SERVER_DLL" --export-openapi dist/Tsundoku-Portable/openapi.json
 
-# 4. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
+# 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
 if [ "$TARGET" = "windows" ]; then
-  echo "==> Шаг 4: Публикация NativeAOT (dotnet publish -r win-x64)..."
+  echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r win-x64)..."
   dotnet publish MediaTracker.Server -c Release -r win-x64 -o dist/Tsundoku-Portable
   if [ ! -f dist/Tsundoku-Portable/Tsundoku.exe ]; then
     echo "ОШИБКА: dist/Tsundoku-Portable/Tsundoku.exe не найден." >&2
     exit 1
   fi
 else
-  echo "==> Шаг 4: Публикация NativeAOT (dotnet publish -r linux-x64)..."
+  echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r linux-x64)..."
   dotnet publish MediaTracker.Server -c Release -r linux-x64 -o dist/Tsundoku-Portable
   chmod +x dist/Tsundoku-Portable/Tsundoku
 
@@ -157,29 +145,24 @@ else
   mv dist/Tsundoku-Portable/*.so* dist/Tsundoku-Portable/lib/ 2>/dev/null || true
 fi
 
-# Убедимся, что wwwroot присутствует в портативной папке
-if [ ! -f dist/Tsundoku-Portable/wwwroot/index.html ]; then
-  cp -r MediaTracker.Server/wwwroot dist/Tsundoku-Portable/
-fi
-
 if [ "$TARGET" = "windows" ]; then
   echo "==> Сборка завершена успешно!"
   echo "    Портативная папка: dist/Tsundoku-Portable/Tsundoku.exe (сервер + трей + лаунчер + ui/)"
   exit 0
 fi
 
-# 5. Linux-специфичные файлы: установщики, .desktop и монолитный AppImage
+# 4. Linux-специфичные файлы: установщики, .desktop и монолитный AppImage
 cp install-linux.sh uninstall-linux.sh dist/Tsundoku-Portable/
 chmod +x dist/Tsundoku-Portable/install-linux.sh dist/Tsundoku-Portable/uninstall-linux.sh
 
-echo "==> Шаг 5: Упаковка AppImage..."
+echo "==> Шаг 4: Упаковка AppImage..."
 cat > dist/Tsundoku-Portable/Tsundoku.desktop <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Tsundoku
 Comment=Персональный трекер медиатеки
 Exec=/opt/tsundoku/Tsundoku
-Icon=/opt/tsundoku/wwwroot/icons/default.png
+Icon=/opt/tsundoku/tsundoku.png
 Categories=Office;Viewer;
 Terminal=false
 StartupWMClass=tsundoku_flutter
@@ -193,7 +176,6 @@ chmod +x "$APPDIR/bin/Tsundoku"
 
 cp dist/Tsundoku-Portable/lib/*.so* "$APPDIR/bin/" 2>/dev/null || true
 chmod +x "$APPDIR/bin/"*.so* 2>/dev/null || true
-cp -r dist/Tsundoku-Portable/wwwroot "$APPDIR/wwwroot"
 
 mkdir -p "$APPDIR/ui"
 cp -r dist/Tsundoku-Portable/ui/* "$APPDIR/ui/"

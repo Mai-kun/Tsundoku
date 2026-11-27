@@ -105,7 +105,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Update="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Update="appsettings.json" CopyToPublishDirectory="Never" />
         <Content Update="web.config" CopyToPublishDirectory="Never" />
         <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />

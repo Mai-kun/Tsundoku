@@ -342,23 +342,38 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     return const Color(0xFF94A3B8); // text-slate-400
   }
 
-  Widget _cardGrid(BuildContext context, List<RelatedEntry> entries, TsundokuTheme th) {
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1024
-        ? 5
-        : width >= 768
-            ? 4
-            : width >= 640
-                ? 3
-                : 2;
-    final gap = 12.0; // gap-3
-    final cardWidth = ((width - 48 - gap * (columns - 1)) / columns)
-        .clamp(120.0, 400.0);
+  Widget _responsiveGrid(
+      BuildContext context, List<Widget> Function(double cardWidth) buildItems) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = MediaQuery.sizeOf(context).width;
+        final availableWidth =
+            constraints.maxWidth.isFinite ? constraints.maxWidth : screenWidth;
+        final columns = screenWidth >= 1280
+            ? 5
+            : screenWidth >= 960
+                ? 4
+                : screenWidth >= 640
+                    ? 3
+                    : 2;
+        const gap = 12.0; // gap-3
+        final cardWidth = ((availableWidth - gap * (columns - 1)) / columns)
+            .clamp(120.0, double.infinity)
+            .floorToDouble();
 
-    return Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      children: [
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: buildItems(cardWidth),
+        );
+      },
+    );
+  }
+
+  Widget _cardGrid(BuildContext context, List<RelatedEntry> entries, TsundokuTheme th) {
+    return _responsiveGrid(
+      context,
+      (cardWidth) => [
         for (final rel in entries)
           SizedBox(
             width: cardWidth,
@@ -369,22 +384,9 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 
   Widget _loadingGrid(TsundokuTheme th) {
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1024
-        ? 5
-        : width >= 768
-            ? 4
-            : width >= 640
-                ? 3
-                : 2;
-    final gap = 12.0;
-    final cardWidth = ((width - 48 - gap * (columns - 1)) / columns)
-        .clamp(120.0, 400.0);
-
-    return Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      children: [
+    return _responsiveGrid(
+      context,
+      (cardWidth) => [
         for (var idx = 0; idx < 5; idx++)
           SizedBox(
             width: cardWidth,
@@ -396,7 +398,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                     borderRadius: BorderRadius.circular(12), // rounded-xl
                     color: th.bgSurface, // panel-line
                   ),
-                  child: AspectRatio(aspectRatio: 2 / 3),
+                  child: const AspectRatio(aspectRatio: 2 / 3),
                 ),
                 const SizedBox(height: 8), // space-y-2
                 FractionallySizedBox(

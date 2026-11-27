@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/panels/related_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/related_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/recommendations_tab.dart';
 
@@ -134,5 +135,78 @@ void main() {
 
     // RelatedPanel-контент (детали — в тестах панели); здесь — не падает.
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('RelatedPanel: компактная 5-колоночная сетка на 1920×1080',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = HttpClientAdapterStub();
+    final container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+
+    final entries = [
+      for (var i = 1; i <= 6; i++)
+        RelatedEntry(
+          id: 'rel-$i',
+          title: 'Related Title $i',
+          type: 'anime',
+          year: 2020 + i,
+        ),
+    ];
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Material(
+          child: Center(
+            // Симулируем ширину правой колонки детальной карточки (~1000px).
+            child: SizedBox(
+              width: 1000,
+              child: SingleChildScrollView(
+                child: RelatedPanel(
+                  media: MediaItem.fromJson({
+                    'id': 'm1',
+                    'type': 'manga',
+                    'title': 'Frieren',
+                    'status': 1,
+                    'createdAt': '2024-01-01T00:00:00Z',
+                  }),
+                  related: entries,
+                  viewMode: RelatedViewMode.grid,
+                  onRetry: () {},
+                  onSelectViewMode: (_) {},
+                  onOpen: (_) {},
+                  onLoadFrom: (_, {force = false}) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    final rects = [
+      for (var i = 1; i <= 6; i++)
+        tester.getRect(find.text('Related Title $i')),
+    ];
+    // Первые 5 карточек лежат на одной строке (5 колонок).
+    for (var i = 1; i < 5; i++) {
+      expect((rects[i].top - rects[0].top).abs(), lessThanOrEqualTo(2.0));
+    }
+    // 6-я карточка переносится на вторую строку.
+    expect(rects[5].top, greaterThan(rects[0].bottom));
+    // Ширина каждой карточки компактна (~190px, а не 380px).
+    final firstAspect = tester.widgetList<AspectRatio>(find.byType(AspectRatio)).first;
+    final cardSize = tester.getSize(find.byWidget(firstAspect));
+    expect(cardSize.width, inInclusiveRange(170.0, 200.0));
+    expect(cardSize.height / cardSize.width, closeTo(1.5, 0.05));
   });
 }

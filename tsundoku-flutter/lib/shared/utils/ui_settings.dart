@@ -170,7 +170,7 @@ class UiSettingsState {
     this.castSizeByCategory = const <String, PeopleCardSize>{},
     this.staffSizeByCategory = const <String, PeopleCardSize>{},
     this.statsScope = 'completed',
-    this.onCloseAction = OnCloseActionPref.tray,
+    this.onCloseAction = OnCloseActionPref.ask,
     this.voiceOptionMemory = const VoiceOptionMemoryMap(),
     this.appIcon = 'default',
     this.theme = 'obsidian',
@@ -326,7 +326,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       statsScope: prefs.getString('stats_scope') == 'all' ? 'all' : 'completed',
       onCloseAction: OnCloseActionPref.tryFromWire(
               prefs.getString(_onCloseActionKey) ?? '') ??
-          OnCloseActionPref.tray,
+          OnCloseActionPref.ask,
       voiceOptionMemory: _readVoiceOptionMemory(prefs),
       appIcon: _read<String>(prefs, 'app_icon', 'default'),
       theme: prefs.getString('$_prefix' 'theme') == 'obsidian'

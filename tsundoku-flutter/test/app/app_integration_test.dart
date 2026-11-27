@@ -342,4 +342,41 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+      'Native close button [✕] opens CloseAppModal by default (ask) with Remember checkbox',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final fakePlatform = _FakeClosePlatformService();
+    final prevPlatform = platformService;
+    platformService = fakePlatform;
+    addTearDown(() => platformService = prevPlatform);
+
+    final api = buildStubApi();
+
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(api),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    fakePlatform.closeListener!.call();
+    await tester.pump();
+
+    expect(find.byType(CloseAppModal), findsOneWidget);
+    final modal = tester.widget<CloseAppModal>(find.byType(CloseAppModal));
+    expect(modal.forcePrompt, isFalse);
+    expect(find.text('Запомнить мой выбор'), findsOneWidget);
+    expect(fakePlatform.closeWindowCalls, 0);
+  });
 }

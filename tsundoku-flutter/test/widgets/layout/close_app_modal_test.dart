@@ -83,6 +83,27 @@ void main() {
   });
 
   testWidgets(
+      'forcePrompt: false без отметки чекбокса выполняет действие разово и оставляет ask',
+      (tester) async {
+    await pumpModal(tester, forcePrompt: false);
+
+    expect(
+      container.read(uiSettingsProvider).onCloseAction,
+      OnCloseActionPref.ask,
+    );
+    expect(find.text('Запомнить мой выбор'), findsOneWidget);
+
+    await tester.tap(find.text('Применить'));
+    await tester.pump();
+
+    expect(closed, 1);
+    expect(
+      container.read(uiSettingsProvider).onCloseAction,
+      OnCloseActionPref.ask,
+    );
+  });
+
+  testWidgets(
       'forcePrompt: false показывает чекбокс «Запомнить мой выбор» и сохраняет выбор при Apply',
       (tester) async {
     await container

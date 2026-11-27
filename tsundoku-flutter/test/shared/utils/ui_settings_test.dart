@@ -64,7 +64,7 @@ void main() {
     expect(s.bookPageMinutes, defaultBookPageMinutes);
     expect(s.mangaChapterMinutes, defaultMangaChapterMinutes);
     expect(s.statsScope, 'completed');
-    expect(s.onCloseAction, OnCloseActionPref.tray);
+    expect(s.onCloseAction, OnCloseActionPref.ask);
     expect(s.appIcon, 'default');
     expect(s.theme, 'obsidian');
     expect(s.isLoaded, isFalse);

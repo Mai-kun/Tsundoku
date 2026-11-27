@@ -23,7 +23,6 @@ import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
 // Tailwind-литералы (вне ThemeExtension).
-const Color _kTrackFaint = Color(0xFF161A22); // --color-track-faint
 const Color _kEmerald300 = Color(0xFF6EE7B7);
 const Color _kEmerald400 = Color(0xFF34D399);
 const Color _kSlate300 = Color(0xFFCBD5E1);
@@ -92,12 +91,35 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     'game': <String>['rawg', 'steam'],
     'movie': <String>['tmdb', 'kinopoisk', 'simkl'],
     'tvshow': <String>['tmdb', 'kinopoisk', 'simkl'],
-    'anime': <String>['anilist', 'mangadex', 'shikimori', 'sociallib'],
+    'anime': <String>['anilist', 'shikimori', 'mangadex', 'sociallib'],
     'manga': <String>['anilist', 'mangadex', 'shikimori', 'sociallib'],
     'book': <String>['sociallib', 'shikimori', 'anilist', 'kitsu', 'openlibrary'],
   };
 
+  static const Map<String, String> _sourceLabels = <String, String>{
+    'anilist': 'AniList',
+    'shikimori': 'Shikimori',
+    'mangadex': 'MangaDex',
+    'sociallib': 'SocialLib',
+    'tmdb': 'TMDb',
+    'kinopoisk': 'Кинопоиск',
+    'simkl': 'Simkl',
+    'rawg': 'RAWG',
+    'steam': 'Steam',
+    'kitsu': 'Kitsu',
+    'openlibrary': 'OpenLibrary',
+  };
+
   bool get _isRu => ref.read(i18nProvider).wire == 'ru';
+
+  String get _effectiveMediaType {
+    final type = widget.mediaType.toLowerCase();
+    if ((widget.media?.isAnime ?? false) &&
+        (type == 'tvshow' || type == 'movie')) {
+      return 'anime';
+    }
+    return type;
+  }
 
   @override
   void initState() {
@@ -141,12 +163,21 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
   }
 
   List<({String value, String label})> get _options {
-    final allowed = _sourcesByType[widget.mediaType.toLowerCase()] ??
-        const <String>[];
-    return _sources
-        .where((entry) => entry.isEnabled && allowed.contains(entry.id))
+    if (_loadError != null) return const [];
+    final allowed = _sourcesByType[_effectiveMediaType] ?? const <String>[];
+    final matched = _sources
+        .where((entry) =>
+            entry.isEnabled && allowed.contains(entry.id.toLowerCase()))
         .map((entry) => (value: entry.id, label: entry.name))
         .toList();
+    if (matched.isNotEmpty) return matched;
+    if (_sources.isEmpty) {
+      return [
+        for (final id in allowed)
+          (value: id, label: _sourceLabels[id] ?? id),
+      ];
+    }
+    return const [];
   }
 
   String get _selectedValue {
@@ -366,11 +397,6 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     final th = TsundokuTheme.of(context);
     final options = _options;
     final selectedValue = _selectedValue;
-    final selectedLabel = options
-            .where((o) => o.value == selectedValue)
-            .map((o) => o.label)
-            .firstOrNull ??
-        '';
     final isRu = _isRu;
 
     return TsundokuModal(
@@ -437,80 +463,25 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                   ),
                 ),
                 const Spacer(),
-                if (options.isNotEmpty)
-                  TsundokuPopoverMenu<String>(
+                SizedBox(
+                  width: 220,
+                  child: TsundokuSelect<String>(
                     id: 'fill-missing-${widget.mediaType}',
                     options: [
                       for (final o in options)
                         PopoverOption(value: o.value, label: o.label),
                     ],
-                    selected: selectedValue,
-                    onSelect: (value) {
+                    value: selectedValue,
+                    onChange: (value) {
                       setState(() => _source = value);
-                      // selectedValue производен от source — $effect
-                      // перезапускается на смене выбора.
                       unawaited(_maybeFetchPreview());
                     },
+                    disabled: options.isEmpty,
+                    placeholder: '—',
                     label: t.tr('detail.fillMissingSource'),
-                    placement: PopoverPlacement.bottomEnd,
-                    openOnHover: true,
-                    closeDelay: 220,
-                    optionClass: 'text-xs',
-                    trigger: (context, ctx) => IgnorePointer(
-                      child: _Hover(
-                        builder: (context, hovered) => Container(
-                          constraints: const BoxConstraints(
-                              maxWidth: 220), // max-w-[220px]
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6), // px-2.5 py-1.5
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(8), // rounded-lg
-                            border: Border.all(
-                                color: Colors.white
-                                    .withAlpha(21)), // /[0.08]
-                            color: hovered
-                                ? _kTrackFaint // hover:bg-track-faint
-                                : th.bgSurface, // bg-[var(--color-field)]
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  selectedLabel,
-                                  maxLines: 1,
-                                  overflow:
-                                      TextOverflow.ellipsis, // truncate
-                                  style: const TextStyle(
-                                      fontSize: 12, color: Colors.white),
-                                ),
-                              ),
-                              AnimatedRotation(
-                                // has-[:popover-open]:rotate-180
-                                turns: ctx.isOpen ? 0.5 : 0,
-                                duration: const Duration(milliseconds: 200),
-                                child: Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 13,
-                                  color: ctx.isOpen
-                                      ? Colors.white
-                                      : th.textMuted, // text-muted
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  Text(
-                    '—',
-                    style: TextStyle(
-                        fontSize: 12, color: th.textMuted), // text-muted text-xs
+                    height: 36,
                   ),
+                ),
               ],
             ),
           ),
@@ -538,83 +509,100 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                   top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
             ),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Expanded(
-                  child: _Hover(
-                    builder: (context, hovered) {
-                      final disabled = widget.busy || options.isEmpty;
-                      return MouseRegion(
-                        cursor: disabled
-                            ? SystemMouseCursors.wait // disabled:cursor-wait
-                            : MouseCursor.defer,
-                        child: GestureDetector(
-                          onTap: disabled ? null : () => widget.onFill(selectedValue),
-                          child: Opacity(
-                            opacity: disabled ? 0.6 : 1, // disabled:opacity-60
-                            child: Container(
-                              height: 42, // px-4 py-2.5 (text-sm)
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(8), // rounded-lg
-                                color: hovered && !disabled
-                                    ? th.accentHover // hover:bg-accent-hover
-                                    : th.accent, // bg-accent
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (widget.busy) ...[
-                                    const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white),
-                                    ),
-                                    const SizedBox(width: 8), // gap-2
-                                  ],
-                                  Text(
-                                    widget.busy
-                                        ? t.tr('detail.fillMissingRunning')
-                                        : t.tr('detail.fillMissing'),
-                                    style: const TextStyle(
-                                      fontSize: 14, // text-sm
-                                      fontWeight:
-                                          FontWeight.w500, // font-medium
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8), // gap-2
                 _Hover(
-                  builder: (context, hovered) => GestureDetector(
-                    onTap: widget.busy ? null : widget.onClose,
-                    child: Opacity(
-                      opacity: widget.busy ? 0.6 : 1, // disabled:opacity-60
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10), // px-4 py-2.5
-                        child: Text(
-                          t.tr('common.cancel'),
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
+                  builder: (context, hovered) => MouseRegion(
+                    cursor: widget.busy
+                        ? SystemMouseCursors.wait
+                        : SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: widget.busy ? null : widget.onClose,
+                      child: Opacity(
+                        opacity: widget.busy ? 0.6 : 1,
+                        child: Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: hovered && !widget.busy
+                                  ? Colors.white.withValues(alpha: 0.24)
+                                  : th.borderStrong,
+                            ),
                             color: hovered && !widget.busy
-                                ? Colors.white // hover:text-white
-                                : th.textMuted, // text-muted
+                                ? th.bgHover
+                                : th.bgSurface,
+                          ),
+                          child: Text(
+                            t.tr('common.cancel'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: hovered && !widget.busy
+                                  ? Colors.white
+                                  : th.textSecondary,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: 10),
+                _Hover(
+                  builder: (context, hovered) {
+                    final disabled = widget.busy || options.isEmpty;
+                    return MouseRegion(
+                      cursor: disabled
+                          ? SystemMouseCursors.wait // disabled:cursor-wait
+                          : SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: disabled ? null : () => widget.onFill(selectedValue),
+                        child: Opacity(
+                          opacity: disabled ? 0.6 : 1, // disabled:opacity-60
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(8), // rounded-lg
+                              color: hovered && !disabled
+                                  ? th.accentHover // hover:bg-accent-hover
+                                  : th.accent, // bg-accent
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (widget.busy) ...[
+                                  const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white),
+                                  ),
+                                  const SizedBox(width: 8), // gap-2
+                                ],
+                                Text(
+                                  widget.busy
+                                      ? t.tr('detail.fillMissingRunning')
+                                      : t.tr('detail.fillMissing'),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

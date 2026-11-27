@@ -313,4 +313,16 @@ void main() {
     );
     expect(find.textContaining('нет данных в источнике'), findsNothing);
   });
+
+  testWidgets('строка источника использует TsundokuSelect, кнопки футера компактны справа',
+      (tester) async {
+    await pumpModal(tester, media: media({}));
+
+    expect(find.byType(TsundokuSelect<String>), findsOneWidget);
+
+    final cancelRect = tester.getRect(find.text('Отмена'));
+    final fillRect = tester.getRect(find.text('Дополнить данные…'));
+    expect(cancelRect.right, lessThan(fillRect.left));
+    expect(fillRect.width, lessThan(260));
+  });
 }

@@ -1,0 +1,24 @@
+{
+  "author": "Author",
+  "averageScore": "Average score",
+  "@completedOf": "Creator card counter showing {completed} finished works out of {total}",
+  "completedOf": "Completed: {completed: num} of {total: num}",
+  "developer": "Developer",
+  "director": "Director",
+  "inLibrary": "In your library",
+  "loading": "Loading creator stats…",
+  "mangaka": "Mangaka",
+  "network": "Network",
+  "noCreator": "Creator information is not available yet",
+  "noOtherItems": "This is the only work by this creator in your library",
+  "otherWorks": "Other works in your library",
+  "searchMore": "Search for more works",
+  "staffHeading": "Staff",
+  "studio": "Studio",
+  "@titlesCount": "Number of works by this creator in the user library ({count})",
+  "titlesCount(param=count)": {
+    "one": "{count: num} title",
+    "other": "{count: num} titles",
+    "zero": "0 titles"
+  }
+}

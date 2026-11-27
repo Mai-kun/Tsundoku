@@ -1,0 +1,28 @@
+{
+  "confirmReset": "Точно сбросить?",
+  "@filterAll": "Episode list filter showing both watched and unwatched episodes",
+  "filterAll": "Все",
+  "filterUnwatched": "Не просмотрены",
+  "filterWatched": "Просмотрены",
+  "@markAll": "Button to mark all episodes in a show as watched",
+  "markAll": "Всё",
+  "markSeason": "Отметить сезон",
+  "markUpTo": "все до этой",
+  "nextBadge": "Следующая",
+  "noEpisodes": "Список серий недоступен",
+  "perDay": "эп./день",
+  "resetAll": "Сбросить всё",
+  "@seriesHeading": "Header above the seasons list showing total number of seasons ({n})",
+  "seriesHeading": {
+    "few": "Сериал · {n: num} сезона",
+    "many": "Сериал · {n: num} сезонов",
+    "one": "Сериал · {n: num} сезон",
+    "other": "Сериал · {n: num} сезона",
+    "zero": "Сериал · {n: num} сезонов"
+  },
+  "sortNewFirst": "Сначала новые",
+  "sortOldFirst": "Сначала старые",
+  "sortTitle": "Порядок серий",
+  "titlePrefixPattern": "^(?:Episode|Ep\\\\.?|Серия|Эпизод)\\\\s*\\\\d+\\\\s*[-–—:.]\\\\s*",
+  "unmarkSeason": "Снять сезон"
+}

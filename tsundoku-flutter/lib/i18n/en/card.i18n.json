@@ -1,0 +1,48 @@
+{
+  "@chapters": "Chapter progress on a media card: {current} of {total} chapters (0 shows em-dash)",
+  "chapters(param=total)": {
+    "one": "{current: num} / {total: num} ch.",
+    "other": "{current: num} / {total: num} ch.",
+    "zero": "{current: num} / — ch."
+  },
+  "@chaptersTotal": "Total chapters label in details: {total} chapters (0 shows em-dash)",
+  "chaptersTotal(param=total)": {
+    "one": "{total: num} ch.",
+    "other": "{total: num} ch.",
+    "zero": "— ch."
+  },
+  "@confirmDelete": "Confirmation prompt before deleting {title} from the library",
+  "confirmDelete": "Delete “{title: String}”?",
+  "decrement": "Decrease progress",
+  "@deleteAria": "Accessibility label for deleting media card {title}",
+  "deleteAria": "Delete {title: String}",
+  "@episodes": "Episode progress on a media card: {current} of {total} episodes (0 shows em-dash)",
+  "episodes(param=total)": {
+    "one": "{current: num} / {total: num} ep.",
+    "other": "{current: num} / {total: num} ep.",
+    "zero": "{current: num} / — ep."
+  },
+  "@episodesTotal": "Total episodes label in details: {total} episodes (0 shows em-dash)",
+  "episodesTotal(param=total)": {
+    "one": "{total: num} ep.",
+    "other": "{total: num} ep.",
+    "zero": "— ep."
+  },
+  "@hours": "Played hours badge on a game card ({hours})",
+  "hours": "{hours: num} h",
+  "increment": "Increase progress",
+  "@movie": "Movie runtime badge on a card ({minutes})",
+  "movie": "{minutes: num} min",
+  "@openDetails": "Accessibility label for opening the detail view of {title}",
+  "openDetails": "Open {title: String}",
+  "@pages": "Page progress on a book card: {current} of {total} pages",
+  "pages": "{current: num} / {total: num} pp.",
+  "@pagesTotal": "Total pages label in details: {total} pages (0 shows em-dash)",
+  "pagesTotal(param=total)": {
+    "one": "{total: num} pp.",
+    "other": "{total: num} pp.",
+    "zero": "—"
+  },
+  "@volume": "Current volume badge on a book or manga card ({volume})",
+  "volume": "Volume {volume: num}"
+}

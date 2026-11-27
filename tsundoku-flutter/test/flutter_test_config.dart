@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_matrix/golden_matrix.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 
 /// Тестовая конфигурация `flutter test` (подхватывается автоматически).
 ///
@@ -13,8 +14,10 @@ import 'package:golden_matrix/golden_matrix.dart';
 ///    (`assets/fonts/Inter-*.ttf`) и иконочный шрифт `lucide_icons_flutter`
 ///    (`packages/lucide_icons_flutter/...`), чтобы ни в одном Golden-тесте не
 ///    появлялись квадратики Ahem вместо текста или иконок.
+/// 3. Предзагружает lazy-локаль `AppLocale.ru` для синхронных widget-тестов.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  await LocaleSettings.setLocale(AppLocale.ru);
   await loadAppFonts();
   await _loadInterFont();
   await _loadLucideIconFonts();

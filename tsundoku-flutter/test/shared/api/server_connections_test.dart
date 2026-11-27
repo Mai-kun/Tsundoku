@@ -404,4 +404,18 @@ void main() {
       expect(find.text('Искать локальный сервер'), findsOneWidget);
     });
   });
+
+  group('defaultServerPinger', () {
+    test('checks /api/settings/sources first without hitting /api/system/sources',
+        () async {
+      final adapter = _RecordingAdapter();
+      final res = await defaultServerPinger(
+        'http://127.0.0.1:5000',
+        adapter: adapter,
+      );
+      expect(res.isOnline, isTrue);
+      expect(adapter.requests.length, 1);
+      expect(adapter.requests.single.path, '/api/settings/sources');
+    });
+  });
 }

@@ -1,0 +1,56 @@
+{
+  "completedBadge": "Completed",
+  "createGoal": "New goal",
+  "@deleteConfirm": "Confirmation prompt before deleting goal {title}",
+  "deleteConfirm": "Delete goal \"{title: String}\"?",
+  "deleteGoal": "Delete goal",
+  "deleted": "Goal deleted",
+  "empty": "No goals for this year yet — create the first one!",
+  "finishHint": "Finish titles — progress updates automatically",
+  "loadFailed": "Failed to load goals",
+  "modal": {
+    "categoryAll": "Everything",
+    "categoryField": "Category",
+    "create": "Create goal",
+    "createFailed": "Failed to create the goal",
+    "createTitle": "New goal",
+    "customTab": "Custom goal",
+    "descriptionField": "Description (optional)",
+    "iconField": "Icon",
+    "targetField": "Target count",
+    "@templateAnime": "Quick goal template title: watch {n} anime",
+    "templateAnime": {
+      "one": "Watch {n: num} anime",
+      "other": "Watch {n: num} anime"
+    },
+    "@templateBooks": "Quick goal template title: read {n} books",
+    "templateBooks": {
+      "one": "Read {n: num} book",
+      "other": "Read {n: num} books"
+    },
+    "@templateGames": "Quick goal template title: finish {n} games",
+    "templateGames": {
+      "one": "Finish {n: num} game",
+      "other": "Finish {n: num} games"
+    },
+    "@templateRetro": "Quick goal template title: watch {n} pre-2000 movies",
+    "templateRetro": {
+      "one": "Retro marathon: {n: num} pre-2000 movie",
+      "other": "Retro marathon: {n: num} pre-2000 movies"
+    },
+    "templatesTab": "Quick templates",
+    "titleField": "Title",
+    "yearField": "Year"
+  },
+  "noMatches": "No titles count toward this goal yet",
+  "overallProgress": "Overall progress",
+  "@stepsSummary": "Aggregated progress across all goals: {current} of {target} steps ({percent}%)",
+  "stepsSummary": "Total steps: {current: num} of {target: num} ({percent: num}%)",
+  "@summaryOf": "Header summary showing {done} completed out of {total} goals",
+  "summaryOf(param=total)": {
+    "one": "{done: num} of {total: num} goal completed",
+    "other": "{done: num} of {total: num} goals completed",
+    "zero": "{done: num} of {total: num} goals completed"
+  },
+  "yearLabel": "Year"
+}

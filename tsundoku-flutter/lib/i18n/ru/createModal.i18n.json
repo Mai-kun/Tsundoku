@@ -1,0 +1,72 @@
+{
+  "addSeason": "Добавить сезон",
+  "altTitlesModule": {
+    "add": "Добавить",
+    "empty": "Пока нет альтернативных названий",
+    "quickAddPlaceholder": "Название 1 / Название 2"
+  },
+  "editTitle": "Редактировать медиа",
+  "eyebrow": "Новая запись",
+  "eyebrowEdit": "Редактирование",
+  "fields": {
+    "altTitles": "Альтернативные названия",
+    "author": "Автор",
+    "bookFormats": {
+      "audiobook": "Аудиокнига",
+      "book": "Обычная книга",
+      "comics": "Комикс",
+      "ebook": "Электронная книга",
+      "light_novel": "Ранобэ / Лайт-новелла",
+      "web_novel": "Веб-новелла"
+    },
+    "coverUrl": "Обложка",
+    "currentVolume": "Текущий том",
+    "durationMinutes": "Длительность (мин.)",
+    "episodes": "Эпизоды",
+    "finishedAt": "Завершение",
+    "format": "Формат",
+    "hoursPlayed": "Часы",
+    "isAnime": "Это аниме?",
+    "network": "Сеть",
+    "notes": "Заметки",
+    "platform": "Платформа",
+    "score": "Оценка",
+    "season": "Сезон",
+    "startedAt": "Начало",
+    "studio": "Студия",
+    "title": "Название",
+    "totalChapters": "Главы",
+    "totalPages": "Страницы",
+    "totalVolumes": "Тома",
+    "type": "Тип"
+  },
+  "imagesModule": {
+    "createModeHint": "Загрузка файлов и галерея обложек станут доступны после создания записи",
+    "dropHere": "Нажмите или перетащите изображения сюда",
+    "multiUrlsPlaceholder": "https://… (по одной ссылке в строке)"
+  },
+  "modules": {
+    "altTitles": "Альтернативные названия",
+    "base": "Базовые данные",
+    "category": "Категория",
+    "images": "Обложки и изображения",
+    "main": "Основные данные и категория",
+    "notes": "Заметки",
+    "quotes": "Цитаты и выписки"
+  },
+  "placeholders": {
+    "author": "Автор",
+    "network": "Стриминг или телеканал",
+    "notes": "Личные заметки",
+    "platform": "PC, PlayStation, Switch",
+    "season": "Название сезона",
+    "studio": "Студия",
+    "title": "Например, The Witcher 3"
+  },
+  "seasonsReadonly": "Сезоны редактируются на странице сериала",
+  "title": "Добавить медиа",
+  "validation": {
+    "coverUrlInvalid": "Обложка: ссылка http(s) или локальный путь, например /media-assets/...",
+    "titleRequired": "Укажите название."
+  }
+}

@@ -81,7 +81,7 @@ void main() {
     // DateFormat 'd MMM y' ru: «14 янв. 2026 г.».
     final jan2026 =
         tooltips.where((m) => m.contains('янв. 2026')).toList();
-    expect(jan2026.any((m) => m.startsWith('14 янв. 2026: 3 действий')),
+    expect(jan2026.any((m) => m.startsWith('14 янв. 2026: 3 действия')),
         isTrue,
         reason: 'actual: $jan2026');
     expect(
@@ -94,7 +94,7 @@ void main() {
         isTrue);
     expect(
         tooltips.any((m) => m.contains('1 июн. 2025') &&
-            m.contains(': 1 действий')),
+            m.contains(': 1 действие')),
         isTrue);
   });
 

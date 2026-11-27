@@ -1,0 +1,17 @@
+{
+  "allCategories": "All categories",
+  "categories": "Categories",
+  "groupByStatus": "By status",
+  "groupByType": "By media type",
+  "groupNone": "No grouping",
+  "grouping": "Grouping",
+  "@limitAll": "Toggle chip showing all items instead of capping at 3 rows",
+  "limitAll": "All",
+  "limitTooltip": "Toggle limit: 3 full rows / All",
+  "randomEmpty": "Nothing to pick from — adjust the filters",
+  "randomPick": "Random title",
+  "@randomPickToast": "Toast announcing the randomly picked backlog title {title}",
+  "randomPickToast": "Selected: {title: String} 🎲",
+  "resetFilters": "Reset filters",
+  "searchPlaceholder": "Search home..."
+}

@@ -1,0 +1,10 @@
+{
+  "created": "По дате добавления",
+  "@label": "Dropdown label for sorting media cards",
+  "label": "Сортировка",
+  "newest": "Сначала новые",
+  "oldest": "Сначала старые",
+  "rating": "По рейтингу",
+  "title": "По алфавиту",
+  "updated": "По активности"
+}

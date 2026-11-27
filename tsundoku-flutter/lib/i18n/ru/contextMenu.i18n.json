@@ -1,0 +1,22 @@
+{
+  "backgroundJobs": "Фоновые процессы",
+  "consoleLogs": "Консоль логов",
+  "copy": "Скопировать",
+  "copyCoverUrl": "Скопировать ссылку на обложку",
+  "copyImage": "Скопировать изображение в буфер",
+  "copyTitle": "Скопировать название",
+  "openDataDir": "Открыть папку с данными (data)",
+  "openInBrowser": "Открыть в браузере (Zen)",
+  "@openOnSource": "Context menu item to open the title page on external provider {source}",
+  "openOnSource": "Открыть на {source: String}",
+  "openTitleFolder": "Открыть папку тайтла",
+  "posterMissing": "Локальный файл постера не найден",
+  "randomTitle": "Случайный тайтл",
+  "reloadPage": "Перезагрузить страницу",
+  "revealPoster": "Открыть файл постера в проводнике",
+  "revealed": "Открыто в проводнике",
+  "savePosterAs": "Сохранить постер как…",
+  "searchExternal": "Искать во внешней базе",
+  "searchInLibrary": "Искать в библиотеке",
+  "title": "Контекстное меню"
+}

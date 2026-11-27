@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'shared/api/api.dart';
 import 'shared/api/server_connections.dart';
+import 'shared/i18n/index.dart' as app_i18n;
 import 'shared/platform/dev_tools.dart';
 import 'shared/platform/platform.dart';
 import 'shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
@@ -77,6 +78,11 @@ Future<void> main(List<String> args) async {
   final cliUrl = parseCliUrl(args);
   final initialUrl = parseBaseUrl(args);
   final prefs = await SharedPreferences.getInstance();
+  final initialLocale =
+      prefs.getString(app_i18n.storageKey) == app_i18n.Locale.en.wire
+          ? app_i18n.Locale.en
+          : app_i18n.Locale.ru;
+  await app_i18n.LocaleSettings.setLocale(initialLocale.appLocale);
 
   FlutterError.onError = (details) {
     if (kDebugMode) FlutterError.presentError(details);
@@ -90,6 +96,8 @@ Future<void> main(List<String> args) async {
     overrides: [
       apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(initialUrl)),
       uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
+      app_i18n.i18nProvider
+          .overrideWith(() => app_i18n.I18nController(initialLocale)),
     ],
     child: TsundokuRoot(
       cliUrl: cliUrl,

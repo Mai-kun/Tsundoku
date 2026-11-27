@@ -87,24 +87,26 @@ class TsundokuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Tsundoku',
-      debugShowCheckedModeBanner: false,
-      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      builder: (context, child) {
-        Widget built = child ?? const SizedBox.shrink();
-        if (kDebugMode && debugOverlayBuilder != null) {
-          built = debugOverlayBuilder!(context, built);
-        }
-        return built;
-      },
-      home: ProviderScope(
-        overrides: (providerOverrides ?? const <dynamic>[]).cast(),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final epoch = ref.watch(serverSessionEpochProvider);
-            return _AppRouter(key: ValueKey('app-router-$epoch'));
-          },
+    return TranslationProvider(
+      child: MaterialApp(
+        title: 'Tsundoku',
+        debugShowCheckedModeBanner: false,
+        theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        builder: (context, child) {
+          Widget built = child ?? const SizedBox.shrink();
+          if (kDebugMode && debugOverlayBuilder != null) {
+            built = debugOverlayBuilder!(context, built);
+          }
+          return built;
+        },
+        home: ProviderScope(
+          overrides: (providerOverrides ?? const <dynamic>[]).cast(),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final epoch = ref.watch(serverSessionEpochProvider);
+              return _AppRouter(key: ValueKey('app-router-$epoch'));
+            },
+          ),
         ),
       ),
     );

@@ -1,0 +1,8263 @@
+///
+/// Generated file. Do not edit.
+///
+// coverage:ignore-file
+// ignore_for_file: type=lint, unused_import
+// dart format off
+
+part of 'strings.g.dart';
+
+// Path: <root>
+typedef TranslationsEn = Translations; // ignore: unused_element
+class Translations with BaseTranslations<AppLocale, Translations> {
+	/// Returns the current translations of the given [context].
+	///
+	/// Usage:
+	/// final t = Translations.of(context);
+	static Translations of(BuildContext context) => InheritedLocaleData.of<AppLocale, Translations>(context).translations;
+
+	/// You can call this constructor and build your own translation instance of this locale.
+	/// Constructing via the enum [AppLocale.build] is preferred.
+	Translations({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
+		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
+		  _meta = meta ?? TranslationMetadata(
+		    locale: AppLocale.en,
+		    overrides: overrides ?? {},
+		    cardinalResolver: cardinalResolver,
+		    ordinalResolver: ordinalResolver,
+		  ) {
+		_meta.setFlatMapFunction(_flatMapFunction);
+	}
+
+	/// Metadata for the translations of <en>.
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
+
+	/// Access flat map
+	dynamic operator[](String key) => _meta.getTranslation(key);
+
+	late final Translations _root = this; // ignore: unused_field
+
+	Translations $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => Translations(meta: meta ?? this.$meta);
+
+	// Translations
+	late final Translations$activity$en activity = Translations$activity$en.internal(_root);
+	late final Translations$backgroundJobs$en backgroundJobs = Translations$backgroundJobs$en.internal(_root);
+	late final Translations$card$en card = Translations$card$en.internal(_root);
+	late final Translations$closeAppModal$en closeAppModal = Translations$closeAppModal$en.internal(_root);
+	late final Translations$common$en common = Translations$common$en.internal(_root);
+	late final Translations$confirmDialog$en confirmDialog = Translations$confirmDialog$en.internal(_root);
+	late final Translations$contextMenu$en contextMenu = Translations$contextMenu$en.internal(_root);
+	late final Translations$coversModal$en coversModal = Translations$coversModal$en.internal(_root);
+	late final Translations$createModal$en createModal = Translations$createModal$en.internal(_root);
+	late final Translations$creator$en creator = Translations$creator$en.internal(_root);
+	late final Translations$detail$en detail = Translations$detail$en.internal(_root);
+	late final Translations$detailModal$en detailModal = Translations$detailModal$en.internal(_root);
+	late final Translations$dropReason$en dropReason = Translations$dropReason$en.internal(_root);
+	late final Translations$editWorkspace$en editWorkspace = Translations$editWorkspace$en.internal(_root);
+	late final Translations$episodes$en episodes = Translations$episodes$en.internal(_root);
+	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
+	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
+	late final Translations$grouping$en grouping = Translations$grouping$en.internal(_root);
+	late final Translations$header$en header = Translations$header$en.internal(_root);
+	late final Translations$holdToDelete$en holdToDelete = Translations$holdToDelete$en.internal(_root);
+	late final Translations$home$en home = Translations$home$en.internal(_root);
+	late final Translations$importModal$en importModal = Translations$importModal$en.internal(_root);
+	late final Translations$library$en library = Translations$library$en.internal(_root);
+	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
+	late final Translations$progress$en progress = Translations$progress$en.internal(_root);
+	late final Translations$searchModal$en searchModal = Translations$searchModal$en.internal(_root);
+	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
+	late final Translations$settingsModal$en settingsModal = Translations$settingsModal$en.internal(_root);
+	late final Translations$sort$en sort = Translations$sort$en.internal(_root);
+	late final Translations$staleTriage$en staleTriage = Translations$staleTriage$en.internal(_root);
+	late final Translations$stats$en stats = Translations$stats$en.internal(_root);
+	late final Translations$status$en status = Translations$status$en.internal(_root);
+	late final Translations$timeBudget$en timeBudget = Translations$timeBudget$en.internal(_root);
+	late final Translations$toast$en toast = Translations$toast$en.internal(_root);
+	late final Translations$types$en types = Translations$types$en.internal(_root);
+	late final Translations$views$en views = Translations$views$en.internal(_root);
+}
+
+// Path: activity
+class Translations$activity$en {
+	Translations$activity$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cancel task'
+	String get cancel => 'Cancel task';
+
+	/// Accessibility label for button cancelling sync of {title}
+	///
+	/// en: 'Cancel sync of "{title: String}"'
+	String cancelAria({required String title}) => 'Cancel sync of "${title}"';
+
+	/// en: 'Cancelled'
+	String get cancelled => 'Cancelled';
+
+	/// en: 'Done'
+	String get completed => 'Done';
+
+	/// en: 'Cover not found'
+	String get coverMissing => 'Cover not found';
+
+	/// en: 'No active tasks'
+	String get empty => 'No active tasks';
+
+	/// en: 'Add a title from search — its sync progress will show up here.'
+	String get emptyHint => 'Add a title from search — its sync progress will show up here.';
+
+	/// en: 'Failed'
+	String get failed => 'Failed';
+
+	/// en: 'Background processes'
+	String get label => 'Background processes';
+
+	/// en: 'Loading cover…'
+	String get loadingCover => 'Loading cover…';
+
+	/// en: 'Loading seasons…'
+	String get loadingSeasons => 'Loading seasons…';
+
+	/// en: 'Open background processes'
+	String get open => 'Open background processes';
+
+	/// en: 'Queued'
+	String get queued => 'Queued';
+
+	/// en: 'Refresh rate limits'
+	String get rateLimitsRefresh => 'Refresh rate limits';
+
+	/// en: 'API Rate Limits'
+	String get rateLimitsTitle => 'API Rate Limits';
+
+	/// en: 'Unlimited'
+	String get rateLimitsUnlimited => 'Unlimited';
+
+	/// API rate limit counter showing {remaining} requests left out of {limit}
+	///
+	/// en: 'Remaining: {remaining: num} / {limit: num}'
+	String remaining({required num remaining, required num limit}) => 'Remaining: ${remaining} / ${limit}';
+
+	/// Countdown label showing seconds until an API rate limit resets ({sec})
+	///
+	/// en: 'Reset in {sec: num}s'
+	String resetInSeconds({required num sec}) => 'Reset in ${sec}s';
+
+	/// en: 'Reset ready'
+	String get resetReady => 'Reset ready';
+
+	/// en: 'Syncing'
+	String get syncing => 'Syncing';
+}
+
+// Path: backgroundJobs
+class Translations$backgroundJobs$en {
+	Translations$backgroundJobs$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Banner header showing how many titles need manual match disambiguation ({count})
+	///
+	/// en: '(one) {{count: num} title found where the match algorithm is not fully confident} (other) {Titles found where the match algorithm is not fully confident: {count: num}} (zero) {No titles require match verification}'
+	String banner({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title found where the match algorithm is not fully confident',
+		other: 'Titles found where the match algorithm is not fully confident: ${count}',
+		zero: 'No titles require match verification',
+	);
+
+	/// Button in the review modal to select a matching external candidate
+	///
+	/// en: 'Choose'
+	String get choose => 'Choose';
+
+	/// Button in the review modal to remove an unmatched entry from the library
+	///
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Title removed from the library'
+	String get deletedToast => 'Title removed from the library';
+
+	/// Notice explaining that incoming title {incoming} matches existing library entry {existing}
+	///
+	/// en: 'Possible duplicate: the incoming title "{incoming: String}" matches the existing "{existing: String}". Merge them to keep both sources in one card.'
+	String duplicateIntro({required String incoming, required String existing}) => 'Possible duplicate: the incoming title "${incoming}" matches the existing "${existing}". Merge them to keep both sources in one card.';
+
+	/// en: 'Keep as separate entry'
+	String get duplicateKeep => 'Keep as separate entry';
+
+	/// en: 'The title was kept as a separate entry.'
+	String get duplicateKeepToast => 'The title was kept as a separate entry.';
+
+	/// en: 'Merge sources'
+	String get duplicateMerge => 'Merge sources';
+
+	/// en: 'Sources merged: the duplicate was removed, its data moved to the existing title.'
+	String get duplicateMergeToast => 'Sources merged: the duplicate was removed, its data moved to the existing title.';
+
+	/// en: 'Find manually'
+	String get findManually => 'Find manually';
+
+	/// en: 'Go to review →'
+	String get gotoReview => 'Go to review →';
+
+	/// en: '1–4 — choose · S or Space — skip · Delete — delete'
+	String get hotkeysHint => '1–4 — choose · S or Space — skip · Delete — delete';
+
+	/// en: 'Keep all as is'
+	String get keepAll => 'Keep all as is';
+
+	/// en: 'Keep as is'
+	String get keepAsIs => 'Keep as is';
+
+	/// Toast shown after leaving {count} ambiguous titles unlinked
+	///
+	/// en: '(one) {{count: num} title left unlinked.} (other) {{count: num} titles left unlinked.} (zero) {No titles left unlinked.}'
+	String keptToast({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title left unlinked.',
+		other: '${count} titles left unlinked.',
+		zero: 'No titles left unlinked.',
+	);
+
+	/// en: 'Search the list…'
+	String get listSearchPlaceholder => 'Search the list…';
+
+	/// Similarity percentage badge on a candidate match card ({score})
+	///
+	/// en: '{score: num}% match'
+	String matchScore({required num score}) => '${score}% match';
+
+	/// en: 'No exact matches found. Use the "Find manually" button or keep the entry as is.'
+	String get noCandidates => 'No exact matches found. Use the "Find manually" button or keep the entry as is.';
+
+	/// en: 'Nothing found'
+	String get noListResults => 'Nothing found';
+
+	/// en: 'Open background processes'
+	String get openProcesses => 'Open background processes';
+
+	/// en: 'Open processes window'
+	String get openWindow => 'Open processes window';
+
+	/// Counter badge showing how many items need manual review ({count})
+	///
+	/// en: '(one) {Needs review: {count: num}} (other) {Needs review: {count: num}} (zero) {Needs review: {count: num}}'
+	String pendingCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Needs review: ${count}',
+		other: 'Needs review: ${count}',
+		zero: 'Needs review: ${count}',
+	);
+
+	/// en: 'titles'
+	String get pendingShort => 'titles';
+
+	/// Task queue progress text showing completed {current} out of {total} items
+	///
+	/// en: 'Progress: {current: num} / {total: num}'
+	String progress({required num current, required num total}) => 'Progress: ${current} / ${total}';
+
+	/// en: 'Review'
+	String get refineBadge => 'Review';
+
+	/// Estimated minutes remaining for a background enrichment job ({min})
+	///
+	/// en: '~{min: num} min remaining'
+	String remainingMin({required num min}) => '~${min} min remaining';
+
+	/// en: 'Pick all by priority'
+	String get resolveAllPriority => 'Pick all by priority';
+
+	/// en: 'Choice saved. Data refreshes in the background.'
+	String get resolvedAsyncToast => 'Choice saved. Data refreshes in the background.';
+
+	/// Toast summarizing bulk auto-resolution: {applied} matched, {skipped} weak matches skipped
+	///
+	/// en: '(one) {Applied {applied: num} match automatically. Skipped titles with weak matches: {skipped: num}.} (other) {Applied {applied: num} matches automatically. Skipped titles with weak matches: {skipped: num}.} (zero) {Applied 0 matches automatically. Skipped titles with weak matches: {skipped: num}.}'
+	String resolvedByPriorityToast({required num applied, required num skipped}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(applied,
+		one: 'Applied ${applied} match automatically. Skipped titles with weak matches: ${skipped}.',
+		other: 'Applied ${applied} matches automatically. Skipped titles with weak matches: ${skipped}.',
+		zero: 'Applied 0 matches automatically. Skipped titles with weak matches: ${skipped}.',
+	);
+
+	/// Toast confirming that {title} was linked to the selected source
+	///
+	/// en: '"{title: String}" was linked to the chosen source.'
+	String resolvedToast({required String title}) => '"${title}" was linked to the chosen source.';
+
+	/// en: 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.'
+	String get reviewIntro => 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.';
+
+	/// en: 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)'
+	String get searchPlaceholder => 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)';
+
+	/// en: 'Skip (next)'
+	String get skipNext => 'Skip (next)';
+
+	/// en: 'Manual search results'
+	String get suggestions => 'Manual search results';
+
+	/// en: 'Task queue'
+	String get tabQueue => 'Task queue';
+
+	/// en: 'Needs review'
+	String get tabReview => 'Needs review';
+
+	/// en: 'Enrichment runs with safe pauses (2.5 s between titles) so AniList, MangaDex and Shikimori never ban your IP for request spam. The process runs autonomously in the background — you can close this window and keep using the tracker.'
+	String get throttleNotice => 'Enrichment runs with safe pauses (2.5 s between titles) so AniList, MangaDex and Shikimori never ban your IP for request spam. The process runs autonomously in the background — you can close this window and keep using the tracker.';
+}
+
+// Path: card
+class Translations$card$en {
+	Translations$card$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Chapter progress on a media card: {current} of {total} chapters (0 shows em-dash)
+	///
+	/// en: '(one) {{current: num} / {total: num} ch.} (other) {{current: num} / {total: num} ch.} (zero) {{current: num} / — ch.}'
+	String chapters({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${current} / ${total} ch.',
+		other: '${current} / ${total} ch.',
+		zero: '${current} / — ch.',
+	);
+
+	/// Total chapters label in details: {total} chapters (0 shows em-dash)
+	///
+	/// en: '(one) {{total: num} ch.} (other) {{total: num} ch.} (zero) {— ch.}'
+	String chaptersTotal({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${total} ch.',
+		other: '${total} ch.',
+		zero: '— ch.',
+	);
+
+	/// Confirmation prompt before deleting {title} from the library
+	///
+	/// en: 'Delete “{title: String}”?'
+	String confirmDelete({required String title}) => 'Delete “${title}”?';
+
+	/// en: 'Decrease progress'
+	String get decrement => 'Decrease progress';
+
+	/// Accessibility label for deleting media card {title}
+	///
+	/// en: 'Delete {title: String}'
+	String deleteAria({required String title}) => 'Delete ${title}';
+
+	/// Episode progress on a media card: {current} of {total} episodes (0 shows em-dash)
+	///
+	/// en: '(one) {{current: num} / {total: num} ep.} (other) {{current: num} / {total: num} ep.} (zero) {{current: num} / — ep.}'
+	String episodes({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${current} / ${total} ep.',
+		other: '${current} / ${total} ep.',
+		zero: '${current} / — ep.',
+	);
+
+	/// Total episodes label in details: {total} episodes (0 shows em-dash)
+	///
+	/// en: '(one) {{total: num} ep.} (other) {{total: num} ep.} (zero) {— ep.}'
+	String episodesTotal({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${total} ep.',
+		other: '${total} ep.',
+		zero: '— ep.',
+	);
+
+	/// Played hours badge on a game card ({hours})
+	///
+	/// en: '{hours: num} h'
+	String hours({required num hours}) => '${hours} h';
+
+	/// en: 'Increase progress'
+	String get increment => 'Increase progress';
+
+	/// Movie runtime badge on a card ({minutes})
+	///
+	/// en: '{minutes: num} min'
+	String movie({required num minutes}) => '${minutes} min';
+
+	/// Accessibility label for opening the detail view of {title}
+	///
+	/// en: 'Open {title: String}'
+	String openDetails({required String title}) => 'Open ${title}';
+
+	/// Page progress on a book card: {current} of {total} pages
+	///
+	/// en: '{current: num} / {total: num} pp.'
+	String pages({required num current, required num total}) => '${current} / ${total} pp.';
+
+	/// Total pages label in details: {total} pages (0 shows em-dash)
+	///
+	/// en: '(one) {{total: num} pp.} (other) {{total: num} pp.} (zero) {—}'
+	String pagesTotal({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${total} pp.',
+		other: '${total} pp.',
+		zero: '—',
+	);
+
+	/// Current volume badge on a book or manga card ({volume})
+	///
+	/// en: 'Volume {volume: num}'
+	String volume({required num volume}) => 'Volume ${volume}';
+}
+
+// Path: closeAppModal
+class Translations$closeAppModal$en {
+	Translations$closeAppModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Apply'
+	String get apply => 'Apply';
+
+	/// en: 'The interface closes, the server keeps running in the background, and the tray icon stays.'
+	String get backgroundDescription => 'The interface closes, the server keeps running in the background, and the tray icon stays.';
+
+	/// en: 'Minimize to tray'
+	String get backgroundTitle => 'Minimize to tray';
+
+	/// en: 'Tsundoku runs in the background — see the tray icon. You can close this tab.'
+	String get backgroundToast => 'Tsundoku runs in the background — see the tray icon. You can close this tab.';
+
+	/// en: 'Stops the server, closes the window, and removes the tray icon.'
+	String get exitDescription => 'Stops the server, closes the window, and removes the tray icon.';
+
+	/// en: 'Exit Tsundoku completely'
+	String get exitTitle => 'Exit Tsundoku completely';
+
+	/// en: 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.'
+	String get forcePromptHint => 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.';
+
+	/// en: 'Remember my choice'
+	String get rememberChoice => 'Remember my choice';
+
+	/// en: 'You can close this tab'
+	String get stoppedDescription => 'You can close this tab';
+
+	/// en: 'Tsundoku has stopped'
+	String get stoppedTitle => 'Tsundoku has stopped';
+
+	/// en: 'Tsundoku Power'
+	String get title => 'Tsundoku Power';
+}
+
+// Path: common
+class Translations$common$en {
+	Translations$common$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Primary button label to add a new item or entry
+	///
+	/// en: 'Add'
+	String get add => 'Add';
+
+	/// Button loading label while a new item is being added
+	///
+	/// en: 'Adding…'
+	String get adding => 'Adding…';
+
+	/// Navigation button to return to the previous view
+	///
+	/// en: 'Back'
+	String get back => 'Back';
+
+	/// Dialog or form action button to abort without saving
+	///
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// Button or tooltip to close a modal or panel
+	///
+	/// en: 'Close'
+	String get close => 'Close';
+
+	/// Button to collapse an expanded section or card
+	///
+	/// en: 'Collapse'
+	String get collapse => 'Collapse';
+
+	/// Badge shown on features that are not yet implemented
+	///
+	/// en: 'Coming soon'
+	String get comingSoon => 'Coming soon';
+
+	/// Short confirmation shown after copying text to clipboard
+	///
+	/// en: 'Copied!'
+	String get copied => 'Copied!';
+
+	/// Button label to copy a value to clipboard
+	///
+	/// en: 'Copy'
+	String get copy => 'Copy';
+
+	/// Destructive action button to remove an item
+	///
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// Button or link to open the full detail page of an item
+	///
+	/// en: 'Details'
+	String get details => 'Details';
+
+	/// Button to expand a collapsed section or card
+	///
+	/// en: 'Expand'
+	String get expand => 'Expand';
+
+	/// Generic loading indicator text
+	///
+	/// en: 'Loading…'
+	String get loading => 'Loading…';
+
+	/// Empty-state placeholder when no data is available
+	///
+	/// en: 'No data yet'
+	String get noData => 'No data yet';
+
+	/// Button to re-run a failed network request or action
+	///
+	/// en: 'Retry'
+	String get retry => 'Retry';
+
+	/// Primary button to persist form changes
+	///
+	/// en: 'Save'
+	String get save => 'Save';
+
+	/// Button loading label while changes are being saved
+	///
+	/// en: 'Saving…'
+	String get saving => 'Saving…';
+}
+
+// Path: confirmDialog
+class Translations$confirmDialog$en {
+	Translations$confirmDialog$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// en: 'Confirm'
+	String get confirm => 'Confirm';
+
+	/// en: 'This action cannot be undone.'
+	String get irreversible => 'This action cannot be undone.';
+
+	/// en: 'Remember my choice'
+	String get rememberForever => 'Remember my choice';
+
+	/// en: 'Remember for 1 hour'
+	String get rememberHour => 'Remember for 1 hour';
+}
+
+// Path: contextMenu
+class Translations$contextMenu$en {
+	Translations$contextMenu$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Background jobs'
+	String get backgroundJobs => 'Background jobs';
+
+	/// en: 'Console logs'
+	String get consoleLogs => 'Console logs';
+
+	/// en: 'Copy'
+	String get copy => 'Copy';
+
+	/// en: 'Copy cover link'
+	String get copyCoverUrl => 'Copy cover link';
+
+	/// en: 'Copy image to clipboard'
+	String get copyImage => 'Copy image to clipboard';
+
+	/// en: 'Copy title'
+	String get copyTitle => 'Copy title';
+
+	/// en: 'Open data folder'
+	String get openDataDir => 'Open data folder';
+
+	/// en: 'Open in browser (Zen)'
+	String get openInBrowser => 'Open in browser (Zen)';
+
+	/// Context menu item to open the title page on external provider {source}
+	///
+	/// en: 'Open on {source: String}'
+	String openOnSource({required String source}) => 'Open on ${source}';
+
+	/// en: 'Open title folder'
+	String get openTitleFolder => 'Open title folder';
+
+	/// en: 'Local poster file not found'
+	String get posterMissing => 'Local poster file not found';
+
+	/// en: 'Random title'
+	String get randomTitle => 'Random title';
+
+	/// en: 'Reload page'
+	String get reloadPage => 'Reload page';
+
+	/// en: 'Reveal poster file in file manager'
+	String get revealPoster => 'Reveal poster file in file manager';
+
+	/// en: 'Revealed in file manager'
+	String get revealed => 'Revealed in file manager';
+
+	/// en: 'Save poster as…'
+	String get savePosterAs => 'Save poster as…';
+
+	/// en: 'Search external source'
+	String get searchExternal => 'Search external source';
+
+	/// en: 'Search in library'
+	String get searchInLibrary => 'Search in library';
+
+	/// en: 'Context menu'
+	String get title => 'Context menu';
+}
+
+// Path: coversModal
+class Translations$coversModal$en {
+	Translations$coversModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Active'
+	String get activeBadge => 'Active';
+
+	/// en: 'URL'
+	String get addByUrl => 'URL';
+
+	/// en: 'Add cover'
+	String get addCover => 'Add cover';
+
+	/// en: 'Added'
+	String get addedAt => 'Added';
+
+	/// en: 'Choose image'
+	String get chooseFile => 'Choose image';
+
+	/// en: 'Cover added'
+	String get coverAdded => 'Cover added';
+
+	/// en: 'Cover deleted'
+	String get coverDeleted => 'Cover deleted';
+
+	/// en: 'Cover selected'
+	String get coverSelected => 'Cover selected';
+
+	/// en: 'Cover uploaded'
+	String get coverUploaded => 'Cover uploaded';
+
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Delete this cover?'
+	String get deleteConfirm => 'Delete this cover?';
+
+	/// en: 'Downloading…'
+	String get downloading => 'Downloading…';
+
+	/// en: 'Volume covers'
+	String get fetchVolumes => 'Volume covers';
+
+	/// en: 'Fetching volumes…'
+	String get fetchingVolumes => 'Fetching volumes…';
+
+	/// en: 'No saved covers'
+	String get noCovers => 'No saved covers';
+
+	/// en: 'Covers'
+	String get openCovers => 'Covers';
+
+	/// en: 'Select'
+	String get select => 'Select';
+
+	/// en: 'Selected'
+	String get selected => 'Selected';
+
+	/// en: 'Set as active'
+	String get setAsActive => 'Set as active';
+
+	/// en: 'Source'
+	String get source => 'Source';
+
+	/// en: 'Manage covers'
+	String get title => 'Manage covers';
+
+	/// en: 'File'
+	String get uploadFile => 'File';
+
+	/// en: 'Uploading…'
+	String get uploading => 'Uploading…';
+
+	/// en: 'https://example.com/cover.jpg'
+	String get urlPlaceholder => 'https://example.com/cover.jpg';
+
+	/// en: 'Volume covers loaded'
+	String get volumesLoaded => 'Volume covers loaded';
+}
+
+// Path: createModal
+class Translations$createModal$en {
+	Translations$createModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add season'
+	String get addSeason => 'Add season';
+
+	late final Translations$createModal$altTitlesModule$en altTitlesModule = Translations$createModal$altTitlesModule$en.internal(_root);
+
+	/// en: 'Edit Media'
+	String get editTitle => 'Edit Media';
+
+	/// en: 'New entry'
+	String get eyebrow => 'New entry';
+
+	/// en: 'Editing'
+	String get eyebrowEdit => 'Editing';
+
+	late final Translations$createModal$fields$en fields = Translations$createModal$fields$en.internal(_root);
+	late final Translations$createModal$imagesModule$en imagesModule = Translations$createModal$imagesModule$en.internal(_root);
+	late final Translations$createModal$modules$en modules = Translations$createModal$modules$en.internal(_root);
+	late final Translations$createModal$placeholders$en placeholders = Translations$createModal$placeholders$en.internal(_root);
+
+	/// en: 'Seasons are edited on the show's page'
+	String get seasonsReadonly => 'Seasons are edited on the show\'s page';
+
+	/// en: 'Add media'
+	String get title => 'Add media';
+
+	late final Translations$createModal$validation$en validation = Translations$createModal$validation$en.internal(_root);
+}
+
+// Path: creator
+class Translations$creator$en {
+	Translations$creator$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Author'
+	String get author => 'Author';
+
+	/// en: 'Average score'
+	String get averageScore => 'Average score';
+
+	/// Creator card counter showing {completed} finished works out of {total}
+	///
+	/// en: 'Completed: {completed: num} of {total: num}'
+	String completedOf({required num completed, required num total}) => 'Completed: ${completed} of ${total}';
+
+	/// en: 'Developer'
+	String get developer => 'Developer';
+
+	/// en: 'Director'
+	String get director => 'Director';
+
+	/// en: 'In your library'
+	String get inLibrary => 'In your library';
+
+	/// en: 'Loading creator stats…'
+	String get loading => 'Loading creator stats…';
+
+	/// en: 'Mangaka'
+	String get mangaka => 'Mangaka';
+
+	/// en: 'Network'
+	String get network => 'Network';
+
+	/// en: 'Creator information is not available yet'
+	String get noCreator => 'Creator information is not available yet';
+
+	/// en: 'This is the only work by this creator in your library'
+	String get noOtherItems => 'This is the only work by this creator in your library';
+
+	/// en: 'Other works in your library'
+	String get otherWorks => 'Other works in your library';
+
+	/// en: 'Search for more works'
+	String get searchMore => 'Search for more works';
+
+	/// en: 'Staff'
+	String get staffHeading => 'Staff';
+
+	/// en: 'Studio'
+	String get studio => 'Studio';
+
+	/// Number of works by this creator in the user library ({count})
+	///
+	/// en: '(one) {{count: num} title} (other) {{count: num} titles} (zero) {0 titles}'
+	String titlesCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title',
+		other: '${count} titles',
+		zero: '0 titles',
+	);
+}
+
+// Path: detail
+class Translations$detail$en {
+	Translations$detail$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'More actions'
+	String get actionsMore => 'More actions';
+
+	/// en: 'Actions'
+	String get actionsTitle => 'Actions';
+
+	/// en: 'Activity'
+	String get activity => 'Activity';
+
+	/// en: '+ Add personal notes or impressions'
+	String get addNoteHint => '+ Add personal notes or impressions';
+
+	/// en: 'Add to lists'
+	String get addToLists => 'Add to lists';
+
+	/// en: 'Add volume'
+	String get addVolume => 'Add volume';
+
+	/// en: 'Alternative titles'
+	String get altTitlesLabel => 'Alternative titles';
+
+	/// en: 'Show less'
+	String get altTitlesLess => 'Show less';
+
+	/// Overflow chip showing how many additional alternative titles are hidden ({count})
+	///
+	/// en: '+ {count: num} more'
+	String altTitlesMore({required num count}) => '+ ${count} more';
+
+	/// Button to apply the detailed criteria score
+	///
+	/// en: 'Apply'
+	String get applyScore => 'Apply';
+
+	/// en: 'Check for updates'
+	String get autoRefreshCheckNow => 'Check for updates';
+
+	/// en: 'Auto-check finished'
+	String get autoRefreshDone => 'Auto-check finished';
+
+	/// en: 'Release finished'
+	String get autoRefreshFinished => 'Release finished';
+
+	/// en: 'Auto-check disabled'
+	String get autoRefreshFinishedHint => 'Auto-check disabled';
+
+	/// en: 'On hiatus'
+	String get autoRefreshHiatus => 'On hiatus';
+
+	/// Auto-refresh cadence label in days ({days})
+	///
+	/// en: '(one) {every {days: num} day} (other) {every {days: num} days}'
+	String autoRefreshInterval({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days,
+		one: 'every ${days} day',
+		other: 'every ${days} days',
+	);
+
+	/// en: 'Auto-refresh'
+	String get autoRefreshTitle => 'Auto-refresh';
+
+	/// en: 'All episodes watched'
+	String get bannerCompleted => 'All episodes watched';
+
+	/// en: 'Next episode'
+	String get bannerNextEpisode => 'Next episode';
+
+	/// en: 'Detailed'
+	String get byCriteria => 'Detailed';
+
+	/// en: 'Cached for 30 days'
+	String get cachedForDays => 'Cached for 30 days';
+
+	/// en: 'Cast'
+	String get castTitle => 'Cast';
+
+	/// Button to switch the linked external source for this title
+	///
+	/// en: 'Change source'
+	String get changeSource => 'Change source';
+
+	/// en: 'Chapters'
+	String get chaptersLabel => 'Chapters';
+
+	/// en: 'Characters'
+	String get charactersTitle => 'Characters';
+
+	/// Button to clear the user rating of a title
+	///
+	/// en: 'Clear'
+	String get clearRating => 'Clear';
+
+	/// en: 'Collapse'
+	String get collapse => 'Collapse';
+
+	/// Combobox option to use the custom typed value {value}
+	///
+	/// en: 'Use “{value: String}”'
+	String comboUseTyped({required String value}) => 'Use “${value}”';
+
+	/// en: 'Compact view'
+	String get compactViewTooltip => 'Compact view';
+
+	/// en: 'Country'
+	String get countryOfOrigin => 'Country';
+
+	/// en: 'Current title'
+	String get currentTitleBadge => 'Current title';
+
+	/// en: 'Average'
+	String get detailedAverage => 'Average';
+
+	/// en: 'Detailed score'
+	String get detailedScoreTitle => 'Detailed score';
+
+	/// en: 'Details'
+	String get detailsTitle => 'Details';
+
+	/// en: 'Runtime'
+	String get durationLabel => 'Runtime';
+
+	/// en: 'End date'
+	String get endDateLabel => 'End date';
+
+	/// en: 'Ended'
+	String get endedLabel => 'Ended';
+
+	/// Fallback title for an unnamed episode number {episode}
+	///
+	/// en: 'Episode {episode: num}'
+	String episodeTitle({required num episode}) => 'Episode ${episode}';
+
+	/// en: 'Episodes'
+	String get episodesLabel => 'Episodes';
+
+	/// en: 'Database rating'
+	String get externalRating => 'Database rating';
+
+	/// en: 'No data'
+	String get externalRatingEmpty => 'No data';
+
+	/// en: 'Media details'
+	String get eyebrow => 'Media details';
+
+	/// en: 'Attach file'
+	String get filesAttach => 'Attach file';
+
+	/// en: 'Failed to attach the file'
+	String get filesAttachFailed => 'Failed to attach the file';
+
+	/// en: 'File attached'
+	String get filesAttached => 'File attached';
+
+	/// en: 'Delete file'
+	String get filesDelete => 'Delete file';
+
+	/// Confirmation dialog asking whether to delete attached file {name} from disk
+	///
+	/// en: 'Delete the file “{name: String}” from disk?'
+	String filesDeleteConfirm({required String name}) => 'Delete the file “${name}” from disk?';
+
+	/// en: 'Failed to delete the file'
+	String get filesDeleteFailed => 'Failed to delete the file';
+
+	/// en: 'File deleted'
+	String get filesDeleted => 'File deleted';
+
+	/// en: 'Download'
+	String get filesDownload => 'Download';
+
+	/// en: 'Drop the file to attach it'
+	String get filesDropHere => 'Drop the file to attach it';
+
+	/// en: 'No attached files yet. Drop a file here or click “Attach file”.'
+	String get filesEmpty => 'No attached files yet. Drop a file here or click “Attach file”.';
+
+	/// en: 'Open in system app'
+	String get filesOpen => 'Open in system app';
+
+	/// en: 'Failed to open the file in a system app'
+	String get filesOpenFailed => 'Failed to open the file in a system app';
+
+	/// en: 'File opened in a system app'
+	String get filesOpened => 'File opened in a system app';
+
+	/// Formatted attachment file size in bytes ({bytes})
+	///
+	/// en: '{bytes: num} B'
+	String filesSizeBytes({required num bytes}) => '${bytes} B';
+
+	/// Formatted attachment file size in kilobytes ({size})
+	///
+	/// en: '{size: String} KB'
+	String filesSizeKb({required String size}) => '${size} KB';
+
+	/// Formatted attachment file size in megabytes ({size})
+	///
+	/// en: '{size: String} MB'
+	String filesSizeMb({required String size}) => '${size} MB';
+
+	/// en: 'Files & documents'
+	String get filesTitle => 'Files & documents';
+
+	/// en: 'Uploading file…'
+	String get filesUploading => 'Uploading file…';
+
+	/// en: 'Fill missing data…'
+	String get fillMissing => 'Fill missing data…';
+
+	/// en: 'Empty fields filled from the source.'
+	String get fillMissingDone => 'Empty fields filled from the source.';
+
+	/// en: 'Only empty fields are filled from the chosen source. Anything already filled stays as is.'
+	String get fillMissingHint => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.';
+
+	/// en: 'Filling gaps…'
+	String get fillMissingRunning => 'Filling gaps…';
+
+	/// en: 'Source'
+	String get fillMissingSource => 'Source';
+
+	/// en: 'Could not load the source list.'
+	String get fillMissingSourcesFailed => 'Could not load the source list.';
+
+	/// en: 'Fill missing data'
+	String get fillMissingTitle => 'Fill missing data';
+
+	/// en: 'Anime'
+	String get formatAnime => 'Anime';
+
+	/// en: 'Book'
+	String get formatBook => 'Book';
+
+	/// en: 'Game'
+	String get formatGame => 'Game';
+
+	/// en: 'Format'
+	String get formatLabel => 'Format';
+
+	/// en: 'Manga'
+	String get formatManga => 'Manga';
+
+	/// en: 'Movie'
+	String get formatMovie => 'Movie';
+
+	/// en: 'Series'
+	String get formatSeries => 'Series';
+
+	late final Translations$detail$formats$en formats = Translations$detail$formats$en.internal(_root);
+
+	/// Sequence badge on a franchise timeline entry ({part})
+	///
+	/// en: 'Part {part: num}'
+	String franchisePart({required num part}) => 'Part ${part}';
+
+	/// en: 'Prequel'
+	String get franchisePrequel => 'Prequel';
+
+	/// en: 'Sequel'
+	String get franchiseSequel => 'Sequel';
+
+	/// en: 'Franchise & timeline'
+	String get franchiseTitle => 'Franchise & timeline';
+
+	/// en: 'Failed to copy the image'
+	String get galleryCopyFailed => 'Failed to copy the image';
+
+	/// en: 'Copy image to clipboard'
+	String get galleryCopyImage => 'Copy image to clipboard';
+
+	/// en: 'Copy link'
+	String get galleryCopyUrl => 'Copy link';
+
+	/// en: 'Delete from gallery'
+	String get galleryDelete => 'Delete from gallery';
+
+	/// en: 'Remove this screenshot from the gallery?'
+	String get galleryDeleteConfirm => 'Remove this screenshot from the gallery?';
+
+	/// en: 'Failed to delete the screenshot'
+	String get galleryDeleteFailed => 'Failed to delete the screenshot';
+
+	/// en: 'Screenshot deleted'
+	String get galleryDeleted => 'Screenshot deleted';
+
+	/// en: 'Failed to download the image'
+	String get galleryDownloadFailed => 'Failed to download the image';
+
+	/// en: 'Download image'
+	String get galleryDownloadImage => 'Download image';
+
+	/// en: 'The gallery is empty. Press Ctrl+V to paste a screenshot from the clipboard.'
+	String get galleryEmpty => 'The gallery is empty. Press Ctrl+V to paste a screenshot from the clipboard.';
+
+	/// en: 'Image copied to the clipboard'
+	String get galleryImageCopied => 'Image copied to the clipboard';
+
+	/// en: 'Tip: paste a screenshot straight from the clipboard — Ctrl+V'
+	String get galleryPasteHint => 'Tip: paste a screenshot straight from the clipboard — Ctrl+V';
+
+	/// en: 'Reveal file in explorer'
+	String get galleryReveal => 'Reveal file in explorer';
+
+	/// en: 'Failed to reveal the folder in the explorer'
+	String get galleryRevealFailed => 'Failed to reveal the folder in the explorer';
+
+	/// en: 'Screenshot added to the gallery!'
+	String get galleryScreenshotAdded => 'Screenshot added to the gallery!';
+
+	/// en: 'Set as title cover'
+	String get gallerySetCover => 'Set as title cover';
+
+	/// en: 'Cover updated'
+	String get gallerySetCoverDone => 'Cover updated';
+
+	/// en: 'Failed to set the cover'
+	String get gallerySetCoverFailed => 'Failed to set the cover';
+
+	/// en: 'Upload image'
+	String get galleryUpload => 'Upload image';
+
+	/// en: 'Failed to add the screenshot'
+	String get galleryUploadFailed => 'Failed to add the screenshot';
+
+	/// en: 'Processing screenshot…'
+	String get galleryUploading => 'Processing screenshot…';
+
+	/// en: 'Link copied'
+	String get galleryUrlCopied => 'Link copied';
+
+	/// en: 'Open in full size'
+	String get galleryViewFull => 'Open in full size';
+
+	/// en: 'Genres'
+	String get genresLabel => 'Genres';
+
+	/// Overflow chip showing how many additional genres are hidden ({count})
+	///
+	/// en: '+ {count: num} more'
+	String genresMore({required num count}) => '+ ${count} more';
+
+	/// en: 'Adaptations & Manga'
+	String get groupAdaptations => 'Adaptations & Manga';
+
+	/// en: 'Main Story (Sequels & Prequels)'
+	String get groupMain => 'Main Story (Sequels & Prequels)';
+
+	/// en: 'Recaps & Others'
+	String get groupOthers => 'Recaps & Others';
+
+	/// en: 'Spin-offs & Side Stories'
+	String get groupSpinoffs => 'Spin-offs & Side Stories';
+
+	/// en: 'Hide supporting'
+	String get hideSupporting => 'Hide supporting';
+
+	/// en: 'Your history'
+	String get historyTitle => 'Your history';
+
+	/// en: 'Time played'
+	String get hoursLabel => 'Time played';
+
+	/// en: 'Large view'
+	String get largeViewTooltip => 'Large view';
+
+	/// en: 'Add'
+	String get linkedSourcesAdd => 'Add';
+
+	/// en: 'Source linked'
+	String get linkedSourcesAdded => 'Source linked';
+
+	/// en: 'Bind MangaLib, AniList or another source to keep all records of the title in one place.'
+	String get linkedSourcesEmpty => 'Bind MangaLib, AniList or another source to keep all records of the title in one place.';
+
+	/// Chip showing how many metadata fields were pulled from a linked source ({count})
+	///
+	/// en: '(one) {{count: num} field} (other) {{count: num} fields} (zero) {0 fields}'
+	String linkedSourcesFieldsCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} field',
+		other: '${count} fields',
+		zero: '0 fields',
+	);
+
+	/// en: 'ID or link'
+	String get linkedSourcesIdLabel => 'ID or link';
+
+	/// en: 'Kinopoisk'
+	String get linkedSourcesKinopoisk => 'Kinopoisk';
+
+	/// en: 'Link'
+	String get linkedSourcesLink => 'Link';
+
+	/// en: 'Failed to load sources'
+	String get linkedSourcesLoadError => 'Failed to load sources';
+
+	/// en: 'Make primary'
+	String get linkedSourcesMakePrimary => 'Make primary';
+
+	/// en: 'Open on site'
+	String get linkedSourcesOpen => 'Open on site';
+
+	/// en: 'Primary source'
+	String get linkedSourcesPrimarySource => 'Primary source';
+
+	/// Button to rebind a linked external source to another entry
+	///
+	/// en: 'Change'
+	String get linkedSourcesRelink => 'Change';
+
+	/// Button to unlink an external source from this title
+	///
+	/// en: 'Remove'
+	String get linkedSourcesRemove => 'Remove';
+
+	/// en: 'Source'
+	String get linkedSourcesSourceLabel => 'Source';
+
+	/// en: 'Data taken:'
+	String get linkedSourcesTakenLabel => 'Data taken:';
+
+	/// en: 'External sources'
+	String get linkedSourcesTitle => 'External sources';
+
+	/// en: 'Sources updated'
+	String get linkedSourcesUpdated => 'Sources updated';
+
+	late final Translations$detail$mangaFormats$en mangaFormats = Translations$detail$mangaFormats$en.internal(_root);
+
+	/// en: 'Add to favorites'
+	String get markFavorite => 'Add to favorites';
+
+	/// en: 'Mark as read'
+	String get markRead => 'Mark as read';
+
+	/// en: 'Mark season watched'
+	String get markSeasonWatched => 'Mark season watched';
+
+	/// en: 'Mark volume completed'
+	String get markVolumeComplete => 'Mark volume completed';
+
+	/// en: 'Mark as watched'
+	String get markWatched => 'Mark as watched';
+
+	/// en: 'Empty fields updated, your edits kept.'
+	String get metadataMergeKept => 'Empty fields updated, your edits kept.';
+
+	/// en: 'Metadata updated successfully.'
+	String get metadataUpdated => 'Metadata updated successfully.';
+
+	/// en: 'min / ep'
+	String get minPerEp => 'min / ep';
+
+	/// en: 'min'
+	String get minShort => 'min';
+
+	/// en: 'No recommendations found.'
+	String get noRecommendations => 'No recommendations found.';
+
+	/// en: 'No description available.'
+	String get noSynopsis => 'No description available.';
+
+	/// en: 'Title not found.'
+	String get notFound => 'Title not found.';
+
+	/// en: 'Personal thoughts, impressions and review draft.'
+	String get notesHint => 'Personal thoughts, impressions and review draft.';
+
+	/// en: 'You don't have personal notes for this title yet. Click to save your impressions or a draft review...'
+	String get notesPlaceholder => 'You don\'t have personal notes for this title yet. Click to save your impressions or a draft review...';
+
+	/// en: 'Notes saved.'
+	String get notesSaved => 'Notes saved.';
+
+	/// en: 'Language'
+	String get originalLanguage => 'Language';
+
+	/// en: 'Original title'
+	String get originalTitle => 'Original title';
+
+	/// en: 'Overview'
+	String get overviewBadge => 'Overview';
+
+	/// en: 'Overwrite everything from the source'
+	String get overwriteFull => 'Overwrite everything from the source';
+
+	/// en: 'What should happen to the fields you edited by hand?'
+	String get overwriteHint => 'What should happen to the fields you edited by hand?';
+
+	/// en: 'Update only empty (keep my edits)'
+	String get overwriteSafe => 'Update only empty (keep my edits)';
+
+	/// en: 'Your manual edits were detected'
+	String get overwriteTitle => 'Your manual edits were detected';
+
+	/// en: 'Pages'
+	String get pagesLabel => 'Pages';
+
+	/// en: 'Not selected'
+	String get platformNotSelected => 'Not selected';
+
+	late final Translations$detail$previewModal$en previewModal = Translations$detail$previewModal$en.internal(_root);
+
+	/// en: 'Progress'
+	String get progressShort => 'Progress';
+
+	/// en: 'Your progress'
+	String get progressTitle => 'Your progress';
+
+	/// en: 'Progress is not tracked for this type.'
+	String get progressUnsupported => 'Progress is not tracked for this type.';
+
+	/// Label for the selected external provider in source details
+	///
+	/// en: 'Provider'
+	String get providerLabel => 'Provider';
+
+	/// en: 'Quick facts'
+	String get quickFacts => 'Quick facts';
+
+	/// en: 'Add quote'
+	String get quotesAdd => 'Add quote';
+
+	/// en: 'Cancel'
+	String get quotesCancel => 'Cancel';
+
+	/// en: 'Page or chapter (e.g. p. 84)'
+	String get quotesContextPlaceholder => 'Page or chapter (e.g. p. 84)';
+
+	/// en: 'You have no saved quotes yet. Click + to save your favorite excerpt.'
+	String get quotesEmpty => 'You have no saved quotes yet. Click + to save your favorite excerpt.';
+
+	/// en: 'Enter a quote or memorable excerpt...'
+	String get quotesPlaceholder => 'Enter a quote or memorable excerpt...';
+
+	/// en: 'Save quote'
+	String get quotesSave => 'Save quote';
+
+	/// en: 'QUOTES & HIGHLIGHTS'
+	String get quotesTitle => 'QUOTES & HIGHLIGHTS';
+
+	/// Button opening the rating popover on the detail sidebar
+	///
+	/// en: 'Rate'
+	String get rateButton => 'Rate';
+
+	/// Formatted 10-point rating display ({score})
+	///
+	/// en: '{score: num} / 10'
+	String ratingValue({required num score}) => '${score} / 10';
+
+	/// en: 'Read more'
+	String get readMore => 'Read more';
+
+	/// en: 'Reading format'
+	String get readingFormatLabel => 'Reading format';
+
+	/// Preset reading format chips shown in the detail sidebar
+	List<String> get readingFormatPresets => [
+		'E-book',
+		'Print',
+		'Audiobook',
+	];
+
+	/// en: 'This title does not belong to a franchise.'
+	String get relatedEmpty => 'This title does not belong to a franchise.';
+
+	/// en: 'Related franchise entries, sequels, spin-offs and adaptations'
+	String get relatedSubtitle => 'Related franchise entries, sequels, spin-offs and adaptations';
+
+	/// en: 'Related titles'
+	String get relatedTitle => 'Related titles';
+
+	late final Translations$detail$relations$en relations = Translations$detail$relations$en.internal(_root);
+
+	/// en: 'Release date'
+	String get releaseDateLabel => 'Release date';
+
+	late final Translations$detail$releaseStatuses$en releaseStatuses = Translations$detail$releaseStatuses$en.internal(_root);
+
+	/// en: 'Reset season'
+	String get resetSeason => 'Reset season';
+
+	/// en: 'Main'
+	String get roleMain => 'Main';
+
+	/// en: 'Supporting'
+	String get roleSupporting => 'Supporting';
+
+	/// en: 'Romaji title'
+	String get romajiTitle => 'Romaji title';
+
+	/// en: 'Criteria only'
+	String get saveCriteriaOnly => 'Criteria only';
+
+	/// Submit button showing the calculated average score ({score})
+	///
+	/// en: 'Save ({score: num} ★)'
+	String saveDetailedScore({required num score}) => 'Save (${score} ★)';
+
+	/// en: 'Save notes'
+	String get saveNotes => 'Save notes';
+
+	/// Toggle label to display the original untranslated synopsis
+	///
+	/// en: 'Original'
+	String get showOriginal => 'Original';
+
+	/// en: 'Show supporting'
+	String get showSupporting => 'Show supporting';
+
+	/// en: 'From start'
+	String get sortAsc => 'From start';
+
+	/// en: 'From end'
+	String get sortDesc => 'From end';
+
+	/// Metadata row label for the primary external data provider
+	///
+	/// en: 'Data source'
+	String get source => 'Data source';
+
+	/// Accessibility label for rating star button {score}
+	///
+	/// en: 'Rate {score: num}'
+	String starAria({required num score}) => 'Rate ${score}';
+
+	/// en: 'Start date'
+	String get startDateLabel => 'Start date';
+
+	/// en: 'Started'
+	String get startedLabel => 'Started';
+
+	/// en: 'Announced'
+	String get statusAnnounced => 'Announced';
+
+	/// en: 'Finished'
+	String get statusFinished => 'Finished';
+
+	/// en: 'Ongoing'
+	String get statusOngoing => 'Ongoing';
+
+	/// en: 'Synopsis'
+	String get synopsisTitle => 'Synopsis';
+
+	/// en: 'Episodes'
+	String get tabEpisodes => 'Episodes';
+
+	/// en: 'Gallery'
+	String get tabGallery => 'Gallery';
+
+	/// en: 'Overview'
+	String get tabOverview => 'Overview';
+
+	/// en: 'Recommendations'
+	String get tabRecommendations => 'Recommendations';
+
+	/// en: 'Related'
+	String get tabRelatedMedia => 'Related';
+
+	/// en: 'Volumes'
+	String get tabVolumes => 'Volumes';
+
+	/// en: 'Tags'
+	String get tagsLabel => 'Tags';
+
+	/// en: 'Trailer not found'
+	String get trailerNotFound => 'Trailer not found';
+
+	/// en: 'Trailer'
+	String get trailerTitle => 'Trailer';
+
+	/// Button to translate the synopsis into the UI language
+	///
+	/// en: 'Translate'
+	String get translate => 'Translate';
+
+	/// en: 'Translating…'
+	String get translating => 'Translating…';
+
+	/// en: 'Remove from favorites'
+	String get unmarkFavorite => 'Remove from favorites';
+
+	/// Button to unmark a book/manga as completed
+	///
+	/// en: 'Unmark'
+	String get unmarkRead => 'Unmark';
+
+	/// Button to unmark a movie/show as watched
+	///
+	/// en: 'Unmark watched'
+	String get unwatchAction => 'Unmark watched';
+
+	/// en: 'Update metadata'
+	String get updateMetadata => 'Update metadata';
+
+	/// en: 'Updating…'
+	String get updatingMetadata => 'Updating…';
+
+	/// en: 'Your score'
+	String get userScoreLabel => 'Your score';
+
+	/// en: 'Grid'
+	String get viewGrid => 'Grid';
+
+	/// en: 'Grouped'
+	String get viewGrouped => 'Grouped';
+
+	/// en: 'Timeline'
+	String get viewTimeline => 'Timeline';
+
+	/// en: 'Voice Cast'
+	String get voiceActorsTitle => 'Voice Cast';
+
+	/// en: 'Voice studio'
+	String get voiceStudioLabel => 'Voice studio';
+
+	/// Preset voice/dub studio suggestions for anime titles
+	List<String> get voiceStudioPresetsAnime => [
+		'AniLibria',
+		'Studio Band',
+		'AniDUB',
+		'Original',
+		'Subtitles',
+		'HDRezka',
+	];
+
+	/// Preset voice/dub studio suggestions for live-action TV shows
+	List<String> get voiceStudioPresetsOther => [
+		'Netflix',
+		'Kinopoisk',
+		'HDRezka',
+		'LostFilm',
+		'Original',
+		'Subtitles',
+		'Amazon Prime Video',
+	];
+
+	/// en: 'Current volume'
+	String get volumeLabel => 'Current volume';
+
+	/// en: 'Volume progress'
+	String get volumeProgress => 'Volume progress';
+
+	/// en: 'Volumes'
+	String get volumesLabel => 'Volumes';
+
+	/// Number of user votes backing an external rating ({count})
+	///
+	/// en: 'Votes: {count: num}'
+	String votes({required num count}) => 'Votes: ${count}';
+
+	/// en: 'Mark as watched'
+	String get watchAction => 'Mark as watched';
+
+	/// en: 'Watched on'
+	String get watchedOnLabel => 'Watched on';
+
+	/// en: 'Pick or type'
+	String get watchedOnPlaceholder => 'Pick or type';
+
+	/// en: 'Your notes and thoughts'
+	String get yourNotes => 'Your notes and thoughts';
+
+	/// en: 'Your personal score'
+	String get yourRating => 'Your personal score';
+}
+
+// Path: detailModal
+class Translations$detailModal$en {
+	Translations$detailModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Author'
+	String get author => 'Author';
+
+	/// en: '—'
+	String get dateEmpty => '—';
+
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Director'
+	String get director => 'Director';
+
+	/// en: 'Edit'
+	String get edit => 'Edit';
+
+	/// en: 'Finished at'
+	String get finishedAt => 'Finished at';
+
+	/// en: 'Network'
+	String get network => 'Network';
+
+	/// en: 'Platform'
+	String get platform => 'Platform';
+
+	/// en: 'Not rated'
+	String get scoreEmpty => 'Not rated';
+
+	/// en: 'Started at'
+	String get startedAt => 'Started at';
+
+	/// en: 'Studio'
+	String get studio => 'Studio';
+
+	/// en: 'Type'
+	String get typeLabel => 'Type';
+
+	/// en: '—'
+	String get valueEmpty => '—';
+}
+
+// Path: dropReason
+class Translations$dropReason$en {
+	Translations$dropReason$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Reason: '
+	String get badgePrefix => 'Reason: ';
+
+	/// en: 'Change reason'
+	String get changeReason => 'Change reason';
+
+	/// en: 'Remove reason'
+	String get deleteReason => 'Remove reason';
+
+	/// en: 'Why did you drop this?'
+	String get modalTitle => 'Why did you drop this?';
+
+	/// en: 'Short note (optional)...'
+	String get notesPlaceholder => 'Short note (optional)...';
+
+	/// en: 'Reason'
+	String get reasonLabel => 'Reason';
+
+	late final Translations$dropReason$reasons$en reasons = Translations$dropReason$reasons$en.internal(_root);
+
+	/// en: 'Save'
+	String get save => 'Save';
+
+	/// en: 'Skip'
+	String get skip => 'Skip';
+}
+
+// Path: editWorkspace
+class Translations$editWorkspace$en {
+	Translations$editWorkspace$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Reset layout'
+	String get resetLayout => 'Reset layout';
+}
+
+// Path: episodes
+class Translations$episodes$en {
+	Translations$episodes$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Really reset?'
+	String get confirmReset => 'Really reset?';
+
+	/// Episode list filter showing both watched and unwatched episodes
+	///
+	/// en: 'All'
+	String get filterAll => 'All';
+
+	/// en: 'Unwatched'
+	String get filterUnwatched => 'Unwatched';
+
+	/// en: 'Watched'
+	String get filterWatched => 'Watched';
+
+	/// Button to mark all episodes in a show as watched
+	///
+	/// en: 'All'
+	String get markAll => 'All';
+
+	/// en: 'Mark season'
+	String get markSeason => 'Mark season';
+
+	/// en: 'watch up to this'
+	String get markUpTo => 'watch up to this';
+
+	/// en: 'Next'
+	String get nextBadge => 'Next';
+
+	/// en: 'Episode list unavailable'
+	String get noEpisodes => 'Episode list unavailable';
+
+	/// en: 'ep./day'
+	String get perDay => 'ep./day';
+
+	/// en: 'Reset all'
+	String get resetAll => 'Reset all';
+
+	/// Header above the seasons list showing total number of seasons ({n})
+	///
+	/// en: '(one) {Series · {n: num} season} (other) {Series · {n: num} seasons}'
+	String seriesHeading({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Series · ${n} season',
+		other: 'Series · ${n} seasons',
+	);
+
+	/// en: 'Newest first'
+	String get sortNewFirst => 'Newest first';
+
+	/// en: 'Oldest first'
+	String get sortOldFirst => 'Oldest first';
+
+	/// en: 'Episode sort order'
+	String get sortTitle => 'Episode sort order';
+
+	/// en: '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*'
+	String get titlePrefixPattern => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*';
+
+	/// en: 'Clear season'
+	String get unmarkSeason => 'Clear season';
+}
+
+// Path: errors
+class Translations$errors$en {
+	Translations$errors$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'The request could not be completed.'
+	String get requestFailed => 'The request could not be completed.';
+
+	/// en: 'Something went wrong. Please try again.'
+	String get unexpected => 'Something went wrong. Please try again.';
+}
+
+// Path: goals
+class Translations$goals$en {
+	Translations$goals$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Completed'
+	String get completedBadge => 'Completed';
+
+	/// en: 'New goal'
+	String get createGoal => 'New goal';
+
+	/// Confirmation prompt before deleting goal {title}
+	///
+	/// en: 'Delete goal "{title: String}"?'
+	String deleteConfirm({required String title}) => 'Delete goal "${title}"?';
+
+	/// en: 'Delete goal'
+	String get deleteGoal => 'Delete goal';
+
+	/// en: 'Goal deleted'
+	String get deleted => 'Goal deleted';
+
+	/// en: 'No goals for this year yet — create the first one!'
+	String get empty => 'No goals for this year yet — create the first one!';
+
+	/// en: 'Finish titles — progress updates automatically'
+	String get finishHint => 'Finish titles — progress updates automatically';
+
+	/// en: 'Failed to load goals'
+	String get loadFailed => 'Failed to load goals';
+
+	late final Translations$goals$modal$en modal = Translations$goals$modal$en.internal(_root);
+
+	/// en: 'No titles count toward this goal yet'
+	String get noMatches => 'No titles count toward this goal yet';
+
+	/// en: 'Overall progress'
+	String get overallProgress => 'Overall progress';
+
+	/// Aggregated progress across all goals: {current} of {target} steps ({percent}%)
+	///
+	/// en: 'Total steps: {current: num} of {target: num} ({percent: num}%)'
+	String stepsSummary({required num current, required num target, required num percent}) => 'Total steps: ${current} of ${target} (${percent}%)';
+
+	/// Header summary showing {done} completed out of {total} goals
+	///
+	/// en: '(one) {{done: num} of {total: num} goal completed} (other) {{done: num} of {total: num} goals completed} (zero) {{done: num} of {total: num} goals completed}'
+	String summaryOf({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${done} of ${total} goal completed',
+		other: '${done} of ${total} goals completed',
+		zero: '${done} of ${total} goals completed',
+	);
+
+	/// en: 'Year'
+	String get yearLabel => 'Year';
+}
+
+// Path: grouping
+class Translations$grouping$en {
+	Translations$grouping$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Grouping selector option meaning no grouping is applied
+	///
+	/// en: 'All'
+	String get all => 'All';
+
+	/// en: 'By franchise'
+	String get byFranchise => 'By franchise';
+
+	/// en: 'By status'
+	String get byStatus => 'By status';
+
+	/// en: 'Grouping'
+	String get label => 'Grouping';
+
+	/// en: 'No franchise'
+	String get noFranchise => 'No franchise';
+}
+
+// Path: header
+class Translations$header$en {
+	Translations$header$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add media'
+	String get addButton => 'Add media';
+
+	/// en: 'Personal tracker for games, movies, books and TV shows'
+	String get description => 'Personal tracker for games, movies, books and TV shows';
+
+	/// Tooltip for the power/exit button in the top app bar
+	///
+	/// en: 'Exit / Power'
+	String get exit => 'Exit / Power';
+
+	/// en: 'Interface language'
+	String get language => 'Interface language';
+
+	/// en: 'Offline'
+	String get offlineBadgeText => 'Offline';
+
+	/// en: 'Offline mode active: external networks blocked, search runs only on local databases'
+	String get offlineBadgeTooltip => 'Offline mode active: external networks blocked, search runs only on local databases';
+
+	/// en: 'Search titles'
+	String get searchButton => 'Search titles';
+
+	/// en: 'Search titles — Ctrl+K'
+	String get searchTooltip => 'Search titles — Ctrl+K';
+
+	/// en: 'Updating data...'
+	String get updatingData => 'Updating data...';
+}
+
+// Path: holdToDelete
+class Translations$holdToDelete$en {
+	Translations$holdToDelete$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Deleting…'
+	String get deleting => 'Deleting…';
+
+	/// en: 'Hold for 1 sec'
+	String get hint => 'Hold for 1 sec';
+}
+
+// Path: home
+class Translations$home$en {
+	Translations$home$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All categories'
+	String get allCategories => 'All categories';
+
+	/// en: 'Categories'
+	String get categories => 'Categories';
+
+	/// en: 'By status'
+	String get groupByStatus => 'By status';
+
+	/// en: 'By media type'
+	String get groupByType => 'By media type';
+
+	/// en: 'No grouping'
+	String get groupNone => 'No grouping';
+
+	/// en: 'Grouping'
+	String get grouping => 'Grouping';
+
+	/// Toggle chip showing all items instead of capping at 3 rows
+	///
+	/// en: 'All'
+	String get limitAll => 'All';
+
+	/// en: 'Toggle limit: 3 full rows / All'
+	String get limitTooltip => 'Toggle limit: 3 full rows / All';
+
+	/// en: 'Nothing to pick from — adjust the filters'
+	String get randomEmpty => 'Nothing to pick from — adjust the filters';
+
+	/// en: 'Random title'
+	String get randomPick => 'Random title';
+
+	/// Toast announcing the randomly picked backlog title {title}
+	///
+	/// en: 'Selected: {title: String} 🎲'
+	String randomPickToast({required String title}) => 'Selected: ${title} 🎲';
+
+	/// en: 'Reset filters'
+	String get resetFilters => 'Reset filters';
+
+	/// en: 'Search home...'
+	String get searchPlaceholder => 'Search home...';
+}
+
+// Path: importModal
+class Translations$importModal$en {
+	Translations$importModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add imported titles to a list'
+	String get addToList => 'Add imported titles to a list';
+
+	/// en: 'Upload JSON file'
+	String get anilistFileTab => 'Upload JSON file';
+
+	/// en: 'By profile username'
+	String get anilistProfileTab => 'By profile username';
+
+	/// en: 'AniList username'
+	String get anilistUsername => 'AniList username';
+
+	/// en: 'Enter an AniList username.'
+	String get anilistUsernameError => 'Enter an AniList username.';
+
+	/// en: 'e.g. Mai-kun'
+	String get anilistUsernamePlaceholder => 'e.g. Mai-kun';
+
+	/// en: 'Anime'
+	String get animeLibSub => 'Anime';
+
+	/// en: 'Create a custom 'Favorites' list for starred titles'
+	String get anixartFavoritesCheckbox => 'Create a custom \'Favorites\' list for starred titles';
+
+	/// en: 'Status for titles marked 'Not watching' (Favorites only)'
+	String get anixartUnwatchingStatusLabel => 'Status for titles marked \'Not watching\' (Favorites only)';
+
+	/// en: 'Browser bookmarklet button'
+	String get bookmarkletButton => 'Browser bookmarklet button';
+
+	/// en: '📥 Tsundoku Import (drag to bookmarks)'
+	String get bookmarkletButtonText => '📥 Tsundoku Import (drag to bookmarks)';
+
+	/// en: '📌 Drag this button to your browser bookmarks bar (Ctrl+Shift+B)!\n\nOr click 'Copy bookmarklet link' on the right to create the bookmark manually.'
+	String get bookmarkletDragAlert => '📌 Drag this button to your browser bookmarks bar (Ctrl+Shift+B)!\n\nOr click \'Copy bookmarklet link\' on the right to create the bookmark manually.';
+
+	/// en: '← drag and drop to your bookmarks bar'
+	String get bookmarkletDragHint => '← drag and drop to your bookmarks bar';
+
+	/// en: 'Click and drag to browser bookmarks bar (Ctrl+Shift+B)'
+	String get bookmarkletDragTooltip => 'Click and drag to browser bookmarks bar (Ctrl+Shift+B)';
+
+	/// en: 'Drag this button to your browser bookmarks bar'
+	String get bookmarkletInstruction => 'Drag this button to your browser bookmarks bar';
+
+	/// en: '. Then open any page on MangaLib, AnimeLib, or RanobeLib and just click the bookmark!'
+	String get bookmarkletInstructionSuffix => '. Then open any page on MangaLib, AnimeLib, or RanobeLib and just click the bookmark!';
+
+	/// en: 'Change file'
+	String get changeFile => 'Change file';
+
+	/// en: 'Check'
+	String get checkProfile => 'Check';
+
+	/// en: 'Choose a list.'
+	String get chooseListError => 'Choose a list.';
+
+	/// en: 'Clipboard is empty. Copy and run the script on any Lib website first, then click this button.'
+	String get clipboardEmpty => 'Clipboard is empty. Copy and run the script on any Lib website first, then click this button.';
+
+	/// en: 'Clipboard does not contain valid bookmark JSON. Make sure the collector script completed.'
+	String get clipboardNoJson => 'Clipboard does not contain valid bookmark JSON. Make sure the collector script completed.';
+
+	/// en: 'Clipboard is unavailable in your browser. Choose 'File' tab and upload your tsundoku-sociallib.json.'
+	String get clipboardUnavailable => 'Clipboard is unavailable in your browser. Choose \'File\' tab and upload your tsundoku-sociallib.json.';
+
+	/// en: 'Collect bookmarks via browser script (100% Cloudflare bypass)'
+	String get collectViaScript => 'Collect bookmarks via browser script (100% Cloudflare bypass)';
+
+	/// en: 'Completed'
+	String get completed => 'Completed';
+
+	/// en: 'Continue import'
+	String get continueImport => 'Continue import';
+
+	/// en: 'Failed to copy bookmarklet to clipboard'
+	String get copyBookmarkletFailed => 'Failed to copy bookmarklet to clipboard';
+
+	/// en: 'Copy bookmarklet link'
+	String get copyBookmarkletLink => 'Copy bookmarklet link';
+
+	/// en: 'Copy collector script'
+	String get copyCollectorScript => 'Copy collector script';
+
+	/// en: 'Failed to copy script to clipboard'
+	String get copyScriptFailed => 'Failed to copy script to clipboard';
+
+	/// en: 'Copy JSON example'
+	String get copyTemplate => 'Copy JSON example';
+
+	/// Title count badge next to a custom SocialLib folder ({count})
+	///
+	/// en: '(one) {{count: num} title} (other) {{count: num} titles} (zero) {0 titles}'
+	String customFolderCountLabel({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title',
+		other: '${count} titles',
+		zero: '0 titles',
+	);
+
+	/// en: 'Custom folder'
+	String get customFolderDefaultName => 'Custom folder';
+
+	/// en: 'Custom folders'
+	String get customFolders => 'Custom folders';
+
+	/// Checkbox label to create a list named {folder} for imported titles
+	///
+	/// en: 'Create «{folder: String}» list in Tsundoku and add these titles there'
+	String customFoldersCreateListFor({required String folder}) => 'Create «${folder}» list in Tsundoku and add these titles there';
+
+	/// en: 'Create matching lists in Tsundoku and add these titles there'
+	String get customFoldersCreateLists => 'Create matching lists in Tsundoku and add these titles there';
+
+	/// en: 'Found titles from custom SocialLib folders. Choose status and list options for each folder:'
+	String get customFoldersExplanation => 'Found titles from custom SocialLib folders. Choose status and list options for each folder:';
+
+	/// en: 'Library status'
+	String get customFoldersStatusLabel => 'Library status';
+
+	/// en: 'Custom Lists Setup'
+	String get customFoldersTitle => 'Custom Lists Setup';
+
+	/// en: 'Custom file'
+	String get customTitle => 'Custom file';
+
+	/// Default placeholder name for a new list imported from {provider}
+	///
+	/// en: '{provider: String} import'
+	String defaultList({required String provider}) => '${provider} import';
+
+	/// en: 'Transfer progress, ratings and lists from popular services or custom files.'
+	String get description => 'Transfer progress, ratings and lists from popular services or custom files.';
+
+	/// en: '💾 Download bookmarks copy (.json)'
+	String get downloadBookmarksDump => '💾 Download bookmarks copy (.json)';
+
+	/// en: 'Drop a file here or click to browse'
+	String get dropFile => 'Drop a file here or click to browse';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+
+	/// en: 'Dropped / Removed'
+	String get droppedRemoved => 'Dropped / Removed';
+
+	/// Summary line listing duplicate titles skipped during import ({titles})
+	///
+	/// en: 'Duplicates: {titles: String}'
+	String duplicatesWithTitles({required String titles}) => 'Duplicates: ${titles}';
+
+	/// en: 'Use an existing list'
+	String get existingList => 'Use an existing list';
+
+	/// en: 'The import failed.'
+	String get failed => 'The import failed.';
+
+	/// en: 'Favorites'
+	String get favorites => 'Favorites';
+
+	/// en: 'File .json / .csv'
+	String get fileJsonCsv => 'File .json / .csv';
+
+	/// en: 'File or profile'
+	String get fileLabel => 'File or profile';
+
+	/// en: 'File selected'
+	String get fileSelected => 'File selected';
+
+	/// Hint line listing accepted file extensions ({formats})
+	///
+	/// en: 'Supported formats: {formats: String}'
+	String formats({required String formats}) => 'Supported formats: ${formats}';
+
+	/// en: 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.'
+	String get helpAnilist => 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.';
+
+	/// en: 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.'
+	String get helpAnixart => 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.';
+
+	/// en: 'Import your own JSON or CSV with the columns: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.'
+	String get helpCustom => 'Import your own JSON or CSV with the columns: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.';
+
+	/// en: 'Goodreads: My Books → Import and Export → Export Library.'
+	String get helpGoodreads => 'Goodreads: My Books → Import and Export → Export Library.';
+
+	/// en: 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).'
+	String get helpLetterboxd => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).';
+
+	/// en: 'MyAnimeList: Profile → Anime List / Manga List → Export. XML and JSON are supported.'
+	String get helpMal => 'MyAnimeList: Profile → Anime List / Manga List → Export. XML and JSON are supported.';
+
+	/// en: 'Fast import for the entire SocialLib ecosystem (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)'
+	String get helpMangalib => 'Fast import for the entire SocialLib ecosystem (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)';
+
+	/// en: 'Shikimori: export your list from your profile as XML or JSON.'
+	String get helpShikimori => 'Shikimori: export your list from your profile as XML or JSON.';
+
+	/// en: 'Your profile and games must be public. Get a Steam Web API key here.'
+	String get helpSteam => 'Your profile and games must be public. Get a Steam Web API key here.';
+
+	/// en: '18+'
+	String get hentaiLibSub => '18+';
+
+	/// en: 'Hide template example'
+	String get hideTemplate => 'Hide template example';
+
+	/// en: 'Import'
+	String get import => 'Import';
+
+	/// en: 'Import another'
+	String get importAnother => 'Import another';
+
+	/// en: 'Imported'
+	String get imported => 'Imported';
+
+	/// en: 'Importing…'
+	String get importing => 'Importing…';
+
+	/// en: 'Importing...'
+	String get importingStatus => 'Importing...';
+
+	/// en: 'Instant bookmark collector'
+	String get instantCollector => 'Instant bookmark collector';
+
+	/// en: 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.'
+	String get instantCollectorDesc => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.';
+
+	/// en: '1-second bookmarks export directly from your browser'
+	String get instantCollectorTitle => '1-second bookmarks export directly from your browser';
+
+	/// en: 'This file format is not supported for this source.'
+	String get invalidFile => 'This file format is not supported for this source.';
+
+	/// en: 'Link copied!'
+	String get linkCopied => 'Link copied!';
+
+	/// en: 'Enter a name for the new list.'
+	String get listNameError => 'Enter a name for the new list.';
+
+	/// en: 'Lists to import'
+	String get listsToImport => 'Lists to import';
+
+	/// en: 'Manga'
+	String get mangaLibSub => 'Manga';
+
+	late final Translations$importModal$mangalibAuth$en mangalibAuth = Translations$importModal$mangalibAuth$en.internal(_root);
+
+	/// en: 'Create a new list'
+	String get newList => 'Create a new list';
+
+	/// en: 'On Hold / Waiting'
+	String get onHoldWaiting => 'On Hold / Waiting';
+
+	/// en: '1 click without F12'
+	String get oneClickNoF12 => '1 click without F12';
+
+	/// en: 'Open list'
+	String get openList => 'Open list';
+
+	/// en: '3. Import options'
+	String get options => '3. Import options';
+
+	/// en: 'Import options'
+	String get optionsTitle => 'Import options';
+
+	/// en: 'Paste from clipboard and import'
+	String get pasteAndImport => 'Paste from clipboard and import';
+
+	/// en: 'Plan to read'
+	String get planned => 'Plan to read';
+
+	/// en: 'SteamID64 or profile format looks valid.'
+	String get profileValid => 'SteamID64 or profile format looks valid.';
+
+	/// en: 'Light Novels / Books'
+	String get ranobeLibSub => 'Light Novels / Books';
+
+	/// en: 'Reading'
+	String get reading => 'Reading';
+
+	/// en: 'Reading / Watching'
+	String get readingWatching => 'Reading / Watching';
+
+	/// en: 'Recommended'
+	String get recommended => 'Recommended';
+
+	/// en: 'Save key to settings'
+	String get saveSteamKey => 'Save key to settings';
+
+	/// en: 'Script copied!'
+	String get scriptCopied => 'Script copied!';
+
+	/// en: 'Choose a file to import.'
+	String get selectFileError => 'Choose a file to import.';
+
+	/// en: 'Select a list…'
+	String get selectList => 'Select a list…';
+
+	/// Selection counter showing {selected} chosen out of {total} items
+	///
+	/// en: 'Selected: {selected: num} of {total: num}'
+	String selectedOf({required num selected, required num total}) => 'Selected: ${selected} of ${total}';
+
+	/// en: 'Show template example'
+	String get showTemplate => 'Show template example';
+
+	/// en: 'Skip titles already in my library'
+	String get skipDuplicates => 'Skip titles already in my library';
+
+	/// en: 'Duplicates skipped'
+	String get skipped => 'Duplicates skipped';
+
+	/// Result banner line showing how many duplicate entries were skipped ({count})
+	///
+	/// en: '(one) {1 duplicate skipped} (other) {Duplicates skipped: {count: num}} (zero) {Duplicates skipped: 0}'
+	String skippedDuplicatesWithCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 duplicate skipped',
+		other: 'Duplicates skipped: ${count}',
+		zero: 'Duplicates skipped: 0',
+	);
+
+	/// en: 'Slash'
+	String get slashLibSub => 'Slash';
+
+	/// en: 'Loading SocialLib bookmarks...'
+	String get socialLibLoading => 'Loading SocialLib bookmarks...';
+
+	/// en: 'SocialLib Ecosystem Sites'
+	String get socialLibSites => 'SocialLib Ecosystem Sites';
+
+	/// en: 'Choose a source'
+	String get source => 'Choose a source';
+
+	/// en: 'Source selection'
+	String get sourceTitle => 'Source selection';
+
+	/// en: 'Start import'
+	String get start => 'Start import';
+
+	/// en: 'Completed'
+	String get statusCompleted => 'Completed';
+
+	/// en: 'Dropped'
+	String get statusDropped => 'Dropped';
+
+	/// en: 'In Progress'
+	String get statusInProgress => 'In Progress';
+
+	/// en: 'On Hold'
+	String get statusOnHold => 'On Hold';
+
+	/// en: 'Planned'
+	String get statusPlanned => 'Planned';
+
+	/// en: 'Skip'
+	String get statusSkip => 'Skip';
+
+	/// en: 'A Steam Web API key is required to sync achievements'
+	String get steamAchievementsNeedKey => 'A Steam Web API key is required to sync achievements';
+
+	/// en: 'Steam Web API key (optional if configured on the server)'
+	String get steamApiKey => 'Steam Web API key (optional if configured on the server)';
+
+	/// en: 'JSON file'
+	String get steamFileTab => 'JSON file';
+
+	/// en: '✓ API key is configured on the server'
+	String get steamKeyConfigured => '✓ API key is configured on the server';
+
+	/// en: 'SteamID64 or public profile URL'
+	String get steamProfile => 'SteamID64 or public profile URL';
+
+	/// en: 'Public profile'
+	String get steamProfileTab => 'Public profile';
+
+	/// en: 'Enter a SteamID64 or profile URL.'
+	String get steamRequired => 'Enter a SteamID64 or profile URL.';
+
+	/// en: 'Skip games with less than 15 minutes played'
+	String get steamSkipShortSessions => 'Skip games with less than 15 minutes played';
+
+	/// en: 'Pull unlocked achievements from the Steam profile'
+	String get steamSyncAchievements => 'Pull unlocked achievements from the Steam profile';
+
+	/// en: 'Open your profile or bookmarks page on any Lib website'
+	String get step1Text => 'Open your profile or bookmarks page on any Lib website';
+
+	/// en: ', paste the script, and press'
+	String get step2TextMid => ', paste the script, and press';
+
+	/// en: '). The bookmarklet will instantly dump bookmarks.'
+	String get step2TextPost => '). The bookmarklet will instantly dump bookmarks.';
+
+	/// en: 'Click the bookmark in your browser (or open dev console with'
+	String get step2TextPre => 'Click the bookmark in your browser (or open dev console with';
+
+	/// en: '"Paste from clipboard and import"'
+	String get step3TextBtn => '"Paste from clipboard and import"';
+
+	/// en: 'below.'
+	String get step3TextPost => 'below.';
+
+	/// en: 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click'
+	String get step3TextPre => 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click';
+
+	/// en: 'JSON or user profile'
+	String get subtitleAnilist => 'JSON or user profile';
+
+	/// en: 'Anime CSV export'
+	String get subtitleAnixart => 'Anime CSV export';
+
+	/// en: 'Universal JSON / CSV'
+	String get subtitleCustom => 'Universal JSON / CSV';
+
+	/// en: 'MangaLib / AnimeLib / RanobeLib'
+	String get subtitleMangalib => 'MangaLib / AnimeLib / RanobeLib';
+
+	/// en: 'Import complete'
+	String get success => 'Import complete';
+
+	/// en: 'Supports tsundoku-sociallib.json files'
+	String get supportsMangaLibFiles => 'Supports tsundoku-sociallib.json files';
+
+	/// en: 'Example copied'
+	String get templateCopied => 'Example copied';
+
+	/// en: 'Failed to copy the example.'
+	String get templateCopyFailed => 'Failed to copy the example.';
+
+	/// en: 'CSV headers'
+	String get templateCsvLabel => 'CSV headers';
+
+	/// en: 'JSON example'
+	String get templateJsonLabel => 'JSON example';
+
+	/// en: 'Import your library'
+	String get title => 'Import your library';
+
+	/// en: 'Total found'
+	String get total => 'Total found';
+}
+
+// Path: library
+class Translations$library$en {
+	Translations$library$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Media library'
+	String get collectionLabel => 'Media library';
+
+	/// en: 'Try another filter or add your first title.'
+	String get emptyHint => 'Try another filter or add your first title.';
+
+	/// en: 'Nothing found'
+	String get emptyTitle => 'Nothing found';
+
+	/// en: 'Library filters'
+	String get filtersLabel => 'Library filters';
+
+	/// Toolbar badge showing total matching library titles ({count})
+	///
+	/// en: 'Total: {count: num}'
+	String resultCount({required num count}) => 'Total: ${count}';
+
+	/// Toolbar badge showing {total} total titles and {shown} currently rendered
+	///
+	/// en: 'Total: {total: num} (showing {shown: num})'
+	String resultCountWithShown({required num total, required num shown}) => 'Total: ${total} (showing ${shown})';
+}
+
+// Path: navigation
+class Translations$navigation$en {
+	Translations$navigation$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Anime'
+	String get anime => 'Anime';
+
+	/// en: 'Books'
+	String get book => 'Books';
+
+	/// en: 'Media tracker'
+	String get brand => 'Media tracker';
+
+	/// en: 'Calendar'
+	String get calendar => 'Calendar';
+
+	/// en: 'Add media'
+	String get create => 'Add media';
+
+	/// en: 'Games'
+	String get game => 'Games';
+
+	/// en: 'Goals'
+	String get goals => 'Goals';
+
+	/// en: 'History'
+	String get history => 'History';
+
+	/// en: 'Home'
+	String get home => 'Home';
+
+	/// en: 'Lists'
+	String get lists => 'Lists';
+
+	/// en: 'Main navigation'
+	String get mainLabel => 'Main navigation';
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Movies'
+	String get movie => 'Movies';
+
+	/// en: 'Seasons'
+	String get seasons => 'Seasons';
+
+	/// en: 'Settings'
+	String get settings => 'Settings';
+
+	/// en: 'Statistics'
+	String get stats => 'Statistics';
+
+	/// en: 'Tools'
+	String get toolsLabel => 'Tools';
+
+	/// en: 'TV Shows'
+	String get tvshow => 'TV Shows';
+}
+
+// Path: progress
+class Translations$progress$en {
+	Translations$progress$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Completed'
+	String get completedBadge => 'Completed';
+
+	/// Duration formatted in whole hours ({hours})
+	///
+	/// en: '{hours: num} h'
+	String durationH({required num hours}) => '${hours} h';
+
+	/// Duration formatted in hours and minutes ({hours}, {minutes})
+	///
+	/// en: '{hours: num} h {minutes: num} min'
+	String durationHM({required num hours, required num minutes}) => '${hours} h ${minutes} min';
+
+	/// Duration formatted in minutes ({minutes})
+	///
+	/// en: '{minutes: num} min'
+	String durationM({required num minutes}) => '${minutes} min';
+
+	/// Estimated completion date {date} and days remaining ({days})
+	///
+	/// en: 'finish ~{date: String} ({days: num} d)'
+	String finishAt({required String date, required num days}) => 'finish ~${date} (${days} d)';
+
+	/// en: 'Finished on'
+	String get finishedOn => 'Finished on';
+
+	/// en: 'Click to enter number'
+	String get manualInputTitle => 'Click to enter number';
+
+	/// en: 'min'
+	String get minShort => 'min';
+
+	/// en: 'Pace'
+	String get paceLabel => 'Pace';
+
+	/// Reading/watching pace suffix per day ({unit})
+	///
+	/// en: '{unit: String}/day'
+	String pacePerDay({required String unit}) => '${unit}/day';
+
+	/// en: 'Played'
+	String get playedVerb => 'Played';
+
+	/// en: 'Read'
+	String get readVerb => 'Read';
+
+	/// en: 'To finish'
+	String get remainPlayVerb => 'To finish';
+
+	/// en: 'Left to read'
+	String get remainReadVerb => 'Left to read';
+
+	/// en: 'Left to watch'
+	String get remainWatchVerb => 'Left to watch';
+
+	/// Remaining units text showing {remaining} left out of {total}
+	///
+	/// en: '{remaining: num} of {total: num} left'
+	String remainingOf({required num remaining, required num total}) => '${remaining} of ${total} left';
+
+	/// en: 'Remaining'
+	String get remainingTimeLabel => 'Remaining';
+
+	/// Season label with season number {n}
+	///
+	/// en: 'Season {n: num}'
+	String seasonN({required num n}) => 'Season ${n}';
+
+	/// en: 'Start'
+	String get startButton => 'Start';
+
+	/// en: 'Start with chapter 1'
+	String get startChapters => 'Start with chapter 1';
+
+	/// en: 'Take the first step'
+	String get startGeneric => 'Take the first step';
+
+	/// en: 'Log your first hours'
+	String get startHours => 'Log your first hours';
+
+	/// en: 'Start with page 1'
+	String get startPages => 'Start with page 1';
+
+	/// en: 'Start with episode 1'
+	String get startSeries => 'Start with episode 1';
+
+	/// Total runtime caption ({time})
+	///
+	/// en: '{time: String} total'
+	String totalDuration({required String time}) => '${time} total';
+
+	/// en: 'Total'
+	String get totalTimeLabel => 'Total';
+
+	/// Average duration per unit: unit noun {noun} and formatted duration {minutes}
+	///
+	/// en: '{noun: String} {minutes: String}'
+	String unitDuration({required String noun, required String minutes}) => '${noun} ${minutes}';
+
+	/// en: 'Chapter'
+	String get unitNounChapter => 'Chapter';
+
+	/// en: 'Page'
+	String get unitNounPage => 'Page';
+
+	/// en: 'Episode'
+	String get unitNounSeries => 'Episode';
+
+	/// en: 'ch.'
+	String get unitShortCh => 'ch.';
+
+	/// en: 'ep.'
+	String get unitShortEp => 'ep.';
+
+	/// en: 'h'
+	String get unitShortH => 'h';
+
+	/// en: 'pp.'
+	String get unitShortPg => 'pp.';
+
+	/// en: 'Chapters'
+	String get unitsChapters => 'Chapters';
+
+	/// en: 'Episodes'
+	String get unitsEpisodes => 'Episodes';
+
+	/// en: 'Hours'
+	String get unitsHours => 'Hours';
+
+	/// en: 'Pages'
+	String get unitsPages => 'Pages';
+
+	/// en: 'Watched'
+	String get watchedVerb => 'Watched';
+}
+
+// Path: searchModal
+class Translations$searchModal$en {
+	Translations$searchModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Added'
+	String get added => 'Added';
+
+	/// en: 'All'
+	String get allCategories => 'All';
+
+	/// en: 'All / By priority'
+	String get allSources => 'All / By priority';
+
+	/// en: 'ISBN'
+	String get badgeIsbn => 'ISBN';
+
+	/// en: 'Link'
+	String get badgeLink => 'Link';
+
+	/// en: 'Search categories'
+	String get categoriesLabel => 'Search categories';
+
+	late final Translations$searchModal$countUnits$en countUnits = Translations$searchModal$countUnits$en.internal(_root);
+
+	/// Active creator filter chip label ({name})
+	///
+	/// en: 'Creator filter: {name: String}'
+	String creatorFilter({required String name}) => 'Creator filter: ${name}';
+
+	/// en: 'Could not find title by direct link.'
+	String get directLinkError => 'Could not find title by direct link.';
+
+	/// en: 'base title match'
+	String get duplicateBaseTitle => 'base title match';
+
+	/// en: 'Cancel'
+	String get duplicateCancel => 'Cancel';
+
+	/// en: 'This title seems to already be added from another source. What should we do?'
+	String get duplicateDescription => 'This title seems to already be added from another source. What should we do?';
+
+	/// en: 'exact title match'
+	String get duplicateExactName => 'exact title match';
+
+	/// en: 'Merge into existing'
+	String get duplicateMerge => 'Merge into existing';
+
+	/// en: 'same source record'
+	String get duplicateSameSource => 'same source record';
+
+	/// en: 'Create separate entry'
+	String get duplicateSeparate => 'Create separate entry';
+
+	/// en: 'Title is already in the library'
+	String get duplicateTitle => 'Title is already in the library';
+
+	/// en: 'Try a different query or switch categories.'
+	String get emptyHint => 'Try a different query or switch categories.';
+
+	/// en: 'At least 2 characters — results come from external databases.'
+	String get emptyQueryHint => 'At least 2 characters — results come from external databases.';
+
+	/// en: 'Enter a title to search…'
+	String get emptyQueryTitle => 'Enter a title to search…';
+
+	/// en: 'Nothing found'
+	String get emptyTitle => 'Nothing found';
+
+	/// en: 'Check your connection or try a different query.'
+	String get errorHint => 'Check your connection or try a different query.';
+
+	/// en: 'External databases'
+	String get eyebrow => 'External databases';
+
+	/// en: '✓ Found via direct link'
+	String get foundViaDirectLink => '✓ Found via direct link';
+
+	/// en: 'Go to title'
+	String get goToTitle => 'Go to title';
+
+	/// en: 'In library'
+	String get inLibrary => 'In library';
+
+	/// en: 'Search titles'
+	String get inputLabel => 'Search titles';
+
+	/// en: 'This source is already linked to the existing entry'
+	String get mergeConflictToast => 'This source is already linked to the existing entry';
+
+	/// en: 'Source linked and data merged'
+	String get mergeToast => 'Source linked and data merged';
+
+	/// Search input placeholder parameterized by selected category ({category})
+	///
+	/// en: 'Search: {category: String}…'
+	String placeholder({required String category}) => 'Search: ${category}…';
+
+	/// en: 'Details'
+	String get preview => 'Details';
+
+	/// en: 'Refresh results (bypassing cache)'
+	String get refreshResultsTooltip => 'Refresh results (bypassing cache)';
+
+	/// en: 'Back to a regular search'
+	String get resetCreatorFilter => 'Back to a regular search';
+
+	/// en: 'Searching…'
+	String get searching => 'Searching…';
+
+	/// Button expanding remaining search results ({count})
+	///
+	/// en: 'Show more ({count: num})'
+	String showMoreCount({required num count}) => 'Show more (${count})';
+
+	/// en: 'Source'
+	String get sourceLabel => 'Source';
+
+	/// en: 'Search titles'
+	String get title => 'Search titles';
+
+	/// en: 'Unknown author'
+	String get unknownAuthor => 'Unknown author';
+
+	/// en: 'Unsupported domain for direct link search.'
+	String get unsupportedLinkError => 'Unsupported domain for direct link search.';
+}
+
+// Path: settings
+class Translations$settings$en {
+	Translations$settings$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Restarting the server...'
+	String get storageApplying => 'Restarting the server...';
+
+	/// en: 'Start'
+	String get storageConfirm => 'Start';
+
+	/// en: 'Custom path'
+	String get storageCustom => 'Custom path';
+
+	/// en: 'Default (System folder)'
+	String get storageDefault => 'Default (System folder)';
+
+	/// en: 'Near application (Portable mode)'
+	String get storagePortable => 'Near application (Portable mode)';
+
+	/// en: 'Welcome to Tsundoku! Where to store your data?'
+	String get storageSetupRequired => 'Welcome to Tsundoku! Where to store your data?';
+}
+
+// Path: settingsModal
+class Translations$settingsModal$en {
+	Translations$settingsModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	late final Translations$settingsModal$apiTokens$en apiTokens = Translations$settingsModal$apiTokens$en.internal(_root);
+	late final Translations$settingsModal$appearance$en appearance = Translations$settingsModal$appearance$en.internal(_root);
+	late final Translations$settingsModal$backup$en backup = Translations$settingsModal$backup$en.internal(_root);
+	late final Translations$settingsModal$closeBehavior$en closeBehavior = Translations$settingsModal$closeBehavior$en.internal(_root);
+	late final Translations$settingsModal$confirmMemory$en confirmMemory = Translations$settingsModal$confirmMemory$en.internal(_root);
+	late final Translations$settingsModal$exitApp$en exitApp = Translations$settingsModal$exitApp$en.internal(_root);
+	late final Translations$settingsModal$launchMode$en launchMode = Translations$settingsModal$launchMode$en.internal(_root);
+	late final Translations$settingsModal$reading$en reading = Translations$settingsModal$reading$en.internal(_root);
+	late final Translations$settingsModal$search$en search = Translations$settingsModal$search$en.internal(_root);
+	late final Translations$settingsModal$sources$en sources = Translations$settingsModal$sources$en.internal(_root);
+	late final Translations$settingsModal$storage$en storage = Translations$settingsModal$storage$en.internal(_root);
+	late final Translations$settingsModal$tabs$en tabs = Translations$settingsModal$tabs$en.internal(_root);
+
+	/// en: 'Settings'
+	String get title => 'Settings';
+}
+
+// Path: sort
+class Translations$sort$en {
+	Translations$sort$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Date added'
+	String get created => 'Date added';
+
+	/// Dropdown label for sorting media cards
+	///
+	/// en: 'Sort'
+	String get label => 'Sort';
+
+	/// en: 'Newest first'
+	String get newest => 'Newest first';
+
+	/// en: 'Oldest first'
+	String get oldest => 'Oldest first';
+
+	/// en: 'Top rated'
+	String get rating => 'Top rated';
+
+	/// en: 'Alphabetical'
+	String get title => 'Alphabetical';
+
+	/// en: 'Recently active'
+	String get updated => 'Recently active';
+}
+
+// Path: staleTriage
+class Translations$staleTriage$en {
+	Translations$staleTriage$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Triage action button to mark a stale title as Dropped
+	///
+	/// en: 'Drop'
+	String get actionDrop => 'Drop';
+
+	/// Triage action button to return a stale title to active focus
+	///
+	/// en: 'Focus'
+	String get actionFocus => 'Focus';
+
+	/// en: 'Pause'
+	String get actionOnHold => 'Pause';
+
+	/// en: 'To Planned'
+	String get actionToPlanned => 'To Planned';
+
+	/// Badge showing how many days ({days}) a title has been inactive since {date}
+	///
+	/// en: '⏱ Inactive: {days: num} d (since {date: String})'
+	String daysInactive({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})';
+
+	/// Counter showing how many stale backlog items were found ({count})
+	///
+	/// en: 'Stale items found: {count: num}'
+	String foundCount({required num count}) => 'Stale items found: ${count}';
+
+	/// en: 'inactive >180 d'
+	String get staleBadge => 'inactive >180 d';
+
+	/// en: 'In-progress titles you haven't returned to in a while. Declutter your list in 1 click.'
+	String get staleTriageSubtitle => 'In-progress titles you haven\'t returned to in a while. Declutter your list in 1 click.';
+
+	/// en: 'Stale Backlog Triage'
+	String get staleTriageTitle => 'Stale Backlog Triage';
+
+	/// en: '180 days (6 mo)'
+	String get threshold180 => '180 days (6 mo)';
+
+	/// en: '1 year (365 d)'
+	String get threshold365 => '1 year (365 d)';
+
+	/// en: '90 days (3 mo)'
+	String get threshold90 => '90 days (3 mo)';
+
+	/// en: 'Marked as dropped'
+	String get toastDropped => 'Marked as dropped';
+
+	/// en: 'Returned to focus'
+	String get toastFocus => 'Returned to focus';
+
+	/// en: 'Paused'
+	String get toastOnHold => 'Paused';
+
+	/// en: 'Moved to planned'
+	String get toastPlanned => 'Moved to planned';
+
+	/// en: 'Review abandoned titles →'
+	String get triageActionLink => 'Review abandoned titles →';
+
+	/// Empty-state message when no titles are inactive for more than {threshold} days
+	///
+	/// en: '(one) {There are no abandoned titles older than {threshold: num} day in your backlog. Attention is free for current stories.} (other) {There are no abandoned titles older than {threshold: num} days in your backlog. Attention is free for current stories.}'
+	String triageCompleteText({required num threshold}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(threshold,
+		one: 'There are no abandoned titles older than ${threshold} day in your backlog. Attention is free for current stories.',
+		other: 'There are no abandoned titles older than ${threshold} days in your backlog. Attention is free for current stories.',
+	);
+
+	/// en: 'Great job!'
+	String get triageCompleteTitle => 'Great job!';
+}
+
+// Path: stats
+class Translations$stats$en {
+	Translations$stats$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Library achievements'
+	String get achievements => 'Library achievements';
+
+	/// en: 'Activity streak'
+	String get activityStreak => 'Activity streak';
+
+	/// en: 'Anime'
+	String get anime => 'Anime';
+
+	/// en: 'Average rating by category'
+	String get averageByCategory => 'Average rating by category';
+
+	/// en: 'Average'
+	String get averagePrefix => 'Average';
+
+	/// en: 'Average rating'
+	String get averageScore => 'Average rating';
+
+	/// en: 'Library balance (Tsundoku Index)'
+	String get backlogTitle => 'Library balance (Tsundoku Index)';
+
+	late final Translations$stats$badges$en badges = Translations$stats$badges$en.internal(_root);
+
+	/// en: '🟡 A healthy cultural balance. Your collection keeps growing and getting explored.'
+	String get balancedVerdict => '🟡 A healthy cultural balance. Your collection keeps growing and getting explored.';
+
+	/// en: 'Books'
+	String get books => 'Books';
+
+	/// en: 'Books read'
+	String get booksCompleted => 'Books read';
+
+	/// en: 'Chapters read'
+	String get chapters => 'Chapters read';
+
+	/// en: 'ch.'
+	String get chaptersShort => 'ch.';
+
+	/// en: 'Completed'
+	String get completed => 'Completed';
+
+	/// Annual total badge on the monthly completions chart ({count})
+	///
+	/// en: '{count: num} this year'
+	String completedInYear({required num count}) => '${count} this year';
+
+	/// en: 'Completed'
+	String get completedItems => 'Completed';
+
+	/// Chart tooltip suffix showing {count} completed titles in a month
+	///
+	/// en: '{count: num} completed'
+	String completedTooltip({required num count}) => '${count} completed';
+
+	/// en: 'Your library is empty. Add your first titles!'
+	String get emptyVerdict => 'Your library is empty. Add your first titles!';
+
+	/// en: 'Episodes watched'
+	String get episodes => 'Episodes watched';
+
+	/// en: 'ep.'
+	String get episodesShort => 'ep.';
+
+	/// en: 'Games'
+	String get games => 'Games';
+
+	/// en: 'Games completed'
+	String get gamesCompleted => 'Games completed';
+
+	late final Translations$stats$genreCategories$en genreCategories = Translations$stats$genreCategories$en.internal(_root);
+	late final Translations$stats$genres$en genres = Translations$stats$genres$en.internal(_root);
+
+	/// en: 'Activity over the past year'
+	String get heatmapTitle => 'Activity over the past year';
+
+	/// Activity heatmap day tooltip showing {date} and {count} actions
+	///
+	/// en: '(one) {{date: String}: {count: num} action} (other) {{date: String}: {count: num} actions} (zero) {{date: String}: 0 actions}'
+	String heatmapTooltip({required num count, required String date}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${date}: ${count} action',
+		other: '${date}: ${count} actions',
+		zero: '${date}: 0 actions',
+	);
+
+	/// Activity heatmap header showing total {count} actions over the year
+	///
+	/// en: '(one) {{count: num} action this year} (other) {{count: num} actions this year} (zero) {0 actions this year}'
+	String heatmapTotal({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} action this year',
+		other: '${count} actions this year',
+		zero: '0 actions this year',
+	);
+
+	/// Hero banner subtitle showing total equivalent days spent ({days})
+	///
+	/// en: '{days: String} days of stories, worlds, and adventures.'
+	String heroSubtitle({required String days}) => '${days} days of stories, worlds, and adventures.';
+
+	/// Hero banner headline summarizing {hours} spent across {titles}
+	///
+	/// en: 'You spent {hours: String} hours across {titles: String} titles.'
+	String heroTitle({required String hours, required String titles}) => 'You spent ${hours} hours across ${titles} titles.';
+
+	/// en: 'Hours played'
+	String get hours => 'Hours played';
+
+	/// en: 'h'
+	String get hoursShort => 'h';
+
+	/// en: 'In progress'
+	String get inProgress => 'In progress';
+
+	/// en: 'In progress'
+	String get inProgressItems => 'In progress';
+
+	/// en: 'Less'
+	String get less => 'Less';
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Activity over 12 months'
+	String get monthlyActivity => 'Activity over 12 months';
+
+	late final Translations$stats$months$en months = Translations$stats$months$en.internal(_root);
+
+	/// en: 'More'
+	String get more => 'More';
+
+	/// en: 'Movies'
+	String get movies => 'Movies';
+
+	/// en: 'Movies watched'
+	String get moviesCompleted => 'Movies watched';
+
+	/// en: 'Pages read'
+	String get pages => 'Pages read';
+
+	/// en: 'pp.'
+	String get pagesShort => 'pp.';
+
+	/// en: 'Planned'
+	String get planned => 'Planned';
+
+	/// en: 'Planned'
+	String get plannedItems => 'Planned';
+
+	/// en: '🟢 Highly productive! You finish more than half of what you start. Your backlog is under control.'
+	String get productiveVerdict => '🟢 Highly productive! You finish more than half of what you start. Your backlog is under control.';
+
+	/// en: 'Progress'
+	String get progress => 'Progress';
+
+	/// en: 'Rating distribution'
+	String get ratingDistribution => 'Rating distribution';
+
+	/// en: 'Rating breakdown'
+	String get ratingPsychology => 'Rating breakdown';
+
+	/// en: 'All with progress'
+	String get scopeAll => 'All with progress';
+
+	/// en: 'Completed only'
+	String get scopeCompleted => 'Completed only';
+
+	/// Stacked bar tooltip showing category {label}, {count}, and {percent}%
+	///
+	/// en: '{label: String}: {count: num} ({percent: num}%)'
+	String segmentTooltip({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)';
+
+	/// en: 'TV shows'
+	String get series => 'TV shows';
+
+	/// Hero metric showing consecutive active days ({count})
+	///
+	/// en: '(one) {{count: num} active day in a row} (other) {{count: num} active days in a row} (zero) {0 active days in a row}'
+	String streakDays({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} active day in a row',
+		other: '${count} active days in a row',
+		zero: '0 active days in a row',
+	);
+
+	/// en: 'Summary'
+	String get tabSummary => 'Summary';
+
+	/// en: 'Taste profile'
+	String get tabTaste => 'Taste profile';
+
+	late final Translations$stats$taste$en taste = Translations$stats$taste$en.internal(_root);
+
+	/// en: 'Statistics'
+	String get title => 'Statistics';
+
+	/// en: 'Top genres'
+	String get topGenres => 'Top genres';
+
+	/// en: 'Titles in library'
+	String get totalItems => 'Titles in library';
+
+	/// en: 'Total time'
+	String get totalTime => 'Total time';
+
+	/// en: 'The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.'
+	String get tsundokuVerdict => 'The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.';
+
+	/// en: 'UNLOCKED ✓'
+	String get unlocked => 'UNLOCKED ✓';
+
+	/// Achievement counter showing {count} of 6 badges unlocked ({percent}%)
+	///
+	/// en: '{count: num} of 6 unlocked ({percent: num}%)'
+	String unlockedCount({required num count, required num percent}) => '${count} of 6 unlocked (${percent}%)';
+}
+
+// Path: status
+class Translations$status$en {
+	Translations$status$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Filter chip showing items of any tracking status
+	///
+	/// en: 'All'
+	String get all => 'All';
+
+	/// en: 'Completed'
+	String get completed => 'Completed';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+
+	/// en: 'In progress'
+	String get inProgress => 'In progress';
+
+	/// Section or field label for the media tracking status
+	///
+	/// en: 'Status'
+	String get label => 'Status';
+
+	/// Media status meaning watching/reading is temporarily on hold
+	///
+	/// en: 'On hold'
+	String get paused => 'On hold';
+
+	/// Media status meaning the user plans to start this title
+	///
+	/// en: 'Planned'
+	String get planned => 'Planned';
+}
+
+// Path: timeBudget
+class Translations$timeBudget$en {
+	Translations$timeBudget$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Apply'
+	String get applyCustomTime => 'Apply';
+
+	/// en: 'Time…'
+	String get customTimePlaceholder => 'Time…';
+
+	/// Empty-state hint when no backlog title fits inside {timeLabel}
+	///
+	/// en: 'Nothing in your backlog fits in {timeLabel: String}. Try choosing a longer time slot or adding shorter titles.'
+	String emptyHint({required String timeLabel}) => 'Nothing in your backlog fits in ${timeLabel}. Try choosing a longer time slot or adding shorter titles.';
+
+	/// en: 'Nothing fits this time slot'
+	String get emptyTitle => 'Nothing fits this time slot';
+
+	/// en: 'Available time'
+	String get filterTitle => 'Available time';
+
+	late final Translations$timeBudget$options$en options = Translations$timeBudget$options$en.internal(_root);
+
+	/// en: 'Reset'
+	String get reset => 'Reset';
+
+	/// Summary line showing {fitting} matching titles and optional {finishable} finishable now
+	///
+	/// en: '(one) {Matching titles: {fitting: num} • 🔥 Can finish: {finishable: num}} (other) {Matching titles: {fitting: num} • 🔥 Can finish: {finishable: num}} (zero) {Matching titles: {fitting: num}}'
+	String summary({required num finishable, required num fitting}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(finishable,
+		one: 'Matching titles: ${fitting} • 🔥 Can finish: ${finishable}',
+		other: 'Matching titles: ${fitting} • 🔥 Can finish: ${finishable}',
+		zero: 'Matching titles: ${fitting}',
+	);
+
+	/// en: 'h'
+	String get unitHours => 'h';
+
+	/// en: 'min'
+	String get unitMin => 'min';
+}
+
+// Path: toast
+class Translations$toast$en {
+	Translations$toast$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'The action failed'
+	String get actionFailed => 'The action failed';
+
+	/// en: 'Collapse'
+	String get collapse => 'Collapse';
+
+	/// en: 'The action completed successfully.'
+	String get descActionDone => 'The action completed successfully.';
+
+	/// en: 'The auth token is stored; requests to the source now run under your account.'
+	String get descAuth => 'The auth token is stored; requests to the source now run under your account.';
+
+	/// en: 'The account link was removed; the source stays available without auth.'
+	String get descAuthOff => 'The account link was removed; the source stays available without auth.';
+
+	/// en: 'The value was copied to the clipboard.'
+	String get descCopied => 'The value was copied to the clipboard.';
+
+	/// en: 'The new item was added to the library and is ready to use.'
+	String get descCreated => 'The new item was added to the library and is ready to use.';
+
+	/// en: 'The item was removed from the library permanently.'
+	String get descDeleted => 'The item was removed from the library permanently.';
+
+	/// en: 'Add at least one title to the library to get a recommendation.'
+	String get descNoItems => 'Add at least one title to the library to get a recommendation.';
+
+	/// en: 'The file was opened in the default system application.'
+	String get descOpened => 'The file was opened in the default system application.';
+
+	/// en: 'The choice was applied: the duplicate was handled as decided.'
+	String get descResolved => 'The choice was applied: the duplicate was handled as decided.';
+
+	/// en: 'Check the server connection and try again.'
+	String get descRetry => 'Check the server connection and try again.';
+
+	/// en: 'The file folder was revealed in the file manager.'
+	String get descRevealed => 'The file folder was revealed in the file manager.';
+
+	/// en: 'The changes are saved in the library and will survive a page reload.'
+	String get descSaved => 'The changes are saved in the library and will survive a page reload.';
+
+	/// en: 'The data was updated in the library.'
+	String get descUpdated => 'The data was updated in the library.';
+
+	/// en: 'Check the entered values and fix the highlighted fields.'
+	String get descValidation => 'Check the entered values and fix the highlighted fields.';
+
+	/// en: 'Expand'
+	String get expand => 'Expand';
+
+	/// en: 'Keep status'
+	String get keepStatus => 'Keep status';
+
+	/// Confirmation action button inside a toast notification
+	///
+	/// en: 'OK'
+	String get ok => 'OK';
+
+	/// Toast body explaining {title} moved to In Progress after incrementing progress from 0 to 1
+	///
+	/// en: 'Progress for “{title: String}” moved from 0 to 1, so the status was automatically set to “In progress”.'
+	String statusAutoChangedDesc({required String title}) => 'Progress for “${title}” moved from 0 to 1, so the status was automatically set to “In progress”.';
+
+	/// en: 'Status changed to “In progress”'
+	String get statusAutoChangedTitle => 'Status changed to “In progress”';
+
+	/// Action button inside a toast to revert the last operation
+	///
+	/// en: 'Undo'
+	String get undo => 'Undo';
+}
+
+// Path: types
+class Translations$types$en {
+	Translations$types$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Book'
+	String get book => 'Book';
+
+	/// en: 'Game'
+	String get game => 'Game';
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Movie'
+	String get movie => 'Movie';
+
+	/// en: 'TV Show'
+	String get tvshow => 'TV Show';
+}
+
+// Path: views
+class Translations$views$en {
+	Translations$views$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All days'
+	String get allDays => 'All days';
+
+	/// en: 'Beat the Release'
+	String get backlogSubtitle => 'Beat the Release';
+
+	/// en: 'Backlog Deadlines'
+	String get backlogTitle => 'Backlog Deadlines';
+
+	/// en: 'All days'
+	String get calendarAllDays => 'All days';
+
+	/// en: 'Category'
+	String get calendarCategoryLabel => 'Category';
+
+	/// en: 'Icons'
+	String get calendarCellModeIcons => 'Icons';
+
+	/// en: 'Covers'
+	String get calendarCellModePosters => 'Covers';
+
+	/// en: 'Check'
+	String get calendarCheckNow => 'Check';
+
+	/// en: 'Check for updates'
+	String get calendarCheckUpdatesTooltip => 'Check for updates';
+
+	/// en: 'Checking...'
+	String get calendarChecking => 'Checking...';
+
+	/// en: 'Current month'
+	String get calendarCurrentMonth => 'Current month';
+
+	/// en: 'Dates of automatic checks for your ongoing titles and episode schedules will appear here'
+	String get calendarEmptyHint => 'Dates of automatic checks for your ongoing titles and episode schedules will appear here';
+
+	/// en: 'No scheduled events this month'
+	String get calendarEmptyTitle => 'No scheduled events this month';
+
+	/// en: 'Event type'
+	String get calendarEventKindLabel => 'Event type';
+
+	/// en: 'Export .ICS'
+	String get calendarExportIcs => 'Export .ICS';
+
+	/// en: 'Download the calendar as iCalendar (Apple Calendar, Google Calendar, Thunderbird)'
+	String get calendarExportIcsTitle => 'Download the calendar as iCalendar (Apple Calendar, Google Calendar, Thunderbird)';
+
+	/// en: 'Episodes'
+	String get calendarFilterAirDate => 'Episodes';
+
+	/// en: 'All Events'
+	String get calendarFilterAll => 'All Events';
+
+	/// en: 'All categories'
+	String get calendarFilterAllCategories => 'All categories';
+
+	/// en: 'All events'
+	String get calendarFilterAllEvents => 'All events';
+
+	/// en: 'Auto-checks'
+	String get calendarFilterAutoRefresh => 'Auto-checks';
+
+	/// en: 'Hide auto-checks (releases & episodes only)'
+	String get calendarFilterNoAutoRefresh => 'Hide auto-checks (releases & episodes only)';
+
+	/// en: 'Episodes only'
+	String get calendarFilterOnlyAirDate => 'Episodes only';
+
+	/// en: 'Auto-checks only'
+	String get calendarFilterOnlyAutoRefresh => 'Auto-checks only';
+
+	/// en: 'Releases only'
+	String get calendarFilterOnlyRelease => 'Releases only';
+
+	/// en: 'Releases'
+	String get calendarFilterRelease => 'Releases';
+
+	/// Calendar cell overflow link showing {count} additional events
+	///
+	/// en: '+{count: num} more'
+	String calendarMoreEvents({required num count}) => '+${count} more';
+
+	/// en: 'Next month'
+	String get calendarNextMonth => 'Next month';
+
+	/// en: 'Previous month'
+	String get calendarPrevMonth => 'Previous month';
+
+	/// en: 'Reset'
+	String get calendarReset => 'Reset';
+
+	/// en: 'Schedule of upcoming episodes, premieres and automatic chapter checks'
+	String get calendarSubtitle => 'Schedule of upcoming episodes, premieres and automatic chapter checks';
+
+	/// en: 'Release & Update Calendar'
+	String get calendarTitle => 'Release & Update Calendar';
+
+	/// en: 'Today'
+	String get calendarToday => 'Today';
+
+	/// en: 'Tomorrow'
+	String get calendarTomorrow => 'Tomorrow';
+
+	/// en: 'Upcoming Feed'
+	String get calendarViewFeed => 'Upcoming Feed';
+
+	/// en: 'Month View'
+	String get calendarViewMonth => 'Month View';
+
+	/// en: 'Clear history'
+	String get clearHistory => 'Clear history';
+
+	/// en: 'Are you sure you want to clear all history?'
+	String get confirmClearHistory => 'Are you sure you want to clear all history?';
+
+	/// en: 'Delete this history entry?'
+	String get confirmDeleteHistoryEntry => 'Delete this history entry?';
+
+	/// en: 'Mark titles as completed — they will appear here by year.'
+	String get emptyChronicleHint => 'Mark titles as completed — they will appear here by year.';
+
+	/// en: 'Chronicle is empty'
+	String get emptyChronicleTitle => 'Chronicle is empty';
+
+	/// en: 'Filter by date'
+	String get filterByDate => 'Filter by date';
+
+	/// en: 'Goals & Challenges'
+	String get goalsTitle => 'Goals & Challenges';
+
+	/// en: 'Group by type'
+	String get groupByType => 'Group by type';
+
+	/// en: 'History cleared'
+	String get historyCleared => 'History cleared';
+
+	/// en: 'History entry deleted'
+	String get historyEntryDeleted => 'History entry deleted';
+
+	/// en: 'This shows start and completion dates from your media library.'
+	String get historyHint => 'This shows start and completion dates from your media library.';
+
+	/// en: 'Activity history'
+	String get historyTitle => 'Activity history';
+
+	/// en: 'My library'
+	String get homeTitle => 'My library';
+
+	/// en: 'Include in-progress'
+	String get includeInProgress => 'Include in-progress';
+
+	/// en: 'Add to lists'
+	String get listAddTo => 'Add to lists';
+
+	/// Toast confirming item was added to list {name}
+	///
+	/// en: 'Added to “{name: String}”'
+	String listAdded({required String name}) => 'Added to “${name}”';
+
+	/// en: 'Back to lists'
+	String get listBack => 'Back to lists';
+
+	/// en: 'Color'
+	String get listColor => 'Color';
+
+	/// Confirmation prompt before deleting custom list {name}
+	///
+	/// en: 'Delete “{name: String}”? Its titles will stay in your library.'
+	String listConfirmDelete({required String name}) => 'Delete “${name}”? Its titles will stay in your library.';
+
+	/// en: 'Create list'
+	String get listCreate => 'Create list';
+
+	/// en: 'Create your first list'
+	String get listCreateFirst => 'Create your first list';
+
+	/// en: 'Delete list'
+	String get listDelete => 'Delete list';
+
+	/// en: 'List deleted'
+	String get listDeleted => 'List deleted';
+
+	/// en: 'Description'
+	String get listDescription => 'Description';
+
+	/// en: 'What is this collection about...'
+	String get listDescriptionPlaceholder => 'What is this collection about...';
+
+	/// en: 'Edit list'
+	String get listEdit => 'Edit list';
+
+	/// en: 'Icon'
+	String get listIcon => 'Icon';
+
+	/// en: 'Could not load lists'
+	String get listLoadError => 'Could not load lists';
+
+	/// en: 'Choose a name and style for your collection.'
+	String get listModalHint => 'Choose a name and style for your collection.';
+
+	/// en: 'Name'
+	String get listName => 'Name';
+
+	/// en: 'e.g. Favorite Sci-Fi'
+	String get listNamePlaceholder => 'e.g. Favorite Sci-Fi';
+
+	/// en: '+ New list'
+	String get listNew => '+ New list';
+
+	/// en: 'No lists yet'
+	String get listPickerEmpty => 'No lists yet';
+
+	/// en: 'Add to lists'
+	String get listPickerTitle => 'Add to lists';
+
+	/// en: 'Remove from list'
+	String get listRemoveItem => 'Remove from list';
+
+	/// Toast confirming item was removed from list {name}
+	///
+	/// en: 'Removed from “{name: String}”'
+	String listRemoved({required String name}) => 'Removed from “${name}”';
+
+	/// Subtitle showing how many titles belong to a list ({count})
+	///
+	/// en: '(one) {{count: num} title} (other) {{count: num} titles} (zero) {0 titles}'
+	String listTitles({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title',
+		other: '${count} titles',
+		zero: '0 titles',
+	);
+
+	/// en: 'Manual list'
+	String get listTypeManual => 'Manual list';
+
+	/// en: 'Smart list'
+	String get listTypeSmart => 'Smart list';
+
+	/// en: 'Updated'
+	String get listUpdated => 'Updated';
+
+	/// en: '+ Create list'
+	String get listsCreate => '+ Create list';
+
+	/// en: 'Custom lists are not implemented yet — this section is being prepared.'
+	String get listsCreateHint => 'Custom lists are not implemented yet — this section is being prepared.';
+
+	/// en: 'Gather titles into themed collections and come back to them any time.'
+	String get listsEmptyHint => 'Gather titles into themed collections and come back to them any time.';
+
+	/// en: 'Create your first collection'
+	String get listsEmptyTitle => 'Create your first collection';
+
+	/// en: 'Your own collections will live here: hand-picked watchlists, seasons, favorites and queues.'
+	String get listsHint => 'Your own collections will live here: hand-picked watchlists, seasons, favorites and queues.';
+
+	/// en: 'Favorites'
+	String get listsPresetFavorites => 'Favorites';
+
+	/// en: 'This season'
+	String get listsPresetSeason => 'This season';
+
+	/// en: 'Watchlist'
+	String get listsPresetWatchlist => 'Watchlist';
+
+	/// en: 'Lists'
+	String get listsTitle => 'Lists';
+
+	/// en: 'No activity records'
+	String get noActivity => 'No activity records';
+
+	/// en: 'No activity records for the selected day'
+	String get noActivityForDate => 'No activity records for the selected day';
+
+	/// en: 'This TV show has no seasons yet.'
+	String get noSeasons => 'This TV show has no seasons yet.';
+
+	/// en: 'Progress:'
+	String get progressPrefix => 'Progress:';
+
+	/// en: 'Read:'
+	String get readPrefix => 'Read:';
+
+	/// en: 'Reset date'
+	String get resetDate => 'Reset date';
+
+	/// en: 'By month'
+	String get scaleMonths => 'By month';
+
+	/// en: 'By year'
+	String get scaleYears => 'By year';
+
+	/// en: 'Score:'
+	String get scorePrefix => 'Score:';
+
+	/// Page title for the seasons management view of {title}
+	///
+	/// en: 'Seasons: {title: String}'
+	String seasonsOf({required String title}) => 'Seasons: ${title}';
+
+	/// en: 'Smart'
+	String get smartBadge => 'Smart';
+
+	/// en: 'Media types'
+	String get smartCategories => 'Media types';
+
+	/// en: 'Anime'
+	String get smartCategoryAnime => 'Anime';
+
+	/// en: 'Books'
+	String get smartCategoryBook => 'Books';
+
+	/// en: 'Games'
+	String get smartCategoryGame => 'Games';
+
+	/// en: 'Manga'
+	String get smartCategoryManga => 'Manga';
+
+	/// en: 'Movies'
+	String get smartCategoryMovie => 'Movies';
+
+	/// en: 'TV Shows'
+	String get smartCategoryTvShow => 'TV Shows';
+
+	/// en: 'Studio, director or author'
+	String get smartCreator => 'Studio, director or author';
+
+	/// en: 'e.g. Ghibli'
+	String get smartCreatorPlaceholder => 'e.g. Ghibli';
+
+	/// en: 'Edit rules'
+	String get smartEditRules => 'Edit rules';
+
+	/// en: 'Limit'
+	String get smartLimit => 'Limit';
+
+	/// en: 'e.g. 50'
+	String get smartLimitPlaceholder => 'e.g. 50';
+
+	/// en: 'Max chapters'
+	String get smartMaxChapters => 'Max chapters';
+
+	/// en: 'Max chapters'
+	String get smartMaxChaptersPlaceholder => 'Max chapters';
+
+	/// en: 'Max duration (min)'
+	String get smartMaxDuration => 'Max duration (min)';
+
+	/// en: 'Max minutes'
+	String get smartMaxDurationPlaceholder => 'Max minutes';
+
+	/// en: 'Max episodes'
+	String get smartMaxEpisodes => 'Max episodes';
+
+	/// en: 'Max episodes'
+	String get smartMaxEpisodesPlaceholder => 'Max episodes';
+
+	/// en: 'Max pages'
+	String get smartMaxPages => 'Max pages';
+
+	/// en: 'Max pages'
+	String get smartMaxPagesPlaceholder => 'Max pages';
+
+	/// en: 'Min external rating'
+	String get smartMinExternalRating => 'Min external rating';
+
+	/// en: 'Min personal score'
+	String get smartMinScore => 'Min personal score';
+
+	/// en: 'Only unrated by me'
+	String get smartOnlyUnrated => 'Only unrated by me';
+
+	/// en: 'Highly rated, planned (≥ 8.0)'
+	String get smartPresetHighRated => 'Highly rated, planned (≥ 8.0)';
+
+	/// en: 'Masterpieces (9–10 ★)'
+	String get smartPresetMasterpieces => 'Masterpieces (9–10 ★)';
+
+	/// en: 'Movie night (< 100 min)'
+	String get smartPresetMovieNight => 'Movie night (< 100 min)';
+
+	/// en: 'Short anime (≤ 13 ep.)'
+	String get smartPresetShortAnime => 'Short anime (≤ 13 ep.)';
+
+	/// en: 'Quick reads (≤ 250 pages)'
+	String get smartPresetShortBooks => 'Quick reads (≤ 250 pages)';
+
+	/// en: 'Quick presets'
+	String get smartPresets => 'Quick presets';
+
+	/// Live preview badge in the smart-list builder showing matching title count ({n})
+	///
+	/// en: '(one) {Currently matching: {n: num} title} (other) {Currently matching: {n: num} titles} (zero) {Currently matching: 0 titles}'
+	String smartPreviewCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Currently matching: ${n} title',
+		other: 'Currently matching: ${n} titles',
+		zero: 'Currently matching: 0 titles',
+	);
+
+	/// en: 'Announced / Paused'
+	String get smartReleaseStatusAnnounced => 'Announced / Paused';
+
+	/// en: 'Any'
+	String get smartReleaseStatusAny => 'Any';
+
+	/// en: 'Finished'
+	String get smartReleaseStatusFinished => 'Finished';
+
+	/// en: 'Work release status'
+	String get smartReleaseStatusLabel => 'Work release status';
+
+	/// en: 'Ongoing (Releasing)'
+	String get smartReleaseStatusReleasing => 'Ongoing (Releasing)';
+
+	/// en: 'Period & authorship'
+	String get smartSectionPeriod => 'Period & authorship';
+
+	/// en: 'Scores & quality'
+	String get smartSectionQuality => 'Scores & quality';
+
+	/// en: 'Library scope'
+	String get smartSectionScope => 'Library scope';
+
+	/// en: 'Sort & limit'
+	String get smartSectionSort => 'Sort & limit';
+
+	/// en: 'Volumes & limits'
+	String get smartSectionVolumes => 'Volumes & limits';
+
+	/// en: 'Ascending'
+	String get smartSortAsc => 'Ascending';
+
+	/// en: 'Sort by'
+	String get smartSortBy => 'Sort by';
+
+	/// en: 'By date added'
+	String get smartSortCreatedAt => 'By date added';
+
+	/// en: 'Descending'
+	String get smartSortDesc => 'Descending';
+
+	/// en: 'By ext. rating'
+	String get smartSortExternalRating => 'By ext. rating';
+
+	/// en: 'Order'
+	String get smartSortOrder => 'Order';
+
+	/// en: 'By year'
+	String get smartSortReleaseYear => 'By year';
+
+	/// en: 'By score'
+	String get smartSortScore => 'By score';
+
+	/// en: 'Alphabetically'
+	String get smartSortTitle => 'Alphabetically';
+
+	/// en: 'Statuses'
+	String get smartStatuses => 'Statuses';
+
+	/// en: 'ch.'
+	String get smartUnitChapters => 'ch.';
+
+	/// en: 'ep.'
+	String get smartUnitEpisodes => 'ep.';
+
+	/// en: 'min'
+	String get smartUnitMinutes => 'min';
+
+	/// en: 'pp.'
+	String get smartUnitPages => 'pp.';
+
+	/// en: 'Year from'
+	String get smartYearFrom => 'Year from';
+
+	/// en: 'Year to'
+	String get smartYearTo => 'Year to';
+
+	/// en: 'Status:'
+	String get statusPrefix => 'Status:';
+
+	/// en: 'Migrate existing database and covers'
+	String get storageMigrate => 'Migrate existing database and covers';
+
+	/// en: 'Where to store data?'
+	String get storageTitle => 'Where to store data?';
+
+	/// en: 'Activity'
+	String get tabActivity => 'Activity';
+
+	/// en: 'Chronicle'
+	String get tabChronicle => 'Chronicle';
+
+	/// en: 'Title added'
+	String get titleAdded => 'Title added';
+
+	/// en: 'Title deleted'
+	String get titleDeleted => 'Title deleted';
+
+	/// Chronicle section header for completed titles without a date ({count})
+	///
+	/// en: 'Completed without a date ({count: num})'
+	String undatedCompletedTitle({required num count}) => 'Completed without a date (${count})';
+
+	/// Formatted average score chip on a chronicle year group ({score})
+	///
+	/// en: '★ {score: String}'
+	String yearAvgScore({required String score}) => '★ ${score}';
+
+	/// Highlight chip naming the top-rated title of a year ({title})
+	///
+	/// en: 'Top of the year: {title: String}'
+	String yearFavorite({required String title}) => 'Top of the year: ${title}';
+
+	/// Title count badge on a chronicle year group ({count})
+	///
+	/// en: '(one) {{count: num} title} (other) {{count: num} titles} (zero) {0 titles}'
+	String yearSummaryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} title',
+		other: '${count} titles',
+		zero: '0 titles',
+	);
+}
+
+// Path: createModal.altTitlesModule
+class Translations$createModal$altTitlesModule$en {
+	Translations$createModal$altTitlesModule$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add'
+	String get add => 'Add';
+
+	/// en: 'No alternative titles yet'
+	String get empty => 'No alternative titles yet';
+
+	/// en: 'Title 1 / Title 2'
+	String get quickAddPlaceholder => 'Title 1 / Title 2';
+}
+
+// Path: createModal.fields
+class Translations$createModal$fields$en {
+	Translations$createModal$fields$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Alternative titles'
+	String get altTitles => 'Alternative titles';
+
+	/// en: 'Author'
+	String get author => 'Author';
+
+	late final Translations$createModal$fields$bookFormats$en bookFormats = Translations$createModal$fields$bookFormats$en.internal(_root);
+
+	/// en: 'Cover'
+	String get coverUrl => 'Cover';
+
+	/// en: 'Current volume'
+	String get currentVolume => 'Current volume';
+
+	/// en: 'Duration (min.)'
+	String get durationMinutes => 'Duration (min.)';
+
+	/// en: 'Episodes'
+	String get episodes => 'Episodes';
+
+	/// en: 'Finished at'
+	String get finishedAt => 'Finished at';
+
+	/// en: 'Format'
+	String get format => 'Format';
+
+	/// en: 'Hours'
+	String get hoursPlayed => 'Hours';
+
+	/// en: 'Is it anime?'
+	String get isAnime => 'Is it anime?';
+
+	/// en: 'Network'
+	String get network => 'Network';
+
+	/// en: 'Notes'
+	String get notes => 'Notes';
+
+	/// en: 'Platform'
+	String get platform => 'Platform';
+
+	/// en: 'Score'
+	String get score => 'Score';
+
+	/// en: 'Season'
+	String get season => 'Season';
+
+	/// en: 'Started at'
+	String get startedAt => 'Started at';
+
+	/// en: 'Studio'
+	String get studio => 'Studio';
+
+	/// en: 'Title'
+	String get title => 'Title';
+
+	/// en: 'Chapters'
+	String get totalChapters => 'Chapters';
+
+	/// en: 'Pages'
+	String get totalPages => 'Pages';
+
+	/// en: 'Volumes'
+	String get totalVolumes => 'Volumes';
+
+	/// en: 'Type'
+	String get type => 'Type';
+}
+
+// Path: createModal.imagesModule
+class Translations$createModal$imagesModule$en {
+	Translations$createModal$imagesModule$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'File upload and the cover gallery become available after the entry is created'
+	String get createModeHint => 'File upload and the cover gallery become available after the entry is created';
+
+	/// en: 'Click or drop images here'
+	String get dropHere => 'Click or drop images here';
+
+	/// en: 'https://… (one URL per line)'
+	String get multiUrlsPlaceholder => 'https://… (one URL per line)';
+}
+
+// Path: createModal.modules
+class Translations$createModal$modules$en {
+	Translations$createModal$modules$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Alternative titles'
+	String get altTitles => 'Alternative titles';
+
+	/// en: 'Basics'
+	String get base => 'Basics';
+
+	/// en: 'Category'
+	String get category => 'Category';
+
+	/// en: 'Covers & images'
+	String get images => 'Covers & images';
+
+	/// en: 'Basics & category'
+	String get main => 'Basics & category';
+
+	/// en: 'Notes'
+	String get notes => 'Notes';
+
+	/// en: 'Quotes & highlights'
+	String get quotes => 'Quotes & highlights';
+}
+
+// Path: createModal.placeholders
+class Translations$createModal$placeholders$en {
+	Translations$createModal$placeholders$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Author'
+	String get author => 'Author';
+
+	/// en: 'Streaming service or TV channel'
+	String get network => 'Streaming service or TV channel';
+
+	/// en: 'Personal notes'
+	String get notes => 'Personal notes';
+
+	/// en: 'PC, PlayStation, Switch'
+	String get platform => 'PC, PlayStation, Switch';
+
+	/// en: 'Season title'
+	String get season => 'Season title';
+
+	/// en: 'Studio'
+	String get studio => 'Studio';
+
+	/// en: 'For example, The Witcher 3'
+	String get title => 'For example, The Witcher 3';
+}
+
+// Path: createModal.validation
+class Translations$createModal$validation$en {
+	Translations$createModal$validation$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cover: an http(s) link or a local path, e.g. /media-assets/...'
+	String get coverUrlInvalid => 'Cover: an http(s) link or a local path, e.g. /media-assets/...';
+
+	/// en: 'Please provide a title.'
+	String get titleRequired => 'Please provide a title.';
+}
+
+// Path: detail.formats
+class Translations$detail$formats$en {
+	Translations$detail$formats$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Movie'
+	String get movie => 'Movie';
+
+	/// en: 'Music Video'
+	String get music => 'Music Video';
+
+	/// en: 'Light Novel'
+	String get novel => 'Light Novel';
+
+	/// en: 'ONA'
+	String get ona => 'ONA';
+
+	/// en: 'One-shot'
+	String get oneShot => 'One-shot';
+
+	/// en: 'OVA'
+	String get ova => 'OVA';
+
+	/// en: 'Special'
+	String get special => 'Special';
+
+	/// en: 'TV Series'
+	String get tv => 'TV Series';
+}
+
+// Path: detail.mangaFormats
+class Translations$detail$mangaFormats$en {
+	Translations$detail$mangaFormats$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Light Novel'
+	String get light_novel => 'Light Novel';
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Manhua'
+	String get manhua => 'Manhua';
+
+	/// en: 'Manhwa'
+	String get manhwa => 'Manhwa';
+
+	/// en: 'Novel'
+	String get novel => 'Novel';
+
+	/// en: 'Oel manga'
+	String get oel => 'Oel manga';
+
+	/// en: 'Web Novel'
+	String get web_novel => 'Web Novel';
+}
+
+// Path: detail.previewModal
+class Translations$detail$previewModal$en {
+	Translations$detail$previewModal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add to library'
+	String get addToLibrary => 'Add to library';
+
+	/// en: 'Adding…'
+	String get addingToLibrary => 'Adding…';
+
+	/// en: 'Author'
+	String get author => 'Author';
+
+	/// Chapter count badge in the external search preview modal ({count})
+	///
+	/// en: 'Chapters: {count: num}'
+	String chaptersCount({required num count}) => 'Chapters: ${count}';
+
+	/// en: 'Count'
+	String get count => 'Count';
+
+	/// en: 'Description'
+	String get description => 'Description';
+
+	/// Episode count badge in the external search preview modal ({count})
+	///
+	/// en: 'Episodes: {count: num}'
+	String episodesCount({required num count}) => 'Episodes: ${count}';
+
+	/// Expandable episode list header with total count ({count})
+	///
+	/// en: 'Episode list ({count: num})'
+	String episodesList({required num count}) => 'Episode list (${count})';
+
+	/// en: 'Initial status'
+	String get initialStatus => 'Initial status';
+
+	/// en: 'No data'
+	String get noData => 'No data';
+
+	/// en: 'No description available'
+	String get noDescription => 'No description available';
+
+	/// en: 'Rating: No data'
+	String get noRatings => 'Rating: No data';
+
+	/// en: 'Platform'
+	String get platform => 'Platform';
+
+	/// en: 'Studio / Network'
+	String get studio => 'Studio / Network';
+
+	/// en: 'Year'
+	String get year => 'Year';
+}
+
+// Path: detail.relations
+class Translations$detail$relations$en {
+	Translations$detail$relations$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Adaptation'
+	String get adaptation => 'Adaptation';
+
+	/// en: 'Alternative'
+	String get alternative => 'Alternative';
+
+	/// en: 'Special'
+	String get character => 'Special';
+
+	/// en: 'Related'
+	String get other => 'Related';
+
+	/// en: 'Prequel'
+	String get prequel => 'Prequel';
+
+	/// en: 'Sequel'
+	String get sequel => 'Sequel';
+
+	/// en: 'Side Story'
+	String get sideStory => 'Side Story';
+
+	/// en: 'Spin-off'
+	String get spinOff => 'Spin-off';
+
+	/// en: 'Recap'
+	String get summary => 'Recap';
+}
+
+// Path: detail.releaseStatuses
+class Translations$detail$releaseStatuses$en {
+	Translations$detail$releaseStatuses$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cancelled'
+	String get cancelled => 'Cancelled';
+
+	/// en: 'Finished'
+	String get finished => 'Finished';
+
+	/// en: 'On Hiatus'
+	String get hiatus => 'On Hiatus';
+
+	/// en: 'Not Yet Released'
+	String get notYetReleased => 'Not Yet Released';
+
+	/// en: 'Releasing'
+	String get releasing => 'Releasing';
+}
+
+// Path: dropReason.reasons
+class Translations$dropReason$reasons$en {
+	Translations$dropReason$reasons$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Abandoned / On hiatus'
+	String get abandoned => 'Abandoned / On hiatus';
+
+	/// en: 'Annoying characters / Cliches'
+	String get annoying_characters => 'Annoying characters / Cliches';
+
+	/// en: 'Art downgrade'
+	String get art_downgrade => 'Art downgrade';
+
+	/// en: 'Bugs / Poor optimization'
+	String get bad_perf => 'Bugs / Poor optimization';
+
+	/// en: 'Disappointing plot / Ruined ending'
+	String get bad_plot => 'Disappointing plot / Ruined ending';
+
+	/// en: 'Terrible / Machine translation'
+	String get bad_translation => 'Terrible / Machine translation';
+
+	/// en: 'Boring / Dragged out'
+	String get boring => 'Boring / Dragged out';
+
+	/// en: 'Fillers / Padding'
+	String get fillers => 'Fillers / Padding';
+
+	/// en: 'Tiresome grind / Repetitive'
+	String get grind => 'Tiresome grind / Repetitive';
+
+	/// en: 'Lost interest / Grew cold'
+	String get lost_interest => 'Lost interest / Grew cold';
+
+	/// en: 'No time / Burnout'
+	String get no_time => 'No time / Burnout';
+
+	/// en: 'Other reason'
+	String get other => 'Other reason';
+
+	/// en: 'Too hard / Unbeatable'
+	String get too_hard => 'Too hard / Unbeatable';
+
+	/// en: 'Not specified'
+	String get unspecified => 'Not specified';
+}
+
+// Path: goals.modal
+class Translations$goals$modal$en {
+	Translations$goals$modal$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Everything'
+	String get categoryAll => 'Everything';
+
+	/// en: 'Category'
+	String get categoryField => 'Category';
+
+	/// en: 'Create goal'
+	String get create => 'Create goal';
+
+	/// en: 'Failed to create the goal'
+	String get createFailed => 'Failed to create the goal';
+
+	/// en: 'New goal'
+	String get createTitle => 'New goal';
+
+	/// en: 'Custom goal'
+	String get customTab => 'Custom goal';
+
+	/// en: 'Description (optional)'
+	String get descriptionField => 'Description (optional)';
+
+	/// en: 'Icon'
+	String get iconField => 'Icon';
+
+	/// en: 'Target count'
+	String get targetField => 'Target count';
+
+	/// Quick goal template title: watch {n} anime
+	///
+	/// en: '(one) {Watch {n: num} anime} (other) {Watch {n: num} anime}'
+	String templateAnime({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Watch ${n} anime',
+		other: 'Watch ${n} anime',
+	);
+
+	/// Quick goal template title: read {n} books
+	///
+	/// en: '(one) {Read {n: num} book} (other) {Read {n: num} books}'
+	String templateBooks({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Read ${n} book',
+		other: 'Read ${n} books',
+	);
+
+	/// Quick goal template title: finish {n} games
+	///
+	/// en: '(one) {Finish {n: num} game} (other) {Finish {n: num} games}'
+	String templateGames({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Finish ${n} game',
+		other: 'Finish ${n} games',
+	);
+
+	/// Quick goal template title: watch {n} pre-2000 movies
+	///
+	/// en: '(one) {Retro marathon: {n: num} pre-2000 movie} (other) {Retro marathon: {n: num} pre-2000 movies}'
+	String templateRetro({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Retro marathon: ${n} pre-2000 movie',
+		other: 'Retro marathon: ${n} pre-2000 movies',
+	);
+
+	/// en: 'Quick templates'
+	String get templatesTab => 'Quick templates';
+
+	/// en: 'Title'
+	String get titleField => 'Title';
+
+	/// en: 'Year'
+	String get yearField => 'Year';
+}
+
+// Path: importModal.mangalibAuth
+class Translations$importModal$mangalibAuth$en {
+	Translations$importModal$mangalibAuth$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Failed to open the MangaLib auth window'
+	String get authFailed => 'Failed to open the MangaLib auth window';
+
+	/// en: 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.'
+	String get browserTimingHint => 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.';
+
+	/// en: 'Checking the saved token…'
+	String get checking => 'Checking the saved token…';
+
+	/// en: 'Account connected'
+	String get connected => 'Account connected';
+
+	/// Badge showing the connected SocialLib profile id ({id})
+	///
+	/// en: 'Profile {id: String}'
+	String connectedAs({required String id}) => 'Profile ${id}';
+
+	/// en: 'MangaLib connected successfully!'
+	String get connectedToast => 'MangaLib connected successfully!';
+
+	/// en: 'Detect session'
+	String get detectButton => 'Detect session';
+
+	/// en: 'Failed to scan browser profiles'
+	String get detectFailedToast => 'Failed to scan browser profiles';
+
+	/// en: 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.'
+	String get detectHint => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.';
+
+	/// en: 'No session found. Sign in at lib.social and try again'
+	String get detectNotFound => 'No session found. Sign in at lib.social and try again';
+
+	/// en: 'MangaLib (SocialLib) authorization'
+	String get detectTitle => 'MangaLib (SocialLib) authorization';
+
+	/// en: 'MangaLib account disconnected'
+	String get disconnectedToast => 'MangaLib account disconnected';
+
+	/// en: 'Import bookmarks'
+	String get importNow => 'Import bookmarks';
+
+	/// en: 'Sign in'
+	String get loginShort => 'Sign in';
+
+	/// en: 'Sign out'
+	String get logout => 'Sign out';
+
+	/// en: 'SocialLib bearer token (eyJ…)'
+	String get manualTokenPlaceholder => 'SocialLib bearer token (eyJ…)';
+
+	/// en: 'Save token'
+	String get manualTokenSave => 'Save token';
+
+	/// en: 'Enter a token manually'
+	String get manualTokenTitle => 'Enter a token manually';
+
+	/// en: 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.'
+	String get oneClickHint => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.';
+
+	/// en: 'Sign in at lib.social'
+	String get openLoginPage => 'Sign in at lib.social';
+
+	/// en: 'Switch account'
+	String get reconnect => 'Switch account';
+
+	/// en: 'Failed to save the MangaLib token'
+	String get saveFailed => 'Failed to save the MangaLib token';
+
+	/// en: 'Enter a User ID or profile URL for SocialLib.'
+	String get userIdRequired => 'Enter a User ID or profile URL for SocialLib.';
+}
+
+// Path: searchModal.countUnits
+class Translations$searchModal$countUnits$en {
+	Translations$searchModal$countUnits$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'ep.'
+	String get anime => 'ep.';
+
+	/// en: 'pp.'
+	String get book => 'pp.';
+
+	/// en: 'h'
+	String get game => 'h';
+
+	/// en: 'ch.'
+	String get manga => 'ch.';
+
+	/// en: 'min'
+	String get movie => 'min';
+
+	/// en: 'ep.'
+	String get tvshow => 'ep.';
+}
+
+// Path: settingsModal.apiTokens
+class Translations$settingsModal$apiTokens$en {
+	Translations$settingsModal$apiTokens$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// en: 'I've saved the token'
+	String get closeModal => 'I\'ve saved the token';
+
+	/// en: 'Copied!'
+	String get copied => 'Copied!';
+
+	/// en: 'Copy'
+	String get copyToken => 'Copy';
+
+	/// en: 'Generate new token'
+	String get createButton => 'Generate new token';
+
+	/// en: 'Created'
+	String get created => 'Created';
+
+	/// en: 'Token created successfully'
+	String get createdToast => 'Token created successfully';
+
+	/// en: 'Use tokens for integration with Home Assistant, Telegram bots, automation scripts, and external apps.'
+	String get description => 'Use tokens for integration with Home Assistant, Telegram bots, automation scripts, and external apps.';
+
+	/// en: 'API Documentation (/api/docs)'
+	String get docsButton => 'API Documentation (/api/docs)';
+
+	/// en: 'You don't have any active API tokens yet'
+	String get emptyState => 'You don\'t have any active API tokens yet';
+
+	/// en: 'Expires'
+	String get expiresAt => 'Expires';
+
+	/// en: 'Expiration (days, optional)'
+	String get expiresInDaysLabel => 'Expiration (days, optional)';
+
+	/// en: 'No expiration'
+	String get expiresInDaysPlaceholder => 'No expiration';
+
+	/// en: 'Generate'
+	String get generateSubmit => 'Generate';
+
+	/// en: 'Generating...'
+	String get generating => 'Generating...';
+
+	/// en: 'Last used'
+	String get lastUsed => 'Last used';
+
+	/// en: 'New Access Token'
+	String get modalTitle => 'New Access Token';
+
+	/// en: 'Token Name'
+	String get nameLabel => 'Token Name';
+
+	/// en: 'e.g. Home Assistant in living room'
+	String get namePlaceholder => 'e.g. Home Assistant in living room';
+
+	/// en: 'Never'
+	String get neverExpires => 'Never';
+
+	/// en: 'Never'
+	String get neverUsed => 'Never';
+
+	/// en: 'Revoke'
+	String get revokeButton => 'Revoke';
+
+	/// en: 'All applications using this token will instantly lose access.'
+	String get revokeConfirmText => 'All applications using this token will instantly lose access.';
+
+	/// en: 'Revoke token?'
+	String get revokeConfirmTitle => 'Revoke token?';
+
+	/// en: 'Token revoked successfully'
+	String get revokedToast => 'Token revoked successfully';
+
+	/// en: 'Revoking...'
+	String get revoking => 'Revoking...';
+
+	/// en: 'API & Personal Access Tokens'
+	String get title => 'API & Personal Access Tokens';
+
+	/// en: 'Be sure to copy this token now. For security reasons, you will never be able to see it again!'
+	String get warningText => 'Be sure to copy this token now. For security reasons, you will never be able to see it again!';
+
+	/// en: 'Warning!'
+	String get warningTitle => 'Warning!';
+}
+
+// Path: settingsModal.appearance
+class Translations$settingsModal$appearance$en {
+	Translations$settingsModal$appearance$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Choose the primary color palette and interface accents'
+	String get accentColorDescription => 'Choose the primary color palette and interface accents';
+
+	/// en: 'Accent color'
+	String get accentColorTitle => 'Accent color';
+
+	/// en: 'Choose an icon style for browser tabs, app window and shortcuts'
+	String get appIconDescription => 'Choose an icon style for browser tabs, app window and shortcuts';
+
+	/// en: 'App Icon'
+	String get appIconTitle => 'App Icon';
+
+	/// en: 'Coming soon'
+	String get comingSoon => 'Coming soon';
+
+	/// en: 'Personalize interface styling and app appearance'
+	String get description => 'Personalize interface styling and app appearance';
+
+	/// en: 'Alternative design style'
+	String get iconAltDescription => 'Alternative design style';
+
+	/// en: 'Alternative'
+	String get iconAltTitle => 'Alternative';
+
+	/// en: 'Classic signature icon'
+	String get iconDefaultDescription => 'Classic signature icon';
+
+	/// en: 'Default (Tsundoku)'
+	String get iconDefaultTitle => 'Default (Tsundoku)';
+
+	/// en: 'Appearance'
+	String get title => 'Appearance';
+}
+
+// Path: settingsModal.backup
+class Translations$settingsModal$backup$en {
+	Translations$settingsModal$backup$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cancel'
+	String get cancelButton => 'Cancel';
+
+	/// en: 'Yes, restore database'
+	String get confirmButton => 'Yes, restore database';
+
+	/// en: 'Confirm Restore'
+	String get confirmModalTitle => 'Confirm Restore';
+
+	/// en: 'Are you sure you want to restore data from the selected archive? The current database and all cover files will be overwritten. This action cannot be undone.'
+	String get confirmModalWarning => 'Are you sure you want to restore data from the selected archive? The current database and all cover files will be overwritten. This action cannot be undone.';
+
+	/// en: 'DELETE'
+	String get confirmationWord => 'DELETE';
+
+	/// en: 'Danger Zone'
+	String get dangerZone => 'Danger Zone';
+
+	/// en: 'Download Backup'
+	String get exportButton => 'Download Backup';
+
+	/// en: 'Download CSV'
+	String get exportCsvButton => 'Download CSV';
+
+	/// en: 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.'
+	String get exportDataDescription => 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.';
+
+	/// en: 'Data Table Export'
+	String get exportDataTitle => 'Data Table Export';
+
+	/// en: 'Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.'
+	String get exportDescription => 'Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.';
+
+	/// en: 'Download JSON'
+	String get exportJsonButton => 'Download JSON';
+
+	/// en: 'Export Backup'
+	String get exportTitle => 'Export Backup';
+
+	/// en: 'Creating archive...'
+	String get exporting => 'Creating archive...';
+
+	/// en: 'Exporting...'
+	String get exportingTable => 'Exporting...';
+
+	/// en: 'Keep configured API keys'
+	String get keepApiKeys => 'Keep configured API keys';
+
+	/// en: 'Reset media library...'
+	String get resetButton => 'Reset media library...';
+
+	/// en: 'Confirm full deletion'
+	String get resetConfirmButton => 'Confirm full deletion';
+
+	/// en: 'Factory reset'
+	String get resetConfirmTitle => 'Factory reset';
+
+	/// en: 'Permanently deletes all titles, collections, activity history, and saved covers.'
+	String get resetDescription => 'Permanently deletes all titles, collections, activity history, and saved covers.';
+
+	/// en: 'Media library reset successfully'
+	String get resetSuccess => 'Media library reset successfully';
+
+	/// en: 'Reset Media Library'
+	String get resetTitle => 'Reset Media Library';
+
+	/// en: 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.'
+	String get resetWarning => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.';
+
+	/// en: 'Resetting media library...'
+	String get resetting => 'Resetting media library...';
+
+	/// en: 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.'
+	String get restoreDescription => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.';
+
+	/// en: 'Database restored successfully. The page will reload...'
+	String get restoreSuccess => 'Database restored successfully. The page will reload...';
+
+	/// en: 'Restore from Backup'
+	String get restoreTitle => 'Restore from Backup';
+
+	/// en: 'Restoring...'
+	String get restoring => 'Restoring...';
+
+	/// en: 'Restore from file...'
+	String get selectFileButton => 'Restore from file...';
+
+	/// en: 'Selected file:'
+	String get selectedFileLabel => 'Selected file:';
+
+	/// en: 'Backup and Restore'
+	String get title => 'Backup and Restore';
+
+	/// en: 'Type the confirmation word to confirm deletion:'
+	String get typeToConfirm => 'Type the confirmation word to confirm deletion:';
+}
+
+// Path: settingsModal.closeBehavior
+class Translations$settingsModal$closeBehavior$en {
+	Translations$settingsModal$closeBehavior$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Choose how Tsundoku behaves when the interface window is closed'
+	String get description => 'Choose how Tsundoku behaves when the interface window is closed';
+
+	/// en: 'Full exit'
+	String get exit => 'Full exit';
+
+	/// en: 'Closing the window with the X stops the Tsundoku server completely.'
+	String get exitDescription => 'Closing the window with the X stops the Tsundoku server completely.';
+
+	/// en: 'Application settings saved'
+	String get savedToast => 'Application settings saved';
+
+	/// en: 'Action on Window Close'
+	String get title => 'Action on Window Close';
+
+	/// en: 'Minimize to tray'
+	String get tray => 'Minimize to tray';
+
+	/// en: 'The server keeps running in the system tray.'
+	String get trayDescription => 'The server keeps running in the system tray.';
+}
+
+// Path: settingsModal.confirmMemory
+class Translations$settingsModal$confirmMemory$en {
+	Translations$settingsModal$confirmMemory$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Clear remembered decisions'
+	String get clear => 'Clear remembered decisions';
+
+	/// en: 'All remembered decisions were cleared — confirmation dialogs will ask again.'
+	String get clearedDesc => 'All remembered decisions were cleared — confirmation dialogs will ask again.';
+
+	/// en: 'Confirmations reset'
+	String get clearedTitle => 'Confirmations reset';
+
+	/// Hint explaining how many confirmation choices are remembered ({count})
+	///
+	/// en: '(one) {{count: num} remembered decision. The button below clears it — confirmation dialogs will ask again.} (other) {{count: num} remembered decisions. The button below clears them — confirmation dialogs will ask again.} (zero) {No remembered decisions yet: every confirmation asks again.}'
+	String hint({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} remembered decision. The button below clears it — confirmation dialogs will ask again.',
+		other: '${count} remembered decisions. The button below clears them — confirmation dialogs will ask again.',
+		zero: 'No remembered decisions yet: every confirmation asks again.',
+	);
+
+	/// en: 'Remembered confirmations'
+	String get title => 'Remembered confirmations';
+}
+
+// Path: settingsModal.exitApp
+class Translations$settingsModal$exitApp$en {
+	Translations$settingsModal$exitApp$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Stop Tsundoku (Exit)'
+	String get button => 'Stop Tsundoku (Exit)';
+
+	/// en: 'Stops the Tsundoku server, closes the window, and removes the tray icon.'
+	String get description => 'Stops the Tsundoku server, closes the window, and removes the tray icon.';
+
+	/// en: 'Shut Down'
+	String get title => 'Shut Down';
+}
+
+// Path: settingsModal.launchMode
+class Translations$settingsModal$launchMode$en {
+	Translations$settingsModal$launchMode$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'App window'
+	String get appWindow => 'App window';
+
+	/// en: 'Opens the interface in a separate native window without browser chrome (144 FPS).'
+	String get appWindowDescription => 'Opens the interface in a separate native window without browser chrome (144 FPS).';
+
+	/// en: 'Browser tab'
+	String get browserTab => 'Browser tab';
+
+	/// en: 'Opens the interface as a regular tab in your default browser.'
+	String get browserTabDescription => 'Opens the interface as a regular tab in your default browser.';
+
+	/// en: 'How Tsundoku opens its interface on launch and from the tray.'
+	String get description => 'How Tsundoku opens its interface on launch and from the tray.';
+
+	/// en: 'Interface Launch Mode'
+	String get title => 'Interface Launch Mode';
+}
+
+// Path: settingsModal.reading
+class Translations$settingsModal$reading$en {
+	Translations$settingsModal$reading$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Book reading speed'
+	String get bookPageMinutes => 'Book reading speed';
+
+	/// en: 'Book reading speed must be between 0.2 and 10.0 min/page'
+	String get bookSpeedValidation => 'Book reading speed must be between 0.2 and 10.0 min/page';
+
+	/// en: 'Personal reading speed settings used for estimated reading times and statistics.'
+	String get description => 'Personal reading speed settings used for estimated reading times and statistics.';
+
+	/// en: 'Manga reading speed'
+	String get mangaChapterMinutes => 'Manga reading speed';
+
+	/// en: 'Manga reading speed must be between 0.5 and 30.0 min/ch'
+	String get mangaSpeedValidation => 'Manga reading speed must be between 0.5 and 30.0 min/ch';
+
+	/// en: 'Save'
+	String get saveButton => 'Save';
+
+	/// en: 'Reading speed settings saved successfully'
+	String get savedToast => 'Reading speed settings saved successfully';
+
+	/// en: 'Reading Speed'
+	String get title => 'Reading Speed';
+}
+
+// Path: settingsModal.search
+class Translations$settingsModal$search$en {
+	Translations$settingsModal$search$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Drag to reorder'
+	String get dragHint => 'Drag to reorder';
+
+	/// Fallback priority badge for source position {order}
+	///
+	/// en: 'Backup ({order: num})'
+	String fallback({required num order}) => 'Backup (${order})';
+
+	/// en: 'Down'
+	String get moveDown => 'Down';
+
+	/// en: 'Up'
+	String get moveUp => 'Up';
+
+	late final Translations$settingsModal$search$navCategories$en navCategories = Translations$settingsModal$search$navCategories$en.internal(_root);
+
+	/// en: 'Configure the order of media type sections when searching All.'
+	String get orderHint => 'Configure the order of media type sections when searching All.';
+
+	/// en: 'Category order in "All" search'
+	String get orderTitle => 'Category order in "All" search';
+
+	/// Badge marking the #1 primary search provider for a media type
+	///
+	/// en: 'Primary'
+	String get primary => 'Primary';
+
+	/// en: 'Source priority saved'
+	String get prioritySaved => 'Source priority saved';
+
+	/// en: 'Order saved'
+	String get saved => 'Order saved';
+
+	/// en: 'If no results are found in the primary source, search automatically falls back to the next one.'
+	String get sourcePriorityHint => 'If no results are found in the primary source, search automatically falls back to the next one.';
+
+	/// en: 'Source priority by media type'
+	String get sourcePriorityTitle => 'Source priority by media type';
+}
+
+// Path: settingsModal.sources
+class Translations$settingsModal$sources$en {
+	Translations$settingsModal$sources$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Current key:'
+	String get currentKey => 'Current key:';
+
+	/// en: 'Metadata and rating providers supported by the application.'
+	String get description => 'Metadata and rating providers supported by the application.';
+
+	/// Button to disable an external metadata source
+	///
+	/// en: 'Disable'
+	String get disable => 'Disable';
+
+	/// en: 'Disabled'
+	String get disabledBadge => 'Disabled';
+
+	/// Button to enable an external metadata source
+	///
+	/// en: 'Enable'
+	String get enable => 'Enable';
+
+	/// en: 'Enabled'
+	String get enabledBadge => 'Enabled';
+
+	/// en: 'All types'
+	String get filterAll => 'All types';
+
+	/// en: 'Filter by type'
+	String get filterLabel => 'Filter by type';
+
+	/// en: 'Enter API key...'
+	String get inputPlaceholder => 'Enter API key...';
+
+	/// en: 'API key configured (encrypted in SQLite)'
+	String get keyConfigured => 'API key configured (encrypted in SQLite)';
+
+	/// en: 'API key missing'
+	String get keyMissing => 'API key missing';
+
+	/// en: 'API key required'
+	String get keyRequired => 'API key required';
+
+	/// en: 'Official APIs'
+	String get kindApi => 'Official APIs';
+
+	/// en: 'Site scrapers'
+	String get kindScrapers => 'Site scrapers';
+
+	/// en: 'No API key needed'
+	String get noKeyRequired => 'No API key needed';
+
+	late final Translations$settingsModal$sources$offline$en offline = Translations$settingsModal$sources$offline$en.internal(_root);
+
+	/// en: 'API key optional'
+	String get optionalKey => 'API key optional';
+
+	/// en: 'API key is optional (search, covers & achievements work without it). Only needed for importing your library by SteamID'
+	String get optionalKeyHint => 'API key is optional (search, covers & achievements work without it). Only needed for importing your library by SteamID';
+
+	/// Count of enabled/available providers for a media type ({count})
+	///
+	/// en: '(one) {{count: num} source} (other) {{count: num} sources} (zero) {0 sources}'
+	String providersCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} source',
+		other: '${count} sources',
+		zero: '0 sources',
+	);
+
+	late final Translations$settingsModal$sources$proxy$en proxy = Translations$settingsModal$sources$proxy$en.internal(_root);
+
+	/// en: 'Replace API key...'
+	String get replaceKeyPlaceholder => 'Replace API key...';
+
+	/// en: 'Failed to save API key'
+	String get saveError => 'Failed to save API key';
+
+	/// en: 'Save key'
+	String get saveKey => 'Save key';
+
+	/// en: 'API key saved and encrypted successfully'
+	String get saved => 'API key saved and encrypted successfully';
+
+	/// en: 'Web scraper (No API)'
+	String get scraperBadge => 'Web scraper (No API)';
+
+	/// en: 'Site scrapers let you find and add titles from platforms with no public API (in the Mihon/Tachiyomi extension style). Once such sources ship, they will be listed here — each with its own toggle and a reachability check.'
+	String get scraperEmptyText => 'Site scrapers let you find and add titles from platforms with no public API (in the Mihon/Tachiyomi extension style). Once such sources ship, they will be listed here — each with its own toggle and a reachability check.';
+
+	/// en: 'No site scrapers yet'
+	String get scraperEmptyTitle => 'No site scrapers yet';
+
+	/// en: 'Test connection'
+	String get testConnection => 'Test connection';
+
+	/// en: 'Connection failed'
+	String get testFailed => 'Connection failed';
+
+	/// Connection test success badge with round-trip latency in ms ({ms})
+	///
+	/// en: 'Connected ({ms: num} ms)'
+	String testSuccess({required num ms}) => 'Connected (${ms} ms)';
+
+	/// en: 'Testing...'
+	String get testing => 'Testing...';
+
+	/// en: 'Supported Sources'
+	String get title => 'Supported Sources';
+}
+
+// Path: settingsModal.storage
+class Translations$settingsModal$storage$en {
+	Translations$settingsModal$storage$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Covers:'
+	String get coversPathLabel => 'Covers:';
+
+	/// en: 'Data path'
+	String get customPathLabel => 'Data path';
+
+	/// en: '/path/to/data'
+	String get customPathPlaceholder => '/path/to/data';
+
+	/// en: 'Database:'
+	String get dbPathLabel => 'Database:';
+
+	/// en: 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.'
+	String get description => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.';
+
+	/// en: 'Franchises matched successfully!'
+	String get franchiseDoneToast => 'Franchises matched successfully!';
+
+	/// en: 'Run scan'
+	String get franchiseRescanButton => 'Run scan';
+
+	/// en: 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.'
+	String get franchiseRescanDescription => 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.';
+
+	/// en: 'Rescan Franchises'
+	String get franchiseRescanTitle => 'Rescan Franchises';
+
+	/// en: 'Logs:'
+	String get logsPathLabel => 'Logs:';
+
+	/// en: 'Migrate existing data to new location'
+	String get migrateLabel => 'Migrate existing data to new location';
+
+	/// en: 'Custom path'
+	String get modeCustom => 'Custom path';
+
+	/// en: 'Default (system folder)'
+	String get modeDefault => 'Default (system folder)';
+
+	/// en: 'Near application (portable)'
+	String get modePortable => 'Near application (portable)';
+
+	/// en: 'Save and Restart'
+	String get saveButton => 'Save and Restart';
+
+	/// en: 'Settings saved. The app will restart...'
+	String get savedToast => 'Settings saved. The app will restart...';
+
+	/// en: 'Saving...'
+	String get saving => 'Saving...';
+
+	/// en: 'Clear search cache'
+	String get searchCacheClearButton => 'Clear search cache';
+
+	/// en: 'Search query cache cleared'
+	String get searchCacheClearedToast => 'Search query cache cleared';
+
+	/// en: 'Clear the search query cache? All stored answers will be removed and the next searches will go back to the external providers.'
+	String get searchCacheConfirm => 'Clear the search query cache? All stored answers will be removed and the next searches will go back to the external providers.';
+
+	/// en: 'Successful answers from external search providers and their preview images are stored for 3 days (72 hours) in a separate cache (search_cache.db and search_cache_images/), so repeat queries don't burn API rate limits or hit captchas. The main database and the media library are untouched.'
+	String get searchCacheDescription => 'Successful answers from external search providers and their preview images are stored for 3 days (72 hours) in a separate cache (search_cache.db and search_cache_images/), so repeat queries don\'t burn API rate limits or hit captchas. The main database and the media library are untouched.';
+
+	/// Search cache disk usage line showing {entries}, {images}, and {size}
+	///
+	/// en: 'Entries: {entries: num} · Images: {images: num} · On disk: {size: String}'
+	String searchCacheStats({required num entries, required num images, required String size}) => 'Entries: ${entries} · Images: ${images} · On disk: ${size}';
+
+	/// en: 'Search Query Cache'
+	String get searchCacheTitle => 'Search Query Cache';
+
+	/// en: 'Data Storage'
+	String get title => 'Data Storage';
+}
+
+// Path: settingsModal.tabs
+class Translations$settingsModal$tabs$en {
+	Translations$settingsModal$tabs$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'API & Access'
+	String get apiTokens => 'API & Access';
+
+	/// en: 'Appearance'
+	String get appearance => 'Appearance';
+
+	/// en: 'Backup'
+	String get backup => 'Backup';
+
+	/// en: 'Application'
+	String get desktop => 'Application';
+
+	/// en: 'Import'
+	String get import => 'Import';
+
+	/// en: 'Reading Speed'
+	String get reading => 'Reading Speed';
+
+	/// en: 'Search'
+	String get search => 'Search';
+
+	/// en: 'Sources'
+	String get sources => 'Sources';
+
+	/// en: 'Storage'
+	String get storage => 'Storage';
+
+	/// en: 'Updates'
+	String get update => 'Updates';
+}
+
+// Path: stats.badges
+class Translations$stats$badges$en {
+	Translations$stats$badges$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	late final Translations$stats$badges$bibliophile$en bibliophile = Translations$stats$badges$bibliophile$en.internal(_root);
+	late final Translations$stats$badges$hundredClub$en hundredClub = Translations$stats$badges$hundredClub$en.internal(_root);
+	late final Translations$stats$badges$omnivore$en omnivore = Translations$stats$badges$omnivore$en.internal(_root);
+	late final Translations$stats$badges$perfectionist$en perfectionist = Translations$stats$badges$perfectionist$en.internal(_root);
+	late final Translations$stats$badges$streakMaster$en streakMaster = Translations$stats$badges$streakMaster$en.internal(_root);
+	late final Translations$stats$badges$timeKeeper$en timeKeeper = Translations$stats$badges$timeKeeper$en.internal(_root);
+}
+
+// Path: stats.genreCategories
+class Translations$stats$genreCategories$en {
+	Translations$stats$genreCategories$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All'
+	String get all => 'All';
+
+	/// en: 'Anime'
+	String get anime => 'Anime';
+
+	/// en: 'Books'
+	String get book => 'Books';
+
+	/// en: 'Games'
+	String get game => 'Games';
+
+	/// en: 'Manga'
+	String get manga => 'Manga';
+
+	/// en: 'Movies'
+	String get movie => 'Movies';
+
+	/// en: 'TV shows'
+	String get series => 'TV shows';
+}
+
+// Path: stats.genres
+class Translations$stats$genres$en {
+	Translations$stats$genres$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Action'
+	String get action => 'Action';
+
+	/// en: 'Adventure'
+	String get adventure => 'Adventure';
+
+	/// en: 'Animals'
+	String get animals => 'Animals';
+
+	/// en: 'Animation'
+	String get animation => 'Animation';
+
+	/// en: 'Arcade'
+	String get arcade => 'Arcade';
+
+	/// en: 'Art & Design'
+	String get artAndDesign => 'Art & Design';
+
+	/// en: 'Biography'
+	String get biography => 'Biography';
+
+	/// en: 'Board & Card'
+	String get boardAndCard => 'Board & Card';
+
+	/// en: 'Boys' Love'
+	String get boysLove => 'Boys\' Love';
+
+	/// en: 'Business & Economics'
+	String get businessAndEconomics => 'Business & Economics';
+
+	/// en: 'Casual'
+	String get casual => 'Casual';
+
+	/// en: 'Comedy'
+	String get comedy => 'Comedy';
+
+	/// en: 'Crime'
+	String get crime => 'Crime';
+
+	/// en: 'Cyberpunk'
+	String get cyberpunk => 'Cyberpunk';
+
+	/// en: 'Demons'
+	String get demons => 'Demons';
+
+	/// en: 'Documentary'
+	String get documentary => 'Documentary';
+
+	/// en: 'Doujinshi'
+	String get doujinshi => 'Doujinshi';
+
+	/// en: 'Drama'
+	String get drama => 'Drama';
+
+	/// en: 'Early Access'
+	String get earlyAccess => 'Early Access';
+
+	/// en: 'Ecchi'
+	String get ecchi => 'Ecchi';
+
+	/// en: 'Education'
+	String get education => 'Education';
+
+	/// en: 'Erotica'
+	String get erotica => 'Erotica';
+
+	/// en: 'Family'
+	String get family => 'Family';
+
+	/// en: 'Fantasy'
+	String get fantasy => 'Fantasy';
+
+	/// en: 'Fighting'
+	String get fighting => 'Fighting';
+
+	/// en: 'Film Noir'
+	String get filmNoir => 'Film Noir';
+
+	/// en: 'Free to Play'
+	String get freeToPlay => 'Free to Play';
+
+	/// en: 'Game Show'
+	String get gameShow => 'Game Show';
+
+	/// en: 'Gender Bender'
+	String get genderBender => 'Gender Bender';
+
+	/// en: 'Girls' Love'
+	String get girlsLove => 'Girls\' Love';
+
+	/// en: 'Gore'
+	String get gore => 'Gore';
+
+	/// en: 'Gourmet'
+	String get gourmet => 'Gourmet';
+
+	/// en: 'Harem'
+	String get harem => 'Harem';
+
+	/// en: 'Hentai'
+	String get hentai => 'Hentai';
+
+	/// en: 'Historical'
+	String get historical => 'Historical';
+
+	/// en: 'Horror'
+	String get horror => 'Horror';
+
+	/// en: 'Indie'
+	String get indie => 'Indie';
+
+	/// en: 'Isekai'
+	String get isekai => 'Isekai';
+
+	/// en: 'Josei'
+	String get josei => 'Josei';
+
+	/// en: 'Kids'
+	String get kids => 'Kids';
+
+	/// en: 'Mahou Shoujo'
+	String get mahouShoujo => 'Mahou Shoujo';
+
+	/// en: 'Martial Arts'
+	String get martialarts => 'Martial Arts';
+
+	/// en: 'Mecha'
+	String get mecha => 'Mecha';
+
+	/// en: 'Medical'
+	String get medical => 'Medical';
+
+	/// en: 'MMO'
+	String get mmo => 'MMO';
+
+	/// en: 'Music'
+	String get music => 'Music';
+
+	/// en: 'Mystery'
+	String get mystery => 'Mystery';
+
+	/// en: 'News'
+	String get news => 'News';
+
+	/// en: 'Philosophical'
+	String get philosophical => 'Philosophical';
+
+	/// en: 'Platformer'
+	String get platformer => 'Platformer';
+
+	/// en: 'Poetry'
+	String get poetry => 'Poetry';
+
+	/// en: 'Political'
+	String get political => 'Political';
+
+	/// en: 'Post-Apocalyptic'
+	String get postApocalyptic => 'Post-Apocalyptic';
+
+	/// en: 'Programming & IT'
+	String get programmingAndIt => 'Programming & IT';
+
+	/// en: 'Psychological'
+	String get psychological => 'Psychological';
+
+	/// en: 'Puzzle'
+	String get puzzle => 'Puzzle';
+
+	/// en: 'Racing'
+	String get racing => 'Racing';
+
+	/// en: 'Reality'
+	String get reality => 'Reality';
+
+	/// en: 'Reality TV'
+	String get realityTv => 'Reality TV';
+
+	/// en: 'Religion'
+	String get religion => 'Religion';
+
+	/// en: 'Romance'
+	String get romance => 'Romance';
+
+	/// en: 'RPG'
+	String get rpg => 'RPG';
+
+	/// en: 'School'
+	String get school => 'School';
+
+	/// en: 'Sci-Fi'
+	String get sciFi => 'Sci-Fi';
+
+	/// en: 'Science'
+	String get science => 'Science';
+
+	/// en: 'Seinen'
+	String get seinen => 'Seinen';
+
+	/// en: 'Self-Help'
+	String get selfHelp => 'Self-Help';
+
+	/// en: 'Shooter'
+	String get shooter => 'Shooter';
+
+	/// en: 'Short'
+	String get short => 'Short';
+
+	/// en: 'Shoujo'
+	String get shoujo => 'Shoujo';
+
+	/// en: 'Shounen'
+	String get shounen => 'Shounen';
+
+	/// en: 'Simulation'
+	String get simulation => 'Simulation';
+
+	/// en: 'Slice of Life'
+	String get sliceOfLife => 'Slice of Life';
+
+	/// en: 'Space'
+	String get space => 'Space';
+
+	/// en: 'Sports'
+	String get sports => 'Sports';
+
+	/// en: 'Steampunk'
+	String get steampunk => 'Steampunk';
+
+	/// en: 'Strategy'
+	String get strategy => 'Strategy';
+
+	/// en: 'Superhero'
+	String get superhero => 'Superhero';
+
+	/// en: 'Supernatural'
+	String get supernatural => 'Supernatural';
+
+	/// en: 'Survival'
+	String get survival => 'Survival';
+
+	/// en: 'Talk Show'
+	String get talkShow => 'Talk Show';
+
+	/// en: 'Thriller'
+	String get thriller => 'Thriller';
+
+	/// en: 'TV Movie'
+	String get tvMovie => 'TV Movie';
+
+	/// en: 'Utilities & Software'
+	String get utilitiesAndSoftware => 'Utilities & Software';
+
+	/// en: 'Vampire'
+	String get vampire => 'Vampire';
+
+	/// en: 'War'
+	String get war => 'War';
+
+	/// en: 'Web Comic'
+	String get webComic => 'Web Comic';
+
+	/// en: 'Western'
+	String get western => 'Western';
+
+	/// en: 'Work Life'
+	String get workLife => 'Work Life';
+
+	/// en: 'Zombies'
+	String get zombies => 'Zombies';
+}
+
+// Path: stats.months
+class Translations$stats$months$en {
+	Translations$stats$months$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Apr'
+	String get apr => 'Apr';
+
+	/// en: 'Aug'
+	String get aug => 'Aug';
+
+	/// en: 'Dec'
+	String get dec => 'Dec';
+
+	/// en: 'Feb'
+	String get feb => 'Feb';
+
+	/// en: 'Jan'
+	String get jan => 'Jan';
+
+	/// en: 'Jul'
+	String get jul => 'Jul';
+
+	/// en: 'Jun'
+	String get jun => 'Jun';
+
+	/// en: 'Mar'
+	String get mar => 'Mar';
+
+	/// en: 'May'
+	String get may => 'May';
+
+	/// en: 'Nov'
+	String get nov => 'Nov';
+
+	/// en: 'Oct'
+	String get oct => 'Oct';
+
+	/// en: 'Sep'
+	String get sep => 'Sep';
+}
+
+// Path: stats.taste
+class Translations$stats$taste$en {
+	Translations$stats$taste$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'The big letdown'
+	String get disappointment => 'The big letdown';
+
+	/// en: 'The world loved it, you didn't'
+	String get disappointmentHint => 'The world loved it, you didn\'t';
+
+	/// en: 'Gap'
+	String get divergenceBadge => 'Gap';
+
+	/// en: 'No titles with both your score and a world rating yet.'
+	String get divergenceEmpty => 'No titles with both your score and a world rating yet.';
+
+	/// en: 'Me against the world'
+	String get divergenceTitle => 'Me against the world';
+
+	late final Translations$stats$taste$dropAnalytics$en dropAnalytics = Translations$stats$taste$dropAnalytics$en.internal(_root);
+
+	/// en: 'Not enough data yet — add and rate titles to reveal your taste profile.'
+	String get emptyData => 'Not enough data yet — add and rate titles to reveal your taste profile.';
+
+	/// en: 'Decades of your favorite titles (rated 8+ or completed)'
+	String get eraHint => 'Decades of your favorite titles (rated 8+ or completed)';
+
+	/// en: 'Golden era'
+	String get eraTitle => 'Golden era';
+
+	Map<String, String> get eras => {
+		'1980s': '1980s',
+		'1990s': '1990s',
+		'2000s': '2000s',
+		'2010s': '2010s',
+		'2020s': '2020s',
+		'pre-1980': 'Before 1980',
+	};
+
+	/// en: 'My hidden gem'
+	String get hiddenGem => 'My hidden gem';
+
+	/// en: 'Your score towers over the world's'
+	String get hiddenGemHint => 'Your score towers over the world\'s';
+
+	/// en: 'Completion'
+	String get paradoxCompletion => 'Completion';
+
+	/// en: 'Dropped'
+	String get paradoxDrop => 'Dropped';
+
+	/// en: 'Genre paradox'
+	String get paradoxTitle => 'Genre paradox';
+
+	/// en: 'Taste archetype'
+	String get personaBadge => 'Taste archetype';
+
+	late final Translations$stats$taste$personas$en personas = Translations$stats$taste$personas$en.internal(_root);
+
+	/// en: 'Area — the genre's share of your library, ★ — your average score'
+	String get radarHint => 'Area — the genre\'s share of your library, ★ — your average score';
+
+	/// en: 'Taste radar'
+	String get radarTitle => 'Taste radar';
+
+	/// en: 'Includes dropped titles and scores of 5 or lower.'
+	String get sunkCostAdvice => 'Includes dropped titles and scores of 5 or lower.';
+
+	/// Summary showing {hours} and {percent}% of time spent on low-rated/dropped titles
+	///
+	/// en: '{hours: String} h ({percent: String}% of your total time) went to titles you didn't enjoy or dropped'
+	String sunkCostMessage({required String hours, required String percent}) => '${hours} h (${percent}% of your total time) went to titles you didn\'t enjoy or dropped';
+
+	/// en: 'Other'
+	String get sunkCostOther => 'Other';
+
+	/// en: 'Lost time syndrome'
+	String get sunkCostTitle => 'Lost time syndrome';
+
+	/// Count of titles in the low-score/dropped red zone ({count})
+	///
+	/// en: 'titles in the red zone: {count: num}'
+	String sunkCostTitlesCount({required num count}) => 'titles in the red zone: ${count}';
+
+	late final Translations$stats$taste$traits$en traits = Translations$stats$taste$traits$en.internal(_root);
+
+	/// en: 'World rating'
+	String get worldScore => 'World rating';
+
+	/// en: 'Your score'
+	String get yourScore => 'Your score';
+}
+
+// Path: timeBudget.options
+class Translations$timeBudget$options$en {
+	Translations$timeBudget$options$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All'
+	String get all => 'All';
+
+	/// en: '1 h'
+	String get h1 => '1 h';
+
+	/// en: '1.5 h'
+	String get h1_5 => '1.5 h';
+
+	/// en: '2 h+'
+	String get h2_plus => '2 h+';
+
+	/// en: '15 m'
+	String get m15 => '15 m';
+
+	/// en: '30 m'
+	String get m30 => '30 m';
+
+	/// en: '45 m'
+	String get m45 => '45 m';
+}
+
+// Path: createModal.fields.bookFormats
+class Translations$createModal$fields$bookFormats$en {
+	Translations$createModal$fields$bookFormats$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Audiobook'
+	String get audiobook => 'Audiobook';
+
+	/// en: 'Standard Book'
+	String get book => 'Standard Book';
+
+	/// en: 'Comics'
+	String get comics => 'Comics';
+
+	/// en: 'E-book'
+	String get ebook => 'E-book';
+
+	/// en: 'Light Novel'
+	String get light_novel => 'Light Novel';
+
+	/// en: 'Web Novel'
+	String get web_novel => 'Web Novel';
+}
+
+// Path: settingsModal.search.navCategories
+class Translations$settingsModal$search$navCategories$en {
+	Translations$settingsModal$search$navCategories$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Add to navigation'
+	String get addBtn => 'Add to navigation';
+
+	/// en: 'Custom category'
+	String get customOpen => 'Custom category';
+
+	/// en: 'No promoted categories yet — add a preset or create your own.'
+	String get emptyText => 'No promoted categories yet — add a preset or create your own.';
+
+	/// en: 'Subcategories like \"Comics\" or \"Light Novels\" get their own navigation section and disappear from the parent category while active. Remove one — items return to the parent.'
+	String get hint => 'Subcategories like \"Comics\" or \"Light Novels\" get their own navigation section and disappear from the parent category while active. Remove one — items return to the parent.';
+
+	/// en: 'Icon'
+	String get iconLabel => 'Icon';
+
+	/// en: 'Edition format'
+	String get kindFormat => 'Edition format';
+
+	/// en: 'Genre'
+	String get kindGenre => 'Genre';
+
+	/// en: 'Match by'
+	String get kindLabel => 'Match by';
+
+	/// en: 'Tag'
+	String get kindTag => 'Tag';
+
+	/// en: 'Parent category'
+	String get parentLabel => 'Parent category';
+
+	/// en: 'Remove from sidebar'
+	String get removeBtn => 'Remove from sidebar';
+
+	/// en: 'Navigation categories updated'
+	String get savedToast => 'Navigation categories updated';
+
+	/// en: 'Promoted sidebar categories'
+	String get title => 'Promoted sidebar categories';
+
+	/// en: 'Title'
+	String get titleLabel => 'Title';
+
+	/// en: 'e.g. Superheroes'
+	String get titleLabelPlaceholder => 'e.g. Superheroes';
+
+	/// en: 'For format — the exact value from the book card (comics, light_novel...); for genre/tag — the genre or tag name.'
+	String get valueHint => 'For format — the exact value from the book card (comics, light_novel...); for genre/tag — the genre or tag name.';
+
+	/// en: 'Value'
+	String get valueLabel => 'Value';
+
+	/// en: 'comics, light_novel, Comics...'
+	String get valuePlaceholder => 'comics, light_novel, Comics...';
+}
+
+// Path: settingsModal.sources.offline
+class Translations$settingsModal$sources$offline$en {
+	Translations$settingsModal$sources$offline$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: '✓ Active (0.3 ms)'
+	String get activeBadge => '✓ Active (0.3 ms)';
+
+	/// en: 'Disable this database in search'
+	String get dbDisableTitle => 'Disable this database in search';
+
+	/// en: 'Enable this database in search'
+	String get dbEnableTitle => 'Enable this database in search';
+
+	/// en: 'Delete source dump'
+	String get deleteDumpBtn => 'Delete source dump';
+
+	/// Confirmation prompt before deleting raw offline dump file {file}
+	///
+	/// en: 'Delete the raw dump "{file: String}"? The .db database stays usable, but reindexing will require downloading the dump again.'
+	String deleteDumpConfirm({required String file}) => 'Delete the raw dump "${file}"? The .db database stays usable, but reindexing will require downloading the dump again.';
+
+	/// en: 'Source dump deleted'
+	String get deleteDumpDone => 'Source dump deleted';
+
+	/// en: 'Delete the raw source file (free up space) — the indexed database stays'
+	String get deleteDumpTooltip => 'Delete the raw source file (free up space) — the indexed database stays';
+
+	/// en: 'To connect your own databases or update data, place files into: data/offline/'
+	String get hint => 'To connect your own databases or update data, place files into: data/offline/';
+
+	/// en: 'Inactive'
+	String get inactiveBadge => 'Inactive';
+
+	/// en: 'Active'
+	String get offlineModeActive => 'Active';
+
+	/// en: 'Disables any external network requests. Search and metadata operate exclusively from local SQLite databases'
+	String get offlineModeDesc => 'Disables any external network requests. Search and metadata operate exclusively from local SQLite databases';
+
+	/// en: 'Full Offline Autonomy Mode (Local Databases Only)'
+	String get offlineModeTitle => 'Full Offline Autonomy Mode (Local Databases Only)';
+
+	/// Warning banner listing unindexed raw dump files ({files})
+	///
+	/// en: 'Found raw dump files: {files: String}. Click "Rescan" to build them into fast databases.'
+	String pendingDumpsWarning({required String files}) => 'Found raw dump files: ${files}. Click "Rescan" to build them into fast databases.';
+
+	/// en: 'Rescan dumps'
+	String get reindexBtn => 'Rescan dumps';
+
+	/// en: 'Background offline dump reindexing started'
+	String get reindexToast => 'Background offline dump reindexing started';
+
+	/// en: 'Instant offline search without internet or API rate limits'
+	String get subtitle => 'Instant offline search without internet or API rate limits';
+
+	/// Short button label to run a test search against a local offline database
+	///
+	/// en: 'Test'
+	String get testSearchBtn => 'Test';
+
+	/// en: 'Test database search'
+	String get testSearchTooltip => 'Test database search';
+
+	/// en: 'Local Offline Databases (Layer 0)'
+	String get title => 'Local Offline Databases (Layer 0)';
+}
+
+// Path: settingsModal.sources.proxy
+class Translations$settingsModal$sources$proxy$en {
+	Translations$settingsModal$sources$proxy$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Selective proxying of external sources: HTTP/HTTPS/SOCKS5. Local addresses are never proxied.'
+	String get description => 'Selective proxying of external sources: HTTP/HTTPS/SOCKS5. Local addresses are never proxied.';
+
+	/// en: 'Proxy enabled'
+	String get enabledLabel => 'Proxy enabled';
+
+	/// en: 'Set and save the proxy URL first'
+	String get needsUrlFirst => 'Set and save the proxy URL first';
+
+	/// en: 'Password (optional)'
+	String get passwordLabel => 'Password (optional)';
+
+	/// en: 'Enter proxy password...'
+	String get passwordPlaceholder => 'Enter proxy password...';
+
+	/// en: 'Password is stored (encrypted in SQLite). Type a new one to replace it.'
+	String get passwordStoredHint => 'Password is stored (encrypted in SQLite). Type a new one to replace it.';
+
+	/// en: 'This source's requests (API and covers) will go through the configured proxy'
+	String get perSourceHint => 'This source\'s requests (API and covers) will go through the configured proxy';
+
+	/// en: 'Via proxy'
+	String get perSourceToggle => 'Via proxy';
+
+	/// en: 'Save'
+	String get saveButton => 'Save';
+
+	/// en: 'Proxy settings saved — applied immediately, no restart'
+	String get savedToast => 'Proxy settings saved — applied immediately, no restart';
+
+	/// en: 'Saving...'
+	String get saving => 'Saving...';
+
+	/// en: 'Test proxy'
+	String get testButton => 'Test proxy';
+
+	/// en: 'Proxy failed'
+	String get testFailed => 'Proxy failed';
+
+	/// en: 'Proxy works'
+	String get testOk => 'Proxy works';
+
+	/// en: 'Testing...'
+	String get testing => 'Testing...';
+
+	/// en: 'Network & Proxy'
+	String get title => 'Network & Proxy';
+
+	/// en: 'Proxy URL'
+	String get urlLabel => 'Proxy URL';
+
+	/// en: 'http://127.0.0.1:2080 or socks5://127.0.0.1:1080'
+	String get urlPlaceholder => 'http://127.0.0.1:2080 or socks5://127.0.0.1:1080';
+
+	/// en: 'Username (optional)'
+	String get usernameLabel => 'Username (optional)';
+}
+
+// Path: stats.badges.bibliophile
+class Translations$stats$badges$bibliophile$en {
+	Translations$stats$badges$bibliophile$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Read 1,000+ pages or chapters'
+	String get description => 'Read 1,000+ pages or chapters';
+
+	/// en: 'Bibliophile'
+	String get title => 'Bibliophile';
+}
+
+// Path: stats.badges.hundredClub
+class Translations$stats$badges$hundredClub$en {
+	Translations$stats$badges$hundredClub$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Complete 100 titles'
+	String get description => 'Complete 100 titles';
+
+	/// en: 'Century Club'
+	String get title => 'Century Club';
+}
+
+// Path: stats.badges.omnivore
+class Translations$stats$badges$omnivore$en {
+	Translations$stats$badges$omnivore$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Be active in at least 4 media formats'
+	String get description => 'Be active in at least 4 media formats';
+
+	/// en: 'Cultural Omnivore'
+	String get title => 'Cultural Omnivore';
+}
+
+// Path: stats.badges.perfectionist
+class Translations$stats$badges$perfectionist$en {
+	Translations$stats$badges$perfectionist$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Give a 10-star rating to at least 3 titles'
+	String get description => 'Give a 10-star rating to at least 3 titles';
+
+	/// en: 'Perfectionist'
+	String get title => 'Perfectionist';
+}
+
+// Path: stats.badges.streakMaster
+class Translations$stats$badges$streakMaster$en {
+	Translations$stats$badges$streakMaster$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Maintain an activity streak of 7 days'
+	String get description => 'Maintain an activity streak of 7 days';
+
+	/// en: 'Streak Master'
+	String get title => 'Streak Master';
+}
+
+// Path: stats.badges.timeKeeper
+class Translations$stats$badges$timeKeeper$en {
+	Translations$stats$badges$timeKeeper$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Spend 100+ hours with media'
+	String get description => 'Spend 100+ hours with media';
+
+	/// en: 'Time Keeper'
+	String get title => 'Time Keeper';
+}
+
+// Path: stats.taste.dropAnalytics
+class Translations$stats$taste$dropAnalytics$en {
+	Translations$stats$taste$dropAnalytics$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// Insight text showing average progress percentage at drop ({avg}%)
+	///
+	/// en: 'On average, you drop titles at {avg: num}% of progress'
+	String avgDropText({required num avg}) => 'On average, you drop titles at ${avg}% of progress';
+
+	/// en: 'Early drop (<20%)'
+	String get earlyDrop => 'Early drop (<20%)';
+
+	/// en: 'No dropped titles yet — everything started is finished or on hold.'
+	String get empty => 'No dropped titles yet — everything started is finished or on hold.';
+
+	/// en: 'Most drops happen early, before 20% progress.'
+	String get insight => 'Most drops happen early, before 20% progress.';
+
+	/// en: 'Near the end (>70%)'
+	String get lateDrop => 'Near the end (>70%)';
+
+	/// en: 'Midway (20–70%)'
+	String get midDrop => 'Midway (20–70%)';
+
+	/// en: 'Point of No Return'
+	String get noReturnTitle => 'Point of No Return';
+
+	/// en: 'Drop Analysis'
+	String get title => 'Drop Analysis';
+
+	/// en: 'Top drop reasons'
+	String get topReasonsTitle => 'Top drop reasons';
+
+	/// Badge showing total dropped titles ({count})
+	///
+	/// en: 'Total dropped: {count: num}'
+	String totalDropped({required num count}) => 'Total dropped: ${count}';
+}
+
+// Path: stats.taste.personas
+class Translations$stats$taste$personas$en {
+	Translations$stats$taste$personas$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	late final Translations$stats$taste$personas$action_junkie$en action_junkie = Translations$stats$taste$personas$action_junkie$en.internal(_root);
+	late final Translations$stats$taste$personas$archivist$en archivist = Translations$stats$taste$personas$archivist$en.internal(_root);
+	late final Translations$stats$taste$personas$bookworm$en bookworm = Translations$stats$taste$personas$bookworm$en.internal(_root);
+	late final Translations$stats$taste$personas$cinephile$en cinephile = Translations$stats$taste$personas$cinephile$en.internal(_root);
+	late final Translations$stats$taste$personas$cozy_hedonist$en cozy_hedonist = Translations$stats$taste$personas$cozy_hedonist$en.internal(_root);
+	late final Translations$stats$taste$personas$critic$en critic = Translations$stats$taste$personas$critic$en.internal(_root);
+	late final Translations$stats$taste$personas$dark_philosopher$en dark_philosopher = Translations$stats$taste$personas$dark_philosopher$en.internal(_root);
+	late final Translations$stats$taste$personas$enthusiast$en enthusiast = Translations$stats$taste$personas$enthusiast$en.internal(_root);
+	late final Translations$stats$taste$personas$gamer$en gamer = Translations$stats$taste$personas$gamer$en.internal(_root);
+	late final Translations$stats$taste$personas$manga_reader$en manga_reader = Translations$stats$taste$personas$manga_reader$en.internal(_root);
+	late final Translations$stats$taste$personas$omnivore$en omnivore = Translations$stats$taste$personas$omnivore$en.internal(_root);
+	late final Translations$stats$taste$personas$otaku$en otaku = Translations$stats$taste$personas$otaku$en.internal(_root);
+	late final Translations$stats$taste$personas$perfectionist$en perfectionist = Translations$stats$taste$personas$perfectionist$en.internal(_root);
+	late final Translations$stats$taste$personas$serial_binger$en serial_binger = Translations$stats$taste$personas$serial_binger$en.internal(_root);
+	late final Translations$stats$taste$personas$tsundoku_master$en tsundoku_master = Translations$stats$taste$personas$tsundoku_master$en.internal(_root);
+	late final Translations$stats$taste$personas$visionary$en visionary = Translations$stats$taste$personas$visionary$en.internal(_root);
+}
+
+// Path: stats.taste.traits
+class Translations$stats$taste$traits$en {
+	Translations$stats$taste$traits$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All formats'
+	String get all_formats => 'All formats';
+
+	/// en: 'Anime focus'
+	String get anime_focus => 'Anime focus';
+
+	/// en: 'Auteur cinema'
+	String get auteur_cinema => 'Auteur cinema';
+
+	/// en: 'Chapter hunter'
+	String get chapter_hunter => 'Chapter hunter';
+
+	/// en: 'Complex plotlines'
+	String get complex_plotlines => 'Complex plotlines';
+
+	/// en: 'Cozy vibes'
+	String get cozy_vibes => 'Cozy vibes';
+
+	/// en: 'Deep immersion'
+	String get deep_immersion => 'Deep immersion';
+
+	/// en: 'Depth over speed'
+	String get depth_over_speed => 'Depth over speed';
+
+	/// en: 'Directorial style'
+	String get directorial_style => 'Directorial style';
+
+	/// en: 'Dreamer'
+	String get dreamer => 'Dreamer';
+
+	/// en: 'Eclectic appetite'
+	String get eclectic_appetite => 'Eclectic appetite';
+
+	/// en: 'Expansive horizons'
+	String get expansive_horizons => 'Expansive horizons';
+
+	/// en: 'Fighting spirit'
+	String get fighting_spirit => 'Fighting spirit';
+
+	/// en: 'Finisher'
+	String get finisher => 'Finisher';
+
+	/// en: 'Genres of the future'
+	String get future_genres => 'Genres of the future';
+
+	/// en: 'Generous marks'
+	String get generous_marks => 'Generous marks';
+
+	/// en: 'Grim realism'
+	String get grim_realism => 'Grim realism';
+
+	/// en: 'High standards'
+	String get high_standards => 'High standards';
+
+	/// en: 'High tempo'
+	String get high_tempo => 'High tempo';
+
+	/// en: 'Honest reviews'
+	String get honest_reviews => 'Honest reviews';
+
+	/// en: 'Infinite backlog'
+	String get infinite_backlog => 'Infinite backlog';
+
+	/// en: 'Intentional curation'
+	String get intentional_curation => 'Intentional curation';
+
+	/// en: 'Interactive focus'
+	String get interactive_focus => 'Interactive focus';
+
+	/// en: 'Iron focus'
+	String get iron_focus => 'Iron focus';
+
+	/// en: 'Kinetic spectacle'
+	String get kinetic_spectacle => 'Kinetic spectacle';
+
+	/// en: 'Manhwa connoisseur'
+	String get manhwa_connoisseur => 'Manhwa connoisseur';
+
+	/// en: 'Mechanics master'
+	String get mechanics_master => 'Mechanics master';
+
+	/// en: 'Mindful pace'
+	String get mindful_pace => 'Mindful pace';
+
+	/// en: 'Mindful reading'
+	String get mindful_reading => 'Mindful reading';
+
+	/// en: 'Never DNFs'
+	String get no_dnf => 'Never DNFs';
+
+	/// en: 'No genre limits'
+	String get no_genre_limits => 'No genre limits';
+
+	/// en: 'Open heart'
+	String get open_heart => 'Open heart';
+
+	/// en: 'Philosophical nuance'
+	String get philosophical_nuance => 'Philosophical nuance';
+
+	/// en: 'Power of prose'
+	String get power_of_prose => 'Power of prose';
+
+	/// en: 'Psychological depth'
+	String get psychological_depth => 'Psychological depth';
+
+	/// en: 'Pure enthusiasm'
+	String get pure_enthusiasm => 'Pure enthusiasm';
+
+	/// en: 'Rich imagination'
+	String get rich_imagination => 'Rich imagination';
+
+	/// en: 'Sakuga lover'
+	String get sakuga_lover => 'Sakuga lover';
+
+	/// en: 'Season binger'
+	String get season_binger => 'Season binger';
+
+	/// en: 'Serial enthusiast'
+	String get serial_enthusiast => 'Serial enthusiast';
+
+	/// en: 'Stress-free comfort'
+	String get stress_free_comfort => 'Stress-free comfort';
+
+	/// en: 'Studio connoisseur'
+	String get studio_connoisseur => 'Studio connoisseur';
+
+	/// en: 'Tech and space'
+	String get tech_and_space => 'Tech and space';
+
+	/// en: 'Treasure hunter'
+	String get treasure_hunter => 'Treasure hunter';
+
+	/// en: 'Uncompromising taste'
+	String get uncompromising_taste => 'Uncompromising taste';
+
+	/// en: 'Visual language'
+	String get visual_language => 'Visual language';
+
+	/// en: 'Visual pacing'
+	String get visual_pacing => 'Visual pacing';
+
+	/// en: 'Warmhearted tales'
+	String get warmhearted_tales => 'Warmhearted tales';
+}
+
+// Path: stats.taste.personas.action_junkie
+class Translations$stats$taste$personas$action_junkie$en {
+	Translations$stats$taste$personas$action_junkie$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Action, shounen, and thriller titles make up the core of your library.'
+	String get description => 'Action, shounen, and thriller titles make up the core of your library.';
+
+	/// en: 'Action Junkie'
+	String get title => 'Action Junkie';
+
+	List<String> get traits => [
+		'High tempo',
+		'Kinetic spectacle',
+		'Fighting spirit',
+	];
+}
+
+// Path: stats.taste.personas.archivist
+class Translations$stats$taste$personas$archivist$en {
+	Translations$stats$taste$personas$archivist$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Your collection is balanced without leaning heavily toward a single genre or format.'
+	String get description => 'Your collection is balanced without leaning heavily toward a single genre or format.';
+
+	/// en: 'Thoughtful Archivist'
+	String get title => 'Thoughtful Archivist';
+
+	List<String> get traits => [
+		'Mindful pace',
+		'Depth over speed',
+		'Intentional curation',
+	];
+}
+
+// Path: stats.taste.personas.bookworm
+class Translations$stats$taste$personas$bookworm$en {
+	Translations$stats$taste$personas$bookworm$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Books account for the largest share of your time and completed titles.'
+	String get description => 'Books account for the largest share of your time and completed titles.';
+
+	/// en: 'Literary Bookworm'
+	String get title => 'Literary Bookworm';
+
+	List<String> get traits => [
+		'Power of prose',
+		'Mindful reading',
+		'Rich imagination',
+	];
+}
+
+// Path: stats.taste.personas.cinephile
+class Translations$stats$taste$personas$cinephile$en {
+	Translations$stats$taste$personas$cinephile$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Feature films make up the largest share of your watch time.'
+	String get description => 'Feature films make up the largest share of your watch time.';
+
+	/// en: 'Cinephile Connoisseur'
+	String get title => 'Cinephile Connoisseur';
+
+	List<String> get traits => [
+		'Visual language',
+		'Auteur cinema',
+		'Directorial style',
+	];
+}
+
+// Path: stats.taste.personas.cozy_hedonist
+class Translations$stats$taste$personas$cozy_hedonist$en {
+	Translations$stats$taste$personas$cozy_hedonist$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Slice of life, comedy, and romance are your most frequent genres.'
+	String get description => 'Slice of life, comedy, and romance are your most frequent genres.';
+
+	/// en: 'Cozy Hedonist'
+	String get title => 'Cozy Hedonist';
+
+	List<String> get traits => [
+		'Cozy vibes',
+		'Warmhearted tales',
+		'Stress-free comfort',
+	];
+}
+
+// Path: stats.taste.personas.critic
+class Translations$stats$taste$personas$critic$en {
+	Translations$stats$taste$personas$critic$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Your scores are stricter than average, with top marks reserved for a few titles.'
+	String get description => 'Your scores are stricter than average, with top marks reserved for a few titles.';
+
+	/// en: 'Strict Critic'
+	String get title => 'Strict Critic';
+
+	List<String> get traits => [
+		'High standards',
+		'Honest reviews',
+		'Uncompromising taste',
+	];
+}
+
+// Path: stats.taste.personas.dark_philosopher
+class Translations$stats$taste$personas$dark_philosopher$en {
+	Translations$stats$taste$personas$dark_philosopher$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Psychological, philosophical, and dark stories dominate your library.'
+	String get description => 'Psychological, philosophical, and dark stories dominate your library.';
+
+	/// en: 'Seinen Philosopher'
+	String get title => 'Seinen Philosopher';
+
+	List<String> get traits => [
+		'Grim realism',
+		'Psychological depth',
+		'Philosophical nuance',
+	];
+}
+
+// Path: stats.taste.personas.enthusiast
+class Translations$stats$taste$personas$enthusiast$en {
+	Translations$stats$taste$personas$enthusiast$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'You give high scores to most of the titles you finish.'
+	String get description => 'You give high scores to most of the titles you finish.';
+
+	/// en: 'Generous Enthusiast'
+	String get title => 'Generous Enthusiast';
+
+	List<String> get traits => [
+		'Pure enthusiasm',
+		'Generous marks',
+		'Open heart',
+	];
+}
+
+// Path: stats.taste.personas.gamer
+class Translations$stats$taste$personas$gamer$en {
+	Translations$stats$taste$personas$gamer$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Video games take up the largest share of your tracked time.'
+	String get description => 'Video games take up the largest share of your tracked time.';
+
+	/// en: 'Hardcore Gamer'
+	String get title => 'Hardcore Gamer';
+
+	List<String> get traits => [
+		'Deep immersion',
+		'Mechanics master',
+		'Interactive focus',
+	];
+}
+
+// Path: stats.taste.personas.manga_reader
+class Translations$stats$taste$personas$manga_reader$en {
+	Translations$stats$taste$personas$manga_reader$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Manga and manhwa make up the core focus of your library.'
+	String get description => 'Manga and manhwa make up the core focus of your library.';
+
+	/// en: 'Manga Digger'
+	String get title => 'Manga Digger';
+
+	List<String> get traits => [
+		'Chapter hunter',
+		'Manhwa connoisseur',
+		'Visual pacing',
+	];
+}
+
+// Path: stats.taste.personas.omnivore
+class Translations$stats$taste$personas$omnivore$en {
+	Translations$stats$taste$personas$omnivore$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'You split your time evenly across games, movies, series, books, and manga.'
+	String get description => 'You split your time evenly across games, movies, series, books, and manga.';
+
+	/// en: 'Cultural Omnivore'
+	String get title => 'Cultural Omnivore';
+
+	List<String> get traits => [
+		'All formats',
+		'No genre limits',
+		'Eclectic appetite',
+	];
+}
+
+// Path: stats.taste.personas.otaku
+class Translations$stats$taste$personas$otaku$en {
+	Translations$stats$taste$personas$otaku$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Anime makes up a significant share of your watch time.'
+	String get description => 'Anime makes up a significant share of your watch time.';
+
+	/// en: 'Anime Cinephile'
+	String get title => 'Anime Cinephile';
+
+	List<String> get traits => [
+		'Anime focus',
+		'Studio connoisseur',
+		'Sakuga lover',
+	];
+}
+
+// Path: stats.taste.personas.perfectionist
+class Translations$stats$taste$personas$perfectionist$en {
+	Translations$stats$taste$personas$perfectionist$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'You finish the vast majority of the titles you start.'
+	String get description => 'You finish the vast majority of the titles you start.';
+
+	/// en: 'Perfectionist Completer'
+	String get title => 'Perfectionist Completer';
+
+	List<String> get traits => [
+		'Finisher',
+		'Never DNFs',
+		'Iron focus',
+	];
+}
+
+// Path: stats.taste.personas.serial_binger
+class Translations$stats$taste$personas$serial_binger$en {
+	Translations$stats$taste$personas$serial_binger$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'TV series and multi-season stories account for most of your watch time.'
+	String get description => 'TV series and multi-season stories account for most of your watch time.';
+
+	/// en: 'Serial Binger'
+	String get title => 'Serial Binger';
+
+	List<String> get traits => [
+		'Season binger',
+		'Complex plotlines',
+		'Serial enthusiast',
+	];
+}
+
+// Path: stats.taste.personas.tsundoku_master
+class Translations$stats$taste$personas$tsundoku_master$en {
+	Translations$stats$taste$personas$tsundoku_master$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Your planned backlog is substantially larger than your completed list.'
+	String get description => 'Your planned backlog is substantially larger than your completed list.';
+
+	/// en: 'Tsundoku Master'
+	String get title => 'Tsundoku Master';
+
+	List<String> get traits => [
+		'Infinite backlog',
+		'Treasure hunter',
+		'Dreamer',
+	];
+}
+
+// Path: stats.taste.personas.visionary
+class Translations$stats$taste$personas$visionary$en {
+	Translations$stats$taste$personas$visionary$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Sci-fi and cyberpunk lead the genres in your collection.'
+	String get description => 'Sci-fi and cyberpunk lead the genres in your collection.';
+
+	/// en: 'Futurist Visionary'
+	String get title => 'Futurist Visionary';
+
+	List<String> get traits => [
+		'Future genres',
+		'Tech and space',
+		'Expansive horizons',
+	];
+}
+
+/// The flat map containing all translations for locale <en>.
+/// Only for edge cases! For simple maps, use the map function of this library.
+///
+/// The Dart AOT compiler has issues with very large switch statements,
+/// so the map is split into smaller functions (512 entries each).
+extension on Translations {
+	dynamic _flatMapFunction(String path) {
+		return switch (path) {
+			'activity.cancel' => 'Cancel task',
+			'activity.cancelAria' => ({required String title}) => 'Cancel sync of "${title}"',
+			'activity.cancelled' => 'Cancelled',
+			'activity.completed' => 'Done',
+			'activity.coverMissing' => 'Cover not found',
+			'activity.empty' => 'No active tasks',
+			'activity.emptyHint' => 'Add a title from search — its sync progress will show up here.',
+			'activity.failed' => 'Failed',
+			'activity.label' => 'Background processes',
+			'activity.loadingCover' => 'Loading cover…',
+			'activity.loadingSeasons' => 'Loading seasons…',
+			'activity.open' => 'Open background processes',
+			'activity.queued' => 'Queued',
+			'activity.rateLimitsRefresh' => 'Refresh rate limits',
+			'activity.rateLimitsTitle' => 'API Rate Limits',
+			'activity.rateLimitsUnlimited' => 'Unlimited',
+			'activity.remaining' => ({required num remaining, required num limit}) => 'Remaining: ${remaining} / ${limit}',
+			'activity.resetInSeconds' => ({required num sec}) => 'Reset in ${sec}s',
+			'activity.resetReady' => 'Reset ready',
+			'activity.syncing' => 'Syncing',
+			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
+			'backgroundJobs.choose' => 'Choose',
+			'backgroundJobs.delete' => 'Delete',
+			'backgroundJobs.deletedToast' => 'Title removed from the library',
+			'backgroundJobs.duplicateIntro' => ({required String incoming, required String existing}) => 'Possible duplicate: the incoming title "${incoming}" matches the existing "${existing}". Merge them to keep both sources in one card.',
+			'backgroundJobs.duplicateKeep' => 'Keep as separate entry',
+			'backgroundJobs.duplicateKeepToast' => 'The title was kept as a separate entry.',
+			'backgroundJobs.duplicateMerge' => 'Merge sources',
+			'backgroundJobs.duplicateMergeToast' => 'Sources merged: the duplicate was removed, its data moved to the existing title.',
+			'backgroundJobs.findManually' => 'Find manually',
+			'backgroundJobs.gotoReview' => 'Go to review →',
+			'backgroundJobs.hotkeysHint' => '1–4 — choose · S or Space — skip · Delete — delete',
+			'backgroundJobs.keepAll' => 'Keep all as is',
+			'backgroundJobs.keepAsIs' => 'Keep as is',
+			'backgroundJobs.keptToast' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title left unlinked.', other: '${count} titles left unlinked.', zero: 'No titles left unlinked.', ), 
+			'backgroundJobs.listSearchPlaceholder' => 'Search the list…',
+			'backgroundJobs.matchScore' => ({required num score}) => '${score}% match',
+			'backgroundJobs.noCandidates' => 'No exact matches found. Use the "Find manually" button or keep the entry as is.',
+			'backgroundJobs.noListResults' => 'Nothing found',
+			'backgroundJobs.openProcesses' => 'Open background processes',
+			'backgroundJobs.openWindow' => 'Open processes window',
+			'backgroundJobs.pendingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Needs review: ${count}', other: 'Needs review: ${count}', zero: 'Needs review: ${count}', ), 
+			'backgroundJobs.pendingShort' => 'titles',
+			'backgroundJobs.progress' => ({required num current, required num total}) => 'Progress: ${current} / ${total}',
+			'backgroundJobs.refineBadge' => 'Review',
+			'backgroundJobs.remainingMin' => ({required num min}) => '~${min} min remaining',
+			'backgroundJobs.resolveAllPriority' => 'Pick all by priority',
+			'backgroundJobs.resolvedAsyncToast' => 'Choice saved. Data refreshes in the background.',
+			'backgroundJobs.resolvedByPriorityToast' => ({required num applied, required num skipped}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(applied, one: 'Applied ${applied} match automatically. Skipped titles with weak matches: ${skipped}.', other: 'Applied ${applied} matches automatically. Skipped titles with weak matches: ${skipped}.', zero: 'Applied 0 matches automatically. Skipped titles with weak matches: ${skipped}.', ), 
+			'backgroundJobs.resolvedToast' => ({required String title}) => '"${title}" was linked to the chosen source.',
+			'backgroundJobs.reviewIntro' => 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.',
+			'backgroundJobs.searchPlaceholder' => 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)',
+			'backgroundJobs.skipNext' => 'Skip (next)',
+			'backgroundJobs.suggestions' => 'Manual search results',
+			'backgroundJobs.tabQueue' => 'Task queue',
+			'backgroundJobs.tabReview' => 'Needs review',
+			'backgroundJobs.throttleNotice' => 'Enrichment runs with safe pauses (2.5 s between titles) so AniList, MangaDex and Shikimori never ban your IP for request spam. The process runs autonomously in the background — you can close this window and keep using the tracker.',
+			'card.chapters' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${current} / ${total} ch.', other: '${current} / ${total} ch.', zero: '${current} / — ch.', ), 
+			'card.chaptersTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} ch.', other: '${total} ch.', zero: '— ch.', ), 
+			'card.confirmDelete' => ({required String title}) => 'Delete “${title}”?',
+			'card.decrement' => 'Decrease progress',
+			'card.deleteAria' => ({required String title}) => 'Delete ${title}',
+			'card.episodes' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${current} / ${total} ep.', other: '${current} / ${total} ep.', zero: '${current} / — ep.', ), 
+			'card.episodesTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} ep.', other: '${total} ep.', zero: '— ep.', ), 
+			'card.hours' => ({required num hours}) => '${hours} h',
+			'card.increment' => 'Increase progress',
+			'card.movie' => ({required num minutes}) => '${minutes} min',
+			'card.openDetails' => ({required String title}) => 'Open ${title}',
+			'card.pages' => ({required num current, required num total}) => '${current} / ${total} pp.',
+			'card.pagesTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} pp.', other: '${total} pp.', zero: '—', ), 
+			'card.volume' => ({required num volume}) => 'Volume ${volume}',
+			'closeAppModal.apply' => 'Apply',
+			'closeAppModal.backgroundDescription' => 'The interface closes, the server keeps running in the background, and the tray icon stays.',
+			'closeAppModal.backgroundTitle' => 'Minimize to tray',
+			'closeAppModal.backgroundToast' => 'Tsundoku runs in the background — see the tray icon. You can close this tab.',
+			'closeAppModal.exitDescription' => 'Stops the server, closes the window, and removes the tray icon.',
+			'closeAppModal.exitTitle' => 'Exit Tsundoku completely',
+			'closeAppModal.forcePromptHint' => 'Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.',
+			'closeAppModal.rememberChoice' => 'Remember my choice',
+			'closeAppModal.stoppedDescription' => 'You can close this tab',
+			'closeAppModal.stoppedTitle' => 'Tsundoku has stopped',
+			'closeAppModal.title' => 'Tsundoku Power',
+			'common.add' => 'Add',
+			'common.adding' => 'Adding…',
+			'common.back' => 'Back',
+			'common.cancel' => 'Cancel',
+			'common.close' => 'Close',
+			'common.collapse' => 'Collapse',
+			'common.comingSoon' => 'Coming soon',
+			'common.copied' => 'Copied!',
+			'common.copy' => 'Copy',
+			'common.delete' => 'Delete',
+			'common.details' => 'Details',
+			'common.expand' => 'Expand',
+			'common.loading' => 'Loading…',
+			'common.noData' => 'No data yet',
+			'common.retry' => 'Retry',
+			'common.save' => 'Save',
+			'common.saving' => 'Saving…',
+			'confirmDialog.cancel' => 'Cancel',
+			'confirmDialog.confirm' => 'Confirm',
+			'confirmDialog.irreversible' => 'This action cannot be undone.',
+			'confirmDialog.rememberForever' => 'Remember my choice',
+			'confirmDialog.rememberHour' => 'Remember for 1 hour',
+			'contextMenu.backgroundJobs' => 'Background jobs',
+			'contextMenu.consoleLogs' => 'Console logs',
+			'contextMenu.copy' => 'Copy',
+			'contextMenu.copyCoverUrl' => 'Copy cover link',
+			'contextMenu.copyImage' => 'Copy image to clipboard',
+			'contextMenu.copyTitle' => 'Copy title',
+			'contextMenu.openDataDir' => 'Open data folder',
+			'contextMenu.openInBrowser' => 'Open in browser (Zen)',
+			'contextMenu.openOnSource' => ({required String source}) => 'Open on ${source}',
+			'contextMenu.openTitleFolder' => 'Open title folder',
+			'contextMenu.posterMissing' => 'Local poster file not found',
+			'contextMenu.randomTitle' => 'Random title',
+			'contextMenu.reloadPage' => 'Reload page',
+			'contextMenu.revealPoster' => 'Reveal poster file in file manager',
+			'contextMenu.revealed' => 'Revealed in file manager',
+			'contextMenu.savePosterAs' => 'Save poster as…',
+			'contextMenu.searchExternal' => 'Search external source',
+			'contextMenu.searchInLibrary' => 'Search in library',
+			'contextMenu.title' => 'Context menu',
+			'coversModal.activeBadge' => 'Active',
+			'coversModal.addByUrl' => 'URL',
+			'coversModal.addCover' => 'Add cover',
+			'coversModal.addedAt' => 'Added',
+			'coversModal.chooseFile' => 'Choose image',
+			'coversModal.coverAdded' => 'Cover added',
+			'coversModal.coverDeleted' => 'Cover deleted',
+			'coversModal.coverSelected' => 'Cover selected',
+			'coversModal.coverUploaded' => 'Cover uploaded',
+			'coversModal.delete' => 'Delete',
+			'coversModal.deleteConfirm' => 'Delete this cover?',
+			'coversModal.downloading' => 'Downloading…',
+			'coversModal.fetchVolumes' => 'Volume covers',
+			'coversModal.fetchingVolumes' => 'Fetching volumes…',
+			'coversModal.noCovers' => 'No saved covers',
+			'coversModal.openCovers' => 'Covers',
+			'coversModal.select' => 'Select',
+			'coversModal.selected' => 'Selected',
+			'coversModal.setAsActive' => 'Set as active',
+			'coversModal.source' => 'Source',
+			'coversModal.title' => 'Manage covers',
+			'coversModal.uploadFile' => 'File',
+			'coversModal.uploading' => 'Uploading…',
+			'coversModal.urlPlaceholder' => 'https://example.com/cover.jpg',
+			'coversModal.volumesLoaded' => 'Volume covers loaded',
+			'createModal.addSeason' => 'Add season',
+			'createModal.altTitlesModule.add' => 'Add',
+			'createModal.altTitlesModule.empty' => 'No alternative titles yet',
+			'createModal.altTitlesModule.quickAddPlaceholder' => 'Title 1 / Title 2',
+			'createModal.editTitle' => 'Edit Media',
+			'createModal.eyebrow' => 'New entry',
+			'createModal.eyebrowEdit' => 'Editing',
+			'createModal.fields.altTitles' => 'Alternative titles',
+			'createModal.fields.author' => 'Author',
+			'createModal.fields.bookFormats.audiobook' => 'Audiobook',
+			'createModal.fields.bookFormats.book' => 'Standard Book',
+			'createModal.fields.bookFormats.comics' => 'Comics',
+			'createModal.fields.bookFormats.ebook' => 'E-book',
+			'createModal.fields.bookFormats.light_novel' => 'Light Novel',
+			'createModal.fields.bookFormats.web_novel' => 'Web Novel',
+			'createModal.fields.coverUrl' => 'Cover',
+			'createModal.fields.currentVolume' => 'Current volume',
+			'createModal.fields.durationMinutes' => 'Duration (min.)',
+			'createModal.fields.episodes' => 'Episodes',
+			'createModal.fields.finishedAt' => 'Finished at',
+			'createModal.fields.format' => 'Format',
+			'createModal.fields.hoursPlayed' => 'Hours',
+			'createModal.fields.isAnime' => 'Is it anime?',
+			'createModal.fields.network' => 'Network',
+			'createModal.fields.notes' => 'Notes',
+			'createModal.fields.platform' => 'Platform',
+			'createModal.fields.score' => 'Score',
+			'createModal.fields.season' => 'Season',
+			'createModal.fields.startedAt' => 'Started at',
+			'createModal.fields.studio' => 'Studio',
+			'createModal.fields.title' => 'Title',
+			'createModal.fields.totalChapters' => 'Chapters',
+			'createModal.fields.totalPages' => 'Pages',
+			'createModal.fields.totalVolumes' => 'Volumes',
+			'createModal.fields.type' => 'Type',
+			'createModal.imagesModule.createModeHint' => 'File upload and the cover gallery become available after the entry is created',
+			'createModal.imagesModule.dropHere' => 'Click or drop images here',
+			'createModal.imagesModule.multiUrlsPlaceholder' => 'https://… (one URL per line)',
+			'createModal.modules.altTitles' => 'Alternative titles',
+			'createModal.modules.base' => 'Basics',
+			'createModal.modules.category' => 'Category',
+			'createModal.modules.images' => 'Covers & images',
+			'createModal.modules.main' => 'Basics & category',
+			'createModal.modules.notes' => 'Notes',
+			'createModal.modules.quotes' => 'Quotes & highlights',
+			'createModal.placeholders.author' => 'Author',
+			'createModal.placeholders.network' => 'Streaming service or TV channel',
+			'createModal.placeholders.notes' => 'Personal notes',
+			'createModal.placeholders.platform' => 'PC, PlayStation, Switch',
+			'createModal.placeholders.season' => 'Season title',
+			'createModal.placeholders.studio' => 'Studio',
+			'createModal.placeholders.title' => 'For example, The Witcher 3',
+			'createModal.seasonsReadonly' => 'Seasons are edited on the show\'s page',
+			'createModal.title' => 'Add media',
+			'createModal.validation.coverUrlInvalid' => 'Cover: an http(s) link or a local path, e.g. /media-assets/...',
+			'createModal.validation.titleRequired' => 'Please provide a title.',
+			'creator.author' => 'Author',
+			'creator.averageScore' => 'Average score',
+			'creator.completedOf' => ({required num completed, required num total}) => 'Completed: ${completed} of ${total}',
+			'creator.developer' => 'Developer',
+			'creator.director' => 'Director',
+			'creator.inLibrary' => 'In your library',
+			'creator.loading' => 'Loading creator stats…',
+			'creator.mangaka' => 'Mangaka',
+			'creator.network' => 'Network',
+			'creator.noCreator' => 'Creator information is not available yet',
+			'creator.noOtherItems' => 'This is the only work by this creator in your library',
+			'creator.otherWorks' => 'Other works in your library',
+			'creator.searchMore' => 'Search for more works',
+			'creator.staffHeading' => 'Staff',
+			'creator.studio' => 'Studio',
+			'creator.titlesCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			'detail.actionsMore' => 'More actions',
+			'detail.actionsTitle' => 'Actions',
+			'detail.activity' => 'Activity',
+			'detail.addNoteHint' => '+ Add personal notes or impressions',
+			'detail.addToLists' => 'Add to lists',
+			'detail.addVolume' => 'Add volume',
+			'detail.altTitlesLabel' => 'Alternative titles',
+			'detail.altTitlesLess' => 'Show less',
+			'detail.altTitlesMore' => ({required num count}) => '+ ${count} more',
+			'detail.applyScore' => 'Apply',
+			'detail.autoRefreshCheckNow' => 'Check for updates',
+			'detail.autoRefreshDone' => 'Auto-check finished',
+			'detail.autoRefreshFinished' => 'Release finished',
+			'detail.autoRefreshFinishedHint' => 'Auto-check disabled',
+			'detail.autoRefreshHiatus' => 'On hiatus',
+			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'every ${days} day', other: 'every ${days} days', ), 
+			'detail.autoRefreshTitle' => 'Auto-refresh',
+			'detail.bannerCompleted' => 'All episodes watched',
+			'detail.bannerNextEpisode' => 'Next episode',
+			'detail.byCriteria' => 'Detailed',
+			'detail.cachedForDays' => 'Cached for 30 days',
+			'detail.castTitle' => 'Cast',
+			'detail.changeSource' => 'Change source',
+			'detail.chaptersLabel' => 'Chapters',
+			'detail.charactersTitle' => 'Characters',
+			'detail.clearRating' => 'Clear',
+			'detail.collapse' => 'Collapse',
+			'detail.comboUseTyped' => ({required String value}) => 'Use “${value}”',
+			'detail.compactViewTooltip' => 'Compact view',
+			'detail.countryOfOrigin' => 'Country',
+			'detail.currentTitleBadge' => 'Current title',
+			'detail.detailedAverage' => 'Average',
+			'detail.detailedScoreTitle' => 'Detailed score',
+			'detail.detailsTitle' => 'Details',
+			'detail.durationLabel' => 'Runtime',
+			'detail.endDateLabel' => 'End date',
+			'detail.endedLabel' => 'Ended',
+			'detail.episodeTitle' => ({required num episode}) => 'Episode ${episode}',
+			'detail.episodesLabel' => 'Episodes',
+			'detail.externalRating' => 'Database rating',
+			'detail.externalRatingEmpty' => 'No data',
+			'detail.eyebrow' => 'Media details',
+			'detail.filesAttach' => 'Attach file',
+			'detail.filesAttachFailed' => 'Failed to attach the file',
+			'detail.filesAttached' => 'File attached',
+			'detail.filesDelete' => 'Delete file',
+			'detail.filesDeleteConfirm' => ({required String name}) => 'Delete the file “${name}” from disk?',
+			'detail.filesDeleteFailed' => 'Failed to delete the file',
+			'detail.filesDeleted' => 'File deleted',
+			'detail.filesDownload' => 'Download',
+			'detail.filesDropHere' => 'Drop the file to attach it',
+			'detail.filesEmpty' => 'No attached files yet. Drop a file here or click “Attach file”.',
+			'detail.filesOpen' => 'Open in system app',
+			'detail.filesOpenFailed' => 'Failed to open the file in a system app',
+			'detail.filesOpened' => 'File opened in a system app',
+			'detail.filesSizeBytes' => ({required num bytes}) => '${bytes} B',
+			'detail.filesSizeKb' => ({required String size}) => '${size} KB',
+			'detail.filesSizeMb' => ({required String size}) => '${size} MB',
+			'detail.filesTitle' => 'Files & documents',
+			'detail.filesUploading' => 'Uploading file…',
+			'detail.fillMissing' => 'Fill missing data…',
+			'detail.fillMissingDone' => 'Empty fields filled from the source.',
+			'detail.fillMissingHint' => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.',
+			'detail.fillMissingRunning' => 'Filling gaps…',
+			'detail.fillMissingSource' => 'Source',
+			'detail.fillMissingSourcesFailed' => 'Could not load the source list.',
+			'detail.fillMissingTitle' => 'Fill missing data',
+			'detail.formatAnime' => 'Anime',
+			'detail.formatBook' => 'Book',
+			'detail.formatGame' => 'Game',
+			'detail.formatLabel' => 'Format',
+			'detail.formatManga' => 'Manga',
+			'detail.formatMovie' => 'Movie',
+			'detail.formatSeries' => 'Series',
+			'detail.formats.manga' => 'Manga',
+			'detail.formats.movie' => 'Movie',
+			'detail.formats.music' => 'Music Video',
+			'detail.formats.novel' => 'Light Novel',
+			'detail.formats.ona' => 'ONA',
+			'detail.formats.oneShot' => 'One-shot',
+			'detail.formats.ova' => 'OVA',
+			'detail.formats.special' => 'Special',
+			'detail.formats.tv' => 'TV Series',
+			'detail.franchisePart' => ({required num part}) => 'Part ${part}',
+			'detail.franchisePrequel' => 'Prequel',
+			'detail.franchiseSequel' => 'Sequel',
+			'detail.franchiseTitle' => 'Franchise & timeline',
+			'detail.galleryCopyFailed' => 'Failed to copy the image',
+			'detail.galleryCopyImage' => 'Copy image to clipboard',
+			'detail.galleryCopyUrl' => 'Copy link',
+			'detail.galleryDelete' => 'Delete from gallery',
+			'detail.galleryDeleteConfirm' => 'Remove this screenshot from the gallery?',
+			'detail.galleryDeleteFailed' => 'Failed to delete the screenshot',
+			'detail.galleryDeleted' => 'Screenshot deleted',
+			'detail.galleryDownloadFailed' => 'Failed to download the image',
+			'detail.galleryDownloadImage' => 'Download image',
+			'detail.galleryEmpty' => 'The gallery is empty. Press Ctrl+V to paste a screenshot from the clipboard.',
+			'detail.galleryImageCopied' => 'Image copied to the clipboard',
+			'detail.galleryPasteHint' => 'Tip: paste a screenshot straight from the clipboard — Ctrl+V',
+			'detail.galleryReveal' => 'Reveal file in explorer',
+			'detail.galleryRevealFailed' => 'Failed to reveal the folder in the explorer',
+			'detail.galleryScreenshotAdded' => 'Screenshot added to the gallery!',
+			'detail.gallerySetCover' => 'Set as title cover',
+			'detail.gallerySetCoverDone' => 'Cover updated',
+			'detail.gallerySetCoverFailed' => 'Failed to set the cover',
+			'detail.galleryUpload' => 'Upload image',
+			'detail.galleryUploadFailed' => 'Failed to add the screenshot',
+			'detail.galleryUploading' => 'Processing screenshot…',
+			'detail.galleryUrlCopied' => 'Link copied',
+			'detail.galleryViewFull' => 'Open in full size',
+			'detail.genresLabel' => 'Genres',
+			'detail.genresMore' => ({required num count}) => '+ ${count} more',
+			'detail.groupAdaptations' => 'Adaptations & Manga',
+			'detail.groupMain' => 'Main Story (Sequels & Prequels)',
+			'detail.groupOthers' => 'Recaps & Others',
+			'detail.groupSpinoffs' => 'Spin-offs & Side Stories',
+			'detail.hideSupporting' => 'Hide supporting',
+			'detail.historyTitle' => 'Your history',
+			'detail.hoursLabel' => 'Time played',
+			'detail.largeViewTooltip' => 'Large view',
+			'detail.linkedSourcesAdd' => 'Add',
+			'detail.linkedSourcesAdded' => 'Source linked',
+			'detail.linkedSourcesEmpty' => 'Bind MangaLib, AniList or another source to keep all records of the title in one place.',
+			'detail.linkedSourcesFieldsCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} field', other: '${count} fields', zero: '0 fields', ), 
+			'detail.linkedSourcesIdLabel' => 'ID or link',
+			'detail.linkedSourcesKinopoisk' => 'Kinopoisk',
+			'detail.linkedSourcesLink' => 'Link',
+			'detail.linkedSourcesLoadError' => 'Failed to load sources',
+			'detail.linkedSourcesMakePrimary' => 'Make primary',
+			'detail.linkedSourcesOpen' => 'Open on site',
+			'detail.linkedSourcesPrimarySource' => 'Primary source',
+			'detail.linkedSourcesRelink' => 'Change',
+			'detail.linkedSourcesRemove' => 'Remove',
+			'detail.linkedSourcesSourceLabel' => 'Source',
+			'detail.linkedSourcesTakenLabel' => 'Data taken:',
+			'detail.linkedSourcesTitle' => 'External sources',
+			'detail.linkedSourcesUpdated' => 'Sources updated',
+			'detail.mangaFormats.light_novel' => 'Light Novel',
+			'detail.mangaFormats.manga' => 'Manga',
+			'detail.mangaFormats.manhua' => 'Manhua',
+			'detail.mangaFormats.manhwa' => 'Manhwa',
+			'detail.mangaFormats.novel' => 'Novel',
+			'detail.mangaFormats.oel' => 'Oel manga',
+			'detail.mangaFormats.web_novel' => 'Web Novel',
+			'detail.markFavorite' => 'Add to favorites',
+			'detail.markRead' => 'Mark as read',
+			'detail.markSeasonWatched' => 'Mark season watched',
+			'detail.markVolumeComplete' => 'Mark volume completed',
+			'detail.markWatched' => 'Mark as watched',
+			'detail.metadataMergeKept' => 'Empty fields updated, your edits kept.',
+			'detail.metadataUpdated' => 'Metadata updated successfully.',
+			'detail.minPerEp' => 'min / ep',
+			'detail.minShort' => 'min',
+			'detail.noRecommendations' => 'No recommendations found.',
+			'detail.noSynopsis' => 'No description available.',
+			'detail.notFound' => 'Title not found.',
+			'detail.notesHint' => 'Personal thoughts, impressions and review draft.',
+			'detail.notesPlaceholder' => 'You don\'t have personal notes for this title yet. Click to save your impressions or a draft review...',
+			'detail.notesSaved' => 'Notes saved.',
+			'detail.originalLanguage' => 'Language',
+			'detail.originalTitle' => 'Original title',
+			'detail.overviewBadge' => 'Overview',
+			'detail.overwriteFull' => 'Overwrite everything from the source',
+			'detail.overwriteHint' => 'What should happen to the fields you edited by hand?',
+			'detail.overwriteSafe' => 'Update only empty (keep my edits)',
+			'detail.overwriteTitle' => 'Your manual edits were detected',
+			'detail.pagesLabel' => 'Pages',
+			'detail.platformNotSelected' => 'Not selected',
+			'detail.previewModal.addToLibrary' => 'Add to library',
+			'detail.previewModal.addingToLibrary' => 'Adding…',
+			'detail.previewModal.author' => 'Author',
+			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
+			'detail.previewModal.count' => 'Count',
+			'detail.previewModal.description' => 'Description',
+			'detail.previewModal.episodesCount' => ({required num count}) => 'Episodes: ${count}',
+			'detail.previewModal.episodesList' => ({required num count}) => 'Episode list (${count})',
+			'detail.previewModal.initialStatus' => 'Initial status',
+			'detail.previewModal.noData' => 'No data',
+			'detail.previewModal.noDescription' => 'No description available',
+			'detail.previewModal.noRatings' => 'Rating: No data',
+			'detail.previewModal.platform' => 'Platform',
+			'detail.previewModal.studio' => 'Studio / Network',
+			'detail.previewModal.year' => 'Year',
+			'detail.progressShort' => 'Progress',
+			'detail.progressTitle' => 'Your progress',
+			'detail.progressUnsupported' => 'Progress is not tracked for this type.',
+			'detail.providerLabel' => 'Provider',
+			'detail.quickFacts' => 'Quick facts',
+			'detail.quotesAdd' => 'Add quote',
+			'detail.quotesCancel' => 'Cancel',
+			'detail.quotesContextPlaceholder' => 'Page or chapter (e.g. p. 84)',
+			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
+			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
+			'detail.quotesSave' => 'Save quote',
+			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
+			'detail.rateButton' => 'Rate',
+			'detail.ratingValue' => ({required num score}) => '${score} / 10',
+			'detail.readMore' => 'Read more',
+			'detail.readingFormatLabel' => 'Reading format',
+			'detail.readingFormatPresets.0' => 'E-book',
+			'detail.readingFormatPresets.1' => 'Print',
+			'detail.readingFormatPresets.2' => 'Audiobook',
+			'detail.relatedEmpty' => 'This title does not belong to a franchise.',
+			'detail.relatedSubtitle' => 'Related franchise entries, sequels, spin-offs and adaptations',
+			'detail.relatedTitle' => 'Related titles',
+			'detail.relations.adaptation' => 'Adaptation',
+			'detail.relations.alternative' => 'Alternative',
+			'detail.relations.character' => 'Special',
+			'detail.relations.other' => 'Related',
+			'detail.relations.prequel' => 'Prequel',
+			'detail.relations.sequel' => 'Sequel',
+			'detail.relations.sideStory' => 'Side Story',
+			'detail.relations.spinOff' => 'Spin-off',
+			'detail.relations.summary' => 'Recap',
+			'detail.releaseDateLabel' => 'Release date',
+			'detail.releaseStatuses.cancelled' => 'Cancelled',
+			'detail.releaseStatuses.finished' => 'Finished',
+			'detail.releaseStatuses.hiatus' => 'On Hiatus',
+			'detail.releaseStatuses.notYetReleased' => 'Not Yet Released',
+			'detail.releaseStatuses.releasing' => 'Releasing',
+			'detail.resetSeason' => 'Reset season',
+			'detail.roleMain' => 'Main',
+			'detail.roleSupporting' => 'Supporting',
+			'detail.romajiTitle' => 'Romaji title',
+			'detail.saveCriteriaOnly' => 'Criteria only',
+			'detail.saveDetailedScore' => ({required num score}) => 'Save (${score} ★)',
+			'detail.saveNotes' => 'Save notes',
+			'detail.showOriginal' => 'Original',
+			'detail.showSupporting' => 'Show supporting',
+			'detail.sortAsc' => 'From start',
+			'detail.sortDesc' => 'From end',
+			'detail.source' => 'Data source',
+			'detail.starAria' => ({required num score}) => 'Rate ${score}',
+			'detail.startDateLabel' => 'Start date',
+			'detail.startedLabel' => 'Started',
+			'detail.statusAnnounced' => 'Announced',
+			'detail.statusFinished' => 'Finished',
+			'detail.statusOngoing' => 'Ongoing',
+			'detail.synopsisTitle' => 'Synopsis',
+			'detail.tabEpisodes' => 'Episodes',
+			'detail.tabGallery' => 'Gallery',
+			'detail.tabOverview' => 'Overview',
+			'detail.tabRecommendations' => 'Recommendations',
+			'detail.tabRelatedMedia' => 'Related',
+			'detail.tabVolumes' => 'Volumes',
+			'detail.tagsLabel' => 'Tags',
+			'detail.trailerNotFound' => 'Trailer not found',
+			'detail.trailerTitle' => 'Trailer',
+			'detail.translate' => 'Translate',
+			'detail.translating' => 'Translating…',
+			'detail.unmarkFavorite' => 'Remove from favorites',
+			'detail.unmarkRead' => 'Unmark',
+			'detail.unwatchAction' => 'Unmark watched',
+			'detail.updateMetadata' => 'Update metadata',
+			'detail.updatingMetadata' => 'Updating…',
+			'detail.userScoreLabel' => 'Your score',
+			'detail.viewGrid' => 'Grid',
+			'detail.viewGrouped' => 'Grouped',
+			'detail.viewTimeline' => 'Timeline',
+			'detail.voiceActorsTitle' => 'Voice Cast',
+			'detail.voiceStudioLabel' => 'Voice studio',
+			'detail.voiceStudioPresetsAnime.0' => 'AniLibria',
+			'detail.voiceStudioPresetsAnime.1' => 'Studio Band',
+			'detail.voiceStudioPresetsAnime.2' => 'AniDUB',
+			'detail.voiceStudioPresetsAnime.3' => 'Original',
+			'detail.voiceStudioPresetsAnime.4' => 'Subtitles',
+			'detail.voiceStudioPresetsAnime.5' => 'HDRezka',
+			'detail.voiceStudioPresetsOther.0' => 'Netflix',
+			'detail.voiceStudioPresetsOther.1' => 'Kinopoisk',
+			'detail.voiceStudioPresetsOther.2' => 'HDRezka',
+			'detail.voiceStudioPresetsOther.3' => 'LostFilm',
+			'detail.voiceStudioPresetsOther.4' => 'Original',
+			'detail.voiceStudioPresetsOther.5' => 'Subtitles',
+			'detail.voiceStudioPresetsOther.6' => 'Amazon Prime Video',
+			'detail.volumeLabel' => 'Current volume',
+			'detail.volumeProgress' => 'Volume progress',
+			'detail.volumesLabel' => 'Volumes',
+			'detail.votes' => ({required num count}) => 'Votes: ${count}',
+			'detail.watchAction' => 'Mark as watched',
+			'detail.watchedOnLabel' => 'Watched on',
+			'detail.watchedOnPlaceholder' => 'Pick or type',
+			'detail.yourNotes' => 'Your notes and thoughts',
+			'detail.yourRating' => 'Your personal score',
+			'detailModal.author' => 'Author',
+			'detailModal.dateEmpty' => '—',
+			'detailModal.delete' => 'Delete',
+			'detailModal.director' => 'Director',
+			'detailModal.edit' => 'Edit',
+			'detailModal.finishedAt' => 'Finished at',
+			'detailModal.network' => 'Network',
+			'detailModal.platform' => 'Platform',
+			'detailModal.scoreEmpty' => 'Not rated',
+			_ => null,
+		} ?? switch (path) {
+			'detailModal.startedAt' => 'Started at',
+			'detailModal.studio' => 'Studio',
+			'detailModal.typeLabel' => 'Type',
+			'detailModal.valueEmpty' => '—',
+			'dropReason.badgePrefix' => 'Reason: ',
+			'dropReason.changeReason' => 'Change reason',
+			'dropReason.deleteReason' => 'Remove reason',
+			'dropReason.modalTitle' => 'Why did you drop this?',
+			'dropReason.notesPlaceholder' => 'Short note (optional)...',
+			'dropReason.reasonLabel' => 'Reason',
+			'dropReason.reasons.abandoned' => 'Abandoned / On hiatus',
+			'dropReason.reasons.annoying_characters' => 'Annoying characters / Cliches',
+			'dropReason.reasons.art_downgrade' => 'Art downgrade',
+			'dropReason.reasons.bad_perf' => 'Bugs / Poor optimization',
+			'dropReason.reasons.bad_plot' => 'Disappointing plot / Ruined ending',
+			'dropReason.reasons.bad_translation' => 'Terrible / Machine translation',
+			'dropReason.reasons.boring' => 'Boring / Dragged out',
+			'dropReason.reasons.fillers' => 'Fillers / Padding',
+			'dropReason.reasons.grind' => 'Tiresome grind / Repetitive',
+			'dropReason.reasons.lost_interest' => 'Lost interest / Grew cold',
+			'dropReason.reasons.no_time' => 'No time / Burnout',
+			'dropReason.reasons.other' => 'Other reason',
+			'dropReason.reasons.too_hard' => 'Too hard / Unbeatable',
+			'dropReason.reasons.unspecified' => 'Not specified',
+			'dropReason.save' => 'Save',
+			'dropReason.skip' => 'Skip',
+			'editWorkspace.resetLayout' => 'Reset layout',
+			'episodes.confirmReset' => 'Really reset?',
+			'episodes.filterAll' => 'All',
+			'episodes.filterUnwatched' => 'Unwatched',
+			'episodes.filterWatched' => 'Watched',
+			'episodes.markAll' => 'All',
+			'episodes.markSeason' => 'Mark season',
+			'episodes.markUpTo' => 'watch up to this',
+			'episodes.nextBadge' => 'Next',
+			'episodes.noEpisodes' => 'Episode list unavailable',
+			'episodes.perDay' => 'ep./day',
+			'episodes.resetAll' => 'Reset all',
+			'episodes.seriesHeading' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Series · ${n} season', other: 'Series · ${n} seasons', ), 
+			'episodes.sortNewFirst' => 'Newest first',
+			'episodes.sortOldFirst' => 'Oldest first',
+			'episodes.sortTitle' => 'Episode sort order',
+			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
+			'episodes.unmarkSeason' => 'Clear season',
+			'errors.requestFailed' => 'The request could not be completed.',
+			'errors.unexpected' => 'Something went wrong. Please try again.',
+			'goals.completedBadge' => 'Completed',
+			'goals.createGoal' => 'New goal',
+			'goals.deleteConfirm' => ({required String title}) => 'Delete goal "${title}"?',
+			'goals.deleteGoal' => 'Delete goal',
+			'goals.deleted' => 'Goal deleted',
+			'goals.empty' => 'No goals for this year yet — create the first one!',
+			'goals.finishHint' => 'Finish titles — progress updates automatically',
+			'goals.loadFailed' => 'Failed to load goals',
+			'goals.modal.categoryAll' => 'Everything',
+			'goals.modal.categoryField' => 'Category',
+			'goals.modal.create' => 'Create goal',
+			'goals.modal.createFailed' => 'Failed to create the goal',
+			'goals.modal.createTitle' => 'New goal',
+			'goals.modal.customTab' => 'Custom goal',
+			'goals.modal.descriptionField' => 'Description (optional)',
+			'goals.modal.iconField' => 'Icon',
+			'goals.modal.targetField' => 'Target count',
+			'goals.modal.templateAnime' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Watch ${n} anime', other: 'Watch ${n} anime', ), 
+			'goals.modal.templateBooks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Read ${n} book', other: 'Read ${n} books', ), 
+			'goals.modal.templateGames' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Finish ${n} game', other: 'Finish ${n} games', ), 
+			'goals.modal.templateRetro' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Retro marathon: ${n} pre-2000 movie', other: 'Retro marathon: ${n} pre-2000 movies', ), 
+			'goals.modal.templatesTab' => 'Quick templates',
+			'goals.modal.titleField' => 'Title',
+			'goals.modal.yearField' => 'Year',
+			'goals.noMatches' => 'No titles count toward this goal yet',
+			'goals.overallProgress' => 'Overall progress',
+			'goals.stepsSummary' => ({required num current, required num target, required num percent}) => 'Total steps: ${current} of ${target} (${percent}%)',
+			'goals.summaryOf' => ({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${done} of ${total} goal completed', other: '${done} of ${total} goals completed', zero: '${done} of ${total} goals completed', ), 
+			'goals.yearLabel' => 'Year',
+			'grouping.all' => 'All',
+			'grouping.byFranchise' => 'By franchise',
+			'grouping.byStatus' => 'By status',
+			'grouping.label' => 'Grouping',
+			'grouping.noFranchise' => 'No franchise',
+			'header.addButton' => 'Add media',
+			'header.description' => 'Personal tracker for games, movies, books and TV shows',
+			'header.exit' => 'Exit / Power',
+			'header.language' => 'Interface language',
+			'header.offlineBadgeText' => 'Offline',
+			'header.offlineBadgeTooltip' => 'Offline mode active: external networks blocked, search runs only on local databases',
+			'header.searchButton' => 'Search titles',
+			'header.searchTooltip' => 'Search titles — Ctrl+K',
+			'header.updatingData' => 'Updating data...',
+			'holdToDelete.deleting' => 'Deleting…',
+			'holdToDelete.hint' => 'Hold for 1 sec',
+			'home.allCategories' => 'All categories',
+			'home.categories' => 'Categories',
+			'home.groupByStatus' => 'By status',
+			'home.groupByType' => 'By media type',
+			'home.groupNone' => 'No grouping',
+			'home.grouping' => 'Grouping',
+			'home.limitAll' => 'All',
+			'home.limitTooltip' => 'Toggle limit: 3 full rows / All',
+			'home.randomEmpty' => 'Nothing to pick from — adjust the filters',
+			'home.randomPick' => 'Random title',
+			'home.randomPickToast' => ({required String title}) => 'Selected: ${title} 🎲',
+			'home.resetFilters' => 'Reset filters',
+			'home.searchPlaceholder' => 'Search home...',
+			'importModal.addToList' => 'Add imported titles to a list',
+			'importModal.anilistFileTab' => 'Upload JSON file',
+			'importModal.anilistProfileTab' => 'By profile username',
+			'importModal.anilistUsername' => 'AniList username',
+			'importModal.anilistUsernameError' => 'Enter an AniList username.',
+			'importModal.anilistUsernamePlaceholder' => 'e.g. Mai-kun',
+			'importModal.animeLibSub' => 'Anime',
+			'importModal.anixartFavoritesCheckbox' => 'Create a custom \'Favorites\' list for starred titles',
+			'importModal.anixartUnwatchingStatusLabel' => 'Status for titles marked \'Not watching\' (Favorites only)',
+			'importModal.bookmarkletButton' => 'Browser bookmarklet button',
+			'importModal.bookmarkletButtonText' => '📥 Tsundoku Import (drag to bookmarks)',
+			'importModal.bookmarkletDragAlert' => '📌 Drag this button to your browser bookmarks bar (Ctrl+Shift+B)!\n\nOr click \'Copy bookmarklet link\' on the right to create the bookmark manually.',
+			'importModal.bookmarkletDragHint' => '← drag and drop to your bookmarks bar',
+			'importModal.bookmarkletDragTooltip' => 'Click and drag to browser bookmarks bar (Ctrl+Shift+B)',
+			'importModal.bookmarkletInstruction' => 'Drag this button to your browser bookmarks bar',
+			'importModal.bookmarkletInstructionSuffix' => '. Then open any page on MangaLib, AnimeLib, or RanobeLib and just click the bookmark!',
+			'importModal.changeFile' => 'Change file',
+			'importModal.checkProfile' => 'Check',
+			'importModal.chooseListError' => 'Choose a list.',
+			'importModal.clipboardEmpty' => 'Clipboard is empty. Copy and run the script on any Lib website first, then click this button.',
+			'importModal.clipboardNoJson' => 'Clipboard does not contain valid bookmark JSON. Make sure the collector script completed.',
+			'importModal.clipboardUnavailable' => 'Clipboard is unavailable in your browser. Choose \'File\' tab and upload your tsundoku-sociallib.json.',
+			'importModal.collectViaScript' => 'Collect bookmarks via browser script (100% Cloudflare bypass)',
+			'importModal.completed' => 'Completed',
+			'importModal.continueImport' => 'Continue import',
+			'importModal.copyBookmarkletFailed' => 'Failed to copy bookmarklet to clipboard',
+			'importModal.copyBookmarkletLink' => 'Copy bookmarklet link',
+			'importModal.copyCollectorScript' => 'Copy collector script',
+			'importModal.copyScriptFailed' => 'Failed to copy script to clipboard',
+			'importModal.copyTemplate' => 'Copy JSON example',
+			'importModal.customFolderCountLabel' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			'importModal.customFolderDefaultName' => 'Custom folder',
+			'importModal.customFolders' => 'Custom folders',
+			'importModal.customFoldersCreateListFor' => ({required String folder}) => 'Create «${folder}» list in Tsundoku and add these titles there',
+			'importModal.customFoldersCreateLists' => 'Create matching lists in Tsundoku and add these titles there',
+			'importModal.customFoldersExplanation' => 'Found titles from custom SocialLib folders. Choose status and list options for each folder:',
+			'importModal.customFoldersStatusLabel' => 'Library status',
+			'importModal.customFoldersTitle' => 'Custom Lists Setup',
+			'importModal.customTitle' => 'Custom file',
+			'importModal.defaultList' => ({required String provider}) => '${provider} import',
+			'importModal.description' => 'Transfer progress, ratings and lists from popular services or custom files.',
+			'importModal.downloadBookmarksDump' => '💾 Download bookmarks copy (.json)',
+			'importModal.dropFile' => 'Drop a file here or click to browse',
+			'importModal.dropped' => 'Dropped',
+			'importModal.droppedRemoved' => 'Dropped / Removed',
+			'importModal.duplicatesWithTitles' => ({required String titles}) => 'Duplicates: ${titles}',
+			'importModal.existingList' => 'Use an existing list',
+			'importModal.failed' => 'The import failed.',
+			'importModal.favorites' => 'Favorites',
+			'importModal.fileJsonCsv' => 'File .json / .csv',
+			'importModal.fileLabel' => 'File or profile',
+			'importModal.fileSelected' => 'File selected',
+			'importModal.formats' => ({required String formats}) => 'Supported formats: ${formats}',
+			'importModal.helpAnilist' => 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.',
+			'importModal.helpAnixart' => 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.',
+			'importModal.helpCustom' => 'Import your own JSON or CSV with the columns: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.',
+			'importModal.helpGoodreads' => 'Goodreads: My Books → Import and Export → Export Library.',
+			'importModal.helpLetterboxd' => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).',
+			'importModal.helpMal' => 'MyAnimeList: Profile → Anime List / Manga List → Export. XML and JSON are supported.',
+			'importModal.helpMangalib' => 'Fast import for the entire SocialLib ecosystem (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)',
+			'importModal.helpShikimori' => 'Shikimori: export your list from your profile as XML or JSON.',
+			'importModal.helpSteam' => 'Your profile and games must be public. Get a Steam Web API key here.',
+			'importModal.hentaiLibSub' => '18+',
+			'importModal.hideTemplate' => 'Hide template example',
+			'importModal.import' => 'Import',
+			'importModal.importAnother' => 'Import another',
+			'importModal.imported' => 'Imported',
+			'importModal.importing' => 'Importing…',
+			'importModal.importingStatus' => 'Importing...',
+			'importModal.instantCollector' => 'Instant bookmark collector',
+			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
+			'importModal.instantCollectorTitle' => '1-second bookmarks export directly from your browser',
+			'importModal.invalidFile' => 'This file format is not supported for this source.',
+			'importModal.linkCopied' => 'Link copied!',
+			'importModal.listNameError' => 'Enter a name for the new list.',
+			'importModal.listsToImport' => 'Lists to import',
+			'importModal.mangaLibSub' => 'Manga',
+			'importModal.mangalibAuth.authFailed' => 'Failed to open the MangaLib auth window',
+			'importModal.mangalibAuth.browserTimingHint' => 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.',
+			'importModal.mangalibAuth.checking' => 'Checking the saved token…',
+			'importModal.mangalibAuth.connected' => 'Account connected',
+			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Profile ${id}',
+			'importModal.mangalibAuth.connectedToast' => 'MangaLib connected successfully!',
+			'importModal.mangalibAuth.detectButton' => 'Detect session',
+			'importModal.mangalibAuth.detectFailedToast' => 'Failed to scan browser profiles',
+			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
+			'importModal.mangalibAuth.detectNotFound' => 'No session found. Sign in at lib.social and try again',
+			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
+			'importModal.mangalibAuth.disconnectedToast' => 'MangaLib account disconnected',
+			'importModal.mangalibAuth.importNow' => 'Import bookmarks',
+			'importModal.mangalibAuth.loginShort' => 'Sign in',
+			'importModal.mangalibAuth.logout' => 'Sign out',
+			'importModal.mangalibAuth.manualTokenPlaceholder' => 'SocialLib bearer token (eyJ…)',
+			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
+			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
+			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
+			'importModal.mangalibAuth.openLoginPage' => 'Sign in at lib.social',
+			'importModal.mangalibAuth.reconnect' => 'Switch account',
+			'importModal.mangalibAuth.saveFailed' => 'Failed to save the MangaLib token',
+			'importModal.mangalibAuth.userIdRequired' => 'Enter a User ID or profile URL for SocialLib.',
+			'importModal.newList' => 'Create a new list',
+			'importModal.onHoldWaiting' => 'On Hold / Waiting',
+			'importModal.oneClickNoF12' => '1 click without F12',
+			'importModal.openList' => 'Open list',
+			'importModal.options' => '3. Import options',
+			'importModal.optionsTitle' => 'Import options',
+			'importModal.pasteAndImport' => 'Paste from clipboard and import',
+			'importModal.planned' => 'Plan to read',
+			'importModal.profileValid' => 'SteamID64 or profile format looks valid.',
+			'importModal.ranobeLibSub' => 'Light Novels / Books',
+			'importModal.reading' => 'Reading',
+			'importModal.readingWatching' => 'Reading / Watching',
+			'importModal.recommended' => 'Recommended',
+			'importModal.saveSteamKey' => 'Save key to settings',
+			'importModal.scriptCopied' => 'Script copied!',
+			'importModal.selectFileError' => 'Choose a file to import.',
+			'importModal.selectList' => 'Select a list…',
+			'importModal.selectedOf' => ({required num selected, required num total}) => 'Selected: ${selected} of ${total}',
+			'importModal.showTemplate' => 'Show template example',
+			'importModal.skipDuplicates' => 'Skip titles already in my library',
+			'importModal.skipped' => 'Duplicates skipped',
+			'importModal.skippedDuplicatesWithCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '1 duplicate skipped', other: 'Duplicates skipped: ${count}', zero: 'Duplicates skipped: 0', ), 
+			'importModal.slashLibSub' => 'Slash',
+			'importModal.socialLibLoading' => 'Loading SocialLib bookmarks...',
+			'importModal.socialLibSites' => 'SocialLib Ecosystem Sites',
+			'importModal.source' => 'Choose a source',
+			'importModal.sourceTitle' => 'Source selection',
+			'importModal.start' => 'Start import',
+			'importModal.statusCompleted' => 'Completed',
+			'importModal.statusDropped' => 'Dropped',
+			'importModal.statusInProgress' => 'In Progress',
+			'importModal.statusOnHold' => 'On Hold',
+			'importModal.statusPlanned' => 'Planned',
+			'importModal.statusSkip' => 'Skip',
+			'importModal.steamAchievementsNeedKey' => 'A Steam Web API key is required to sync achievements',
+			'importModal.steamApiKey' => 'Steam Web API key (optional if configured on the server)',
+			'importModal.steamFileTab' => 'JSON file',
+			'importModal.steamKeyConfigured' => '✓ API key is configured on the server',
+			'importModal.steamProfile' => 'SteamID64 or public profile URL',
+			'importModal.steamProfileTab' => 'Public profile',
+			'importModal.steamRequired' => 'Enter a SteamID64 or profile URL.',
+			'importModal.steamSkipShortSessions' => 'Skip games with less than 15 minutes played',
+			'importModal.steamSyncAchievements' => 'Pull unlocked achievements from the Steam profile',
+			'importModal.step1Text' => 'Open your profile or bookmarks page on any Lib website',
+			'importModal.step2TextMid' => ', paste the script, and press',
+			'importModal.step2TextPost' => '). The bookmarklet will instantly dump bookmarks.',
+			'importModal.step2TextPre' => 'Click the bookmark in your browser (or open dev console with',
+			'importModal.step3TextBtn' => '"Paste from clipboard and import"',
+			'importModal.step3TextPost' => 'below.',
+			'importModal.step3TextPre' => 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click',
+			'importModal.subtitleAnilist' => 'JSON or user profile',
+			'importModal.subtitleAnixart' => 'Anime CSV export',
+			'importModal.subtitleCustom' => 'Universal JSON / CSV',
+			'importModal.subtitleMangalib' => 'MangaLib / AnimeLib / RanobeLib',
+			'importModal.success' => 'Import complete',
+			'importModal.supportsMangaLibFiles' => 'Supports tsundoku-sociallib.json files',
+			'importModal.templateCopied' => 'Example copied',
+			'importModal.templateCopyFailed' => 'Failed to copy the example.',
+			'importModal.templateCsvLabel' => 'CSV headers',
+			'importModal.templateJsonLabel' => 'JSON example',
+			'importModal.title' => 'Import your library',
+			'importModal.total' => 'Total found',
+			'library.collectionLabel' => 'Media library',
+			'library.emptyHint' => 'Try another filter or add your first title.',
+			'library.emptyTitle' => 'Nothing found',
+			'library.filtersLabel' => 'Library filters',
+			'library.resultCount' => ({required num count}) => 'Total: ${count}',
+			'library.resultCountWithShown' => ({required num total, required num shown}) => 'Total: ${total} (showing ${shown})',
+			'navigation.anime' => 'Anime',
+			'navigation.book' => 'Books',
+			'navigation.brand' => 'Media tracker',
+			'navigation.calendar' => 'Calendar',
+			'navigation.create' => 'Add media',
+			'navigation.game' => 'Games',
+			'navigation.goals' => 'Goals',
+			'navigation.history' => 'History',
+			'navigation.home' => 'Home',
+			'navigation.lists' => 'Lists',
+			'navigation.mainLabel' => 'Main navigation',
+			'navigation.manga' => 'Manga',
+			'navigation.movie' => 'Movies',
+			'navigation.seasons' => 'Seasons',
+			'navigation.settings' => 'Settings',
+			'navigation.stats' => 'Statistics',
+			'navigation.toolsLabel' => 'Tools',
+			'navigation.tvshow' => 'TV Shows',
+			'progress.completedBadge' => 'Completed',
+			'progress.durationH' => ({required num hours}) => '${hours} h',
+			'progress.durationHM' => ({required num hours, required num minutes}) => '${hours} h ${minutes} min',
+			'progress.durationM' => ({required num minutes}) => '${minutes} min',
+			'progress.finishAt' => ({required String date, required num days}) => 'finish ~${date} (${days} d)',
+			'progress.finishedOn' => 'Finished on',
+			'progress.manualInputTitle' => 'Click to enter number',
+			'progress.minShort' => 'min',
+			'progress.paceLabel' => 'Pace',
+			'progress.pacePerDay' => ({required String unit}) => '${unit}/day',
+			'progress.playedVerb' => 'Played',
+			'progress.readVerb' => 'Read',
+			'progress.remainPlayVerb' => 'To finish',
+			'progress.remainReadVerb' => 'Left to read',
+			'progress.remainWatchVerb' => 'Left to watch',
+			'progress.remainingOf' => ({required num remaining, required num total}) => '${remaining} of ${total} left',
+			'progress.remainingTimeLabel' => 'Remaining',
+			'progress.seasonN' => ({required num n}) => 'Season ${n}',
+			'progress.startButton' => 'Start',
+			'progress.startChapters' => 'Start with chapter 1',
+			'progress.startGeneric' => 'Take the first step',
+			'progress.startHours' => 'Log your first hours',
+			'progress.startPages' => 'Start with page 1',
+			'progress.startSeries' => 'Start with episode 1',
+			'progress.totalDuration' => ({required String time}) => '${time} total',
+			'progress.totalTimeLabel' => 'Total',
+			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
+			'progress.unitNounChapter' => 'Chapter',
+			'progress.unitNounPage' => 'Page',
+			'progress.unitNounSeries' => 'Episode',
+			'progress.unitShortCh' => 'ch.',
+			'progress.unitShortEp' => 'ep.',
+			'progress.unitShortH' => 'h',
+			'progress.unitShortPg' => 'pp.',
+			'progress.unitsChapters' => 'Chapters',
+			'progress.unitsEpisodes' => 'Episodes',
+			'progress.unitsHours' => 'Hours',
+			'progress.unitsPages' => 'Pages',
+			'progress.watchedVerb' => 'Watched',
+			'searchModal.added' => 'Added',
+			'searchModal.allCategories' => 'All',
+			'searchModal.allSources' => 'All / By priority',
+			'searchModal.badgeIsbn' => 'ISBN',
+			'searchModal.badgeLink' => 'Link',
+			'searchModal.categoriesLabel' => 'Search categories',
+			'searchModal.countUnits.anime' => 'ep.',
+			'searchModal.countUnits.book' => 'pp.',
+			'searchModal.countUnits.game' => 'h',
+			'searchModal.countUnits.manga' => 'ch.',
+			'searchModal.countUnits.movie' => 'min',
+			'searchModal.countUnits.tvshow' => 'ep.',
+			'searchModal.creatorFilter' => ({required String name}) => 'Creator filter: ${name}',
+			'searchModal.directLinkError' => 'Could not find title by direct link.',
+			'searchModal.duplicateBaseTitle' => 'base title match',
+			'searchModal.duplicateCancel' => 'Cancel',
+			'searchModal.duplicateDescription' => 'This title seems to already be added from another source. What should we do?',
+			'searchModal.duplicateExactName' => 'exact title match',
+			'searchModal.duplicateMerge' => 'Merge into existing',
+			'searchModal.duplicateSameSource' => 'same source record',
+			'searchModal.duplicateSeparate' => 'Create separate entry',
+			'searchModal.duplicateTitle' => 'Title is already in the library',
+			'searchModal.emptyHint' => 'Try a different query or switch categories.',
+			'searchModal.emptyQueryHint' => 'At least 2 characters — results come from external databases.',
+			'searchModal.emptyQueryTitle' => 'Enter a title to search…',
+			'searchModal.emptyTitle' => 'Nothing found',
+			'searchModal.errorHint' => 'Check your connection or try a different query.',
+			'searchModal.eyebrow' => 'External databases',
+			'searchModal.foundViaDirectLink' => '✓ Found via direct link',
+			'searchModal.goToTitle' => 'Go to title',
+			'searchModal.inLibrary' => 'In library',
+			'searchModal.inputLabel' => 'Search titles',
+			'searchModal.mergeConflictToast' => 'This source is already linked to the existing entry',
+			'searchModal.mergeToast' => 'Source linked and data merged',
+			'searchModal.placeholder' => ({required String category}) => 'Search: ${category}…',
+			'searchModal.preview' => 'Details',
+			'searchModal.refreshResultsTooltip' => 'Refresh results (bypassing cache)',
+			'searchModal.resetCreatorFilter' => 'Back to a regular search',
+			'searchModal.searching' => 'Searching…',
+			'searchModal.showMoreCount' => ({required num count}) => 'Show more (${count})',
+			'searchModal.sourceLabel' => 'Source',
+			'searchModal.title' => 'Search titles',
+			'searchModal.unknownAuthor' => 'Unknown author',
+			'searchModal.unsupportedLinkError' => 'Unsupported domain for direct link search.',
+			'settings.storageApplying' => 'Restarting the server...',
+			'settings.storageConfirm' => 'Start',
+			'settings.storageCustom' => 'Custom path',
+			'settings.storageDefault' => 'Default (System folder)',
+			'settings.storagePortable' => 'Near application (Portable mode)',
+			'settings.storageSetupRequired' => 'Welcome to Tsundoku! Where to store your data?',
+			'settingsModal.apiTokens.cancel' => 'Cancel',
+			'settingsModal.apiTokens.closeModal' => 'I\'ve saved the token',
+			'settingsModal.apiTokens.copied' => 'Copied!',
+			'settingsModal.apiTokens.copyToken' => 'Copy',
+			'settingsModal.apiTokens.createButton' => 'Generate new token',
+			'settingsModal.apiTokens.created' => 'Created',
+			'settingsModal.apiTokens.createdToast' => 'Token created successfully',
+			'settingsModal.apiTokens.description' => 'Use tokens for integration with Home Assistant, Telegram bots, automation scripts, and external apps.',
+			'settingsModal.apiTokens.docsButton' => 'API Documentation (/api/docs)',
+			'settingsModal.apiTokens.emptyState' => 'You don\'t have any active API tokens yet',
+			'settingsModal.apiTokens.expiresAt' => 'Expires',
+			'settingsModal.apiTokens.expiresInDaysLabel' => 'Expiration (days, optional)',
+			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'No expiration',
+			'settingsModal.apiTokens.generateSubmit' => 'Generate',
+			'settingsModal.apiTokens.generating' => 'Generating...',
+			'settingsModal.apiTokens.lastUsed' => 'Last used',
+			'settingsModal.apiTokens.modalTitle' => 'New Access Token',
+			'settingsModal.apiTokens.nameLabel' => 'Token Name',
+			'settingsModal.apiTokens.namePlaceholder' => 'e.g. Home Assistant in living room',
+			'settingsModal.apiTokens.neverExpires' => 'Never',
+			'settingsModal.apiTokens.neverUsed' => 'Never',
+			'settingsModal.apiTokens.revokeButton' => 'Revoke',
+			'settingsModal.apiTokens.revokeConfirmText' => 'All applications using this token will instantly lose access.',
+			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
+			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
+			'settingsModal.apiTokens.revoking' => 'Revoking...',
+			'settingsModal.apiTokens.title' => 'API & Personal Access Tokens',
+			'settingsModal.apiTokens.warningText' => 'Be sure to copy this token now. For security reasons, you will never be able to see it again!',
+			'settingsModal.apiTokens.warningTitle' => 'Warning!',
+			'settingsModal.appearance.accentColorDescription' => 'Choose the primary color palette and interface accents',
+			'settingsModal.appearance.accentColorTitle' => 'Accent color',
+			'settingsModal.appearance.appIconDescription' => 'Choose an icon style for browser tabs, app window and shortcuts',
+			'settingsModal.appearance.appIconTitle' => 'App Icon',
+			'settingsModal.appearance.comingSoon' => 'Coming soon',
+			'settingsModal.appearance.description' => 'Personalize interface styling and app appearance',
+			'settingsModal.appearance.iconAltDescription' => 'Alternative design style',
+			'settingsModal.appearance.iconAltTitle' => 'Alternative',
+			'settingsModal.appearance.iconDefaultDescription' => 'Classic signature icon',
+			'settingsModal.appearance.iconDefaultTitle' => 'Default (Tsundoku)',
+			'settingsModal.appearance.title' => 'Appearance',
+			'settingsModal.backup.cancelButton' => 'Cancel',
+			'settingsModal.backup.confirmButton' => 'Yes, restore database',
+			'settingsModal.backup.confirmModalTitle' => 'Confirm Restore',
+			'settingsModal.backup.confirmModalWarning' => 'Are you sure you want to restore data from the selected archive? The current database and all cover files will be overwritten. This action cannot be undone.',
+			'settingsModal.backup.confirmationWord' => 'DELETE',
+			'settingsModal.backup.dangerZone' => 'Danger Zone',
+			'settingsModal.backup.exportButton' => 'Download Backup',
+			'settingsModal.backup.exportCsvButton' => 'Download CSV',
+			'settingsModal.backup.exportDataDescription' => 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.',
+			'settingsModal.backup.exportDataTitle' => 'Data Table Export',
+			'settingsModal.backup.exportDescription' => 'Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.',
+			'settingsModal.backup.exportJsonButton' => 'Download JSON',
+			'settingsModal.backup.exportTitle' => 'Export Backup',
+			'settingsModal.backup.exporting' => 'Creating archive...',
+			'settingsModal.backup.exportingTable' => 'Exporting...',
+			'settingsModal.backup.keepApiKeys' => 'Keep configured API keys',
+			'settingsModal.backup.resetButton' => 'Reset media library...',
+			'settingsModal.backup.resetConfirmButton' => 'Confirm full deletion',
+			'settingsModal.backup.resetConfirmTitle' => 'Factory reset',
+			'settingsModal.backup.resetDescription' => 'Permanently deletes all titles, collections, activity history, and saved covers.',
+			'settingsModal.backup.resetSuccess' => 'Media library reset successfully',
+			'settingsModal.backup.resetTitle' => 'Reset Media Library',
+			'settingsModal.backup.resetWarning' => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.',
+			'settingsModal.backup.resetting' => 'Resetting media library...',
+			'settingsModal.backup.restoreDescription' => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.',
+			'settingsModal.backup.restoreSuccess' => 'Database restored successfully. The page will reload...',
+			'settingsModal.backup.restoreTitle' => 'Restore from Backup',
+			'settingsModal.backup.restoring' => 'Restoring...',
+			'settingsModal.backup.selectFileButton' => 'Restore from file...',
+			'settingsModal.backup.selectedFileLabel' => 'Selected file:',
+			'settingsModal.backup.title' => 'Backup and Restore',
+			'settingsModal.backup.typeToConfirm' => 'Type the confirmation word to confirm deletion:',
+			'settingsModal.closeBehavior.description' => 'Choose how Tsundoku behaves when the interface window is closed',
+			'settingsModal.closeBehavior.exit' => 'Full exit',
+			'settingsModal.closeBehavior.exitDescription' => 'Closing the window with the X stops the Tsundoku server completely.',
+			'settingsModal.closeBehavior.savedToast' => 'Application settings saved',
+			'settingsModal.closeBehavior.title' => 'Action on Window Close',
+			'settingsModal.closeBehavior.tray' => 'Minimize to tray',
+			'settingsModal.closeBehavior.trayDescription' => 'The server keeps running in the system tray.',
+			'settingsModal.confirmMemory.clear' => 'Clear remembered decisions',
+			'settingsModal.confirmMemory.clearedDesc' => 'All remembered decisions were cleared — confirmation dialogs will ask again.',
+			'settingsModal.confirmMemory.clearedTitle' => 'Confirmations reset',
+			'settingsModal.confirmMemory.hint' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} remembered decision. The button below clears it — confirmation dialogs will ask again.', other: '${count} remembered decisions. The button below clears them — confirmation dialogs will ask again.', zero: 'No remembered decisions yet: every confirmation asks again.', ), 
+			'settingsModal.confirmMemory.title' => 'Remembered confirmations',
+			'settingsModal.exitApp.button' => 'Stop Tsundoku (Exit)',
+			'settingsModal.exitApp.description' => 'Stops the Tsundoku server, closes the window, and removes the tray icon.',
+			'settingsModal.exitApp.title' => 'Shut Down',
+			'settingsModal.launchMode.appWindow' => 'App window',
+			'settingsModal.launchMode.appWindowDescription' => 'Opens the interface in a separate native window without browser chrome (144 FPS).',
+			'settingsModal.launchMode.browserTab' => 'Browser tab',
+			'settingsModal.launchMode.browserTabDescription' => 'Opens the interface as a regular tab in your default browser.',
+			'settingsModal.launchMode.description' => 'How Tsundoku opens its interface on launch and from the tray.',
+			'settingsModal.launchMode.title' => 'Interface Launch Mode',
+			'settingsModal.reading.bookPageMinutes' => 'Book reading speed',
+			'settingsModal.reading.bookSpeedValidation' => 'Book reading speed must be between 0.2 and 10.0 min/page',
+			'settingsModal.reading.description' => 'Personal reading speed settings used for estimated reading times and statistics.',
+			'settingsModal.reading.mangaChapterMinutes' => 'Manga reading speed',
+			'settingsModal.reading.mangaSpeedValidation' => 'Manga reading speed must be between 0.5 and 30.0 min/ch',
+			'settingsModal.reading.saveButton' => 'Save',
+			'settingsModal.reading.savedToast' => 'Reading speed settings saved successfully',
+			'settingsModal.reading.title' => 'Reading Speed',
+			'settingsModal.search.dragHint' => 'Drag to reorder',
+			'settingsModal.search.fallback' => ({required num order}) => 'Backup (${order})',
+			'settingsModal.search.moveDown' => 'Down',
+			'settingsModal.search.moveUp' => 'Up',
+			'settingsModal.search.navCategories.addBtn' => 'Add to navigation',
+			'settingsModal.search.navCategories.customOpen' => 'Custom category',
+			'settingsModal.search.navCategories.emptyText' => 'No promoted categories yet — add a preset or create your own.',
+			'settingsModal.search.navCategories.hint' => 'Subcategories like \"Comics\" or \"Light Novels\" get their own navigation section and disappear from the parent category while active. Remove one — items return to the parent.',
+			'settingsModal.search.navCategories.iconLabel' => 'Icon',
+			'settingsModal.search.navCategories.kindFormat' => 'Edition format',
+			'settingsModal.search.navCategories.kindGenre' => 'Genre',
+			'settingsModal.search.navCategories.kindLabel' => 'Match by',
+			'settingsModal.search.navCategories.kindTag' => 'Tag',
+			'settingsModal.search.navCategories.parentLabel' => 'Parent category',
+			'settingsModal.search.navCategories.removeBtn' => 'Remove from sidebar',
+			'settingsModal.search.navCategories.savedToast' => 'Navigation categories updated',
+			'settingsModal.search.navCategories.title' => 'Promoted sidebar categories',
+			'settingsModal.search.navCategories.titleLabel' => 'Title',
+			'settingsModal.search.navCategories.titleLabelPlaceholder' => 'e.g. Superheroes',
+			'settingsModal.search.navCategories.valueHint' => 'For format — the exact value from the book card (comics, light_novel...); for genre/tag — the genre or tag name.',
+			'settingsModal.search.navCategories.valueLabel' => 'Value',
+			'settingsModal.search.navCategories.valuePlaceholder' => 'comics, light_novel, Comics...',
+			'settingsModal.search.orderHint' => 'Configure the order of media type sections when searching All.',
+			'settingsModal.search.orderTitle' => 'Category order in "All" search',
+			'settingsModal.search.primary' => 'Primary',
+			'settingsModal.search.prioritySaved' => 'Source priority saved',
+			'settingsModal.search.saved' => 'Order saved',
+			'settingsModal.search.sourcePriorityHint' => 'If no results are found in the primary source, search automatically falls back to the next one.',
+			'settingsModal.search.sourcePriorityTitle' => 'Source priority by media type',
+			'settingsModal.sources.currentKey' => 'Current key:',
+			'settingsModal.sources.description' => 'Metadata and rating providers supported by the application.',
+			'settingsModal.sources.disable' => 'Disable',
+			_ => null,
+		} ?? switch (path) {
+			'settingsModal.sources.disabledBadge' => 'Disabled',
+			'settingsModal.sources.enable' => 'Enable',
+			'settingsModal.sources.enabledBadge' => 'Enabled',
+			'settingsModal.sources.filterAll' => 'All types',
+			'settingsModal.sources.filterLabel' => 'Filter by type',
+			'settingsModal.sources.inputPlaceholder' => 'Enter API key...',
+			'settingsModal.sources.keyConfigured' => 'API key configured (encrypted in SQLite)',
+			'settingsModal.sources.keyMissing' => 'API key missing',
+			'settingsModal.sources.keyRequired' => 'API key required',
+			'settingsModal.sources.kindApi' => 'Official APIs',
+			'settingsModal.sources.kindScrapers' => 'Site scrapers',
+			'settingsModal.sources.noKeyRequired' => 'No API key needed',
+			'settingsModal.sources.offline.activeBadge' => '✓ Active (0.3 ms)',
+			'settingsModal.sources.offline.dbDisableTitle' => 'Disable this database in search',
+			'settingsModal.sources.offline.dbEnableTitle' => 'Enable this database in search',
+			'settingsModal.sources.offline.deleteDumpBtn' => 'Delete source dump',
+			'settingsModal.sources.offline.deleteDumpConfirm' => ({required String file}) => 'Delete the raw dump "${file}"? The .db database stays usable, but reindexing will require downloading the dump again.',
+			'settingsModal.sources.offline.deleteDumpDone' => 'Source dump deleted',
+			'settingsModal.sources.offline.deleteDumpTooltip' => 'Delete the raw source file (free up space) — the indexed database stays',
+			'settingsModal.sources.offline.hint' => 'To connect your own databases or update data, place files into: data/offline/',
+			'settingsModal.sources.offline.inactiveBadge' => 'Inactive',
+			'settingsModal.sources.offline.offlineModeActive' => 'Active',
+			'settingsModal.sources.offline.offlineModeDesc' => 'Disables any external network requests. Search and metadata operate exclusively from local SQLite databases',
+			'settingsModal.sources.offline.offlineModeTitle' => 'Full Offline Autonomy Mode (Local Databases Only)',
+			'settingsModal.sources.offline.pendingDumpsWarning' => ({required String files}) => 'Found raw dump files: ${files}. Click "Rescan" to build them into fast databases.',
+			'settingsModal.sources.offline.reindexBtn' => 'Rescan dumps',
+			'settingsModal.sources.offline.reindexToast' => 'Background offline dump reindexing started',
+			'settingsModal.sources.offline.subtitle' => 'Instant offline search without internet or API rate limits',
+			'settingsModal.sources.offline.testSearchBtn' => 'Test',
+			'settingsModal.sources.offline.testSearchTooltip' => 'Test database search',
+			'settingsModal.sources.offline.title' => 'Local Offline Databases (Layer 0)',
+			'settingsModal.sources.optionalKey' => 'API key optional',
+			'settingsModal.sources.optionalKeyHint' => 'API key is optional (search, covers & achievements work without it). Only needed for importing your library by SteamID',
+			'settingsModal.sources.providersCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} source', other: '${count} sources', zero: '0 sources', ), 
+			'settingsModal.sources.proxy.description' => 'Selective proxying of external sources: HTTP/HTTPS/SOCKS5. Local addresses are never proxied.',
+			'settingsModal.sources.proxy.enabledLabel' => 'Proxy enabled',
+			'settingsModal.sources.proxy.needsUrlFirst' => 'Set and save the proxy URL first',
+			'settingsModal.sources.proxy.passwordLabel' => 'Password (optional)',
+			'settingsModal.sources.proxy.passwordPlaceholder' => 'Enter proxy password...',
+			'settingsModal.sources.proxy.passwordStoredHint' => 'Password is stored (encrypted in SQLite). Type a new one to replace it.',
+			'settingsModal.sources.proxy.perSourceHint' => 'This source\'s requests (API and covers) will go through the configured proxy',
+			'settingsModal.sources.proxy.perSourceToggle' => 'Via proxy',
+			'settingsModal.sources.proxy.saveButton' => 'Save',
+			'settingsModal.sources.proxy.savedToast' => 'Proxy settings saved — applied immediately, no restart',
+			'settingsModal.sources.proxy.saving' => 'Saving...',
+			'settingsModal.sources.proxy.testButton' => 'Test proxy',
+			'settingsModal.sources.proxy.testFailed' => 'Proxy failed',
+			'settingsModal.sources.proxy.testOk' => 'Proxy works',
+			'settingsModal.sources.proxy.testing' => 'Testing...',
+			'settingsModal.sources.proxy.title' => 'Network & Proxy',
+			'settingsModal.sources.proxy.urlLabel' => 'Proxy URL',
+			'settingsModal.sources.proxy.urlPlaceholder' => 'http://127.0.0.1:2080 or socks5://127.0.0.1:1080',
+			'settingsModal.sources.proxy.usernameLabel' => 'Username (optional)',
+			'settingsModal.sources.replaceKeyPlaceholder' => 'Replace API key...',
+			'settingsModal.sources.saveError' => 'Failed to save API key',
+			'settingsModal.sources.saveKey' => 'Save key',
+			'settingsModal.sources.saved' => 'API key saved and encrypted successfully',
+			'settingsModal.sources.scraperBadge' => 'Web scraper (No API)',
+			'settingsModal.sources.scraperEmptyText' => 'Site scrapers let you find and add titles from platforms with no public API (in the Mihon/Tachiyomi extension style). Once such sources ship, they will be listed here — each with its own toggle and a reachability check.',
+			'settingsModal.sources.scraperEmptyTitle' => 'No site scrapers yet',
+			'settingsModal.sources.testConnection' => 'Test connection',
+			'settingsModal.sources.testFailed' => 'Connection failed',
+			'settingsModal.sources.testSuccess' => ({required num ms}) => 'Connected (${ms} ms)',
+			'settingsModal.sources.testing' => 'Testing...',
+			'settingsModal.sources.title' => 'Supported Sources',
+			'settingsModal.storage.coversPathLabel' => 'Covers:',
+			'settingsModal.storage.customPathLabel' => 'Data path',
+			'settingsModal.storage.customPathPlaceholder' => '/path/to/data',
+			'settingsModal.storage.dbPathLabel' => 'Database:',
+			'settingsModal.storage.description' => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.',
+			'settingsModal.storage.franchiseDoneToast' => 'Franchises matched successfully!',
+			'settingsModal.storage.franchiseRescanButton' => 'Run scan',
+			'settingsModal.storage.franchiseRescanDescription' => 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.',
+			'settingsModal.storage.franchiseRescanTitle' => 'Rescan Franchises',
+			'settingsModal.storage.logsPathLabel' => 'Logs:',
+			'settingsModal.storage.migrateLabel' => 'Migrate existing data to new location',
+			'settingsModal.storage.modeCustom' => 'Custom path',
+			'settingsModal.storage.modeDefault' => 'Default (system folder)',
+			'settingsModal.storage.modePortable' => 'Near application (portable)',
+			'settingsModal.storage.saveButton' => 'Save and Restart',
+			'settingsModal.storage.savedToast' => 'Settings saved. The app will restart...',
+			'settingsModal.storage.saving' => 'Saving...',
+			'settingsModal.storage.searchCacheClearButton' => 'Clear search cache',
+			'settingsModal.storage.searchCacheClearedToast' => 'Search query cache cleared',
+			'settingsModal.storage.searchCacheConfirm' => 'Clear the search query cache? All stored answers will be removed and the next searches will go back to the external providers.',
+			'settingsModal.storage.searchCacheDescription' => 'Successful answers from external search providers and their preview images are stored for 3 days (72 hours) in a separate cache (search_cache.db and search_cache_images/), so repeat queries don\'t burn API rate limits or hit captchas. The main database and the media library are untouched.',
+			'settingsModal.storage.searchCacheStats' => ({required num entries, required num images, required String size}) => 'Entries: ${entries} · Images: ${images} · On disk: ${size}',
+			'settingsModal.storage.searchCacheTitle' => 'Search Query Cache',
+			'settingsModal.storage.title' => 'Data Storage',
+			'settingsModal.tabs.apiTokens' => 'API & Access',
+			'settingsModal.tabs.appearance' => 'Appearance',
+			'settingsModal.tabs.backup' => 'Backup',
+			'settingsModal.tabs.desktop' => 'Application',
+			'settingsModal.tabs.import' => 'Import',
+			'settingsModal.tabs.reading' => 'Reading Speed',
+			'settingsModal.tabs.search' => 'Search',
+			'settingsModal.tabs.sources' => 'Sources',
+			'settingsModal.tabs.storage' => 'Storage',
+			'settingsModal.tabs.update' => 'Updates',
+			'settingsModal.title' => 'Settings',
+			'sort.created' => 'Date added',
+			'sort.label' => 'Sort',
+			'sort.newest' => 'Newest first',
+			'sort.oldest' => 'Oldest first',
+			'sort.rating' => 'Top rated',
+			'sort.title' => 'Alphabetical',
+			'sort.updated' => 'Recently active',
+			'staleTriage.actionDrop' => 'Drop',
+			'staleTriage.actionFocus' => 'Focus',
+			'staleTriage.actionOnHold' => 'Pause',
+			'staleTriage.actionToPlanned' => 'To Planned',
+			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
+			'staleTriage.foundCount' => ({required num count}) => 'Stale items found: ${count}',
+			'staleTriage.staleBadge' => 'inactive >180 d',
+			'staleTriage.staleTriageSubtitle' => 'In-progress titles you haven\'t returned to in a while. Declutter your list in 1 click.',
+			'staleTriage.staleTriageTitle' => 'Stale Backlog Triage',
+			'staleTriage.threshold180' => '180 days (6 mo)',
+			'staleTriage.threshold365' => '1 year (365 d)',
+			'staleTriage.threshold90' => '90 days (3 mo)',
+			'staleTriage.toastDropped' => 'Marked as dropped',
+			'staleTriage.toastFocus' => 'Returned to focus',
+			'staleTriage.toastOnHold' => 'Paused',
+			'staleTriage.toastPlanned' => 'Moved to planned',
+			'staleTriage.triageActionLink' => 'Review abandoned titles →',
+			'staleTriage.triageCompleteText' => ({required num threshold}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(threshold, one: 'There are no abandoned titles older than ${threshold} day in your backlog. Attention is free for current stories.', other: 'There are no abandoned titles older than ${threshold} days in your backlog. Attention is free for current stories.', ), 
+			'staleTriage.triageCompleteTitle' => 'Great job!',
+			'stats.achievements' => 'Library achievements',
+			'stats.activityStreak' => 'Activity streak',
+			'stats.anime' => 'Anime',
+			'stats.averageByCategory' => 'Average rating by category',
+			'stats.averagePrefix' => 'Average',
+			'stats.averageScore' => 'Average rating',
+			'stats.backlogTitle' => 'Library balance (Tsundoku Index)',
+			'stats.badges.bibliophile.description' => 'Read 1,000+ pages or chapters',
+			'stats.badges.bibliophile.title' => 'Bibliophile',
+			'stats.badges.hundredClub.description' => 'Complete 100 titles',
+			'stats.badges.hundredClub.title' => 'Century Club',
+			'stats.badges.omnivore.description' => 'Be active in at least 4 media formats',
+			'stats.badges.omnivore.title' => 'Cultural Omnivore',
+			'stats.badges.perfectionist.description' => 'Give a 10-star rating to at least 3 titles',
+			'stats.badges.perfectionist.title' => 'Perfectionist',
+			'stats.badges.streakMaster.description' => 'Maintain an activity streak of 7 days',
+			'stats.badges.streakMaster.title' => 'Streak Master',
+			'stats.badges.timeKeeper.description' => 'Spend 100+ hours with media',
+			'stats.badges.timeKeeper.title' => 'Time Keeper',
+			'stats.balancedVerdict' => '🟡 A healthy cultural balance. Your collection keeps growing and getting explored.',
+			'stats.books' => 'Books',
+			'stats.booksCompleted' => 'Books read',
+			'stats.chapters' => 'Chapters read',
+			'stats.chaptersShort' => 'ch.',
+			'stats.completed' => 'Completed',
+			'stats.completedInYear' => ({required num count}) => '${count} this year',
+			'stats.completedItems' => 'Completed',
+			'stats.completedTooltip' => ({required num count}) => '${count} completed',
+			'stats.emptyVerdict' => 'Your library is empty. Add your first titles!',
+			'stats.episodes' => 'Episodes watched',
+			'stats.episodesShort' => 'ep.',
+			'stats.games' => 'Games',
+			'stats.gamesCompleted' => 'Games completed',
+			'stats.genreCategories.all' => 'All',
+			'stats.genreCategories.anime' => 'Anime',
+			'stats.genreCategories.book' => 'Books',
+			'stats.genreCategories.game' => 'Games',
+			'stats.genreCategories.manga' => 'Manga',
+			'stats.genreCategories.movie' => 'Movies',
+			'stats.genreCategories.series' => 'TV shows',
+			'stats.genres.action' => 'Action',
+			'stats.genres.adventure' => 'Adventure',
+			'stats.genres.animals' => 'Animals',
+			'stats.genres.animation' => 'Animation',
+			'stats.genres.arcade' => 'Arcade',
+			'stats.genres.artAndDesign' => 'Art & Design',
+			'stats.genres.biography' => 'Biography',
+			'stats.genres.boardAndCard' => 'Board & Card',
+			'stats.genres.boysLove' => 'Boys\' Love',
+			'stats.genres.businessAndEconomics' => 'Business & Economics',
+			'stats.genres.casual' => 'Casual',
+			'stats.genres.comedy' => 'Comedy',
+			'stats.genres.crime' => 'Crime',
+			'stats.genres.cyberpunk' => 'Cyberpunk',
+			'stats.genres.demons' => 'Demons',
+			'stats.genres.documentary' => 'Documentary',
+			'stats.genres.doujinshi' => 'Doujinshi',
+			'stats.genres.drama' => 'Drama',
+			'stats.genres.earlyAccess' => 'Early Access',
+			'stats.genres.ecchi' => 'Ecchi',
+			'stats.genres.education' => 'Education',
+			'stats.genres.erotica' => 'Erotica',
+			'stats.genres.family' => 'Family',
+			'stats.genres.fantasy' => 'Fantasy',
+			'stats.genres.fighting' => 'Fighting',
+			'stats.genres.filmNoir' => 'Film Noir',
+			'stats.genres.freeToPlay' => 'Free to Play',
+			'stats.genres.gameShow' => 'Game Show',
+			'stats.genres.genderBender' => 'Gender Bender',
+			'stats.genres.girlsLove' => 'Girls\' Love',
+			'stats.genres.gore' => 'Gore',
+			'stats.genres.gourmet' => 'Gourmet',
+			'stats.genres.harem' => 'Harem',
+			'stats.genres.hentai' => 'Hentai',
+			'stats.genres.historical' => 'Historical',
+			'stats.genres.horror' => 'Horror',
+			'stats.genres.indie' => 'Indie',
+			'stats.genres.isekai' => 'Isekai',
+			'stats.genres.josei' => 'Josei',
+			'stats.genres.kids' => 'Kids',
+			'stats.genres.mahouShoujo' => 'Mahou Shoujo',
+			'stats.genres.martialarts' => 'Martial Arts',
+			'stats.genres.mecha' => 'Mecha',
+			'stats.genres.medical' => 'Medical',
+			'stats.genres.mmo' => 'MMO',
+			'stats.genres.music' => 'Music',
+			'stats.genres.mystery' => 'Mystery',
+			'stats.genres.news' => 'News',
+			'stats.genres.philosophical' => 'Philosophical',
+			'stats.genres.platformer' => 'Platformer',
+			'stats.genres.poetry' => 'Poetry',
+			'stats.genres.political' => 'Political',
+			'stats.genres.postApocalyptic' => 'Post-Apocalyptic',
+			'stats.genres.programmingAndIt' => 'Programming & IT',
+			'stats.genres.psychological' => 'Psychological',
+			'stats.genres.puzzle' => 'Puzzle',
+			'stats.genres.racing' => 'Racing',
+			'stats.genres.reality' => 'Reality',
+			'stats.genres.realityTv' => 'Reality TV',
+			'stats.genres.religion' => 'Religion',
+			'stats.genres.romance' => 'Romance',
+			'stats.genres.rpg' => 'RPG',
+			'stats.genres.school' => 'School',
+			'stats.genres.sciFi' => 'Sci-Fi',
+			'stats.genres.science' => 'Science',
+			'stats.genres.seinen' => 'Seinen',
+			'stats.genres.selfHelp' => 'Self-Help',
+			'stats.genres.shooter' => 'Shooter',
+			'stats.genres.short' => 'Short',
+			'stats.genres.shoujo' => 'Shoujo',
+			'stats.genres.shounen' => 'Shounen',
+			'stats.genres.simulation' => 'Simulation',
+			'stats.genres.sliceOfLife' => 'Slice of Life',
+			'stats.genres.space' => 'Space',
+			'stats.genres.sports' => 'Sports',
+			'stats.genres.steampunk' => 'Steampunk',
+			'stats.genres.strategy' => 'Strategy',
+			'stats.genres.superhero' => 'Superhero',
+			'stats.genres.supernatural' => 'Supernatural',
+			'stats.genres.survival' => 'Survival',
+			'stats.genres.talkShow' => 'Talk Show',
+			'stats.genres.thriller' => 'Thriller',
+			'stats.genres.tvMovie' => 'TV Movie',
+			'stats.genres.utilitiesAndSoftware' => 'Utilities & Software',
+			'stats.genres.vampire' => 'Vampire',
+			'stats.genres.war' => 'War',
+			'stats.genres.webComic' => 'Web Comic',
+			'stats.genres.western' => 'Western',
+			'stats.genres.workLife' => 'Work Life',
+			'stats.genres.zombies' => 'Zombies',
+			'stats.heatmapTitle' => 'Activity over the past year',
+			'stats.heatmapTooltip' => ({required num count, required String date}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${date}: ${count} action', other: '${date}: ${count} actions', zero: '${date}: 0 actions', ), 
+			'stats.heatmapTotal' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} action this year', other: '${count} actions this year', zero: '0 actions this year', ), 
+			'stats.heroSubtitle' => ({required String days}) => '${days} days of stories, worlds, and adventures.',
+			'stats.heroTitle' => ({required String hours, required String titles}) => 'You spent ${hours} hours across ${titles} titles.',
+			'stats.hours' => 'Hours played',
+			'stats.hoursShort' => 'h',
+			'stats.inProgress' => 'In progress',
+			'stats.inProgressItems' => 'In progress',
+			'stats.less' => 'Less',
+			'stats.manga' => 'Manga',
+			'stats.monthlyActivity' => 'Activity over 12 months',
+			'stats.months.apr' => 'Apr',
+			'stats.months.aug' => 'Aug',
+			'stats.months.dec' => 'Dec',
+			'stats.months.feb' => 'Feb',
+			'stats.months.jan' => 'Jan',
+			'stats.months.jul' => 'Jul',
+			'stats.months.jun' => 'Jun',
+			'stats.months.mar' => 'Mar',
+			'stats.months.may' => 'May',
+			'stats.months.nov' => 'Nov',
+			'stats.months.oct' => 'Oct',
+			'stats.months.sep' => 'Sep',
+			'stats.more' => 'More',
+			'stats.movies' => 'Movies',
+			'stats.moviesCompleted' => 'Movies watched',
+			'stats.pages' => 'Pages read',
+			'stats.pagesShort' => 'pp.',
+			'stats.planned' => 'Planned',
+			'stats.plannedItems' => 'Planned',
+			'stats.productiveVerdict' => '🟢 Highly productive! You finish more than half of what you start. Your backlog is under control.',
+			'stats.progress' => 'Progress',
+			'stats.ratingDistribution' => 'Rating distribution',
+			'stats.ratingPsychology' => 'Rating breakdown',
+			'stats.scopeAll' => 'All with progress',
+			'stats.scopeCompleted' => 'Completed only',
+			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
+			'stats.series' => 'TV shows',
+			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ), 
+			'stats.tabSummary' => 'Summary',
+			'stats.tabTaste' => 'Taste profile',
+			'stats.taste.disappointment' => 'The big letdown',
+			'stats.taste.disappointmentHint' => 'The world loved it, you didn\'t',
+			'stats.taste.divergenceBadge' => 'Gap',
+			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',
+			'stats.taste.divergenceTitle' => 'Me against the world',
+			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
+			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
+			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',
+			'stats.taste.dropAnalytics.insight' => 'Most drops happen early, before 20% progress.',
+			'stats.taste.dropAnalytics.lateDrop' => 'Near the end (>70%)',
+			'stats.taste.dropAnalytics.midDrop' => 'Midway (20–70%)',
+			'stats.taste.dropAnalytics.noReturnTitle' => 'Point of No Return',
+			'stats.taste.dropAnalytics.title' => 'Drop Analysis',
+			'stats.taste.dropAnalytics.topReasonsTitle' => 'Top drop reasons',
+			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Total dropped: ${count}',
+			'stats.taste.emptyData' => 'Not enough data yet — add and rate titles to reveal your taste profile.',
+			'stats.taste.eraHint' => 'Decades of your favorite titles (rated 8+ or completed)',
+			'stats.taste.eraTitle' => 'Golden era',
+			'stats.taste.eras.1980s' => '1980s',
+			'stats.taste.eras.1990s' => '1990s',
+			'stats.taste.eras.2000s' => '2000s',
+			'stats.taste.eras.2010s' => '2010s',
+			'stats.taste.eras.2020s' => '2020s',
+			'stats.taste.eras.pre-1980' => 'Before 1980',
+			'stats.taste.hiddenGem' => 'My hidden gem',
+			'stats.taste.hiddenGemHint' => 'Your score towers over the world\'s',
+			'stats.taste.paradoxCompletion' => 'Completion',
+			'stats.taste.paradoxDrop' => 'Dropped',
+			'stats.taste.paradoxTitle' => 'Genre paradox',
+			'stats.taste.personaBadge' => 'Taste archetype',
+			'stats.taste.personas.action_junkie.description' => 'Action, shounen, and thriller titles make up the core of your library.',
+			'stats.taste.personas.action_junkie.title' => 'Action Junkie',
+			'stats.taste.personas.action_junkie.traits.0' => 'High tempo',
+			'stats.taste.personas.action_junkie.traits.1' => 'Kinetic spectacle',
+			'stats.taste.personas.action_junkie.traits.2' => 'Fighting spirit',
+			'stats.taste.personas.archivist.description' => 'Your collection is balanced without leaning heavily toward a single genre or format.',
+			'stats.taste.personas.archivist.title' => 'Thoughtful Archivist',
+			'stats.taste.personas.archivist.traits.0' => 'Mindful pace',
+			'stats.taste.personas.archivist.traits.1' => 'Depth over speed',
+			'stats.taste.personas.archivist.traits.2' => 'Intentional curation',
+			'stats.taste.personas.bookworm.description' => 'Books account for the largest share of your time and completed titles.',
+			'stats.taste.personas.bookworm.title' => 'Literary Bookworm',
+			'stats.taste.personas.bookworm.traits.0' => 'Power of prose',
+			'stats.taste.personas.bookworm.traits.1' => 'Mindful reading',
+			'stats.taste.personas.bookworm.traits.2' => 'Rich imagination',
+			'stats.taste.personas.cinephile.description' => 'Feature films make up the largest share of your watch time.',
+			'stats.taste.personas.cinephile.title' => 'Cinephile Connoisseur',
+			'stats.taste.personas.cinephile.traits.0' => 'Visual language',
+			'stats.taste.personas.cinephile.traits.1' => 'Auteur cinema',
+			'stats.taste.personas.cinephile.traits.2' => 'Directorial style',
+			'stats.taste.personas.cozy_hedonist.description' => 'Slice of life, comedy, and romance are your most frequent genres.',
+			'stats.taste.personas.cozy_hedonist.title' => 'Cozy Hedonist',
+			'stats.taste.personas.cozy_hedonist.traits.0' => 'Cozy vibes',
+			'stats.taste.personas.cozy_hedonist.traits.1' => 'Warmhearted tales',
+			'stats.taste.personas.cozy_hedonist.traits.2' => 'Stress-free comfort',
+			'stats.taste.personas.critic.description' => 'Your scores are stricter than average, with top marks reserved for a few titles.',
+			'stats.taste.personas.critic.title' => 'Strict Critic',
+			'stats.taste.personas.critic.traits.0' => 'High standards',
+			'stats.taste.personas.critic.traits.1' => 'Honest reviews',
+			'stats.taste.personas.critic.traits.2' => 'Uncompromising taste',
+			'stats.taste.personas.dark_philosopher.description' => 'Psychological, philosophical, and dark stories dominate your library.',
+			'stats.taste.personas.dark_philosopher.title' => 'Seinen Philosopher',
+			'stats.taste.personas.dark_philosopher.traits.0' => 'Grim realism',
+			'stats.taste.personas.dark_philosopher.traits.1' => 'Psychological depth',
+			'stats.taste.personas.dark_philosopher.traits.2' => 'Philosophical nuance',
+			'stats.taste.personas.enthusiast.description' => 'You give high scores to most of the titles you finish.',
+			'stats.taste.personas.enthusiast.title' => 'Generous Enthusiast',
+			'stats.taste.personas.enthusiast.traits.0' => 'Pure enthusiasm',
+			'stats.taste.personas.enthusiast.traits.1' => 'Generous marks',
+			'stats.taste.personas.enthusiast.traits.2' => 'Open heart',
+			'stats.taste.personas.gamer.description' => 'Video games take up the largest share of your tracked time.',
+			'stats.taste.personas.gamer.title' => 'Hardcore Gamer',
+			'stats.taste.personas.gamer.traits.0' => 'Deep immersion',
+			'stats.taste.personas.gamer.traits.1' => 'Mechanics master',
+			'stats.taste.personas.gamer.traits.2' => 'Interactive focus',
+			'stats.taste.personas.manga_reader.description' => 'Manga and manhwa make up the core focus of your library.',
+			'stats.taste.personas.manga_reader.title' => 'Manga Digger',
+			'stats.taste.personas.manga_reader.traits.0' => 'Chapter hunter',
+			'stats.taste.personas.manga_reader.traits.1' => 'Manhwa connoisseur',
+			'stats.taste.personas.manga_reader.traits.2' => 'Visual pacing',
+			'stats.taste.personas.omnivore.description' => 'You split your time evenly across games, movies, series, books, and manga.',
+			'stats.taste.personas.omnivore.title' => 'Cultural Omnivore',
+			'stats.taste.personas.omnivore.traits.0' => 'All formats',
+			'stats.taste.personas.omnivore.traits.1' => 'No genre limits',
+			'stats.taste.personas.omnivore.traits.2' => 'Eclectic appetite',
+			'stats.taste.personas.otaku.description' => 'Anime makes up a significant share of your watch time.',
+			'stats.taste.personas.otaku.title' => 'Anime Cinephile',
+			'stats.taste.personas.otaku.traits.0' => 'Anime focus',
+			'stats.taste.personas.otaku.traits.1' => 'Studio connoisseur',
+			'stats.taste.personas.otaku.traits.2' => 'Sakuga lover',
+			'stats.taste.personas.perfectionist.description' => 'You finish the vast majority of the titles you start.',
+			'stats.taste.personas.perfectionist.title' => 'Perfectionist Completer',
+			'stats.taste.personas.perfectionist.traits.0' => 'Finisher',
+			'stats.taste.personas.perfectionist.traits.1' => 'Never DNFs',
+			'stats.taste.personas.perfectionist.traits.2' => 'Iron focus',
+			'stats.taste.personas.serial_binger.description' => 'TV series and multi-season stories account for most of your watch time.',
+			'stats.taste.personas.serial_binger.title' => 'Serial Binger',
+			'stats.taste.personas.serial_binger.traits.0' => 'Season binger',
+			'stats.taste.personas.serial_binger.traits.1' => 'Complex plotlines',
+			'stats.taste.personas.serial_binger.traits.2' => 'Serial enthusiast',
+			'stats.taste.personas.tsundoku_master.description' => 'Your planned backlog is substantially larger than your completed list.',
+			'stats.taste.personas.tsundoku_master.title' => 'Tsundoku Master',
+			'stats.taste.personas.tsundoku_master.traits.0' => 'Infinite backlog',
+			'stats.taste.personas.tsundoku_master.traits.1' => 'Treasure hunter',
+			'stats.taste.personas.tsundoku_master.traits.2' => 'Dreamer',
+			'stats.taste.personas.visionary.description' => 'Sci-fi and cyberpunk lead the genres in your collection.',
+			'stats.taste.personas.visionary.title' => 'Futurist Visionary',
+			'stats.taste.personas.visionary.traits.0' => 'Future genres',
+			'stats.taste.personas.visionary.traits.1' => 'Tech and space',
+			'stats.taste.personas.visionary.traits.2' => 'Expansive horizons',
+			'stats.taste.radarHint' => 'Area — the genre\'s share of your library, ★ — your average score',
+			'stats.taste.radarTitle' => 'Taste radar',
+			'stats.taste.sunkCostAdvice' => 'Includes dropped titles and scores of 5 or lower.',
+			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} h (${percent}% of your total time) went to titles you didn\'t enjoy or dropped',
+			'stats.taste.sunkCostOther' => 'Other',
+			'stats.taste.sunkCostTitle' => 'Lost time syndrome',
+			'stats.taste.sunkCostTitlesCount' => ({required num count}) => 'titles in the red zone: ${count}',
+			'stats.taste.traits.all_formats' => 'All formats',
+			'stats.taste.traits.anime_focus' => 'Anime focus',
+			'stats.taste.traits.auteur_cinema' => 'Auteur cinema',
+			'stats.taste.traits.chapter_hunter' => 'Chapter hunter',
+			'stats.taste.traits.complex_plotlines' => 'Complex plotlines',
+			'stats.taste.traits.cozy_vibes' => 'Cozy vibes',
+			'stats.taste.traits.deep_immersion' => 'Deep immersion',
+			'stats.taste.traits.depth_over_speed' => 'Depth over speed',
+			'stats.taste.traits.directorial_style' => 'Directorial style',
+			'stats.taste.traits.dreamer' => 'Dreamer',
+			'stats.taste.traits.eclectic_appetite' => 'Eclectic appetite',
+			'stats.taste.traits.expansive_horizons' => 'Expansive horizons',
+			'stats.taste.traits.fighting_spirit' => 'Fighting spirit',
+			'stats.taste.traits.finisher' => 'Finisher',
+			'stats.taste.traits.future_genres' => 'Genres of the future',
+			'stats.taste.traits.generous_marks' => 'Generous marks',
+			'stats.taste.traits.grim_realism' => 'Grim realism',
+			'stats.taste.traits.high_standards' => 'High standards',
+			'stats.taste.traits.high_tempo' => 'High tempo',
+			'stats.taste.traits.honest_reviews' => 'Honest reviews',
+			'stats.taste.traits.infinite_backlog' => 'Infinite backlog',
+			'stats.taste.traits.intentional_curation' => 'Intentional curation',
+			'stats.taste.traits.interactive_focus' => 'Interactive focus',
+			'stats.taste.traits.iron_focus' => 'Iron focus',
+			'stats.taste.traits.kinetic_spectacle' => 'Kinetic spectacle',
+			'stats.taste.traits.manhwa_connoisseur' => 'Manhwa connoisseur',
+			'stats.taste.traits.mechanics_master' => 'Mechanics master',
+			'stats.taste.traits.mindful_pace' => 'Mindful pace',
+			'stats.taste.traits.mindful_reading' => 'Mindful reading',
+			'stats.taste.traits.no_dnf' => 'Never DNFs',
+			'stats.taste.traits.no_genre_limits' => 'No genre limits',
+			'stats.taste.traits.open_heart' => 'Open heart',
+			'stats.taste.traits.philosophical_nuance' => 'Philosophical nuance',
+			'stats.taste.traits.power_of_prose' => 'Power of prose',
+			'stats.taste.traits.psychological_depth' => 'Psychological depth',
+			'stats.taste.traits.pure_enthusiasm' => 'Pure enthusiasm',
+			'stats.taste.traits.rich_imagination' => 'Rich imagination',
+			'stats.taste.traits.sakuga_lover' => 'Sakuga lover',
+			'stats.taste.traits.season_binger' => 'Season binger',
+			'stats.taste.traits.serial_enthusiast' => 'Serial enthusiast',
+			'stats.taste.traits.stress_free_comfort' => 'Stress-free comfort',
+			'stats.taste.traits.studio_connoisseur' => 'Studio connoisseur',
+			'stats.taste.traits.tech_and_space' => 'Tech and space',
+			'stats.taste.traits.treasure_hunter' => 'Treasure hunter',
+			'stats.taste.traits.uncompromising_taste' => 'Uncompromising taste',
+			'stats.taste.traits.visual_language' => 'Visual language',
+			'stats.taste.traits.visual_pacing' => 'Visual pacing',
+			'stats.taste.traits.warmhearted_tales' => 'Warmhearted tales',
+			'stats.taste.worldScore' => 'World rating',
+			'stats.taste.yourScore' => 'Your score',
+			'stats.title' => 'Statistics',
+			'stats.topGenres' => 'Top genres',
+			'stats.totalItems' => 'Titles in library',
+			'stats.totalTime' => 'Total time',
+			'stats.tsundokuVerdict' => 'The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.',
+			'stats.unlocked' => 'UNLOCKED ✓',
+			'stats.unlockedCount' => ({required num count, required num percent}) => '${count} of 6 unlocked (${percent}%)',
+			'status.all' => 'All',
+			'status.completed' => 'Completed',
+			'status.dropped' => 'Dropped',
+			'status.inProgress' => 'In progress',
+			'status.label' => 'Status',
+			'status.paused' => 'On hold',
+			'status.planned' => 'Planned',
+			'timeBudget.applyCustomTime' => 'Apply',
+			'timeBudget.customTimePlaceholder' => 'Time…',
+			'timeBudget.emptyHint' => ({required String timeLabel}) => 'Nothing in your backlog fits in ${timeLabel}. Try choosing a longer time slot or adding shorter titles.',
+			'timeBudget.emptyTitle' => 'Nothing fits this time slot',
+			'timeBudget.filterTitle' => 'Available time',
+			'timeBudget.options.all' => 'All',
+			'timeBudget.options.h1' => '1 h',
+			'timeBudget.options.h1_5' => '1.5 h',
+			'timeBudget.options.h2_plus' => '2 h+',
+			'timeBudget.options.m15' => '15 m',
+			'timeBudget.options.m30' => '30 m',
+			'timeBudget.options.m45' => '45 m',
+			'timeBudget.reset' => 'Reset',
+			'timeBudget.summary' => ({required num finishable, required num fitting}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(finishable, one: 'Matching titles: ${fitting} • 🔥 Can finish: ${finishable}', other: 'Matching titles: ${fitting} • 🔥 Can finish: ${finishable}', zero: 'Matching titles: ${fitting}', ), 
+			'timeBudget.unitHours' => 'h',
+			'timeBudget.unitMin' => 'min',
+			'toast.actionFailed' => 'The action failed',
+			'toast.collapse' => 'Collapse',
+			'toast.descActionDone' => 'The action completed successfully.',
+			'toast.descAuth' => 'The auth token is stored; requests to the source now run under your account.',
+			'toast.descAuthOff' => 'The account link was removed; the source stays available without auth.',
+			'toast.descCopied' => 'The value was copied to the clipboard.',
+			'toast.descCreated' => 'The new item was added to the library and is ready to use.',
+			'toast.descDeleted' => 'The item was removed from the library permanently.',
+			'toast.descNoItems' => 'Add at least one title to the library to get a recommendation.',
+			'toast.descOpened' => 'The file was opened in the default system application.',
+			'toast.descResolved' => 'The choice was applied: the duplicate was handled as decided.',
+			'toast.descRetry' => 'Check the server connection and try again.',
+			'toast.descRevealed' => 'The file folder was revealed in the file manager.',
+			'toast.descSaved' => 'The changes are saved in the library and will survive a page reload.',
+			'toast.descUpdated' => 'The data was updated in the library.',
+			'toast.descValidation' => 'Check the entered values and fix the highlighted fields.',
+			'toast.expand' => 'Expand',
+			_ => null,
+		} ?? switch (path) {
+			'toast.keepStatus' => 'Keep status',
+			'toast.ok' => 'OK',
+			'toast.statusAutoChangedDesc' => ({required String title}) => 'Progress for “${title}” moved from 0 to 1, so the status was automatically set to “In progress”.',
+			'toast.statusAutoChangedTitle' => 'Status changed to “In progress”',
+			'toast.undo' => 'Undo',
+			'types.book' => 'Book',
+			'types.game' => 'Game',
+			'types.manga' => 'Manga',
+			'types.movie' => 'Movie',
+			'types.tvshow' => 'TV Show',
+			'views.allDays' => 'All days',
+			'views.backlogSubtitle' => 'Beat the Release',
+			'views.backlogTitle' => 'Backlog Deadlines',
+			'views.calendarAllDays' => 'All days',
+			'views.calendarCategoryLabel' => 'Category',
+			'views.calendarCellModeIcons' => 'Icons',
+			'views.calendarCellModePosters' => 'Covers',
+			'views.calendarCheckNow' => 'Check',
+			'views.calendarCheckUpdatesTooltip' => 'Check for updates',
+			'views.calendarChecking' => 'Checking...',
+			'views.calendarCurrentMonth' => 'Current month',
+			'views.calendarEmptyHint' => 'Dates of automatic checks for your ongoing titles and episode schedules will appear here',
+			'views.calendarEmptyTitle' => 'No scheduled events this month',
+			'views.calendarEventKindLabel' => 'Event type',
+			'views.calendarExportIcs' => 'Export .ICS',
+			'views.calendarExportIcsTitle' => 'Download the calendar as iCalendar (Apple Calendar, Google Calendar, Thunderbird)',
+			'views.calendarFilterAirDate' => 'Episodes',
+			'views.calendarFilterAll' => 'All Events',
+			'views.calendarFilterAllCategories' => 'All categories',
+			'views.calendarFilterAllEvents' => 'All events',
+			'views.calendarFilterAutoRefresh' => 'Auto-checks',
+			'views.calendarFilterNoAutoRefresh' => 'Hide auto-checks (releases & episodes only)',
+			'views.calendarFilterOnlyAirDate' => 'Episodes only',
+			'views.calendarFilterOnlyAutoRefresh' => 'Auto-checks only',
+			'views.calendarFilterOnlyRelease' => 'Releases only',
+			'views.calendarFilterRelease' => 'Releases',
+			'views.calendarMoreEvents' => ({required num count}) => '+${count} more',
+			'views.calendarNextMonth' => 'Next month',
+			'views.calendarPrevMonth' => 'Previous month',
+			'views.calendarReset' => 'Reset',
+			'views.calendarSubtitle' => 'Schedule of upcoming episodes, premieres and automatic chapter checks',
+			'views.calendarTitle' => 'Release & Update Calendar',
+			'views.calendarToday' => 'Today',
+			'views.calendarTomorrow' => 'Tomorrow',
+			'views.calendarViewFeed' => 'Upcoming Feed',
+			'views.calendarViewMonth' => 'Month View',
+			'views.clearHistory' => 'Clear history',
+			'views.confirmClearHistory' => 'Are you sure you want to clear all history?',
+			'views.confirmDeleteHistoryEntry' => 'Delete this history entry?',
+			'views.emptyChronicleHint' => 'Mark titles as completed — they will appear here by year.',
+			'views.emptyChronicleTitle' => 'Chronicle is empty',
+			'views.filterByDate' => 'Filter by date',
+			'views.goalsTitle' => 'Goals & Challenges',
+			'views.groupByType' => 'Group by type',
+			'views.historyCleared' => 'History cleared',
+			'views.historyEntryDeleted' => 'History entry deleted',
+			'views.historyHint' => 'This shows start and completion dates from your media library.',
+			'views.historyTitle' => 'Activity history',
+			'views.homeTitle' => 'My library',
+			'views.includeInProgress' => 'Include in-progress',
+			'views.listAddTo' => 'Add to lists',
+			'views.listAdded' => ({required String name}) => 'Added to “${name}”',
+			'views.listBack' => 'Back to lists',
+			'views.listColor' => 'Color',
+			'views.listConfirmDelete' => ({required String name}) => 'Delete “${name}”? Its titles will stay in your library.',
+			'views.listCreate' => 'Create list',
+			'views.listCreateFirst' => 'Create your first list',
+			'views.listDelete' => 'Delete list',
+			'views.listDeleted' => 'List deleted',
+			'views.listDescription' => 'Description',
+			'views.listDescriptionPlaceholder' => 'What is this collection about...',
+			'views.listEdit' => 'Edit list',
+			'views.listIcon' => 'Icon',
+			'views.listLoadError' => 'Could not load lists',
+			'views.listModalHint' => 'Choose a name and style for your collection.',
+			'views.listName' => 'Name',
+			'views.listNamePlaceholder' => 'e.g. Favorite Sci-Fi',
+			'views.listNew' => '+ New list',
+			'views.listPickerEmpty' => 'No lists yet',
+			'views.listPickerTitle' => 'Add to lists',
+			'views.listRemoveItem' => 'Remove from list',
+			'views.listRemoved' => ({required String name}) => 'Removed from “${name}”',
+			'views.listTitles' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			'views.listTypeManual' => 'Manual list',
+			'views.listTypeSmart' => 'Smart list',
+			'views.listUpdated' => 'Updated',
+			'views.listsCreate' => '+ Create list',
+			'views.listsCreateHint' => 'Custom lists are not implemented yet — this section is being prepared.',
+			'views.listsEmptyHint' => 'Gather titles into themed collections and come back to them any time.',
+			'views.listsEmptyTitle' => 'Create your first collection',
+			'views.listsHint' => 'Your own collections will live here: hand-picked watchlists, seasons, favorites and queues.',
+			'views.listsPresetFavorites' => 'Favorites',
+			'views.listsPresetSeason' => 'This season',
+			'views.listsPresetWatchlist' => 'Watchlist',
+			'views.listsTitle' => 'Lists',
+			'views.noActivity' => 'No activity records',
+			'views.noActivityForDate' => 'No activity records for the selected day',
+			'views.noSeasons' => 'This TV show has no seasons yet.',
+			'views.progressPrefix' => 'Progress:',
+			'views.readPrefix' => 'Read:',
+			'views.resetDate' => 'Reset date',
+			'views.scaleMonths' => 'By month',
+			'views.scaleYears' => 'By year',
+			'views.scorePrefix' => 'Score:',
+			'views.seasonsOf' => ({required String title}) => 'Seasons: ${title}',
+			'views.smartBadge' => 'Smart',
+			'views.smartCategories' => 'Media types',
+			'views.smartCategoryAnime' => 'Anime',
+			'views.smartCategoryBook' => 'Books',
+			'views.smartCategoryGame' => 'Games',
+			'views.smartCategoryManga' => 'Manga',
+			'views.smartCategoryMovie' => 'Movies',
+			'views.smartCategoryTvShow' => 'TV Shows',
+			'views.smartCreator' => 'Studio, director or author',
+			'views.smartCreatorPlaceholder' => 'e.g. Ghibli',
+			'views.smartEditRules' => 'Edit rules',
+			'views.smartLimit' => 'Limit',
+			'views.smartLimitPlaceholder' => 'e.g. 50',
+			'views.smartMaxChapters' => 'Max chapters',
+			'views.smartMaxChaptersPlaceholder' => 'Max chapters',
+			'views.smartMaxDuration' => 'Max duration (min)',
+			'views.smartMaxDurationPlaceholder' => 'Max minutes',
+			'views.smartMaxEpisodes' => 'Max episodes',
+			'views.smartMaxEpisodesPlaceholder' => 'Max episodes',
+			'views.smartMaxPages' => 'Max pages',
+			'views.smartMaxPagesPlaceholder' => 'Max pages',
+			'views.smartMinExternalRating' => 'Min external rating',
+			'views.smartMinScore' => 'Min personal score',
+			'views.smartOnlyUnrated' => 'Only unrated by me',
+			'views.smartPresetHighRated' => 'Highly rated, planned (≥ 8.0)',
+			'views.smartPresetMasterpieces' => 'Masterpieces (9–10 ★)',
+			'views.smartPresetMovieNight' => 'Movie night (< 100 min)',
+			'views.smartPresetShortAnime' => 'Short anime (≤ 13 ep.)',
+			'views.smartPresetShortBooks' => 'Quick reads (≤ 250 pages)',
+			'views.smartPresets' => 'Quick presets',
+			'views.smartPreviewCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Currently matching: ${n} title', other: 'Currently matching: ${n} titles', zero: 'Currently matching: 0 titles', ), 
+			'views.smartReleaseStatusAnnounced' => 'Announced / Paused',
+			'views.smartReleaseStatusAny' => 'Any',
+			'views.smartReleaseStatusFinished' => 'Finished',
+			'views.smartReleaseStatusLabel' => 'Work release status',
+			'views.smartReleaseStatusReleasing' => 'Ongoing (Releasing)',
+			'views.smartSectionPeriod' => 'Period & authorship',
+			'views.smartSectionQuality' => 'Scores & quality',
+			'views.smartSectionScope' => 'Library scope',
+			'views.smartSectionSort' => 'Sort & limit',
+			'views.smartSectionVolumes' => 'Volumes & limits',
+			'views.smartSortAsc' => 'Ascending',
+			'views.smartSortBy' => 'Sort by',
+			'views.smartSortCreatedAt' => 'By date added',
+			'views.smartSortDesc' => 'Descending',
+			'views.smartSortExternalRating' => 'By ext. rating',
+			'views.smartSortOrder' => 'Order',
+			'views.smartSortReleaseYear' => 'By year',
+			'views.smartSortScore' => 'By score',
+			'views.smartSortTitle' => 'Alphabetically',
+			'views.smartStatuses' => 'Statuses',
+			'views.smartUnitChapters' => 'ch.',
+			'views.smartUnitEpisodes' => 'ep.',
+			'views.smartUnitMinutes' => 'min',
+			'views.smartUnitPages' => 'pp.',
+			'views.smartYearFrom' => 'Year from',
+			'views.smartYearTo' => 'Year to',
+			'views.statusPrefix' => 'Status:',
+			'views.storageMigrate' => 'Migrate existing database and covers',
+			'views.storageTitle' => 'Where to store data?',
+			'views.tabActivity' => 'Activity',
+			'views.tabChronicle' => 'Chronicle',
+			'views.titleAdded' => 'Title added',
+			'views.titleDeleted' => 'Title deleted',
+			'views.undatedCompletedTitle' => ({required num count}) => 'Completed without a date (${count})',
+			'views.yearAvgScore' => ({required String score}) => '★ ${score}',
+			'views.yearFavorite' => ({required String title}) => 'Top of the year: ${title}',
+			'views.yearSummaryCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			_ => null,
+		};
+	}
+}

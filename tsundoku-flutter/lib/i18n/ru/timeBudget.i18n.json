@@ -1,0 +1,28 @@
+{
+  "applyCustomTime": "Применить",
+  "customTimePlaceholder": "Время…",
+  "@emptyHint": "Empty-state hint when no backlog title fits inside {timeLabel}",
+  "emptyHint": "За {timeLabel: String} не нашлось подходящих тайтлов. Выберите больше времени или добавьте более короткие тайтлы.",
+  "emptyTitle": "Ничего не подошло",
+  "filterTitle": "Сколько есть времени?",
+  "options": {
+    "all": "Все",
+    "h1": "1 ч",
+    "h1_5": "1.5 ч",
+    "h2_plus": "2 ч+",
+    "m15": "15 м",
+    "m30": "30 м",
+    "m45": "45 м"
+  },
+  "reset": "Сбросить",
+  "@summary": "Summary line showing {fitting} matching titles and optional {finishable} finishable now",
+  "summary(param=finishable)": {
+    "few": "Подходит тайтлов: {fitting: num} • 🔥 Можно добить: {finishable: num}",
+    "many": "Подходит тайтлов: {fitting: num} • 🔥 Можно добить: {finishable: num}",
+    "one": "Подходит тайтлов: {fitting: num} • 🔥 Можно добить: {finishable: num}",
+    "other": "Подходит тайтлов: {fitting: num} • 🔥 Можно добить: {finishable: num}",
+    "zero": "Подходит тайтлов: {fitting: num}"
+  },
+  "unitHours": "ч",
+  "unitMin": "мин"
+}

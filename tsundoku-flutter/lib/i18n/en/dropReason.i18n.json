@@ -1,0 +1,26 @@
+{
+  "badgePrefix": "Reason: ",
+  "changeReason": "Change reason",
+  "deleteReason": "Remove reason",
+  "modalTitle": "Why did you drop this?",
+  "notesPlaceholder": "Short note (optional)...",
+  "reasonLabel": "Reason",
+  "reasons": {
+    "abandoned": "Abandoned / On hiatus",
+    "annoying_characters": "Annoying characters / Cliches",
+    "art_downgrade": "Art downgrade",
+    "bad_perf": "Bugs / Poor optimization",
+    "bad_plot": "Disappointing plot / Ruined ending",
+    "bad_translation": "Terrible / Machine translation",
+    "boring": "Boring / Dragged out",
+    "fillers": "Fillers / Padding",
+    "grind": "Tiresome grind / Repetitive",
+    "lost_interest": "Lost interest / Grew cold",
+    "no_time": "No time / Burnout",
+    "other": "Other reason",
+    "too_hard": "Too hard / Unbeatable",
+    "unspecified": "Not specified"
+  },
+  "save": "Save",
+  "skip": "Skip"
+}

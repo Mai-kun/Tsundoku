@@ -1,0 +1,11 @@
+base_locale: en
+fallback_strategy: base_locale
+input_directory: lib/i18n
+input_file_pattern: .i18n.json
+output_directory: lib/shared/i18n/generated
+output_file_name: strings.g.dart
+namespaces: true
+lazy: true
+translate_var: t
+string_interpolation: braces
+flat_map: true

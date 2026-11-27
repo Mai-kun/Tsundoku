@@ -1,0 +1,26 @@
+{
+  "applyCustomTime": "Apply",
+  "customTimePlaceholder": "Time…",
+  "@emptyHint": "Empty-state hint when no backlog title fits inside {timeLabel}",
+  "emptyHint": "Nothing in your backlog fits in {timeLabel: String}. Try choosing a longer time slot or adding shorter titles.",
+  "emptyTitle": "Nothing fits this time slot",
+  "filterTitle": "Available time",
+  "options": {
+    "all": "All",
+    "h1": "1 h",
+    "h1_5": "1.5 h",
+    "h2_plus": "2 h+",
+    "m15": "15 m",
+    "m30": "30 m",
+    "m45": "45 m"
+  },
+  "reset": "Reset",
+  "@summary": "Summary line showing {fitting} matching titles and optional {finishable} finishable now",
+  "summary(param=finishable)": {
+    "one": "Matching titles: {fitting: num} • 🔥 Can finish: {finishable: num}",
+    "other": "Matching titles: {fitting: num} • 🔥 Can finish: {finishable: num}",
+    "zero": "Matching titles: {fitting: num}"
+  },
+  "unitHours": "h",
+  "unitMin": "min"
+}

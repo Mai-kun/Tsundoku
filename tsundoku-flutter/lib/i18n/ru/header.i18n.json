@@ -1,0 +1,12 @@
+{
+  "addButton": "Добавить",
+  "description": "Личный трекер игр, фильмов, книг и сериалов",
+  "@exit": "Tooltip for the power/exit button in the top app bar",
+  "exit": "Выход / Управление работой",
+  "language": "Язык интерфейса",
+  "offlineBadgeText": "Офлайн",
+  "offlineBadgeTooltip": "Включён офлайн-режим: внешние сети заблокированы, поиск идёт только по локальным базам",
+  "searchButton": "Поиск тайтлов",
+  "searchTooltip": "Поиск тайтлов — Ctrl+K",
+  "updatingData": "Обновление данных..."
+}

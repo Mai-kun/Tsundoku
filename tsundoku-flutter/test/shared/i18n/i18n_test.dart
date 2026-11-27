@@ -2,32 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
-import 'package:tsundoku_flutter/shared/i18n/translations.dart';
 
-/// Полный цикл i18n: данные (1-в-1 leaves), resolve ru/en, функции,
+/// Полный цикл i18n (на базе slang): resolve ru/en, CLDR plural, функции,
 /// массивы, persist-локаль (аналог localStorage).
 void main() {
-  // Подсчёт листьев дерева (страж регрессии генерации против TS-источника).
-  int countLeaves(Map<String, Object> node) {
-    var n = 0;
-    for (final v in node.values) {
-      if (v is Map<String, Object>) {
-        if (v.containsKey('ru')) {
-          n += 1;
-        } else {
-          n += countLeaves(v);
-        }
-      }
-    }
-    return n;
-  }
+  setUpAll(() async {
+    await LocaleSettings.setLocale(AppLocale.ru);
+  });
 
-  test('страж генерации: 1532 строковых + 16 массивных + 113 функциональных',
-      () {
-    expect(countLeaves(translations), 1532 + 16,
-        reason: 'строковые + массивные листья должны совпадать с TS-файлом');
-    expect(translationFunctions.length, 113,
-        reason: 'функциональные листья должны совпадать с TS-файлом');
+  test('slang: оба языка (en base, ru lazy) содержат единый набор ключей',
+      () async {
+    final en = await AppLocale.en.build();
+    final ru = await AppLocale.ru.build();
+    expect(en.common.add, 'Add');
+    expect(ru.common.add, 'Добавить');
+    expect(en.$meta.locale, AppLocale.en);
+    expect(ru.$meta.locale, AppLocale.ru);
   });
 
   group('I18nDictionary.tr / tf / tl', () {

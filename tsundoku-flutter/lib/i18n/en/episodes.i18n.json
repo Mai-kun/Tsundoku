@@ -1,0 +1,25 @@
+{
+  "confirmReset": "Really reset?",
+  "@filterAll": "Episode list filter showing both watched and unwatched episodes",
+  "filterAll": "All",
+  "filterUnwatched": "Unwatched",
+  "filterWatched": "Watched",
+  "@markAll": "Button to mark all episodes in a show as watched",
+  "markAll": "All",
+  "markSeason": "Mark season",
+  "markUpTo": "watch up to this",
+  "nextBadge": "Next",
+  "noEpisodes": "Episode list unavailable",
+  "perDay": "ep./day",
+  "resetAll": "Reset all",
+  "@seriesHeading": "Header above the seasons list showing total number of seasons ({n})",
+  "seriesHeading": {
+    "one": "Series · {n: num} season",
+    "other": "Series · {n: num} seasons"
+  },
+  "sortNewFirst": "Newest first",
+  "sortOldFirst": "Oldest first",
+  "sortTitle": "Episode sort order",
+  "titlePrefixPattern": "^(?:Episode|Ep\\\\.?|Серия|Эпизод)\\\\s*\\\\d+\\\\s*[-–—:.]\\\\s*",
+  "unmarkSeason": "Clear season"
+}

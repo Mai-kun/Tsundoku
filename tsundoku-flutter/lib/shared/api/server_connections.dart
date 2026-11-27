@@ -215,7 +215,7 @@ Future<ServerPingResult> defaultServerPinger(
   try {
     var response = await dio.fetch<dynamic>(RequestOptions(
       baseUrl: normalized,
-      path: '/api/system/sources',
+      path: '/api/settings/sources',
       method: 'GET',
       headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
       connectTimeout: timeout,
@@ -227,7 +227,7 @@ Future<ServerPingResult> defaultServerPinger(
     if (response.statusCode == 404) {
       response = await dio.fetch<dynamic>(RequestOptions(
         baseUrl: normalized,
-        path: '/api/settings/sources',
+        path: '/api/system/sources',
         method: 'GET',
         headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
         connectTimeout: timeout,

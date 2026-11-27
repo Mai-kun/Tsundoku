@@ -12,6 +12,7 @@ import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
 import 'package:tsundoku_flutter/views/goals_view.dart';
 import 'package:tsundoku_flutter/views/history_view.dart';
@@ -113,7 +114,7 @@ class _FakeClosePlatformService implements PlatformService {
   VoidCallback? closeListener;
 
   @override
-  Future<void> initWindow() async {}
+  Future<void> initWindow({dynamic initialGeometry}) async {}
 
   @override
   Future<void> setPreventClose(bool prevent) async {
@@ -150,6 +151,18 @@ class _FakeClosePlatformService implements PlatformService {
 
   @override
   Future<void> openExternalUrl(String url) async {}
+
+  @override
+  Future<WindowGeometry?> getWindowGeometry() async => null;
+
+  @override
+  Future<void> applyWindowGeometry(WindowGeometry geometry) async {}
+
+  @override
+  Future<List<Rect>> getDisplayBounds() async => const <Rect>[];
+
+  @override
+  VoidCallback addWindowGeometryListener(VoidCallback onChanged) => () {};
 }
 
 void main() {

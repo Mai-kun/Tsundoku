@@ -85,7 +85,16 @@
     "selectFileButton": "Восстановить из файла...",
     "selectedFileLabel": "Выбранный файл:",
     "title": "Резервное копирование и восстановление",
-    "typeToConfirm": "Введите проверочное слово, чтобы подтвердить удаление:"
+    "typeToConfirm": "Введите проверочное слово, чтобы подтвердить удаление:",
+    "transferTitle": "Перенос конфигурации (settings.jsonc)",
+    "transferDescription": "Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.",
+    "transferExportButton": "Экспортировать settings.jsonc",
+    "transferImportButton": "Импортировать settings.jsonc",
+    "transferExporting": "Экспорт…",
+    "transferImporting": "Применение…",
+    "transferImportSuccess": "Настройки применены",
+    "transferImportSuccessDesc": "settings.jsonc применён локально и на сервере.",
+    "transferImportInvalid": "Файл не является корректным JSON/JSONC."
   },
   "closeBehavior": {
     "@ask": "Radio option title to prompt on window close",

@@ -7,6 +7,7 @@
 /// оценкой даты завершения, completed-итог.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -21,6 +22,7 @@ import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/text_field.dart';
+import '../../../shared/utils/ui_settings.dart';
 
 /// Категорийные акценты карточки: плоские цвета, без градиентов/glow
 /// (deslop-проверка в Svelte следит за этим намеренно).
@@ -149,6 +151,10 @@ class ProgressCard extends ConsumerStatefulWidget {
   final String? unitNoun;
   final List<int> paceOptions;
   final int paceDefault;
+
+  /// Ключ персистентного темпа в settings.jsonc (episode/chapter/page);
+  /// null — темп не сохраняется.
+  final String? paceKind;
   final String startHint;
   final String? finishedAt;
   final String? totalTooltip;
@@ -170,6 +176,7 @@ class ProgressCard extends ConsumerStatefulWidget {
     this.unitNoun,
     required this.paceOptions,
     this.paceDefault = 1,
+    this.paceKind,
     required this.startHint,
     this.finishedAt,
     this.totalTooltip,
@@ -185,8 +192,12 @@ class ProgressCard extends ConsumerStatefulWidget {
 
 class _ProgressCardState extends ConsumerState<ProgressCard> {
   /// The default pace is read once: the chip selection is user state, not a
-  /// live derivation.
-  late int _pace = widget.paceDefault;
+  /// live derivation. Сохранённый темп (settings.jsonc) перекрывает дефолт.
+  late int _pace = widget.paceKind == null
+      ? widget.paceDefault
+      : ref
+          .read(uiSettingsProvider.notifier)
+          .paceFor(widget.paceKind!, widget.paceDefault);
 
   bool _isEditing = false;
   bool _isDragging = false;
@@ -832,7 +843,15 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         selected: _pace == p,
                         accent: a,
                         th: th,
-                        onTap: () => setState(() => _pace = p),
+                        onTap: () {
+                          setState(() => _pace = p);
+                          final kind = widget.paceKind;
+                          if (kind != null) {
+                            unawaited(ref
+                                .read(uiSettingsProvider.notifier)
+                                .setPace(kind, p));
+                          }
+                        },
                       ),
                     Text(
                       t.progress.pacePerDay(unit: widget.unitShort),

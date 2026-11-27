@@ -7,11 +7,12 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
-import 'dart:ui' show VoidCallback;
+import 'dart:ui' show Rect, VoidCallback;
 
 import 'package:web/web.dart' as web;
 
 import 'platform_service.dart';
+import '../utils/window_geometry.dart';
 
 PlatformService platformService = const WebPlatformService();
 
@@ -19,7 +20,7 @@ class WebPlatformService implements PlatformService {
   const WebPlatformService();
 
   @override
-  Future<void> initWindow() async {
+  Future<void> initWindow({WindowGeometry? initialGeometry}) async {
     // В Web размер окна и заголовок контролируются браузером.
   }
 
@@ -105,4 +106,16 @@ class WebPlatformService implements PlatformService {
   Future<void> closeWindow() async {
     web.window.close();
   }
+
+  @override
+  Future<WindowGeometry?> getWindowGeometry() async => null;
+
+  @override
+  Future<void> applyWindowGeometry(WindowGeometry geometry) async {}
+
+  @override
+  Future<List<Rect>> getDisplayBounds() async => const <Rect>[];
+
+  @override
+  VoidCallback addWindowGeometryListener(VoidCallback onChanged) => () {};
 }

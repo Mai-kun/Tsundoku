@@ -21,6 +21,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import '../detail_types.dart';
+import '../../../shared/utils/ui_settings.dart';
 
 const int _kSegmentLimit = 60;
 const double _kRingRadius = 36;
@@ -87,7 +88,9 @@ class EpisodesTab extends ConsumerStatefulWidget {
 }
 
 class _EpisodesTabState extends ConsumerState<EpisodesTab> {
-  int _pace = 2;
+  /// Сохранённый темп эпизодов (settings.jsonc); 2 — стартовый дефолт.
+  late int _pace =
+      ref.read(uiSettingsProvider.notifier).paceFor(paceKindEpisode, 2);
   String _activeSeasonId = '';
   _EpisodeFilter _filter = _EpisodeFilter.all;
   bool _resetArmed = false;
@@ -623,7 +626,12 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         _PaceChip(
                           value: p,
                           selected: _pace == p,
-                          onTap: () => setState(() => _pace = p),
+                          onTap: () {
+                            setState(() => _pace = p);
+                            unawaited(ref
+                                .read(uiSettingsProvider.notifier)
+                                .setPace(paceKindEpisode, p));
+                          },
                         ),
                         const SizedBox(width: 6),
                       ],

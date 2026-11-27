@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/api_tokens_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
@@ -19,7 +20,7 @@ class _FakePlatformService implements PlatformService {
   }
 
   @override
-  Future<void> initWindow() async {}
+  Future<void> initWindow({dynamic initialGeometry}) async {}
   @override
   Future<void> setPreventClose(bool prevent) async {}
   @override
@@ -36,6 +37,18 @@ class _FakePlatformService implements PlatformService {
   Future<void> openExternalUrl(String url) async {}
   @override
   Future<void> closeWindow() async {}
+
+  @override
+  Future<WindowGeometry?> getWindowGeometry() async => null;
+
+  @override
+  Future<void> applyWindowGeometry(WindowGeometry geometry) async {}
+
+  @override
+  Future<List<Rect>> getDisplayBounds() async => const <Rect>[];
+
+  @override
+  VoidCallback addWindowGeometryListener(VoidCallback onChanged) => () {};
 }
 
 class _CapturingAdapter implements HttpClientAdapter {

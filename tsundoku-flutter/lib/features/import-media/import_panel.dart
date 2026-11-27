@@ -1,6 +1,7 @@
 /// 1:1 port of `mediatracker-ui/src/features/import-media/ImportPanel.svelte`.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -17,6 +18,7 @@ import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 enum ImportProvider {
   anilist('anilist', 'AniList', 'AL', 'JSON или профиль пользователя'),
@@ -142,9 +144,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   bool _showSkippedTitles = false;
   bool _templateCopied = false;
 
+  /// Дебаунс сохранения пресета при вводе никнейма/профиля.
+  Timer? _presetSaveTimer;
+
   @override
   void initState() {
     super.initState();
+    // Восстановление пресета провайдера по умолчанию (до первого build —
+    // без setState): настройки каждого провайдера живут в settings.importPresets.
+    _applyPresetToFields(ImportProvider.anilist);
+    _anilistUsernameController.addListener(_onTextFieldChanged);
+    _mangalibProfileController.addListener(_onTextFieldChanged);
+    _steamProfileController.addListener(_onTextFieldChanged);
     _loadListsAndSources();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -163,12 +174,178 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   @override
   void dispose() {
+    _presetSaveTimer?.cancel();
     _anilistUsernameController.dispose();
     _steamProfileController.dispose();
     _steamApiKeyController.dispose();
     _mangalibProfileController.dispose();
     _newListNameController.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------------
+  // Пресеты импорта: восстановление и сохранение (settings.importPresets).
+  // ------------------------------------------------------------------
+
+  void _onTextFieldChanged() {
+    // Ввод никнейма/ID — пишем пресет дебаунсом, чтобы не дёргать файл
+    // на каждый символ.
+    _presetSaveTimer?.cancel();
+    _presetSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) _persistPreset();
+    });
+  }
+
+  List<String> _statusesAsStrings() =>
+      _selectedStatuses.map((id) => '$id').toList()..sort();
+
+  /// Кладёт текущие поля выбранного провайдера в settings.importPresets.
+  void _persistPreset() {
+    final notifier = ref.read(uiSettingsProvider.notifier);
+    final existing = notifier.getImportPreset(_provider.id);
+    final targetListId = _addToList && _listMode == 'existing'
+        ? _targetListId
+        : null;
+    final statuses = _statusesAsStrings();
+
+    ImportPreset next;
+    switch (_provider) {
+      case ImportProvider.anilist:
+        next = existing.copyWith(
+          mode: _anilistMode == 'profile' ? 'profile' : 'file',
+          lastUsername: _anilistUsernameController.text.trim(),
+          selectedLists: statuses,
+          skipDuplicates: _skipDuplicates,
+          addToList: _addToList,
+          targetListId: targetListId,
+          clearTargetList: targetListId == null,
+          clearLastUsername: _anilistUsernameController.text.trim().isEmpty,
+        );
+      case ImportProvider.mangalib:
+        next = existing.copyWith(
+          mode: _mangalibMode == 'collector' ? 'collector' : 'file',
+          lastUsername: _mangalibProfileController.text.trim(),
+          selectedLists: statuses,
+          selectedSites: _mangalibSites.map((id) => '$id').toList()..sort(),
+          skipDuplicates: _skipDuplicates,
+          addToList: _addToList,
+          targetListId: targetListId,
+          clearTargetList: targetListId == null,
+          clearLastUsername: _mangalibProfileController.text.trim().isEmpty,
+          includeCustomFolders: _mangalibIncludeCustomFolders,
+        );
+      case ImportProvider.steam:
+        next = existing.copyWith(
+          mode: _steamMode == 'profile' ? 'profile' : 'file',
+          lastUsername: _steamProfileController.text.trim(),
+          selectedLists: statuses,
+          skipDuplicates: _skipDuplicates,
+          addToList: _addToList,
+          targetListId: targetListId,
+          clearTargetList: targetListId == null,
+          clearLastUsername: _steamProfileController.text.trim().isEmpty,
+          skipShortSessions: _steamSkipShortSessions,
+          syncAchievements: _steamSyncAchievements,
+        );
+      case ImportProvider.mal:
+      case ImportProvider.shikimori:
+      case ImportProvider.letterboxd:
+      case ImportProvider.goodreads:
+      case ImportProvider.anixart:
+      case ImportProvider.custom:
+        next = existing.copyWith(
+          mode: 'file',
+          selectedLists: statuses,
+          skipDuplicates: _skipDuplicates,
+          addToList: _addToList,
+          targetListId: targetListId,
+          clearTargetList: targetListId == null,
+        );
+    }
+    unawaited(notifier.setImportPreset(_provider.id, next));
+  }
+
+  /// Восстанавливает поля провайдера из settings.importPresets (если пресет
+  /// уже сохранялся — иначе остаются дефолты виджета).
+  void _applyPresetToFields(ImportProvider provider) {
+    final presets = ref.read(uiSettingsProvider).importPresets;
+    final preset = presets[provider.id];
+    if (preset == null) return;
+
+    final statuses = preset.selectedLists
+        .map((s) => int.tryParse(s))
+        .whereType<int>()
+        .toSet();
+
+    switch (provider) {
+      case ImportProvider.anilist:
+        _anilistMode = preset.mode == 'file' ? 'file' : 'profile';
+        final username = preset.lastUsername;
+        if (username != null) {
+          _anilistUsernameController.text = username;
+        }
+        if (statuses.isNotEmpty) {
+          _selectedStatuses
+            ..clear()
+            ..addAll(statuses);
+        }
+      case ImportProvider.mangalib:
+        _mangalibMode = preset.mode == 'file' ? 'file' : 'collector';
+        final profile = preset.lastUsername;
+        if (profile != null) {
+          _mangalibProfileController.text = profile;
+        }
+        if (preset.selectedSites.isNotEmpty) {
+          final sites = preset.selectedSites
+              .map((s) => int.tryParse(s))
+              .whereType<int>()
+              .where((id) => _socialLibSites.any((site) => site.id == id))
+              .toSet();
+          if (sites.isNotEmpty) _mangalibSites..clear()..addAll(sites);
+        }
+        if (statuses.isNotEmpty) {
+          _selectedStatuses
+            ..clear()
+            ..addAll(statuses);
+        }
+      case ImportProvider.steam:
+        _steamMode = preset.mode == 'file' ? 'file' : 'profile';
+        final profile = preset.lastUsername;
+        if (profile != null) {
+          _steamProfileController.text = profile;
+        }
+        final skipShort = preset.skipShortSessions;
+        if (skipShort != null) {
+          _steamSkipShortSessions = skipShort;
+        }
+        final syncAchievements = preset.syncAchievements;
+        if (syncAchievements != null) {
+          _steamSyncAchievements = syncAchievements;
+        }
+        if (statuses.isNotEmpty) {
+          _selectedStatuses
+            ..clear()
+            ..addAll(statuses);
+        }
+      case ImportProvider.mal:
+      case ImportProvider.shikimori:
+      case ImportProvider.letterboxd:
+      case ImportProvider.goodreads:
+      case ImportProvider.anixart:
+      case ImportProvider.custom:
+        if (statuses.isNotEmpty) {
+          _selectedStatuses
+            ..clear()
+            ..addAll(statuses);
+        }
+    }
+
+    _skipDuplicates = preset.skipDuplicates;
+    _addToList = preset.addToList;
+    if (preset.targetListId != null) {
+      _listMode = 'existing';
+      _targetListId = preset.targetListId;
+    }
   }
 
   Future<void> _loadListsAndSources() async {
@@ -299,6 +476,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _mangalibSites.add(id);
       }
     });
+    _persistPreset();
   }
 
   void _toggleStatus(int id) {
@@ -311,11 +489,16 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _selectedStatuses.add(id);
       }
     });
+    _persistPreset();
   }
 
   Future<void> _runImport() async {
     if (_busy) return;
     final t = ref.read(tProvider);
+    // Фиксируем пресет прямо перед импортом: никнейм мог быть введён
+    // меньше 500 мс назад (дебаунс сохранения ещё не сработал).
+    _presetSaveTimer?.cancel();
+    _persistPreset();
 
     final anilistProfile =
         _provider == ImportProvider.anilist && _anilistMode == 'profile';
@@ -872,6 +1055,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           _file = null;
                           _error = null;
                         });
+                        // Выбор провайдера: восстановить его сохранённый пресет
+                        // (галочки списков, сайты, режим, никнейм).
+                        _applyPresetToFields(p);
                       },
                       splashFactory: NoSplash.splashFactory,
                       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -1003,7 +1189,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: t.importModal.anilistProfileTab,
                 active: _anilistMode == 'profile',
-                onTap: () => setState(() => _anilistMode = 'profile'),
+                onTap: () { setState(() => _anilistMode = 'profile'); _persistPreset(); },
                 st: st,
               ),
             ),
@@ -1012,7 +1198,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: t.importModal.anilistFileTab,
                 active: _anilistMode == 'file',
-                onTap: () => setState(() => _anilistMode = 'file'),
+                onTap: () { setState(() => _anilistMode = 'file'); _persistPreset(); },
                 st: st,
               ),
             ),
@@ -1084,7 +1270,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: 'Steam профиль',
                 active: _steamMode == 'profile',
-                onTap: () => setState(() => _steamMode = 'profile'),
+                onTap: () { setState(() => _steamMode = 'profile'); _persistPreset(); },
                 st: st,
               ),
             ),
@@ -1093,7 +1279,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: 'Файл',
                 active: _steamMode == 'file',
-                onTap: () => setState(() => _steamMode = 'file'),
+                onTap: () { setState(() => _steamMode = 'file'); _persistPreset(); },
                 st: st,
               ),
             ),
@@ -1171,15 +1357,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   label: 'Пропускать игры с временем < 2 часов',
                   value: _steamSkipShortSessions,
                   accentColor: st.accent,
-                  onChanged: (v) =>
-                      setState(() => _steamSkipShortSessions = v ?? true),
+                  onChanged: (v) {
+                    setState(() => _steamSkipShortSessions = v ?? true);
+                    _persistPreset();
+                  },
                 ),
                 _buildCheckboxRow(
                   label: 'Синхронизировать достижения',
                   value: _steamSyncAchievements,
                   accentColor: st.accent,
-                  onChanged: (v) =>
-                      setState(() => _steamSyncAchievements = v ?? true),
+                  onChanged: (v) {
+                    setState(() => _steamSyncAchievements = v ?? true);
+                    _persistPreset();
+                  },
                 ),
               ],
             ),
@@ -1488,7 +1678,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               label: t.importModal.fileJsonCsv,
             ),
           ],
-          onChanged: (val) => setState(() => _mangalibMode = val),
+          onChanged: (val) {
+            setState(() => _mangalibMode = val);
+            _persistPreset();
+          },
         ),
         const SizedBox(height: 12),
 
@@ -1954,13 +2147,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             label: t.importModal.skipDuplicates,
             value: _skipDuplicates,
             accentColor: st.accent,
-            onChanged: (v) => setState(() => _skipDuplicates = v ?? true),
+            onChanged: (v) {
+              setState(() => _skipDuplicates = v ?? true);
+              _persistPreset();
+            },
           ),
           _buildCheckboxRow(
             label: t.importModal.addToList,
             value: _addToList,
             accentColor: st.accent,
-            onChanged: (v) => setState(() => _addToList = v ?? false),
+            onChanged: (v) {
+              setState(() => _addToList = v ?? false);
+              _persistPreset();
+            },
           ),
           if (_addToList) ...[
             const SizedBox(height: 8),
@@ -1981,14 +2180,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       _buildTabPill(
                         label: t.importModal.newList,
                         active: _listMode == 'new',
-                        onTap: () => setState(() => _listMode = 'new'),
+                        onTap: () {
+                          setState(() => _listMode = 'new');
+                          _persistPreset();
+                        },
                         st: st,
                       ),
                       const SizedBox(width: 8),
                       _buildTabPill(
                         label: t.importModal.existingList,
                         active: _listMode == 'existing',
-                        onTap: () => setState(() => _listMode = 'existing'),
+                        onTap: () {
+                          setState(() => _listMode = 'existing');
+                          _persistPreset();
+                        },
                         st: st,
                       ),
                     ],
@@ -2052,9 +2257,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           child: Text(l.name),
                         );
                       }).toList(),
-                      onChanged: (val) =>
-                          setState(() => _targetListId = val),
-                    ),
+                      onChanged: (val) {
+                        setState(() => _targetListId = val);
+                        _persistPreset();
+                      }),
                   ],
                 ],
               ),

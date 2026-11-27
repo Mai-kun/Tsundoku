@@ -7,13 +7,30 @@
 library;
 
 import 'dart:typed_data';
-import 'dart:ui' show VoidCallback;
+import 'dart:ui' show Rect, VoidCallback;
+
+import '../utils/window_geometry.dart';
 
 abstract interface class PlatformService {
   /// Инициализация параметров окна десктопного приложения (стартовый размер
   /// 1440×900, min 960×640, title "Tsundoku", тёмный фон #0d0f14).
-  /// На Web — no-op.
-  Future<void> initWindow();
+  /// [initialGeometry] — восстановленная из settings.jsonc геометрия (null —
+  /// дефолт 1440×900 по центру). На Web — no-op.
+  Future<void> initWindow({WindowGeometry? initialGeometry});
+
+  /// Текущая геометрия окна (размер + позиция + isMaximized) или null.
+  Future<WindowGeometry?> getWindowGeometry();
+
+  /// Применяет геометрию (setBounds; isMaximized → maximize()).
+  Future<void> applyWindowGeometry(WindowGeometry geometry);
+
+  /// Прямоугольники мониторов для клампа геометрии; пусто — платформа не даёт
+  /// информацию об экранах (web, сбой нативного вызова).
+  Future<List<Rect>> getDisplayBounds();
+
+  /// Регистрирует обработчик изменений геометрии окна (resize / move /
+  /// maximize / unmaximize); возвращает функцию отписки.
+  VoidCallback addWindowGeometryListener(VoidCallback onChanged);
 
   /// Включает/отключает перехват нативного закрытия окна (крестик `[✕]` / Alt+F4).
   Future<void> setPreventClose(bool prevent);

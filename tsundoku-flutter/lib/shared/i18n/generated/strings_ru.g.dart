@@ -2839,6 +2839,15 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get selectedFileLabel => 'Выбранный файл:';
 	@override String get title => 'Резервное копирование и восстановление';
 	@override String get typeToConfirm => 'Введите проверочное слово, чтобы подтвердить удаление:';
+	@override String get transferTitle => 'Перенос конфигурации (settings.jsonc)';
+	@override String get transferDescription => 'Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.';
+	@override String get transferExportButton => 'Экспортировать settings.jsonc';
+	@override String get transferImportButton => 'Импортировать settings.jsonc';
+	@override String get transferExporting => 'Экспорт…';
+	@override String get transferImporting => 'Применение…';
+	@override String get transferImportSuccess => 'Настройки применены';
+	@override String get transferImportSuccessDesc => 'settings.jsonc применён локально и на сервере.';
+	@override String get transferImportInvalid => 'Файл не является корректным JSON/JSONC.';
 }
 
 // Path: settingsModal.closeBehavior
@@ -4934,6 +4943,15 @@ extension on TranslationsRu {
 			'settingsModal.backup.selectedFileLabel' => 'Выбранный файл:',
 			'settingsModal.backup.title' => 'Резервное копирование и восстановление',
 			'settingsModal.backup.typeToConfirm' => 'Введите проверочное слово, чтобы подтвердить удаление:',
+			'settingsModal.backup.transferTitle' => 'Перенос конфигурации (settings.jsonc)',
+			'settingsModal.backup.transferDescription' => 'Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.',
+			'settingsModal.backup.transferExportButton' => 'Экспортировать settings.jsonc',
+			'settingsModal.backup.transferImportButton' => 'Импортировать settings.jsonc',
+			'settingsModal.backup.transferExporting' => 'Экспорт…',
+			'settingsModal.backup.transferImporting' => 'Применение…',
+			'settingsModal.backup.transferImportSuccess' => 'Настройки применены',
+			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc применён локально и на сервере.',
+			'settingsModal.backup.transferImportInvalid' => 'Файл не является корректным JSON/JSONC.',
 			'settingsModal.closeBehavior.ask' => 'Спрашивать при закрытии (по умолчанию)',
 			'settingsModal.closeBehavior.askDescription' => 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.',
 			'settingsModal.closeBehavior.description' => 'Выберите, как Tsundoku должен вести себя при закрытии окна интерфейса',
@@ -5430,6 +5448,8 @@ extension on TranslationsRu {
 			'stats.taste.sunkCostAdvice' => 'Учитываются брошенные тайтлы и оценки 5 и ниже.',
 			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} ч.',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} ч. (${percent}% всего времени) ушло на непонравившиеся или брошенные произведения',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.sunkCostOther' => 'Остальное',
 			'stats.taste.sunkCostTitle' => 'Синдром потерянного времени',
 			'stats.taste.sunkCostTitlesCount' => ({required num count}) => 'тайтлов в убыточной зоне: ${count}',
@@ -5439,8 +5459,6 @@ extension on TranslationsRu {
 			'stats.taste.traits.chapter_hunter' => 'Охотник за главами',
 			'stats.taste.traits.complex_plotlines' => 'Сюжетные арки',
 			'stats.taste.traits.cozy_vibes' => 'Уютная атмосфера',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.traits.deep_immersion' => 'Глубокое погружение',
 			'stats.taste.traits.depth_over_speed' => 'Глубина, а не скорость',
 			'stats.taste.traits.directorial_style' => 'Режиссерский почерк',

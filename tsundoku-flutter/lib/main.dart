@@ -29,6 +29,7 @@ import 'shared/platform/platform.dart';
 import 'shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
 import 'shared/theme/tsundoku_tokens.dart';
 import 'shared/ui/tsundoku_scroll.dart';
+import 'shared/utils/settings_jsonc_file.dart';
 import 'shared/utils/ui_settings.dart';
 import 'views/server_connect_view.dart';
 
@@ -73,7 +74,6 @@ Future<void> main(List<String> args) async {
   } else {
     ensureAppBindingInitialized();
   }
-  await platformService.initWindow();
 
   final cliUrl = parseCliUrl(args);
   final initialUrl = parseBaseUrl(args);
@@ -84,6 +84,10 @@ Future<void> main(List<String> args) async {
           : app_i18n.Locale.ru;
   await app_i18n.LocaleSettings.setLocale(initialLocale.appLocale);
 
+  // Восстановление геометрии окна из локального settings.jsonc (офлайн-зеркало
+  // единых настроек): размер/позиция клампятся под мониторы в initWindow.
+  final bootGeometry = await readBootWindowGeometry();
+
   FlutterError.onError = (details) {
     if (kDebugMode) FlutterError.presentError(details);
     _sendClientLog(
@@ -91,6 +95,8 @@ Future<void> main(List<String> args) async {
       details.stack?.toString(),
     );
   };
+
+  await platformService.initWindow(initialGeometry: bootGeometry);
 
   runApp(ProviderScope(
     overrides: [
@@ -104,6 +110,24 @@ Future<void> main(List<String> args) async {
       initialBaseUrl: initialUrl,
     ),
   ));
+}
+
+/// Читает settings.window из локального settings.jsonc (если файл есть).
+/// Сбой чтения/разбора — дефолт (1440×900 по центру).
+Future<WindowGeometry?> readBootWindowGeometry() async {
+  try {
+    final raw = await createSettingsJsoncFileStore().read();
+    if (raw == null) return null;
+    final parsed = parseJsonc(raw);
+    if (parsed is! Map<String, dynamic>) return null;
+    final window = parsed['window'];
+    if (window is! Map<String, dynamic>) return null;
+    // Нет ни размера, ни позиции — дефолтный показ (центр).
+    if (window['width'] == null && window['x'] == null) return null;
+    return WindowGeometry.fromJson(window);
+  } catch (_) {
+    return null;
+  }
 }
 
 void _sendClientLog(String message, String? stack) {

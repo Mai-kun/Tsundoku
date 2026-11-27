@@ -1,12 +1,14 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "backup").
 ///
 /// Вкладка «Резервная копия»:
+/// - Перенос конфигурации settings.jsonc (экспорт/импорт единого файла настроек)
 /// - Экспорт полного архива медиатеки (SQLite + обложки) в .zip
 /// - Экспорт таблицы данных (JSON / CSV)
 /// - Восстановление из .zip архива с подтверждением и отображением размера файла
 /// - Полный сброс медиатеки (Danger Zone) с обязательным вводом проверочного слова (УДАЛИТЬ)
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,7 @@ import '../../../shared/ui/button.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
+import '../../../shared/utils/ui_settings.dart';
 
 class BackupTab extends ConsumerStatefulWidget {
   const BackupTab({super.key});
@@ -34,6 +37,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   String? _exportingTableFormat; // 'json' | 'csv' | null
   bool _isRestoring = false;
   bool _isResetting = false;
+  bool _isExportingConfig = false;
+  bool _isImportingConfig = false;
 
   void _toast({
     required String title,
@@ -120,6 +125,71 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       );
     } finally {
       if (mounted) setState(() => _isRestoring = false);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Перенос конфигурации (settings.jsonc): экспорт и импорт единого файла.
+  // ------------------------------------------------------------------
+
+  Future<void> _handleExportConfig(Translations t) async {
+    if (_isExportingConfig) return;
+    setState(() => _isExportingConfig = true);
+    try {
+      // Серверный файл с комментариями — источник истины; локальный снимок —
+      // фолбэк, если сервер недоступен.
+      final raw = await ref.read(apiClientProvider).getUnifiedSettingsRaw() ??
+          UiSettingsController.composeLocalJsonc(
+              ref.read(uiSettingsProvider.notifier).unifiedSnapshot());
+      final bytes = Uint8List.fromList(utf8.encode(raw));
+      await platformService.saveFile(
+        suggestedName: 'settings.jsonc',
+        bytes: bytes,
+      );
+    } catch (e) {
+      _toast(
+        title: t.toast.actionFailed,
+        description: e.toString(),
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _isExportingConfig = false);
+    }
+  }
+
+  Future<void> _handleImportConfig(Translations t) async {
+    if (_isImportingConfig) return;
+    try {
+      final picked = await platformService.pickFile();
+      if (picked == null) return;
+
+      setState(() => _isImportingConfig = true);
+      final raw = utf8.decode(picked.bytes, allowMalformed: true);
+      final error = await ref
+          .read(uiSettingsProvider.notifier)
+          .applyImportedJsonc(raw);
+      if (!mounted) return;
+      if (error != null) {
+        _toast(
+          title: t.settingsModal.backup.transferTitle,
+          description: t.settingsModal.backup.transferImportInvalid,
+          type: ToastType.error,
+        );
+        return;
+      }
+      _toast(
+        title: t.settingsModal.backup.transferImportSuccess,
+        description: t.settingsModal.backup.transferImportSuccessDesc,
+        type: ToastType.success,
+      );
+    } catch (e) {
+      _toast(
+        title: t.toast.actionFailed,
+        description: e.toString(),
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _isImportingConfig = false);
     }
   }
 
@@ -441,6 +511,96 @@ class _BackupTabState extends ConsumerState<BackupTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 0. Configuration Transfer (settings.jsonc)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.bgSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.settingsModal.backup.transferTitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.settingsModal.backup.transferDescription,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TsundokuButton(
+                          variant: ButtonVariant.secondary,
+                          size: ButtonSize.md,
+                          loading: _isExportingConfig,
+                          disabled: _isImportingConfig,
+                          onPressed: _isExportingConfig
+                              ? null
+                              : () => _handleExportConfig(t),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!_isExportingConfig) ...[
+                                const Icon(LucideIcons.fileJson, size: 14),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                _isExportingConfig
+                                    ? t.settingsModal.backup.transferExporting
+                                    : t.settingsModal.backup.transferExportButton,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TsundokuButton(
+                          variant: ButtonVariant.secondary,
+                          size: ButtonSize.md,
+                          loading: _isImportingConfig,
+                          disabled: _isExportingConfig,
+                          onPressed: _isImportingConfig
+                              ? null
+                              : () => _handleImportConfig(t),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!_isImportingConfig) ...[
+                                const Icon(LucideIcons.fileUp, size: 14),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                _isImportingConfig
+                                    ? t.settingsModal.backup.transferImporting
+                                    : t.settingsModal.backup.transferImportButton,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
               // 1. Export Section
               Container(
                 padding: const EdgeInsets.all(20),

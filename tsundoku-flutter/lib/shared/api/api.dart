@@ -1317,6 +1317,61 @@ class TsundokuApi {
         parse: (json) => ReadingSettings.fromJson(json as Map<String, dynamic>),
       );
 
+  // ------------------------------------------------------------------
+  // Единый settings.jsonc (сервер — источник истины, клиент — зеркало).
+  // ------------------------------------------------------------------
+
+  /// GET /api/settings/unified: полный снимок настроек сырой картой — так
+  /// серверные секции (network, storage, …) сохраняются при PUT без
+  /// дублирующих DTO. null — сервер недоступен/ошибка.
+  Future<Map<String, dynamic>?> getUnifiedSettings() async {
+    try {
+      final json = await requestJson<Object?>('/api/settings/unified');
+      return json is Map<String, dynamic> ? json : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// PUT /api/settings/unified: атомарная запись всего файла на сервере.
+  /// Возвращает записанный снимок или null при ошибке.
+  Future<Map<String, dynamic>?> putUnifiedSettings(
+          Map<String, dynamic> config) =>
+      requestJson<Map<String, dynamic>?>(
+        '/api/settings/unified',
+        method: 'PUT',
+        body: config,
+        contentType: 'application/json',
+        parse: (json) => json is Map<String, dynamic> ? json : null,
+      ).catchError((Object _) => null);
+
+  /// GET /api/settings/unified/raw: сам комментированный файл (экспорт).
+  Future<String?> getUnifiedSettingsRaw() async {
+    try {
+      final response = await _fetch<String>(_opts(
+        '/api/settings/unified/raw',
+        responseType: ResponseType.plain,
+      ));
+      if (!_isOk(response)) return null;
+      final text = response.data;
+      return text is String && text.isNotEmpty ? text : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// POST /api/settings/unified/import: импорт комментированного файла
+  /// (перенос настроек с другого устройства). Возвращает применённый снимок.
+  Future<Map<String, dynamic>?> importUnifiedSettings(String raw) =>
+      requestJson<Map<String, dynamic>?>(
+        '/api/settings/unified/import',
+        method: 'POST',
+        body: raw,
+        contentType: 'application/json',
+        parse: (json) => json is Map<String, dynamic> ? json : null,
+      ).catchError((Object _) => null);
+
+
   Future<ReadingSettings> saveReadingSettings(ReadingSettings settings) =>
       requestJson<ReadingSettings>(
         '/api/settings/reading',

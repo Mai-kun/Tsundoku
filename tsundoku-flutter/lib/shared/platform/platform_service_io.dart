@@ -1,6 +1,6 @@
 /// Desktop/mobile (dart:io) имплементация платформенного фасада: буфер —
 /// super_clipboard, сохранение — file_picker (native save-dialog), внешние
-/// ссылки — url_launcher (xdg-open и аналоги).
+/// ссылки — url_launcher (xdg-open и аналоги), геометрия окна — window_manager.
 library;
 
 // ignore_for_file: deprecated_member_use
@@ -8,14 +8,17 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Offset, Rect, Size, VoidCallback;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/painting.dart' show Color, Size, VoidCallback;
+import 'package:flutter/painting.dart' show Color;
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'platform_service.dart';
+import '../utils/window_geometry.dart';
 
 PlatformService platformService = const IoPlatformService();
 
@@ -27,30 +30,152 @@ class _NativeCloseListener with WindowListener {
   void onWindowClose() => _onClose();
 }
 
+/// Resize/move/maximize/restore → один колбэк для сохранения геометрии.
+class _NativeGeometryListener with WindowListener {
+  final VoidCallback _onChanged;
+  _NativeGeometryListener(this._onChanged);
+
+  @override
+  void onWindowResize() => _onChanged();
+
+  @override
+  void onWindowMove() => _onChanged();
+
+  @override
+  void onWindowMaximize() => _onChanged();
+
+  @override
+  void onWindowUnmaximize() => _onChanged();
+}
+
 class IoPlatformService implements PlatformService {
   const IoPlatformService();
 
   static bool _windowInitialized = false;
 
+  bool get _isDesktopWindow =>
+      _windowInitialized &&
+      (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
+
   @override
-  Future<void> initWindow() async {
+  Future<void> initWindow({WindowGeometry? initialGeometry}) async {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       await windowManager.ensureInitialized();
       _windowInitialized = true;
-      const windowOptions = WindowOptions(
-        size: Size(1440, 900),
-        minimumSize: Size(960, 640),
-        center: true,
+
+      // Восстановление из settings.jsonc: размер+позиция с защитой от
+      // «окно уехало за пределы монитора» (мониторы могли поменяться).
+      WindowGeometry restored = initialGeometry ?? const WindowGeometry();
+      if (initialGeometry != null) {
+        restored = clampWindowGeometry(
+          initialGeometry,
+          minimumSize: const Size(960, 640),
+          displays: await _readDisplayBounds(),
+        );
+      }
+      final size = Size(restored.width.toDouble(), restored.height.toDouble());
+      final position = restored.x != null && restored.y != null
+          ? Offset(restored.x!.toDouble(), restored.y!.toDouble())
+          : null;
+
+      final windowOptions = WindowOptions(
+        size: size,
+        minimumSize: const Size(960, 640),
+        center: position == null,
         backgroundColor: Color(0xFF0D0F14),
         skipTaskbar: false,
         title: 'Tsundoku',
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
         await windowManager.setPreventClose(true);
+        // WindowOptions не умеет position — ставим сохранённую геометрию
+        // целиком после готовности окна (с already-clamped значениями).
+        if (position != null) {
+          await windowManager.setBounds(Rect.fromLTWH(
+            position.dx,
+            position.dy,
+            size.width,
+            size.height,
+          ));
+        }
+        if (restored.isMaximized) {
+          await windowManager.maximize();
+        }
         await windowManager.show();
         await windowManager.focus();
       });
     }
+  }
+
+  Future<List<Rect>> _readDisplayBounds() async {
+    try {
+      if (!Platform.isLinux && !Platform.isWindows && !Platform.isMacOS) {
+        return const <Rect>[];
+      }
+      return nativeapi.DisplayManager.instance
+          .getAll()
+          .map((display) => Rect.fromLTWH(
+                display.position.x.toDouble(),
+                display.position.y.toDouble(),
+                display.size.width.toDouble(),
+                display.size.height.toDouble(),
+              ))
+          .toList();
+    } catch (_) {
+      return const <Rect>[];
+    }
+  }
+
+  @override
+  Future<WindowGeometry?> getWindowGeometry() async {
+    if (!_isDesktopWindow) return null;
+    try {
+      final bounds = await windowManager.getBounds();
+      return WindowGeometry(
+        width: bounds.width.round(),
+        height: bounds.height.round(),
+        x: bounds.left.round(),
+        y: bounds.top.round(),
+        isMaximized: await windowManager.isMaximized(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> applyWindowGeometry(WindowGeometry geometry) async {
+    if (!_isDesktopWindow) return;
+    try {
+      if (geometry.isMaximized) {
+        await windowManager.maximize();
+        return;
+      }
+      if (await windowManager.isMaximized()) {
+        await windowManager.unmaximize();
+      }
+      await windowManager.setBounds(
+        Rect.fromLTWH(
+          (geometry.x ?? 0).toDouble(),
+          (geometry.y ?? 0).toDouble(),
+          geometry.width.toDouble(),
+          geometry.height.toDouble(),
+        ),
+      );
+    } catch (_) {
+      // Драйвер/композитор может отказаться: молча живём с текущей геометрией.
+    }
+  }
+
+  @override
+  Future<List<Rect>> getDisplayBounds() => _readDisplayBounds();
+
+  @override
+  VoidCallback addWindowGeometryListener(VoidCallback onChanged) {
+    if (!_isDesktopWindow) return () {};
+    final listener = _NativeGeometryListener(onChanged);
+    windowManager.addListener(listener);
+    return () => windowManager.removeListener(listener);
   }
 
   @override

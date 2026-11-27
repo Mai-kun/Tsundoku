@@ -132,6 +132,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _isExitModalOpen = false; // CloseAppModal ✓
   bool _exitModalForcePrompt = false;
   VoidCallback? _removeWindowCloseListener;
+  VoidCallback? _removeWindowGeometryListener;
+  Timer? _geometrySaveTimer;
+  WindowGeometry? _lastAppliedGeometry;
   bool _firstRunSetupRequired = false; // FirstRunStorageModal ✓
   final Map<String, SmoothScrollController> _viewScrollControllers =
       <String, SmoothScrollController>{};
@@ -211,11 +214,17 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     _removeWindowCloseListener = platformService.addWindowCloseListener(() {
       unawaited(handleExitClick(forcePrompt: false));
     });
+    // Геометрия окна: восстановление из settings.window + сохранение
+    // resize/move/maximize с дебаунсом 400 мс (settings.jsonc + сервер).
+    _removeWindowGeometryListener =
+        platformService.addWindowGeometryListener(_scheduleGeometrySave);
     // Конфиг вынесенных категорий до первого рендера роутинга + восстановление
     // последнего вынесенного view (readRoute откатил его на home).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ref.read(uiSettingsProvider.notifier).loadPersisted());
+      unawaited(ref.read(uiSettingsProvider.notifier).loadPersisted().then((_) {
+        _applySavedWindowGeometry();
+      }));
       ref
           .read(navigationCategoriesProvider.notifier)
           .loadNavigationCategories()
@@ -254,11 +263,49 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   void dispose() {
     _removeWindowCloseListener?.call();
     _removeWindowCloseListener = null;
+    _removeWindowGeometryListener?.call();
+    _removeWindowGeometryListener = null;
+    _geometrySaveTimer?.cancel();
     for (final ctrl in _viewScrollControllers.values) {
       ctrl.dispose();
     }
     _detailScroll.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------------
+  // Геометрия окна ↔ settings.window.
+  // ------------------------------------------------------------------
+
+  /// Восстановление сохранённой геометрии после загрузки настроек: если
+  /// пользователь двигал/ресайзил окно — применяем (кламп уже сделан в
+  /// initWindow; здесь повторяем на случай появления зеркала позже).
+  Future<void> _applySavedWindowGeometry() async {
+    final saved = ref.read(uiSettingsProvider).window;
+    if (saved == const WindowGeometry()) return;
+    if (saved == _lastAppliedGeometry) return;
+    _lastAppliedGeometry = saved;
+    try {
+      final displays = await platformService.getDisplayBounds();
+      final clamped = clampWindowGeometry(
+        saved,
+        minimumSize: const Size(960, 640),
+        displays: displays,
+      );
+      await platformService.applyWindowGeometry(clamped);
+    } catch (_) {
+      // Окно остаётся с геометрией по умолчанию.
+    }
+  }
+
+  /// Дебаунс 400 мс: пачка resize/move-событий превращается в одну запись.
+  void _scheduleGeometrySave() {
+    _geometrySaveTimer?.cancel();
+    _geometrySaveTimer = Timer(const Duration(milliseconds: 400), () async {
+      final geometry = await platformService.getWindowGeometry();
+      if (geometry == null) return;
+      await ref.read(uiSettingsProvider.notifier).setWindowGeometry(geometry);
+    });
   }
 
   SmoothScrollController _controllerFor(String viewKey) {

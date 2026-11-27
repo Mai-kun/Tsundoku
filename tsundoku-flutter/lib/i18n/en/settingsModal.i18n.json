@@ -85,7 +85,16 @@
     "selectFileButton": "Restore from file...",
     "selectedFileLabel": "Selected file:",
     "title": "Backup and Restore",
-    "typeToConfirm": "Type the confirmation word to confirm deletion:"
+    "typeToConfirm": "Type the confirmation word to confirm deletion:",
+    "transferTitle": "Configuration Transfer (settings.jsonc)",
+    "transferDescription": "One file with all app settings: window, appearance, import presets, pace, sources and proxies. Export it to move your setup to another device (including your phone), or import a file you saved earlier.",
+    "transferExportButton": "Export settings.jsonc",
+    "transferImportButton": "Import settings.jsonc",
+    "transferExporting": "Exporting…",
+    "transferImporting": "Applying…",
+    "transferImportSuccess": "Settings applied",
+    "transferImportSuccessDesc": "settings.jsonc has been applied here and on the server.",
+    "transferImportInvalid": "The file is not valid JSON/JSONC."
   },
   "closeBehavior": {
     "@ask": "Radio option title to prompt on window close",

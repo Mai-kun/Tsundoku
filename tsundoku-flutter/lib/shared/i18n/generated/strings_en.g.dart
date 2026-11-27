@@ -5302,6 +5302,33 @@ class Translations$settingsModal$backup$en {
 
 	/// en: 'Type the confirmation word to confirm deletion:'
 	String get typeToConfirm => 'Type the confirmation word to confirm deletion:';
+
+	/// en: 'Configuration Transfer (settings.jsonc)'
+	String get transferTitle => 'Configuration Transfer (settings.jsonc)';
+
+	/// en: 'One file with all app settings: window, appearance, import presets, pace, sources and proxies. Export it to move your setup to another device (including your phone), or import a file you saved earlier.'
+	String get transferDescription => 'One file with all app settings: window, appearance, import presets, pace, sources and proxies. Export it to move your setup to another device (including your phone), or import a file you saved earlier.';
+
+	/// en: 'Export settings.jsonc'
+	String get transferExportButton => 'Export settings.jsonc';
+
+	/// en: 'Import settings.jsonc'
+	String get transferImportButton => 'Import settings.jsonc';
+
+	/// en: 'Exporting…'
+	String get transferExporting => 'Exporting…';
+
+	/// en: 'Applying…'
+	String get transferImporting => 'Applying…';
+
+	/// en: 'Settings applied'
+	String get transferImportSuccess => 'Settings applied';
+
+	/// en: 'settings.jsonc has been applied here and on the server.'
+	String get transferImportSuccessDesc => 'settings.jsonc has been applied here and on the server.';
+
+	/// en: 'The file is not valid JSON/JSONC.'
+	String get transferImportInvalid => 'The file is not valid JSON/JSONC.';
 }
 
 // Path: settingsModal.closeBehavior
@@ -8240,6 +8267,15 @@ extension on Translations {
 			'settingsModal.backup.selectedFileLabel' => 'Selected file:',
 			'settingsModal.backup.title' => 'Backup and Restore',
 			'settingsModal.backup.typeToConfirm' => 'Type the confirmation word to confirm deletion:',
+			'settingsModal.backup.transferTitle' => 'Configuration Transfer (settings.jsonc)',
+			'settingsModal.backup.transferDescription' => 'One file with all app settings: window, appearance, import presets, pace, sources and proxies. Export it to move your setup to another device (including your phone), or import a file you saved earlier.',
+			'settingsModal.backup.transferExportButton' => 'Export settings.jsonc',
+			'settingsModal.backup.transferImportButton' => 'Import settings.jsonc',
+			'settingsModal.backup.transferExporting' => 'Exporting…',
+			'settingsModal.backup.transferImporting' => 'Applying…',
+			'settingsModal.backup.transferImportSuccess' => 'Settings applied',
+			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc has been applied here and on the server.',
+			'settingsModal.backup.transferImportInvalid' => 'The file is not valid JSON/JSONC.',
 			'settingsModal.closeBehavior.ask' => 'Ask on close (default)',
 			'settingsModal.closeBehavior.askDescription' => 'Show a prompt when closing the window: minimize to tray or exit.',
 			'settingsModal.closeBehavior.description' => 'Choose how Tsundoku behaves when the interface window is closed',
@@ -8736,6 +8772,8 @@ extension on Translations {
 			'stats.taste.sunkCostAdvice' => 'Includes dropped titles and scores of 5 or lower.',
 			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} h',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} h (${percent}% of your total time) went to titles you didn\'t enjoy or dropped',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.sunkCostOther' => 'Other',
 			'stats.taste.sunkCostTitle' => 'Lost time syndrome',
 			'stats.taste.sunkCostTitlesCount' => ({required num count}) => 'titles in the red zone: ${count}',
@@ -8745,8 +8783,6 @@ extension on Translations {
 			'stats.taste.traits.chapter_hunter' => 'Chapter hunter',
 			'stats.taste.traits.complex_plotlines' => 'Complex plotlines',
 			'stats.taste.traits.cozy_vibes' => 'Cozy vibes',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.traits.deep_immersion' => 'Deep immersion',
 			'stats.taste.traits.depth_over_speed' => 'Depth over speed',
 			'stats.taste.traits.directorial_style' => 'Directorial style',

@@ -1,394 +1,189 @@
 # 📖 Полное руководство по тестированию, аудиту и оптимизации Tsundoku
 
-В проекте Tsundoku развернута многоуровневая автономная система контроля качества, производительности, безопасности и доступности. Все проверки работают в headless/CLI режиме и запускаются как через оркестратор `task` (Go Task), так и через `npm`.
-
----
+> **Актуально для стека:** `.NET 10 NativeAOT` (сервер) + нативный `Flutter Desktop/Mobile` клиент (`tsundoku-flutter/`) + чистые Dart-скрипты (`scripts/*.dart`, только SDK-библиотеки, без Node.js).
+>
+> **Оркестрация:** [`Taskfile.yml`](../Taskfile.yml) — `task <имя>`; каждый пункт можно запускать и напрямую через `dart run scripts/<имя>.dart`.
 
 ## 📑 Оглавление
-1. [Архитектурный обзор (Fast Path vs Deep Audit)](#1-архитектурный-обзор)
-2. [Главные команды оркестрации (Taskfile и NPM)](#2-главные-команды-оркестрации)
-3. [Сводная таблица всех проверочных контуров и скриптов](#3-сводная-таблица-всех-проверочных-контуров-и-скриптов)
-4. [Быстрый контур качества и автофикса (`task fix`)](#4-быстрый-контур-качества-и-автофикса)
-5. [Статические проверки и линтеры](#5-статические-проверки-и-линтеры)
-6. [Браузерный контур CDP, Web Vitals & Playwright](#6-браузерный-контур-cdp-web-vitals--playwright)
-7. [Функциональные E2E сценарии Playwright (`checks/e2e`)](#7-функциональные-e2e-сценарии-playwright-checkse2e)
-8. [Автономные компонентные проверки UI (`checks/`)](#8-автономные-компонентные-проверки-ui-checks)
-9. [Бэкенд и База данных (.NET 10 + BenchmarkDotNet + SQLite)](#9-бэкенд-и-база-данных-net-10--benchmarkdotnet--sqlite)
-10. [Многоуровневый аудит безопасности](#10-многоуровневый-аудит-безопасности)
-11. [Визуальный регрессионный контроль (BackstopJS)](#11-визуальный-регрессионный-контроль-backstopjs)
-12. [Стресс-тестирование на 25k/500k элементов](#12-стресс-тестирование-на-25k500k-элементов)
-13. [AI UI/UX ревью интерфейса (Google Gemini Vision)](#13-ai-uiux-ревью-интерфейса-google-gemini-vision)
-14. [Руководство по настройке правил и бюджетов](#14-руководство-по-настройке-правил-и-бюджетов)
+
+1. [Архитектурный обзор](#1-архитектурный-обзор)
+2. [Главные команды оркестрации](#2-главные-команды-оркестрации)
+3. [Сводная таблица Dart-скриптов (`scripts/`)](#3-сводная-таблица-dart-скриптов-scripts)
+4. [Статический контур качества](#4-статический-контур-качества)
+5. [Тестирование: xUnit + flutter test + Golden](#5-тестирование-xunit--flutter-test--golden)
+6. [Бэкенд и База данных (.NET 10 + BenchmarkDotNet + SQLite)](#6-бэкенд-и-база-данных-net-10--benchmarkdotnet--sqlite)
+7. [Безопасность и зависимости](#7-безопасность-и-зависимости)
+8. [Нагрузочные и memory-испытания](#8-нагрузочные-и-memory-испытания)
+9. [AI UI/UX ревью интерфейса (Gemini)](#9-ai-uiux-ревью-интерфейса-gemini)
+10. [Правила и бюджеты](#10-правила-и-бюджеты)
 
 ---
 
 ## 1. Архитектурный обзор
 
-Пайплайн разделен на два взаимодополняющих контура:
+Tsundoku — персональный трекер медиатеки (книги/манга/аниме/ТВ/фильмы/игры) из двух частей:
 
-1. **Быстрый контур (Fast Path / `task fix` / `npm run fix`) — ~10-14 секунд**:
-   - Автоматическое форматирование исходников (Prettier, `dotnet format`).
-   - Автофикс антипаттернов верстки (De-slop) и микрооптимизаций C# (добавление забытых `.AsNoTracking()`).
-   - Параллельный запуск 11 статических анализаторов без поднятия браузера и сервера:
-     - TypeScript strict checks (`svelte-check` + `tsc`).
-     - ESLint 9 (TypeScript & Svelte 5).
-     - Stylelint с запретом layout thrashing и принудительными аппаратными свойствами (GPU transform/opacity).
-     - HTML-Validate (семантический стандарт DOM).
-     - Инспектор приглушённой палитры `check:colors` (защита матовой графитовой темы Obsidian от кислотных hex-цветов вне дизайн-токенов).
-     - Контроль `$state.raw` в коллекциях Svelte 5 (исключение оверхеда Deep Proxy).
-     - Проверка пространств имен Performance Marks (`tsundoku:*`).
-     - Поиск мертвого кода и неиспользуемых экспортов (`knip`).
-     - Детектор хардкода кириллицы в компонентах (`check:i18n`).
-     - Проверка целостности кодировки файлов и BOM (`check:leading-chars`).
-     - Инспектор сиротских файлов проверок (`check:orphans`).
-   - Быстрый C# `--selfcheck` (проверка DI, миграций и планов SQLite `EXPLAIN QUERY PLAN`).
+| Компонент | Технология | Что делает |
+| --- | --- | --- |
+| `MediaTracker.Server` | .NET 10, **NativeAOT**, ASP.NET Core Minimal API | REST API + SQLite (через `Microsoft.Data.Sqlite`/`e_sqlite3`), импорт офлайн-баз, внешний поиск/обложки, трей и лаунчер на десктопе |
+| `tsundoku-flutter/` | Flutter Desktop (Windows/Linux) + Android | Нативный клиент: подключается к серверу по HTTP (`connections.json`), мульти-подключение к нескольким серверам |
+| `MediaTracker.Tests` | xUnit + coverlet | Модульные и интеграционные тесты бэкенда (47 файлов) |
+| `MediaTracker.Benchmarks` | BenchmarkDotNet | Микробенчмарки горячих методов + сеялер стресс-БД |
+| `MediaTracker.Generators` | Source generators | Кодогенерация на этапе сборки |
+| `scripts/` | Dart (SDK-only) | Весь аудиторно-инструментальный контур: 18 скриптов + `sqlite_ffi.dart` |
 
-2. **Глубокий контур (Deep Audit / `task audit` / `npm run audit`) — ~1.5–2 минуты**:
-   - Автоматический запуск быстрого контура `task fix`.
-   - Изолированное поднятие тестового сервера на случайном порту с временной БД.
-   - Сборка фронтенда с контролем бюджетов чанков Vite (`< 150 KB` Gzip entry).
-   - Запуск консолидированного браузерного комбайна `checks/audit/browserSuite.runner.ts`:
-     - CDP-метрики (Layout, Recalc Style, DOM Nodes, JS Heap).
-     - Тест утечек памяти JS Heap (12 циклов навигации с Force GC).
-     - Геометрия DOM, коллизии и Fitts' law tap targets.
-     - Доступность Axe WCAG 2.1 AA.
-     - Попиксельные снапшоты Pixelmatch ключевых виджетов.
-     - Google Core Web Vitals (LCP, CLS, FID, FCP).
-   - Аудит UI Jank и Long Tasks (>50ms) при интеракциях + 144Hz framerate (`checks/e2e/jankAudit.check.ts`).
-   - Прогон C# тестов xUnit с покрытием Coverlet и фронтенд-тестов Vitest (v8).
-   - Сетевой замер wire payloads и сжатия API Gzip/Brotli на 500 элементах.
-   - Аудит фрагментации SQLite, freelist страниц и WAL checkpoint.
-   - Микропрофилирование алгоритмов (`BenchmarkDotNet`) и макропрофилирование ASP.NET Core под нагрузкой (`dotnet-trace`).
-   - Мультиуровневый аудит безопасности (NuGet CVEs, NPM production audit, Secret scan).
-   - **Умное кэширование**: если C#-код не менялся, повторный аудит занимает ~40 секунд благодаря валидации SHA-256 хэшей в `reports/.cache-manifest.json`.
-   - Генерация единого Markdown-отчета `docs/AUDIT_REPORT.md` и HTML-дашборда `docs/AUDIT_REPORT.html`.
+Ключевые продукты уровня приложения:
 
----
+- **`settings.jsonc`** — единый конфиг клиента (все выборки UI привязаны к нему; схема — `settings.schema.json`);
+- **`connections.json`** — список подключений клиента к серверам (мульти-подключение);
+- **локализация `slang`** — типизированные namespaces в `tsundoku-flutter/lib/i18n/en/` и `ru/`, кодогенерация `dart run slang`;
+- **`GenreResolver`** — Zero-Allocation разрешение жанров по каноническим латинским слагам из `MediaTracker.Server/Resources/genres-dictionary.json`; контракт локализации защищён тестом `genres_taxonomy_contract_test.dart`.
 
 ## 2. Главные команды оркестрации
 
-Запуск возможен как через утилиту `task` (Go Task), так и через `npm` из корня проекта:
+| Команда | Что делает |
+| --- | --- |
+| `task fix` | `dart format` (lib/test/scripts) + `dart run slang` + code smells с автофиксом + `dotnet format` |
+| `task check` | То же в режиме проверки без изменений (`dart format --set-exit-if-changed`, `flutter analyze`, smells, `dotnet format --verify-no-changes`) |
+| `task test` | Все тесты: `dotnet test` + `flutter test` |
+| `task build` | `bash ./build.sh` — единый конвейер сборки (Flutter UI → openapi.json → NativeAOT → `dist/Tsundoku-Portable`, на Linux ещё AppImage) |
+| `task seed` | Пересоздать богатую dev-БД (`data-dev/tracker.db`) |
+| `task screenshots` | Все 31 полноразмерных скриншота UI в `docs/images/` |
+| `task audit` | Полный комбайн аудита → `docs/AUDIT_REPORT.md` + `docs/AUDIT_REPORT.html` |
+| `task bench` | BenchmarkDotNet + замер памяти сервера |
 
-| Команда Task | Команда NPM | Описание |
-| :--- | :--- | :--- |
-| `task fix` | `npm run fix` | Автоформатирование, автофикс и запуск всех 11 статических чеков (~10-14 сек) |
-| `task test` | `npm test` | Прогон всех тестов бэкенда (xUnit) и фронтенда (Vitest) со сбором покрытия |
-| `task audit` | `npm run audit` | Полный глубокий сквозной аудит системы с генерацией итоговых отчетов |
-| — | `npm run audit -- --with-ai` | Полный аудит + автоматический запуск визуального AI UI/UX ревью через Gemini |
-| `task browser-suite` | `npm run check:browser-suite` | Запуск комбайна браузерного аудита (CDP, геометрия, a11y, snapshots, Web Vitals) |
-| `task check:jank` | `npm run check:jank` | Детекция Long Tasks (>50ms) и аудит плавности 144Hz при интеракциях |
-| `task check:orphans`| `npm run check:orphans` | Проверка отсутствия сиротских тестовых файлов на диске |
-| `task visual` | `npm run visual` | Сверка визуальных сценариев BackstopJS (Mobile, Tablet, Desktop) |
-| `task visual:approve` | `npm run visual:approve` | Принятие текущих скриншотов как эталонов для BackstopJS |
-| `task report` | `npm run report` | Перегенерация `docs/AUDIT_REPORT.md` и `docs/AUDIT_REPORT.html` по имеющимся артефактам |
-| `task security` | `npm run security` | Аудит уязвимостей (NuGet, NPM prod) и сканирование утечек приватных ключей |
-| `task stress` | `npm run test:stress` | Стресс-тест виртуального скролла и базы на 25 000 элементов на 144 FPS |
-| `task smells` | `npm run smells` | Инспектор микрооптимизаций C# и Svelte с формированием diff-подсказок |
-| — | `npm run review:ai` | Автономный запуск захвата скриншотов и отправка на дизайн-ревью в Gemini |
+Незаменимые точечные таски: `task i18n` (slang-кодогенерация), `task security`, `task openapi`, `task coverage`, `task smoke`, `task visual`, `task visual:approve` (golden-эталоны), `task genres:extract`.
 
----
+## 3. Сводная таблица Dart-скриптов (`scripts/`)
 
-## 3. Сводная таблица всех проверочных контуров и скриптов
+Все скрипты запускаются так: `dart run scripts/<имя>.dart [флаги]`. Никаких зависимостей: только `dart:io` / `dart:convert` / `dart:math` / `dart:ffi`.
 
-### 3.1. Скрипты оркестрации и инфраструктуры (`scripts/`)
+| Скрипт | Назначение | Артефакты |
+| --- | --- | --- |
+| `audit_runner.dart` | Оркестратор аудита: `fix / test / security / audit / visual / visual:approve / report`, SHA-256 кэш C#-бенчей | `reports/.cache-manifest.json` |
+| `generate_audit_report.dart` | Сводный отчёт (Markdown + HTML-дашборд, собственный GFM-рендерер) | `docs/AUDIT_REPORT.md`, `docs/AUDIT_REPORT.html` |
+| `seed_dev_db.dart` | Богатая детерминированная dev-БД: канонические слаги жанров, Noragami-фикстуры, история, NeedsReview | `data-dev/tracker.db` |
+| `capture_docs_screenshots.dart` | Поднимает сервер на seeded БД и гоняет Flutter screenshot-runner | `docs/images/*.png` (31 шт.) |
+| `inspect_code_smells.dart` | Микрооптимизации C# (EF/LINQ/Span) + Dart/Flutter (`--fix` для автофикса) | `reports/code-smells.json` |
+| `audit_animations.dart` | Аудит анимаций Flutter-виджетов (контроллеры, кривые, blur-цена, dispose) | `reports/animation-audit.json`, `tsundoku-flutter/ANIMATION_AUDIT.md` |
+| `security_audit.dart` | NuGet CVE + `flutter pub outdated` + скан секретов | `reports/security-audit.json` |
+| `inspect_sqlite_health.dart` | PRAGMA integrity/freelist/checkpoint через `sqlite_ffi.dart` | `reports/sqlite-health.json` |
+| `extract_offline_genres.dart` | Сверка тегов офлайн-баз со словарём жанров (read-only) | консоль |
+| `measure_api_payloads.dart` | Raw/Gzip/Brotli размеры + латентность эндпоинтов против бюджетов | `reports/api-payloads.json` |
+| `measure_memory.dart` | RSS/GC-heap сервера: cold idle → stress → trim-memory | `reports/memory-benchmark.json` |
+| `run_benchmarks.dart` | BenchmarkDotNet (Release, ShortRunJob) + проверка бюджетов | `reports/benchmarks-summary.json` |
+| `profile_backend.dart` | Макропрофилирование: EventPipe → SpeedScope + counters, Top-10 методов | `reports/backend-profile-summary.json` |
+| `stress_test.dart` | Нагрузочный тест API (`--count=<N>`, пул обложек, UX-вердикт) | `reports/stress/result-*.json` |
+| `parse_backend_coverage.dart` | Разбор Cobertura XML (coverlet), фильтр NuGet-шума | `reports/backend-coverage.json` |
+| `parse_frontend_coverage.dart` | Разбор `tsundoku-flutter/coverage/lcov.info` | `reports/frontend-coverage.json` |
+| `smoke_test_artifact.dart` | Smoke собранного артефакта: boot, API, UI-бандл, лог, graceful shutdown | exit code |
+| `ai_ui_review.dart` | Gemini-ревью скриншотов (нужен `GEMINI_API_KEY`) | `reports/ai-ui-review.json` |
+| `sqlite_ffi.dart` | Общая библиотека: SQLite через `dart:ffi` + `e_sqlite3.dll` проекта | — |
 
-| Скрипт / Утилита | Расположение | Команда запуска | Поддерживаемые флаги и аргументы | Генерируемый артефакт в `reports/` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Audit Runner** | `scripts/audit_runner.dart` | `dart run scripts/audit_runner.dart [cmd]` | `fix`, `test`, `audit`, `security`, `visual`, `visual:approve`, `report`<br>`--with-ai` (включает вызов Gemini Vision при аудите) | Консолидирует запуск и валидирует артефакты; обновляет `reports/.cache-manifest.json` |
-| **Report Generator** | `scripts/generate_audit_report.dart` | `dart run scripts/generate_audit_report.dart` | Без аргументов. Считывает все `reports/*.json` | `docs/AUDIT_REPORT.md`, `docs/AUDIT_REPORT.html` |
-| **Code Smells Inspector** | `scripts/inspect_code_smells.dart` | `dart run scripts/inspect_code_smells.dart` | `--fix` (автоматически применяет исправления микрооптимизаций в коде C# и Svelte) | `reports/code-smells.json` |
-| **SQLite Health** | `scripts/inspect_sqlite_health.dart` | `dart run scripts/inspect_sqlite_health.dart` | `[dbPath]` (опциональный путь к файлу БД, по умолчанию `tracker.dev.db`) | `reports/sqlite-health.json` |
-| **API Payloads Profiler** | `scripts/measure_api_payloads.dart` | `scripts/measure_api_payloads.dart` | Переменная окружения `TS_BASE` (URL работающего сервера; если не задан — поднимает изолированный) | `reports/api-payloads.json` |
-| **Backend Coverage Parser**| `scripts/parse_backend_coverage.dart` | `dart run scripts/parse_backend_coverage.dart` | Без аргументов. Фильтрует зависимости и парсит Cobertura XML | `reports/backend-coverage.json` |
-| **Frontend Coverage Parser**| `scripts/parse_frontend_coverage.dart` | `dart run scripts/parse_frontend_coverage.dart` | Без аргументов. Парсит Vitest v8 coverage | `reports/frontend-coverage.json` |
-| **Backend Macroprofiler** | `scripts/profile_backend.dart` | `dart run scripts/profile_backend.dart` | `--gcdump` (собирает снимок кучи `.gcdump` наряду со SpeedScope трейсом) | `reports/backend-profile-summary.json`, `reports/trace/*.nettrace` |
-| **BenchmarkDotNet Runner** | `scripts/run_benchmarks.dart` | `dart run scripts/run_benchmarks.dart` | `--skip-run` (пропускает выполнение и парсит существующие логи бенчмарков) | `reports/benchmarks-summary.json`, `reports/sqlite-query-plans.json` |
-| **Multi-layer Security** | `scripts/security_audit.dart` | `dart run scripts/security_audit.dart` | Без аргументов. Сканирует NuGet, NPM prod, регулярки секретов | `reports/security-audit.json` |
-| **144Hz Stress Tester** | `scripts/stress_test.dart` | `dart run scripts/stress_test.dart` | `--count=<N>` (количество элементов, по умолчанию 25000)<br>`--headless` (запуск без GUI)<br>`--port=<N>` (порт тестового сервера) | `reports/stress/result-*.json` |
-| **AI UI/UX Review** | `scripts/ai_ui_review.dart` | `dart run scripts/ai_ui_review.dart` | Переменные окружения: `GEMINI_API_KEY`, `HTTP_PROXY`, `HTTPS_PROXY` | `reports/ai-ui-review.json` |
+Порты для временных серверов, чтобы не конфликтовать: `5199` (screenshots), `5198` (payloads/seed), `5197` (ai-review), `5055` (smoke).
 
----
+## 4. Статический контур качества
 
-### 3.2. Статический контур и линтеры (`mediatracker-ui/`)
-
-| Проверка | Расположение | Команда запуска | Поддерживаемые флаги и аргументы | Генерируемый артефакт в `reports/` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Инспектор палитры** | `checks/static/checkMutedColors.check.ts` | `npm run check:colors` | Без аргументов. Сканирует `src/**/*.{svelte,css}` на кислотные hex и яркие bg-заливки | `reports/muted-colors.json` |
-| **Детектор сирот** | `checks/static/orphanChecks.check.ts` | `npm run check:orphans` | `--strict` (завершает процесс с кодом 1 при обнаружении сирот) | `reports/orphan-checks.json` |
-| **De-slop & UI Math** | `checks/deslopAndUiMath.check.ts` | `npm run check:deslop` | `--fix` (автоматически исправляет произвольные отступы и inline-стили) | `reports/deslop-summary.json` |
-| **HTML Validate** | `checks/htmlValidate.check.ts` | `npm run check:html` | `--fix` (автоматически исправляет форматирование тегов) | `reports/html-validate.json` |
-| **Svelte 5 $state.raw** | `checks/stateRaw.check.ts` | `npm run check:state-raw` | Без аргументов. Проверяет коллекции на отсутствие Deep Proxy | Вывод в консоль |
-| **Bundle Budget** | `checks/bundleBudget.check.ts` | `npm run check:bundle` | `BUDGET_ENTRY_JS_GZIP_KB`, `BUDGET_TOTAL_JS_GZIP_KB`, `BUDGET_CSS_GZIP_KB` | `reports/bundle-summary.json`, `reports/bundle-stats.html` |
-| **Хардкод i18n** | `checks/i18nHardcode.check.cjs` | `npm run check:i18n` | Без аргументов. Сканирует кириллические литералы вне словарей | Вывод в консоль |
-| **Кодировки и BOM** | `checks/leadingChars.check.cjs` | `npm run check:leading-chars`| Без аргументов. Ищет BOM и поврежденные ANSI-символы | Вывод в консоль |
-| **Perf Marks Namespaces**| `checks/perfMarks.check.ts` | `npm run check:perf-marks` | Без аргументов. Проверяет префикс `tsundoku:*` | Вывод в консоль |
-| **Deadcode (Knip)** | `knip.json` | `npm run check:deadcode` | Флаги утилиты Knip | Вывод в консоль |
-| **ESLint 9** | `eslint.config.js` | `npm run lint:es` | Стандартные флаги ESLint (`--fix`) | Вывод в консоль |
-| **Stylelint** | `.stylelintrc.json` | `npm run lint:css` | Стандартные флаги Stylelint (`--fix`) | Вывод в консоль |
-| **Prettier & De-slop** | `.prettierrc` | `npm run format:fix` | Без аргументов. Форматирует весь код и правит de-slop | Форматирование на месте |
-| **Svelte Check & TS** | `tsconfig.app.json` | `npm run check` | Без аргументов (`svelte-check` + `tsc`) | Вывод в консоль |
-
----
-
-### 3.3. Браузерный аудит и CDP-профилирование (`checks/audit/`)
-
-| Проверка | Расположение | Команда запуска | Поддерживаемые флаги и аргументы | Генерируемый артефакт в `reports/` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Главный браузерный комбайн** | `checks/audit/browserSuite.runner.ts` | `npm run check:browser-suite` | Запускает фазы 1-6 последовательно в одном изолированном браузере | `reports/browser-suite-summary.json` |
-| **CDP Profiler** | `checks/audit/cdpProfiler.check.ts` | `npm run check:cdp` | Замеряет Layout, Recalc, DOM Nodes, JS Heap и утечки памяти (12 циклов) | `reports/cdp-performance.json` |
-| **Layout Geometry** | `checks/audit/layoutGeometry.check.ts` | `npm run check:geometry` | Проверяет горизонтальный скролл, коллизии и Fitts' law на 3 брейкпоинтах | `reports/layout-geometry.json` |
-| **Axe Accessibility**| `checks/audit/axeAccessibility.check.ts` | `npm run check:a11y` | Сканирует WCAG 2.1 AA нарушения (critical и serious) | `reports/axe-accessibility.json` |
-| **Visual Snapshots** | `checks/audit/visualSnapshots.check.ts` | `npm run check:snapshots` | `--update` (обновляет эталонные PNG-снапшоты в `checks/harness/__snapshots__/`)<br>`UPDATE_SNAPSHOTS=true` | `reports/visual-snapshots.json`, `reports/visual-diffs/*.png` |
-| **Core Web Vitals** | `checks/audit/webVitals.check.ts` | `npm run check:web-vitals` | Замеряет LCP, CLS, FID, FCP в реальных сценариях взаимодействия | `reports/web-vitals.json` |
-| **BackstopJS Runner**| `checks/audit/runBackstop.ts` | `npm run visual:test`<br>`npm run visual:approve` | `test` (прогон регресса)<br>`reference` / `approve` (сохранение эталонов) | `reports/backstop-summary.json`, `reports/backstop_data/html_report/` |
-
----
-
-### 3.4. E2E сценарии и Jank-аудит (`checks/e2e/`)
-
-Все сценарии поддерживают переменные окружения:
-- `TS_BASE` или `TARGET_URL`: базовый URL приложения (по умолчанию `http://localhost:5000` или поднимаемый изолированный тестовый сервер).
-- `TS_BROWSER_CHANNEL`: указание браузера (например, `chromium`, `msedge`).
-
-| Команда | Файл проверки | Проверяемый сценарий | Артефакт |
-| :--- | :--- | :--- | :--- |
-| `npm run check:jank` | `checks/e2e/jankAudit.check.ts` | Детекция Long Tasks (>50ms) при интеракциях и 144Hz rAF micro-jank | `reports/jank-audit.json` |
-| `npm run check:achievements-buttons` | `checks/e2e/achievementsButtons.check.ts` | Интерактивные кнопки достижений в карточках игр | Консоль |
-| `npm run check:cards` | `checks/e2e/cards.check.ts` | Рендеринг всех типов карточек медиа, степперы прогресса, ховер-префетч | Консоль |
-| `npm run check:category-switch` | `checks/e2e/categorySwitch.check.ts` | Мгновенное переключение категорий (Anime, Manga, Games, Movies, TV) | Консоль |
-| `npm run check:diag-scenarios` | `checks/e2e/diagScenarios.check.ts` | Стресс-фильтрация, комбинированные фильтры и навигация | Консоль |
-| `npm run check:external-sources` | `checks/e2e/externalSources.check.ts` | Работа внешних провайдеров метаданных (AniList, Shikimori, RAWG, TMDB) | Консоль |
-| `npm run check:game-payloads` | `checks/e2e/gamePayloads.check.ts` | Кэширование детальных пейлоадов игр и DLC | Консоль |
-| `npm run check:history-delete` | `checks/e2e/historyDelete.check.ts` | Удаление записей хронологии и пересчет счетчиков | Консоль |
-| `npm run check:jobs-queue` | `checks/e2e/jobsQueue.check.ts` | Очередь фоновых задач синхронизации и импорта | Консоль |
-| `npm run check:lists` | `checks/e2e/lists.check.ts` | Создание, редактирование и фильтрация умных списков | Консоль |
-| `npm run check:nav-detail` | `checks/e2e/navDetail.check.ts` | Переход в деталку тайтла, рендеринг аккордеонов и сезонов | Консоль |
-| `npm run check:nav-overlap` | `checks/e2e/navOverlap.check.ts` | Проверка перекрытия элементов мобильным таббаром | Консоль |
-| `npm run check:overview-ladder` | `checks/e2e/overviewLadder.check.ts` | Двухколоночный макет Overview и расчет высоты колонок | Консоль |
-| `npm run check:popover` | `checks/e2e/popover.check.ts` | Позиционирование и закрытие поповера статуса | Консоль |
-| `npm run check:ratings-settled` | `checks/e2e/ratingsSettled.check.ts` | Расчет и отображение агрегированного рейтинга | Консоль |
-| `npm run check:regression-fixes` | `checks/e2e/regressionFixes.check.ts` | Проверка регрессионных правок в редактировании тайтла | Консоль |
-| `npm run check:related` | `checks/e2e/related.check.ts` | Франшизы, сиквелы/приквелы и связанные медиа | Консоль |
-| `npm run check:release-dates` | `checks/e2e/releaseDates.check.ts` | Отображение дат выхода и онгоингов | Консоль |
-| `npm run check:relink` | `checks/e2e/relink.check.ts` | Смена источника метаданных (перепривязка ID) | Консоль |
-| `npm run check:score-stack` | `checks/e2e/scoreStack.check.ts` | Стекинг бейджей рейтинга на постерах | Консоль |
-| `npm run check:search-modal` | `checks/e2e/searchModal.check.ts` | Модальное окно глобального поиска (`Ctrl+K`) | Консоль |
-| `npm run check:seasons` | `checks/e2e/seasons.check.ts` | Раскрытие аккордеонов сезонов и серий сериалов | Консоль |
-| `npm run check:tokens` | `checks/e2e/tokens.check.ts` | Валидация вычисленных значений CSS-токенов темы | Консоль |
-| `npm run check:tools-and-search` | `checks/e2e/toolsAndSearch.check.ts` | Инструменты пакетной обработки и расширенный поиск | Консоль |
-| `npm run check:virtual-grid` | `checks/e2e/virtualGrid.check.ts` | Динамический виртуальный скроллинг сетки (TanStack Virtual) | Консоль |
-| `npm run check:visual-qa` | `checks/e2e/visualQa.check.ts` | Сквозной визуальный проход по всем страницам. Флаг: `[scenarioName]` | Консоль |
-
----
-
-### 3.5. Автономные компонентные проверки (`checks/`)
-
-| Команда | Файл проверки | Назначение |
-| :--- | :--- | :--- |
-| `npm run check:chronicle` | `checks/chronicleTimeline.check.ts` | Логика группировки и сортировки хронологии просмотров |
-| `npm run check:client-errors` | `checks/clientErrors.check.ts` | Перехват необработанных ошибок в клиенте и отображение тостов |
-| `npm run check:cover` | `checks/coverUrl.check.ts` | Валидация URL обложек, фоллбэков и проксирования изображений |
-| `npm run check:detailed-score` | `checks/detailedScore.check.ts` | Форматирование и округление детального скоринга |
-| `npm run check:external-mapping` | `checks/externalMapping.check.ts` | Маппинг внешних сущностей AniList/TMDB в модель Tsundoku |
-| `npm run check:prefetch` | `checks/prefetchCache.check.ts` | Кэш предзагрузки метаданных при наведении курсора |
-| `npm run check:related-matching`| `checks/relatedMatching.check.ts` | Алгоритм сопоставления связанных тайтлов |
-| `npm run check:series-step` | `checks/seriesStep.check.ts` | Логика инкремента эпизодов и завершения сезона |
-| `npm run check:stale` | `checks/staleTriage.check.ts` | Сортировка и фильтрация заброшенных тайтлов |
-| `npm run check:time-budget` | `checks/timeBudget.check.ts` | Расчет затраченного времени на медиа (часы/минуты) |
-| `npm run check:virtual-grid-rows` | `checks/virtualGridRows.check.ts` | Математика расчета колонок и рядов виртуального грида |
-
----
-
-## 4. Быстрый контур качества и автофикса
-
-Запуск:
 ```bash
-task fix
-# или
-npm run fix
+task check          # всё сразу
+# или по отдельности:
+dart format --output=none --set-exit-if-changed tsundoku-flutter/lib tsundoku-flutter/test scripts
+cd tsundoku-flutter && flutter analyze
+dotnet format --verify-no-changes
+dart run scripts/inspect_code_smells.dart
 ```
 
-Включает:
-1. `check:orphans` — гарантия, что ни один проверочный файл не забыт.
-2. `inspect_code_smells.dart --fix` — автофикс микрооптимизаций C# (например, добавление `.AsNoTracking()`).
-3. `format:fix` — форматирование Prettier + автофикс De-slop верстки.
-4. `dotnet format` — форматирование C#-кода.
-5. Параллельный запуск 11 проверок:
-   - `check` (TypeScript strict)
-   - `lint:es` (ESLint 9)
-   - `lint:css` (Stylelint GPU)
-   - `check:html` (HTML-Validate)
-   - `check:colors` (инспектор приглушённой палитры)
-   - `check:deslop` (AST De-slop)
-   - `check:state-raw` (Svelte 5 reactivity)
-   - `check:perf-marks` (Performance Marks)
-   - `check:deadcode` (Knip)
-   - `check:i18n` (поиск хардкода кириллицы)
-   - `check:leading-chars` (целостность BOM/ANSI)
-6. `dotnet run ... -- --selfcheck` — быстрая внутренняя самодиагностика сервера.
+- **`flutter analyze`** — линтер Flutter (0 допущенных замечаний в CI-базе).
+- **`inspect_code_smells.dart`** — инспектор микрооптимизаций: C# (`EF-NoTracking`, `LINQ-Optimizations`, `Generated-Regex`, `Span-Allocations`) и Dart (`Flutter-Duplicate-Style`, `Dart-Uncached-Regex`, `Dart-Magic-Numbers`, `Dart-Nested-Ternary`, `Heavy-Event-Debounce`). Флаг `--fix` безопасно исправляет C#-правила в файле.
+- **`audit_animations.dart`** — статический аудит анимаций: контроллеры без `dispose`, `vsync`, неявные `Animated*` без `curve`, `BackdropFilter`-цена, анимации внутри `build()`.
+- **`anti_slop_guard_test.dart`** (`tsundoku-flutter/test/architecture/`) — архитектурный анти-slop страж, выполняется на каждом `flutter test`: запрещает декоративные эмодзи в коде UI, uppercase-kickers, material-`labelText`/тавтологический `hintText`, протекание типов медиа в жанры.
 
----
+## 5. Тестирование: xUnit + flutter test + Golden
 
-## 5. Статические проверки и линтеры
+### 5.1. C# — xUnit + coverlet (`MediaTracker.Tests`, 47 файлов)
 
-### Инспектор приглушённой палитры (`check:colors`)
-- **Файл:** `mediatracker-ui/checks/static/checkMutedColors.check.ts`
-- **Команда:** `npm run check:colors` (или `task fix`)
-- **Назначение:** Следит за соблюдением строгой матовой эстетики Obsidian Dark Canvas (`#0d0f14`). Запрещает использование «кислотных» (неоновых) hex-значений вне `src/app/tokens.css` и неподавленных ярких Tailwind-заливок без прозрачности или модификаторов (`hover:`, `/10` и т.д.).
-- **Артефакт:** `reports/muted-colors.json`.
-
-### Детектор сиротских скриптов (`check:orphans`)
-- **Файл:** `mediatracker-ui/checks/static/orphanChecks.check.ts`
-- **Команда:** `npm run check:orphans` (поддерживает флаг `--strict`)
-- **Назначение:** Сканирует все проверочные скрипты на диске (`scripts/*.dart`) и сверяет их регистрацию в `Taskfile.yml` и контурах исполнения. Должно быть строго **0 сирот**.
-- **Артефакт:** `reports/orphan-checks.json`.
-
----
-
-## 6. Браузерный контур CDP, Web Vitals & Playwright
-
-### Консолидированный комбайн (`check:browser-suite`)
-- **Файл:** `mediatracker-ui/checks/audit/browserSuite.runner.ts`
-- **Команда:** `npm run check:browser-suite` (или `task browser-suite`)
-- **Фазы исполнения:**
-  1. **Lazy Chunks:** проверка загрузки бандла и асинхронных чанков.
-  2. **CDP Profiler:** замер Layout, Recalc Style, DOM Nodes, JS Heap и 12 циклов навигации с Force GC.
-  3. **Layout Geometry:** коллизии, горизонтальный скролл, законы Фиттса.
-  4. **Axe Accessibility:** аудит доступности WCAG 2.1 AA.
-  5. **Visual Snapshots:** попиксельная сверка компонентов через Pixelmatch.
-  6. **Core Web Vitals:** сбор LCP, CLS, FID, FCP через PerformanceObserver.
-- **Артефакты:** `reports/browser-suite-summary.json`, `reports/cdp-performance.json`, `reports/layout-geometry.json`, `reports/axe-accessibility.json`, `reports/visual-snapshots.json`, `reports/web-vitals.json`.
-
-### UI Jank & 144Hz Frame Budget (`check:jank`)
-- **Файл:** `mediatracker-ui/checks/e2e/jankAudit.check.ts`
-- **Команда:** `npm run check:jank` (или `task check:jank`)
-- **Назначение:** Отслеживает Long Tasks (>50ms) при пользовательских взаимодействиях, а также выполняет rAF-сэмплирование для контроля бюджета кадра 144Hz (6.94 ms на кадр).
-- **Артефакт:** `reports/jank-audit.json`.
-
----
-
-## 7. Функциональные E2E сценарии Playwright (`checks/e2e`)
-
-В каталоге `mediatracker-ui/checks/e2e/` сосредоточены 26 функциональных сценариев, проверяющих все ключевые пользовательские флоу (поиск `Ctrl+K`, редактирование тайтлов, фильтрация, виртуальная сетка, умные списки, интеграция с провайдерами). Все они запускаются изолированно или по отдельности через `npm run check:<name>`.
-
----
-
-## 8. Автономные компонентные проверки UI (`checks/`)
-
-В каталоге `mediatracker-ui/checks/` находятся 11 быстрых изолированных проверок бизнес-логики фронтенда (расчет времени, виртуализация строк, кэширование обложек, сопоставление франшиз). Они запускаются автономно и тестируют алгоритмическую корректность компонентов интерфейса.
-
----
-
-## 9. Бэкенд и База данных (.NET 10 + BenchmarkDotNet + SQLite)
-
-### Модульное и интеграционное тестирование
-- **Команда:** `task test` / `npm test`
-- **Бэкенд:** `MediaTracker.Tests/MediaTracker.Tests.csproj` (xUnit + Coverlet Cobertura).
-- **Фронтенд:** `mediatracker-ui` (Vitest v8).
-- **Артефакты:** `reports/backend-coverage.json`, `reports/frontend-coverage.json`.
-
-### Микропрофилирование BenchmarkDotNet
-- **Команда:** `task benchmarks` / `dart run scripts/run_benchmarks.dart`
-- **Флаг:** `--skip-run` (только парсинг существующих артефактов).
-- **Артефакты:** `reports/benchmarks-summary.json`, `reports/sqlite-query-plans.json`.
-
-### Макропрофилирование под нагрузкой
-- **Команда:** `task profile-backend` / `dart run scripts/profile_backend.dart`
-- **Флаг:** `--gcdump` (сбор снимка памяти).
-- **Артефакты:** `reports/backend-profile-summary.json`, `reports/trace/*.nettrace`.
-
-### Здоровье и целостность SQLite
-- **Команда:** `task sqlite-health` / `dart run scripts/inspect_sqlite_health.dart`
-- **Артефакт:** `reports/sqlite-health.json`.
-
-### Замер сетевых пейлоадов API (Wire Efficiency)
-- **Команда:** `task api-payloads` / `scripts/measure_api_payloads.dart`
-- **Артефакт:** `reports/api-payloads.json`.
-
----
-
-## 10. Многоуровневый аудит безопасности
-
-Запуск:
 ```bash
-task security
-# или
-dart run scripts/security_audit.dart
+dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj
+# с покрытием:
+task coverage   # coverlet → reports/coverage → parse_backend_coverage.dart
 ```
 
-Проверяет:
-1. **NuGet:** `dotnet list package --vulnerable` (.NET 10 зависимости).
-2. **NPM:** `npm audit --omit=dev` (только production runtime-зависимости).
-3. **Secret Scan:** регулярный поиск утекших API-ключей, токенов, приватных ключей и паролей в кодовой базе.
-- **Артефакт:** `reports/security-audit.json`.
+Парсер покрытия фильтрует NuGet/framework-источники (`/_1/…`) — метрика считается только по продуктовым сборкам `Tsundoku*`.
 
----
+### 5.2. Dart — flutter test (≈201 тестовых файла)
 
-## 11. Визуальный регрессионный контроль (BackstopJS)
-
-Запуск проверки:
 ```bash
-task visual
-# или
-npm run visual
+cd tsundoku-flutter
+flutter test
+# с покрытием:
+flutter test --coverage   # → coverage/lcov.info → task coverage доворачивает до reports/
 ```
 
-Утверждение новых эталонов:
+Слои тестов: `test/entities/` (модели), `test/shared/` (ui/utils/api/i18n), `test/widgets/` (карточки, детальная, статы), `test/features/` (флоу), `test/views/`, `test/app/`.
+
+Специальные контуры:
+
+- **Golden-тесты** — `test/goldens/*_golden_test.dart` (12 файлов). Загрузка шрифтов Inter/lucide и локали `ru` идёт автоматически через `test/flutter_test_config.dart` + `golden_matrix` (матричная сборка эталонов). Утверждение новых эталонов:
+  ```bash
+  cd tsundoku-flutter && flutter test --update-goldens test/goldens
+  # или: task visual:approve
+  ```
+- **`anti_slop_guard_test.dart`** — см. раздел 4; правится не удалением теста, а устранением slop в `lib/`.
+- **`genres_taxonomy_contract_test.dart`** (`test/shared/i18n/`) — контракт: канонические латинские слаги жанров сервера полностью покрыты локализацией `genres`-namespace (`en`/`ru`). Новый жанр в `genres-dictionary.json` без перевода красит тест.
+- **`test/screenshots/docs_screenshots_test.dart`** — рендер всех 31 экранов против живого сервера; запускается оркестратором `capture_docs_screenshots.dart` (env `TSUNDOKU_SCREENSHOT_BASE_URL` / `TSUNDOKU_SCREENSHOT_OUT_DIR`).
+
+## 6. Бэкенд и База данных (.NET 10 + BenchmarkDotNet + SQLite)
+
+| Контур | Команда | Отчёт |
+| --- | --- | --- |
+| Микробенчмарки | `task bench` / `dart run scripts/run_benchmarks.dart [--skip-run]` | `reports/benchmarks-summary.json` |
+| Макропрофиль под нагрузкой | `dart run scripts/profile_backend.dart [--gcdump]` | `reports/backend-profile-summary.json`, `reports/trace/` |
+| Замер памяти (RSS/heap) | `dart run scripts/measure_memory.dart [--keep]` | `reports/memory-benchmark.json` |
+| Сетевые бюджеты API | `dart run scripts/measure_api_payloads.dart` | `reports/api-payloads.json` |
+| Здоровье SQLite | `dart run scripts/inspect_sqlite_health.dart [dbPath]` | `reports/sqlite-health.json` |
+
+Бюджеты микробенчей заданы в `run_benchmarks.dart` (`BUDGETS`): `EvaluateCandidates` ≤ 200 мкс, `NormalizeGenres` ≤ 50 мкс и т.д. Превышение — warnings-режим (не роняет пайплайн, но попадает в отчёт).
+
+SQLite-здоровье: `integrity_check` = `ok`, фрагментация ≤ 15%, freelist ≤ 100 страниц; скрипт открывает базу read-only и не пишет в неё (в т.ч. защищённые офлайн-базы из `Databases/`).
+
+## 7. Безопасность и зависимости
+
 ```bash
-task visual:approve
-# или
-npm run visual:approve
+task security   # или: dart run scripts/security_audit.dart
 ```
 
-- **Конфигурация:** `mediatracker-ui/backstop.config.cjs`.
-- **Эталоны:** `mediatracker-ui/checks/harness/backstop_data/bitmaps_reference/`.
-- **Артефакты:** `reports/backstop-summary.json`, интерактивный HTML-отчет в `reports/backstop_data/html_report/index.html`.
+Три контура в одном отчёте `reports/security-audit.json`:
 
----
+1. **NuGet** — `dotnet list package --vulnerable --include-transitive` (учёт подавлений);
+2. **Flutter pub** — `flutter pub outdated`: дрейф версий, discontinued-пакеты (CVE-фидов у pub нет — дрейф информационный);
+3. **Секреты** — регулярный скан 6 паттернов (Stripe/AWS/GitHub/Slack/Google/RSA-ключи) по `MediaTracker.*`, `tsundoku-flutter/lib|test`, `scripts` (847+ файлов).
 
-## 12. Стресс-тестирование на 25k/500k элементов
+## 8. Нагрузочные и memory-испытания
 
-Скрипт стресс-тестирования библиотеки и виртуального скролла на высоких частотах развертки (144 FPS):
 ```bash
-# Базовый стресс-тест на 25k элементов
-task stress
-# или
-dart run scripts/stress_test.dart --count=25000
-
-# Экстремальный стресс-тест на 500k элементов
-dart run scripts/stress_test.dart --count=500000 --headless
+task stress                                      # стресс-тест на 25 000 элементов
+dart run scripts/stress_test.dart --count=500    # быстрый прогон
+dart run scripts/stress_test.dart --count=25000  # базовый
 ```
 
-- **Флаги:**
-  - `--count=<N>`: число элементов в библиотеке.
-  - `--headless`: безголовый режим Chromium.
-  - `--port=<N>`: порт тестового сервера.
-- **Артефакт:** `reports/stress/result-<timestamp>.json`.
+Стресс-тест: одноразовая БД через `MediaTracker.Benchmarks --seed-db` (с процедурным пулом обложек), сервер в Production-режиме, латентность API (list/search/stats/pagination), UI-путь на уровне API (пачки виртуального скролла + обложки), итог `uxVerdict` + SQLite integrity. Отчёты: `reports/stress/result-<count>.json`.
 
----
+## 9. AI UI/UX ревью интерфейса (Gemini)
 
-## 13. AI UI/UX ревью интерфейса (Google Gemini Vision)
-
-Запуск:
 ```bash
-npm run review:ai
-# или в составе полного аудита:
-npm run audit -- --with-ai
+# нужен GEMINI_API_KEY в окружении или в корневом .env
+task ai-review   # или: dart run scripts/ai_ui_review.dart
 ```
 
-Делает полностраничные скриншоты всех экранов приложения и отправляет их в мультимодальную модель Google Gemini для экспертной оценки дизайна, типографики, акцентов и удобства использования.
-- **Артефакт:** `reports/ai-ui-review.json`.
+Пайплайн: сервер на seeded dev-БД → Flutter screenshot-runner → скриншоты сжимаются чистым Dart PNG-кодеком (≤1280px) → Gemini REST API (выбор flash-модели автоматически) → `reports/ai-ui-review.json` → регенерация аудита. Прокси берётся из `HTTPS_PROXY`/`HTTP_PROXY` (в т.ч. из `.env`).
 
----
+## 10. Правила и бюджеты
 
-## 14. Руководство по настройке правил и бюджетов
-
-| Область контроля | Файл конфигурации / проверки | Контролируемый бюджет |
-| :--- | :--- | :--- |
-| **JS/CSS бандл** | `mediatracker-ui/checks/bundleBudget.check.ts` | Entry JS ≤ 150 KB Gzip, Total JS ≤ 450 KB Gzip, CSS ≤ 50 KB Gzip |
-| **CDP рендеринг** | `mediatracker-ui/checks/audit/cdpProfiler.check.ts` | Layout ≤ 120ms, Recalc ≤ 80ms, Nodes ≤ 1500, Heap Leak Delta < 15MB |
-| **Core Web Vitals** | `mediatracker-ui/checks/audit/webVitals.check.ts` | LCP ≤ 1200ms, CLS ≤ 0.05, FID ≤ 50ms, FCP ≤ 600ms |
-| **UI Jank (144Hz)** | `mediatracker-ui/checks/e2e/jankAudit.check.ts` | Long Tasks interaction = 0, P95 frame time ≤ 8.3ms, FPS ≥ 120 |
-| **Палитра темы** | `mediatracker-ui/checks/static/checkMutedColors.check.ts` | 0 кислотных цветов вне `tokens.css`, приглушённые альфа-заливки |
-| **Сетевые ответы**| `scripts/measure_api_payloads.dart` | `/api/media` (500 items) Gzip ≤ 120 KB, средняя задержка ≤ 150ms |
-| **SQLite БД** | `scripts/inspect_sqlite_health.dart` | Фрагментация ≤ 15%, Freelist ≤ 100 страниц, Integrity: `ok` |
+| Параметр | Источник | Порог |
+| --- | --- | --- |
+| Gzip `/api/media` (500 items) | `measure_api_payloads.dart` | ≤ 60 KB |
+| Средняя латентность API | там же | ≤ 100 ms |
+| Фрагментация SQLite | `inspect_sqlite_health.dart` | ≤ 15%, freelist ≤ 100 |
+| Бюджеты бенчей | `run_benchmarks.dart` (`BUDGETS`) | per-method наносекунды/байты |
+| Сводный вердикт | `generate_audit_report.dart` | `docs/AUDIT_REPORT.{md,html}` |
+| Сплошной pipeline | `task audit` / `dart run scripts/audit_runner.dart` | SHA-256 кэш C# для бенчей/профиля |

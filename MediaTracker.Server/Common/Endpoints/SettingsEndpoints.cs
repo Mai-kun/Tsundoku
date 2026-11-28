@@ -395,7 +395,8 @@ public static class SettingsEndpoints
                 currentPaths,
                 defaultPaths,
                 portablePaths,
-                customPaths));
+                customPaths,
+                appPaths.IsDevSandboxEnabled));
         }).WithTags("Настройки / Settings").WithSummary("Получить настройки хранилища");
 
         group.MapPost("/storage", async (
@@ -404,7 +405,21 @@ public static class SettingsEndpoints
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime) =>
             {
-                var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode);
+                if (currentPaths.IsDevSandboxEnabled)
+                {
+                    var isSystemMode = string.Equals(request.Mode, "default", StringComparison.OrdinalIgnoreCase);
+                    var isSystemCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(request.CustomPath)
+                        && AppPaths.IsPathInsideSystemDataRoot(request.CustomPath);
+
+                    if (isSystemMode || isSystemCustomPath)
+                    {
+                        return Results.BadRequest(new ApiErrorDetail(
+                            "В режиме Dev Sandbox запись в системную папку пользователя заблокирована."));
+                    }
+                }
+
+                var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode, currentPaths.IsDevSandboxEnabled);
                 // Captured BEFORE the config write: after it the first-run flag is already false.
                 var wasFirstRun = currentPaths.IsFirstRunSetupRequired;
 
@@ -485,7 +500,8 @@ public static class SettingsEndpoints
                     }
                 }
 
-                if (string.Equals(request.Mode, "portable", StringComparison.OrdinalIgnoreCase))
+                if (!currentPaths.IsDevSandboxEnabled
+                    && string.Equals(request.Mode, "portable", StringComparison.OrdinalIgnoreCase))
                 {
                     // Mode switch to portable: the previously created default-mode folder inside
                     // LocalApplicationData must not linger. Only an accidentally created empty

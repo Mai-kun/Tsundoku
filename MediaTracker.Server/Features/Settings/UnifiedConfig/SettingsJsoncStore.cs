@@ -90,8 +90,12 @@ public sealed class SettingsJsoncStore(
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private volatile TsundokuSettingsConfig _current = new();
-    private string _settingsFilePath = Path.Combine(AppPaths.GetAppDirectory(), SettingsFileName);
-    private string _schemaFilePath = Path.Combine(AppPaths.GetAppDirectory(), SchemaFileName);
+    private string _settingsFilePath = appDirectoryOverride is null && appPaths.IsDevSandboxEnabled
+        ? Path.Combine(appPaths.DataDirectory, SettingsFileName)
+        : Path.Combine(appDirectoryOverride ?? AppPaths.GetAppDirectory(), SettingsFileName);
+    private string _schemaFilePath = appDirectoryOverride is null && appPaths.IsDevSandboxEnabled
+        ? Path.Combine(appPaths.DataDirectory, SchemaFileName)
+        : Path.Combine(appDirectoryOverride ?? AppPaths.GetAppDirectory(), SchemaFileName);
     private bool _initialized;
     private FileSystemWatcher? _watcher;
     private Timer? _debounceTimer;
@@ -415,6 +419,12 @@ public sealed class SettingsJsoncStore(
     /// </summary>
     private (string SettingsPath, string SchemaPath) ResolvePaths()
     {
+        if (appDirectoryOverride is null && appPaths.IsDevSandboxEnabled)
+        {
+            return (Path.Combine(appPaths.DataDirectory, SettingsFileName),
+                Path.Combine(appPaths.DataDirectory, SchemaFileName));
+        }
+
         var appDir = appDirectoryOverride ?? AppPaths.GetAppDirectory();
         var settingsCandidate = Path.Combine(appDir, SettingsFileName);
         if (CanWrite(appDir))

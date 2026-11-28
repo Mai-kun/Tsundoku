@@ -273,6 +273,8 @@ public sealed class SettingsJsoncStore(
             errors.Add("network.proxyUrl должен быть http(s):// или socks5(h):// адресом.");
         }
 
+        ValidateValue(errors, "network.authRequirementMode", network.AuthRequirementMode, UnifiedSettingValues.AuthRequirementMode);
+
         if (sources.CategoryOrder is { Count: 0 })
         {
             errors.Add("sourcesAndSearch.categoryOrder не может быть пустым.");

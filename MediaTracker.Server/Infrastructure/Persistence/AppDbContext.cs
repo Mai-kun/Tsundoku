@@ -1251,18 +1251,21 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = "SELECT * FROM ApiTokens WHERE TokenHash = @hash;";
         cmd.Parameters.Add(new SqliteParameter("@hash", tokenHash));
         using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct)) return null;
+        return await reader.ReadAsync(ct) ? ReadApiToken(reader) : null;
+    }
 
-        return new ApiToken
-        {
-            Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-            Name = reader.GetString(reader.GetOrdinal("Name")),
-            TokenHash = reader.GetString(reader.GetOrdinal("TokenHash")),
-            TokenPrefix = reader.GetString(reader.GetOrdinal("TokenPrefix")),
-            CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-            LastUsedAt = reader.IsDBNull(reader.GetOrdinal("LastUsedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("LastUsedAt")),
-            ExpiresAt = reader.IsDBNull(reader.GetOrdinal("ExpiresAt")) ? null : reader.GetDateTime(reader.GetOrdinal("ExpiresAt")),
-        };
+    /// <summary>Finds an API token by its id.</summary>
+    public async Task<ApiToken?> GetApiTokenByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var conn = Connection;
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        await EnsureSchemaAsync(ct);
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM ApiTokens WHERE Id = @id;";
+        cmd.Parameters.Add(new SqliteParameter("@id", id.ToString().ToUpperInvariant()));
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadApiToken(reader) : null;
     }
 
     /// <summary>Returns all API tokens.</summary>
@@ -1278,18 +1281,34 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var list = new List<ApiToken>();
         while (await reader.ReadAsync(ct))
         {
-            list.Add(new ApiToken
-            {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                Name = reader.GetString(reader.GetOrdinal("Name")),
-                TokenHash = reader.GetString(reader.GetOrdinal("TokenHash")),
-                TokenPrefix = reader.GetString(reader.GetOrdinal("TokenPrefix")),
-                CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-                LastUsedAt = reader.IsDBNull(reader.GetOrdinal("LastUsedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("LastUsedAt")),
-                ExpiresAt = reader.IsDBNull(reader.GetOrdinal("ExpiresAt")) ? null : reader.GetDateTime(reader.GetOrdinal("ExpiresAt")),
-            });
+            list.Add(ReadApiToken(reader));
         }
         return list;
+    }
+
+    private static ApiToken ReadApiToken(System.Data.Common.DbDataReader reader)
+    {
+        var canReadOrd = reader.GetOrdinal("CanRead");
+        var canWriteOrd = reader.GetOrdinal("CanWrite");
+        var canDeleteOrd = reader.GetOrdinal("CanDelete");
+        var modeOrd = reader.GetOrdinal("EndpointRuleMode");
+        var scopesOrd = reader.GetOrdinal("EndpointScopesJson");
+
+        return new ApiToken
+        {
+            Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
+            Name = reader.GetString(reader.GetOrdinal("Name")),
+            TokenHash = reader.GetString(reader.GetOrdinal("TokenHash")),
+            TokenPrefix = reader.GetString(reader.GetOrdinal("TokenPrefix")),
+            CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
+            LastUsedAt = reader.IsDBNull(reader.GetOrdinal("LastUsedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("LastUsedAt")),
+            ExpiresAt = reader.IsDBNull(reader.GetOrdinal("ExpiresAt")) ? null : reader.GetDateTime(reader.GetOrdinal("ExpiresAt")),
+            CanRead = reader.IsDBNull(canReadOrd) || reader.GetInt64(canReadOrd) != 0,
+            CanWrite = reader.IsDBNull(canWriteOrd) || reader.GetInt64(canWriteOrd) != 0,
+            CanDelete = reader.IsDBNull(canDeleteOrd) || reader.GetInt64(canDeleteOrd) != 0,
+            EndpointRuleMode = reader.IsDBNull(modeOrd) ? "all" : reader.GetString(modeOrd),
+            EndpointScopesJson = reader.IsDBNull(scopesOrd) ? "[]" : reader.GetString(scopesOrd),
+        };
     }
 
     /// <summary>Updates the LastUsedAt of an API token.</summary>
@@ -1313,8 +1332,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         await conn.ExecuteAsync(
             """
-            INSERT INTO ApiTokens (Id, Name, TokenHash, TokenPrefix, CreatedAt, LastUsedAt, ExpiresAt)
-            VALUES (@Id, @Name, @TokenHash, @TokenPrefix, @CreatedAt, @LastUsedAt, @ExpiresAt);
+            INSERT INTO ApiTokens (Id, Name, TokenHash, TokenPrefix, CreatedAt, LastUsedAt, ExpiresAt, CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson)
+            VALUES (@Id, @Name, @TokenHash, @TokenPrefix, @CreatedAt, @LastUsedAt, @ExpiresAt, @CanRead, @CanWrite, @CanDelete, @EndpointRuleMode, @EndpointScopesJson);
             """,
             new
             {
@@ -1325,6 +1344,41 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 CreatedAt = token.CreatedAt.ToString("o"),
                 LastUsedAt = token.LastUsedAt?.ToString("o"),
                 ExpiresAt = token.ExpiresAt?.ToString("o"),
+                CanRead = token.CanRead ? 1 : 0,
+                CanWrite = token.CanWrite ? 1 : 0,
+                CanDelete = token.CanDelete ? 1 : 0,
+                token.EndpointRuleMode,
+                token.EndpointScopesJson,
+            });
+    }
+
+    /// <summary>Updates an existing API token's name and permissions without changing its secret hash.</summary>
+    public async Task<int> UpdateApiTokenAsync(ApiToken token, CancellationToken ct = default)
+    {
+        var conn = Connection;
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        await EnsureSchemaAsync(ct);
+
+        return await conn.ExecuteAsync(
+            """
+            UPDATE ApiTokens
+            SET Name = @Name,
+                CanRead = @CanRead,
+                CanWrite = @CanWrite,
+                CanDelete = @CanDelete,
+                EndpointRuleMode = @EndpointRuleMode,
+                EndpointScopesJson = @EndpointScopesJson
+            WHERE Id = @Id;
+            """,
+            new
+            {
+                Id = token.Id.ToString().ToUpperInvariant(),
+                token.Name,
+                CanRead = token.CanRead ? 1 : 0,
+                CanWrite = token.CanWrite ? 1 : 0,
+                CanDelete = token.CanDelete ? 1 : 0,
+                token.EndpointRuleMode,
+                token.EndpointScopesJson,
             });
     }
 

@@ -30,6 +30,19 @@ public sealed class CreateApiTokenHandler(AppDbContext db) : ICreateApiTokenHand
             return Result<CreatedApiTokenResponse>.Failure(Error.Validation("Expires in days must be greater than zero."));
         }
 
+        if (!EndpointRuleModes.IsValid(request.EndpointRuleMode))
+        {
+            return Result<CreatedApiTokenResponse>.Failure(Error.Validation(
+                $"endpointRuleMode must be one of: {string.Join(", ", EndpointRuleModes.Supported)}."));
+        }
+
+        var (normalizedScopes, scopeError) = ApiEndpointScopes.NormalizeScopes(request.EndpointScopes);
+        if (scopeError is not null)
+        {
+            return Result<CreatedApiTokenResponse>.Failure(Error.Validation(scopeError));
+        }
+
+        var ruleMode = EndpointRuleModes.NormalizeOrDefault(request.EndpointRuleMode);
         var (rawToken, prefix, hash) = ApiTokenHelper.GenerateToken();
         var expiresAt = request.ExpiresInDays.HasValue
             ? DateTime.UtcNow.AddDays(request.ExpiresInDays.Value)
@@ -42,7 +55,12 @@ public sealed class CreateApiTokenHandler(AppDbContext db) : ICreateApiTokenHand
             TokenPrefix = prefix,
             TokenHash = hash,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = expiresAt
+            ExpiresAt = expiresAt,
+            CanRead = request.CanRead,
+            CanWrite = request.CanWrite,
+            CanDelete = request.CanDelete,
+            EndpointRuleMode = ruleMode,
+            EndpointScopesJson = ApiEndpointScopes.SerializeScopes(normalizedScopes),
         };
 
         await db.CreateApiTokenAsync(tokenEntity, ct);
@@ -51,6 +69,11 @@ public sealed class CreateApiTokenHandler(AppDbContext db) : ICreateApiTokenHand
             tokenEntity.Id,
             tokenEntity.Name,
             tokenEntity.TokenPrefix,
-            rawToken));
+            rawToken,
+            tokenEntity.CanRead,
+            tokenEntity.CanWrite,
+            tokenEntity.CanDelete,
+            tokenEntity.EndpointRuleMode,
+            normalizedScopes));
     }
 }

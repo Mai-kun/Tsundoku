@@ -139,6 +139,7 @@ public static partial class FeatureRegistration
         // API Tokens
         services.AddScoped<IGetApiTokensHandler, GetApiTokensHandler>();
         services.AddScoped<ICreateApiTokenHandler, CreateApiTokenHandler>();
+        services.AddScoped<IUpdateApiTokenHandler, UpdateApiTokenHandler>();
         services.AddScoped<IRevokeApiTokenHandler, RevokeApiTokenHandler>();
 
         // Logs

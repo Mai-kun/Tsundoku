@@ -88,7 +88,9 @@ internal static class SettingsJsoncComposer
         sb.AppendLine("        \"proxyUrl\": " + Quote(network.ProxyUrl) + ',');
         sb.AppendLine("        \"proxyUsername\": " + (network.ProxyUsername is null ? "null" : Quote(network.ProxyUsername)) + ',');
         sb.AppendLine("        // ID источников, ходящих через прокси.");
-        sb.AppendLine("        \"proxiedSources\": " + InlineStringArray(network.ProxiedSources));
+        sb.AppendLine("        \"proxiedSources\": " + InlineStringArray(network.ProxiedSources) + ',');
+        sb.AppendLine("        // Режим требования API-токена: \"disabled\" | \"public_ip_only\" | \"external_only\" | \"always\".");
+        sb.AppendLine("        \"authRequirementMode\": " + Quote(network.AuthRequirementMode));
         sb.AppendLine("    },");
 
         Section(sb, "Источники и поиск");

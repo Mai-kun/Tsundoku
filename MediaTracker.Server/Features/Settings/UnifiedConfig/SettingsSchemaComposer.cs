@@ -116,6 +116,7 @@ internal static class SettingsSchemaComposer
         WriteTypeUnion(writer, "string", "null");
         writer.WriteEndObject();
         WriteStringArray(writer, "proxiedSources", "ID источников, ходящих через прокси.");
+        WriteStringEnum(writer, "authRequirementMode", "Режим требования API-токена по IP клиента.", UnifiedSettingValues.AuthRequirementMode);
         writer.WriteEndObject();
         writer.WriteEndObject();
     }

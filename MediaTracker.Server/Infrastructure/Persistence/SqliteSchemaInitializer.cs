@@ -20,8 +20,9 @@ public static class SqliteSchemaInitializer
     /// already stamped skip the new DDL/migration. A matching stamp skips all of it per connection.
     /// v2: таблица карантина жанров UnknownGenreTags + перевод MediaItems.Genres
     /// с локализованных названий на канонические слаги (через GenreResolver).
+    /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
     /// </summary>
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -172,6 +173,43 @@ public static class SqliteSchemaInitializer
         // канонические латинские слаги ("action, adventure") через GenreResolver: нераспознанные
         // теги отбрасываются и, если подключен приёмник карантина, попадают в UnknownGenreTags.
         await MigrateGenresToCanonicalSlugsAsync(connection, ct);
+
+        await MigrateApiTokensColumnsAsync(connection, ct);
+    }
+
+    private static async Task MigrateApiTokensColumnsAsync(DbConnection connection, CancellationToken ct)
+    {
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var infoCmd = connection.CreateCommand())
+        {
+            infoCmd.CommandText = "PRAGMA table_info(ApiTokens);";
+            using var reader = await infoCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                existingColumns.Add(reader.GetString(1));
+            }
+        }
+
+        (string Name, string Definition)[] columns =
+        [
+            ("CanRead", "INTEGER NOT NULL DEFAULT 1"),
+            ("CanWrite", "INTEGER NOT NULL DEFAULT 1"),
+            ("CanDelete", "INTEGER NOT NULL DEFAULT 1"),
+            ("EndpointRuleMode", "TEXT NOT NULL DEFAULT 'all'"),
+            ("EndpointScopesJson", "TEXT NOT NULL DEFAULT '[]'"),
+        ];
+
+        foreach (var (name, definition) in columns)
+        {
+            if (existingColumns.Contains(name))
+            {
+                continue;
+            }
+
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = $"ALTER TABLE ApiTokens ADD COLUMN {name} {definition};";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     /// <summary>
@@ -238,7 +276,12 @@ CREATE TABLE IF NOT EXISTS ApiTokens (
     TokenPrefix TEXT NOT NULL,
     CreatedAt TEXT NOT NULL,
     LastUsedAt TEXT,
-    ExpiresAt TEXT
+    ExpiresAt TEXT,
+    CanRead INTEGER NOT NULL DEFAULT 1,
+    CanWrite INTEGER NOT NULL DEFAULT 1,
+    CanDelete INTEGER NOT NULL DEFAULT 1,
+    EndpointRuleMode TEXT NOT NULL DEFAULT 'all',
+    EndpointScopesJson TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS CustomLists (

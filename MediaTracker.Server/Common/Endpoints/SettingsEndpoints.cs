@@ -267,26 +267,85 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить настройки читалки и трекинга");
 
-        group.MapGet("/tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
-            handler.HandleAsync(ct).ToOk())
+        group.MapGet("/api-tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
+            handler.HandleWithPolicyAsync(ct).ToOk())
             .WithTags("Настройки / Settings")
-            .WithSummary("Список активных API-токенов");
+            .WithSummary("Список API-токенов, их права и политика авторизации");
 
-        group.MapPost("/tokens", (
+        group.MapPost("/api-tokens", (
                 CreateApiTokenRequest request,
                 [FromServices] ICreateApiTokenHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(request, ct).ToCreated("/api/settings/tokens"))
+            handler.HandleAsync(request, ct).ToCreated("/api/settings/api-tokens"))
             .WithTags("Настройки / Settings")
-            .WithSummary("Создать персональный API-токен");
+            .WithSummary("Создать API-токен с гранулярными правами");
 
-        group.MapDelete("/tokens/{id:guid}", (
+        group.MapPut("/api-tokens/{id:guid}", (
+                Guid id,
+                UpdateApiTokenRequest request,
+                [FromServices] IUpdateApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(id, request, ct).ToOk())
+            .WithTags("Настройки / Settings")
+            .WithSummary("Обновить имя и права существующего API-токена");
+
+        group.MapDelete("/api-tokens/{id:guid}", (
                 Guid id,
                 [FromServices] IRevokeApiTokenHandler handler,
                 CancellationToken ct) =>
             handler.HandleAsync(id, ct).ToNoContent())
             .WithTags("Настройки / Settings")
             .WithSummary("Отозвать API-токен");
+
+        group.MapGet("/auth-policy", ([FromServices] IUnifiedSettingsService store) =>
+            {
+                var mode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
+                    store.Current.Network.AuthRequirementMode);
+                return Results.Ok(new AuthPolicyDto(mode));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Получить режим требования API-токена по IP");
+
+        group.MapPut("/auth-policy", async (
+                AuthPolicyDto request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                if (!MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.IsValid(request.AuthRequirementMode))
+                {
+                    return Results.BadRequest(new ApiErrorDetail(
+                        $"authRequirementMode must be one of: {string.Join(", ", MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.All)}."));
+                }
+
+                var updated = store.Current.Clone();
+                updated.Network.AuthRequirementMode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
+                    request.AuthRequirementMode);
+                var result = await store.SaveAsync(updated, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(new AuthPolicyDto(saved.Network.AuthRequirementMode))
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Сохранить режим требования API-токена по IP (синхронизируется с settings.jsonc)");
+
+        // Legacy aliases kept for existing Flutter client compatibility until UI migration.
+        group.MapGet("/tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
+            handler.HandleAsync(ct).ToOk())
+            .ExcludeFromDescription();
+
+        group.MapPost("/tokens", (
+                CreateApiTokenRequest request,
+                [FromServices] ICreateApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(request, ct).ToCreated("/api/settings/tokens"))
+            .ExcludeFromDescription();
+
+        group.MapDelete("/tokens/{id:guid}", (
+                Guid id,
+                [FromServices] IRevokeApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(id, ct).ToNoContent())
+            .ExcludeFromDescription();
 
         group.MapGet("/backup/export", async (
             [FromServices] MediaTracker.Server.Infrastructure.Storage.IBackupService backupService,

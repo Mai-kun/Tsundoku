@@ -9,4 +9,9 @@ public class ApiToken
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastUsedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
+    public bool CanRead { get; set; } = true;
+    public bool CanWrite { get; set; } = true;
+    public bool CanDelete { get; set; } = true;
+    public string EndpointRuleMode { get; set; } = "all";
+    public string EndpointScopesJson { get; set; } = "[]";
 }

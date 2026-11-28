@@ -124,6 +124,9 @@ public sealed class NetworkSettings
 
     /// <summary>Какие источники ходят через прокси.</summary>
     public List<string> ProxiedSources { get; set; } = [];
+
+    /// <summary>Режим требования API-токена: "disabled" | "public_ip_only" | "external_only" | "always".</summary>
+    public string AuthRequirementMode { get; set; } = "public_ip_only";
 }
 
 /// <summary>Порядок категорий, вынесенные подкатегории и приоритеты источников.</summary>
@@ -239,6 +242,7 @@ public static class UnifiedSettingValues
     public static readonly string[] AppIcon = ["default", "alt"];
     public static readonly string[] CastSize = ["large", "compact"];
     public static readonly string[] StorageMode = ["default", "portable", "custom"];
+    public static readonly string[] AuthRequirementMode = ["disabled", "public_ip_only", "external_only", "always"];
     public static readonly string[] ImportMode = ["profile", "file", "collector"];
     // Клиентский словарь сортировок шире серверного (у Flutter свои wire-значения:
     // "newest", "updated", "rating", …), поэтому валидируется слагом, а не перечислением.

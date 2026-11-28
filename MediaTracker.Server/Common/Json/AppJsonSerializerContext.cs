@@ -142,6 +142,9 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(UpdateListRequest))]
 [JsonSerializable(typeof(AddMediaToListRequest))]
 [JsonSerializable(typeof(CreateApiTokenRequest))]
+[JsonSerializable(typeof(UpdateApiTokenRequest))]
+[JsonSerializable(typeof(AuthPolicyDto))]
+[JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(UpdateOfflineModeRequest))]
 // --- Minimal API: responses ---
 [JsonSerializable(typeof(OfflineModeResponse))]
@@ -179,6 +182,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ReadingSettingsDto))]
 [JsonSerializable(typeof(ApiTokenDto))]
 [JsonSerializable(typeof(IReadOnlyList<ApiTokenDto>))]
+[JsonSerializable(typeof(ApiTokensResponse))]
 [JsonSerializable(typeof(CreatedApiTokenResponse))]
 [JsonSerializable(typeof(TranslateResponse))]
 [JsonSerializable(typeof(UpdateCheckResultDto))]

@@ -1139,6 +1139,7 @@ class _Translations$errors$ru extends Translations$errors$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get forbidden => 'Недостаточно прав токена';
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
 }
@@ -2865,6 +2866,17 @@ class _Translations$settingsModal$apiTokens$ru extends Translations$settingsModa
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get badgeAllEndpoints => 'Все эндпоинты';
+
+	/// Badge showing excluded endpoint scopes ({scopes})
+	@override String badgeExceptPrefix({required String scopes}) => 'Кроме: ${scopes}';
+
+	@override String get badgeFullAccess => 'Полный доступ';
+	@override String get badgeNoOps => 'Нет операций';
+
+	/// Badge showing allowed endpoint scopes ({scopes})
+	@override String badgeOnlyPrefix({required String scopes}) => 'Только: ${scopes}';
+
 	@override String get cancel => 'Отмена';
 	@override String get closeModal => 'Я сохранил токен';
 	@override String get copied => 'Скопировано!';
@@ -2878,7 +2890,10 @@ class _Translations$settingsModal$apiTokens$ru extends Translations$settingsModa
 	@override String get createdToast => 'Токен создан';
 	@override String get description => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.';
 	@override String get docsButton => 'Документация API (/api/docs)';
+	@override String get editButton => 'Изменить права';
+	@override String get editModalTitle => 'Настроить права токена';
 	@override String get emptyState => 'У вас пока нет активных API-токенов';
+	@override String get endpointRuleLabel => 'Доступ к эндпоинтам';
 	@override String get expiresAt => 'Истекает';
 
 	/// API token expiration date metadata ({date})
@@ -2898,12 +2913,37 @@ class _Translations$settingsModal$apiTokens$ru extends Translations$settingsModa
 	@override String get namePlaceholder => 'Например: Home Assistant в гостиной';
 	@override String get neverExpires => 'Бессрочно';
 	@override String get neverUsed => 'Никогда';
+	@override String get opDelete => 'Удаление (DELETE)';
+	@override String get opDeleteShort => 'Удаление';
+	@override String get opRead => 'Чтение (GET)';
+	@override String get opReadShort => 'Чтение';
+	@override String get opWrite => 'Запись и редактирование (POST / PUT / PATCH)';
+	@override String get opWriteShort => 'Запись';
+	@override String get operationsLabel => 'Разрешённые операции';
+	@override String get policyDescription => 'Определяет, для каких сетевых подключений сервер требует заголовок Authorization / X-Api-Key.';
+	@override late final _Translations$settingsModal$apiTokens$policyModes$ru policyModes = _Translations$settingsModal$apiTokens$policyModes$ru._(_root);
+	@override String get policySavedToast => 'Политика доступа обновлена';
+	@override String get policyTitle => 'Режим проверки токенов (Требовать токен)';
 	@override String get revokeButton => 'Отозвать';
 	@override String get revokeConfirmText => 'Все приложения, использующие этот токен, мгновенно потеряют доступ.';
 	@override String get revokeConfirmTitle => 'Отозвать токен?';
 	@override String get revokedToast => 'Токен успешно отозван';
 	@override String get revoking => 'Отзыв...';
-	@override String get title => 'API и персональные токены';
+	@override String get ruleAll => 'Все разделы';
+	@override String get ruleAllowList => 'Только выбранные';
+	@override String get ruleDenyList => 'Все, кроме выбранных';
+	@override String get saveChanges => 'Сохранить права';
+	@override String get savingChanges => 'Сохранение...';
+	@override late final _Translations$settingsModal$apiTokens$scopes$ru scopes = _Translations$settingsModal$apiTokens$scopes$ru._(_root);
+	@override String get scopesLabel => 'Разделы API';
+	@override String get scopesValidationError => 'Выберите хотя бы один раздел API.';
+	@override String get selfLockoutAutoCreateButton => 'Создать токен и привязать к профилю';
+	@override String get selfLockoutBoundToast => 'Токен создан и привязан к текущему профилю';
+	@override String get selfLockoutConfirmOnlyButton => 'Включить без привязки';
+	@override String get selfLockoutDesc => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.';
+	@override String get selfLockoutTitle => 'В профиле нет API-токена';
+	@override String get title => 'API и доступ';
+	@override String get updatedToast => 'Права токена обновлены';
 	@override String get warningText => 'Обязательно скопируйте этот токен сейчас. В целях безопасности вы больше никогда не сможете его увидеть!';
 	@override String get warningTitle => 'Внимание!';
 }
@@ -3390,6 +3430,42 @@ class _Translations$createModal$fields$bookFormats$ru extends Translations$creat
 	@override String get ebook => 'Электронная книга';
 	@override String get light_novel => 'Ранобэ / Лайт-новелла';
 	@override String get web_novel => 'Веб-новелла';
+}
+
+// Path: settingsModal.apiTokens.policyModes
+class _Translations$settingsModal$apiTokens$policyModes$ru extends Translations$settingsModal$apiTokens$policyModes$en {
+	_Translations$settingsModal$apiTokens$policyModes$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get alwaysDesc => 'Максимальная защита: токен требуется для всех запросов, включая этот ПК.';
+	@override String get alwaysTitle => 'Всегда (включая этот ПК)';
+	@override String get disabledDesc => 'Доступ открыт без токена. Если токен всё же передан, его права проверяются.';
+	@override String get disabledTitle => 'Не требовать (Отключено)';
+	@override String get externalOnlyDesc => 'Этот ПК (localhost) работает без токена, любые другие устройства требуют токен.';
+	@override String get externalOnlyTitle => 'Все внешние подключения (LAN и Интернет)';
+	@override String get publicIpOnlyDesc => 'Локальный ПК и домашняя сеть Wi-Fi (LAN) работают без токена, подключения из интернета требуют токен.';
+	@override String get publicIpOnlyTitle => 'Только публичные IP (Интернет)';
+}
+
+// Path: settingsModal.apiTokens.scopes
+class _Translations$settingsModal$apiTokens$scopes$ru extends Translations$settingsModal$apiTokens$scopes$en {
+	_Translations$settingsModal$apiTokens$scopes$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get calendar => 'Календарь';
+	@override String get external => 'Внешний поиск';
+	@override String get goals => 'Цели';
+	@override String get history => 'История';
+	@override String get jobs => 'Фоновые задачи';
+	@override String get lists => 'Списки';
+	@override String get media => 'Медиатека';
+	@override String get seasons => 'Сезоны и серии';
+	@override String get settings => 'Настройки';
+	@override String get system => 'Система и логи';
 }
 
 // Path: settingsModal.search.navCategories
@@ -4562,6 +4638,7 @@ extension on TranslationsRu {
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
 			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} эп.',
 			'episodes.unmarkSeason' => 'Снять сезон',
+			'errors.forbidden' => 'Недостаточно прав токена',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
 			'genres.genres.action' => 'Боевик',
@@ -4969,9 +5046,9 @@ extension on TranslationsRu {
 			'progress.unitsHours' => 'Часы',
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
-			'searchModal.actions.addToLibrary' => 'Добавить',
 			_ => null,
 		} ?? switch (path) {
+			'searchModal.actions.addToLibrary' => 'Добавить',
 			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
 			'searchModal.allCategories' => 'Все',
@@ -5024,6 +5101,11 @@ extension on TranslationsRu {
 			'settings.storageDefault' => 'По умолчанию (Системная папка)',
 			'settings.storagePortable' => 'Рядом с программой (Portable-режим)',
 			'settings.storageSetupRequired' => 'Добро пожаловать в Tsundoku! Где хранить ваши данные?',
+			'settingsModal.apiTokens.badgeAllEndpoints' => 'Все эндпоинты',
+			'settingsModal.apiTokens.badgeExceptPrefix' => ({required String scopes}) => 'Кроме: ${scopes}',
+			'settingsModal.apiTokens.badgeFullAccess' => 'Полный доступ',
+			'settingsModal.apiTokens.badgeNoOps' => 'Нет операций',
+			'settingsModal.apiTokens.badgeOnlyPrefix' => ({required String scopes}) => 'Только: ${scopes}',
 			'settingsModal.apiTokens.cancel' => 'Отмена',
 			'settingsModal.apiTokens.closeModal' => 'Я сохранил токен',
 			'settingsModal.apiTokens.copied' => 'Скопировано!',
@@ -5034,7 +5116,10 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.createdToast' => 'Токен создан',
 			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
 			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
+			'settingsModal.apiTokens.editButton' => 'Изменить права',
+			'settingsModal.apiTokens.editModalTitle' => 'Настроить права токена',
 			'settingsModal.apiTokens.emptyState' => 'У вас пока нет активных API-токенов',
+			'settingsModal.apiTokens.endpointRuleLabel' => 'Доступ к эндпоинтам',
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
@@ -5048,12 +5133,53 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.namePlaceholder' => 'Например: Home Assistant в гостиной',
 			'settingsModal.apiTokens.neverExpires' => 'Бессрочно',
 			'settingsModal.apiTokens.neverUsed' => 'Никогда',
+			'settingsModal.apiTokens.opDelete' => 'Удаление (DELETE)',
+			'settingsModal.apiTokens.opDeleteShort' => 'Удаление',
+			'settingsModal.apiTokens.opRead' => 'Чтение (GET)',
+			'settingsModal.apiTokens.opReadShort' => 'Чтение',
+			'settingsModal.apiTokens.opWrite' => 'Запись и редактирование (POST / PUT / PATCH)',
+			'settingsModal.apiTokens.opWriteShort' => 'Запись',
+			'settingsModal.apiTokens.operationsLabel' => 'Разрешённые операции',
+			'settingsModal.apiTokens.policyDescription' => 'Определяет, для каких сетевых подключений сервер требует заголовок Authorization / X-Api-Key.',
+			'settingsModal.apiTokens.policyModes.alwaysDesc' => 'Максимальная защита: токен требуется для всех запросов, включая этот ПК.',
+			'settingsModal.apiTokens.policyModes.alwaysTitle' => 'Всегда (включая этот ПК)',
+			'settingsModal.apiTokens.policyModes.disabledDesc' => 'Доступ открыт без токена. Если токен всё же передан, его права проверяются.',
+			'settingsModal.apiTokens.policyModes.disabledTitle' => 'Не требовать (Отключено)',
+			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'Этот ПК (localhost) работает без токена, любые другие устройства требуют токен.',
+			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'Все внешние подключения (LAN и Интернет)',
+			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Локальный ПК и домашняя сеть Wi-Fi (LAN) работают без токена, подключения из интернета требуют токен.',
+			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Только публичные IP (Интернет)',
+			'settingsModal.apiTokens.policySavedToast' => 'Политика доступа обновлена',
+			'settingsModal.apiTokens.policyTitle' => 'Режим проверки токенов (Требовать токен)',
 			'settingsModal.apiTokens.revokeButton' => 'Отозвать',
 			'settingsModal.apiTokens.revokeConfirmText' => 'Все приложения, использующие этот токен, мгновенно потеряют доступ.',
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Отозвать токен?',
 			'settingsModal.apiTokens.revokedToast' => 'Токен успешно отозван',
 			'settingsModal.apiTokens.revoking' => 'Отзыв...',
-			'settingsModal.apiTokens.title' => 'API и персональные токены',
+			'settingsModal.apiTokens.ruleAll' => 'Все разделы',
+			'settingsModal.apiTokens.ruleAllowList' => 'Только выбранные',
+			'settingsModal.apiTokens.ruleDenyList' => 'Все, кроме выбранных',
+			'settingsModal.apiTokens.saveChanges' => 'Сохранить права',
+			'settingsModal.apiTokens.savingChanges' => 'Сохранение...',
+			'settingsModal.apiTokens.scopes.calendar' => 'Календарь',
+			'settingsModal.apiTokens.scopes.external' => 'Внешний поиск',
+			'settingsModal.apiTokens.scopes.goals' => 'Цели',
+			'settingsModal.apiTokens.scopes.history' => 'История',
+			'settingsModal.apiTokens.scopes.jobs' => 'Фоновые задачи',
+			'settingsModal.apiTokens.scopes.lists' => 'Списки',
+			'settingsModal.apiTokens.scopes.media' => 'Медиатека',
+			'settingsModal.apiTokens.scopes.seasons' => 'Сезоны и серии',
+			'settingsModal.apiTokens.scopes.settings' => 'Настройки',
+			'settingsModal.apiTokens.scopes.system' => 'Система и логи',
+			'settingsModal.apiTokens.scopesLabel' => 'Разделы API',
+			'settingsModal.apiTokens.scopesValidationError' => 'Выберите хотя бы один раздел API.',
+			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Создать токен и привязать к профилю',
+			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
+			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
+			'settingsModal.apiTokens.selfLockoutDesc' => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.',
+			'settingsModal.apiTokens.selfLockoutTitle' => 'В профиле нет API-токена',
+			'settingsModal.apiTokens.title' => 'API и доступ',
+			'settingsModal.apiTokens.updatedToast' => 'Права токена обновлены',
 			'settingsModal.apiTokens.warningText' => 'Обязательно скопируйте этот токен сейчас. В целях безопасности вы больше никогда не сможете его увидеть!',
 			'settingsModal.apiTokens.warningTitle' => 'Внимание!',
 			'settingsModal.appearance.accentColorDescription' => 'Выбор основной цветовой палитры и акцентов интерфейса',
@@ -5434,6 +5560,8 @@ extension on TranslationsRu {
 			'stats.taste.personas.action_junkie.title' => 'Адреналиновый искатель',
 			'stats.taste.personas.action_junkie.traits.0' => 'Высокий темп',
 			'stats.taste.personas.action_junkie.traits.1' => 'Драйв и зрелищность',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.traits.2' => 'Боевой дух',
 			'stats.taste.personas.archivist.description' => 'Коллекция собрана без перекоса в один жанр или формат.',
 			'stats.taste.personas.archivist.title' => 'Вдумчивый архивариус',
@@ -5484,8 +5612,6 @@ extension on TranslationsRu {
 			'stats.taste.personas.omnivore.title' => 'Культурный омнивор',
 			'stats.taste.personas.omnivore.traits.0' => 'Все форматы',
 			'stats.taste.personas.omnivore.traits.1' => 'Без жанровых рамок',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.omnivore.traits.2' => 'Энциклопедичность',
 			'stats.taste.personas.otaku.description' => 'Значительную долю вашего просмотра составляет аниме.',
 			'stats.taste.personas.otaku.title' => 'Аниме-синефил',

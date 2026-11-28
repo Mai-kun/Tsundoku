@@ -659,6 +659,20 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     );
   }
 
+  Future<void> setActiveProfileApiToken(String? apiToken) async {
+    final active = state.activeProfile;
+    if (active == null) return;
+    final cleanToken =
+        (apiToken == null || apiToken.trim().isEmpty) ? null : apiToken.trim();
+    final updated = active.copyWith(apiToken: cleanToken);
+    final nextProfiles = state.profiles
+        .map((p) => p.id == active.id ? updated : p)
+        .toList();
+    await _persist(nextProfiles, state.activeProfileId);
+    ref.read(apiTokenProvider.notifier).set(cleanToken);
+    state = state.copyWith(profiles: nextProfiles);
+  }
+
   Future<void> deleteProfile(String profileId) async {
     final nextProfiles =
         state.profiles.where((p) => p.id != profileId).toList();

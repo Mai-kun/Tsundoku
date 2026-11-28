@@ -1988,6 +1988,9 @@ class Translations$errors$en {
 
 	// Translations
 
+	/// en: 'Insufficient token permissions'
+	String get forbidden => 'Insufficient token permissions';
+
 	/// en: 'The request could not be completed.'
 	String get requestFailed => 'The request could not be completed.';
 
@@ -5179,6 +5182,25 @@ class Translations$settingsModal$apiTokens$en {
 
 	// Translations
 
+	/// en: 'All endpoints'
+	String get badgeAllEndpoints => 'All endpoints';
+
+	/// Badge showing excluded endpoint scopes ({scopes})
+	///
+	/// en: 'Except: {scopes: String}'
+	String badgeExceptPrefix({required String scopes}) => 'Except: ${scopes}';
+
+	/// en: 'Full access'
+	String get badgeFullAccess => 'Full access';
+
+	/// en: 'No operations'
+	String get badgeNoOps => 'No operations';
+
+	/// Badge showing allowed endpoint scopes ({scopes})
+	///
+	/// en: 'Only: {scopes: String}'
+	String badgeOnlyPrefix({required String scopes}) => 'Only: ${scopes}';
+
 	/// en: 'Cancel'
 	String get cancel => 'Cancel';
 
@@ -5211,8 +5233,17 @@ class Translations$settingsModal$apiTokens$en {
 	/// en: 'API Documentation (/api/docs)'
 	String get docsButton => 'API Documentation (/api/docs)';
 
+	/// en: 'Edit permissions'
+	String get editButton => 'Edit permissions';
+
+	/// en: 'Configure Token Permissions'
+	String get editModalTitle => 'Configure Token Permissions';
+
 	/// en: 'You don't have any active API tokens yet'
 	String get emptyState => 'You don\'t have any active API tokens yet';
+
+	/// en: 'Endpoint Access'
+	String get endpointRuleLabel => 'Endpoint Access';
 
 	/// en: 'Expires'
 	String get expiresAt => 'Expires';
@@ -5257,6 +5288,38 @@ class Translations$settingsModal$apiTokens$en {
 	/// en: 'Never'
 	String get neverUsed => 'Never';
 
+	/// en: 'Delete (DELETE)'
+	String get opDelete => 'Delete (DELETE)';
+
+	/// en: 'Delete'
+	String get opDeleteShort => 'Delete';
+
+	/// en: 'Read (GET)'
+	String get opRead => 'Read (GET)';
+
+	/// en: 'Read'
+	String get opReadShort => 'Read';
+
+	/// en: 'Write & Edit (POST / PUT / PATCH)'
+	String get opWrite => 'Write & Edit (POST / PUT / PATCH)';
+
+	/// en: 'Write'
+	String get opWriteShort => 'Write';
+
+	/// en: 'Allowed Operations'
+	String get operationsLabel => 'Allowed Operations';
+
+	/// en: 'Controls which network connections require an Authorization or X-Api-Key token.'
+	String get policyDescription => 'Controls which network connections require an Authorization or X-Api-Key token.';
+
+	late final Translations$settingsModal$apiTokens$policyModes$en policyModes = Translations$settingsModal$apiTokens$policyModes$en.internal(_root);
+
+	/// en: 'Access policy updated'
+	String get policySavedToast => 'Access policy updated';
+
+	/// en: 'Token Check Mode (Require Token)'
+	String get policyTitle => 'Token Check Mode (Require Token)';
+
 	/// en: 'Revoke'
 	String get revokeButton => 'Revoke';
 
@@ -5272,8 +5335,49 @@ class Translations$settingsModal$apiTokens$en {
 	/// en: 'Revoking...'
 	String get revoking => 'Revoking...';
 
-	/// en: 'API & Personal Access Tokens'
-	String get title => 'API & Personal Access Tokens';
+	/// en: 'All sections'
+	String get ruleAll => 'All sections';
+
+	/// en: 'Selected only'
+	String get ruleAllowList => 'Selected only';
+
+	/// en: 'All except selected'
+	String get ruleDenyList => 'All except selected';
+
+	/// en: 'Save permissions'
+	String get saveChanges => 'Save permissions';
+
+	/// en: 'Saving...'
+	String get savingChanges => 'Saving...';
+
+	late final Translations$settingsModal$apiTokens$scopes$en scopes = Translations$settingsModal$apiTokens$scopes$en.internal(_root);
+
+	/// en: 'API Sections'
+	String get scopesLabel => 'API Sections';
+
+	/// en: 'Select at least one API section.'
+	String get scopesValidationError => 'Select at least one API section.';
+
+	/// en: 'Create token and bind to profile'
+	String get selfLockoutAutoCreateButton => 'Create token and bind to profile';
+
+	/// en: 'Token created and bound to active profile'
+	String get selfLockoutBoundToast => 'Token created and bound to active profile';
+
+	/// en: 'Enable without binding'
+	String get selfLockoutConfirmOnlyButton => 'Enable without binding';
+
+	/// en: 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.'
+	String get selfLockoutDesc => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.';
+
+	/// en: 'No API token in active profile'
+	String get selfLockoutTitle => 'No API token in active profile';
+
+	/// en: 'API & Access'
+	String get title => 'API & Access';
+
+	/// en: 'Token permissions updated'
+	String get updatedToast => 'Token permissions updated';
 
 	/// en: 'Be sure to copy this token now. For security reasons, you will never be able to see it again!'
 	String get warningText => 'Be sure to copy this token now. For security reasons, you will never be able to see it again!';
@@ -6200,6 +6304,78 @@ class Translations$createModal$fields$bookFormats$en {
 
 	/// en: 'Web Novel'
 	String get web_novel => 'Web Novel';
+}
+
+// Path: settingsModal.apiTokens.policyModes
+class Translations$settingsModal$apiTokens$policyModes$en {
+	Translations$settingsModal$apiTokens$policyModes$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Maximum protection: a token is required for every request, including this PC.'
+	String get alwaysDesc => 'Maximum protection: a token is required for every request, including this PC.';
+
+	/// en: 'Always (including this PC)'
+	String get alwaysTitle => 'Always (including this PC)';
+
+	/// en: 'Access is open without a token. If a token is provided, its permissions are still checked.'
+	String get disabledDesc => 'Access is open without a token. If a token is provided, its permissions are still checked.';
+
+	/// en: 'Do not require (Disabled)'
+	String get disabledTitle => 'Do not require (Disabled)';
+
+	/// en: 'This PC (localhost) works without a token; all other devices require a token.'
+	String get externalOnlyDesc => 'This PC (localhost) works without a token; all other devices require a token.';
+
+	/// en: 'All external connections (LAN & Internet)'
+	String get externalOnlyTitle => 'All external connections (LAN & Internet)';
+
+	/// en: 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.'
+	String get publicIpOnlyDesc => 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.';
+
+	/// en: 'Public IPs only (Internet)'
+	String get publicIpOnlyTitle => 'Public IPs only (Internet)';
+}
+
+// Path: settingsModal.apiTokens.scopes
+class Translations$settingsModal$apiTokens$scopes$en {
+	Translations$settingsModal$apiTokens$scopes$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Calendar'
+	String get calendar => 'Calendar';
+
+	/// en: 'External search'
+	String get external => 'External search';
+
+	/// en: 'Goals'
+	String get goals => 'Goals';
+
+	/// en: 'History'
+	String get history => 'History';
+
+	/// en: 'Background jobs'
+	String get jobs => 'Background jobs';
+
+	/// en: 'Lists'
+	String get lists => 'Lists';
+
+	/// en: 'Library'
+	String get media => 'Library';
+
+	/// en: 'Seasons & episodes'
+	String get seasons => 'Seasons & episodes';
+
+	/// en: 'Settings'
+	String get settings => 'Settings';
+
+	/// en: 'System & logs'
+	String get system => 'System & logs';
 }
 
 // Path: settingsModal.search.navCategories
@@ -7706,6 +7882,7 @@ extension on Translations {
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
 			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} ep.',
 			'episodes.unmarkSeason' => 'Clear season',
+			'errors.forbidden' => 'Insufficient token permissions',
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
 			'genres.genres.action' => 'Action',
@@ -8113,9 +8290,9 @@ extension on Translations {
 			'progress.unitsHours' => 'Hours',
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
-			'searchModal.actions.addToLibrary' => 'Add',
 			_ => null,
 		} ?? switch (path) {
+			'searchModal.actions.addToLibrary' => 'Add',
 			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
 			'searchModal.allCategories' => 'All',
@@ -8168,6 +8345,11 @@ extension on Translations {
 			'settings.storageDefault' => 'Default (System folder)',
 			'settings.storagePortable' => 'Near application (Portable mode)',
 			'settings.storageSetupRequired' => 'Welcome to Tsundoku! Where to store your data?',
+			'settingsModal.apiTokens.badgeAllEndpoints' => 'All endpoints',
+			'settingsModal.apiTokens.badgeExceptPrefix' => ({required String scopes}) => 'Except: ${scopes}',
+			'settingsModal.apiTokens.badgeFullAccess' => 'Full access',
+			'settingsModal.apiTokens.badgeNoOps' => 'No operations',
+			'settingsModal.apiTokens.badgeOnlyPrefix' => ({required String scopes}) => 'Only: ${scopes}',
 			'settingsModal.apiTokens.cancel' => 'Cancel',
 			'settingsModal.apiTokens.closeModal' => 'I\'ve saved the token',
 			'settingsModal.apiTokens.copied' => 'Copied!',
@@ -8178,7 +8360,10 @@ extension on Translations {
 			'settingsModal.apiTokens.createdToast' => 'Token created successfully',
 			'settingsModal.apiTokens.description' => 'Use tokens for integration with Home Assistant, Telegram bots, automation scripts, and external apps.',
 			'settingsModal.apiTokens.docsButton' => 'API Documentation (/api/docs)',
+			'settingsModal.apiTokens.editButton' => 'Edit permissions',
+			'settingsModal.apiTokens.editModalTitle' => 'Configure Token Permissions',
 			'settingsModal.apiTokens.emptyState' => 'You don\'t have any active API tokens yet',
+			'settingsModal.apiTokens.endpointRuleLabel' => 'Endpoint Access',
 			'settingsModal.apiTokens.expiresAt' => 'Expires',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Expires: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Expiration (days, optional)',
@@ -8192,12 +8377,53 @@ extension on Translations {
 			'settingsModal.apiTokens.namePlaceholder' => 'e.g. Home Assistant in living room',
 			'settingsModal.apiTokens.neverExpires' => 'Never',
 			'settingsModal.apiTokens.neverUsed' => 'Never',
+			'settingsModal.apiTokens.opDelete' => 'Delete (DELETE)',
+			'settingsModal.apiTokens.opDeleteShort' => 'Delete',
+			'settingsModal.apiTokens.opRead' => 'Read (GET)',
+			'settingsModal.apiTokens.opReadShort' => 'Read',
+			'settingsModal.apiTokens.opWrite' => 'Write & Edit (POST / PUT / PATCH)',
+			'settingsModal.apiTokens.opWriteShort' => 'Write',
+			'settingsModal.apiTokens.operationsLabel' => 'Allowed Operations',
+			'settingsModal.apiTokens.policyDescription' => 'Controls which network connections require an Authorization or X-Api-Key token.',
+			'settingsModal.apiTokens.policyModes.alwaysDesc' => 'Maximum protection: a token is required for every request, including this PC.',
+			'settingsModal.apiTokens.policyModes.alwaysTitle' => 'Always (including this PC)',
+			'settingsModal.apiTokens.policyModes.disabledDesc' => 'Access is open without a token. If a token is provided, its permissions are still checked.',
+			'settingsModal.apiTokens.policyModes.disabledTitle' => 'Do not require (Disabled)',
+			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'This PC (localhost) works without a token; all other devices require a token.',
+			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'All external connections (LAN & Internet)',
+			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.',
+			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Public IPs only (Internet)',
+			'settingsModal.apiTokens.policySavedToast' => 'Access policy updated',
+			'settingsModal.apiTokens.policyTitle' => 'Token Check Mode (Require Token)',
 			'settingsModal.apiTokens.revokeButton' => 'Revoke',
 			'settingsModal.apiTokens.revokeConfirmText' => 'All applications using this token will instantly lose access.',
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
 			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
 			'settingsModal.apiTokens.revoking' => 'Revoking...',
-			'settingsModal.apiTokens.title' => 'API & Personal Access Tokens',
+			'settingsModal.apiTokens.ruleAll' => 'All sections',
+			'settingsModal.apiTokens.ruleAllowList' => 'Selected only',
+			'settingsModal.apiTokens.ruleDenyList' => 'All except selected',
+			'settingsModal.apiTokens.saveChanges' => 'Save permissions',
+			'settingsModal.apiTokens.savingChanges' => 'Saving...',
+			'settingsModal.apiTokens.scopes.calendar' => 'Calendar',
+			'settingsModal.apiTokens.scopes.external' => 'External search',
+			'settingsModal.apiTokens.scopes.goals' => 'Goals',
+			'settingsModal.apiTokens.scopes.history' => 'History',
+			'settingsModal.apiTokens.scopes.jobs' => 'Background jobs',
+			'settingsModal.apiTokens.scopes.lists' => 'Lists',
+			'settingsModal.apiTokens.scopes.media' => 'Library',
+			'settingsModal.apiTokens.scopes.seasons' => 'Seasons & episodes',
+			'settingsModal.apiTokens.scopes.settings' => 'Settings',
+			'settingsModal.apiTokens.scopes.system' => 'System & logs',
+			'settingsModal.apiTokens.scopesLabel' => 'API Sections',
+			'settingsModal.apiTokens.scopesValidationError' => 'Select at least one API section.',
+			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Create token and bind to profile',
+			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
+			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
+			'settingsModal.apiTokens.selfLockoutDesc' => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.',
+			'settingsModal.apiTokens.selfLockoutTitle' => 'No API token in active profile',
+			'settingsModal.apiTokens.title' => 'API & Access',
+			'settingsModal.apiTokens.updatedToast' => 'Token permissions updated',
 			'settingsModal.apiTokens.warningText' => 'Be sure to copy this token now. For security reasons, you will never be able to see it again!',
 			'settingsModal.apiTokens.warningTitle' => 'Warning!',
 			'settingsModal.appearance.accentColorDescription' => 'Choose the primary color palette and interface accents',
@@ -8578,6 +8804,8 @@ extension on Translations {
 			'stats.taste.personas.action_junkie.title' => 'Action Junkie',
 			'stats.taste.personas.action_junkie.traits.0' => 'High tempo',
 			'stats.taste.personas.action_junkie.traits.1' => 'Kinetic spectacle',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.traits.2' => 'Fighting spirit',
 			'stats.taste.personas.archivist.description' => 'Your collection is balanced without leaning heavily toward a single genre or format.',
 			'stats.taste.personas.archivist.title' => 'Thoughtful Archivist',
@@ -8628,8 +8856,6 @@ extension on Translations {
 			'stats.taste.personas.omnivore.title' => 'Cultural Omnivore',
 			'stats.taste.personas.omnivore.traits.0' => 'All formats',
 			'stats.taste.personas.omnivore.traits.1' => 'No genre limits',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.omnivore.traits.2' => 'Eclectic appetite',
 			'stats.taste.personas.otaku.description' => 'Anime makes up a significant share of your watch time.',
 			'stats.taste.personas.otaku.title' => 'Anime Cinephile',

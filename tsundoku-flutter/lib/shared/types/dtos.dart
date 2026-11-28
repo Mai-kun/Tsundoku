@@ -1509,6 +1509,11 @@ class ApiTokenSummary {
   final String createdAt;
   final String? lastUsedAt;
   final String? expiresAt;
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final String endpointRuleMode;
+  final List<String> endpointScopes;
 
   const ApiTokenSummary({
     required this.id,
@@ -1517,6 +1522,11 @@ class ApiTokenSummary {
     required this.createdAt,
     required this.lastUsedAt,
     required this.expiresAt,
+    this.canRead = true,
+    this.canWrite = true,
+    this.canDelete = true,
+    this.endpointRuleMode = 'all',
+    this.endpointScopes = const [],
   });
 
   factory ApiTokenSummary.fromJson(Map<String, dynamic> json) =>
@@ -1527,6 +1537,14 @@ class ApiTokenSummary {
         createdAt: json['createdAt'] as String,
         lastUsedAt: json['lastUsedAt'] as String?,
         expiresAt: json['expiresAt'] as String?,
+        canRead: json['canRead'] as bool? ?? true,
+        canWrite: json['canWrite'] as bool? ?? true,
+        canDelete: json['canDelete'] as bool? ?? true,
+        endpointRuleMode: json['endpointRuleMode'] as String? ?? 'all',
+        endpointScopes: (json['endpointScopes'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   @override
@@ -1534,10 +1552,51 @@ class ApiTokenSummary {
       other is ApiTokenSummary &&
       other.id == id &&
       other.name == name &&
-      other.tokenPrefix == tokenPrefix;
+      other.tokenPrefix == tokenPrefix &&
+      other.canRead == canRead &&
+      other.canWrite == canWrite &&
+      other.canDelete == canDelete &&
+      other.endpointRuleMode == endpointRuleMode &&
+      _stringListsEqual(other.endpointScopes, endpointScopes);
+
+  static bool _stringListsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => Object.hash(id, name, tokenPrefix);
+  int get hashCode => Object.hash(
+        id,
+        name,
+        tokenPrefix,
+        canRead,
+        canWrite,
+        canDelete,
+        endpointRuleMode,
+        Object.hashAll(endpointScopes),
+      );
+}
+
+class ApiTokensResponse {
+  final String authRequirementMode;
+  final List<ApiTokenSummary> tokens;
+
+  const ApiTokensResponse({
+    required this.authRequirementMode,
+    required this.tokens,
+  });
+
+  factory ApiTokensResponse.fromJson(Map<String, dynamic> json) =>
+      ApiTokensResponse(
+        authRequirementMode:
+            json['authRequirementMode'] as String? ?? 'public_ip_only',
+        tokens: (json['tokens'] as List<dynamic>? ?? const [])
+            .map((e) => ApiTokenSummary.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
 }
 
 class CreateApiTokenResponse {
@@ -1545,12 +1604,22 @@ class CreateApiTokenResponse {
   final String name;
   final String tokenPrefix;
   final String rawToken;
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final String endpointRuleMode;
+  final List<String> endpointScopes;
 
   const CreateApiTokenResponse({
     required this.id,
     required this.name,
     required this.tokenPrefix,
     required this.rawToken,
+    this.canRead = true,
+    this.canWrite = true,
+    this.canDelete = true,
+    this.endpointRuleMode = 'all',
+    this.endpointScopes = const [],
   });
 
   factory CreateApiTokenResponse.fromJson(Map<String, dynamic> json) =>
@@ -1559,6 +1628,14 @@ class CreateApiTokenResponse {
         name: json['name'] as String,
         tokenPrefix: json['tokenPrefix'] as String,
         rawToken: json['rawToken'] as String,
+        canRead: json['canRead'] as bool? ?? true,
+        canWrite: json['canWrite'] as bool? ?? true,
+        canDelete: json['canDelete'] as bool? ?? true,
+        endpointRuleMode: json['endpointRuleMode'] as String? ?? 'all',
+        endpointScopes: (json['endpointScopes'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   @override

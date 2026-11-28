@@ -150,7 +150,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
       case SettingsTab.desktop:
         return LucideIcons.appWindow;
       case SettingsTab.apiTokens:
-        return LucideIcons.key;
+        return LucideIcons.keyRound;
     }
   }
 
@@ -197,9 +197,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
       );
     }
 
-    final visibleTabs = SettingsTab.values
-        .where((t) => t != SettingsTab.apiTokens || _activeTab == SettingsTab.apiTokens)
-        .toList();
+    const visibleTabs = SettingsTab.values;
 
     return LayoutBuilder(
       builder: (context, constraints) {

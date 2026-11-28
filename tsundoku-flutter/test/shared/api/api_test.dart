@@ -165,6 +165,12 @@ void main() {
       expect(errorMessage(err3, Locale.en), isNotEmpty);
       expect(errorMessage(err3, Locale.ru), isNotEmpty);
 
+      final err403 = ApiError(403, detail: "Token lacks 'canWrite' permission.");
+      expect(errorMessage(err403, Locale.ru),
+          "Недостаточно прав токена: Token lacks 'canWrite' permission.");
+      expect(errorMessage(err403, Locale.en),
+          "Insufficient token permissions: Token lacks 'canWrite' permission.");
+
       // Не-ApiError → errors.unexpected (не пустая строка, для ru/en).
       expect(errorMessage(StateError('boom'), Locale.en),
           isNot(equals('boom')));

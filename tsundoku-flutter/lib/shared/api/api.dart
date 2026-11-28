@@ -52,7 +52,12 @@ String errorMessage(Object error, Locale locale) {
     if (validationMessage != null && validationMessage.trim().isNotEmpty) {
       return validationMessage.trim();
     }
-    if (error.detail.trim().isNotEmpty) return error.detail.trim();
+    final detail = error.detail.trim();
+    if (error.status == 403) {
+      final prefix = translationsFor(locale).errors.forbidden;
+      return detail.isNotEmpty ? '$prefix: $detail' : prefix;
+    }
+    if (detail.isNotEmpty) return detail;
     return translationsFor(locale).errors.requestFailed;
   }
   if (error is DioException) {
@@ -63,8 +68,13 @@ String errorMessage(Object error, Locale locale) {
     if (validationMessage != null && validationMessage.trim().isNotEmpty) {
       return validationMessage.trim();
     }
-    if (problem.detail != null && problem.detail!.trim().isNotEmpty) {
-      return problem.detail!.trim();
+    final detail = problem.detail?.trim() ?? '';
+    if (error.response?.statusCode == 403) {
+      final prefix = translationsFor(locale).errors.forbidden;
+      return detail.isNotEmpty ? '$prefix: $detail' : prefix;
+    }
+    if (detail.isNotEmpty) {
+      return detail;
     }
     if (problem.title != null && problem.title!.trim().isNotEmpty) {
       return problem.title!.trim();
@@ -1613,26 +1623,97 @@ class TsundokuApi {
         body: {'keepApiKeys': keepApiKeys},
       );
 
-  Future<List<ApiTokenSummary>> getApiTokens() =>
-      requestJson<List<ApiTokenSummary>>('/api/settings/tokens',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => ApiTokenSummary.fromJson(e as Map<String, dynamic>))
-              .toList());
+  Future<ApiTokensResponse> getApiTokensWithPolicy() =>
+      requestJson<ApiTokensResponse>(
+        '/api/settings/api-tokens',
+        parse: (json) {
+          if (json is List<dynamic>) {
+            return ApiTokensResponse(
+              authRequirementMode: 'public_ip_only',
+              tokens: json
+                  .map((e) => ApiTokenSummary.fromJson(e as Map<String, dynamic>))
+                  .toList(),
+            );
+          }
+          return ApiTokensResponse.fromJson(json as Map<String, dynamic>);
+        },
+      );
 
-  Future<CreateApiTokenResponse> createApiToken(String name,
-      {int? expiresInDays}) {
+  Future<List<ApiTokenSummary>> getApiTokens() async =>
+      (await getApiTokensWithPolicy()).tokens;
+
+  Future<CreateApiTokenResponse> createApiToken(
+    String name, {
+    int? expiresInDays,
+    bool canRead = true,
+    bool canWrite = true,
+    bool canDelete = true,
+    String endpointRuleMode = 'all',
+    List<String> endpointScopes = const [],
+  }) {
     return requestJson<CreateApiTokenResponse>(
-      '/api/settings/tokens',
+      '/api/settings/api-tokens',
       method: 'POST',
-      body: {'name': name, 'expiresInDays': expiresInDays},
+      body: {
+        'name': name,
+        'expiresInDays': expiresInDays,
+        'canRead': canRead,
+        'canWrite': canWrite,
+        'canDelete': canDelete,
+        'endpointRuleMode': endpointRuleMode,
+        'endpointScopes': endpointScopes,
+      },
       contentType: 'application/json',
       parse: (json) =>
           CreateApiTokenResponse.fromJson(json as Map<String, dynamic>),
     );
   }
 
+  Future<ApiTokenSummary> updateApiToken(
+    String id, {
+    required String name,
+    bool canRead = true,
+    bool canWrite = true,
+    bool canDelete = true,
+    String endpointRuleMode = 'all',
+    List<String> endpointScopes = const [],
+  }) {
+    return requestJson<ApiTokenSummary>(
+      '/api/settings/api-tokens/$id',
+      method: 'PUT',
+      body: {
+        'name': name,
+        'canRead': canRead,
+        'canWrite': canWrite,
+        'canDelete': canDelete,
+        'endpointRuleMode': endpointRuleMode,
+        'endpointScopes': endpointScopes,
+      },
+      contentType: 'application/json',
+      parse: (json) => ApiTokenSummary.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
   Future<void> revokeApiToken(String id) =>
-      requestVoid('/api/settings/tokens/$id', method: 'DELETE');
+      requestVoid('/api/settings/api-tokens/$id', method: 'DELETE');
+
+  Future<String> getAuthPolicy() => requestJson<String>(
+        '/api/settings/auth-policy',
+        parse: (json) =>
+            (json as Map<String, dynamic>)['authRequirementMode'] as String? ??
+            'public_ip_only',
+      );
+
+  Future<String> saveAuthPolicy(String authRequirementMode) =>
+      requestJson<String>(
+        '/api/settings/auth-policy',
+        method: 'PUT',
+        body: {'authRequirementMode': authRequirementMode},
+        contentType: 'application/json',
+        parse: (json) =>
+            (json as Map<String, dynamic>)['authRequirementMode'] as String? ??
+            authRequirementMode,
+      );
 
   Future<UpdateCheckResult> checkAppUpdate() => requestJson<UpdateCheckResult>(
         '/api/settings/update/check',

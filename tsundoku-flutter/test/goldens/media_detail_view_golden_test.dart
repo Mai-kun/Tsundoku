@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
 
 class StubAdapter implements HttpClientAdapter {
   @override
@@ -55,6 +56,14 @@ class StubAdapter implements HttpClientAdapter {
 // overview-панель). Эталонного Svelte-скриншота нет — self-backstop.
 void main() {
   testWidgets('media_detail_view golden', (tester) async {
+    // «закончите ~дата» в карточке прогресса зависит от текущего дня —
+    // фиксируем часы через readingFinishClock, иначе golden флеймится
+    // на границе суток.
+    readingFinishClock = () => DateTime(2026, 1, 20);
+    addTearDown(() {
+      readingFinishClock = DateTime.now;
+    });
+
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

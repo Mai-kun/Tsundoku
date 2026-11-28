@@ -28,6 +28,12 @@ import '../../../shared/utils/ui_settings.dart';
 /// (deslop-проверка в Svelte следит за этим намеренно).
 enum ProgressAccent { indigo, amber, teal, theme }
 
+/// Часы для оценки «закончите ~дата»: goldens флеймились на границе суток,
+/// потому что эталон снимался с вчерашней датой. Тесты фиксируют дату через
+/// этот шов (visibleForTesting), рантайм использует DateTime.now.
+@visibleForTesting
+DateTime Function() readingFinishClock = DateTime.now;
+
 /// Цветовой набор акцента (аналог ACCENTS-записи в Svelte).
 class ProgressAccentColors {
   final Color text;
@@ -236,7 +242,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   String? _finishEstimate(Translations t, Locale locale) {
     final days = _daysAtPace;
     if (days == null) return null;
-    final date = DateTime.now().add(Duration(days: days));
+    final date = readingFinishClock().add(Duration(days: days));
     initializeDateFormatting(locale.wire, null);
     final label = DateFormat('d MMMM', locale.wire).format(date);
     return t.progress.finishAt(date: label, days: days);

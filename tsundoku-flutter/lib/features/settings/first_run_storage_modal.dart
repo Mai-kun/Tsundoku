@@ -122,7 +122,9 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isOpen) return const SizedBox.shrink();
+    if (!widget.isOpen || (_settings?.isDevSandbox ?? false)) {
+      return const SizedBox.shrink();
+    }
 
     final t = ref.watch(tProvider);
 

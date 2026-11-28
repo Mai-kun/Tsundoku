@@ -5,6 +5,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 bool get _isDesktop =>
     Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -56,23 +58,49 @@ Future<List<String>> readDiscoveredServerInstanceUrls() async {
 
   final candidates = <String>[
     '$exeDir${sep}server-instance.json',
-    '$exeDir${sep}data${sep}server-instance.json',
-    '$parentDir${sep}data${sep}server-instance.json',
   ];
 
-  if (Platform.isWindows) {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData != null && localAppData.isNotEmpty) {
-      candidates.add('$localAppData${sep}Tsundoku${sep}server-instance.json');
+  if (kDebugMode) {
+    // Dev Sandbox: only inspect project data-dev/ and dev-runner paths, never global %LOCALAPPDATA%.
+    candidates.addAll(<String>[
+      '$exeDir${sep}data-dev${sep}server-instance.json',
+      '$parentDir${sep}data-dev${sep}server-instance.json',
+    ]);
+    for (final startDir in <Directory>[Directory.current, Directory(exeDir)]) {
+      Directory? dir = startDir;
+      for (var i = 0; i < 8 && dir != null; i++) {
+        final sln = File('${dir.path}${sep}MediaTracker.slnx');
+        final devInstance =
+            File('${dir.path}${sep}data-dev${sep}server-instance.json');
+        if (sln.existsSync() || devInstance.existsSync()) {
+          candidates.add(devInstance.path);
+          break;
+        }
+        final next = dir.parent;
+        if (next.path == dir.path) break;
+        dir = next;
+      }
     }
   } else {
-    final xdgData = Platform.environment['XDG_DATA_HOME'];
-    final home = Platform.environment['HOME'];
-    final baseData = (xdgData != null && xdgData.isNotEmpty)
-        ? xdgData
-        : (home != null && home.isNotEmpty ? '$home/.local/share' : null);
-    if (baseData != null) {
-      candidates.add('$baseData/Tsundoku/server-instance.json');
+    candidates.addAll(<String>[
+      '$exeDir${sep}data${sep}server-instance.json',
+      '$parentDir${sep}data${sep}server-instance.json',
+    ]);
+
+    if (Platform.isWindows) {
+      final localAppData = Platform.environment['LOCALAPPDATA'];
+      if (localAppData != null && localAppData.isNotEmpty) {
+        candidates.add('$localAppData${sep}Tsundoku${sep}server-instance.json');
+      }
+    } else {
+      final xdgData = Platform.environment['XDG_DATA_HOME'];
+      final home = Platform.environment['HOME'];
+      final baseData = (xdgData != null && xdgData.isNotEmpty)
+          ? xdgData
+          : (home != null && home.isNotEmpty ? '$home/.local/share' : null);
+      if (baseData != null) {
+        candidates.add('$baseData/Tsundoku/server-instance.json');
+      }
     }
   }
 

@@ -13,6 +13,10 @@ import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
+  _CapturingAdapter({this.isDevSandbox = false, this.initialMode = 'default'});
+
+  final bool isDevSandbox;
+  final String initialMode;
   final List<RequestOptions> requests = [];
 
   @override
@@ -34,12 +38,13 @@ class _CapturingAdapter implements HttpClientAdapter {
       }
       return ResponseBody.fromString(
         jsonEncode({
-          'mode': 'default',
-          'dataDirectory': '/home/user/.tsundoku',
+          'mode': initialMode,
+          'dataDirectory': isDevSandbox ? '/repo/data-dev' : '/home/user/.tsundoku',
           'defaultDirectory': '/home/user/.tsundoku',
           'portableDirectory': '/home/user/app/data',
           'customPath': null,
           'isFirstRunSetupRequired': false,
+          'isDevSandbox': isDevSandbox,
           'currentPaths': {
             'rootDirectory': '/home/user/.tsundoku',
             'databaseFilePath': '/home/user/.tsundoku/tracker.db',
@@ -228,6 +233,28 @@ void main() {
     expect(
       adapter.requests.any((r) => r.path.contains('/api/settings/search-cache') && r.method == 'DELETE'),
       isTrue,
+    );
+  });
+
+  testWidgets('StorageTab shows Dev Sandbox banner and disables system folder selection when isDevSandbox is true', (tester) async {
+    final adapter = _CapturingAdapter(isDevSandbox: true, initialMode: 'portable');
+    await tester.binding.setSurfaceSize(const Size(1440, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта.'),
+      findsOneWidget,
+    );
+
+    // Tapping disabled default mode card must not switch away from portable
+    await tester.tap(find.text('По умолчанию (системная папка)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Новое расположение (куда переместятся данные после сохранения):'),
+      findsNothing,
     );
   });
 }

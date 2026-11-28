@@ -266,6 +266,41 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             if (_loading && storage == null)
               const Center(child: CircularProgressIndicator())
             else if (storage != null) ...[
+              if (storage.isDevSandbox) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1FF59E0B),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x66F59E0B)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          LucideIcons.shieldAlert,
+                          size: 16,
+                          color: Color(0xFFFBBF24),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.45,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               // Storage Mode Selection
               Container(
                 padding: const EdgeInsets.all(20),
@@ -287,6 +322,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             icon: LucideIcons.server,
                             label: t.settingsModal.storage.modeDefault,
                             theme: theme,
+                            disabled: storage.isDevSandbox,
                           ),
                           _buildModeCard(
                             mode: StorageMode.portable,
@@ -626,41 +662,45 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     required IconData icon,
     required String label,
     required TsundokuTheme theme,
+    bool disabled = false,
   }) {
     final isSelected = _storageMode == mode;
 
-    return InkWell(
-      onTap: () => setState(() => _storageMode = mode),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? theme.accent.withAlpha(35) : Colors.white.withAlpha(5),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? theme.accent : Colors.white.withAlpha(20),
-            width: isSelected ? 1.5 : 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? theme.accent : theme.textMuted,
+    return Opacity(
+      opacity: disabled ? 0.45 : 1.0,
+      child: InkWell(
+        onTap: disabled ? null : () => setState(() => _storageMode = mode),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? theme.accent.withAlpha(35) : Colors.white.withAlpha(5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? theme.accent : Colors.white.withAlpha(20),
+              width: isSelected ? 1.5 : 1.0,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : theme.textSecondary,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected ? theme.accent : theme.textMuted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? Colors.white : theme.textSecondary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

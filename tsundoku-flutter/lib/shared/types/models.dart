@@ -2693,6 +2693,7 @@ class StorageSettings {
   final String portableDirectory;
   final String? customPath;
   final bool isFirstRunSetupRequired;
+  final bool isDevSandbox;
   final StoragePathsInfo? currentPaths;
   final StoragePathsInfo? defaultPaths;
   final StoragePathsInfo? portablePaths;
@@ -2705,6 +2706,7 @@ class StorageSettings {
     required this.portableDirectory,
     required this.customPath,
     required this.isFirstRunSetupRequired,
+    this.isDevSandbox = false,
     this.currentPaths,
     this.defaultPaths,
     this.portablePaths,
@@ -2719,6 +2721,7 @@ class StorageSettings {
         portableDirectory: json['portableDirectory'] as String,
         customPath: _str(json['customPath']),
         isFirstRunSetupRequired: json['isFirstRunSetupRequired'] as bool,
+        isDevSandbox: json['isDevSandbox'] == true,
         currentPaths: json['currentPaths'] is Map<String, dynamic>
             ? StoragePathsInfo.fromJson(
                 json['currentPaths'] as Map<String, dynamic>)
@@ -2802,6 +2805,7 @@ class StorageSettings {
       other.portableDirectory == portableDirectory &&
       other.customPath == customPath &&
       other.isFirstRunSetupRequired == isFirstRunSetupRequired &&
+      other.isDevSandbox == isDevSandbox &&
       other.currentPaths == currentPaths &&
       other.defaultPaths == defaultPaths &&
       other.portablePaths == portablePaths &&
@@ -2815,6 +2819,7 @@ class StorageSettings {
       portableDirectory,
       customPath,
       isFirstRunSetupRequired,
+      isDevSandbox,
       currentPaths,
       defaultPaths,
       portablePaths,

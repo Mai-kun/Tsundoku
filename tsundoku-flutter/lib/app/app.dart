@@ -254,7 +254,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           .then((settings) {
         if (!mounted) return;
         setState(() => _firstRunSetupRequired =
-            settings.isFirstRunSetupRequired);
+            !kDebugMode && !settings.isDevSandbox && settings.isFirstRunSetupRequired);
       }).catchError((Object _) {});
     });
   }

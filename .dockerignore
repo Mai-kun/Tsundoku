@@ -1,4 +1,29 @@
+# Build outputs
 **/bin/
 **/obj/
-.git/
+**/.git/
+**/.gitignore
+**/.dart_tool/
+
+# Local user data — NEVER enter the docker build context (Databases holds >1 GB)
+Databases/
 data/
+data-dev/
+dist/
+reports/
+shots/
+covers/
+
+# Flutter client artifacts (container builds server only)
+tsundoku-flutter/build/
+tsundoku-flutter/coverage/
+tsundoku-flutter/.dart_tool/
+
+# Dev tooling
+scripts/
+docs/
+.github/
+.agents/
+Taskfile.yml
+*.md
+dotnet-tools.json

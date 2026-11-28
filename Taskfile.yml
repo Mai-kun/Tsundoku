@@ -2,62 +2,13 @@ version: '3'
 
 tasks:
   fix:
-    desc: 'Fast fix & sanity check contour (~3-5s)'
+    desc: 'Fast fix & sanity check contour (C# + Flutter)'
     cmds:
-      - npm --prefix mediatracker-ui run check:orphans
-      - node scripts/inspect-code-smells.mjs --fix
-      - npm --prefix mediatracker-ui run format:fix
+      - dart run scripts/inspect_code_smells.dart --fix
+      - dart format tsundoku-flutter/lib tsundoku-flutter/test
       - dotnet format --verify-no-changes || dotnet format
-      - npm --prefix mediatracker-ui run check
-      - npm --prefix mediatracker-ui run lint:es
-      - npm --prefix mediatracker-ui run lint:css
-      - npm --prefix mediatracker-ui run check:html
-      - npm --prefix mediatracker-ui run check:colors
-      - npm --prefix mediatracker-ui run check:deslop
-      - npm --prefix mediatracker-ui run check:state-raw
-      - npm --prefix mediatracker-ui run check:perf-marks
-      - npm --prefix mediatracker-ui run check:deadcode
-      - npm --prefix mediatracker-ui run check:i18n
-      - npm --prefix mediatracker-ui run check:leading-chars
+      - cd tsundoku-flutter && flutter analyze
       - dotnet run --project MediaTracker.Server/MediaTracker.Server.csproj --no-build -- --selfcheck
-
-  build-ui:
-    desc: 'Build frontend and verify bundle budget'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/package.json'
-      - 'mediatracker-ui/vite.config.ts'
-    generates:
-      - 'reports/bundle-summary.json'
-      - 'reports/bundle-stats.html'
-    method: checksum
-    cmds:
-      - npm --prefix mediatracker-ui run check:bundle
-
-  browser-suite:
-    desc: 'Run Playwright browser suite (CDP, geometry, a11y, snapshots, Web Vitals)'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/checks/**/*'
-    generates:
-      - 'reports/browser-suite-summary.json'
-      - 'reports/cdp-performance.json'
-      - 'reports/layout-geometry.json'
-      - 'reports/axe-accessibility.json'
-      - 'reports/visual-snapshots.json'
-      - 'reports/web-vitals.json'
-    method: checksum
-    cmds:
-      - npm --prefix mediatracker-ui run check:browser-suite
-
-  check:jank:
-    desc: 'Run Playwright jank audit (long-task detection during interactions)'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/checks/e2e/jankAudit.check.ts'
-    method: checksum
-    cmds:
-      - npm --prefix mediatracker-ui run check:jank
 
   benchmarks:
     desc: 'Run BenchmarkDotNet microprofiling suite'
@@ -70,7 +21,7 @@ tasks:
       - 'reports/sqlite-query-plans.json'
     method: checksum
     cmds:
-      - node scripts/run-benchmarks.mjs
+      - dart run scripts/run_benchmarks.dart
 
   profile-backend:
     desc: 'Run backend macroprofiling under concurrency load with EventPipe'
@@ -81,32 +32,40 @@ tasks:
       - 'reports/backend-profile-summary.json'
     method: checksum
     cmds:
-      - node scripts/profile-backend.mjs
+      - dart run scripts/profile_backend.dart
 
   security:
-    desc: 'Run multi-layer security audit (NuGet CVEs, NPM prod dependencies, Secret Leak Scan)'
+    desc: 'Run multi-layer security audit (NuGet CVEs, Flutter dependencies, Secret Leak Scan)'
     cmds:
-      - node scripts/security-audit.mjs
+      - dart run scripts/security_audit.dart
 
   sqlite-health:
     desc: 'Inspect SQLite database health, page fragmentation, and WAL'
     cmds:
-      - node scripts/inspect-sqlite-health.mjs
+      - dart run scripts/inspect_sqlite_health.dart
 
   api-payloads:
     desc: 'Measure API wire payload sizes (Raw, Gzip, Brotli) and server latency'
     cmds:
-      - node --experimental-strip-types scripts/measure-api-payloads.mjs
+      - dart run scripts/measure_api_payloads.dart
+
+  animations:
+    desc: 'Static animation/transition audit of tsundoku-flutter widgets'
+    generates:
+      - 'reports/animation-audit.json'
+    cmds:
+      - dart run scripts/audit_animations.dart
 
   test:
-    desc: 'Run backend & frontend unit/integration test suites with code coverage'
+    desc: 'Run backend & Flutter test suites with code coverage'
     cmds:
       # coverlet.collector 6.0.4's VSTest datacollector ignores assembly Include filtering at
       # collection time, so the product-assembly filter is applied at parse time in
-      # scripts/parse-backend-coverage.mjs (excludes NuGet/framework sources under /_1/).
+      # scripts/parse_backend_coverage.dart (excludes NuGet/framework sources under /_1/).
       - HEADLESS=true dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --collect:"XPlat Code Coverage;Format=cobertura" --results-directory ./reports/coverage -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[Tsundoku]*"
-      - node scripts/parse-backend-coverage.mjs
-      - npm --prefix mediatracker-ui run test:coverage
+      - dart run scripts/parse_backend_coverage.dart
+      - cd tsundoku-flutter && flutter test --coverage
+      - dart run scripts/parse_frontend_coverage.dart
 
   openapi:
     desc: 'Generate up-to-date openapi.json (docs/openapi.json) without starting the server or browser'
@@ -119,9 +78,9 @@ tasks:
       - dotnet MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll --export-openapi docs/openapi.json
 
   report:
-    desc: 'Generate unified audit report (AUDIT_REPORT.md and reports/audit-report.html)'
+    desc: 'Generate unified audit report (docs/AUDIT_REPORT.md and docs/AUDIT_REPORT.html)'
     cmds:
-      - node scripts/generate-audit-report.mjs
+      - dart run scripts/generate_audit_report.dart
 
   audit:
     desc: 'Full autonomous audit pipeline'
@@ -130,9 +89,7 @@ tasks:
       - task: security
       - task: test
       - task: openapi
-      - task: build-ui
-      - task: browser-suite
-      - task: check:jank
+      - task: animations
       - task: api-payloads
       - task: sqlite-health
       - task: benchmarks
@@ -140,27 +97,43 @@ tasks:
       - task: report
 
   stress:
-    desc: 'Run 144Hz high-refresh virtual scroll stress-test on 25k items'
+    desc: 'API stress-test of the Tsundoku backend under load'
     cmds:
-      - node scripts/stress-test.mjs --count=25000
+      - dart run scripts/stress_test.dart --count=25000
 
   smells:
-    desc: 'Inspect C# and Svelte micro-optimizations code smells'
+    desc: 'Inspect C# and Dart/Flutter micro-optimizations code smells'
     cmds:
-      - node scripts/inspect-code-smells.mjs
+      - dart run scripts/inspect_code_smells.dart
 
-  check:orphans:
-    desc: 'Verify 100% of check scripts on disk are registered'
+  memory:
+    desc: 'Memory benchmark of the Tsundoku server (idle -> stress -> trim)'
     cmds:
-      - npm --prefix mediatracker-ui run check:orphans
+      - dart run scripts/measure_memory.dart
+
+  genres:extract:
+    desc: 'Extract and reconcile offline DB genre tags against the genre dictionary'
+    cmds:
+      - dart run scripts/extract_offline_genres.dart
+
+  docs-screenshots:
+    desc: 'Capture all 31 full-size UI screenshots into docs/images via the seeded Dev-DB'
+    cmds:
+      - dart run scripts/capture_docs_screenshots.dart
+
+  ai-review:
+    desc: 'Gemini design review of captured Flutter screenshots'
+    cmds:
+      - dart run scripts/ai_ui_review.dart
 
   visual:
-    desc: 'Run BackstopJS visual regression test'
+    desc: 'Capture visual screenshots of the Flutter app and regenerate the report'
     cmds:
-      - npm --prefix mediatracker-ui run visual:test
-      - node scripts/generate-audit-report.mjs
+      - dart run scripts/capture_docs_screenshots.dart
+      - dart run scripts/generate_audit_report.dart
 
   visual:approve:
-    desc: 'Approve BackstopJS visual regression reference snapshots'
+    desc: 'Approve Flutter golden reference snapshots'
+    dir: tsundoku-flutter
     cmds:
-      - npm --prefix mediatracker-ui run visual:approve
+      - flutter test --update-goldens test/goldens

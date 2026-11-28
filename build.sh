@@ -207,8 +207,6 @@ DESKTOP
 
 ICON_SRC="tsundoku-flutter/web/icons/default.png"
 [ -f "$ICON_SRC" ] || ICON_SRC="tsundoku-flutter/web/icons/Icon-512.png"
-[ -f "$ICON_SRC" ] || ICON_SRC="mediatracker-ui/public/icons/default.png"
-[ -f "$ICON_SRC" ] || ICON_SRC="mediatracker-ui/public/icon-512.png"
 cp "$ICON_SRC" "$APPDIR/tsundoku.png"
 ln -sf tsundoku.png "$APPDIR/.DirIcon"
 

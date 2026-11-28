@@ -61,7 +61,7 @@
    - Микропрофилирование алгоритмов (`BenchmarkDotNet`) и макропрофилирование ASP.NET Core под нагрузкой (`dotnet-trace`).
    - Мультиуровневый аудит безопасности (NuGet CVEs, NPM production audit, Secret scan).
    - **Умное кэширование**: если C#-код не менялся, повторный аудит занимает ~40 секунд благодаря валидации SHA-256 хэшей в `reports/.cache-manifest.json`.
-   - Генерация единого Markdown-отчета `AUDIT_REPORT.md` и HTML-дашборда `AUDIT_REPORT.html`.
+   - Генерация единого Markdown-отчета `docs/AUDIT_REPORT.md` и HTML-дашборда `docs/AUDIT_REPORT.html`.
 
 ---
 
@@ -80,7 +80,7 @@
 | `task check:orphans`| `npm run check:orphans` | Проверка отсутствия сиротских тестовых файлов на диске |
 | `task visual` | `npm run visual` | Сверка визуальных сценариев BackstopJS (Mobile, Tablet, Desktop) |
 | `task visual:approve` | `npm run visual:approve` | Принятие текущих скриншотов как эталонов для BackstopJS |
-| `task report` | `npm run report` | Перегенерация `AUDIT_REPORT.md` и `AUDIT_REPORT.html` по имеющимся артефактам |
+| `task report` | `npm run report` | Перегенерация `docs/AUDIT_REPORT.md` и `docs/AUDIT_REPORT.html` по имеющимся артефактам |
 | `task security` | `npm run security` | Аудит уязвимостей (NuGet, NPM prod) и сканирование утечек приватных ключей |
 | `task stress` | `npm run test:stress` | Стресс-тест виртуального скролла и базы на 25 000 элементов на 144 FPS |
 | `task smells` | `npm run smells` | Инспектор микрооптимизаций C# и Svelte с формированием diff-подсказок |
@@ -94,18 +94,18 @@
 
 | Скрипт / Утилита | Расположение | Команда запуска | Поддерживаемые флаги и аргументы | Генерируемый артефакт в `reports/` |
 | :--- | :--- | :--- | :--- | :--- |
-| **Audit Runner** | `scripts/audit-runner.mjs` | `node scripts/audit-runner.mjs [cmd]` | `fix`, `test`, `audit`, `security`, `visual`, `visual:approve`, `report`<br>`--with-ai` (включает вызов Gemini Vision при аудите) | Консолидирует запуск и валидирует артефакты; обновляет `reports/.cache-manifest.json` |
-| **Report Generator** | `scripts/generate-audit-report.mjs` | `node scripts/generate-audit-report.mjs` | Без аргументов. Считывает все `reports/*.json` | `AUDIT_REPORT.md`, `AUDIT_REPORT.html` |
-| **Code Smells Inspector** | `scripts/inspect-code-smells.mjs` | `node scripts/inspect-code-smells.mjs` | `--fix` (автоматически применяет исправления микрооптимизаций в коде C# и Svelte) | `reports/code-smells.json` |
-| **SQLite Health** | `scripts/inspect-sqlite-health.mjs` | `node scripts/inspect-sqlite-health.mjs` | `[dbPath]` (опциональный путь к файлу БД, по умолчанию `tracker.dev.db`) | `reports/sqlite-health.json` |
-| **API Payloads Profiler** | `scripts/measure-api-payloads.mjs` | `node --experimental-strip-types scripts/measure-api-payloads.mjs` | Переменная окружения `TS_BASE` (URL работающего сервера; если не задан — поднимает изолированный) | `reports/api-payloads.json` |
-| **Backend Coverage Parser**| `scripts/parse-backend-coverage.mjs` | `node scripts/parse-backend-coverage.mjs` | Без аргументов. Фильтрует зависимости и парсит Cobertura XML | `reports/backend-coverage.json` |
-| **Frontend Coverage Parser**| `scripts/parse-frontend-coverage.mjs` | `node scripts/parse-frontend-coverage.mjs` | Без аргументов. Парсит Vitest v8 coverage | `reports/frontend-coverage.json` |
-| **Backend Macroprofiler** | `scripts/profile-backend.mjs` | `node scripts/profile-backend.mjs` | `--gcdump` (собирает снимок кучи `.gcdump` наряду со SpeedScope трейсом) | `reports/backend-profile-summary.json`, `reports/trace/*.nettrace` |
-| **BenchmarkDotNet Runner** | `scripts/run-benchmarks.mjs` | `node scripts/run-benchmarks.mjs` | `--skip-run` (пропускает выполнение и парсит существующие логи бенчмарков) | `reports/benchmarks-summary.json`, `reports/sqlite-query-plans.json` |
-| **Multi-layer Security** | `scripts/security-audit.mjs` | `node scripts/security-audit.mjs` | Без аргументов. Сканирует NuGet, NPM prod, регулярки секретов | `reports/security-audit.json` |
-| **144Hz Stress Tester** | `scripts/stress-test.mjs` | `node scripts/stress-test.mjs` | `--count=<N>` (количество элементов, по умолчанию 25000)<br>`--headless` (запуск без GUI)<br>`--port=<N>` (порт тестового сервера) | `reports/stress/result-*.json` |
-| **AI UI/UX Review** | `scripts/ai-ui-review.mjs` | `node scripts/ai-ui-review.mjs` | Переменные окружения: `GEMINI_API_KEY`, `HTTP_PROXY`, `HTTPS_PROXY` | `reports/ai-ui-review.json` |
+| **Audit Runner** | `scripts/audit_runner.dart` | `dart run scripts/audit_runner.dart [cmd]` | `fix`, `test`, `audit`, `security`, `visual`, `visual:approve`, `report`<br>`--with-ai` (включает вызов Gemini Vision при аудите) | Консолидирует запуск и валидирует артефакты; обновляет `reports/.cache-manifest.json` |
+| **Report Generator** | `scripts/generate_audit_report.dart` | `dart run scripts/generate_audit_report.dart` | Без аргументов. Считывает все `reports/*.json` | `docs/AUDIT_REPORT.md`, `docs/AUDIT_REPORT.html` |
+| **Code Smells Inspector** | `scripts/inspect_code_smells.dart` | `dart run scripts/inspect_code_smells.dart` | `--fix` (автоматически применяет исправления микрооптимизаций в коде C# и Svelte) | `reports/code-smells.json` |
+| **SQLite Health** | `scripts/inspect_sqlite_health.dart` | `dart run scripts/inspect_sqlite_health.dart` | `[dbPath]` (опциональный путь к файлу БД, по умолчанию `tracker.dev.db`) | `reports/sqlite-health.json` |
+| **API Payloads Profiler** | `scripts/measure_api_payloads.dart` | `scripts/measure_api_payloads.dart` | Переменная окружения `TS_BASE` (URL работающего сервера; если не задан — поднимает изолированный) | `reports/api-payloads.json` |
+| **Backend Coverage Parser**| `scripts/parse_backend_coverage.dart` | `dart run scripts/parse_backend_coverage.dart` | Без аргументов. Фильтрует зависимости и парсит Cobertura XML | `reports/backend-coverage.json` |
+| **Frontend Coverage Parser**| `scripts/parse_frontend_coverage.dart` | `dart run scripts/parse_frontend_coverage.dart` | Без аргументов. Парсит Vitest v8 coverage | `reports/frontend-coverage.json` |
+| **Backend Macroprofiler** | `scripts/profile_backend.dart` | `dart run scripts/profile_backend.dart` | `--gcdump` (собирает снимок кучи `.gcdump` наряду со SpeedScope трейсом) | `reports/backend-profile-summary.json`, `reports/trace/*.nettrace` |
+| **BenchmarkDotNet Runner** | `scripts/run_benchmarks.dart` | `dart run scripts/run_benchmarks.dart` | `--skip-run` (пропускает выполнение и парсит существующие логи бенчмарков) | `reports/benchmarks-summary.json`, `reports/sqlite-query-plans.json` |
+| **Multi-layer Security** | `scripts/security_audit.dart` | `dart run scripts/security_audit.dart` | Без аргументов. Сканирует NuGet, NPM prod, регулярки секретов | `reports/security-audit.json` |
+| **144Hz Stress Tester** | `scripts/stress_test.dart` | `dart run scripts/stress_test.dart` | `--count=<N>` (количество элементов, по умолчанию 25000)<br>`--headless` (запуск без GUI)<br>`--port=<N>` (порт тестового сервера) | `reports/stress/result-*.json` |
+| **AI UI/UX Review** | `scripts/ai_ui_review.dart` | `dart run scripts/ai_ui_review.dart` | Переменные окружения: `GEMINI_API_KEY`, `HTTP_PROXY`, `HTTPS_PROXY` | `reports/ai-ui-review.json` |
 
 ---
 
@@ -210,7 +210,7 @@ npm run fix
 
 Включает:
 1. `check:orphans` — гарантия, что ни один проверочный файл не забыт.
-2. `inspect-code-smells.mjs --fix` — автофикс микрооптимизаций C# (например, добавление `.AsNoTracking()`).
+2. `inspect_code_smells.dart --fix` — автофикс микрооптимизаций C# (например, добавление `.AsNoTracking()`).
 3. `format:fix` — форматирование Prettier + автофикс De-slop верстки.
 4. `dotnet format` — форматирование C#-кода.
 5. Параллельный запуск 11 проверок:
@@ -240,7 +240,7 @@ npm run fix
 ### Детектор сиротских скриптов (`check:orphans`)
 - **Файл:** `mediatracker-ui/checks/static/orphanChecks.check.ts`
 - **Команда:** `npm run check:orphans` (поддерживает флаг `--strict`)
-- **Назначение:** Сканирует все проверочные скрипты на диске (`*.check.ts`, `*.check.cjs`, `*.runner.ts`, `scripts/*.mjs`) и сверяет их регистрацию в `Taskfile.yml`, `package.json` и контурах исполнения. Должно быть строго **0 сирот**.
+- **Назначение:** Сканирует все проверочные скрипты на диске (`scripts/*.dart`) и сверяет их регистрацию в `Taskfile.yml` и контурах исполнения. Должно быть строго **0 сирот**.
 - **Артефакт:** `reports/orphan-checks.json`.
 
 ---
@@ -288,21 +288,21 @@ npm run fix
 - **Артефакты:** `reports/backend-coverage.json`, `reports/frontend-coverage.json`.
 
 ### Микропрофилирование BenchmarkDotNet
-- **Команда:** `task benchmarks` / `node scripts/run-benchmarks.mjs`
+- **Команда:** `task benchmarks` / `dart run scripts/run_benchmarks.dart`
 - **Флаг:** `--skip-run` (только парсинг существующих артефактов).
 - **Артефакты:** `reports/benchmarks-summary.json`, `reports/sqlite-query-plans.json`.
 
 ### Макропрофилирование под нагрузкой
-- **Команда:** `task profile-backend` / `node scripts/profile-backend.mjs`
+- **Команда:** `task profile-backend` / `dart run scripts/profile_backend.dart`
 - **Флаг:** `--gcdump` (сбор снимка памяти).
 - **Артефакты:** `reports/backend-profile-summary.json`, `reports/trace/*.nettrace`.
 
 ### Здоровье и целостность SQLite
-- **Команда:** `task sqlite-health` / `node scripts/inspect-sqlite-health.mjs`
+- **Команда:** `task sqlite-health` / `dart run scripts/inspect_sqlite_health.dart`
 - **Артефакт:** `reports/sqlite-health.json`.
 
 ### Замер сетевых пейлоадов API (Wire Efficiency)
-- **Команда:** `task api-payloads` / `node --experimental-strip-types scripts/measure-api-payloads.mjs`
+- **Команда:** `task api-payloads` / `scripts/measure_api_payloads.dart`
 - **Артефакт:** `reports/api-payloads.json`.
 
 ---
@@ -313,7 +313,7 @@ npm run fix
 ```bash
 task security
 # или
-node scripts/security-audit.mjs
+dart run scripts/security_audit.dart
 ```
 
 Проверяет:
@@ -353,10 +353,10 @@ npm run visual:approve
 # Базовый стресс-тест на 25k элементов
 task stress
 # или
-node scripts/stress-test.mjs --count=25000
+dart run scripts/stress_test.dart --count=25000
 
 # Экстремальный стресс-тест на 500k элементов
-node scripts/stress-test.mjs --count=500000 --headless
+dart run scripts/stress_test.dart --count=500000 --headless
 ```
 
 - **Флаги:**
@@ -390,5 +390,5 @@ npm run audit -- --with-ai
 | **Core Web Vitals** | `mediatracker-ui/checks/audit/webVitals.check.ts` | LCP ≤ 1200ms, CLS ≤ 0.05, FID ≤ 50ms, FCP ≤ 600ms |
 | **UI Jank (144Hz)** | `mediatracker-ui/checks/e2e/jankAudit.check.ts` | Long Tasks interaction = 0, P95 frame time ≤ 8.3ms, FPS ≥ 120 |
 | **Палитра темы** | `mediatracker-ui/checks/static/checkMutedColors.check.ts` | 0 кислотных цветов вне `tokens.css`, приглушённые альфа-заливки |
-| **Сетевые ответы**| `scripts/measure-api-payloads.mjs` | `/api/media` (500 items) Gzip ≤ 120 KB, средняя задержка ≤ 150ms |
-| **SQLite БД** | `scripts/inspect-sqlite-health.mjs` | Фрагментация ≤ 15%, Freelist ≤ 100 страниц, Integrity: `ok` |
+| **Сетевые ответы**| `scripts/measure_api_payloads.dart` | `/api/media` (500 items) Gzip ≤ 120 KB, средняя задержка ≤ 150ms |
+| **SQLite БД** | `scripts/inspect_sqlite_health.dart` | Фрагментация ≤ 15%, Freelist ≤ 100 страниц, Integrity: `ok` |

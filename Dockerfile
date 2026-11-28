@@ -1,19 +1,12 @@
-# --- Frontend ---
-FROM node:22-alpine AS frontend
-WORKDIR /app/frontend
-COPY mediatracker-ui/package*.json ./
-RUN npm ci
-COPY mediatracker-ui/ ./
-RUN npm run build
-
 # --- NativeAOT build: needs clang, make and zlib headers for the ILC linker step ---
+# The UI ships separately as the Flutter desktop/mobile client; the container
+# serves only the Tsundoku API.
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 RUN apk add --no-cache clang build-base zlib-dev
 WORKDIR /app
 COPY MediaTracker.Server/MediaTracker.Server.csproj MediaTracker.Server/
 RUN dotnet restore MediaTracker.Server/MediaTracker.Server.csproj
 COPY MediaTracker.Server/ MediaTracker.Server/
-COPY --from=frontend /app/MediaTracker.Server/wwwroot/ MediaTracker.Server/wwwroot/
 RUN dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r linux-x64 -o /app/publish
 
 # --- Final: native binary needs no runtime, only its native dependencies ---

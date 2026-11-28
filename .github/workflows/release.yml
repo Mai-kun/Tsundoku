@@ -7,7 +7,7 @@ on:
     paths-ignore:
       - '**.md'
       - 'reports/**'
-      - 'AUDIT_REPORT.md'
+      - 'docs/AUDIT_REPORT.md'
   workflow_dispatch:
     inputs:
       custom_version:
@@ -93,15 +93,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Frontend Dependencies
-        run: npm --prefix mediatracker-ui ci
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
 
-      - name: Build Frontend
-        run: npm --prefix mediatracker-ui run build
+      - uses: dart-lang/setup-dart@v1
 
-      # ubuntu-latest ships clang and zlib1g-dev already; windows-latest needs nothing extra.
+      # Portable layout: the native Flutter desktop UI bundle rides along in ui/
+      # (same layout build.sh produces locally).
+      - name: Build Flutter Desktop UI (Windows)
+        if: matrix.rid == 'win-x64'
+        run: |
+          cd tsundoku-flutter
+          flutter build windows --release
+
+      - name: Build Flutter Desktop UI (Linux)
+        if: matrix.rid == 'linux-x64'
+        run: |
+          cd tsundoku-flutter
+          flutter build linux --release
+          flutter build web --release
+
       - name: "Publish Tsundoku (NativeAOT monolith: server + tray + launcher)"
         run: dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r ${{ matrix.rid }} -p:Version=${{ env.VERSION }} -o publish/${{ matrix.rid }}
+
+      - name: Bundle Flutter Desktop UI into artifact (Windows)
+        if: matrix.rid == 'win-x64'
+        shell: bash
+        run: |
+          mkdir -p publish/win-x64/ui
+          cp -r tsundoku-flutter/build/windows/x64/runner/Release/* publish/win-x64/ui/
+
+      - name: Bundle Flutter Desktop UI into artifact (Linux)
+        if: matrix.rid == 'linux-x64'
+        run: |
+          mkdir -p publish/linux-x64/ui
+          cp -r tsundoku-flutter/build/linux/x64/release/bundle/* publish/linux-x64/ui/
+          chmod +x publish/linux-x64/ui/tsundoku_flutter
 
       # Актуальная OpenAPI-схема: генерация на регулярной (не-AOT) Release-сборке — хост строится
       # в памяти с временной папкой данных и закрывается сразу после выгрузки файла (без Chromium,
@@ -120,27 +148,16 @@ jobs:
           name: openapi-schema
           path: publish/linux-x64/openapi.json
 
-      # Post-build verification: boot the REAL artifact, probe the API, render the SPA
-      # in headless Chromium and scan the session log. A broken binary fails the build
+      # Post-build verification: boot the REAL artifact, probe the API, check the
+      # bundled Flutter UI and scan the session log. A broken binary fails the build
       # here instead of shipping a release with a white screen.
-      - name: Install Node dependencies (root, for Playwright)
-        run: npm ci
-
-      - name: Install Playwright Chromium (Linux)
-        if: matrix.rid == 'linux-x64'
-        run: npx playwright install --with-deps chromium
-
-      - name: Install Playwright Chromium (Windows)
-        if: matrix.rid == 'win-x64'
-        run: npx playwright install chromium
-
       - name: Smoke Test Built Artifact
         shell: bash
         run: |
           # Убедиться в наличии прав на запуск
           chmod +x publish/${{ matrix.rid }}/Tsundoku*
           # Запуск сквозного смоук-теста (упавший тест красит билд и блокирует релиз)
-          node scripts/smoke-test-artifact.mjs publish/${{ matrix.rid }}/Tsundoku
+          dart run scripts/smoke_test_artifact.dart publish/${{ matrix.rid }}/Tsundoku
 
       # Git Bash on windows-latest has no zip; PowerShell's Compress-Archive is built in.
       - name: Zip Tsundoku (Windows)

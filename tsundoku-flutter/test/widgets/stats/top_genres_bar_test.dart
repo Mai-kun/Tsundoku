@@ -114,7 +114,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Боевик'), findsNothing);
-    expect(find.text('RPG'), findsOneWidget);
+    // Слаг 'rpg' локализуется через t.genres.genres: «Ролевая игра» в ru.
+    expect(find.text('Ролевая игра'), findsOneWidget);
     expect(find.text('40'), findsOneWidget);
   });
 

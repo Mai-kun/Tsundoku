@@ -55,6 +55,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$editWorkspace$ru editWorkspace = _Translations$editWorkspace$ru._(_root);
 	@override late final _Translations$episodes$ru episodes = _Translations$episodes$ru._(_root);
 	@override late final _Translations$errors$ru errors = _Translations$errors$ru._(_root);
+	@override late final _Translations$genres$ru genres = _Translations$genres$ru._(_root);
 	@override late final _Translations$goals$ru goals = _Translations$goals$ru._(_root);
 	@override late final _Translations$grouping$ru grouping = _Translations$grouping$ru._(_root);
 	@override late final _Translations$header$ru header = _Translations$header$ru._(_root);
@@ -832,6 +833,16 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get linkedSourcesTakenLabel => 'Взятые данные:';
 	@override String get linkedSourcesTitle => 'Внешние источники';
 	@override String get linkedSourcesUpdated => 'Источники обновлены';
+	@override Map<String, String> get bookFormats => {
+		'light_novel': 'Ранобэ',
+		'web_novel': 'Веб-новелла',
+		'graphic_novel': 'Графический роман',
+		'comics': 'Комикс',
+		'ebook': 'Электронная книга',
+		'audiobook': 'Аудиокнига',
+		'hardcover': 'Твёрдый переплёт',
+		'paperback': 'Мягкий переплёт',
+	};
 	@override late final _Translations$detail$mangaFormats$ru mangaFormats = _Translations$detail$mangaFormats$ru._(_root);
 	@override String get markFavorite => 'Добавить в избранное';
 	@override String get markRead => 'Отметить как прочитано';
@@ -1130,6 +1141,131 @@ class _Translations$errors$ru extends Translations$errors$en {
 	// Translations
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
+}
+
+// Path: genres
+class _Translations$genres$ru extends Translations$genres$en {
+	_Translations$genres$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override Map<String, String> get genres => {
+		'action': 'Боевик',
+		'adventure': 'Приключения',
+		'animals': 'Животные',
+		'animation': 'Анимация',
+		'anime': 'Аниме',
+		'arcade': 'Аркада',
+		'art_and_design': 'Искусство и дизайн',
+		'biography': 'Биография',
+		'board_and_card': 'Настольные и карточные',
+		'book': 'Книга',
+		'boys_love': 'Яой',
+		'business_economics': 'Бизнес и экономика',
+		'casual': 'Казуальная',
+		'classic': 'Классика',
+		'comedy': 'Комедия',
+		'comics': 'Комикс',
+		'crime': 'Криминал',
+		'cyberpunk': 'Киберпанк',
+		'dark_fantasy': 'Тёмное фэнтези',
+		'demons': 'Демоны',
+		'detective': 'Сыщик',
+		'documentary': 'Документальное',
+		'donghua': 'Дунхуа',
+		'doujinshi': 'Додзинси',
+		'drama': 'Драма',
+		'early_access': 'Ранний доступ',
+		'ecchi': 'Этти',
+		'education': 'Образование',
+		'erotica': 'Эротика',
+		'fairy_tale': 'Сказка',
+		'family': 'Семейное',
+		'fantasy': 'Фэнтези',
+		'fighting': 'Файтинг',
+		'film_noir': 'Фильм-нуар',
+		'folklore': 'Фольклор',
+		'free_to_play': 'Бесплатные',
+		'game_show': 'Игровое шоу',
+		'gender_bender': 'Смена пола',
+		'girls_love': 'Юри',
+		'gore': 'Жестокость',
+		'gourmet': 'Кулинария',
+		'graphic_novel': 'Графический роман',
+		'gun_fu': 'Ган-фу',
+		'harem': 'Гарем',
+		'hentai': 'Хентай',
+		'historical': 'Историческое',
+		'horror': 'Ужасы',
+		'indie': 'Инди',
+		'isekai': 'Исекай',
+		'josei': 'Дзёсэй',
+		'kids': 'Детский',
+		'light_novel': 'Ранобэ',
+		'mahou_shoujo': 'Махо-сёдзё',
+		'manga': 'Манга',
+		'manhua': 'Маньхуа',
+		'manhwa': 'Манхва',
+		'martial_arts': 'Боевые искусства',
+		'mecha': 'Меха',
+		'medical': 'Медицина',
+		'military': 'Милитари',
+		'mmo': 'ММО',
+		'music': 'Музыка',
+		'mystery': 'Детектив',
+		'news': 'Новости',
+		'one_shot': 'Ваншот',
+		'parody': 'Пародия',
+		'philosophical': 'Философское',
+		'platformer': 'Платформер',
+		'poetry': 'Поэзия',
+		'political': 'Политика',
+		'post_apocalypse': 'Постапокалиптика',
+		'programming_it': 'Программирование',
+		'psychological': 'Психологическое',
+		'puzzle': 'Головоломка',
+		'racing': 'Гонки',
+		'reality_tv': 'Реалити-шоу',
+		'religion': 'Религия',
+		'roguelike': 'Рогалик',
+		'romance': 'Романтика',
+		'rpg': 'Ролевая игра',
+		'sandbox': 'Песочница',
+		'school': 'Школа',
+		'sci_fi': 'Фантастика',
+		'science': 'Наука',
+		'seinen': 'Сэйнэн',
+		'self_help': 'Саморазвитие',
+		'shooter': 'Шутер',
+		'short': 'Короткометражка',
+		'shoujo': 'Сёдзё',
+		'shounen': 'Сёнэн',
+		'simulation': 'Симулятор',
+		'slice_of_life': 'Повседневность',
+		'space': 'Космос',
+		'space_opera': 'Космоопера',
+		'sports': 'Спорт',
+		'steampunk': 'Стимпанк',
+		'strategy': 'Стратегия',
+		'superhero': 'Супергерои',
+		'supernatural': 'Сверхъестественное',
+		'survival': 'Выживание',
+		'talk_show': 'Ток-шоу',
+		'thriller': 'Триллер',
+		'time_travel': 'Путешествия во времени',
+		'tv_movie': 'ТВ-фильм',
+		'urban_fantasy': 'Городское фэнтези',
+		'utilities_software': 'Утилиты',
+		'vampire': 'Вампиры',
+		'visual_novel': 'Визуальная новелла',
+		'war': 'Военное',
+		'web_comic': 'Веб-комикс',
+		'webtoon': 'Вебтун',
+		'western': 'Вестерн',
+		'work_life': 'Работа',
+		'zombies': 'Зомби',
+	};
 }
 
 // Path: goals
@@ -1796,7 +1932,6 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String get games => 'Игры';
 	@override String get gamesCompleted => 'Пройдено игр';
 	@override late final _Translations$stats$genreCategories$ru genreCategories = _Translations$stats$genreCategories$ru._(_root);
-	@override late final _Translations$stats$genres$ru genres = _Translations$stats$genres$ru._(_root);
 	@override String get heatmapTitle => 'Активность за год';
 
 	/// Activity heatmap day tooltip showing {date} and {count} actions
@@ -3131,105 +3266,6 @@ class _Translations$stats$genreCategories$ru extends Translations$stats$genreCat
 	@override String get series => 'Сериалы';
 }
 
-// Path: stats.genres
-class _Translations$stats$genres$ru extends Translations$stats$genres$en {
-	_Translations$stats$genres$ru._(TranslationsRu root) : this._root = root, super.internal(root);
-
-	final TranslationsRu _root; // ignore: unused_field
-
-	// Translations
-	@override String get action => 'Боевик';
-	@override String get adventure => 'Приключения';
-	@override String get animals => 'Животные';
-	@override String get animation => 'Анимация';
-	@override String get arcade => 'Аркада';
-	@override String get artAndDesign => 'Искусство и дизайн';
-	@override String get biography => 'Биография';
-	@override String get boardAndCard => 'Настольные и карточные';
-	@override String get boysLove => 'Яой';
-	@override String get businessAndEconomics => 'Бизнес и экономика';
-	@override String get casual => 'Казуальные';
-	@override String get comedy => 'Комедия';
-	@override String get crime => 'Криминал';
-	@override String get cyberpunk => 'Киберпанк';
-	@override String get demons => 'Демоны';
-	@override String get documentary => 'Документальный';
-	@override String get doujinshi => 'Додзинси';
-	@override String get drama => 'Драма';
-	@override String get earlyAccess => 'Ранний доступ';
-	@override String get ecchi => 'Этти';
-	@override String get education => 'Образование';
-	@override String get erotica => 'Эротика';
-	@override String get family => 'Семейный';
-	@override String get fantasy => 'Фэнтези';
-	@override String get fighting => 'Файтинг';
-	@override String get filmNoir => 'Фильм-нуар';
-	@override String get freeToPlay => 'Бесплатные';
-	@override String get gameShow => 'Игровое шоу';
-	@override String get genderBender => 'Смена пола';
-	@override String get girlsLove => 'Юри';
-	@override String get gore => 'Жестокость';
-	@override String get gourmet => 'Гурман';
-	@override String get harem => 'Гарем';
-	@override String get hentai => 'Хентай';
-	@override String get historical => 'Исторический';
-	@override String get horror => 'Ужасы';
-	@override String get indie => 'Инди';
-	@override String get isekai => 'Исекай';
-	@override String get josei => 'Дзёсэй';
-	@override String get kids => 'Детский';
-	@override String get mahouShoujo => 'Махо-сёдзё';
-	@override String get martialarts => 'Боевые искусства';
-	@override String get mecha => 'Меха';
-	@override String get medical => 'Медицина';
-	@override String get mmo => 'MMO';
-	@override String get music => 'Музыка';
-	@override String get mystery => 'Детектив';
-	@override String get news => 'Новости';
-	@override String get philosophical => 'Философия';
-	@override String get platformer => 'Платформер';
-	@override String get poetry => 'Поэзия';
-	@override String get political => 'Политика';
-	@override String get postApocalyptic => 'Постапокалипсис';
-	@override String get programmingAndIt => 'Программирование и IT';
-	@override String get psychological => 'Психологическое';
-	@override String get puzzle => 'Головоломка';
-	@override String get racing => 'Гонки';
-	@override String get reality => 'Реалити';
-	@override String get realityTv => 'Реалити-шоу';
-	@override String get religion => 'Религия';
-	@override String get romance => 'Романтика';
-	@override String get rpg => 'RPG';
-	@override String get school => 'Школа';
-	@override String get sciFi => 'Фантастика';
-	@override String get science => 'Наука';
-	@override String get seinen => 'Сэйнэн';
-	@override String get selfHelp => 'Самопомощь';
-	@override String get shooter => 'Шутер';
-	@override String get short => 'Короткометражка';
-	@override String get shoujo => 'Сёдзё';
-	@override String get shounen => 'Сёнэн';
-	@override String get simulation => 'Симулятор';
-	@override String get sliceOfLife => 'Повседневность';
-	@override String get space => 'Космос';
-	@override String get sports => 'Спорт';
-	@override String get steampunk => 'Стимпанк';
-	@override String get strategy => 'Стратегия';
-	@override String get superhero => 'Супергерои';
-	@override String get supernatural => 'Сверхъестественное';
-	@override String get survival => 'Выживание';
-	@override String get talkShow => 'Ток-шоу';
-	@override String get thriller => 'Триллер';
-	@override String get tvMovie => 'Телевизионный фильм';
-	@override String get utilitiesAndSoftware => 'Утилиты';
-	@override String get vampire => 'Вампиры';
-	@override String get war => 'Военный';
-	@override String get webComic => 'Веб-комикс';
-	@override String get western => 'Вестерн';
-	@override String get workLife => 'Офисная жизнь';
-	@override String get zombies => 'Зомби';
-}
-
 // Path: stats.months
 class _Translations$stats$months$ru extends Translations$stats$months$en {
 	_Translations$stats$months$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -4304,6 +4340,14 @@ extension on TranslationsRu {
 			'detail.linkedSourcesTakenLabel' => 'Взятые данные:',
 			'detail.linkedSourcesTitle' => 'Внешние источники',
 			'detail.linkedSourcesUpdated' => 'Источники обновлены',
+			'detail.bookFormats.light_novel' => 'Ранобэ',
+			'detail.bookFormats.web_novel' => 'Веб-новелла',
+			'detail.bookFormats.graphic_novel' => 'Графический роман',
+			'detail.bookFormats.comics' => 'Комикс',
+			'detail.bookFormats.ebook' => 'Электронная книга',
+			'detail.bookFormats.audiobook' => 'Аудиокнига',
+			'detail.bookFormats.hardcover' => 'Твёрдый переплёт',
+			'detail.bookFormats.paperback' => 'Мягкий переплёт',
 			'detail.mangaFormats.light_novel' => 'Ранобэ',
 			'detail.mangaFormats.manga' => 'Манга',
 			'detail.mangaFormats.manhua' => 'Маньхуа',
@@ -4412,6 +4456,8 @@ extension on TranslationsRu {
 			'detail.statusAnnounced' => 'Анонс',
 			'detail.statusFinished' => 'Завершён',
 			'detail.statusOngoing' => 'Онгоинг',
+			_ => null,
+		} ?? switch (path) {
 			'detail.statusWithValue' => ({required String status}) => 'Статус: ${status}',
 			'detail.synopsisTitle' => 'Синопсис',
 			'detail.tabEpisodes' => 'Эпизоды',
@@ -4420,8 +4466,6 @@ extension on TranslationsRu {
 			'detail.tabRecommendations' => 'Рекомендации',
 			'detail.tabRelatedMedia' => 'Связанное',
 			'detail.tabVolumes' => 'Тома',
-			_ => null,
-		} ?? switch (path) {
 			'detail.tagsLabel' => 'Теги',
 			'detail.trailerNotFound' => 'Трейлер не найден',
 			'detail.trailerTitle' => 'Трейлер',
@@ -4520,6 +4564,120 @@ extension on TranslationsRu {
 			'episodes.unmarkSeason' => 'Снять сезон',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
+			'genres.genres.action' => 'Боевик',
+			'genres.genres.adventure' => 'Приключения',
+			'genres.genres.animals' => 'Животные',
+			'genres.genres.animation' => 'Анимация',
+			'genres.genres.anime' => 'Аниме',
+			'genres.genres.arcade' => 'Аркада',
+			'genres.genres.art_and_design' => 'Искусство и дизайн',
+			'genres.genres.biography' => 'Биография',
+			'genres.genres.board_and_card' => 'Настольные и карточные',
+			'genres.genres.book' => 'Книга',
+			'genres.genres.boys_love' => 'Яой',
+			'genres.genres.business_economics' => 'Бизнес и экономика',
+			'genres.genres.casual' => 'Казуальная',
+			'genres.genres.classic' => 'Классика',
+			'genres.genres.comedy' => 'Комедия',
+			'genres.genres.comics' => 'Комикс',
+			'genres.genres.crime' => 'Криминал',
+			'genres.genres.cyberpunk' => 'Киберпанк',
+			'genres.genres.dark_fantasy' => 'Тёмное фэнтези',
+			'genres.genres.demons' => 'Демоны',
+			'genres.genres.detective' => 'Сыщик',
+			'genres.genres.documentary' => 'Документальное',
+			'genres.genres.donghua' => 'Дунхуа',
+			'genres.genres.doujinshi' => 'Додзинси',
+			'genres.genres.drama' => 'Драма',
+			'genres.genres.early_access' => 'Ранний доступ',
+			'genres.genres.ecchi' => 'Этти',
+			'genres.genres.education' => 'Образование',
+			'genres.genres.erotica' => 'Эротика',
+			'genres.genres.fairy_tale' => 'Сказка',
+			'genres.genres.family' => 'Семейное',
+			'genres.genres.fantasy' => 'Фэнтези',
+			'genres.genres.fighting' => 'Файтинг',
+			'genres.genres.film_noir' => 'Фильм-нуар',
+			'genres.genres.folklore' => 'Фольклор',
+			'genres.genres.free_to_play' => 'Бесплатные',
+			'genres.genres.game_show' => 'Игровое шоу',
+			'genres.genres.gender_bender' => 'Смена пола',
+			'genres.genres.girls_love' => 'Юри',
+			'genres.genres.gore' => 'Жестокость',
+			'genres.genres.gourmet' => 'Кулинария',
+			'genres.genres.graphic_novel' => 'Графический роман',
+			'genres.genres.gun_fu' => 'Ган-фу',
+			'genres.genres.harem' => 'Гарем',
+			'genres.genres.hentai' => 'Хентай',
+			'genres.genres.historical' => 'Историческое',
+			'genres.genres.horror' => 'Ужасы',
+			'genres.genres.indie' => 'Инди',
+			'genres.genres.isekai' => 'Исекай',
+			'genres.genres.josei' => 'Дзёсэй',
+			'genres.genres.kids' => 'Детский',
+			'genres.genres.light_novel' => 'Ранобэ',
+			'genres.genres.mahou_shoujo' => 'Махо-сёдзё',
+			'genres.genres.manga' => 'Манга',
+			'genres.genres.manhua' => 'Маньхуа',
+			'genres.genres.manhwa' => 'Манхва',
+			'genres.genres.martial_arts' => 'Боевые искусства',
+			'genres.genres.mecha' => 'Меха',
+			'genres.genres.medical' => 'Медицина',
+			'genres.genres.military' => 'Милитари',
+			'genres.genres.mmo' => 'ММО',
+			'genres.genres.music' => 'Музыка',
+			'genres.genres.mystery' => 'Детектив',
+			'genres.genres.news' => 'Новости',
+			'genres.genres.one_shot' => 'Ваншот',
+			'genres.genres.parody' => 'Пародия',
+			'genres.genres.philosophical' => 'Философское',
+			'genres.genres.platformer' => 'Платформер',
+			'genres.genres.poetry' => 'Поэзия',
+			'genres.genres.political' => 'Политика',
+			'genres.genres.post_apocalypse' => 'Постапокалиптика',
+			'genres.genres.programming_it' => 'Программирование',
+			'genres.genres.psychological' => 'Психологическое',
+			'genres.genres.puzzle' => 'Головоломка',
+			'genres.genres.racing' => 'Гонки',
+			'genres.genres.reality_tv' => 'Реалити-шоу',
+			'genres.genres.religion' => 'Религия',
+			'genres.genres.roguelike' => 'Рогалик',
+			'genres.genres.romance' => 'Романтика',
+			'genres.genres.rpg' => 'Ролевая игра',
+			'genres.genres.sandbox' => 'Песочница',
+			'genres.genres.school' => 'Школа',
+			'genres.genres.sci_fi' => 'Фантастика',
+			'genres.genres.science' => 'Наука',
+			'genres.genres.seinen' => 'Сэйнэн',
+			'genres.genres.self_help' => 'Саморазвитие',
+			'genres.genres.shooter' => 'Шутер',
+			'genres.genres.short' => 'Короткометражка',
+			'genres.genres.shoujo' => 'Сёдзё',
+			'genres.genres.shounen' => 'Сёнэн',
+			'genres.genres.simulation' => 'Симулятор',
+			'genres.genres.slice_of_life' => 'Повседневность',
+			'genres.genres.space' => 'Космос',
+			'genres.genres.space_opera' => 'Космоопера',
+			'genres.genres.sports' => 'Спорт',
+			'genres.genres.steampunk' => 'Стимпанк',
+			'genres.genres.strategy' => 'Стратегия',
+			'genres.genres.superhero' => 'Супергерои',
+			'genres.genres.supernatural' => 'Сверхъестественное',
+			'genres.genres.survival' => 'Выживание',
+			'genres.genres.talk_show' => 'Ток-шоу',
+			'genres.genres.thriller' => 'Триллер',
+			'genres.genres.time_travel' => 'Путешествия во времени',
+			'genres.genres.tv_movie' => 'ТВ-фильм',
+			'genres.genres.urban_fantasy' => 'Городское фэнтези',
+			'genres.genres.utilities_software' => 'Утилиты',
+			'genres.genres.vampire' => 'Вампиры',
+			'genres.genres.visual_novel' => 'Визуальная новелла',
+			'genres.genres.war' => 'Военное',
+			'genres.genres.web_comic' => 'Веб-комикс',
+			'genres.genres.webtoon' => 'Вебтун',
+			'genres.genres.western' => 'Вестерн',
+			'genres.genres.work_life' => 'Работа',
+			'genres.genres.zombies' => 'Зомби',
 			'goals.completedBadge' => 'Выполнено',
 			'goals.confirmDeleteBtn' => 'Удалить',
 			'goals.createGoal' => 'Новая цель',
@@ -4812,6 +4970,8 @@ extension on TranslationsRu {
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
 			'searchModal.actions.addToLibrary' => 'Добавить',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
 			'searchModal.allCategories' => 'Все',
@@ -4934,8 +5094,6 @@ extension on TranslationsRu {
 			'settingsModal.backup.resetWarning' => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.',
 			'settingsModal.backup.resetting' => 'Очистка медиатеки...',
 			'settingsModal.backup.restoreDescription' => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.restoreSuccess' => 'База данных успешно восстановлена. Страница будет перезагружена...',
 			'settingsModal.backup.restoreTitle' => 'Восстановление из резервной копии',
 			'settingsModal.backup.restoring' => 'Восстановление...',
@@ -5194,96 +5352,6 @@ extension on TranslationsRu {
 			'stats.genreCategories.manga' => 'Манга',
 			'stats.genreCategories.movie' => 'Фильмы',
 			'stats.genreCategories.series' => 'Сериалы',
-			'stats.genres.action' => 'Боевик',
-			'stats.genres.adventure' => 'Приключения',
-			'stats.genres.animals' => 'Животные',
-			'stats.genres.animation' => 'Анимация',
-			'stats.genres.arcade' => 'Аркада',
-			'stats.genres.artAndDesign' => 'Искусство и дизайн',
-			'stats.genres.biography' => 'Биография',
-			'stats.genres.boardAndCard' => 'Настольные и карточные',
-			'stats.genres.boysLove' => 'Яой',
-			'stats.genres.businessAndEconomics' => 'Бизнес и экономика',
-			'stats.genres.casual' => 'Казуальные',
-			'stats.genres.comedy' => 'Комедия',
-			'stats.genres.crime' => 'Криминал',
-			'stats.genres.cyberpunk' => 'Киберпанк',
-			'stats.genres.demons' => 'Демоны',
-			'stats.genres.documentary' => 'Документальный',
-			'stats.genres.doujinshi' => 'Додзинси',
-			'stats.genres.drama' => 'Драма',
-			'stats.genres.earlyAccess' => 'Ранний доступ',
-			'stats.genres.ecchi' => 'Этти',
-			'stats.genres.education' => 'Образование',
-			'stats.genres.erotica' => 'Эротика',
-			'stats.genres.family' => 'Семейный',
-			'stats.genres.fantasy' => 'Фэнтези',
-			'stats.genres.fighting' => 'Файтинг',
-			'stats.genres.filmNoir' => 'Фильм-нуар',
-			'stats.genres.freeToPlay' => 'Бесплатные',
-			'stats.genres.gameShow' => 'Игровое шоу',
-			'stats.genres.genderBender' => 'Смена пола',
-			'stats.genres.girlsLove' => 'Юри',
-			'stats.genres.gore' => 'Жестокость',
-			'stats.genres.gourmet' => 'Гурман',
-			'stats.genres.harem' => 'Гарем',
-			'stats.genres.hentai' => 'Хентай',
-			'stats.genres.historical' => 'Исторический',
-			'stats.genres.horror' => 'Ужасы',
-			'stats.genres.indie' => 'Инди',
-			'stats.genres.isekai' => 'Исекай',
-			'stats.genres.josei' => 'Дзёсэй',
-			'stats.genres.kids' => 'Детский',
-			'stats.genres.mahouShoujo' => 'Махо-сёдзё',
-			'stats.genres.martialarts' => 'Боевые искусства',
-			'stats.genres.mecha' => 'Меха',
-			'stats.genres.medical' => 'Медицина',
-			'stats.genres.mmo' => 'MMO',
-			'stats.genres.music' => 'Музыка',
-			'stats.genres.mystery' => 'Детектив',
-			'stats.genres.news' => 'Новости',
-			'stats.genres.philosophical' => 'Философия',
-			'stats.genres.platformer' => 'Платформер',
-			'stats.genres.poetry' => 'Поэзия',
-			'stats.genres.political' => 'Политика',
-			'stats.genres.postApocalyptic' => 'Постапокалипсис',
-			'stats.genres.programmingAndIt' => 'Программирование и IT',
-			'stats.genres.psychological' => 'Психологическое',
-			'stats.genres.puzzle' => 'Головоломка',
-			'stats.genres.racing' => 'Гонки',
-			'stats.genres.reality' => 'Реалити',
-			'stats.genres.realityTv' => 'Реалити-шоу',
-			'stats.genres.religion' => 'Религия',
-			'stats.genres.romance' => 'Романтика',
-			'stats.genres.rpg' => 'RPG',
-			'stats.genres.school' => 'Школа',
-			'stats.genres.sciFi' => 'Фантастика',
-			'stats.genres.science' => 'Наука',
-			'stats.genres.seinen' => 'Сэйнэн',
-			'stats.genres.selfHelp' => 'Самопомощь',
-			'stats.genres.shooter' => 'Шутер',
-			'stats.genres.short' => 'Короткометражка',
-			'stats.genres.shoujo' => 'Сёдзё',
-			'stats.genres.shounen' => 'Сёнэн',
-			'stats.genres.simulation' => 'Симулятор',
-			'stats.genres.sliceOfLife' => 'Повседневность',
-			'stats.genres.space' => 'Космос',
-			'stats.genres.sports' => 'Спорт',
-			'stats.genres.steampunk' => 'Стимпанк',
-			'stats.genres.strategy' => 'Стратегия',
-			'stats.genres.superhero' => 'Супергерои',
-			'stats.genres.supernatural' => 'Сверхъестественное',
-			'stats.genres.survival' => 'Выживание',
-			'stats.genres.talkShow' => 'Ток-шоу',
-			'stats.genres.thriller' => 'Триллер',
-			'stats.genres.tvMovie' => 'Телевизионный фильм',
-			'stats.genres.utilitiesAndSoftware' => 'Утилиты',
-			'stats.genres.vampire' => 'Вампиры',
-			'stats.genres.war' => 'Военный',
-			'stats.genres.webComic' => 'Веб-комикс',
-			'stats.genres.western' => 'Вестерн',
-			'stats.genres.workLife' => 'Офисная жизнь',
-			'stats.genres.zombies' => 'Зомби',
 			'stats.heatmapTitle' => 'Активность за год',
 			'stats.heatmapTooltip' => ({required num count, required String date}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${date}: ${count} действия', many: '${date}: ${count} действий', one: '${date}: ${count} действие', other: '${date}: ${count} действия', zero: '${date}: ${count} действий', ), 
 			'stats.heatmapTotal' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} действия за год', many: '${count} действий за год', one: '${count} действие за год', other: '${count} действия за год', zero: '${count} действий за год', ), 
@@ -5416,6 +5484,8 @@ extension on TranslationsRu {
 			'stats.taste.personas.omnivore.title' => 'Культурный омнивор',
 			'stats.taste.personas.omnivore.traits.0' => 'Все форматы',
 			'stats.taste.personas.omnivore.traits.1' => 'Без жанровых рамок',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.omnivore.traits.2' => 'Энциклопедичность',
 			'stats.taste.personas.otaku.description' => 'Значительную долю вашего просмотра составляет аниме.',
 			'stats.taste.personas.otaku.title' => 'Аниме-синефил',
@@ -5448,8 +5518,6 @@ extension on TranslationsRu {
 			'stats.taste.sunkCostAdvice' => 'Учитываются брошенные тайтлы и оценки 5 и ниже.',
 			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} ч.',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} ч. (${percent}% всего времени) ушло на непонравившиеся или брошенные произведения',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.sunkCostOther' => 'Остальное',
 			'stats.taste.sunkCostTitle' => 'Синдром потерянного времени',
 			'stats.taste.sunkCostTitlesCount' => ({required num count}) => 'тайтлов в убыточной зоне: ${count}',

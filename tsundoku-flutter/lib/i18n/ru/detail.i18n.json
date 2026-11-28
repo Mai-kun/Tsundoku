@@ -230,6 +230,16 @@
   "linkedSourcesTakenLabel": "Взятые данные:",
   "linkedSourcesTitle": "Внешние источники",
   "linkedSourcesUpdated": "Источники обновлены",
+  "bookFormats(map)": {
+    "light_novel": "Ранобэ",
+    "web_novel": "Веб-новелла",
+    "graphic_novel": "Графический роман",
+    "comics": "Комикс",
+    "ebook": "Электронная книга",
+    "audiobook": "Аудиокнига",
+    "hardcover": "Твёрдый переплёт",
+    "paperback": "Мягкий переплёт"
+  },
   "mangaFormats": {
     "light_novel": "Ранобэ",
     "manga": "Манга",

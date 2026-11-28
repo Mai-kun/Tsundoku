@@ -45,19 +45,12 @@ String typeLabel(MediaItem item, Translations t) {
 /// plain type label when no source knew.
 String formatLabel(MediaItem item, Translations t) {
   if (item.type == MediaType.book) {
-    final isRu = t.locale.wire == 'ru';
-    switch (item.format) {
-      case 'light_novel':
-        return isRu ? 'Ранобэ' : 'Light Novel';
-      case 'web_novel':
-        return isRu ? 'Веб-новелла' : 'Web Novel';
-      case 'comics':
-        return isRu ? 'Комикс' : 'Comics';
-      case 'ebook':
-        return isRu ? 'Электронная книга' : 'E-book';
-      case 'audiobook':
-        return isRu ? 'Аудиокнига' : 'Audiobook';
-    }
+    // Формат издания — через типизированный словарь slang (`detail.bookFormats`,
+    // map-нода): локализация вместо ручного switch, ключи = значения Book_Format.
+    final bookFormat = item.format == null || item.format!.isEmpty
+        ? null
+        : t.detail.bookFormats[item.format];
+    if (bookFormat != null && bookFormat.isNotEmpty) return bookFormat;
     return typeLabel(item, t);
   }
   if (!isMangaDetail(item)) return typeLabel(item, t);

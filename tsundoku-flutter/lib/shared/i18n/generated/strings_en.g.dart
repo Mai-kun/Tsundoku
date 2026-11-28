@@ -57,6 +57,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$editWorkspace$en editWorkspace = Translations$editWorkspace$en.internal(_root);
 	late final Translations$episodes$en episodes = Translations$episodes$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
+	late final Translations$genres$en genres = Translations$genres$en.internal(_root);
 	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
 	late final Translations$grouping$en grouping = Translations$grouping$en.internal(_root);
 	late final Translations$header$en header = Translations$header$en.internal(_root);
@@ -1412,6 +1413,16 @@ class Translations$detail$en {
 	/// en: 'Sources updated'
 	String get linkedSourcesUpdated => 'Sources updated';
 
+	Map<String, String> get bookFormats => {
+		'light_novel': 'Light Novel',
+		'web_novel': 'Web Novel',
+		'graphic_novel': 'Graphic Novel',
+		'comics': 'Comics',
+		'ebook': 'E-book',
+		'audiobook': 'Audiobook',
+		'hardcover': 'Hardcover',
+		'paperback': 'Paperback',
+	};
 	late final Translations$detail$mangaFormats$en mangaFormats = Translations$detail$mangaFormats$en.internal(_root);
 
 	/// en: 'Add to favorites'
@@ -1982,6 +1993,131 @@ class Translations$errors$en {
 
 	/// en: 'Something went wrong. Please try again.'
 	String get unexpected => 'Something went wrong. Please try again.';
+}
+
+// Path: genres
+class Translations$genres$en {
+	Translations$genres$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	Map<String, String> get genres => {
+		'action': 'Action',
+		'adventure': 'Adventure',
+		'animals': 'Animals',
+		'animation': 'Animation',
+		'anime': 'Anime',
+		'arcade': 'Arcade',
+		'art_and_design': 'Art & Design',
+		'biography': 'Biography',
+		'board_and_card': 'Board & Card',
+		'book': 'Book',
+		'boys_love': 'Boys\' Love',
+		'business_economics': 'Business & Economics',
+		'casual': 'Casual',
+		'classic': 'Classic',
+		'comedy': 'Comedy',
+		'comics': 'Comics',
+		'crime': 'Crime',
+		'cyberpunk': 'Cyberpunk',
+		'dark_fantasy': 'Dark Fantasy',
+		'demons': 'Demons',
+		'detective': 'Detective',
+		'documentary': 'Documentary',
+		'donghua': 'Donghua',
+		'doujinshi': 'Doujinshi',
+		'drama': 'Drama',
+		'early_access': 'Early Access',
+		'ecchi': 'Ecchi',
+		'education': 'Education',
+		'erotica': 'Erotica',
+		'fairy_tale': 'Fairy Tale',
+		'family': 'Family',
+		'fantasy': 'Fantasy',
+		'fighting': 'Fighting',
+		'film_noir': 'Film Noir',
+		'folklore': 'Folklore',
+		'free_to_play': 'Free to Play',
+		'game_show': 'Game Show',
+		'gender_bender': 'Gender Bender',
+		'girls_love': 'Girls\' Love',
+		'gore': 'Gore',
+		'gourmet': 'Gourmet',
+		'graphic_novel': 'Graphic Novel',
+		'gun_fu': 'Gun Fu',
+		'harem': 'Harem',
+		'hentai': 'Hentai',
+		'historical': 'Historical',
+		'horror': 'Horror',
+		'indie': 'Indie',
+		'isekai': 'Isekai',
+		'josei': 'Josei',
+		'kids': 'Kids',
+		'light_novel': 'Light Novel',
+		'mahou_shoujo': 'Mahou Shoujo',
+		'manga': 'Manga',
+		'manhua': 'Manhua',
+		'manhwa': 'Manhwa',
+		'martial_arts': 'Martial Arts',
+		'mecha': 'Mecha',
+		'medical': 'Medical',
+		'military': 'Military',
+		'mmo': 'MMO',
+		'music': 'Music',
+		'mystery': 'Mystery',
+		'news': 'News',
+		'one_shot': 'One-shot',
+		'parody': 'Parody',
+		'philosophical': 'Philosophical',
+		'platformer': 'Platformer',
+		'poetry': 'Poetry',
+		'political': 'Political',
+		'post_apocalypse': 'Post-Apocalyptic',
+		'programming_it': 'Programming & IT',
+		'psychological': 'Psychological',
+		'puzzle': 'Puzzle',
+		'racing': 'Racing',
+		'reality_tv': 'Reality TV',
+		'religion': 'Religion',
+		'roguelike': 'Roguelike',
+		'romance': 'Romance',
+		'rpg': 'RPG',
+		'sandbox': 'Sandbox',
+		'school': 'School',
+		'sci_fi': 'Sci-Fi',
+		'science': 'Science',
+		'seinen': 'Seinen',
+		'self_help': 'Self-Help',
+		'shooter': 'Shooter',
+		'short': 'Short',
+		'shoujo': 'Shoujo',
+		'shounen': 'Shounen',
+		'simulation': 'Simulation',
+		'slice_of_life': 'Slice of Life',
+		'space': 'Space',
+		'space_opera': 'Space Opera',
+		'sports': 'Sports',
+		'steampunk': 'Steampunk',
+		'strategy': 'Strategy',
+		'superhero': 'Superhero',
+		'supernatural': 'Supernatural',
+		'survival': 'Survival',
+		'talk_show': 'Talk Show',
+		'thriller': 'Thriller',
+		'time_travel': 'Time Travel',
+		'tv_movie': 'TV Movie',
+		'urban_fantasy': 'Urban Fantasy',
+		'utilities_software': 'Utilities & Software',
+		'vampire': 'Vampire',
+		'visual_novel': 'Visual Novel',
+		'war': 'War',
+		'web_comic': 'Web Comic',
+		'webtoon': 'Webtoon',
+		'western': 'Western',
+		'work_life': 'Work Life',
+		'zombies': 'Zombies',
+	};
 }
 
 // Path: goals
@@ -3303,7 +3439,6 @@ class Translations$stats$en {
 	String get gamesCompleted => 'Games completed';
 
 	late final Translations$stats$genreCategories$en genreCategories = Translations$stats$genreCategories$en.internal(_root);
-	late final Translations$stats$genres$en genres = Translations$stats$genres$en.internal(_root);
 
 	/// en: 'Activity over the past year'
 	String get heatmapTitle => 'Activity over the past year';
@@ -5834,285 +5969,6 @@ class Translations$stats$genreCategories$en {
 	String get series => 'TV shows';
 }
 
-// Path: stats.genres
-class Translations$stats$genres$en {
-	Translations$stats$genres$en.internal(this._root);
-
-	final Translations _root; // ignore: unused_field
-
-	// Translations
-
-	/// en: 'Action'
-	String get action => 'Action';
-
-	/// en: 'Adventure'
-	String get adventure => 'Adventure';
-
-	/// en: 'Animals'
-	String get animals => 'Animals';
-
-	/// en: 'Animation'
-	String get animation => 'Animation';
-
-	/// en: 'Arcade'
-	String get arcade => 'Arcade';
-
-	/// en: 'Art & Design'
-	String get artAndDesign => 'Art & Design';
-
-	/// en: 'Biography'
-	String get biography => 'Biography';
-
-	/// en: 'Board & Card'
-	String get boardAndCard => 'Board & Card';
-
-	/// en: 'Boys' Love'
-	String get boysLove => 'Boys\' Love';
-
-	/// en: 'Business & Economics'
-	String get businessAndEconomics => 'Business & Economics';
-
-	/// en: 'Casual'
-	String get casual => 'Casual';
-
-	/// en: 'Comedy'
-	String get comedy => 'Comedy';
-
-	/// en: 'Crime'
-	String get crime => 'Crime';
-
-	/// en: 'Cyberpunk'
-	String get cyberpunk => 'Cyberpunk';
-
-	/// en: 'Demons'
-	String get demons => 'Demons';
-
-	/// en: 'Documentary'
-	String get documentary => 'Documentary';
-
-	/// en: 'Doujinshi'
-	String get doujinshi => 'Doujinshi';
-
-	/// en: 'Drama'
-	String get drama => 'Drama';
-
-	/// en: 'Early Access'
-	String get earlyAccess => 'Early Access';
-
-	/// en: 'Ecchi'
-	String get ecchi => 'Ecchi';
-
-	/// en: 'Education'
-	String get education => 'Education';
-
-	/// en: 'Erotica'
-	String get erotica => 'Erotica';
-
-	/// en: 'Family'
-	String get family => 'Family';
-
-	/// en: 'Fantasy'
-	String get fantasy => 'Fantasy';
-
-	/// en: 'Fighting'
-	String get fighting => 'Fighting';
-
-	/// en: 'Film Noir'
-	String get filmNoir => 'Film Noir';
-
-	/// en: 'Free to Play'
-	String get freeToPlay => 'Free to Play';
-
-	/// en: 'Game Show'
-	String get gameShow => 'Game Show';
-
-	/// en: 'Gender Bender'
-	String get genderBender => 'Gender Bender';
-
-	/// en: 'Girls' Love'
-	String get girlsLove => 'Girls\' Love';
-
-	/// en: 'Gore'
-	String get gore => 'Gore';
-
-	/// en: 'Gourmet'
-	String get gourmet => 'Gourmet';
-
-	/// en: 'Harem'
-	String get harem => 'Harem';
-
-	/// en: 'Hentai'
-	String get hentai => 'Hentai';
-
-	/// en: 'Historical'
-	String get historical => 'Historical';
-
-	/// en: 'Horror'
-	String get horror => 'Horror';
-
-	/// en: 'Indie'
-	String get indie => 'Indie';
-
-	/// en: 'Isekai'
-	String get isekai => 'Isekai';
-
-	/// en: 'Josei'
-	String get josei => 'Josei';
-
-	/// en: 'Kids'
-	String get kids => 'Kids';
-
-	/// en: 'Mahou Shoujo'
-	String get mahouShoujo => 'Mahou Shoujo';
-
-	/// en: 'Martial Arts'
-	String get martialarts => 'Martial Arts';
-
-	/// en: 'Mecha'
-	String get mecha => 'Mecha';
-
-	/// en: 'Medical'
-	String get medical => 'Medical';
-
-	/// en: 'MMO'
-	String get mmo => 'MMO';
-
-	/// en: 'Music'
-	String get music => 'Music';
-
-	/// en: 'Mystery'
-	String get mystery => 'Mystery';
-
-	/// en: 'News'
-	String get news => 'News';
-
-	/// en: 'Philosophical'
-	String get philosophical => 'Philosophical';
-
-	/// en: 'Platformer'
-	String get platformer => 'Platformer';
-
-	/// en: 'Poetry'
-	String get poetry => 'Poetry';
-
-	/// en: 'Political'
-	String get political => 'Political';
-
-	/// en: 'Post-Apocalyptic'
-	String get postApocalyptic => 'Post-Apocalyptic';
-
-	/// en: 'Programming & IT'
-	String get programmingAndIt => 'Programming & IT';
-
-	/// en: 'Psychological'
-	String get psychological => 'Psychological';
-
-	/// en: 'Puzzle'
-	String get puzzle => 'Puzzle';
-
-	/// en: 'Racing'
-	String get racing => 'Racing';
-
-	/// en: 'Reality'
-	String get reality => 'Reality';
-
-	/// en: 'Reality TV'
-	String get realityTv => 'Reality TV';
-
-	/// en: 'Religion'
-	String get religion => 'Religion';
-
-	/// en: 'Romance'
-	String get romance => 'Romance';
-
-	/// en: 'RPG'
-	String get rpg => 'RPG';
-
-	/// en: 'School'
-	String get school => 'School';
-
-	/// en: 'Sci-Fi'
-	String get sciFi => 'Sci-Fi';
-
-	/// en: 'Science'
-	String get science => 'Science';
-
-	/// en: 'Seinen'
-	String get seinen => 'Seinen';
-
-	/// en: 'Self-Help'
-	String get selfHelp => 'Self-Help';
-
-	/// en: 'Shooter'
-	String get shooter => 'Shooter';
-
-	/// en: 'Short'
-	String get short => 'Short';
-
-	/// en: 'Shoujo'
-	String get shoujo => 'Shoujo';
-
-	/// en: 'Shounen'
-	String get shounen => 'Shounen';
-
-	/// en: 'Simulation'
-	String get simulation => 'Simulation';
-
-	/// en: 'Slice of Life'
-	String get sliceOfLife => 'Slice of Life';
-
-	/// en: 'Space'
-	String get space => 'Space';
-
-	/// en: 'Sports'
-	String get sports => 'Sports';
-
-	/// en: 'Steampunk'
-	String get steampunk => 'Steampunk';
-
-	/// en: 'Strategy'
-	String get strategy => 'Strategy';
-
-	/// en: 'Superhero'
-	String get superhero => 'Superhero';
-
-	/// en: 'Supernatural'
-	String get supernatural => 'Supernatural';
-
-	/// en: 'Survival'
-	String get survival => 'Survival';
-
-	/// en: 'Talk Show'
-	String get talkShow => 'Talk Show';
-
-	/// en: 'Thriller'
-	String get thriller => 'Thriller';
-
-	/// en: 'TV Movie'
-	String get tvMovie => 'TV Movie';
-
-	/// en: 'Utilities & Software'
-	String get utilitiesAndSoftware => 'Utilities & Software';
-
-	/// en: 'Vampire'
-	String get vampire => 'Vampire';
-
-	/// en: 'War'
-	String get war => 'War';
-
-	/// en: 'Web Comic'
-	String get webComic => 'Web Comic';
-
-	/// en: 'Western'
-	String get western => 'Western';
-
-	/// en: 'Work Life'
-	String get workLife => 'Work Life';
-
-	/// en: 'Zombies'
-	String get zombies => 'Zombies';
-}
-
 // Path: stats.months
 class Translations$stats$months$en {
 	Translations$stats$months$en.internal(this._root);
@@ -7628,6 +7484,14 @@ extension on Translations {
 			'detail.linkedSourcesTakenLabel' => 'Data taken:',
 			'detail.linkedSourcesTitle' => 'External sources',
 			'detail.linkedSourcesUpdated' => 'Sources updated',
+			'detail.bookFormats.light_novel' => 'Light Novel',
+			'detail.bookFormats.web_novel' => 'Web Novel',
+			'detail.bookFormats.graphic_novel' => 'Graphic Novel',
+			'detail.bookFormats.comics' => 'Comics',
+			'detail.bookFormats.ebook' => 'E-book',
+			'detail.bookFormats.audiobook' => 'Audiobook',
+			'detail.bookFormats.hardcover' => 'Hardcover',
+			'detail.bookFormats.paperback' => 'Paperback',
 			'detail.mangaFormats.light_novel' => 'Light Novel',
 			'detail.mangaFormats.manga' => 'Manga',
 			'detail.mangaFormats.manhua' => 'Manhua',
@@ -7736,6 +7600,8 @@ extension on Translations {
 			'detail.statusAnnounced' => 'Announced',
 			'detail.statusFinished' => 'Finished',
 			'detail.statusOngoing' => 'Ongoing',
+			_ => null,
+		} ?? switch (path) {
 			'detail.statusWithValue' => ({required String status}) => 'Status: ${status}',
 			'detail.synopsisTitle' => 'Synopsis',
 			'detail.tabEpisodes' => 'Episodes',
@@ -7744,8 +7610,6 @@ extension on Translations {
 			'detail.tabRecommendations' => 'Recommendations',
 			'detail.tabRelatedMedia' => 'Related',
 			'detail.tabVolumes' => 'Volumes',
-			_ => null,
-		} ?? switch (path) {
 			'detail.tagsLabel' => 'Tags',
 			'detail.trailerNotFound' => 'Trailer not found',
 			'detail.trailerTitle' => 'Trailer',
@@ -7844,6 +7708,120 @@ extension on Translations {
 			'episodes.unmarkSeason' => 'Clear season',
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
+			'genres.genres.action' => 'Action',
+			'genres.genres.adventure' => 'Adventure',
+			'genres.genres.animals' => 'Animals',
+			'genres.genres.animation' => 'Animation',
+			'genres.genres.anime' => 'Anime',
+			'genres.genres.arcade' => 'Arcade',
+			'genres.genres.art_and_design' => 'Art & Design',
+			'genres.genres.biography' => 'Biography',
+			'genres.genres.board_and_card' => 'Board & Card',
+			'genres.genres.book' => 'Book',
+			'genres.genres.boys_love' => 'Boys\' Love',
+			'genres.genres.business_economics' => 'Business & Economics',
+			'genres.genres.casual' => 'Casual',
+			'genres.genres.classic' => 'Classic',
+			'genres.genres.comedy' => 'Comedy',
+			'genres.genres.comics' => 'Comics',
+			'genres.genres.crime' => 'Crime',
+			'genres.genres.cyberpunk' => 'Cyberpunk',
+			'genres.genres.dark_fantasy' => 'Dark Fantasy',
+			'genres.genres.demons' => 'Demons',
+			'genres.genres.detective' => 'Detective',
+			'genres.genres.documentary' => 'Documentary',
+			'genres.genres.donghua' => 'Donghua',
+			'genres.genres.doujinshi' => 'Doujinshi',
+			'genres.genres.drama' => 'Drama',
+			'genres.genres.early_access' => 'Early Access',
+			'genres.genres.ecchi' => 'Ecchi',
+			'genres.genres.education' => 'Education',
+			'genres.genres.erotica' => 'Erotica',
+			'genres.genres.fairy_tale' => 'Fairy Tale',
+			'genres.genres.family' => 'Family',
+			'genres.genres.fantasy' => 'Fantasy',
+			'genres.genres.fighting' => 'Fighting',
+			'genres.genres.film_noir' => 'Film Noir',
+			'genres.genres.folklore' => 'Folklore',
+			'genres.genres.free_to_play' => 'Free to Play',
+			'genres.genres.game_show' => 'Game Show',
+			'genres.genres.gender_bender' => 'Gender Bender',
+			'genres.genres.girls_love' => 'Girls\' Love',
+			'genres.genres.gore' => 'Gore',
+			'genres.genres.gourmet' => 'Gourmet',
+			'genres.genres.graphic_novel' => 'Graphic Novel',
+			'genres.genres.gun_fu' => 'Gun Fu',
+			'genres.genres.harem' => 'Harem',
+			'genres.genres.hentai' => 'Hentai',
+			'genres.genres.historical' => 'Historical',
+			'genres.genres.horror' => 'Horror',
+			'genres.genres.indie' => 'Indie',
+			'genres.genres.isekai' => 'Isekai',
+			'genres.genres.josei' => 'Josei',
+			'genres.genres.kids' => 'Kids',
+			'genres.genres.light_novel' => 'Light Novel',
+			'genres.genres.mahou_shoujo' => 'Mahou Shoujo',
+			'genres.genres.manga' => 'Manga',
+			'genres.genres.manhua' => 'Manhua',
+			'genres.genres.manhwa' => 'Manhwa',
+			'genres.genres.martial_arts' => 'Martial Arts',
+			'genres.genres.mecha' => 'Mecha',
+			'genres.genres.medical' => 'Medical',
+			'genres.genres.military' => 'Military',
+			'genres.genres.mmo' => 'MMO',
+			'genres.genres.music' => 'Music',
+			'genres.genres.mystery' => 'Mystery',
+			'genres.genres.news' => 'News',
+			'genres.genres.one_shot' => 'One-shot',
+			'genres.genres.parody' => 'Parody',
+			'genres.genres.philosophical' => 'Philosophical',
+			'genres.genres.platformer' => 'Platformer',
+			'genres.genres.poetry' => 'Poetry',
+			'genres.genres.political' => 'Political',
+			'genres.genres.post_apocalypse' => 'Post-Apocalyptic',
+			'genres.genres.programming_it' => 'Programming & IT',
+			'genres.genres.psychological' => 'Psychological',
+			'genres.genres.puzzle' => 'Puzzle',
+			'genres.genres.racing' => 'Racing',
+			'genres.genres.reality_tv' => 'Reality TV',
+			'genres.genres.religion' => 'Religion',
+			'genres.genres.roguelike' => 'Roguelike',
+			'genres.genres.romance' => 'Romance',
+			'genres.genres.rpg' => 'RPG',
+			'genres.genres.sandbox' => 'Sandbox',
+			'genres.genres.school' => 'School',
+			'genres.genres.sci_fi' => 'Sci-Fi',
+			'genres.genres.science' => 'Science',
+			'genres.genres.seinen' => 'Seinen',
+			'genres.genres.self_help' => 'Self-Help',
+			'genres.genres.shooter' => 'Shooter',
+			'genres.genres.short' => 'Short',
+			'genres.genres.shoujo' => 'Shoujo',
+			'genres.genres.shounen' => 'Shounen',
+			'genres.genres.simulation' => 'Simulation',
+			'genres.genres.slice_of_life' => 'Slice of Life',
+			'genres.genres.space' => 'Space',
+			'genres.genres.space_opera' => 'Space Opera',
+			'genres.genres.sports' => 'Sports',
+			'genres.genres.steampunk' => 'Steampunk',
+			'genres.genres.strategy' => 'Strategy',
+			'genres.genres.superhero' => 'Superhero',
+			'genres.genres.supernatural' => 'Supernatural',
+			'genres.genres.survival' => 'Survival',
+			'genres.genres.talk_show' => 'Talk Show',
+			'genres.genres.thriller' => 'Thriller',
+			'genres.genres.time_travel' => 'Time Travel',
+			'genres.genres.tv_movie' => 'TV Movie',
+			'genres.genres.urban_fantasy' => 'Urban Fantasy',
+			'genres.genres.utilities_software' => 'Utilities & Software',
+			'genres.genres.vampire' => 'Vampire',
+			'genres.genres.visual_novel' => 'Visual Novel',
+			'genres.genres.war' => 'War',
+			'genres.genres.web_comic' => 'Web Comic',
+			'genres.genres.webtoon' => 'Webtoon',
+			'genres.genres.western' => 'Western',
+			'genres.genres.work_life' => 'Work Life',
+			'genres.genres.zombies' => 'Zombies',
 			'goals.completedBadge' => 'Completed',
 			'goals.confirmDeleteBtn' => 'Delete',
 			'goals.createGoal' => 'New goal',
@@ -8136,6 +8114,8 @@ extension on Translations {
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
 			'searchModal.actions.addToLibrary' => 'Add',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
 			'searchModal.allCategories' => 'All',
@@ -8258,8 +8238,6 @@ extension on Translations {
 			'settingsModal.backup.resetWarning' => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.',
 			'settingsModal.backup.resetting' => 'Resetting media library...',
 			'settingsModal.backup.restoreDescription' => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.restoreSuccess' => 'Database restored successfully. The page will reload...',
 			'settingsModal.backup.restoreTitle' => 'Restore from Backup',
 			'settingsModal.backup.restoring' => 'Restoring...',
@@ -8518,96 +8496,6 @@ extension on Translations {
 			'stats.genreCategories.manga' => 'Manga',
 			'stats.genreCategories.movie' => 'Movies',
 			'stats.genreCategories.series' => 'TV shows',
-			'stats.genres.action' => 'Action',
-			'stats.genres.adventure' => 'Adventure',
-			'stats.genres.animals' => 'Animals',
-			'stats.genres.animation' => 'Animation',
-			'stats.genres.arcade' => 'Arcade',
-			'stats.genres.artAndDesign' => 'Art & Design',
-			'stats.genres.biography' => 'Biography',
-			'stats.genres.boardAndCard' => 'Board & Card',
-			'stats.genres.boysLove' => 'Boys\' Love',
-			'stats.genres.businessAndEconomics' => 'Business & Economics',
-			'stats.genres.casual' => 'Casual',
-			'stats.genres.comedy' => 'Comedy',
-			'stats.genres.crime' => 'Crime',
-			'stats.genres.cyberpunk' => 'Cyberpunk',
-			'stats.genres.demons' => 'Demons',
-			'stats.genres.documentary' => 'Documentary',
-			'stats.genres.doujinshi' => 'Doujinshi',
-			'stats.genres.drama' => 'Drama',
-			'stats.genres.earlyAccess' => 'Early Access',
-			'stats.genres.ecchi' => 'Ecchi',
-			'stats.genres.education' => 'Education',
-			'stats.genres.erotica' => 'Erotica',
-			'stats.genres.family' => 'Family',
-			'stats.genres.fantasy' => 'Fantasy',
-			'stats.genres.fighting' => 'Fighting',
-			'stats.genres.filmNoir' => 'Film Noir',
-			'stats.genres.freeToPlay' => 'Free to Play',
-			'stats.genres.gameShow' => 'Game Show',
-			'stats.genres.genderBender' => 'Gender Bender',
-			'stats.genres.girlsLove' => 'Girls\' Love',
-			'stats.genres.gore' => 'Gore',
-			'stats.genres.gourmet' => 'Gourmet',
-			'stats.genres.harem' => 'Harem',
-			'stats.genres.hentai' => 'Hentai',
-			'stats.genres.historical' => 'Historical',
-			'stats.genres.horror' => 'Horror',
-			'stats.genres.indie' => 'Indie',
-			'stats.genres.isekai' => 'Isekai',
-			'stats.genres.josei' => 'Josei',
-			'stats.genres.kids' => 'Kids',
-			'stats.genres.mahouShoujo' => 'Mahou Shoujo',
-			'stats.genres.martialarts' => 'Martial Arts',
-			'stats.genres.mecha' => 'Mecha',
-			'stats.genres.medical' => 'Medical',
-			'stats.genres.mmo' => 'MMO',
-			'stats.genres.music' => 'Music',
-			'stats.genres.mystery' => 'Mystery',
-			'stats.genres.news' => 'News',
-			'stats.genres.philosophical' => 'Philosophical',
-			'stats.genres.platformer' => 'Platformer',
-			'stats.genres.poetry' => 'Poetry',
-			'stats.genres.political' => 'Political',
-			'stats.genres.postApocalyptic' => 'Post-Apocalyptic',
-			'stats.genres.programmingAndIt' => 'Programming & IT',
-			'stats.genres.psychological' => 'Psychological',
-			'stats.genres.puzzle' => 'Puzzle',
-			'stats.genres.racing' => 'Racing',
-			'stats.genres.reality' => 'Reality',
-			'stats.genres.realityTv' => 'Reality TV',
-			'stats.genres.religion' => 'Religion',
-			'stats.genres.romance' => 'Romance',
-			'stats.genres.rpg' => 'RPG',
-			'stats.genres.school' => 'School',
-			'stats.genres.sciFi' => 'Sci-Fi',
-			'stats.genres.science' => 'Science',
-			'stats.genres.seinen' => 'Seinen',
-			'stats.genres.selfHelp' => 'Self-Help',
-			'stats.genres.shooter' => 'Shooter',
-			'stats.genres.short' => 'Short',
-			'stats.genres.shoujo' => 'Shoujo',
-			'stats.genres.shounen' => 'Shounen',
-			'stats.genres.simulation' => 'Simulation',
-			'stats.genres.sliceOfLife' => 'Slice of Life',
-			'stats.genres.space' => 'Space',
-			'stats.genres.sports' => 'Sports',
-			'stats.genres.steampunk' => 'Steampunk',
-			'stats.genres.strategy' => 'Strategy',
-			'stats.genres.superhero' => 'Superhero',
-			'stats.genres.supernatural' => 'Supernatural',
-			'stats.genres.survival' => 'Survival',
-			'stats.genres.talkShow' => 'Talk Show',
-			'stats.genres.thriller' => 'Thriller',
-			'stats.genres.tvMovie' => 'TV Movie',
-			'stats.genres.utilitiesAndSoftware' => 'Utilities & Software',
-			'stats.genres.vampire' => 'Vampire',
-			'stats.genres.war' => 'War',
-			'stats.genres.webComic' => 'Web Comic',
-			'stats.genres.western' => 'Western',
-			'stats.genres.workLife' => 'Work Life',
-			'stats.genres.zombies' => 'Zombies',
 			'stats.heatmapTitle' => 'Activity over the past year',
 			'stats.heatmapTooltip' => ({required num count, required String date}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${date}: ${count} action', other: '${date}: ${count} actions', zero: '${date}: 0 actions', ), 
 			'stats.heatmapTotal' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} action this year', other: '${count} actions this year', zero: '0 actions this year', ), 
@@ -8740,6 +8628,8 @@ extension on Translations {
 			'stats.taste.personas.omnivore.title' => 'Cultural Omnivore',
 			'stats.taste.personas.omnivore.traits.0' => 'All formats',
 			'stats.taste.personas.omnivore.traits.1' => 'No genre limits',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.omnivore.traits.2' => 'Eclectic appetite',
 			'stats.taste.personas.otaku.description' => 'Anime makes up a significant share of your watch time.',
 			'stats.taste.personas.otaku.title' => 'Anime Cinephile',
@@ -8772,8 +8662,6 @@ extension on Translations {
 			'stats.taste.sunkCostAdvice' => 'Includes dropped titles and scores of 5 or lower.',
 			'stats.taste.sunkCostCategoryHours' => ({required String category, required num hours}) => '${category}: ${hours} h',
 			'stats.taste.sunkCostMessage' => ({required String hours, required String percent}) => '${hours} h (${percent}% of your total time) went to titles you didn\'t enjoy or dropped',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.sunkCostOther' => 'Other',
 			'stats.taste.sunkCostTitle' => 'Lost time syndrome',
 			'stats.taste.sunkCostTitlesCount' => ({required num count}) => 'titles in the red zone: ${count}',

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
 
+import '../../entities/media/model/genre_label.dart';
 import '../types/models.dart';
 import 'api.dart';
 
@@ -165,8 +166,12 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
       return (item.format ?? '').toLowerCase() ==
           sub.matchValue.trim().toLowerCase();
     case 'genre':
-      final needle = _normalizeListValue(sub.matchValue);
-      return _asList(item.genres).any((g) => _normalizeListValue(g) == needle);
+      // Тот же контракт, что и GenreResolver на сервере: обе стороны — значение
+      // подкатегории и элементы comma-списка Genres — резолвятся в канонические
+      // слаги ("Комиксы" → comics, "4 Koma" → 4_koma), поэтому матч работает и по
+      // слагу, и по введённому названию.
+      final needle = resolveGenreSlug(sub.matchValue);
+      return _asList(item.genres).any((g) => resolveGenreSlug(g) == needle);
     case 'tag':
       final needle = _normalizeListValue(sub.matchValue);
       return _asList(item.tags).any((t) => _normalizeListValue(t) == needle);

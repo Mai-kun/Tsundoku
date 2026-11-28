@@ -210,6 +210,16 @@
   "linkedSourcesTakenLabel": "Data taken:",
   "linkedSourcesTitle": "External sources",
   "linkedSourcesUpdated": "Sources updated",
+  "bookFormats(map)": {
+    "light_novel": "Light Novel",
+    "web_novel": "Web Novel",
+    "graphic_novel": "Graphic Novel",
+    "comics": "Comics",
+    "ebook": "E-book",
+    "audiobook": "Audiobook",
+    "hardcover": "Hardcover",
+    "paperback": "Paperback"
+  },
   "mangaFormats": {
     "light_novel": "Light Novel",
     "manga": "Manga",

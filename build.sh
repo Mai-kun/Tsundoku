@@ -127,16 +127,22 @@ fi
 dotnet "$SERVER_DLL" --export-openapi dist/Tsundoku-Portable/openapi.json
 
 # 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
+# VERSION (опционально) пробрасывается в -p:Version — используется CI-пайплайном релиза.
+VERSION_FLAG=""
+if [ -n "${VERSION:-}" ]; then
+  VERSION_FLAG="-p:Version=${VERSION}"
+fi
+
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r win-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r win-x64 -o dist/Tsundoku-Portable
+  dotnet publish MediaTracker.Server -c Release -r win-x64 $VERSION_FLAG -o dist/Tsundoku-Portable
   if [ ! -f dist/Tsundoku-Portable/Tsundoku.exe ]; then
     echo "ОШИБКА: dist/Tsundoku-Portable/Tsundoku.exe не найден." >&2
     exit 1
   fi
 else
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r linux-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r linux-x64 -o dist/Tsundoku-Portable
+  dotnet publish MediaTracker.Server -c Release -r linux-x64 $VERSION_FLAG -o dist/Tsundoku-Portable
   chmod +x dist/Tsundoku-Portable/Tsundoku
 
   # Нативные библиотеки (.so кодеков и sqlite) не должны мусорить в корне портативной папки:

@@ -99,54 +99,19 @@ jobs:
 
       - uses: dart-lang/setup-dart@v1
 
-      # Portable layout: the native Flutter desktop UI bundle rides along in ui/
-      # (same layout build.sh produces locally).
-      - name: Build Flutter Desktop UI (Windows)
-        if: matrix.rid == 'win-x64'
-        run: |
-          cd tsundoku-flutter
-          flutter build windows --release
-
-      - name: Build Flutter Desktop UI (Linux)
-        if: matrix.rid == 'linux-x64'
-        run: |
-          cd tsundoku-flutter
-          flutter build linux --release
-          flutter build web --release
-
-      - name: "Publish Tsundoku (NativeAOT monolith: server + tray + launcher)"
-        run: dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r ${{ matrix.rid }} -p:Version=${{ env.VERSION }} -o publish/${{ matrix.rid }}
-
-      - name: Bundle Flutter Desktop UI into artifact (Windows)
-        if: matrix.rid == 'win-x64'
+      # Единый конвейер сборки (build.sh сам определяет платформу):
+      #   1. Flutter desktop UI  -> dist/Tsundoku-Portable/ui/
+      #   2. Export openapi.json -> dist/Tsundoku-Portable/openapi.json
+      #   3. NativeAOT monolith  -> dist/Tsundoku-Portable/Tsundoku(.exe)
+      #   4. Linux: установщики + AppImage
+      # VERSION из job 'version' пробрасывается в dotnet publish -p:Version.
+      - name: "Build Tsundoku portable bundle (build.sh: server + tray + launcher + ui)"
         shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          mkdir -p publish/win-x64/ui
-          cp -r tsundoku-flutter/build/windows/x64/runner/Release/* publish/win-x64/ui/
-
-      - name: Bundle Flutter Desktop UI into artifact (Linux)
-        if: matrix.rid == 'linux-x64'
-        run: |
-          mkdir -p publish/linux-x64/ui
-          cp -r tsundoku-flutter/build/linux/x64/release/bundle/* publish/linux-x64/ui/
-          chmod +x publish/linux-x64/ui/tsundoku_flutter
-
-      # Актуальная OpenAPI-схема: генерация на регулярной (не-AOT) Release-сборке — хост строится
-      # в памяти с временной папкой данных и закрывается сразу после выгрузки файла (без Chromium,
-      # трея и воркеров). Схема одна на все платформы, поэтому шаг только на linux-x64; файл
-      # попадает и в zip-архив, и в релиз отдельным ассетом.
-      - name: Export OpenAPI schema
-        if: matrix.rid == 'linux-x64'
-        run: |
-          dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release --nologo -v q
-          dotnet MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll --export-openapi publish/${{ matrix.rid }}/openapi.json
-
-      - name: Upload OpenAPI schema (release asset)
-        if: matrix.rid == 'linux-x64'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi-schema
-          path: publish/linux-x64/openapi.json
+          chmod +x build.sh
+          ./build.sh
 
       # Post-build verification: boot the REAL artifact, probe the API, check the
       # bundled Flutter UI and scan the session log. A broken binary fails the build
@@ -155,27 +120,27 @@ jobs:
         shell: bash
         run: |
           # Убедиться в наличии прав на запуск
-          chmod +x publish/${{ matrix.rid }}/Tsundoku*
+          chmod +x dist/Tsundoku-Portable/Tsundoku*
           # Запуск сквозного смоук-теста (упавший тест красит билд и блокирует релиз)
-          dart run scripts/smoke_test_artifact.dart publish/${{ matrix.rid }}/Tsundoku
+          dart run scripts/smoke_test_artifact.dart dist/Tsundoku-Portable/Tsundoku
+
+      - name: Upload OpenAPI schema (release asset)
+        if: matrix.rid == 'linux-x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-schema
+          path: dist/Tsundoku-Portable/openapi.json
 
       # Git Bash on windows-latest has no zip; PowerShell's Compress-Archive is built in.
       - name: Zip Tsundoku (Windows)
         if: matrix.rid == 'win-x64'
         shell: pwsh
-        run: Compress-Archive -Path publish/win-x64/* -DestinationPath tsundoku-win-x64.zip
-
-      # Автономный установщик: скрипты едут внутри архива рядом с бинарником,
-      # чтобы установка работала без доступа к сети.
-      - name: Bundle offline installer (Linux)
-        if: matrix.rid == 'linux-x64'
-        run: |
-          cp install-linux.sh uninstall-linux.sh publish/linux-x64/
+        run: Compress-Archive -Path dist/Tsundoku-Portable/* -DestinationPath tsundoku-win-x64.zip
 
       - name: Zip Tsundoku (Linux)
         if: matrix.rid == 'linux-x64'
         run: |
-          cd publish/linux-x64
+          cd dist/Tsundoku-Portable
           zip -r ../../tsundoku-linux-x64.zip .
 
       - uses: actions/upload-artifact@v4

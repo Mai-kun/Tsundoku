@@ -18,7 +18,7 @@ echo "==> 2. Сборка свежей версии Tsundoku..."
 cd "$REPO_DIR"
 # Если используешь git и хочешь стягивать с GitHub, раскомментируй:
 # git pull --ff-only
-./build-linux.sh
+./build.sh
 
 echo "==> 3. Перезапуск пользовательского сервиса..."
 if systemctl --user is-active --quiet tsundoku.service; then

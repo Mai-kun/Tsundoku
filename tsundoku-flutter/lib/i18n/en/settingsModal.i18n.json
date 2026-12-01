@@ -387,6 +387,10 @@
     "openOnGithub": "Open on GitHub",
     "releaseNotesTitle": "Release notes",
     "restartedToast": "Server restarted successfully",
+    "retryButton": "Retry",
+    "stageDownloading": "Downloading update...",
+    "stageExtracting": "Extracting files...",
+    "stageRestarting": "Applying and restarting...",
     "unavailableReasons": {
       "container": "Auto-update is disabled inside a container — update the image manually",
       "fallback": "No compatible release archive found on GitHub for this OS — download manually",

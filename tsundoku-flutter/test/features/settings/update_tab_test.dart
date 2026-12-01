@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -13,7 +12,17 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   int storageCallCount = 0;
-  Completer<void>? applyCompleter;
+  int progressCallCount = 0;
+
+  List<Map<String, dynamic>> progressSequence = [
+    {
+      'stage': 'restarting',
+      'bytesReceived': 58131629,
+      'totalBytes': 58131629,
+      'percent': 100,
+      'errorMessage': null,
+    },
+  ];
 
   Map<String, dynamic> updateCheckResponse = {
     'currentVersion': '1.2.0',
@@ -48,13 +57,24 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
 
-    if (path.contains('/api/settings/update/apply')) {
-      if (applyCompleter != null) {
-        await applyCompleter!.future;
-      }
+    if (path.contains('/api/system/updates/apply')) {
       return ResponseBody.fromString(
         '{}',
         202,
+        headers: {
+          Headers.contentTypeHeader: ['application/json']
+        },
+      );
+    }
+
+    if (path.contains('/api/system/updates/progress')) {
+      final idx = progressCallCount < progressSequence.length
+          ? progressCallCount
+          : progressSequence.length - 1;
+      progressCallCount += 1;
+      return ResponseBody.fromString(
+        jsonEncode(progressSequence[idx]),
+        200,
         headers: {
           Headers.contentTypeHeader: ['application/json']
         },
@@ -120,10 +140,34 @@ void main() {
   });
 
   testWidgets(
-      'UpdateTab shows current -> latest, release notes, installing status and applies update',
+      'UpdateTab polls progress, renders bar with megabytes & stages, and applies update',
       (tester) async {
     final adapter = _CapturingAdapter();
-    adapter.applyCompleter = Completer<void>();
+    const totalBytes = 49492787; // 47.2 МБ
+    const receivedBytes = 22334668; // 21.3 МБ
+    adapter.progressSequence = [
+      {
+        'stage': 'downloading',
+        'bytesReceived': receivedBytes,
+        'totalBytes': totalBytes,
+        'percent': 45,
+        'errorMessage': null,
+      },
+      {
+        'stage': 'extracting',
+        'bytesReceived': totalBytes,
+        'totalBytes': totalBytes,
+        'percent': 95,
+        'errorMessage': null,
+      },
+      {
+        'stage': 'restarting',
+        'bytesReceived': totalBytes,
+        'totalBytes': totalBytes,
+        'percent': 100,
+        'errorMessage': null,
+      },
+    ];
     adapter.updateCheckResponse = {
       'currentVersion': '0.1.0',
       'latestVersion': 'v0.1.1',
@@ -135,7 +179,7 @@ void main() {
       'releaseUrl': 'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.1.1',
       'downloadUrl':
           'https://github.com/Mai-kun/Tsundoku/releases/download/v0.1.1/Tsundoku-Windows-x64.zip',
-      'assetSizeBytes': 58131629,
+      'assetSizeBytes': totalBytes,
       'selfUpdateUnavailableReason': null,
     };
 
@@ -153,34 +197,92 @@ void main() {
     expect(applyBtn, findsOneWidget);
 
     await tester.tap(applyBtn);
-    await tester.pump();
-
-    expect(
-      find.text(
-        'Скачивание и установка обновления... Приложение автоматически перезапустится',
-      ),
-      findsOneWidget,
-    );
-
-    // Allow Dio's async interceptor/transformer chain to reach HttpClientAdapter.fetch
-    for (var i = 0;
-        i < 5 &&
-            !adapter.requests
-                .any((r) => r.path.contains('/api/settings/update/apply'));
-        i++) {
+    for (var i = 0; i < 10 && adapter.progressCallCount == 0; i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Скачивание обновления...'), findsOneWidget);
+    expect(find.text('45% · 21.3 МБ / 47.2 МБ'), findsOneWidget);
 
     final applyReq = adapter.requests.firstWhere(
-      (r) => r.path.contains('/api/settings/update/apply'),
+      (r) => r.path.contains('/api/system/updates/apply'),
     );
     expect(applyReq.receiveTimeout, const Duration(minutes: 5));
 
-    adapter.applyCompleter!.complete();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Распаковка файлов...'), findsOneWidget);
+    expect(find.text('95% · 47.2 МБ / 47.2 МБ'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
 
     expect(
       adapter.requests.where((r) => r.path.contains('/api/settings/update/check')).length,
+      2,
+    );
+  });
+
+  testWidgets(
+      'UpdateTab stops polling and shows Retry button when progress stage is failed',
+      (tester) async {
+    final adapter = _CapturingAdapter();
+    adapter.progressSequence = [
+      {
+        'stage': 'failed',
+        'bytesReceived': 1048576,
+        'totalBytes': 49492787,
+        'percent': 2,
+        'errorMessage': 'Network timeout',
+      },
+    ];
+    adapter.updateCheckResponse = {
+      'currentVersion': '0.1.0',
+      'latestVersion': 'v0.1.1',
+      'isUpdateAvailable': true,
+      'canSelfUpdate': true,
+      'releaseTitle': 'Tsundoku v0.1.1',
+      'releaseNotes': null,
+      'publishedAt': '2026-12-01',
+      'releaseUrl': 'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.1.1',
+      'downloadUrl':
+          'https://github.com/Mai-kun/Tsundoku/releases/download/v0.1.1/Tsundoku-Windows-x64.zip',
+      'assetSizeBytes': 49492787,
+      'selfUpdateUnavailableReason': null,
+    };
+
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Скачать и установить обновление'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Network timeout'), findsOneWidget);
+    expect(find.text('Повторить'), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.contains('/api/system/updates/apply')).length,
+      1,
+    );
+
+    // Retry re-triggers update apply
+    adapter.progressSequence = [
+      {
+        'stage': 'restarting',
+        'bytesReceived': 49492787,
+        'totalBytes': 49492787,
+        'percent': 100,
+        'errorMessage': null,
+      },
+    ];
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+
+    expect(
+      adapter.requests.where((r) => r.path.contains('/api/system/updates/apply')).length,
       2,
     );
   });

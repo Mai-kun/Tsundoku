@@ -432,6 +432,31 @@ class UpdateCheckResult {
       );
 }
 
+class UpdateInstallProgress {
+  final String stage;
+  final int bytesReceived;
+  final int? totalBytes;
+  final int percent;
+  final String? errorMessage;
+
+  const UpdateInstallProgress({
+    required this.stage,
+    required this.bytesReceived,
+    required this.totalBytes,
+    required this.percent,
+    this.errorMessage,
+  });
+
+  factory UpdateInstallProgress.fromJson(Map<String, dynamic> json) =>
+      UpdateInstallProgress(
+        stage: (json['stage'] as String?) ?? 'idle',
+        bytesReceived: (json['bytesReceived'] as num?)?.toInt() ?? 0,
+        totalBytes: (json['totalBytes'] as num?)?.toInt(),
+        percent: (json['percent'] as num?)?.toInt() ?? 0,
+        errorMessage: json['errorMessage'] as String?,
+      );
+}
+
 class FranchiseReindexResult {
   final int updatedCount;
   const FranchiseReindexResult({required this.updatedCount});
@@ -1778,9 +1803,16 @@ class TsundokuApi {
       );
 
   Future<void> applyAppUpdate() => requestVoid(
-        '/api/settings/update/apply',
+        '/api/system/updates/apply',
         method: 'POST',
         receiveTimeout: const Duration(minutes: 5),
+      );
+
+  Future<UpdateInstallProgress> getUpdateProgress() =>
+      requestJson<UpdateInstallProgress>(
+        '/api/system/updates/progress',
+        parse: (json) =>
+            UpdateInstallProgress.fromJson(json as Map<String, dynamic>),
       );
 
   Future<StorageSettings> getStorageSettings() => requestJson<StorageSettings>(

@@ -391,6 +391,10 @@
     "openOnGithub": "Открыть на GitHub",
     "releaseNotesTitle": "Что нового",
     "restartedToast": "Сервер успешно перезапущен",
+    "retryButton": "Повторить",
+    "stageDownloading": "Скачивание обновления...",
+    "stageExtracting": "Распаковка файлов...",
+    "stageRestarting": "Применение и перезапуск...",
     "unavailableReasons": {
       "container": "В контейнере автообновление отключено — обновите образ вручную",
       "fallback": "В релизе на GitHub не найден подходящий архив для текущей ОС — скачайте вручную",

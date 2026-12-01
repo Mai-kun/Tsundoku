@@ -3,7 +3,8 @@
 /// Вкладка «Обновление»:
 /// - Проверка наличия обновлений приложения (checkAppUpdate).
 /// - Отображение текущей версии, новой версии (current → latest), release notes.
-/// - Автообновление в 1 клик (applyAppUpdate) и ожидание перезапуска бэкенда (waitForBackendRestart).
+/// - Живой прогресс-бар скачивания/распаковки (GET /api/system/updates/progress каждые 200 мс),
+///   автообновление в 1 клик (applyAppUpdate) и ожидание перезапуска бэкенда (waitForBackendRestart).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +27,11 @@ class UpdateTab extends ConsumerStatefulWidget {
 }
 
 class _UpdateTabState extends ConsumerState<UpdateTab> {
+  static const Duration _progressPollInterval = Duration(milliseconds: 200);
+
   UpdateCheckResult? _updateCheck;
+  UpdateInstallProgress? _installProgress;
+  String? _applyError;
   bool _isChecking = false;
   bool _isApplying = false;
 
@@ -68,12 +73,52 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
 
   Future<void> _handleApplyUpdate() async {
     if (_isApplying) return;
-    setState(() => _isApplying = true);
+    setState(() {
+      _isApplying = true;
+      _applyError = null;
+      _installProgress = UpdateInstallProgress(
+        stage: 'downloading',
+        bytesReceived: 0,
+        totalBytes: _updateCheck?.assetSizeBytes,
+        percent: 0,
+      );
+    });
     final api = ref.read(apiClientProvider);
     final t = ref.read(tProvider);
 
     try {
       await api.applyAppUpdate();
+      if (!mounted) return;
+
+      while (mounted) {
+        try {
+          final progress = await api.getUpdateProgress();
+          if (!mounted) return;
+          setState(() => _installProgress = progress);
+
+          if (progress.stage == 'failed') {
+            final msg = (progress.errorMessage != null &&
+                    progress.errorMessage!.trim().isNotEmpty)
+                ? progress.errorMessage!.trim()
+                : t.toast.actionFailed;
+            setState(() {
+              _applyError = msg;
+              _isApplying = false;
+            });
+            return;
+          }
+
+          if (progress.stage == 'restarting' || progress.stage == 'idle') {
+            break;
+          }
+        } catch (_) {
+          // Connection dropped because backend started restarting.
+          break;
+        }
+
+        await Future<void>.delayed(_progressPollInterval);
+      }
+
       if (!mounted) return;
       _toast(
         title: t.settingsModal.update.appliedToast,
@@ -100,6 +145,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       await _handleCheckUpdate();
     } catch (e) {
       if (!mounted) return;
+      setState(() => _applyError = e.toString());
       _toast(
         title: t.toast.actionFailed,
         description: e.toString(),
@@ -108,6 +154,29 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     } finally {
       if (mounted) setState(() => _isApplying = false);
     }
+  }
+
+  String _resolveStageLabel(Translations t, String stage) {
+    final u = t.settingsModal.update;
+    return switch (stage) {
+      'extracting' => u.stageExtracting,
+      'restarting' => u.stageRestarting,
+      _ => u.stageDownloading,
+    };
+  }
+
+  String _formatProgressMetrics(Translations t, UpdateInstallProgress progress) {
+    final pct = '${progress.percent.clamp(0, 100)}%';
+    if (progress.totalBytes != null && progress.totalBytes! > 0) {
+      final received = formatLocalizedFileSize(t, progress.bytesReceived);
+      final total = formatLocalizedFileSize(t, progress.totalBytes!);
+      return '$pct · $received / $total';
+    }
+    if (progress.bytesReceived > 0) {
+      final received = formatLocalizedFileSize(t, progress.bytesReceived);
+      return '$pct · $received';
+    }
+    return pct;
   }
 
   String _resolveUnavailableReason(Translations t, String? code) {
@@ -129,6 +198,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     final u = t.settingsModal.update;
     final theme = TsundokuTheme.of(context);
     final update = _updateCheck;
+    final progress = _installProgress;
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
@@ -324,27 +394,107 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                             ),
                         ],
                       ),
-                      if (_isApplying) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                u.installingStatus,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: theme.textSecondary,
+                      if (_isApplying && progress != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(40),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: theme.borderSubtle),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _resolveStageLabel(t, progress.stage),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    _formatProgressMetrics(t, progress),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textSecondary,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(
+                                    end: progress.percent.clamp(0, 100) / 100.0,
+                                  ),
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, value, _) => LinearProgressIndicator(
+                                    value: value,
+                                    minHeight: 6,
+                                    color: theme.accent,
+                                    backgroundColor: theme.bgElevated,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_applyError != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF87171).withAlpha(20),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFF87171).withAlpha(90)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                LucideIcons.circleAlert,
+                                size: 16,
+                                color: Color(0xFFF87171),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _applyError!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFFF87171),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFFF87171),
+                                  side: BorderSide(color: const Color(0xFFF87171).withAlpha(120)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ),
+                                onPressed: _isApplying ? null : _handleApplyUpdate,
+                                icon: const Icon(LucideIcons.rotateCcw, size: 13),
+                                label: Text(u.retryButton, style: const TextStyle(fontSize: 12)),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ] else if (update != null &&

@@ -6104,6 +6104,18 @@ class Translations$settingsModal$update$en {
 	/// en: 'Server restarted successfully'
 	String get restartedToast => 'Server restarted successfully';
 
+	/// en: 'Retry'
+	String get retryButton => 'Retry';
+
+	/// en: 'Downloading update...'
+	String get stageDownloading => 'Downloading update...';
+
+	/// en: 'Extracting files...'
+	String get stageExtracting => 'Extracting files...';
+
+	/// en: 'Applying and restarting...'
+	String get stageRestarting => 'Applying and restarting...';
+
 	late final Translations$settingsModal$update$unavailableReasons$en unavailableReasons = Translations$settingsModal$update$unavailableReasons$en.internal(_root);
 
 	/// en: 'You are running the latest version.'
@@ -8788,6 +8800,10 @@ extension on Translations {
 			'settingsModal.update.openOnGithub' => 'Open on GitHub',
 			'settingsModal.update.releaseNotesTitle' => 'Release notes',
 			'settingsModal.update.restartedToast' => 'Server restarted successfully',
+			'settingsModal.update.retryButton' => 'Retry',
+			'settingsModal.update.stageDownloading' => 'Downloading update...',
+			'settingsModal.update.stageExtracting' => 'Extracting files...',
+			'settingsModal.update.stageRestarting' => 'Applying and restarting...',
 			'settingsModal.update.unavailableReasons.container' => 'Auto-update is disabled inside a container — update the image manually',
 			'settingsModal.update.unavailableReasons.fallback' => 'No compatible release archive found on GitHub for this OS — download manually',
 			'settingsModal.update.unavailableReasons.noAssetLinux' => 'No Linux archive found in the GitHub release — download manually',
@@ -8915,12 +8931,12 @@ extension on Translations {
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.disappointment' => 'The big letdown',
 			'stats.taste.disappointmentHint' => 'The world loved it, you didn\'t',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.divergenceBadge' => 'Gap',
 			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',
 			'stats.taste.divergenceTitle' => 'Me against the world',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',

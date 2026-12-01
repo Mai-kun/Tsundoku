@@ -441,6 +441,94 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public void UpdateProgressTracker_ComputesPercentAndTransitionsStages()
+    {
+        var tracker = new UpdateProgressTracker();
+        Assert.Equal("idle", tracker.GetSnapshot().Stage);
+        Assert.Equal(0, UpdateProgressTracker.ComputeDownloadPercent(0, 1000));
+        Assert.Equal(0, UpdateProgressTracker.ComputeDownloadPercent(500, null));
+        Assert.Equal(45, UpdateProgressTracker.ComputeDownloadPercent(500, 1000));
+        Assert.Equal(90, UpdateProgressTracker.ComputeDownloadPercent(1000, 1000));
+        Assert.Equal(90, UpdateProgressTracker.ComputeDownloadPercent(1500, 1000));
+
+        Assert.True(tracker.TryBegin(1000));
+        Assert.False(tracker.TryBegin(1000)); // Rejects concurrent start while active
+
+        tracker.ReportDownloading(500, null);
+        var downloading = tracker.GetSnapshot();
+        Assert.Equal("downloading", downloading.Stage);
+        Assert.Equal(500, downloading.BytesReceived);
+        Assert.Equal(1000, downloading.TotalBytes);
+        Assert.Equal(45, downloading.Percent);
+
+        tracker.SetExtracting(1000, 1000);
+        var extracting = tracker.GetSnapshot();
+        Assert.Equal("extracting", extracting.Stage);
+        Assert.Equal(95, extracting.Percent);
+
+        tracker.SetRestarting(1000, 1000);
+        var restarting = tracker.GetSnapshot();
+        Assert.Equal("restarting", restarting.Stage);
+        Assert.Equal(100, restarting.Percent);
+
+        tracker.SetFailed("disk full");
+        var failed = tracker.GetSnapshot();
+        Assert.Equal("failed", failed.Stage);
+        Assert.Equal("disk full", failed.ErrorMessage);
+
+        // Retry is allowed once previous attempt failed
+        Assert.True(tracker.TryBegin(2000));
+    }
+
+    [Fact]
+    public async Task DownloadAssetAsync_StreamsInChunksAndUpdatesProgress()
+    {
+        var testDataDir = Path.Combine(Path.GetTempPath(), $"update_dl_test_{Guid.NewGuid():N}");
+        var destPath = Path.Combine(testDataDir, "payload.zip");
+        Directory.CreateDirectory(testDataDir);
+        try
+        {
+            var payload = new byte[200 * 1024]; // Multiple 64 KB chunks
+            Random.Shared.NextBytes(payload);
+
+            using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(payload),
+            });
+            var appPaths = new AppPaths(testDataDir, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
+            var tracker = new UpdateProgressTracker();
+            var service = new UpdateService(
+                new StubHttpClientFactory(handler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance,
+                tracker);
+
+            Assert.True(tracker.TryBegin(payload.Length));
+            var (bytesReceived, totalBytes) = await service.DownloadAssetAsync(
+                "https://example.com/Tsundoku-Windows-x64.zip",
+                destPath,
+                payload.Length,
+                CancellationToken.None);
+
+            Assert.Equal(payload.Length, bytesReceived);
+            Assert.Equal(payload.Length, totalBytes);
+            var snapshot = service.GetInstallProgress();
+            Assert.Equal("downloading", snapshot.Stage);
+            Assert.Equal(payload.Length, snapshot.BytesReceived);
+            Assert.Equal(payload.Length, snapshot.TotalBytes);
+            Assert.Equal(90, snapshot.Percent);
+            Assert.Equal(payload, File.ReadAllBytes(destPath));
+        }
+        finally
+        {
+            if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AppVersion_FormatsWithoutTrailingZeroRevision_AndComparesSemverEqually()
     {
         Assert.Equal("1.0.0", AppVersion.FormatVersion(new Version(1, 0, 0, 0)));

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MediaTracker.Server.Common.Http;
+using MediaTracker.Server.Features.System.Updates;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -120,6 +121,21 @@ public static class SystemEndpoints
         })
         .WithTags("Система / System")
         .WithSummary("Открыть папку данных приложения в системном проводнике");
+
+        app.MapGet("/api/system/updates/progress", ([FromServices] UpdateProgressTracker progressTracker) =>
+            Results.Ok(progressTracker.GetSnapshot()))
+            .WithTags("Система / System")
+            .WithSummary("Получить текущий прогресс скачивания и установки обновления");
+
+        app.MapPost("/api/system/updates/apply", async (
+            [FromServices] IUpdateService updateService,
+            CancellationToken ct) =>
+        {
+            await updateService.StartUpdateAsync(ct);
+            return Results.Accepted();
+        })
+        .WithTags("Система / System")
+        .WithSummary("Запустить скачивание и установку обновления в фоне");
 
         return app;
     }

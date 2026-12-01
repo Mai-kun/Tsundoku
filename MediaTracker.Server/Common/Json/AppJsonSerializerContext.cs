@@ -186,6 +186,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(CreatedApiTokenResponse))]
 [JsonSerializable(typeof(TranslateResponse))]
 [JsonSerializable(typeof(UpdateCheckResultDto))]
+[JsonSerializable(typeof(UpdateInstallProgressDto))]
 [JsonSerializable(typeof(GitHubReleaseDto))]
 [JsonSerializable(typeof(GitHubAssetDto))]
 [JsonSerializable(typeof(GameAchievementsResponse))]

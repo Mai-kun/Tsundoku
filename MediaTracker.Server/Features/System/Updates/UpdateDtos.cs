@@ -12,3 +12,10 @@ public sealed record UpdateCheckResultDto(
     string? DownloadUrl,
     long? AssetSizeBytes,
     string? SelfUpdateUnavailableReason = null);
+
+public sealed record UpdateInstallProgressDto(
+    string Stage,
+    long BytesReceived,
+    long? TotalBytes,
+    int Percent,
+    string? ErrorMessage = null);

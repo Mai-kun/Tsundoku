@@ -237,6 +237,7 @@ try
 
     builder.Services.AddSingleton(appPaths);
     builder.Services.AddSingleton(fileLockGuard);
+    builder.Services.AddSingleton<UpdateProgressTracker>();
     builder.Services.AddScoped<IUpdateService, UpdateService>();
 
     var seedCandidates = new[]

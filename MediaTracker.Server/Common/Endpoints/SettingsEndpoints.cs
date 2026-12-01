@@ -618,7 +618,7 @@ public static class SettingsEndpoints
             [FromServices] IUpdateService updateService,
             CancellationToken ct) =>
             {
-                await updateService.ApplyUpdateAsync(ct);
+                await updateService.StartUpdateAsync(ct);
                 return Results.Accepted();
             })
             .WithTags("Настройки / Settings")

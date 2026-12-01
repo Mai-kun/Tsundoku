@@ -3305,6 +3305,10 @@ class _Translations$settingsModal$update$ru extends Translations$settingsModal$u
 	@override String get openOnGithub => 'Открыть на GitHub';
 	@override String get releaseNotesTitle => 'Что нового';
 	@override String get restartedToast => 'Сервер успешно перезапущен';
+	@override String get retryButton => 'Повторить';
+	@override String get stageDownloading => 'Скачивание обновления...';
+	@override String get stageExtracting => 'Распаковка файлов...';
+	@override String get stageRestarting => 'Применение и перезапуск...';
 	@override late final _Translations$settingsModal$update$unavailableReasons$ru unavailableReasons = _Translations$settingsModal$update$unavailableReasons$ru._(_root);
 	@override String get upToDate => 'Установлена актуальная версия.';
 	@override String updateAvailable({required String current, required String latest}) => 'Доступна версия: ${current} → ${latest}';
@@ -5480,6 +5484,10 @@ extension on TranslationsRu {
 			'settingsModal.update.openOnGithub' => 'Открыть на GitHub',
 			'settingsModal.update.releaseNotesTitle' => 'Что нового',
 			'settingsModal.update.restartedToast' => 'Сервер успешно перезапущен',
+			'settingsModal.update.retryButton' => 'Повторить',
+			'settingsModal.update.stageDownloading' => 'Скачивание обновления...',
+			'settingsModal.update.stageExtracting' => 'Распаковка файлов...',
+			'settingsModal.update.stageRestarting' => 'Применение и перезапуск...',
 			'settingsModal.update.unavailableReasons.container' => 'В контейнере автообновление отключено — обновите образ вручную',
 			'settingsModal.update.unavailableReasons.fallback' => 'В релизе на GitHub не найден подходящий архив для текущей ОС — скачайте вручную',
 			'settingsModal.update.unavailableReasons.noAssetLinux' => 'В релизе на GitHub не найден архив для Linux — скачайте вручную',
@@ -5607,12 +5615,12 @@ extension on TranslationsRu {
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.disappointment' => 'Главное разочарование',
 			'stats.taste.disappointmentHint' => 'Мир в восторге, а вы — нет',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.divergenceBadge' => 'Разрыв',
 			'stats.taste.divergenceEmpty' => 'Пока нет тайтлов с оценкой и внешним рейтингом.',
 			'stats.taste.divergenceTitle' => 'Я против всего мира',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',

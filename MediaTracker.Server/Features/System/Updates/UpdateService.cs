@@ -17,6 +17,102 @@ public interface IUpdateService
 {
     Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct);
     Task ApplyUpdateAsync(CancellationToken ct);
+    Task StartUpdateAsync(CancellationToken ct);
+    UpdateInstallProgressDto GetInstallProgress();
+}
+
+public sealed class UpdateProgressTracker
+{
+    private readonly Lock _lock = new();
+    private UpdateInstallProgressDto _state = Idle;
+
+    public static readonly UpdateInstallProgressDto Idle = new("idle", 0, null, 0, null);
+
+    public UpdateInstallProgressDto GetSnapshot()
+    {
+        lock (_lock)
+        {
+            return _state;
+        }
+    }
+
+    public bool TryBegin(long? totalBytes)
+    {
+        lock (_lock)
+        {
+            if (_state.Stage is "downloading" or "extracting" or "restarting")
+            {
+                return false;
+            }
+
+            _state = new UpdateInstallProgressDto("downloading", 0, totalBytes, 0, null);
+            return true;
+        }
+    }
+
+    public void ReportDownloading(long bytesReceived, long? totalBytes)
+    {
+        lock (_lock)
+        {
+            var effectiveTotal = totalBytes ?? _state.TotalBytes;
+            var percent = ComputeDownloadPercent(bytesReceived, effectiveTotal);
+            _state = new UpdateInstallProgressDto("downloading", bytesReceived, effectiveTotal, percent, null);
+        }
+    }
+
+    public void SetExtracting(long bytesReceived, long? totalBytes)
+    {
+        lock (_lock)
+        {
+            var effectiveTotal = totalBytes ?? _state.TotalBytes;
+            _state = new UpdateInstallProgressDto("extracting", bytesReceived, effectiveTotal, 95, null);
+        }
+    }
+
+    public void SetRestarting(long bytesReceived, long? totalBytes)
+    {
+        lock (_lock)
+        {
+            var effectiveTotal = totalBytes ?? _state.TotalBytes;
+            _state = new UpdateInstallProgressDto("restarting", bytesReceived, effectiveTotal, 100, null);
+        }
+    }
+
+    public void SetFailed(string errorMessage)
+    {
+        lock (_lock)
+        {
+            _state = new UpdateInstallProgressDto(
+                "failed",
+                _state.BytesReceived,
+                _state.TotalBytes,
+                _state.Percent,
+                errorMessage);
+        }
+    }
+
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            _state = Idle;
+        }
+    }
+
+    /// <summary>
+    /// Maps download byte progress linearly into 0..90% so extraction (95%) and restart (100%)
+    /// remain distinct visible milestones.
+    /// </summary>
+    internal static int ComputeDownloadPercent(long bytesReceived, long? totalBytes)
+    {
+        if (bytesReceived <= 0 || totalBytes is not > 0)
+        {
+            return 0;
+        }
+
+        var pct = (int)(bytesReceived * 90L / totalBytes.Value);
+        return Math.Clamp(pct, 0, 90);
+    }
 }
 
 public sealed class UpdateService(
@@ -24,9 +120,15 @@ public sealed class UpdateService(
     AppPaths appPaths,
     AppDbContext dbContext,
     IHostApplicationLifetime hostLifetime,
-    ILogger<UpdateService> logger) : IUpdateService
+    ILogger<UpdateService> logger,
+    UpdateProgressTracker? progressTracker = null,
+    IServiceScopeFactory? scopeFactory = null) : IUpdateService
 {
+    private const int DownloadBufferSize = 64 * 1024;
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private readonly UpdateProgressTracker _progress = progressTracker ?? new UpdateProgressTracker();
+
+    public UpdateInstallProgressDto GetInstallProgress() => _progress.GetSnapshot();
 
     public async Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct)
     {
@@ -83,6 +185,36 @@ public sealed class UpdateService(
             unavailableReason);
     }
 
+    public async Task StartUpdateAsync(CancellationToken ct)
+    {
+        var check = await CheckForUpdatesAsync(ct);
+        if (!check.CanSelfUpdate || string.IsNullOrWhiteSpace(check.DownloadUrl))
+        {
+            throw new InvalidOperationException(
+                check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
+        }
+
+        if (!_progress.TryBegin(check.AssetSizeBytes))
+        {
+            // An update is already in progress; keep returning 202 so the UI can resume polling.
+            return;
+        }
+
+        if (scopeFactory is not null)
+        {
+            _ = Task.Run(async () =>
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var scopedService = (UpdateService)scope.ServiceProvider.GetRequiredService<IUpdateService>();
+                await scopedService.ExecuteValidatedUpdateSafeAsync(check, CancellationToken.None);
+            }, CancellationToken.None);
+        }
+        else
+        {
+            _ = Task.Run(() => ExecuteValidatedUpdateSafeAsync(check, CancellationToken.None), CancellationToken.None);
+        }
+    }
+
     public async Task ApplyUpdateAsync(CancellationToken ct)
     {
         var check = await CheckForUpdatesAsync(ct);
@@ -92,6 +224,29 @@ public sealed class UpdateService(
                 check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
         }
 
+        if (!_progress.TryBegin(check.AssetSizeBytes))
+        {
+            return;
+        }
+
+        await ExecuteValidatedUpdateAsync(check, ct);
+    }
+
+    private async Task ExecuteValidatedUpdateSafeAsync(UpdateCheckResultDto check, CancellationToken ct)
+    {
+        try
+        {
+            await ExecuteValidatedUpdateAsync(check, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[Update] Background update installation failed");
+            _progress.SetFailed(ex.Message);
+        }
+    }
+
+    private async Task ExecuteValidatedUpdateAsync(UpdateCheckResultDto check, CancellationToken ct)
+    {
         // 1. Pre-update SQLite backup before touching any binaries.
         await CreatePreUpdateBackupAsync(ct);
 
@@ -99,7 +254,7 @@ public sealed class UpdateService(
         var workDir = Path.Combine(Path.GetTempPath(), $"tsundoku-update-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workDir);
 
-        var downloadUri = new Uri(check.DownloadUrl, UriKind.Absolute);
+        var downloadUri = new Uri(check.DownloadUrl!, UriKind.Absolute);
         var remoteName = Path.GetFileName(downloadUri.LocalPath);
         var isAppImageUpdate = OperatingSystem.IsLinux()
             && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE"))
@@ -114,14 +269,20 @@ public sealed class UpdateService(
 
         try
         {
-            await DownloadAssetAsync(check.DownloadUrl, downloadPath, ct);
+            var (bytesReceived, totalBytes) = await DownloadAssetAsync(
+                check.DownloadUrl!,
+                downloadPath,
+                check.AssetSizeBytes,
+                ct);
 
             if (isAppImageUpdate)
             {
+                _progress.SetRestarting(bytesReceived, totalBytes);
                 ApplyAppImageUpdateAndScheduleRestart(downloadPath, workDir, check.LatestVersion);
                 return;
             }
 
+            _progress.SetExtracting(bytesReceived, totalBytes);
             var stagingDir = Path.Combine(workDir, "staging");
             var payloadRoot = UpdatePayloadApplier.ExtractAndSanitizeArchive(
                 downloadPath,
@@ -141,6 +302,8 @@ public sealed class UpdateService(
                     workDir,
                     restartArgs);
                 await File.WriteAllTextAsync(scriptPath, scriptContent, Utf8NoBom, ct);
+
+                _progress.SetRestarting(bytesReceived, totalBytes);
 
                 var psi = new ProcessStartInfo("cmd.exe")
                 {
@@ -171,6 +334,7 @@ public sealed class UpdateService(
             UpdatePayloadApplier.Apply(payloadRoot, appDir, isWindows: false);
             TryDeleteDirectory(workDir);
 
+            _progress.SetRestarting(bytesReceived, totalBytes);
             logger.LogInformation("[Update] Applied Linux release {Version}, restarting", check.LatestVersion);
 
             _ = Task.Run(() =>
@@ -181,8 +345,9 @@ public sealed class UpdateService(
                 hostLifetime.StopApplication();
             }, CancellationToken.None);
         }
-        catch
+        catch (Exception ex)
         {
+            _progress.SetFailed(ex.Message);
             TryDeleteDirectory(workDir);
             throw;
         }
@@ -370,7 +535,11 @@ public sealed class UpdateService(
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private async Task DownloadAssetAsync(string downloadUrl, string destinationPath, CancellationToken ct)
+    internal async Task<(long BytesReceived, long? TotalBytes)> DownloadAssetAsync(
+        string downloadUrl,
+        string destinationPath,
+        long? expectedTotalBytes,
+        CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
@@ -379,9 +548,21 @@ public sealed class UpdateService(
         using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
+        var totalBytes = response.Content.Headers.ContentLength ?? expectedTotalBytes;
+        long bytesReceived = 0;
+        _progress.ReportDownloading(0, totalBytes);
+
+        await using (var networkStream = await response.Content.ReadAsStreamAsync(ct))
         await using (var fs = File.Create(destinationPath))
         {
-            await response.Content.CopyToAsync(fs, ct);
+            var buffer = new byte[DownloadBufferSize];
+            int read;
+            while ((read = await networkStream.ReadAsync(buffer, ct)) > 0)
+            {
+                await fs.WriteAsync(buffer.AsMemory(0, read), ct);
+                bytesReceived += read;
+                _progress.ReportDownloading(bytesReceived, totalBytes);
+            }
         }
 
         var info = new FileInfo(destinationPath);
@@ -389,6 +570,8 @@ public sealed class UpdateService(
         {
             throw new InvalidDataException("Downloaded update archive is empty.");
         }
+
+        return (bytesReceived, totalBytes ?? info.Length);
     }
 
     private void ApplyAppImageUpdateAndScheduleRestart(string newAppImagePath, string workDir, string? latestVersion)

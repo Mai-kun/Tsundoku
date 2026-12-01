@@ -51,7 +51,7 @@ public static class AppRestartService
     {
         var exePath = AppPaths.GetExecutablePath();
         var rawArgs = Environment.GetCommandLineArgs().Skip(1);
-        var argsList = new List<string>(rawArgs);
+        var argsList = StripInternalHandoffArgs(rawArgs).ToList();
         foreach (var extra in AdditionalRestartArgs)
         {
             if (!argsList.Contains(extra, StringComparer.OrdinalIgnoreCase))
@@ -118,4 +118,42 @@ public static class AppRestartService
     [DllImport("libc", SetLastError = true, EntryPoint = "execv", ExactSpelling = true)]
     private static extern int Execv([MarshalAs(UnmanagedType.LPUTF8Str)] string path, IntPtr[] argv);
 #pragma warning restore CA2101
+
+    /// <summary>
+    /// Strips internal <c>--adopt-browser-pid &lt;pid&gt;</c> (and its paired <c>--no-browser</c>)
+    /// inherited from a prior restart so a fresh restart does not adopt a dead PID or stay hidden.
+    /// </summary>
+    internal static IReadOnlyList<string> StripInternalHandoffArgs(IEnumerable<string> rawArgs)
+    {
+        var args = rawArgs.ToList();
+        var hasAdoptPid = args.Any(a =>
+            string.Equals(a, "--adopt-browser-pid", StringComparison.OrdinalIgnoreCase));
+        if (!hasAdoptPid)
+        {
+            return args;
+        }
+
+        var result = new List<string>(args.Count);
+        for (var i = 0; i < args.Count; i++)
+        {
+            var arg = args[i];
+            if (string.Equals(arg, "--adopt-browser-pid", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 < args.Count && !args[i + 1].StartsWith('-'))
+                {
+                    i++;
+                }
+                continue;
+            }
+
+            if (string.Equals(arg, "--no-browser", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            result.Add(arg);
+        }
+
+        return result;
+    }
 }

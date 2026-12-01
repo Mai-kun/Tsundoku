@@ -3235,6 +3235,8 @@ class Translations$settingsModal$en {
 
 	/// en: 'Settings'
 	String get title => 'Settings';
+
+	late final Translations$settingsModal$update$en update = Translations$settingsModal$update$en.internal(_root);
 }
 
 // Path: sort
@@ -6061,6 +6063,56 @@ class Translations$settingsModal$tabs$en {
 	String get update => 'Updates';
 }
 
+// Path: settingsModal.update
+class Translations$settingsModal$update$en {
+	Translations$settingsModal$update$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Update applied, restarting server...'
+	String get appliedToast => 'Update applied, restarting server...';
+
+	/// en: 'Package size: {size: String}'
+	String assetSize({required String size}) => 'Package size: ${size}';
+
+	/// en: 'Check for updates'
+	String get checkButton => 'Check for updates';
+
+	/// en: 'Checking for updates...'
+	String get checking => 'Checking for updates...';
+
+	/// en: 'Version: {version: String}'
+	String currentVersion({required String version}) => 'Version: ${version}';
+
+	/// en: 'Download and install update'
+	String get installButton => 'Download and install update';
+
+	/// en: 'Downloading and installing update... The app will restart automatically'
+	String get installingStatus => 'Downloading and installing update... The app will restart automatically';
+
+	/// en: 'Failed to retrieve version information.'
+	String get loadFailed => 'Failed to retrieve version information.';
+
+	/// en: 'Open on GitHub'
+	String get openOnGithub => 'Open on GitHub';
+
+	/// en: 'Release notes'
+	String get releaseNotesTitle => 'Release notes';
+
+	/// en: 'Server restarted successfully'
+	String get restartedToast => 'Server restarted successfully';
+
+	late final Translations$settingsModal$update$unavailableReasons$en unavailableReasons = Translations$settingsModal$update$unavailableReasons$en.internal(_root);
+
+	/// en: 'You are running the latest version.'
+	String get upToDate => 'You are running the latest version.';
+
+	/// en: 'Update available: {current: String} → {latest: String}'
+	String updateAvailable({required String current, required String latest}) => 'Update available: ${current} → ${latest}';
+}
+
 // Path: stats.badges
 class Translations$stats$badges$en {
 	Translations$stats$badges$en.internal(this._root);
@@ -6625,6 +6677,36 @@ class Translations$settingsModal$sources$proxy$en {
 
 	/// en: 'Username (optional)'
 	String get usernameLabel => 'Username (optional)';
+}
+
+// Path: settingsModal.update.unavailableReasons
+class Translations$settingsModal$update$unavailableReasons$en {
+	Translations$settingsModal$update$unavailableReasons$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Auto-update is disabled inside a container — update the image manually'
+	String get container => 'Auto-update is disabled inside a container — update the image manually';
+
+	/// en: 'No compatible release archive found on GitHub for this OS — download manually'
+	String get fallback => 'No compatible release archive found on GitHub for this OS — download manually';
+
+	/// en: 'No Linux archive found in the GitHub release — download manually'
+	String get noAssetLinux => 'No Linux archive found in the GitHub release — download manually';
+
+	/// en: 'No Linux AppImage found in the GitHub release — download manually'
+	String get noAssetLinuxAppImage => 'No Linux AppImage found in the GitHub release — download manually';
+
+	/// en: 'No Windows archive found in the GitHub release — download manually'
+	String get noAssetWindows => 'No Windows archive found in the GitHub release — download manually';
+
+	/// en: 'Application directory is not writable — download the update manually'
+	String get readOnly => 'Application directory is not writable — download the update manually';
+
+	/// en: 'Auto-update is not supported on this OS — download manually'
+	String get unsupportedOs => 'Auto-update is not supported on this OS — download manually';
 }
 
 // Path: stats.badges.bibliophile
@@ -8695,6 +8777,26 @@ extension on Translations {
 			'settingsModal.tabs.storage' => 'Storage',
 			'settingsModal.tabs.update' => 'Updates',
 			'settingsModal.title' => 'Settings',
+			'settingsModal.update.appliedToast' => 'Update applied, restarting server...',
+			'settingsModal.update.assetSize' => ({required String size}) => 'Package size: ${size}',
+			'settingsModal.update.checkButton' => 'Check for updates',
+			'settingsModal.update.checking' => 'Checking for updates...',
+			'settingsModal.update.currentVersion' => ({required String version}) => 'Version: ${version}',
+			'settingsModal.update.installButton' => 'Download and install update',
+			'settingsModal.update.installingStatus' => 'Downloading and installing update... The app will restart automatically',
+			'settingsModal.update.loadFailed' => 'Failed to retrieve version information.',
+			'settingsModal.update.openOnGithub' => 'Open on GitHub',
+			'settingsModal.update.releaseNotesTitle' => 'Release notes',
+			'settingsModal.update.restartedToast' => 'Server restarted successfully',
+			'settingsModal.update.unavailableReasons.container' => 'Auto-update is disabled inside a container — update the image manually',
+			'settingsModal.update.unavailableReasons.fallback' => 'No compatible release archive found on GitHub for this OS — download manually',
+			'settingsModal.update.unavailableReasons.noAssetLinux' => 'No Linux archive found in the GitHub release — download manually',
+			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'No Linux AppImage found in the GitHub release — download manually',
+			'settingsModal.update.unavailableReasons.noAssetWindows' => 'No Windows archive found in the GitHub release — download manually',
+			'settingsModal.update.unavailableReasons.readOnly' => 'Application directory is not writable — download the update manually',
+			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Auto-update is not supported on this OS — download manually',
+			'settingsModal.update.upToDate' => 'You are running the latest version.',
+			'settingsModal.update.updateAvailable' => ({required String current, required String latest}) => 'Update available: ${current} → ${latest}',
 			'sort.created' => 'Date added',
 			'sort.label' => 'Sort',
 			'sort.newest' => 'Newest first',
@@ -8817,6 +8919,8 @@ extension on Translations {
 			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',
 			'stats.taste.divergenceTitle' => 'Me against the world',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',
@@ -8837,8 +8941,6 @@ extension on Translations {
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
 			'stats.taste.eras.2020s' => '2020s',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',
 			'stats.taste.hiddenGemHint' => 'Your score towers over the world\'s',

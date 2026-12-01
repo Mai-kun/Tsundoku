@@ -1808,6 +1808,7 @@ class _Translations$settingsModal$ru extends Translations$settingsModal$en {
 	@override late final _Translations$settingsModal$storage$ru storage = _Translations$settingsModal$storage$ru._(_root);
 	@override late final _Translations$settingsModal$tabs$ru tabs = _Translations$settingsModal$tabs$ru._(_root);
 	@override String get title => 'Настройки';
+	@override late final _Translations$settingsModal$update$ru update = _Translations$settingsModal$update$ru._(_root);
 }
 
 // Path: sort
@@ -3286,6 +3287,29 @@ class _Translations$settingsModal$tabs$ru extends Translations$settingsModal$tab
 	@override String get update => 'Обновление';
 }
 
+// Path: settingsModal.update
+class _Translations$settingsModal$update$ru extends Translations$settingsModal$update$en {
+	_Translations$settingsModal$update$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get appliedToast => 'Обновление применено, сервер перезапускается...';
+	@override String assetSize({required String size}) => 'Размер архива: ${size}';
+	@override String get checkButton => 'Проверить обновления';
+	@override String get checking => 'Проверка обновлений...';
+	@override String currentVersion({required String version}) => 'Версия: ${version}';
+	@override String get installButton => 'Скачать и установить обновление';
+	@override String get installingStatus => 'Скачивание и установка обновления... Приложение автоматически перезапустится';
+	@override String get loadFailed => 'Не удалось получить сведения о версии.';
+	@override String get openOnGithub => 'Открыть на GitHub';
+	@override String get releaseNotesTitle => 'Что нового';
+	@override String get restartedToast => 'Сервер успешно перезапущен';
+	@override late final _Translations$settingsModal$update$unavailableReasons$ru unavailableReasons = _Translations$settingsModal$update$unavailableReasons$ru._(_root);
+	@override String get upToDate => 'Установлена актуальная версия.';
+	@override String updateAvailable({required String current, required String latest}) => 'Доступна версия: ${current} → ${latest}';
+}
+
 // Path: stats.badges
 class _Translations$stats$badges$ru extends Translations$stats$badges$en {
 	_Translations$stats$badges$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -3581,6 +3605,22 @@ class _Translations$settingsModal$sources$proxy$ru extends Translations$settings
 	@override String get urlLabel => 'Адрес прокси';
 	@override String get urlPlaceholder => 'http://127.0.0.1:2080 или socks5://127.0.0.1:1080';
 	@override String get usernameLabel => 'Логин (необязательно)';
+}
+
+// Path: settingsModal.update.unavailableReasons
+class _Translations$settingsModal$update$unavailableReasons$ru extends Translations$settingsModal$update$unavailableReasons$en {
+	_Translations$settingsModal$update$unavailableReasons$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get container => 'В контейнере автообновление отключено — обновите образ вручную';
+	@override String get fallback => 'В релизе на GitHub не найден подходящий архив для текущей ОС — скачайте вручную';
+	@override String get noAssetLinux => 'В релизе на GitHub не найден архив для Linux — скачайте вручную';
+	@override String get noAssetLinuxAppImage => 'В релизе на GitHub не найден AppImage для Linux — скачайте вручную';
+	@override String get noAssetWindows => 'В релизе на GitHub не найден архив для Windows — скачайте вручную';
+	@override String get readOnly => 'Папка приложения недоступна для записи — скачайте обновление вручную';
+	@override String get unsupportedOs => 'Автообновление не поддерживается на этой ОС — скачайте вручную';
 }
 
 // Path: stats.badges.bibliophile
@@ -5429,6 +5469,26 @@ extension on TranslationsRu {
 			'settingsModal.tabs.storage' => 'Хранилище',
 			'settingsModal.tabs.update' => 'Обновление',
 			'settingsModal.title' => 'Настройки',
+			'settingsModal.update.appliedToast' => 'Обновление применено, сервер перезапускается...',
+			'settingsModal.update.assetSize' => ({required String size}) => 'Размер архива: ${size}',
+			'settingsModal.update.checkButton' => 'Проверить обновления',
+			'settingsModal.update.checking' => 'Проверка обновлений...',
+			'settingsModal.update.currentVersion' => ({required String version}) => 'Версия: ${version}',
+			'settingsModal.update.installButton' => 'Скачать и установить обновление',
+			'settingsModal.update.installingStatus' => 'Скачивание и установка обновления... Приложение автоматически перезапустится',
+			'settingsModal.update.loadFailed' => 'Не удалось получить сведения о версии.',
+			'settingsModal.update.openOnGithub' => 'Открыть на GitHub',
+			'settingsModal.update.releaseNotesTitle' => 'Что нового',
+			'settingsModal.update.restartedToast' => 'Сервер успешно перезапущен',
+			'settingsModal.update.unavailableReasons.container' => 'В контейнере автообновление отключено — обновите образ вручную',
+			'settingsModal.update.unavailableReasons.fallback' => 'В релизе на GitHub не найден подходящий архив для текущей ОС — скачайте вручную',
+			'settingsModal.update.unavailableReasons.noAssetLinux' => 'В релизе на GitHub не найден архив для Linux — скачайте вручную',
+			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'В релизе на GitHub не найден AppImage для Linux — скачайте вручную',
+			'settingsModal.update.unavailableReasons.noAssetWindows' => 'В релизе на GitHub не найден архив для Windows — скачайте вручную',
+			'settingsModal.update.unavailableReasons.readOnly' => 'Папка приложения недоступна для записи — скачайте обновление вручную',
+			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Автообновление не поддерживается на этой ОС — скачайте вручную',
+			'settingsModal.update.upToDate' => 'Установлена актуальная версия.',
+			'settingsModal.update.updateAvailable' => ({required String current, required String latest}) => 'Доступна версия: ${current} → ${latest}',
 			'sort.created' => 'По дате добавления',
 			'sort.label' => 'Сортировка',
 			'sort.newest' => 'Сначала новые',
@@ -5551,6 +5611,8 @@ extension on TranslationsRu {
 			'stats.taste.divergenceEmpty' => 'Пока нет тайтлов с оценкой и внешним рейтингом.',
 			'stats.taste.divergenceTitle' => 'Я против всего мира',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',
@@ -5571,8 +5633,6 @@ extension on TranslationsRu {
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
 			'stats.taste.eras.2020s' => '2020-е',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',
 			'stats.taste.hiddenGemHint' => 'Ваша оценка заметно выше мировой',

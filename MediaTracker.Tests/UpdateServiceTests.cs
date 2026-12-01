@@ -1,15 +1,252 @@
 using System.IO.Compression;
+using System.Net;
 using System.Text;
 using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Features.System.Updates;
+using MediaTracker.Server.Infrastructure.Desktop;
+using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace MediaTracker.Tests;
 
 public sealed class UpdateServiceTests
 {
+    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
+    }
+
+    private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class StubHostLifetime : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+        public void StopApplication() { }
+    }
+
     [Fact]
-    public void ApplyZip_UpdatesBinariesAndWwwroot_PreservesUserDataByteForByte()
+    public void SelectAsset_PicksWindowsZipOnWindows_AndLinuxAssetsOnLinux()
+    {
+        var assets = new List<GitHubAssetDto>
+        {
+            new("openapi.json", "https://example.com/openapi.json", 1024),
+            new("Tsundoku-Linux-x64.zip", "https://example.com/Tsundoku-Linux-x64.zip", 35_000_000),
+            new("Tsundoku-Windows-x64.zip", "https://example.com/Tsundoku-Windows-x64.zip", 58_000_000),
+            new("Tsundoku-x86_64.AppImage", "https://example.com/Tsundoku-x86_64.AppImage", 60_000_000),
+        };
+
+        var winAsset = UpdateService.SelectAsset(assets, isWindows: true, isLinux: false, isAppImage: false);
+        Assert.NotNull(winAsset);
+        Assert.Equal("Tsundoku-Windows-x64.zip", winAsset.name);
+
+        var linuxZip = UpdateService.SelectAsset(assets, isWindows: false, isLinux: true, isAppImage: false);
+        Assert.NotNull(linuxZip);
+        Assert.Equal("Tsundoku-Linux-x64.zip", linuxZip.name);
+
+        var linuxAppImage = UpdateService.SelectAsset(assets, isWindows: false, isLinux: true, isAppImage: true);
+        Assert.NotNull(linuxAppImage);
+        Assert.Equal("Tsundoku-x86_64.AppImage", linuxAppImage.name);
+
+        // Fallback matching when asset names vary slightly
+        var altAssets = new List<GitHubAssetDto>
+        {
+            new("tsundoku-win-portable.zip", "https://example.com/win.zip", 10),
+            new("tsundoku-Portable-x64.tar.gz", "https://example.com/linux.tar.gz", 10),
+        };
+        Assert.Equal("tsundoku-win-portable.zip", UpdateService.SelectAsset(altAssets, true, false, false)?.name);
+        Assert.Equal("tsundoku-Portable-x64.tar.gz", UpdateService.SelectAsset(altAssets, false, true, false)?.name);
+        Assert.Null(UpdateService.SelectAsset(altAssets, false, true, true));
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_ReturnsCanSelfUpdateTrue_WhenPlatformAssetExists()
+    {
+        var testDataDir = Path.Combine(Path.GetTempPath(), $"update_svc_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDataDir);
+        var prevContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER");
+        var prevAppImage = Environment.GetEnvironmentVariable("APPIMAGE");
+        Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", null);
+        Environment.SetEnvironmentVariable("APPIMAGE", null);
+        try
+        {
+            var json = """
+                {
+                  "tag_name": "v99.1.0",
+                  "name": "Tsundoku v99.1.0",
+                  "body": "- Windows auto-update",
+                  "published_at": "2026-12-01T22:00:00Z",
+                  "html_url": "https://github.com/Mai-kun/Tsundoku/releases/tag/v99.1.0",
+                  "assets": [
+                    { "name": "Tsundoku-Windows-x64.zip", "browser_download_url": "https://example.com/Tsundoku-Windows-x64.zip", "size": 58131629 },
+                    { "name": "Tsundoku-Linux-x64.zip", "browser_download_url": "https://example.com/Tsundoku-Linux-x64.zip", "size": 35642520 }
+                  ]
+                }
+                """;
+            using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            });
+            var appPaths = new AppPaths(testDataDir, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
+            var service = new UpdateService(
+                new StubHttpClientFactory(handler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance);
+
+            var result = await service.CheckForUpdatesAsync(CancellationToken.None);
+
+            Assert.True(result.IsUpdateAvailable);
+            Assert.Equal("v99.1.0", result.LatestVersion);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(result.CanSelfUpdate);
+                Assert.Equal("https://example.com/Tsundoku-Windows-x64.zip", result.DownloadUrl);
+                Assert.Null(result.SelfUpdateUnavailableReason);
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                Assert.True(result.CanSelfUpdate);
+                Assert.Equal("https://example.com/Tsundoku-Linux-x64.zip", result.DownloadUrl);
+                Assert.Null(result.SelfUpdateUnavailableReason);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", prevContainer);
+            Environment.SetEnvironmentVariable("APPIMAGE", prevAppImage);
+            if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_ReturnsReasonCode_WhenPlatformAssetMissing()
+    {
+        var testDataDir = Path.Combine(Path.GetTempPath(), $"update_svc_no_asset_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDataDir);
+        var prevContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER");
+        var prevAppImage = Environment.GetEnvironmentVariable("APPIMAGE");
+        Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", null);
+        Environment.SetEnvironmentVariable("APPIMAGE", null);
+        try
+        {
+            var json = """
+                {
+                  "tag_name": "v99.2.0",
+                  "name": "Tsundoku v99.2.0",
+                  "body": "No binary assets",
+                  "published_at": "2026-12-01T22:00:00Z",
+                  "html_url": "https://github.com/Mai-kun/Tsundoku/releases/tag/v99.2.0",
+                  "assets": [
+                    { "name": "openapi.json", "browser_download_url": "https://example.com/openapi.json", "size": 1000 }
+                  ]
+                }
+                """;
+            using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            });
+            var appPaths = new AppPaths(testDataDir, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
+            var service = new UpdateService(
+                new StubHttpClientFactory(handler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance);
+
+            var result = await service.CheckForUpdatesAsync(CancellationToken.None);
+
+            Assert.True(result.IsUpdateAvailable);
+            Assert.False(result.CanSelfUpdate);
+            Assert.Null(result.DownloadUrl);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Equal("no_asset_windows", result.SelfUpdateUnavailableReason);
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                Assert.Equal("no_asset_linux", result.SelfUpdateUnavailableReason);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", prevContainer);
+            Environment.SetEnvironmentVariable("APPIMAGE", prevAppImage);
+            if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ExtractAndSanitizeArchive_KeepsUiDataAssets_AndStripsProtectedUserPaths()
+    {
+        var testId = Guid.NewGuid().ToString("N");
+        var srcDir = Path.Combine(Path.GetTempPath(), $"update_stage_src_{testId}");
+        var stagingDir = Path.Combine(Path.GetTempPath(), $"update_stage_out_{testId}");
+        var zipPath = Path.Combine(Path.GetTempPath(), $"update_stage_{testId}.zip");
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(srcDir, "ui", "data", "flutter_assets"));
+            Directory.CreateDirectory(Path.Combine(srcDir, "data"));
+            Directory.CreateDirectory(Path.Combine(srcDir, "data-dev"));
+            Directory.CreateDirectory(Path.Combine(srcDir, "Databases"));
+
+            File.WriteAllText(Path.Combine(srcDir, "Tsundoku.exe"), "NEW_EXE");
+            File.WriteAllText(Path.Combine(srcDir, "openapi.json"), "{}");
+            File.WriteAllText(Path.Combine(srcDir, "ui", "tsundoku_flutter.exe"), "NEW_UI");
+            File.WriteAllText(Path.Combine(srcDir, "ui", "data", "flutter_assets", "AssetManifest.json"), "{}");
+
+            // Protected user files/dirs accidentally present in payload:
+            File.WriteAllText(Path.Combine(srcDir, "settings.jsonc"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "ui", "connections.json"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "ui", "settings.jsonc"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "storage.json"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, ".secret.key"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "data", "tracker.db"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "data-dev", "tracker.dev.db"), "BAD");
+            File.WriteAllText(Path.Combine(srcDir, "Databases", "user.db"), "BAD");
+
+            ZipFile.CreateFromDirectory(srcDir, zipPath);
+
+            var payloadRoot = UpdatePayloadApplier.ExtractAndSanitizeArchive(zipPath, stagingDir, isWindows: true);
+
+            Assert.True(File.Exists(Path.Combine(payloadRoot, "Tsundoku.exe")));
+            Assert.True(File.Exists(Path.Combine(payloadRoot, "ui", "tsundoku_flutter.exe")));
+            Assert.True(File.Exists(Path.Combine(payloadRoot, "ui", "data", "flutter_assets", "AssetManifest.json")));
+
+            Assert.False(Directory.Exists(Path.Combine(payloadRoot, "data")));
+            Assert.False(Directory.Exists(Path.Combine(payloadRoot, "data-dev")));
+            Assert.False(Directory.Exists(Path.Combine(payloadRoot, "Databases")));
+            Assert.False(File.Exists(Path.Combine(payloadRoot, "settings.jsonc")));
+            Assert.False(File.Exists(Path.Combine(payloadRoot, "ui", "connections.json")));
+            Assert.False(File.Exists(Path.Combine(payloadRoot, "ui", "settings.jsonc")));
+            Assert.False(File.Exists(Path.Combine(payloadRoot, "storage.json")));
+            Assert.False(File.Exists(Path.Combine(payloadRoot, ".secret.key")));
+        }
+        finally
+        {
+            if (Directory.Exists(srcDir)) Directory.Delete(srcDir, recursive: true);
+            if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, recursive: true);
+            if (File.Exists(zipPath)) File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public void ApplyZip_UpdatesBinariesLibAndUi_PreservesSettingsConnectionsDataAndDatabases()
     {
         var testId = Guid.NewGuid().ToString("N");
         var baseDir = Path.Combine(Path.GetTempPath(), $"update_test_base_{testId}");
@@ -25,8 +262,12 @@ public sealed class UpdateServiceTests
             var oldBinaryBytes = Encoding.UTF8.GetBytes("OLD_BINARY_v1.0.0");
             var oldJsBytes = Encoding.UTF8.GetBytes("console.log('old wwwroot asset');");
             var originalStorageBytes = Encoding.UTF8.GetBytes("{\"mode\":\"portable\",\"customPath\":null}");
+            var originalSettingsJsonc = Encoding.UTF8.GetBytes("// user settings\n{\"window\":{\"width\":1440}}");
+            var originalConnectionsJson = Encoding.UTF8.GetBytes("[{\"id\":\"local\",\"url\":\"http://127.0.0.1:5000\"}]");
             var originalSecretKey = Encoding.UTF8.GetBytes("DO_NOT_TOUCH_SECRET_KEY_12345");
             var originalDbBytes = Encoding.UTF8.GetBytes("SQLITE_DATABASE_BINARY_HEADER_DATA_123");
+            var originalDevDbBytes = Encoding.UTF8.GetBytes("DEV_SQLITE_DATA");
+            var originalDatabasesBytes = Encoding.UTF8.GetBytes("OFFLINE_DATABASES_FILE");
             var originalCoverBytes = Encoding.UTF8.GetBytes("WEBP_IMAGE_PAYLOAD_ORIGINAL_COVER");
             var originalLogBytes = Encoding.UTF8.GetBytes("log entry: app started");
             var originalCustomDb = Encoding.UTF8.GetBytes("ANOTHER_DB_CONTENT");
@@ -37,6 +278,13 @@ public sealed class UpdateServiceTests
             Directory.CreateDirectory(oldWwwroot);
             File.WriteAllBytes(Path.Combine(oldWwwroot, "old.js"), oldJsBytes);
 
+            var baseUiDir = Path.Combine(baseDir, "ui");
+            Directory.CreateDirectory(baseUiDir);
+            File.WriteAllBytes(Path.Combine(baseUiDir, "tsundoku_flutter"), Encoding.UTF8.GetBytes("OLD_UI"));
+            File.WriteAllBytes(Path.Combine(baseUiDir, "connections.json"), originalConnectionsJson);
+            File.WriteAllBytes(Path.Combine(baseUiDir, "settings.jsonc"), originalSettingsJsonc);
+
+            File.WriteAllBytes(Path.Combine(baseDir, "settings.jsonc"), originalSettingsJsonc);
             File.WriteAllBytes(Path.Combine(baseDir, "storage.json"), originalStorageBytes);
             File.WriteAllBytes(Path.Combine(baseDir, ".secret.key"), originalSecretKey);
             File.WriteAllBytes(Path.Combine(baseDir, "custom.db"), originalCustomDb);
@@ -45,19 +293,30 @@ public sealed class UpdateServiceTests
             var dataLogsDir = Path.Combine(baseDir, "data", "logs");
             Directory.CreateDirectory(dataMediaDir);
             Directory.CreateDirectory(dataLogsDir);
+            Directory.CreateDirectory(Path.Combine(baseDir, "data-dev"));
+            Directory.CreateDirectory(Path.Combine(baseDir, "Databases"));
 
             File.WriteAllBytes(Path.Combine(baseDir, "data", "tracker.db"), originalDbBytes);
             File.WriteAllBytes(Path.Combine(dataMediaDir, "test-cover.webp"), originalCoverBytes);
             File.WriteAllBytes(Path.Combine(dataLogsDir, "app.log"), originalLogBytes);
+            File.WriteAllBytes(Path.Combine(baseDir, "data-dev", "tracker.dev.db"), originalDevDbBytes);
+            File.WriteAllBytes(Path.Combine(baseDir, "Databases", "archive.db"), originalDatabasesBytes);
 
             // --- 2. Seed update payload zip (contains new files + accidental protected files) ---
             var newBinaryBytes = Encoding.UTF8.GetBytes("NEW_BINARY_v2.0.0_SUPER_FAST");
             var newNativeSoBytes = Encoding.UTF8.GetBytes("LIBE_SQLITE3_SO_NATIVE_BINARY");
+            var newUiBytes = Encoding.UTF8.GetBytes("NEW_FLUTTER_UI_BINARY");
+            var newAssetBytes = Encoding.UTF8.GetBytes("{\"asset\":\"v2\"}");
             var newIndexHtml = Encoding.UTF8.GetBytes("<!doctype html><html><body>New UI</body></html>");
             var newAppJs = Encoding.UTF8.GetBytes("console.log('new bundle');");
 
             File.WriteAllBytes(Path.Combine(zipSourceDir, "Tsundoku"), newBinaryBytes);
-            File.WriteAllBytes(Path.Combine(zipSourceDir, "libe_sqlite3.so"), newNativeSoBytes);
+            Directory.CreateDirectory(Path.Combine(zipSourceDir, "lib"));
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "lib", "libe_sqlite3.so"), newNativeSoBytes);
+
+            Directory.CreateDirectory(Path.Combine(zipSourceDir, "ui", "data", "flutter_assets"));
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "ui", "tsundoku_flutter"), newUiBytes);
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "ui", "data", "flutter_assets", "AssetManifest.json"), newAssetBytes);
 
             var newWwwroot = Path.Combine(zipSourceDir, "wwwroot", "assets");
             Directory.CreateDirectory(newWwwroot);
@@ -66,34 +325,48 @@ public sealed class UpdateServiceTests
 
             // Payload accidentally contains user-owned protected files:
             var maliciousPayload = Encoding.UTF8.GetBytes("CORRUPTED_OVERWRITTEN_PAYLOAD");
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "settings.jsonc"), maliciousPayload);
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "ui", "connections.json"), maliciousPayload);
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "ui", "settings.jsonc"), maliciousPayload);
             File.WriteAllBytes(Path.Combine(zipSourceDir, "storage.json"), maliciousPayload);
             File.WriteAllBytes(Path.Combine(zipSourceDir, ".secret.key"), maliciousPayload);
             File.WriteAllBytes(Path.Combine(zipSourceDir, "custom.db"), maliciousPayload);
 
             var payloadDataMedia = Path.Combine(zipSourceDir, "data", "media");
             Directory.CreateDirectory(payloadDataMedia);
+            Directory.CreateDirectory(Path.Combine(zipSourceDir, "data-dev"));
+            Directory.CreateDirectory(Path.Combine(zipSourceDir, "Databases"));
             File.WriteAllBytes(Path.Combine(zipSourceDir, "data", "tracker.db"), maliciousPayload);
             File.WriteAllBytes(Path.Combine(payloadDataMedia, "test-cover.webp"), maliciousPayload);
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "data-dev", "tracker.dev.db"), maliciousPayload);
+            File.WriteAllBytes(Path.Combine(zipSourceDir, "Databases", "archive.db"), maliciousPayload);
 
             ZipFile.CreateFromDirectory(zipSourceDir, zipPath);
 
             // --- 3. Execute update ---
             UpdatePayloadApplier.ApplyZip(zipPath, baseDir, isWindows: false);
 
-            // --- 4. Assert binaries and wwwroot are updated ---
+            // --- 4. Assert binaries, lib/, ui/ and wwwroot are updated ---
             Assert.Equal(newBinaryBytes, File.ReadAllBytes(Path.Combine(baseDir, "Tsundoku")));
-            Assert.Equal(newNativeSoBytes, File.ReadAllBytes(Path.Combine(baseDir, "libe_sqlite3.so")));
+            Assert.Equal(newNativeSoBytes, File.ReadAllBytes(Path.Combine(baseDir, "lib", "libe_sqlite3.so")));
+            Assert.Equal(newUiBytes, File.ReadAllBytes(Path.Combine(baseDir, "ui", "tsundoku_flutter")));
+            Assert.Equal(newAssetBytes, File.ReadAllBytes(Path.Combine(baseDir, "ui", "data", "flutter_assets", "AssetManifest.json")));
             Assert.Equal(newIndexHtml, File.ReadAllBytes(Path.Combine(baseDir, "wwwroot", "index.html")));
             Assert.Equal(newAppJs, File.ReadAllBytes(Path.Combine(baseDir, "wwwroot", "assets", "new.js")));
             Assert.False(File.Exists(Path.Combine(baseDir, "wwwroot", "assets", "old.js")), "Old asset chunk in wwwroot must be deleted");
 
             // --- 5. Assert user data, db and config remain 100% byte-for-byte identical ---
+            Assert.Equal(originalSettingsJsonc, File.ReadAllBytes(Path.Combine(baseDir, "settings.jsonc")));
+            Assert.Equal(originalConnectionsJson, File.ReadAllBytes(Path.Combine(baseUiDir, "connections.json")));
+            Assert.Equal(originalSettingsJsonc, File.ReadAllBytes(Path.Combine(baseUiDir, "settings.jsonc")));
             Assert.Equal(originalStorageBytes, File.ReadAllBytes(Path.Combine(baseDir, "storage.json")));
             Assert.Equal(originalSecretKey, File.ReadAllBytes(Path.Combine(baseDir, ".secret.key")));
             Assert.Equal(originalDbBytes, File.ReadAllBytes(Path.Combine(baseDir, "data", "tracker.db")));
             Assert.Equal(originalCoverBytes, File.ReadAllBytes(Path.Combine(dataMediaDir, "test-cover.webp")));
             Assert.Equal(originalLogBytes, File.ReadAllBytes(Path.Combine(dataLogsDir, "app.log")));
             Assert.Equal(originalCustomDb, File.ReadAllBytes(Path.Combine(baseDir, "custom.db")));
+            Assert.Equal(originalDevDbBytes, File.ReadAllBytes(Path.Combine(baseDir, "data-dev", "tracker.dev.db")));
+            Assert.Equal(originalDatabasesBytes, File.ReadAllBytes(Path.Combine(baseDir, "Databases", "archive.db")));
         }
         finally
         {
@@ -141,6 +414,30 @@ public sealed class UpdateServiceTests
             if (Directory.Exists(baseDir)) Directory.Delete(baseDir, recursive: true);
             if (Directory.Exists(extractedDir)) Directory.Delete(extractedDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void BuildWindowsUpdateScript_WaitsForProcessesCopiesRetriesAndRestartsWithoutAdoptArgs()
+    {
+        var filtered = AppRestartService.StripInternalHandoffArgs(
+            ["--port", "5050", "--no-browser", "--adopt-browser-pid", "4321"]);
+        Assert.Equal(["--port", "5050"], filtered);
+
+        var script = UpdateService.BuildWindowsUpdateScript(
+            serverPid: 9876,
+            appDir: @"C:\Apps\Tsundoku\",
+            stagingDir: @"C:\Temp\update\staging\",
+            workDir: @"C:\Temp\update\",
+            restartArgs: filtered);
+
+        Assert.Contains("chcp 65001 >nul", script, StringComparison.Ordinal);
+        Assert.Contains("set \"SERVER_PID=9876\"", script, StringComparison.Ordinal);
+        Assert.Contains("set \"APP_DIR=C:\\Apps\\Tsundoku\"", script, StringComparison.Ordinal);
+        Assert.Contains("tsundoku_flutter.exe", script, StringComparison.Ordinal);
+        Assert.Contains("robocopy \"%STAGING_DIR%\" \"%APP_DIR%\"", script, StringComparison.Ordinal);
+        Assert.Contains("rmdir /S /Q \"%STAGING_DIR%\"", script, StringComparison.Ordinal);
+        Assert.Contains("start \"\" /D \"%APP_DIR%\" \"%APP_DIR%\\Tsundoku.exe\" \"--port\" \"5050\"", script, StringComparison.Ordinal);
+        Assert.Contains("del /F /Q \"%~f0\"", script, StringComparison.Ordinal);
     }
 
     [Fact]

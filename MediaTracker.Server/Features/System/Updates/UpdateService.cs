@@ -1,14 +1,15 @@
 using System.Diagnostics;
+using System.Formats.Tar;
+using System.Globalization;
 using System.IO.Compression;
-using System.Reflection;
-using System.Runtime.InteropServices;
+using System.Text;
 using MediaTracker.Server.Common.Cli;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
-using MediaTracker.Server.Common.Json;
 
 namespace MediaTracker.Server.Features.System.Updates;
 
@@ -25,6 +26,8 @@ public sealed class UpdateService(
     IHostApplicationLifetime hostLifetime,
     ILogger<UpdateService> logger) : IUpdateService
 {
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     public async Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct)
     {
         var repo = Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_REPO") ?? "mai-kun/tsundoku";
@@ -33,20 +36,38 @@ public sealed class UpdateService(
 
         var currentVersionStr = AppVersion.Current;
         var response = await client.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
-        if (!response.IsSuccessStatusCode) return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
+        if (!response.IsSuccessStatusCode)
+        {
+            return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
+        }
 
-        var release = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.GitHubReleaseDto, cancellationToken: ct);
-        if (release is null) return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
+        var release = await response.Content.ReadFromJsonAsync(
+            AppJsonSerializerContext.Default.GitHubReleaseDto,
+            cancellationToken: ct);
+        if (release is null)
+        {
+            return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
+        }
 
         var currentVersion = AppVersion.CurrentComparable;
         var latestVersion = AppVersion.ParseComparable(release.tag_name);
-
         var isUpdateAvailable = latestVersion > currentVersion;
 
-        var assetName = OperatingSystem.IsLinux() ? "tsundoku-linux-x64.zip" : "tsundoku-win-x64.zip";
-        var asset = release.assets.FirstOrDefault(a => a.name == assetName);
+        var isWindows = OperatingSystem.IsWindows();
+        var isLinux = OperatingSystem.IsLinux();
+        var isAppImage = isLinux && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE"));
 
-        var canSelfUpdate = !CommandLineOptions.IsRunningInContainer && asset != null;
+        var asset = SelectAsset(release.assets ?? [], isWindows, isLinux, isAppImage);
+        var targetDir = AppPaths.GetAppDirectory();
+        var unavailableReason = ResolveUnavailableReason(
+            isRunningInContainer: CommandLineOptions.IsRunningInContainer,
+            isWindows: isWindows,
+            isLinux: isLinux,
+            isAppImage: isAppImage,
+            hasMatchingAsset: asset is not null,
+            isTargetWritable: !CommandLineOptions.IsRunningInContainer && IsDirectoryWritable(targetDir));
+
+        var canSelfUpdate = unavailableReason is null;
 
         return new UpdateCheckResultDto(
             currentVersionStr,
@@ -58,67 +79,480 @@ public sealed class UpdateService(
             release.published_at,
             release.html_url,
             asset?.browser_download_url,
-            asset?.size);
+            asset?.size,
+            unavailableReason);
     }
 
     public async Task ApplyUpdateAsync(CancellationToken ct)
     {
         var check = await CheckForUpdatesAsync(ct);
-        if (check.DownloadUrl is null) throw new InvalidOperationException("No update asset found.");
+        if (!check.CanSelfUpdate || string.IsNullOrWhiteSpace(check.DownloadUrl))
+        {
+            throw new InvalidOperationException(
+                check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
+        }
 
-        // 1. Backup DB
+        // 1. Pre-update SQLite backup before touching any binaries.
+        await CreatePreUpdateBackupAsync(ct);
+
+        // 2. Download asset to isolated temp directory and verify integrity.
+        var workDir = Path.Combine(Path.GetTempPath(), $"tsundoku-update-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workDir);
+
+        var downloadUri = new Uri(check.DownloadUrl, UriKind.Absolute);
+        var remoteName = Path.GetFileName(downloadUri.LocalPath);
+        var isAppImageUpdate = OperatingSystem.IsLinux()
+            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE"))
+            && remoteName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase);
+
+        var archiveName = isAppImageUpdate
+            ? "Tsundoku.AppImage.new"
+            : remoteName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || remoteName.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
+                ? "update.tar.gz"
+                : "update.zip";
+        var downloadPath = Path.Combine(workDir, archiveName);
+
+        try
+        {
+            await DownloadAssetAsync(check.DownloadUrl, downloadPath, ct);
+
+            if (isAppImageUpdate)
+            {
+                ApplyAppImageUpdateAndScheduleRestart(downloadPath, workDir, check.LatestVersion);
+                return;
+            }
+
+            var stagingDir = Path.Combine(workDir, "staging");
+            var payloadRoot = UpdatePayloadApplier.ExtractAndSanitizeArchive(
+                downloadPath,
+                stagingDir,
+                isWindows: OperatingSystem.IsWindows());
+
+            var appDir = AppPaths.GetAppDirectory();
+
+            if (OperatingSystem.IsWindows())
+            {
+                var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+                var scriptPath = Path.Combine(workDir, "apply-update.cmd");
+                var scriptContent = BuildWindowsUpdateScript(
+                    Environment.ProcessId,
+                    appDir,
+                    payloadRoot,
+                    workDir,
+                    restartArgs);
+                await File.WriteAllTextAsync(scriptPath, scriptContent, Utf8NoBom, ct);
+
+                var psi = new ProcessStartInfo("cmd.exe")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    WorkingDirectory = Path.GetTempPath(),
+                };
+                psi.ArgumentList.Add("/c");
+                psi.ArgumentList.Add(scriptPath);
+                Process.Start(psi);
+
+                logger.LogInformation(
+                    "[Update] Staged Windows release {Version} in {StagingDir}, closing UI and handing off to updater script",
+                    check.LatestVersion,
+                    payloadRoot);
+
+                _ = Task.Run(() =>
+                {
+                    Thread.Sleep(300);
+                    BrowserLauncher.CloseBrowser();
+                    hostLifetime.StopApplication();
+                }, CancellationToken.None);
+                return;
+            }
+
+            // Linux portable / directory install: apply staged payload with protected paths intact,
+            // close the UI process so it reloads the updated bundle, then execv into the new binary.
+            UpdatePayloadApplier.Apply(payloadRoot, appDir, isWindows: false);
+            TryDeleteDirectory(workDir);
+
+            logger.LogInformation("[Update] Applied Linux release {Version}, restarting", check.LatestVersion);
+
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(300);
+                BrowserLauncher.CloseBrowser();
+                AppRestartService.ScheduleRestart();
+                hostLifetime.StopApplication();
+            }, CancellationToken.None);
+        }
+        catch
+        {
+            TryDeleteDirectory(workDir);
+            throw;
+        }
+    }
+
+    internal static GitHubAssetDto? SelectAsset(
+        IReadOnlyList<GitHubAssetDto> assets,
+        bool isWindows,
+        bool isLinux,
+        bool isAppImage)
+    {
+        if (assets.Count == 0)
+        {
+            return null;
+        }
+
+        if (isWindows)
+        {
+            return assets.FirstOrDefault(a =>
+                       string.Equals(a.name, "Tsundoku-Windows-x64.zip", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(a.name, "tsundoku-win-x64.zip", StringComparison.OrdinalIgnoreCase))
+                   ?? assets.FirstOrDefault(a =>
+                       a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                       && !a.name.Contains("darwin", StringComparison.OrdinalIgnoreCase)
+                       && (a.name.Contains("windows", StringComparison.OrdinalIgnoreCase)
+                           || a.name.Contains("win", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (isLinux)
+        {
+            if (isAppImage)
+            {
+                return assets.FirstOrDefault(a =>
+                    a.name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase));
+            }
+
+            static bool IsLinuxArchive(GitHubAssetDto a) =>
+                a.name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+                || a.name.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
+                || a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+            return assets.FirstOrDefault(a =>
+                       string.Equals(a.name, "Tsundoku-Linux-x64.zip", StringComparison.OrdinalIgnoreCase))
+                   ?? assets.FirstOrDefault(a =>
+                       IsLinuxArchive(a)
+                       && a.name.Contains("linux", StringComparison.OrdinalIgnoreCase))
+                   ?? assets.FirstOrDefault(a =>
+                       IsLinuxArchive(a)
+                       && a.name.Contains("portable", StringComparison.OrdinalIgnoreCase)
+                       && !a.name.Contains("win", StringComparison.OrdinalIgnoreCase)
+                       && !a.name.Contains("mac", StringComparison.OrdinalIgnoreCase)
+                       && !a.name.Contains("osx", StringComparison.OrdinalIgnoreCase));
+        }
+
+        return null;
+    }
+
+    internal static string? ResolveUnavailableReason(
+        bool isRunningInContainer,
+        bool isWindows,
+        bool isLinux,
+        bool isAppImage,
+        bool hasMatchingAsset,
+        bool isTargetWritable)
+    {
+        if (isRunningInContainer)
+        {
+            return "container";
+        }
+
+        if (!isWindows && !isLinux)
+        {
+            return "unsupported_os";
+        }
+
+        if (!hasMatchingAsset)
+        {
+            if (isWindows)
+            {
+                return "no_asset_windows";
+            }
+
+            return isAppImage ? "no_asset_linux_appimage" : "no_asset_linux";
+        }
+
+        if (!isTargetWritable)
+        {
+            return "read_only";
+        }
+
+        return null;
+    }
+
+    internal static string BuildWindowsUpdateScript(
+        int serverPid,
+        string appDir,
+        string stagingDir,
+        string workDir,
+        IReadOnlyList<string> restartArgs)
+    {
+        var cleanAppDir = Path.GetFullPath(appDir).TrimEnd('\\', '/');
+        var cleanStagingDir = Path.GetFullPath(stagingDir).TrimEnd('\\', '/');
+        var cleanWorkDir = Path.GetFullPath(workDir).TrimEnd('\\', '/');
+        var pidText = serverPid.ToString(CultureInfo.InvariantCulture);
+
+        var formattedArgs = restartArgs.Count == 0
+            ? string.Empty
+            : " " + string.Join(' ', restartArgs.Select(a =>
+                $"\"{a.Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal)}\""));
+
+        return string.Join(
+            "\r\n",
+            "@echo off",
+            "chcp 65001 >nul",
+            "setlocal EnableExtensions",
+            $"set \"SERVER_PID={pidText}\"",
+            $"set \"APP_DIR={cleanAppDir}\"",
+            $"set \"STAGING_DIR={cleanStagingDir}\"",
+            $"set \"WORK_DIR={cleanWorkDir}\"",
+            string.Empty,
+            "set /a ATTEMPTS=0",
+            ":wait_server",
+            "tasklist /FI \"PID eq %SERVER_PID%\" /FO CSV /NH 2>nul | findstr /C:\",\\\"%SERVER_PID%\\\",\" >nul",
+            "if not errorlevel 1 (",
+            "    set /a ATTEMPTS+=1",
+            "    if %ATTEMPTS% GEQ 15 (",
+            "        taskkill /F /PID %SERVER_PID% >nul 2>&1",
+            "        goto wait_ui",
+            "    )",
+            "    ping -n 2 127.0.0.1 >nul",
+            "    goto wait_server",
+            ")",
+            string.Empty,
+            ":wait_ui",
+            "set /a UI_ATTEMPTS=0",
+            ":wait_ui_loop",
+            "tasklist /FI \"IMAGENAME eq tsundoku_flutter.exe\" /FO CSV /NH 2>nul | findstr /I /C:\"\\\"tsundoku_flutter.exe\\\"\" >nul",
+            "if not errorlevel 1 (",
+            "    set /a UI_ATTEMPTS+=1",
+            "    if %UI_ATTEMPTS% GEQ 5 (",
+            "        taskkill /F /IM tsundoku_flutter.exe >nul 2>&1",
+            "        goto copy_files",
+            "    )",
+            "    ping -n 2 127.0.0.1 >nul",
+            "    goto wait_ui_loop",
+            ")",
+            string.Empty,
+            ":copy_files",
+            "set /a COPY_ATTEMPTS=0",
+            ":copy_retry",
+            "robocopy \"%STAGING_DIR%\" \"%APP_DIR%\" /E /IS /IT /R:5 /W:1 /NFL /NDL /NJH /NJS /NC /NS /NP >nul",
+            "if errorlevel 8 (",
+            "    set /a COPY_ATTEMPTS+=1",
+            "    if %COPY_ATTEMPTS% LSS 5 (",
+            "        ping -n 2 127.0.0.1 >nul",
+            "        goto copy_retry",
+            "    )",
+            "    xcopy \"%STAGING_DIR%\\*\" \"%APP_DIR%\\\" /E /Y /I /Q /R >nul 2>&1",
+            ")",
+            string.Empty,
+            "rmdir /S /Q \"%STAGING_DIR%\" >nul 2>&1",
+            "rmdir /S /Q \"%WORK_DIR%\\staging\" >nul 2>&1",
+            "del /F /Q \"%WORK_DIR%\\update.*\" >nul 2>&1",
+            string.Empty,
+            $"start \"\" /D \"%APP_DIR%\" \"%APP_DIR%\\Tsundoku.exe\"{formattedArgs}",
+            string.Empty,
+            "cd /d \"%TEMP%\"",
+            "(goto) 2>nul & del /F /Q \"%~f0\" >nul 2>&1 & rmdir /Q \"%WORK_DIR%\" >nul 2>&1",
+            string.Empty);
+    }
+
+    private async Task CreatePreUpdateBackupAsync(CancellationToken ct)
+    {
         var backupDir = Path.Combine(appPaths.DataDirectory, "backups");
         Directory.CreateDirectory(backupDir);
         var backupPath = Path.Combine(backupDir, $"tracker_pre_update_{DateTime.UtcNow:yyyyMMdd_HHmmss}.db");
         var conn = dbContext.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync();
+        if (conn.State != global::System.Data.ConnectionState.Open)
+        {
+            await conn.OpenAsync(ct);
+        }
+
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"VACUUM INTO '{backupPath.Replace("'", "''")}';";
-        await cmd.ExecuteNonQueryAsync();
+        cmd.CommandText = $"VACUUM INTO '{backupPath.Replace("'", "''", StringComparison.Ordinal)}';";
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 
-        // 2. Download and Extract
-        var tempDir = Path.Combine(Path.GetTempPath(), $"tsundoku_update_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
-        var zipPath = Path.Combine(tempDir, "update.zip");
-
+    private async Task DownloadAssetAsync(string downloadUrl, string destinationPath, CancellationToken ct)
+    {
         var client = httpClientFactory.CreateClient();
-        var response = await client.GetAsync(check.DownloadUrl, ct);
-        await using var fs = File.Create(zipPath);
-        await response.Content.CopyToAsync(fs, ct);
-        fs.Close();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
+        client.Timeout = TimeSpan.FromMinutes(10);
 
-        // 2 & 3. Install: binaries and wwwroot update, user data stays byte-for-byte intact.
-        UpdatePayloadApplier.ApplyZip(zipPath, AppContext.BaseDirectory, OperatingSystem.IsWindows());
+        using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
 
-        logger.LogInformation("[Update] Applied release {Version}, restarting", check.LatestVersion);
+        await using (var fs = File.Create(destinationPath))
+        {
+            await response.Content.CopyToAsync(fs, ct);
+        }
 
-        // 4. Restart: окно приложения сохраняется и перезагружается само (см. Program.cs —
-        // CloseBrowser пропускается при запланированном перезапуске).
+        var info = new FileInfo(destinationPath);
+        if (!info.Exists || info.Length == 0)
+        {
+            throw new InvalidDataException("Downloaded update archive is empty.");
+        }
+    }
+
+    private void ApplyAppImageUpdateAndScheduleRestart(string newAppImagePath, string workDir, string? latestVersion)
+    {
+        ValidateElfBinary(newAppImagePath);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                newAppImagePath,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+                | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        }
+
+        var targetAppImage = AppPaths.GetExecutablePath();
+        var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+        var scriptPath = Path.Combine(workDir, "apply-update.sh");
+        var scriptContent = BuildLinuxAppImageUpdateScript(
+            Environment.ProcessId,
+            newAppImagePath,
+            targetAppImage,
+            workDir,
+            restartArgs);
+
+        File.WriteAllText(scriptPath, scriptContent, Utf8NoBom);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                scriptPath,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var psi = new ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetTempPath(),
+        };
+        psi.ArgumentList.Add(scriptPath);
+        Process.Start(psi);
+
+        logger.LogInformation(
+            "[Update] Staged AppImage release {Version}, handing off to {ScriptPath}",
+            latestVersion,
+            scriptPath);
+
         _ = Task.Run(() =>
         {
-            Thread.Sleep(500);
-            AppRestartService.ScheduleRestartKeepingWindow();
+            Thread.Sleep(300);
+            BrowserLauncher.CloseBrowser();
             hostLifetime.StopApplication();
         }, CancellationToken.None);
+    }
+
+    internal static string BuildLinuxAppImageUpdateScript(
+        int serverPid,
+        string newAppImagePath,
+        string targetAppImagePath,
+        string workDir,
+        IReadOnlyList<string> restartArgs)
+    {
+        static string ShellQuote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
+
+        var pidText = serverPid.ToString(CultureInfo.InvariantCulture);
+        var argsJoined = restartArgs.Count == 0
+            ? string.Empty
+            : " " + string.Join(' ', restartArgs.Select(ShellQuote));
+
+        return string.Join(
+            "\n",
+            "#!/bin/sh",
+            $"PID={pidText}",
+            $"NEW_IMG={ShellQuote(newAppImagePath)}",
+            $"TARGET_IMG={ShellQuote(targetAppImagePath)}",
+            $"WORK_DIR={ShellQuote(workDir)}",
+            "ATTEMPTS=0",
+            "while kill -0 \"$PID\" 2>/dev/null; do",
+            "  ATTEMPTS=$((ATTEMPTS + 1))",
+            "  if [ \"$ATTEMPTS\" -ge 30 ]; then",
+            "    kill -9 \"$PID\" 2>/dev/null || true",
+            "    break",
+            "  fi",
+            "  sleep 0.5",
+            "done",
+            "mv -f \"$NEW_IMG\" \"$TARGET_IMG\"",
+            "chmod +x \"$TARGET_IMG\"",
+            $"nohup \"$TARGET_IMG\"{argsJoined} >/dev/null 2>&1 &",
+            "rm -rf \"$WORK_DIR\"",
+            string.Empty);
+    }
+
+    private static void ValidateElfBinary(string filePath)
+    {
+        Span<byte> magic = stackalloc byte[4];
+        using var fs = File.OpenRead(filePath);
+        if (fs.Length < 1024 || fs.Read(magic) < 4
+            || magic[0] != 0x7F || magic[1] != (byte)'E' || magic[2] != (byte)'L' || magic[3] != (byte)'F')
+        {
+            throw new InvalidDataException("Downloaded AppImage is not a valid ELF executable.");
+        }
+    }
+
+    private static bool IsDirectoryWritable(string directory)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+            {
+                return false;
+            }
+
+            var probePath = Path.Combine(directory, $".tsundoku-write-probe-{Guid.NewGuid():N}");
+            File.WriteAllText(probePath, string.Empty);
+            File.Delete(probePath);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup of temp directory.
+        }
     }
 }
 
 /// <summary>
 /// Installs an extracted release payload into the app directory. The rules are strict on purpose:
 /// <list type="bullet">
-/// <item>the executable, every native library and the whole <c>wwwroot</c> folder are replaced —
-/// stale chunks must not survive inside wwwroot;</item>
-/// <item>anything user-owned (<c>storage.json</c>, <c>.portable</c>, <c>data/</c>, databases, the
-/// secret key) is never copied over and never deleted, even if the payload carried it.</item>
+/// <item>the executable, native libraries, <c>ui/</c> and legacy <c>wwwroot/</c> are updated;</item>
+/// <item>anything user-owned (<c>data/</c>, <c>data-dev/</c>, <c>Databases/</c>, <c>settings.jsonc</c>,
+/// <c>ui/connections.json</c>, <c>storage.json</c>, <c>.portable</c>, <c>.secret.key</c>, databases)
+/// is never copied over and never deleted, even if the payload carried it.</item>
 /// </list>
 /// </summary>
 internal static class UpdatePayloadApplier
 {
+    private static readonly string[] ProtectedTopLevelDirectories =
+    [
+        "data",
+        "data-dev",
+        "databases",
+    ];
+
     private static readonly string[] ProtectedFileNames =
     [
         "storage.json",
         ".portable",
         ".secret.key",
+        "settings.jsonc",
+        "settings.schema.json",
+        "connections.json",
     ];
 
     private static readonly string[] ProtectedFileExtensions =
@@ -128,14 +562,98 @@ internal static class UpdatePayloadApplier
         ".db-shm",
     ];
 
+    public static string ExtractAndSanitizeArchive(string archivePath, string stagingDir, bool isWindows)
+    {
+        var fileInfo = new FileInfo(archivePath);
+        if (!fileInfo.Exists || fileInfo.Length == 0)
+        {
+            throw new InvalidDataException("Update archive file is missing or empty.");
+        }
+
+        Directory.CreateDirectory(stagingDir);
+
+        if (archivePath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+            || archivePath.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase))
+        {
+            using var fs = File.OpenRead(archivePath);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            TarFile.ExtractToDirectory(gz, stagingDir, overwriteFiles: true);
+        }
+        else
+        {
+            using (var archive = ZipFile.OpenRead(archivePath))
+            {
+                if (archive.Entries.Count == 0)
+                {
+                    throw new InvalidDataException("Update ZIP archive contains no entries.");
+                }
+            }
+
+            ZipFile.ExtractToDirectory(archivePath, stagingDir, overwriteFiles: true);
+        }
+
+        var payloadRoot = ResolvePayloadRoot(stagingDir, isWindows);
+        var expectedExe = isWindows ? "Tsundoku.exe" : "Tsundoku";
+        if (!File.Exists(Path.Combine(payloadRoot, expectedExe)))
+        {
+            throw new InvalidDataException($"Update archive does not contain expected binary '{expectedExe}'.");
+        }
+
+        SanitizeStagingDirectory(payloadRoot);
+        return payloadRoot;
+    }
+
+    internal static string ResolvePayloadRoot(string stagingDir, bool isWindows)
+    {
+        var expectedExe = isWindows ? "Tsundoku.exe" : "Tsundoku";
+        if (File.Exists(Path.Combine(stagingDir, expectedExe)))
+        {
+            return stagingDir;
+        }
+
+        var subDirs = Directory.GetDirectories(stagingDir);
+        if (subDirs.Length == 1 && File.Exists(Path.Combine(subDirs[0], expectedExe)))
+        {
+            return subDirs[0];
+        }
+
+        return stagingDir;
+    }
+
+    internal static void SanitizeStagingDirectory(string payloadRoot)
+    {
+        foreach (var dirName in ProtectedTopLevelDirectories)
+        {
+            foreach (var dir in Directory.EnumerateDirectories(payloadRoot, "*", SearchOption.TopDirectoryOnly))
+            {
+                if (string.Equals(Path.GetFileName(dir), dirName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.Delete(dir, recursive: true);
+                }
+            }
+        }
+
+        foreach (var file in Directory.EnumerateFiles(payloadRoot, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(payloadRoot, file);
+            if (IsProtected(relative)
+                || string.Equals(relative, "update.zip", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(relative, "update.tar.gz", StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
     public static void ApplyZip(string zipPath, string baseDir, bool isWindows)
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_update_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         try
         {
-            ZipFile.ExtractToDirectory(zipPath, tempDir);
-            Apply(tempDir, baseDir, isWindows);
+            ZipFile.ExtractToDirectory(zipPath, tempDir, overwriteFiles: true);
+            var payloadRoot = ResolvePayloadRoot(tempDir, isWindows);
+            Apply(payloadRoot, baseDir, isWindows);
         }
         finally
         {
@@ -175,18 +693,11 @@ internal static class UpdatePayloadApplier
             }
 
             File.Copy(newExe, currentExe, overwrite: true);
-            if (!isWindows && !OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(
-                    currentExe,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-            }
+            SetLinuxExecutableIfNeeded(currentExe, isWindows);
         }
 
-        // 2. wwwroot is replaced wholesale: leftover asset chunks from the old build would keep
-        //    being served forever. The copy stays inside wwwroot and touches nothing else.
+        // 2. wwwroot (legacy) is replaced wholesale if present: leftover asset chunks from old builds
+        //    must not survive.
         var newWwwroot = Path.Combine(extractedDir, "wwwroot");
         var destWwwroot = Path.Combine(baseDir, "wwwroot");
         if (Directory.Exists(newWwwroot))
@@ -199,8 +710,8 @@ internal static class UpdatePayloadApplier
             CopyDirectory(newWwwroot, destWwwroot);
         }
 
-        // 3. Everything else in the payload (native libraries, locales, configs) is copied over,
-        //    except user-owned files which are skipped no matter what the payload claims.
+        // 3. Everything else in the payload (lib/, ui/, openapi.json, scripts, native libs)
+        //    is copied over, skipping user-owned files and directories regardless of payload contents.
         foreach (var source in Directory.EnumerateFiles(extractedDir, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(extractedDir, source);
@@ -208,6 +719,7 @@ internal static class UpdatePayloadApplier
             if (IsProtected(relative)
                 || string.Equals(relative, exeName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(relative, "update.zip", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(relative, "update.tar.gz", StringComparison.OrdinalIgnoreCase)
                 || normalized.StartsWith("wwwroot/", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(normalized, "wwwroot", StringComparison.OrdinalIgnoreCase))
             {
@@ -217,19 +729,46 @@ internal static class UpdatePayloadApplier
             var destination = Path.Combine(baseDir, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(source, destination, overwrite: true);
+
+            if (IsLinuxExecutableRelativePath(normalized))
+            {
+                SetLinuxExecutableIfNeeded(destination, isWindows);
+            }
+        }
+    }
+
+    private static bool IsLinuxExecutableRelativePath(string normalizedPath) =>
+        string.Equals(normalizedPath, "ui/tsundoku_flutter", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(normalizedPath, "install-linux.sh", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(normalizedPath, "uninstall-linux.sh", StringComparison.OrdinalIgnoreCase);
+
+    private static void SetLinuxExecutableIfNeeded(string filePath, bool isWindows)
+    {
+        if (!isWindows && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                filePath,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+                | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
         }
     }
 
     /// <summary>
     /// User-owned paths. Matched on the payload-relative name, so a release that accidentally
-    /// packaged a <c>tracker.db</c> still cannot clobber the user's data.
+    /// packaged <c>tracker.db</c>, <c>settings.jsonc</c>, <c>ui/connections.json</c> or <c>data/</c>
+    /// still cannot clobber the user's data.
     /// </summary>
     internal static bool IsProtected(string relativePath)
     {
         var normalized = relativePath.Replace('\\', '/').TrimStart('/');
-        var segments = normalized.Split('/');
+        var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return false;
+        }
 
-        if (string.Equals(segments[0], "data", StringComparison.OrdinalIgnoreCase))
+        if (ProtectedTopLevelDirectories.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
         {
             return true;
         }

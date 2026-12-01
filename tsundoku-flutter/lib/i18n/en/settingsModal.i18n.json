@@ -374,5 +374,29 @@
     "storage": "Storage",
     "update": "Updates"
   },
-  "title": "Settings"
+  "title": "Settings",
+  "update": {
+    "appliedToast": "Update applied, restarting server...",
+    "assetSize": "Package size: {size: String}",
+    "checkButton": "Check for updates",
+    "checking": "Checking for updates...",
+    "currentVersion": "Version: {version: String}",
+    "installButton": "Download and install update",
+    "installingStatus": "Downloading and installing update... The app will restart automatically",
+    "loadFailed": "Failed to retrieve version information.",
+    "openOnGithub": "Open on GitHub",
+    "releaseNotesTitle": "Release notes",
+    "restartedToast": "Server restarted successfully",
+    "unavailableReasons": {
+      "container": "Auto-update is disabled inside a container — update the image manually",
+      "fallback": "No compatible release archive found on GitHub for this OS — download manually",
+      "noAssetLinux": "No Linux archive found in the GitHub release — download manually",
+      "noAssetLinuxAppImage": "No Linux AppImage found in the GitHub release — download manually",
+      "noAssetWindows": "No Windows archive found in the GitHub release — download manually",
+      "readOnly": "Application directory is not writable — download the update manually",
+      "unsupportedOs": "Auto-update is not supported on this OS — download manually"
+    },
+    "upToDate": "You are running the latest version.",
+    "updateAvailable": "Update available: {current: String} → {latest: String}"
+  }
 }

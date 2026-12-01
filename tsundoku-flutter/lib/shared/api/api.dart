@@ -399,6 +399,7 @@ class UpdateCheckResult {
   final String? releaseUrl;
   final String? downloadUrl;
   final int? assetSizeBytes;
+  final String? selfUpdateUnavailableReason;
 
   const UpdateCheckResult({
     required this.currentVersion,
@@ -411,6 +412,7 @@ class UpdateCheckResult {
     required this.releaseUrl,
     required this.downloadUrl,
     required this.assetSizeBytes,
+    this.selfUpdateUnavailableReason,
   });
 
   factory UpdateCheckResult.fromJson(Map<String, dynamic> json) =>
@@ -425,6 +427,8 @@ class UpdateCheckResult {
         releaseUrl: json['releaseUrl'] as String?,
         downloadUrl: json['downloadUrl'] as String?,
         assetSizeBytes: (json['assetSizeBytes'] as num?)?.toInt(),
+        selfUpdateUnavailableReason:
+            json['selfUpdateUnavailableReason'] as String?,
       );
 }
 
@@ -661,6 +665,8 @@ class TsundokuApi {
     Map<String, dynamic>? query,
     CancelToken? cancelToken,
     String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
   }) async {
     final response = await _fetch<dynamic>(_opts(
       path,
@@ -669,6 +675,8 @@ class TsundokuApi {
       query: query,
       cancelToken: cancelToken,
       contentType: contentType,
+      sendTimeout: sendTimeout,
+      receiveTimeout: receiveTimeout,
     ));
     if (!_isOk(response)) {
       await _throwApiError(response);
@@ -1769,8 +1777,11 @@ class TsundokuApi {
             UpdateCheckResult.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<void> applyAppUpdate() =>
-      requestVoid('/api/settings/update/apply', method: 'POST');
+  Future<void> applyAppUpdate() => requestVoid(
+        '/api/settings/update/apply',
+        method: 'POST',
+        receiveTimeout: const Duration(minutes: 5),
+      );
 
   Future<StorageSettings> getStorageSettings() => requestJson<StorageSettings>(
         '/api/settings/storage',

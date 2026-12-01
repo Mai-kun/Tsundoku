@@ -378,5 +378,29 @@
     "storage": "Хранилище",
     "update": "Обновление"
   },
-  "title": "Настройки"
+  "title": "Настройки",
+  "update": {
+    "appliedToast": "Обновление применено, сервер перезапускается...",
+    "assetSize": "Размер архива: {size: String}",
+    "checkButton": "Проверить обновления",
+    "checking": "Проверка обновлений...",
+    "currentVersion": "Версия: {version: String}",
+    "installButton": "Скачать и установить обновление",
+    "installingStatus": "Скачивание и установка обновления... Приложение автоматически перезапустится",
+    "loadFailed": "Не удалось получить сведения о версии.",
+    "openOnGithub": "Открыть на GitHub",
+    "releaseNotesTitle": "Что нового",
+    "restartedToast": "Сервер успешно перезапущен",
+    "unavailableReasons": {
+      "container": "В контейнере автообновление отключено — обновите образ вручную",
+      "fallback": "В релизе на GitHub не найден подходящий архив для текущей ОС — скачайте вручную",
+      "noAssetLinux": "В релизе на GitHub не найден архив для Linux — скачайте вручную",
+      "noAssetLinuxAppImage": "В релизе на GitHub не найден AppImage для Linux — скачайте вручную",
+      "noAssetWindows": "В релизе на GitHub не найден архив для Windows — скачайте вручную",
+      "readOnly": "Папка приложения недоступна для записи — скачайте обновление вручную",
+      "unsupportedOs": "Автообновление не поддерживается на этой ОС — скачайте вручную"
+    },
+    "upToDate": "Установлена актуальная версия.",
+    "updateAvailable": "Доступна версия: {current: String} → {latest: String}"
+  }
 }

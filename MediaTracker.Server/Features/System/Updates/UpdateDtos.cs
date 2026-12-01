@@ -10,4 +10,5 @@ public sealed record UpdateCheckResultDto(
     string? PublishedAt,
     string? ReleaseUrl,
     string? DownloadUrl,
-    long? AssetSizeBytes);
+    long? AssetSizeBytes,
+    string? SelfUpdateUnavailableReason = null);

@@ -70,7 +70,8 @@ Future<void> _sleep(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
 void collectStream(Stream<List<int>> stream, List<String> buffer, [int maxLines = 40]) {
   stream
-      .transform(utf8.decoder)
+      // Windows console output is not UTF-8; never let a log line crash the check.
+      .transform(const Utf8Decoder(allowMalformed: true))
       .transform(const LineSplitter())
       .listen((line) {
     if (line.isEmpty) return;
@@ -212,7 +213,8 @@ Future<void> checkServerLog() async {
     return;
   }
 
-  final content = File(logPath).readAsStringSync(encoding: utf8);
+  final content =
+      const Utf8Decoder(allowMalformed: true).convert(File(logPath).readAsBytesSync());
   final errorLines = content
       .split('\n')
       .where((line) => RegExp(r'\[(ERR|FTL)\]').hasMatch(line))

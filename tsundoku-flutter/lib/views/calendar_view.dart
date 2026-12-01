@@ -29,10 +29,13 @@ import '../shared/ui/toast.dart';
 
 class CalendarView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenMedia;
+  /// Fixed clock for deterministic goldens; defaults to the real current time.
+  final DateTime? now;
 
   const CalendarView({
     super.key,
     this.onOpenMedia,
+    this.now,
   });
 
   @override
@@ -61,10 +64,12 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   int _fetchRequestId = 0;
 
+  DateTime get _now => widget.now ?? DateTime.now();
+
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = _now;
     _viewYear = now.year;
     _viewMonthIndex = now.month - 1;
 
@@ -73,12 +78,12 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   }
 
   String get _todayStr {
-    final now = DateTime.now();
+    final now = _now;
     return DateFormat('yyyy-MM-dd').format(now);
   }
 
   String get _tomorrowStr {
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final tomorrow = _now.add(const Duration(days: 1));
     return DateFormat('yyyy-MM-dd').format(tomorrow);
   }
 
@@ -172,7 +177,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   }
 
   void _goToday() {
-    final now = DateTime.now();
+    final now = _now;
     setState(() {
       _viewYear = now.year;
       _viewMonthIndex = now.month - 1;
@@ -1891,41 +1896,46 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
     return Container(
-      padding: const EdgeInsets.all(40),
+      constraints: const BoxConstraints(minHeight: 288),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: tokens.bgCard.withAlpha(128),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withAlpha(26)),
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(8),
       ),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: tokens.bgElevated,
-              borderRadius: BorderRadius.circular(12),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: tokens.bgCard,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                LucideIcons.calendarDays,
+                size: 22,
+                color: tokens.textMuted,
+              ),
             ),
-            child:
-                Icon(LucideIcons.calendarDays, size: 24, color: tokens.textMuted),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            t.views.calendarEmptyTitle,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: tokens.textPrimary,
+            const SizedBox(height: 12),
+            Text(
+              t.views.calendarEmptyTitle,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: tokens.textPrimary,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            t.views.calendarEmptyHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: tokens.textMuted),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              t.views.calendarEmptyHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: tokens.textMuted),
+            ),
+          ],
+        ),
       ),
     );
   }

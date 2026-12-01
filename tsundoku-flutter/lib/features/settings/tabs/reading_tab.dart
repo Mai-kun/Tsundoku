@@ -6,11 +6,14 @@
 /// - Валидация и сохранение через `uiSettingsProvider.notifier.setReadingSpeed`
 library;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
@@ -131,6 +134,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
               const SizedBox(height: 20),
 
               _buildSpeedRow(
+                id: 'book-reading-speed',
                 theme: theme,
                 title: t.settingsModal.reading.bookPageMinutes,
                 caption: isRu
@@ -138,10 +142,16 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     : 'Default: 1.5 min/p. · Range: 0.2–10.0',
                 controller: _bookPageController,
                 suffixText: isRu ? 'мин/стр.' : 'min/p.',
+                min: 0.2,
+                max: 10.0,
+                step: 0.1,
+                defaultValue: defaultBookPageMinutes,
+                presets: const [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0],
               ),
-              const SizedBox(height: 12),
+              const Divider(color: Color(0x14FFFFFF), height: 24),
 
               _buildSpeedRow(
+                id: 'manga-reading-speed',
                 theme: theme,
                 title: t.settingsModal.reading.mangaChapterMinutes,
                 caption: isRu
@@ -149,6 +159,11 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     : 'Default: 6.0 min/ch. · Range: 0.5–30.0',
                 controller: _mangaChapterController,
                 suffixText: isRu ? 'мин/гл.' : 'min/ch.',
+                min: 0.5,
+                max: 30.0,
+                step: 0.5,
+                defaultValue: defaultMangaChapterMinutes,
+                presets: const [1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0],
               ),
               const SizedBox(height: 20),
 
@@ -179,20 +194,61 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
     );
   }
 
+  double _parseOrDefault(String text, double fallback) {
+    return double.tryParse(text.trim().replaceAll(',', '.')) ?? fallback;
+  }
+
+  void _setNumericValue(
+    TextEditingController controller,
+    double value,
+    double min,
+    double max,
+  ) {
+    final clamped = (value.clamp(min, max) * 10).round() / 10.0;
+    controller.text = clamped.toStringAsFixed(1);
+  }
+
+  Widget _buildStepButton({
+    required IconData icon,
+    required TsundokuTheme theme,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: 34,
+      height: 36,
+      child: Material(
+        color: const Color(0xFF0F1219),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: theme.borderSubtle),
+        ),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          hoverColor: Colors.white.withAlpha(12),
+          child: Center(
+            child: Icon(icon, size: 14, color: theme.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSpeedRow({
+    required String id,
     required TsundokuTheme theme,
     required String title,
     required String caption,
     required TextEditingController controller,
     required String suffixText,
+    required double min,
+    required double max,
+    required double step,
+    required double defaultValue,
+    required List<double> presets,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Expanded(
@@ -219,16 +275,82 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             ),
           ),
           const SizedBox(width: 16),
-          TsundokuTextField(
-            width: 120,
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.right,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-            suffix: Text(
-              suffixText,
-              style: TextStyle(fontSize: 11, color: theme.textMuted),
-            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) {
+              final current = _parseOrDefault(value.text, defaultValue);
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildStepButton(
+                    icon: LucideIcons.minus,
+                    theme: theme,
+                    onPressed: () =>
+                        _setNumericValue(controller, current - step, min, max),
+                  ),
+                  const SizedBox(width: 6),
+                  TsundokuTextField(
+                    width: 120,
+                    controller: controller,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    textAlign: TextAlign.center,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildStepButton(
+                    icon: LucideIcons.plus,
+                    theme: theme,
+                    onPressed: () =>
+                        _setNumericValue(controller, current + step, min, max),
+                  ),
+                  const SizedBox(width: 6),
+                  TsundokuPopoverMenu<double>(
+                    id: id,
+                    label: title,
+                    placement: PopoverPlacement.bottomEnd,
+                    selected: current,
+                    options: [
+                      for (final preset in presets)
+                        PopoverOption<double>(
+                          value: preset,
+                          label: '${preset.toStringAsFixed(1)} $suffixText',
+                        ),
+                    ],
+                    onSelect: (picked) =>
+                        _setNumericValue(controller, picked, min, max),
+                    trigger: (context, ctx) => Container(
+                      width: 34,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F1219),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: ctx.isOpen ? theme.accent : theme.borderSubtle,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: 14,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 58,
+                    child: Text(
+                      suffixText,
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

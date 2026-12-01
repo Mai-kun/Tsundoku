@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
-        <Version>1.0.0</Version>
+        <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../VERSION').Trim())</Version>
         <!-- Bakes icon.ico into Tsundoku.exe; the Windows tray reads the same resource
              through ExtractIconExW when no explicit icon file is found. -->
         <ApplicationIcon>icon.ico</ApplicationIcon>

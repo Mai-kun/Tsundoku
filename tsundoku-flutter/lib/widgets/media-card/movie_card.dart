@@ -60,19 +60,20 @@ class _MovieCardState extends ConsumerState<MovieCard> {
 
     return BaseCard(
       props: widget.props,
-      hover: widget.props.showProgress
-          ? CardProgressControls(
-              text: watched ? '1 / 1' : '0 / 1',
-              onStep: toggleWatched,
-              decrementDisabled: !watched,
-              incrementDisabled: watched,
-            )
+      hoverBuilder: widget.props.showProgress
+          ? () => CardProgressControls(
+                text: watched ? '1 / 1' : '0 / 1',
+                onStep: toggleWatched,
+                decrementDisabled: !watched,
+                incrementDisabled: watched,
+              )
           : null,
       children: CardTitleBlock(
         title: item.title,
         subtitle: (item.director?.trim().isNotEmpty ?? false)
             ? item.director!.trim()
             : t.types.movie,
+        deferTooltip: widget.props.deferHover,
       ),
     );
   }

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Features.System.Updates;
 using Xunit;
 
@@ -140,5 +141,17 @@ public sealed class UpdateServiceTests
             if (Directory.Exists(baseDir)) Directory.Delete(baseDir, recursive: true);
             if (Directory.Exists(extractedDir)) Directory.Delete(extractedDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AppVersion_FormatsWithoutTrailingZeroRevision_AndComparesSemverEqually()
+    {
+        Assert.Equal("1.0.0", AppVersion.FormatVersion(new Version(1, 0, 0, 0)));
+        Assert.Equal("1.2.3", AppVersion.FormatVersion(new Version(1, 2, 3, 0)));
+        Assert.Equal("1.2.3.4", AppVersion.FormatVersion(new Version(1, 2, 3, 4)));
+        Assert.Equal("1.2.3", AppVersion.FormatString("1.2.3.0"));
+        Assert.Equal("1.2.3-rc.1", AppVersion.FormatString("v1.2.3-rc.1"));
+        Assert.Equal(AppVersion.ParseComparable("v1.0.0"), AppVersion.ParseComparable("1.0.0.0"));
+        Assert.False(AppVersion.Current.EndsWith(".0.0", StringComparison.Ordinal) && AppVersion.Current.Split('.').Length == 4);
     }
 }

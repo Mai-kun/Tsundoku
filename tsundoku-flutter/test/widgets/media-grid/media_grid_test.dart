@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
+import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
+import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
 /// Widget-тесты `MediaGrid.svelte`: состояния (loading/error/empty),
@@ -135,5 +138,74 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.x));
     await tester.pump();
     expect(removed, 1);
+  });
+
+  testWidgets('500-item grid assigns ValueKey<String>(item.id) to cards',
+      (tester) async {
+    await pumpSlivers(
+      tester,
+      MediaGrid(items: items(500)),
+      size: const Size(1600, 900),
+    );
+    expect(find.byKey(const ValueKey<String>('m0')), findsOneWidget);
+  });
+
+  testWidgets(
+      'scrolling 500-item grid under stationary mouse pointer does not trigger hover animations mid-scroll',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = createTsundokuScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: CustomScrollView(
+          controller: controller,
+          slivers: [
+            MediaGrid(items: items(500)),
+          ],
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    // Place a stationary mouse pointer over a card row inside the grid.
+    final cardRect = tester.getRect(find.byType(BaseCard).first);
+    final pointer = TestPointer(9, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(cardRect.center));
+    await tester.pump();
+
+    // Begin wheel scrolling without moving the cursor.
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 480)));
+    await tester.pump();
+
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final activeAnimatedHover = tester
+          .widgetList<AnimatedOpacity>(find.ancestor(
+            of: find.byType(CardProgressControls),
+            matching: find.byType(AnimatedOpacity),
+          ))
+          .where((w) => w.opacity > 0.0)
+          .length;
+      final activeStaticHover = tester
+          .widgetList<Opacity>(find.ancestor(
+            of: find.byType(CardProgressControls),
+            matching: find.byType(Opacity),
+          ))
+          .where((w) => w.opacity > 0.0)
+          .length;
+      expect(
+        activeAnimatedHover + activeStaticHover,
+        0,
+        reason: 'Cards sliding under a stationary cursor must not activate hover overlays during scroll (frame $i)',
+      );
+    }
+
+    await tester.pumpAndSettle();
   });
 }

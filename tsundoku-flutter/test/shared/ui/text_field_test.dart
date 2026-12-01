@@ -36,9 +36,14 @@ void main() {
 
     final textField = tester.widget<TextField>(find.byType(TextField));
     expect(textField.style?.fontSize, 13);
-    expect(textField.decoration?.isCollapsed, isTrue);
-    expect(textField.decoration?.border, InputBorder.none);
-    expect(textField.decoration?.contentPadding, EdgeInsets.zero);
+    expect(textField.decoration, isNull);
+    expect(
+      find.descendant(
+        of: find.byType(TsundokuTextField),
+        matching: find.byType(InputDecorator),
+      ),
+      findsNothing,
+    );
     expect(textField.textAlignVertical, TextAlignVertical.center);
 
     // Test text editing
@@ -156,7 +161,7 @@ void main() {
     final textField = tester.widget<TextField>(find.byType(TextField));
     expect(textField.strutStyle, isNotNull);
     expect(textField.strutStyle?.forceStrutHeight, isTrue);
-    expect(textField.decoration?.filled, isFalse);
+    expect(textField.decoration, isNull);
 
     Future<({int topMargin, int bottomMargin, int topRow, int bottomRow})> measureInkBounds() async {
       final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -535,5 +540,75 @@ void main() {
       lessThanOrEqualTo(0.5),
       reason: 'typedEditableRect=$typedEditableRect boxRect=$boxRect',
     );
+  });
+
+  testWidgets('TsundokuTextField: textAlign center centers glyphs horizontally and vertically', (tester) async {
+    tester.view.physicalSize = const Size(400, 120);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = TextEditingController(text: '2.0');
+    addTearDown(controller.dispose);
+    final boundaryKey = GlobalKey();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      home: Scaffold(
+        backgroundColor: const Color(0xFF000000),
+        body: Center(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: TsundokuTextField(
+              width: 120,
+              controller: controller,
+              textAlign: TextAlign.center,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final metrics = await tester.runAsync(() async {
+      final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      final bytes = byteData!;
+      final width = image.width;
+      final height = image.height;
+      int? topInk, bottomInk, leftInk, rightInk;
+      for (int y = 2; y < height - 2; y++) {
+        for (int x = 2; x < width - 2; x++) {
+          final offset = (y * width + x) * 4;
+          final r = bytes.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if ((r - 15).abs() > 20 || (g - 18).abs() > 20 || (b - 25).abs() > 20) {
+            topInk ??= y;
+            bottomInk = y;
+            if (leftInk == null || x < leftInk) leftInk = x;
+            if (rightInk == null || x > rightInk) rightInk = x;
+          }
+        }
+      }
+      return (
+        left: leftInk!,
+        right: rightInk!,
+        top: topInk!,
+        bottom: bottomInk!,
+        leftMargin: leftInk - 1,
+        rightMargin: (width - 2) - rightInk,
+        topMargin: topInk - 1,
+        bottomMargin: (height - 2) - bottomInk,
+      );
+    });
+
+    expect((metrics!.leftMargin - metrics.rightMargin).abs(), lessThanOrEqualTo(2),
+        reason: 'Horizontal centering mismatch: $metrics');
+    expect((metrics.topMargin - metrics.bottomMargin).abs(), lessThanOrEqualTo(2),
+        reason: 'Vertical centering mismatch: $metrics');
   });
 }

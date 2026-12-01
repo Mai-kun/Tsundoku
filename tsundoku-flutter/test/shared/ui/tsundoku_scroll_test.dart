@@ -11,9 +11,9 @@ void main() {
     expect(kTsundokuWheelScale, 1.00);
     expect(
       kTsundokuWheelMotion,
-      const WheelMotion.curve(
+      const WheelMotion.spring(
         duration: Duration(milliseconds: 400),
-        curve: Curves.easeOutCubic,
+        bounce: 0.0,
       ),
     );
 
@@ -30,9 +30,9 @@ void main() {
     expect(controller.debugLabel, 'test-scroll');
     expect(
       controller.motion,
-      const WheelMotion.curve(
+      const WheelMotion.spring(
         duration: Duration(milliseconds: 400),
-        curve: Curves.easeOutCubic,
+        bounce: 0.0,
       ),
     );
   });
@@ -311,5 +311,93 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backgroundController.offset, 0.0);
+  });
+
+  testWidgets(
+      'retargeting wheel scroll mid-flight keeps frame step continuous without velocity spike',
+      (tester) async {
+    final controller = createTsundokuScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView.builder(
+          controller: controller,
+          itemCount: 100,
+          itemExtent: 50,
+          itemBuilder: (_, index) => SizedBox(
+            height: 50,
+            child: Text('Item $index'),
+          ),
+        ),
+      ),
+    );
+
+    final center = tester.getCenter(find.byType(ListView));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(center));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+
+    await tester.pump();
+    // Advance ~240ms (15 frames) so an easeOut curve has decelerated sharply.
+    var prevOffset = controller.offset;
+    var stepBefore = 0.0;
+    for (int i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      stepBefore = controller.offset - prevOffset;
+      prevOffset = controller.offset;
+    }
+
+    // Trigger another wheel tick mid-motion and measure the very next 16ms frame step.
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+    await tester.pump(const Duration(milliseconds: 16));
+    final stepAfter = controller.offset - prevOffset;
+
+    expect(stepBefore, greaterThan(0.0));
+    expect(
+      stepAfter,
+      lessThan(stepBefore * 2.5),
+      reason:
+          'Velocity should accelerate smoothly from current velocity instead of '
+          'spiking on retarget (before=$stepBefore, after=$stepAfter)',
+    );
+
+    await tester.pumpAndSettle();
+    expect(controller.offset, closeTo(240.0, 0.01));
+  });
+
+  testWidgets(
+      'single stalled frame clamps wheel animation dt so scroll does not leap forward',
+      (tester) async {
+    final controller = createTsundokuScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView.builder(
+          controller: controller,
+          itemCount: 100,
+          itemExtent: 50,
+          itemBuilder: (_, index) => SizedBox(
+            height: 50,
+            child: Text('Item $index'),
+          ),
+        ),
+      ),
+    );
+
+    final center = tester.getCenter(find.byType(ListView));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(center));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 200)));
+
+    await tester.pump();
+    // Simulate a stalled 200ms frame; without dt clamping the spring would
+    // jump almost directly to target (~180+ px) in one frame.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller.offset, lessThan(80.0));
+
+    await tester.pumpAndSettle();
+    expect(controller.offset, closeTo(200.0, 0.01));
   });
 }

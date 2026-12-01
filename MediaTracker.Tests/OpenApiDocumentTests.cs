@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
+using MediaTracker.Server.Common.Utilities;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -75,6 +76,7 @@ public class OpenApiDocumentTests : IClassFixture<CustomWebApplicationFactory>
         using var parsed = JsonDocument.Parse(textWriter.ToString());
         parsed.RootElement.TryGetProperty("openapi", out var version).Should().BeTrue();
         version.GetString().Should().StartWith("3.").And.NotBeNullOrEmpty();
+        document.Info.Version.Should().Be(AppVersion.Current);
     }
 
     private async Task<OpenApiDocument> GetDocumentAsync()

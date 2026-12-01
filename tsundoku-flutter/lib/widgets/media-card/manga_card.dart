@@ -76,15 +76,20 @@ class _MangaCardState extends ConsumerState<MangaCard> {
 
     return BaseCard(
       props: widget.props,
-      hover: widget.props.showProgress
-          ? CardProgressControls(
-              text: t.card.chapters(current: _progress!.value, total: totalChapters ?? 0),
-              onStep: _progress!.step,
-              decrementDisabled: _progress!.value <= 0,
-              error: _progress!.error,
-            )
+      hoverBuilder: widget.props.showProgress
+          ? () => CardProgressControls(
+                text: t.card.chapters(
+                    current: _progress!.value, total: totalChapters ?? 0),
+                onStep: _progress!.step,
+                decrementDisabled: _progress!.value <= 0,
+                error: _progress!.error,
+              )
           : null,
-      children: CardTitleBlock(title: item.title, subtitle: subtitle),
+      children: CardTitleBlock(
+        title: item.title,
+        subtitle: subtitle,
+        deferTooltip: widget.props.deferHover,
+      ),
     );
   }
 }

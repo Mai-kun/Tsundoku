@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Вкладка браузера'), findsNothing);
 
     expect(find.text('Серверы и подключения'), findsOneWidget);
-    expect(find.text('+ Добавить сервер'), findsOneWidget);
+    expect(find.text('Добавить сервер'), findsOneWidget);
 
     expect(find.text('Действие при закрытии окна'), findsOneWidget);
     expect(find.text('Спрашивать при закрытии (по умолчанию)'), findsOneWidget);

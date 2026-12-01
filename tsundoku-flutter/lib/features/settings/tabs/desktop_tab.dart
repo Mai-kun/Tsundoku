@@ -410,7 +410,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     onPressed: () => _showServerDialog(),
                     icon: const Icon(LucideIcons.plus, size: 14),
                     label: const Text(
-                      '+ Добавить сервер',
+                      'Добавить сервер',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

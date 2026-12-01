@@ -702,63 +702,55 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.shield, size: 16, color: theme.accentBright),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  i18n.policyTitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textPrimary,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(LucideIcons.shield, size: 16, color: theme.accentBright),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                i18n.policyTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textPrimary,
                 ),
               ),
-              if (_isSavingPolicy)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+            ),
+            if (_isSavingPolicy)
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          i18n.policyDescription,
+          style: TextStyle(fontSize: 12, color: theme.textMuted),
+        ),
+        const SizedBox(height: 12),
+        Column(
+          children: [
+            for (int i = 0; i < options.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _PolicyOptionCard(
+                key: ValueKey('auth-policy-${options[i].mode}'),
+                title: options[i].title,
+                description: options[i].desc,
+                icon: options[i].icon,
+                selected: _authRequirementMode == options[i].mode,
+                enabled: !_isSavingPolicy,
+                theme: theme,
+                onTap: () => _handleSelectPolicy(options[i].mode, t),
+              ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            i18n.policyDescription,
-            style: TextStyle(fontSize: 12, color: theme.textMuted),
-          ),
-          const SizedBox(height: 12),
-          Column(
-            children: [
-              for (int i = 0; i < options.length; i++) ...[
-                if (i > 0) const SizedBox(height: 8),
-                _PolicyOptionCard(
-                  key: ValueKey('auth-policy-${options[i].mode}'),
-                  title: options[i].title,
-                  description: options[i].desc,
-                  icon: options[i].icon,
-                  selected: _authRequirementMode == options[i].mode,
-                  enabled: !_isSavingPolicy,
-                  theme: theme,
-                  onTap: () => _handleSelectPolicy(options[i].mode, t),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 

@@ -24,6 +24,7 @@ class MediaCardProps {
   final MediaItem item;
   final CardTimeHint? timeHint;
   final bool showProgress;
+  final bool deferHover;
   final void Function(MediaItem item)? onOpen;
   final Future<void> Function(String id, int currentProgress)? onProgress;
   final void Function()? onProgressCommitted;
@@ -42,6 +43,7 @@ class MediaCardProps {
     required this.item,
     this.timeHint,
     this.showProgress = true,
+    this.deferHover = false,
     this.onOpen,
     this.onProgress,
     this.onProgressCommitted,
@@ -56,6 +58,7 @@ class MediaCardProps {
         item: newItem,
         timeHint: timeHint,
         showProgress: showProgress,
+        deferHover: deferHover,
         onOpen: onOpen,
         onProgress: onProgress,
         onProgressCommitted: onProgressCommitted,

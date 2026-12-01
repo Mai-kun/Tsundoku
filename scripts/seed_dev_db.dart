@@ -30,6 +30,7 @@ late final String root;
 late final String dataDir;
 late final num port;
 late final bool keep;
+late final int? targetCount;
 late final String baseUrl;
 late final String dbPath;
 late String mediaDir;
@@ -278,6 +279,11 @@ void printHelp() {
       '  --data-dir <path>  Target directory for tracker.db and data/media (default: data-dev)\n'
       '  --port <port>      Temporary backend port during seeding (default: 5198)\n'
       '  --keep             Preserve existing <data-dir> instead of recreating from scratch\n'
+      '  --100              Seed 100 total media items\n'
+      '  --200              Seed 200 total media items\n'
+      '  --300              Seed 300 total media items\n'
+      '  --500              Seed 500 total media items\n'
+      '  --count <n>        Seed <n> total media items\n'
       '  -h, --help         Show this help message');
 }
 
@@ -285,6 +291,7 @@ class _Args {
   String dataDir = '';
   num port = 5198;
   bool keep = false;
+  int? count;
   bool help = false;
 }
 
@@ -293,6 +300,7 @@ _Args parseArgs(List<String> argv) {
     ..dataDir = pJoin([root, 'data-dev'])
     ..port = 5198
     ..keep = false
+    ..count = null
     ..help = false;
   for (var i = 0; i < argv.length; i++) {
     final a = argv[i];
@@ -312,6 +320,14 @@ _Args parseArgs(List<String> argv) {
       if (v != null && v != 0) parsed.port = v;
     } else if (a == '--keep') {
       parsed.keep = true;
+    } else if (a == '--100' || a == '--200' || a == '--300' || a == '--500') {
+      parsed.count = int.parse(a.substring(2));
+    } else if (a == '--count' && i + 1 < argv.length && argv[i + 1].isNotEmpty) {
+      final v = int.tryParse(argv[++i]);
+      if (v != null && v > 0) parsed.count = v;
+    } else if (a.startsWith('--count=')) {
+      final v = int.tryParse(a.substring('--count='.length));
+      if (v != null && v > 0) parsed.count = v;
     }
   }
   return parsed;
@@ -2814,11 +2830,314 @@ Future<void> seedWithRunningServer(Process srv) async {
 
     stdout.writeln('  ✓ Seeded 3 NeedsReview entries (2 ambiguous + 1 duplicate conflict)');
 
+    if (targetCount != null) {
+      _seedBulkItems(db, now, targetCount!);
+    }
+
     db.close();
     stdout.writeln('✅ Dev-DB successfully created at: $dbPath');
   } finally {
     await stopServer(srv);
   }
+}
+
+void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
+  final countRows = db.query('SELECT COUNT(*) AS cnt FROM MediaItems');
+  final currentCount = (countRows.first['cnt'] as num?)?.toInt() ?? 0;
+  final toAdd = targetTotal - currentCount;
+  if (toAdd <= 0) {
+    stdout.writeln('  ✓ Already has $currentCount items (target: $targetTotal)');
+    return;
+  }
+
+  final coverRows = db.query(
+      'SELECT MediaType, TvShow_IsAnime, Movie_IsAnime, CoverUrl FROM MediaItems WHERE CoverUrl IS NOT NULL');
+  final coversByBucket = <String, List<String>>{};
+  for (final r in coverRows) {
+    final cover = _nonEmpty(r['CoverUrl']?.toString());
+    if (cover == null) continue;
+    final mt = r['MediaType']?.toString() ?? '';
+    final bucket = switch (mt) {
+      'TvShow' => r['TvShow_IsAnime'] == 1 ? 'anime' : 'tvshow',
+      'Movie' => r['Movie_IsAnime'] == 1 ? 'anime_movie' : 'movie',
+      'Manga' => 'manga',
+      'Game' => 'game',
+      'Book' => 'book',
+      _ => 'other',
+    };
+    coversByBucket.putIfAbsent(bucket, () => <String>[]).add(cover);
+  }
+
+  const animeTitles = [
+    'Евангелион', 'Ковбой Бибоп', 'Атака титанов', 'Самурай Чамплу',
+    'Вайолет Эвергарден', 'Созданный в Бездне', 'Тетрадь смерти', 'Код Гиас',
+    'Монстр', 'Психопаспорт', 'Паразит', 'Хантер х Хантер', 'Моб Психо 100',
+    'Ванпанчмен', 'Семья шпиона', 'Блич', 'Наруто', 'Магическая битва',
+    'Дороро', 'Сага о Винланде', 'Одинокий рокер', 'Реинкарнация безработного',
+    'Восхождение в тени', 'Повелитель тайн', 'Эрго Прокси', 'Гуррен-Лаганн',
+    'Киберпанк: Бегущие по краю', 'Триган', 'Странники', 'Кайдзю №8',
+  ];
+  const tvTitles = [
+    'Лучше звоните Солу', 'Настоящий детектив', 'Тьма', 'Мистер Робот',
+    'Клан Сопрано', 'Прослушка', 'Чернобыль', 'Острые козырьки',
+    'Шерлок', 'Фарго', 'Андор', 'Мандалорец', 'Аркейн', 'Фоллаут',
+    'Наследники', 'Медведь', 'Укрытие', 'Задача трёх тел (сериал)',
+    'Очень странные дела', 'Ведьмак', 'Пацаны', 'Офис', 'Светлячок',
+    'Гравити Фолз', 'Твин Пикс', 'Доктор Хаус', 'Сёгун', 'Пингвин',
+  ];
+  const animeMovieTitles = [
+    'Унесённые призраками', 'Принцесса Мононоке', 'Ходячий замок', 'Форма голоса',
+    'Судзумэ', 'Дитя погоды', 'Идеальная грусть', 'Актриса тысячелетия',
+    'Акира', 'Призрак в доспехах', 'Волчьи дети', 'Летние войны',
+    'Красавица и дракон', 'Мальчик и птица', 'Укрась прощальное утро',
+    'Ван-Пис: Красный', 'Клинок: Поезд Бесконечный', 'Магическая битва 0',
+  ];
+  const movieTitles = [
+    'Дюна: Часть вторая', 'Оппенгеймер', 'Бегущий по лезвию 2049', 'Прибытие',
+    'Побег из Шоушенка', 'Тёмный рыцарь', 'Бойцовский клуб', 'Криминальное чтиво',
+    'Матрица', 'Властелин колец: Братство кольца', 'Одержимость', 'Паразиты',
+    'Всё везде и сразу', 'Престиж', 'Отступники', 'Зелёная миля',
+    'Старикам тут не место', 'Нефть', 'Сияние', 'Довод', 'Гладиатор',
+    'Безумный Макс: Дорога ярости', 'Социальная сеть', 'Зодиак',
+  ];
+  const mangaTitles = [
+    'Бродяга', 'Сага о Винланде (Манга)', 'Спокойной ночи, Пунпун', 'Монстр (Манга)',
+    'Дандадан', 'Кайдзю №8 (Манга)', 'Ателье колдовских колпаков', 'Золотое божество',
+    'Монолог фармацевта', 'Стальной алхимик (Манга)', 'Ван-Пис', 'Блич (Манга)',
+    'Голубая шкатулка', 'Дневник будущего', 'Страна самоцветов', 'Блю Лок',
+    'Поднятие уровня в одиночку', 'Башня Бога', 'Адский рай', 'Дорохедоро',
+  ];
+  const gameTitles = [
+    'Elden Ring', 'The Witcher 3: Wild Hunt', 'Red Dead Redemption 2', 'Hades',
+    'Disco Elysium', 'NieR:Automata', 'Persona 5 Royal', 'Sekiro: Shadows Die Twice',
+    'Bloodborne', 'Dark Souls III', 'Divinity: Original Sin 2', 'Outer Wilds',
+    'Celeste', 'Slay the Spire', 'Metaphor: ReFantazio', 'Alan Wake 2',
+    'Control', 'Mass Effect: Legendary Edition', 'BioShock Infinite', 'Portal 2',
+    'Half-Life 2', 'Ori and the Will of the Wisps', 'Signalis', 'Silent Hill 2',
+  ];
+  const bookTitles = [
+    'Война и мир', 'Мастер и Маргарита', 'Братья Карамазовы', 'Граф Монте-Кристо',
+    '451 градус по Фаренгейту', 'О дивный новый мир', 'Ведьмак: Последнее желание',
+    'Имя ветра', 'Путь королей', 'Мессия Дюны', 'Гиперион', 'Солярис',
+    'Пикник на обочине', 'Понедельник начинается в субботу', 'Цветы для Элджернона',
+    'Сто лет одиночества', 'Портрет Дориана Грея', 'Маленький принц',
+    'Марсианин', 'Проект «Аве Мария»', 'Основание', 'Нейромант',
+  ];
+
+  const genresPool = [
+    'action, adventure',
+    'drama, mystery',
+    'fantasy, adventure',
+    'sci_fi, thriller',
+    'comedy, slice_of_life',
+    'romance, drama',
+    'horror, thriller',
+    'historical, drama',
+  ];
+  const studiosPool = [
+    'Kyoto Animation', 'Madhouse', 'MAPPA', 'Ufotable', 'Wit Studio',
+    'A24', 'HBO', 'Warner Bros.', 'FromSoftware', 'Larian Studios',
+    'АСТ', 'Эксмо', 'Shueisha', 'Kodansha',
+  ];
+  const creatorsPool = [
+    'Хаяо Миядзаки', 'Макото Синкай', 'Дени Вильнёв', 'Кристофер Нолан',
+    'Хидетака Миядзаки', 'Наоки Урасава', 'Такэхико Иноуэ', 'Лю Цысинь',
+    'Брэндон Сандерсон', 'Винс Гиллиган',
+  ];
+  const platformsPool = ['PC (Steam)', 'PS5', 'Nintendo Switch', 'Xbox Series X'];
+
+  final rng = Random(42);
+  db.exec('BEGIN TRANSACTION');
+  try {
+    for (var i = 0; i < toAdd; i++) {
+      final bucketIdx = i % 7;
+      final List<String> pool;
+      final String mediaType;
+      int? tvIsAnime;
+      int? movieIsAnime;
+      String bucketKey;
+
+      switch (bucketIdx) {
+        case 0:
+          pool = animeTitles;
+          mediaType = 'TvShow';
+          tvIsAnime = 1;
+          bucketKey = 'anime';
+          break;
+        case 1:
+          pool = tvTitles;
+          mediaType = 'TvShow';
+          tvIsAnime = 0;
+          bucketKey = 'tvshow';
+          break;
+        case 2:
+          pool = animeMovieTitles;
+          mediaType = 'Movie';
+          movieIsAnime = 1;
+          bucketKey = 'anime_movie';
+          break;
+        case 3:
+          pool = movieTitles;
+          mediaType = 'Movie';
+          movieIsAnime = 0;
+          bucketKey = 'movie';
+          break;
+        case 4:
+          pool = mangaTitles;
+          mediaType = 'Manga';
+          bucketKey = 'manga';
+          break;
+        case 5:
+          pool = gameTitles;
+          mediaType = 'Game';
+          bucketKey = 'game';
+          break;
+        default:
+          pool = bookTitles;
+          mediaType = 'Book';
+          bucketKey = 'book';
+          break;
+      }
+
+      final cycle = i ~/ (7 * pool.length);
+      final baseTitle = pool[(i ~/ 7) % pool.length];
+      final title = cycle == 0 ? baseTitle : '$baseTitle · Часть ${cycle + 1}';
+
+      // Status distribution: ~25% Planned, ~25% Active, ~35% Completed, ~7% Dropped, ~8% OnHold
+      final statusRoll = i % 20;
+      final int status = statusRoll < 5
+          ? 0
+          : statusRoll < 10
+              ? 1
+              : statusRoll < 17
+                  ? 2
+                  : statusRoll < 18
+                      ? 3
+                      : 4;
+
+      final int? score = status == 0 ? null : (6 + (i % 5));
+      final extRating = double.parse((6.8 + ((i * 7) % 26) / 10.0).toStringAsFixed(1));
+      final releaseYear = 1995 + (i % 32);
+      final daysOld = 1 + (i * 3) % 520;
+      final createdAt = addDays(now, -daysOld);
+      final updatedAt = addDays(now, -(daysOld ~/ 3));
+      final startedAt = status == 0 ? null : toSqliteDate(addDays(createdAt, 1));
+      final finishedAt = status == 2 ? toSqliteDate(updatedAt) : null;
+      final lastActivityAt = status == 0 ? null : toSqliteDate(updatedAt);
+
+      final coverList = coversByBucket[bucketKey];
+      final coverUrl = (coverList != null && coverList.isNotEmpty)
+          ? coverList[i % coverList.length]
+          : null;
+
+      final id = upperUuid();
+      final genres = genresPool[i % genresPool.length];
+      final studio = studiosPool[i % studiosPool.length];
+      final creator = creatorsPool[i % creatorsPool.length];
+      final desc = 'Демонстрационная запись #$i ($title, $releaseYear) для проверки каталога, фильтров и производительности.';
+
+      int? totalPages;
+      int? currentPage;
+      int? totalChapters;
+      int? currentChapter;
+      int? totalVolumes;
+      int? currentVolume;
+      int? durationMinutes;
+      String? director;
+      String? author;
+      String? mangaAuthor;
+      String? mangaFormat;
+      String? bookFormat;
+      String? platform;
+      int? hoursPlayed;
+      String? tvStudio;
+      int? tvEpDuration;
+      String? movieStudio;
+
+      if (mediaType == 'Book') {
+        totalPages = 240 + (i % 7) * 80;
+        currentPage = status == 2
+            ? totalPages
+            : (status == 0 ? 0 : (totalPages * (20 + (i % 65)) ~/ 100));
+        author = creator;
+        bookFormat = 'book';
+      } else if (mediaType == 'Manga') {
+        totalChapters = 60 + (i % 10) * 25;
+        currentChapter = status == 2
+            ? totalChapters
+            : (status == 0 ? 0 : (totalChapters * (15 + (i % 70)) ~/ 100));
+        totalVolumes = (totalChapters / 10).ceil();
+        currentVolume = (currentChapter / 10).ceil();
+        mangaAuthor = creator;
+        mangaFormat = 'manga';
+      } else if (mediaType == 'Movie') {
+        durationMinutes = 95 + (i % 8) * 10;
+        director = creator;
+        movieStudio = studio;
+      } else if (mediaType == 'Game') {
+        platform = platformsPool[i % platformsPool.length];
+        hoursPlayed = status == 0 ? 0 : (8 + (i % 120));
+      } else if (mediaType == 'TvShow') {
+        tvStudio = studio;
+        tvEpDuration = tvIsAnime == 1 ? 24 : 48;
+      }
+
+      db.exec('''
+        INSERT INTO MediaItems (
+          Id, Title, Status, Score, StartedAt, FinishedAt, LastActivityAt,
+          Description, CoverUrl, SyncStatus, CreatedAt, UpdatedAt,
+          ExternalRating, AutoRefreshIntervalDays, ReleaseYear,
+          Genres, IsCustomEdited, MediaType,
+          Author, CurrentPage, TotalPages, Book_Format,
+          CurrentChapter, TotalChapters, Manga_Author, Manga_Format, CurrentVolume, Manga_TotalVolumes,
+          DurationMinutes, Director, Movie_IsAnime, Movie_Studio,
+          TvShow_IsAnime, TvShow_Studio, TvShow_EpisodeDurationMinutes,
+          Platform, HoursPlayed, Studio
+        ) VALUES (
+          ${sqlLit(id)}, ${sqlLit(title)}, $status, ${sqlLit(score)}, ${sqlLit(startedAt)}, ${sqlLit(finishedAt)}, ${sqlLit(lastActivityAt)},
+          ${sqlLit(desc)}, ${sqlLit(coverUrl)}, 0, ${sqlLit(toSqliteDate(createdAt))}, ${sqlLit(toSqliteDate(updatedAt))},
+          $extRating, 7, $releaseYear,
+          ${sqlLit(genres)}, 0, ${sqlLit(mediaType)},
+          ${sqlLit(author)}, ${sqlLit(currentPage)}, ${sqlLit(totalPages)}, ${sqlLit(bookFormat)},
+          ${sqlLit(currentChapter)}, ${sqlLit(totalChapters)}, ${sqlLit(mangaAuthor)}, ${sqlLit(mangaFormat)}, ${sqlLit(currentVolume)}, ${sqlLit(totalVolumes)},
+          ${sqlLit(durationMinutes)}, ${sqlLit(director)}, ${sqlLit(movieIsAnime)}, ${sqlLit(movieStudio)},
+          ${sqlLit(tvIsAnime)}, ${sqlLit(tvStudio)}, ${sqlLit(tvEpDuration)},
+          ${sqlLit(platform)}, ${sqlLit(hoursPlayed)}, ${sqlLit(studio)}
+        )
+      ''');
+
+      if (mediaType == 'TvShow') {
+        final seasonCount = 1 + (i % 2);
+        for (var s = 1; s <= seasonCount; s++) {
+          final totalEps = tvIsAnime == 1 ? (12 + (s % 2) * 12) : (8 + (i % 5) * 2);
+          final curEp = status == 2
+              ? totalEps
+              : (status == 0 ? 0 : (1 + rng.nextInt(totalEps)));
+          final sStatus = curEp >= totalEps ? 2 : (curEp > 0 ? 1 : 0);
+          db.exec('''
+            INSERT INTO TvSeasons (Id, SeasonNumber, Title, CurrentEpisode, TotalEpisodes, Status, TvShowId)
+            VALUES (${sqlLit(upperUuid())}, $s, ${sqlLit('Сезон $s')}, $curEp, $totalEps, $sStatus, ${sqlLit(id)})
+          ''');
+        }
+      }
+
+      if (i % 3 == 0) {
+        final evType = status == 2 ? 1 : 0;
+        final oldVal = evType == 1 ? '1' : null;
+        final newVal = evType == 1 ? '2' : title;
+        db.exec(
+            'INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES ('
+            '${sqlLit(upperUuid())}, ${sqlLit(id)}, $evType, ${sqlLit(oldVal)}, ${sqlLit(newVal)}, '
+            '${sqlLit(toSqliteDate(updatedAt))})');
+      }
+    }
+    db.exec('COMMIT');
+  } catch (_) {
+    db.exec('ROLLBACK');
+    rethrow;
+  }
+
+  stdout.writeln('  ✓ Bulk-seeded $toAdd additional media items (total: $targetTotal)');
 }
 
 Future<void> main(List<String> args) async {
@@ -2834,6 +3153,7 @@ Future<void> main(List<String> args) async {
   dataDir = parsed.dataDir;
   port = parsed.port;
   keep = parsed.keep;
+  targetCount = parsed.count;
   baseUrl = 'http://127.0.0.1:$port';
   dbPath = pJoin([dataDir, 'tracker.db']);
   mediaDir = pJoin([dataDir, 'data', 'media']);

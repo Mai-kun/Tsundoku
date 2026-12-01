@@ -192,4 +192,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(deleted, 1);
   });
+
+  testWidgets('overflow tooltip: 3s hover tooltip appears only when item label is truncated',
+      (tester) async {
+    const shortLabel = 'Короткий';
+    const longLabel = 'Очень длинный пункт меню который точно не помещается в ширину';
+    final testContainer = ProviderContainer();
+    addTearDown(testContainer.dispose);
+    testContainer.read(contextMenuStoreProvider.notifier).open(100, 100, const [
+      MenuItem(id: 'short', label: shortLabel),
+      MenuItem(id: 'long', label: longLabel),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: testContainer,
+        child: const MaterialApp(
+          home: Scaffold(body: Stack(children: [ContextMenu()])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Tooltip), findsOneWidget);
+    final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+    expect(tooltip.message, longLabel);
+    expect(tooltip.waitDuration, const Duration(milliseconds: 1500));
+  });
 }

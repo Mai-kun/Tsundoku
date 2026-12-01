@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/reading_tab.dart';
@@ -82,7 +83,36 @@ void main() {
 
     for (final tf in tester.widgetList<TsundokuTextField>(find.byType(TsundokuTextField))) {
       expect(tf.width, 120.0);
+      expect(tf.textAlign, TextAlign.center);
     }
+  });
+
+  testWidgets('ReadingTab supports stepper buttons and preset picker', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject());
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(tester.widget<TextField>(fields.first).controller?.text, '1.5');
+
+    // Increment book speed via + button (1.5 -> 1.6)
+    await tester.tap(find.byIcon(LucideIcons.plus).first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).controller?.text, '1.6');
+
+    // Decrement book speed via - button (1.6 -> 1.5)
+    await tester.tap(find.byIcon(LucideIcons.minus).first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).controller?.text, '1.5');
+
+    // Open preset picker and pick 2.5 мин/стр.
+    await tester.tap(find.byIcon(LucideIcons.chevronDown).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2.5 мин/стр.'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).controller?.text, '2.5');
   });
 
   testWidgets('ReadingTab validates invalid input and rejects out-of-range value', (tester) async {

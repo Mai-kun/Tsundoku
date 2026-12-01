@@ -134,9 +134,13 @@ class TsundokuPopoverMenu<T> extends StatefulWidget {
   State<TsundokuPopoverMenu<T>> createState() => _TsundokuPopoverMenuState<T>();
 }
 
-class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
+class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
+    with SingleTickerProviderStateMixin {
   final OverlayPortalController _portalController = OverlayPortalController();
   final GlobalKey _triggerKey = GlobalKey();
+  late final AnimationController _animController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<double> _scaleAnim;
   Rect? _lastKnownTriggerRect;
   Timer? _closeTimer;
   bool _isOpen = false;
@@ -144,6 +148,15 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
   @override
   void initState() {
     super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutCubic,
+    );
+    _scaleAnim = Tween<double>(begin: 0.96, end: 1.0).animate(_fadeAnim);
     if (widget.initiallyOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _show();
@@ -164,12 +177,14 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
     PopoverCoordinator.instance.registerOpen(_hide);
     setState(() => _isOpen = true);
     _portalController.show();
+    _animController.forward(from: 0.0);
   }
 
   void _hide() {
     PopoverCoordinator.instance.unregister(_hide);
     if (!mounted) return;
     if (_isOpen || _portalController.isShowing) {
+      _animController.reset();
       setState(() => _isOpen = false);
       if (_portalController.isShowing) _portalController.hide();
     }
@@ -209,6 +224,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
   void dispose() {
     PopoverCoordinator.instance.unregister(_hide);
     _cancelPendingClose();
+    _animController.dispose();
     super.dispose();
   }
 
@@ -301,6 +317,17 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
           ),
         );
 
+        final scaleAlignment = switch (widget.placement) {
+          PopoverPlacement.top => Alignment.bottomCenter,
+          PopoverPlacement.bottomEnd => Alignment.topRight,
+          PopoverPlacement.bottom => Alignment.topCenter,
+          PopoverPlacement.bottomStart => Alignment.topLeft,
+        };
+        final slideAnim = Tween<Offset>(
+          begin: Offset(0, widget.placement == PopoverPlacement.top ? 0.03 : -0.03),
+          end: Offset.zero,
+        ).animate(_fadeAnim);
+
         return TapRegion(
           groupId: widget.id,
           onTapOutside: (_) => _hide(),
@@ -310,14 +337,24 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>> {
               placement: widget.placement,
               matchTriggerWidth: widget.matchTriggerWidth,
             ),
-            child: MouseRegion(
-              onEnter: (_) {
-                if (widget.openOnHover) _cancelPendingClose();
-              },
-              onExit: (_) {
-                if (widget.openOnHover) _scheduleClose();
-              },
-              child: TsundokuScrollBarrier(child: menu),
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: SlideTransition(
+                position: slideAnim,
+                child: ScaleTransition(
+                  scale: _scaleAnim,
+                  alignment: scaleAlignment,
+                  child: MouseRegion(
+                    onEnter: (_) {
+                      if (widget.openOnHover) _cancelPendingClose();
+                    },
+                    onExit: (_) {
+                      if (widget.openOnHover) _scheduleClose();
+                    },
+                    child: TsundokuScrollBarrier(child: menu),
+                  ),
+                ),
+              ),
             ),
           ),
         );

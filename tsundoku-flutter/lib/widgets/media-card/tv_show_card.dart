@@ -97,7 +97,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
 
     return BaseCard(
       props: props,
-      hover: showStepper
+      hoverBuilder: () => showStepper
           ? CardProgressControls(
               text: episodeText,
               onStep: (delta) => unawaited(stepEpisode(delta)),
@@ -109,10 +109,13 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
               status: item.status,
               // Hover stepper: the series controller owns the status rule
               // (0 → 1 ⇒ InProgress).
-              onSelect: (next) =>
-                  props.onStatusChange?.call(item, next),
+              onSelect: (next) => props.onStatusChange?.call(item, next),
             ),
-      children: CardTitleBlock(title: item.title, subtitle: subtitle),
+      children: CardTitleBlock(
+        title: item.title,
+        subtitle: subtitle,
+        deferTooltip: props.deferHover,
+      ),
     );
   }
 }

@@ -68,7 +68,7 @@ class ModalGeometry {
 /// Backdrop-drag guard 1-в-1: клик по фону засчитывается только когда
 /// mousedown и mouseup оба на фоне (в Flutter onTap-события атомарны, guard
 /// учитывается через onBackdropPressChanged).
-class TsundokuModal extends StatelessWidget {
+class TsundokuModal extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
   final ModalSize size;
@@ -91,56 +91,108 @@ class TsundokuModal extends StatelessWidget {
   });
 
   @override
+  State<TsundokuModal> createState() => _TsundokuModalState();
+}
+
+class _TsundokuModalState extends State<TsundokuModal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutCubic,
+    );
+    _scaleAnim = Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
+    if (widget.isOpen) {
+      _animController.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TsundokuModal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isOpen && widget.isOpen) {
+      _animController.forward(from: 0.0);
+    } else if (oldWidget.isOpen && !widget.isOpen) {
+      _animController.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!isOpen) return const SizedBox.shrink();
+    if (!widget.isOpen) return const SizedBox.shrink();
     final vp = MediaQuery.sizeOf(context);
-    final geometry = ModalGeometry.of(size, vp.width, vp.height);
+    final geometry = ModalGeometry.of(widget.size, vp.width, vp.height);
 
     return TsundokuScrollBarrier(
       child: Stack(
         children: [
           // backdrop: bg-[#090b10]/80
-          ModalBarrier(
-            dismissible: closable,
-            onDismiss: onClose,
-            color: const Color(0xCC090B10),
+          FadeTransition(
+            opacity: _fadeAnim,
+            child: ModalBarrier(
+              dismissible: widget.closable,
+              onDismiss: widget.onClose,
+              color: const Color(0xCC090B10),
+            ),
           ),
           Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16), // p-4
-              child: Material(
-                color: const Color(0xFF151A26), // bg-[#151a26] modal-panel
-                elevation: 24,
-                shadowColor: Colors.black.withAlpha(153), // shadow-2xl shadow-black/60
-                // rounded-xl + border-white/[0.08] — только через shape:
-                // Material запрещает borderRadius вместе с shape.
-                shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(TsundokuPalette.radiusBox),
-                  side: BorderSide(color: Colors.white.withAlpha(20)),
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    // CSS: width + max-width → ширина = min(width, maxWidth).
-                    // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
-                    maxWidth: (geometry.width != null
-                            ? (geometry.maxWidth != null &&
-                                    geometry.width! > geometry.maxWidth!
-                                ? geometry.maxWidth
-                                : geometry.width)
-                            : geometry.maxWidth) ??
-                        double.infinity,
-                    maxHeight: geometry.maxHeight ?? double.infinity,
-                  ),
-                  child: Padding(
-                    padding: contentPadding ?? const EdgeInsets.all(16),
-                    child: geometry.stretchColumn
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [Flexible(child: child)],
-                          )
-                        : child,
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: ScaleTransition(
+                scale: _scaleAnim,
+                child: Padding(
+                  padding: const EdgeInsets.all(16), // p-4
+                  child: Material(
+                    color: const Color(0xFF151A26), // bg-[#151a26] modal-panel
+                    elevation: 24,
+                    shadowColor: Colors.black.withAlpha(153), // shadow-2xl shadow-black/60
+                    // rounded-xl + border-white/[0.08] — только через shape:
+                    // Material запрещает borderRadius вместе с shape.
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(TsundokuPalette.radiusBox),
+                      side: BorderSide(color: Colors.white.withAlpha(20)),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        // CSS: width + max-width → ширина = min(width, maxWidth).
+                        // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
+                        maxWidth: (geometry.width != null
+                                ? (geometry.maxWidth != null &&
+                                        geometry.width! > geometry.maxWidth!
+                                    ? geometry.maxWidth
+                                    : geometry.width)
+                                : geometry.maxWidth) ??
+                            double.infinity,
+                        maxHeight: geometry.maxHeight ?? double.infinity,
+                      ),
+                      child: Padding(
+                        padding: widget.contentPadding ?? const EdgeInsets.all(16),
+                        child: geometry.stretchColumn
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [Flexible(child: widget.child)],
+                              )
+                            : widget.child,
+                      ),
+                    ),
                   ),
                 ),
               ),

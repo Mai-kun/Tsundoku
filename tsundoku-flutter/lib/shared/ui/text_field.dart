@@ -243,49 +243,44 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       textAlignVertical:
           widget.multiline ? TextAlignVertical.top : TextAlignVertical.center,
       cursorColor: th.accent,
-      decoration: InputDecoration(
-        isDense: widget.isDense,
-        isCollapsed: true,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        filled: false,
-        contentPadding: EdgeInsets.zero,
-        counterText: '',
-        // Single-line hint is rendered as a plain Text in Stack so InputDecorator
-        // baseline offset never shifts placeholder below prefixIcon.
-        hintText: widget.multiline ? widget.placeholder : null,
-        hintStyle: hintStyle,
-      ),
+      cursorHeight: effectiveFontSize,
+      // Keep InputDecorator out of TsundokuTextField so EditableText is the single
+      // text layout element and caret/glyph bounds never diverge across wrappers.
+      decoration: null,
     );
 
-    final Widget alignedField = widget.multiline
-        ? field
-        : Stack(
-            alignment: singleLineAlignment,
-            children: [
-              if (widget.placeholder != null &&
-                  widget.placeholder!.isNotEmpty &&
-                  _isEmpty)
-                IgnorePointer(
-                  child: Text(
-                    widget.placeholder!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: widget.textAlign,
-                    style: hintStyle,
-                    strutStyle: effectiveStrutStyle,
-                  ),
-                ),
-              Align(
-                alignment: singleLineAlignment,
-                child: field,
-              ),
-            ],
-          );
+    // Single-line RenderEditable reserves cursorWidth (2px) on the right,
+    // shifting centered text slightly left unless compensated.
+    final Widget alignedChild =
+        !widget.multiline && widget.textAlign == TextAlign.center
+            ? Padding(padding: const EdgeInsets.only(left: 2), child: field)
+            : field;
+
+    final Alignment fieldAlignment =
+        widget.multiline ? Alignment.topLeft : singleLineAlignment;
+
+    final Widget alignedField = Stack(
+      alignment: fieldAlignment,
+      children: [
+        if (widget.placeholder != null &&
+            widget.placeholder!.isNotEmpty &&
+            _isEmpty)
+          IgnorePointer(
+            child: Text(
+              widget.placeholder!,
+              maxLines: widget.multiline ? null : 1,
+              overflow: widget.multiline ? null : TextOverflow.ellipsis,
+              textAlign: widget.textAlign,
+              style: hintStyle,
+              strutStyle: effectiveStrutStyle,
+            ),
+          ),
+        Align(
+          alignment: fieldAlignment,
+          child: alignedChild,
+        ),
+      ],
+    );
     final bool hasAffixes = widget.prefixIcon != null || widget.suffix != null;
     final Widget innerContent = hasAffixes
         ? Row(
@@ -305,7 +300,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
             ],
           )
         : (widget.multiline
-            ? field
+            ? alignedField
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

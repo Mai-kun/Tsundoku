@@ -902,11 +902,11 @@ class ListsViewState extends ConsumerState<ListsView> {
 
   Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 56),
+      constraints: const BoxConstraints(minHeight: 288),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: tokens.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(26)),
+        color: tokens.bgSurface,
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Center(
         child: Column(
@@ -914,29 +914,28 @@ class ListsViewState extends ConsumerState<ListsView> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: tokens.bgElevated,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withAlpha(26)),
+                color: tokens.bgCard,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 LucideIcons.sparkles,
-                size: 27,
-                color: tokens.accentSoft,
+                size: 22,
+                color: tokens.textMuted,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             Text(
               t.views.listsEmptyTitle,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.w600,
                 color: tokens.textPrimary,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Text(
@@ -949,7 +948,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             IntrinsicWidth(
               child: TsundokuButton(
                 variant: ButtonVariant.primary,

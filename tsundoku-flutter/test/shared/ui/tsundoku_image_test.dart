@@ -380,5 +380,48 @@ void main() {
       // Clean up eviction timer inside JobsClientController.
       container.read(jobsClientProvider.notifier).disconnect();
     });
+
+    testWidgets(
+        'TsundokuImage enables gaplessPlayback and configureTsundokuImageCache raises cache budget',
+        (tester) async {
+      final cache = PaintingBinding.instance.imageCache;
+      final prevBytes = cache.maximumSizeBytes;
+      final prevSize = cache.maximumSize;
+      addTearDown(() {
+        cache.maximumSizeBytes = prevBytes;
+        cache.maximumSize = prevSize;
+      });
+
+      cache.maximumSizeBytes = 10 << 20;
+      cache.maximumSize = 100;
+      configureTsundokuImageCache();
+      expect(cache.maximumSizeBytes, greaterThanOrEqualTo(320 << 20));
+      expect(cache.maximumSize, greaterThanOrEqualTo(1000));
+
+      final overrides = _FakeHttpOverrides((_) => 200);
+      debugNetworkImageHttpClientProvider = () => _FakeHttpClient(overrides);
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+
+      final container = ProviderContainer(overrides: [
+        apiBaseUrlProvider.overrideWith(_TestBaseUrl.new),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ]);
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: TsundokuImage(
+              src: '/media-assets/m-gapless/cover/thumb.webp',
+              cacheWidth: 360,
+            ),
+          ),
+        ),
+      );
+
+      final img = tester.widget<Image>(find.byType(Image));
+      expect(img.gaplessPlayback, isTrue);
+    });
   });
 }

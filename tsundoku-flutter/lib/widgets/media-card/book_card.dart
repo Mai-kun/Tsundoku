@@ -70,20 +70,23 @@ class _BookCardState extends ConsumerState<BookCard> {
 
     final isNovel =
         item.format == 'light_novel' || item.format == 'web_novel';
-    final value = _progress!.value;
-    final progressText = isNovel
-        ? t.card.chapters(current: value, total: item.totalChapters ?? 0)
-        : t.card.pages(current: value, total: item.totalPages ?? 0);
 
     return BaseCard(
       props: widget.props,
-      hover: widget.props.showProgress
-          ? CardProgressControls(
-              text: progressText,
-              onStep: _progress!.step,
-              decrementDisabled: value <= 0,
-              error: _progress!.error,
-            )
+      hoverBuilder: widget.props.showProgress
+          ? () {
+              final value = _progress!.value;
+              final progressText = isNovel
+                  ? t.card.chapters(
+                      current: value, total: item.totalChapters ?? 0)
+                  : t.card.pages(current: value, total: item.totalPages ?? 0);
+              return CardProgressControls(
+                text: progressText,
+                onStep: _progress!.step,
+                decrementDisabled: value <= 0,
+                error: _progress!.error,
+              );
+            }
           : null,
       // Пассивный слой: заголовок + подзаголовок.
       children: CardTitleBlock(
@@ -95,6 +98,7 @@ class _BookCardState extends ConsumerState<BookCard> {
                     ? t.detail.mangaFormats.web_novel
                     : t.detail.mangaFormats.light_novel
                 : t.types.book,
+        deferTooltip: widget.props.deferHover,
       ),
     );
   }

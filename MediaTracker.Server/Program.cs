@@ -5,6 +5,7 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Common.Endpoints;
 using MediaTracker.Server.Common.Extensions;
 using MediaTracker.Server.Common.Middleware;
+using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Infrastructure.Jobs;
@@ -277,7 +278,7 @@ try
             {
                 document.Info ??= new OpenApiInfo();
                 document.Info.Title = "Tsundoku API";
-                document.Info.Version = "v1";
+                document.Info.Version = AppVersion.Current;
                 document.Info.Description = "Персональный автономный REST API для управления медиатекой (книги, манга, аниме, фильмы, сериалы, игры), интеграций с Home Assistant, ботами и скриптами автоматизации. Поддерживает Bearer/X-Api-Key авторизацию.";
 
                 document.Components ??= new OpenApiComponents();

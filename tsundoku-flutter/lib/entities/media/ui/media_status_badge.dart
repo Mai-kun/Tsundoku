@@ -24,7 +24,7 @@ const List<MediaStatus> _statusOptions = <MediaStatus>[
   MediaStatus.dropped,
 ];
 
-class MediaStatusBadge extends ConsumerWidget {
+class MediaStatusBadge extends StatefulWidget {
   final String id;
   final MediaStatus status;
   final void Function(MediaStatus status) onSelect;
@@ -37,12 +37,46 @@ class MediaStatusBadge extends ConsumerWidget {
   });
 
   @override
+  State<MediaStatusBadge> createState() => _MediaStatusBadgeState();
+}
+
+class _MediaStatusBadgeState extends State<MediaStatusBadge> {
+  // Defer TsundokuPopoverMenu (OverlayPortal + GlobalKey + AnimationController)
+  // until the badge is tapped so scrolling grids stay lightweight.
+  bool _menuActivated = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_menuActivated) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _menuActivated = true),
+        child: _StatusTrigger(status: widget.status, isOpen: false),
+      );
+    }
+    return _MediaStatusPopover(
+      id: widget.id,
+      status: widget.status,
+      onSelect: widget.onSelect,
+    );
+  }
+}
+
+class _MediaStatusPopover extends ConsumerWidget {
+  final String id;
+  final MediaStatus status;
+  final void Function(MediaStatus status) onSelect;
+
+  const _MediaStatusPopover({
+    required this.id,
+    required this.status,
+    required this.onSelect,
+  });
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
 
-    // Svelte добавляет случайный instanceId к popoverMenuId: в Flutter
-    // позиционирование поповера живёт на GlobalKey, DOM-id не существует —
-    // id оставлен для семантики/тестов.
     return TsundokuPopoverMenu<MediaStatus>(
       id: '$id-status-badge',
       options: <PopoverOption<MediaStatus>>[
@@ -52,6 +86,7 @@ class MediaStatusBadge extends ConsumerWidget {
       selected: status,
       onSelect: onSelect,
       label: statusLabel(status, t),
+      initiallyOpen: true,
       trigger: (context, ctx) =>
           _StatusTrigger(status: status, isOpen: ctx.isOpen),
     );
@@ -71,6 +106,37 @@ class _StatusTrigger extends StatefulWidget {
 class _StatusTriggerState extends State<_StatusTrigger> {
   /// hover:brightness-125 из Svelte.
   bool _hovered = false;
+  ValueNotifier<bool>? _isScrollingNotifier;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (identical(next, _isScrollingNotifier)) return;
+    _isScrollingNotifier?.removeListener(_onScrollStateChanged);
+    _isScrollingNotifier = next;
+    _isScrollingNotifier?.addListener(_onScrollStateChanged);
+    if ((next?.value ?? false) && _hovered) {
+      _hovered = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _isScrollingNotifier?.removeListener(_onScrollStateChanged);
+    super.dispose();
+  }
+
+  void _onScrollStateChanged() {
+    if ((_isScrollingNotifier?.value ?? false) && _hovered && mounted) {
+      setState(() => _hovered = false);
+    }
+  }
+
+  void _setHovered(bool hovered) {
+    if (hovered && (_isScrollingNotifier?.value ?? false)) return;
+    if (_hovered != hovered) setState(() => _hovered = hovered);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,8 +154,11 @@ class _StatusTriggerState extends State<_StatusTrigger> {
     };
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) => _setHovered(true),
+      onHover: (_) {
+        if (!_hovered) _setHovered(true);
+      },
+      onExit: (_) => _setHovered(false),
       child: Container(
         width: 37.28, // h-[2.33rem] w-[2.33rem] @ 16px/rem
         height: 37.28,

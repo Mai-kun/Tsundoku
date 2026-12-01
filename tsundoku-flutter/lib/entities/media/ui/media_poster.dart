@@ -93,8 +93,6 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(tProvider);
-
     ref.listen<int>(
       jobsClientProvider.select((s) => s.settledVersion),
       (previous, next) {
@@ -155,13 +153,15 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
                       color: const Color(0x99000000), // bg-black/60
                       borderRadius: BorderRadius.circular(999), // rounded-full
                     ),
-                    child: Text(
-                      t.activity.syncing,
-                      style: const TextStyle(
-                        fontSize: 10, // text-[10px]
-                        fontWeight: FontWeight.w600, // font-semibold
-                        letterSpacing: 0.25, // tracking-wide @ 10px
-                        color: Color(0xE6FFFFFF), // text-white/90
+                    child: Consumer(
+                      builder: (context, ref, _) => Text(
+                        ref.watch(tProvider).activity.syncing,
+                        style: const TextStyle(
+                          fontSize: 10, // text-[10px]
+                          fontWeight: FontWeight.w600, // font-semibold
+                          letterSpacing: 0.25, // tracking-wide @ 10px
+                          color: Color(0xE6FFFFFF), // text-white/90
+                        ),
                       ),
                     ),
                   ),

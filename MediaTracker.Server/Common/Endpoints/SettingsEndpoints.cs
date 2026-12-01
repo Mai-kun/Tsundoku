@@ -455,7 +455,9 @@ public static class SettingsEndpoints
                 defaultPaths,
                 portablePaths,
                 customPaths,
-                appPaths.IsDevSandboxEnabled));
+                appPaths.IsDevSandboxEnabled,
+                appPaths.SettingsJsoncPath,
+                AppPaths.GetStorageConfigPath(appPaths.IsDevSandboxEnabled)));
         }).WithTags("Настройки / Settings").WithSummary("Получить настройки хранилища");
 
         group.MapPost("/storage", async (

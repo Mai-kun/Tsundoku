@@ -24,9 +24,11 @@ export 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart'
 const double kTsundokuWheelScale = 1.00;
 
 /// Кривая и длительность доводки колеса мыши для всего приложения.
-const WheelMotion kTsundokuWheelMotion = WheelMotion.curve(
+/// Используем critically damped spring, чтобы серия тиков колеса
+/// сохраняла текущую скорость без рывков на каждом retarget.
+const WheelMotion kTsundokuWheelMotion = WheelMotion.spring(
   duration: Duration(milliseconds: 400),
-  curve: Curves.easeOutCubic,
+  bounce: 0.0,
 );
 
 /// Защёлка края (`edgeCooldown`) для удержания остаточных тиков колеса внутри
@@ -70,6 +72,7 @@ class _NestedEdgeCooldownRegistry {
 /// остаточные тики колеса в родительский [Scrollable] при достижении границы.
 class TsundokuSmoothScrollController extends SmoothScrollController {
   final bool containOverscroll;
+  final bool _useAppMotion;
 
   TsundokuSmoothScrollController({
     super.initialScrollOffset,
@@ -77,9 +80,13 @@ class TsundokuSmoothScrollController extends SmoothScrollController {
     super.debugLabel,
     super.onAttach,
     super.onDetach,
-    super.motion = kTsundokuWheelMotion,
+    WheelMotion? motion,
     this.containOverscroll = true,
-  });
+  })  : _useAppMotion = motion == null,
+        super(motion: motion ?? kTsundokuWheelMotion);
+
+  @override
+  WheelMotion get motion => _useAppMotion ? kTsundokuWheelMotion : super.motion;
 
   @override
   ScrollPosition createScrollPosition(
@@ -236,9 +243,11 @@ class _ContainedWheelMotionActivity extends ScrollActivity {
   }
 
   void _tick(Duration elapsed) {
-    final dt =
+    final rawDt =
         (elapsed - _last).inMicroseconds / Duration.microsecondsPerSecond;
     _last = elapsed;
+    // Cap dt on a single dropped frame so the picture glides rather than leaping.
+    final dt = rawDt.clamp(0.0, 0.025);
 
     final done = _follower.advance(dt);
     final x = _follower.x;
@@ -286,7 +295,7 @@ sealed class _ContainedFollower {
           _ContainedLerpFollower(motion, x: x, v: v, target: target),
       };
 
-  static const tolerance = Tolerance(distance: 0.5, velocity: 10.0);
+  static const tolerance = Tolerance(distance: 0.2, velocity: 4.0);
 
   double x;
   double v;
@@ -410,7 +419,6 @@ SmoothScrollController createTsundokuScrollController({
     initialScrollOffset: initialScrollOffset,
     keepScrollOffset: keepScrollOffset,
     debugLabel: debugLabel,
-    motion: kTsundokuWheelMotion,
     containOverscroll: containOverscroll,
   );
 }

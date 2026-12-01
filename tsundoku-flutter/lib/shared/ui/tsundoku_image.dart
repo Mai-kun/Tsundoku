@@ -43,6 +43,21 @@ String buildCacheBustedImageUrl(
   return result;
 }
 
+/// Configures Flutter's in-memory [ImageCache] for grids with hundreds of
+/// media posters so decoded thumbnails are not evicted mid-scroll.
+void configureTsundokuImageCache({
+  int maximumSize = 1000,
+  int maximumSizeBytes = 320 << 20,
+}) {
+  final cache = PaintingBinding.instance.imageCache;
+  if (cache.maximumSize < maximumSize) {
+    cache.maximumSize = maximumSize;
+  }
+  if (cache.maximumSizeBytes < maximumSizeBytes) {
+    cache.maximumSizeBytes = maximumSizeBytes;
+  }
+}
+
 /// Evicts both the base [NetworkImage] and any [ResizeImage] wrapper from
 /// Flutter's in-memory image cache so subsequent attempts hit the server.
 void evictTsundokuImageCache(
@@ -324,6 +339,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       fit: widget.fit,
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
+      gaplessPlayback: true,
       errorBuilder: (ctx, err, st) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {

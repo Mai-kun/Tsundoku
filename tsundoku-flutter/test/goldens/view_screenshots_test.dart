@@ -490,7 +490,9 @@ void main() {
   testWidgets('golden 05_calendar_view', (tester) async {
     await goldenScreenshot(
       tester,
-      child: const CalendarView(),
+      // Fixed clock: the calendar opens on the current month, so the golden
+      // must not drift with the wall clock.
+      child: CalendarView(now: DateTime(2026, 11, 15)),
       name: '05_calendar_view',
     );
   });

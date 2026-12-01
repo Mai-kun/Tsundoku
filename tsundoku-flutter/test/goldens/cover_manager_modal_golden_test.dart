@@ -124,8 +124,8 @@ void main() {
         ),
       ),
     ));
-    await tester.pump();
-    await tester.pump();
+    // Modal fades/scales in (180ms) — let the entry animation finish before the snapshot.
+    await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(MaterialApp),

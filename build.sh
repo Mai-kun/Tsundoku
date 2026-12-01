@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 TARGET=""
+CLI_VERSION=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --target)
@@ -19,8 +20,20 @@ while [ "$#" -gt 0 ]; do
       TARGET="${1#*=}"
       shift
       ;;
+    --version)
+      if [ "$#" -lt 2 ]; then
+        echo "ОШИБКА: для --version требуется значение (например, 1.2.3)" >&2
+        exit 2
+      fi
+      CLI_VERSION="$2"
+      shift 2
+      ;;
+    --version=*)
+      CLI_VERSION="${1#*=}"
+      shift
+      ;;
     -h|--help)
-      echo "Использование: ./build.sh [--target windows|linux]"
+      echo "Использование: ./build.sh [--target windows|linux] [--version X.Y.Z]"
       exit 0
       ;;
     *)
@@ -29,6 +42,51 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+VERSION_FILE="$ROOT/VERSION"
+if [ -n "$CLI_VERSION" ]; then
+  VERSION="$(printf '%s' "$CLI_VERSION" | tr -d '\r[:space:]')"
+  VERSION="${VERSION#v}"
+  if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$'; then
+    echo "ОШИБКА: некорректный формат --version '$CLI_VERSION' (ожидается X.Y.Z)" >&2
+    exit 2
+  fi
+  printf '%s\n' "$VERSION" > "$VERSION_FILE"
+elif [ -n "${VERSION:-}" ]; then
+  VERSION="$(printf '%s' "$VERSION" | tr -d '\r[:space:]')"
+  VERSION="${VERSION#v}"
+else
+  if [ ! -f "$VERSION_FILE" ]; then
+    echo "ОШИБКА: корневой файл VERSION не найден: $VERSION_FILE" >&2
+    exit 1
+  fi
+  FILE_VERSION="$(tr -d '\r[:space:]' < "$VERSION_FILE")"
+  CALC_VERSION="$FILE_VERSION"
+
+  if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    LAST_TAG="$(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+    if [ -n "$LAST_TAG" ]; then
+      LAST_VERSION="${LAST_TAG#v}"
+      COMMIT_COUNT="$(git rev-list --count "${LAST_TAG}..HEAD" 2>/dev/null || echo 0)"
+      if [ "$COMMIT_COUNT" -gt 0 ]; then
+        COMMIT_BODIES="$(git log "${LAST_TAG}..HEAD" --pretty=format:"%B" | tr -d '\r')"
+        COMMIT_SUBJECTS="$(git log "${LAST_TAG}..HEAD" --pretty=format:"%s" | tr -d '\r')"
+        IFS='.' read -r MAJOR MINOR PATCH <<< "$LAST_VERSION"
+        if printf '%s\n' "$COMMIT_BODIES" | grep -q "BREAKING CHANGE" || printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '!:'; then
+          CALC_VERSION="$((MAJOR + 1)).0.0"
+        elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^feat(\(.+\))?:'; then
+          CALC_VERSION="${MAJOR}.$((MINOR + 1)).0"
+        else
+          CALC_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+        fi
+      else
+        CALC_VERSION="$LAST_VERSION"
+      fi
+    fi
+  fi
+
+  VERSION="$(printf '%s\n%s\n' "$FILE_VERSION" "$CALC_VERSION" | sort -V | tail -n1)"
+fi
 
 if [ -z "$TARGET" ]; then
   UNAME_S="$(uname -s 2>/dev/null || echo "${OS:-}")"
@@ -79,7 +137,7 @@ if ! command -v flutter >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "==> Цель сборки: $TARGET"
+echo "==> Цель сборки: $TARGET | Версия: $VERSION"
 
 if [ "$TARGET" = "windows" ] && command -v taskkill.exe >/dev/null 2>&1; then
   MSYS_NO_PATHCONV=1 taskkill.exe /F /IM Tsundoku.exe >/dev/null 2>&1 || true
@@ -89,10 +147,14 @@ fi
 echo "==> Очистка dist/..."
 rm -rf dist && mkdir -p dist/Tsundoku-Portable
 
+echo "==> Синхронизация версии ($VERSION) в tsundoku-flutter/pubspec.yaml..."
+sed -E "s/^(version:[[:space:]]*)[^\r]*(\r?)$/\1${VERSION}+1\2/" tsundoku-flutter/pubspec.yaml > tsundoku-flutter/pubspec.yaml.tmp
+mv tsundoku-flutter/pubspec.yaml.tmp tsundoku-flutter/pubspec.yaml
+
 # 1. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Windows Release)..."
-  (cd tsundoku-flutter && flutter build windows --release)
+  (cd tsundoku-flutter && flutter build windows --release --build-name="$VERSION" --build-number=1)
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/windows/x64/runner/Release/* dist/Tsundoku-Portable/ui/
   if [ ! -f dist/Tsundoku-Portable/ui/tsundoku_flutter.exe ]; then
@@ -101,7 +163,7 @@ if [ "$TARGET" = "windows" ]; then
   fi
 else
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
-  (cd tsundoku-flutter && flutter build linux --release)
+  (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1)
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/linux/x64/release/bundle/* dist/Tsundoku-Portable/ui/
   chmod +x dist/Tsundoku-Portable/ui/tsundoku_flutter
@@ -116,33 +178,27 @@ fi
 #    выгрузки файла: сервер, трей, воркеры и миграции реальной БД не запускаются.
 echo "==> Шаг 2: Экспорт openapi.json..."
 if [ "$TARGET" = "windows" ]; then
-  MSYS_NO_PATHCONV=1 dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false --nologo -v q
+  MSYS_NO_PATHCONV=1 dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -p:Version="$VERSION" --nologo -v q
   SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll"
   [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
 else
-  dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false --nologo -v q
+  dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -p:Version="$VERSION" --nologo -v q
   SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
   [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/linux-x64/Tsundoku.dll"
 fi
 dotnet "$SERVER_DLL" --export-openapi dist/Tsundoku-Portable/openapi.json
 
 # 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
-# VERSION (опционально) пробрасывается в -p:Version — используется CI-пайплайном релиза.
-VERSION_FLAG=""
-if [ -n "${VERSION:-}" ]; then
-  VERSION_FLAG="-p:Version=${VERSION}"
-fi
-
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r win-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r win-x64 $VERSION_FLAG -o dist/Tsundoku-Portable
+  dotnet publish MediaTracker.Server -c Release -r win-x64 -p:Version="$VERSION" -o dist/Tsundoku-Portable
   if [ ! -f dist/Tsundoku-Portable/Tsundoku.exe ]; then
     echo "ОШИБКА: dist/Tsundoku-Portable/Tsundoku.exe не найден." >&2
     exit 1
   fi
 else
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r linux-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r linux-x64 $VERSION_FLAG -o dist/Tsundoku-Portable
+  dotnet publish MediaTracker.Server -c Release -r linux-x64 -p:Version="$VERSION" -o dist/Tsundoku-Portable
   chmod +x dist/Tsundoku-Portable/Tsundoku
 
   # Нативные библиотеки (.so кодеков и sqlite) не должны мусорить в корне портативной папки:
@@ -217,7 +273,7 @@ cp "$ICON_SRC" "$APPDIR/tsundoku.png"
 ln -sf tsundoku.png "$APPDIR/.DirIcon"
 
 mkdir -p "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/applications"
-cat > "$APPDIR/usr/share/metainfo/io.github.Maikun.Tsundoku.appdata.xml" <<'APPDATA'
+cat > "$APPDIR/usr/share/metainfo/io.github.Maikun.Tsundoku.appdata.xml" <<APPDATA
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>io.github.Maikun.Tsundoku</id>
@@ -238,7 +294,7 @@ cat > "$APPDIR/usr/share/metainfo/io.github.Maikun.Tsundoku.appdata.xml" <<'APPD
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.0" date="2026-11-05"/>
+    <release version="${VERSION}" date="$(date +%Y-%m-%d)"/>
   </releases>
 </component>
 APPDATA

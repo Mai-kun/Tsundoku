@@ -42,6 +42,7 @@ import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
 import '../shared/ui/confirm_modal.dart';
 import '../shared/ui/context_menu_controller.dart';
+import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/ui/toast.dart';
 import '../shared/utils/app_exit.dart';
@@ -162,6 +163,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   @override
   void initState() {
     super.initState();
+    configureTsundokuImageCache();
     if (kIsWeb) {
       try {
         final params = Uri.base.queryParameters;
@@ -594,6 +596,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       return CustomScrollView(
         key: const ValueKey('scroll-home'),
         controller: _controllerFor(viewKey),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.all(24),
@@ -614,6 +617,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       return CustomScrollView(
         key: ValueKey('scroll-cat-$viewKey'),
         controller: _controllerFor(viewKey),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.all(24),

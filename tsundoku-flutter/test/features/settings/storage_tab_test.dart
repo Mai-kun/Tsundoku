@@ -150,6 +150,10 @@ void main() {
     expect(find.text('/home/user/.tsundoku/tracker.db'), findsOneWidget);
     expect(find.text('/home/user/.tsundoku/data/media'), findsOneWidget);
     expect(find.text('/home/user/.tsundoku/data/logs'), findsOneWidget);
+    expect(find.text('Файл настроек (settings.jsonc)'), findsOneWidget);
+    expect(find.text('/home/user/app/settings.jsonc'), findsOneWidget);
+    expect(find.text('Конфигурация хранилища (storage.json)'), findsOneWidget);
+    expect(find.text('/home/user/app/storage.json'), findsOneWidget);
     expect(
       find.text('Новое расположение (куда переместятся данные после сохранения):'),
       findsNothing,

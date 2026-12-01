@@ -55,182 +55,158 @@ class AppearanceTab extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // 1. Language Selector
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(5),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withAlpha(25)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.appearance.languageTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.settingsModal.appearance.languageTitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  t.settingsModal.appearance.languageDescription,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    _buildLangButton(
+                      label: 'Русский',
+                      locale: Locale.ru,
+                      isSelected: currentLocale == Locale.ru,
+                      onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.ru),
+                      theme: theme,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.appearance.languageDescription,
-                    style: TextStyle(fontSize: 12, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      _buildLangButton(
-                        label: 'Русский',
-                        locale: Locale.ru,
-                        isSelected: currentLocale == Locale.ru,
-                        onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.ru),
-                        theme: theme,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildLangButton(
-                        label: 'English',
-                        locale: Locale.en,
-                        isSelected: currentLocale == Locale.en,
-                        onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.en),
-                        theme: theme,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 12),
+                    _buildLangButton(
+                      label: 'English',
+                      locale: Locale.en,
+                      isSelected: currentLocale == Locale.en,
+                      onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.en),
+                      theme: theme,
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const Divider(color: Color(0x14FFFFFF), height: 40),
 
             // App Icon Picker
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(5),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withAlpha(25)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.appearance.appIconTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
-                    ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.settingsModal.appearance.appIconTitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textPrimary,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.appearance.appIconDescription,
-                    style: TextStyle(fontSize: 12, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth > 500;
-                      final defaultCard = _buildIconCard(
-                        iconId: 'default',
-                        title: t.settingsModal.appearance.iconDefaultTitle,
-                        description: t.settingsModal.appearance.iconDefaultDescription,
-                        isSelected: uiSettings.appIcon == 'default',
-                        onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('default'),
-                        theme: theme,
-                      );
-                      final altCard = _buildIconCard(
-                        iconId: 'alt',
-                        title: t.settingsModal.appearance.iconAltTitle,
-                        description: t.settingsModal.appearance.iconAltDescription,
-                        isSelected: uiSettings.appIcon == 'alt',
-                        onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('alt'),
-                        theme: theme,
-                      );
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  t.settingsModal.appearance.appIconDescription,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
+                const SizedBox(height: 16),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWide = constraints.maxWidth > 500;
+                    final defaultCard = _buildIconCard(
+                      iconId: 'default',
+                      title: t.settingsModal.appearance.iconDefaultTitle,
+                      description: t.settingsModal.appearance.iconDefaultDescription,
+                      isSelected: uiSettings.appIcon == 'default',
+                      onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('default'),
+                      theme: theme,
+                    );
+                    final altCard = _buildIconCard(
+                      iconId: 'alt',
+                      title: t.settingsModal.appearance.iconAltTitle,
+                      description: t.settingsModal.appearance.iconAltDescription,
+                      isSelected: uiSettings.appIcon == 'alt',
+                      onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('alt'),
+                      theme: theme,
+                    );
 
-                      if (isWide) {
-                        return Row(
-                          children: [
-                            Expanded(child: defaultCard),
-                            const SizedBox(width: 16),
-                            Expanded(child: altCard),
-                          ],
-                        );
-                      }
-                      return Column(
+                    if (isWide) {
+                      return Row(
                         children: [
-                          defaultCard,
-                          const SizedBox(height: 12),
-                          altCard,
+                          Expanded(child: defaultCard),
+                          const SizedBox(width: 16),
+                          Expanded(child: altCard),
                         ],
                       );
-                    },
-                  ),
-                ],
-              ),
+                    }
+                    return Column(
+                      children: [
+                        defaultCard,
+                        const SizedBox(height: 12),
+                        altCard,
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const Divider(color: Color(0x14FFFFFF), height: 40),
 
             // Accent Color (Coming Soon)
             Opacity(
               opacity: 0.6,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(3),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withAlpha(20)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          t.settingsModal.appearance.accentColorTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        t.settingsModal.appearance.accentColorTitle,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white.withAlpha(20)),
+                        ),
+                        child: Text(
+                          t.settingsModal.appearance.comingSoon.toUpperCase(),
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                            color: theme.textMuted,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white.withAlpha(20)),
-                          ),
-                          child: Text(
-                            t.settingsModal.appearance.comingSoon.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.8,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      t.settingsModal.appearance.accentColorDescription,
-                      style: TextStyle(fontSize: 12, color: theme.textMuted),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        _buildColorSwatch(const Color(0xFF8B5CF6)), // violet
-                        const SizedBox(width: 10),
-                        _buildColorSwatch(const Color(0xFF10B981)), // emerald
-                        const SizedBox(width: 10),
-                        _buildColorSwatch(const Color(0xFF06B6D4)), // cyan
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t.settingsModal.appearance.accentColorDescription,
+                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _buildColorSwatch(const Color(0xFF8B5CF6)), // violet
+                      const SizedBox(width: 10),
+                      _buildColorSwatch(const Color(0xFF10B981)), // emerald
+                      const SizedBox(width: 10),
+                      _buildColorSwatch(const Color(0xFF06B6D4)), // cyan
+                    ],
+                  ),
+                ],
               ),
             ),
           ],

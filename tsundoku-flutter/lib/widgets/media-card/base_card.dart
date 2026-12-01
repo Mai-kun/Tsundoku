@@ -52,11 +52,15 @@ class BaseCard extends ConsumerStatefulWidget {
   /// Hover layer swapped in over [children] (stepper / quick actions).
   final Widget? hover;
 
+  /// Deferred builder for the hover layer when [MediaCardProps.deferHover] is true.
+  final Widget? Function()? hoverBuilder;
+
   const BaseCard({
     super.key,
     required this.props,
     required this.children,
     this.hover,
+    this.hoverBuilder,
   });
 
   @override
@@ -70,8 +74,50 @@ class _BaseCardState extends ConsumerState<BaseCard> {
   /// group-hover/focus-within: passive info → hover layer swap.
   bool _hovered = false;
   bool _focused = false;
+  bool _hoverActivated = false;
+  ValueNotifier<bool>? _isScrollingNotifier;
 
   bool get _hoverActive => _hovered || _focused;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (identical(next, _isScrollingNotifier)) return;
+    _isScrollingNotifier?.removeListener(_handleScrollStateChanged);
+    _isScrollingNotifier = next;
+    _isScrollingNotifier?.addListener(_handleScrollStateChanged);
+    if ((next?.value ?? false) && _hovered) {
+      _hovered = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _isScrollingNotifier?.removeListener(_handleScrollStateChanged);
+    super.dispose();
+  }
+
+  void _handleScrollStateChanged() {
+    // Cards sliding past a stationary cursor during wheel scroll must not
+    // flash hover overlays or queue detail prefetches mid-flight.
+    if ((_isScrollingNotifier?.value ?? false) && _hovered && mounted) {
+      setState(() => _hovered = false);
+    }
+  }
+
+  void _setPointerHover(bool hovered) {
+    if (hovered && (_isScrollingNotifier?.value ?? false)) return;
+    if (_hovered != hovered) {
+      setState(() {
+        _hovered = hovered;
+        if (hovered) _hoverActivated = true;
+      });
+    }
+    if (hovered) {
+      _schedulePrefetch();
+    }
+  }
 
   CardStatusState _buildStatus() {
     final props = widget.props;
@@ -375,16 +421,39 @@ class _BaseCardState extends ConsumerState<BaseCard> {
     final props = widget.props;
     final item = props.item;
     final th = TsundokuTheme.of(context);
-    final status = _buildStatus();
+    final resolvedHover = widget.hover ??
+        (props.deferHover && !_hoverActivated
+            ? null
+            : widget.hoverBuilder?.call());
+
+    final borderRadius = BorderRadius.circular(TsundokuPalette.radiusBox);
+
+    final useAnimatedHover = !props.deferHover || _hoverActivated;
+
+    final passiveLayer = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (props.timeHint != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8), // pb-2
+            child: _TimeHintChip(hint: props.timeHint!),
+          ),
+        widget.children,
+      ],
+    );
 
     return MouseRegion(
-      onEnter: (_) {
-        setState(() => _hovered = true);
-        _schedulePrefetch();
+      onEnter: (_) => _setPointerHover(true),
+      onHover: (_) {
+        if (!_hovered) _setPointerHover(true);
       },
-      onExit: (_) => setState(() => _hovered = false),
+      onExit: (_) => _setPointerHover(false),
       child: Focus(
-        onFocusChange: (focused) => setState(() => _focused = focused),
+        onFocusChange: (focused) => setState(() {
+          _focused = focused;
+          if (focused) _hoverActivated = true;
+        }),
         onKeyEvent: (node, event) {
           _handleKeydown(event);
           return KeyEventResult.handled;
@@ -402,19 +471,14 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           },
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
+            child: Container(
               clipBehavior: Clip.antiAlias, // overflow-hidden
               decoration: BoxDecoration(
                 color: th.bgCanvas, // bg-canvas
-                borderRadius:
-                    BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
+                borderRadius: borderRadius, // rounded-xl
                 border: Border.all(
-                  // border-white/5 → hover:border-white/10
-                  color: _hovered
-                      ? Colors.white.withAlpha(26)
-                      : Colors.white.withAlpha(13),
+                  // border-white/5
+                  color: Colors.white.withAlpha(13),
                 ),
                 boxShadow: [
                   if (_focused)
@@ -441,27 +505,25 @@ class _BaseCardState extends ConsumerState<BaseCard> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  RepaintBoundary(
-                    child: MediaPoster(
-                      src: item.coverUrl != null
-                          ? proxiedExternalCoverUrl(item.coverUrl!)
-                          : null,
-                      alt: item.title,
-                      cacheWidth: 480,
-                      syncing: item.syncStatus == SyncStatus.syncing,
-                      needsReview: item.syncStatus == SyncStatus.needsReview,
-                      badges: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          MediaStatusBadge(
-                            id: 'status-${item.id}',
-                            status: item.status,
-                            onSelect: (next) =>
-                                unawaited(status.changeStatus(next)),
-                          ),
-                          MediaScoreBadge(score: item.score),
-                        ],
-                      ),
+                  MediaPoster(
+                    src: item.coverUrl != null
+                        ? proxiedExternalCoverUrl(item.coverUrl!)
+                        : null,
+                    alt: item.title,
+                    cacheWidth: 360,
+                    syncing: item.syncStatus == SyncStatus.syncing,
+                    needsReview: item.syncStatus == SyncStatus.needsReview,
+                    badges: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MediaStatusBadge(
+                          id: 'status-${item.id}',
+                          status: item.status,
+                          onSelect: (next) =>
+                              unawaited(_buildStatus().changeStatus(next)),
+                        ),
+                        MediaScoreBadge(score: item.score),
+                      ],
                     ),
                   ),
 
@@ -488,25 +550,17 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                       child: Stack(
                         children: [
                           // Пассивная информация: title и author only.
-                          AnimatedOpacity(
-                            opacity: _hoverActive ? 0 : 1,
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutCubic,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (props.timeHint != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8), // pb-2
-                                    child: _TimeHintChip(hint: props.timeHint!),
-                                  ),
-                                widget.children,
-                              ],
-                            ),
-                          ),
+                          if (useAnimatedHover)
+                            AnimatedOpacity(
+                              opacity: _hoverActive ? 0 : 1,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: passiveLayer,
+                            )
+                          else
+                            passiveLayer,
                           // Hover-слой (stepper / quick actions).
-                          if (widget.hover != null)
+                          if (resolvedHover != null)
                             Positioned(
                               left: 0,
                               right: 0,
@@ -514,12 +568,18 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                               child: IgnorePointer(
                                 ignoring: !_hoverActive,
                                 // group-hover:pointer-events-auto
-                                child: AnimatedOpacity(
-                                  opacity: _hoverActive ? 1 : 0,
-                                  duration: const Duration(milliseconds: 180),
-                                  curve: Curves.easeOutCubic,
-                                  child: widget.hover,
-                                ),
+                                child: useAnimatedHover
+                                    ? AnimatedOpacity(
+                                        opacity: _hoverActive ? 1 : 0,
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        curve: Curves.easeOutCubic,
+                                        child: resolvedHover,
+                                      )
+                                    : Opacity(
+                                        opacity: 0,
+                                        child: resolvedHover,
+                                      ),
                               ),
                             ),
                         ],
@@ -548,6 +608,19 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                             fontSize: 12, // text-xs
                             height: 16 / 12, // leading-4
                             color: Color(0xFFFECDD3), // text-rose-200
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_hovered)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: borderRadius,
+                            border: Border.all(
+                              color: Colors.white.withAlpha(26),
+                            ),
                           ),
                         ),
                       ),

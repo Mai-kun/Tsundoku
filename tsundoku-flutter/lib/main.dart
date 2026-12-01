@@ -28,6 +28,7 @@ import 'shared/platform/dev_tools.dart';
 import 'shared/platform/platform.dart';
 import 'shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
 import 'shared/theme/tsundoku_tokens.dart';
+import 'shared/ui/tsundoku_image.dart';
 import 'shared/ui/tsundoku_scroll.dart';
 import 'shared/utils/settings_jsonc_file.dart';
 import 'shared/utils/ui_settings.dart';
@@ -74,6 +75,7 @@ Future<void> main(List<String> args) async {
   } else {
     ensureAppBindingInitialized();
   }
+  configureTsundokuImageCache();
 
   final cliUrl = parseCliUrl(args);
   final initialUrl = parseBaseUrl(args);

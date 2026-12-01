@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using MediaTracker.Server.Common.Cli;
+using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -30,14 +31,15 @@ public sealed class UpdateService(
         var client = httpClientFactory.CreateClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
 
+        var currentVersionStr = AppVersion.Current;
         var response = await client.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
-        if (!response.IsSuccessStatusCode) return new UpdateCheckResultDto(Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.0.0", null, false, false, null, null, null, null, null, null);
+        if (!response.IsSuccessStatusCode) return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
 
         var release = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.GitHubReleaseDto, cancellationToken: ct);
-        if (release is null) return new UpdateCheckResultDto(Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.0.0", null, false, false, null, null, null, null, null, null);
+        if (release is null) return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
 
-        var currentVersion = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0);
-        var latestVersion = Version.TryParse(release.tag_name.TrimStart('v'), out var v) ? v : new Version(0, 0, 0);
+        var currentVersion = AppVersion.CurrentComparable;
+        var latestVersion = AppVersion.ParseComparable(release.tag_name);
 
         var isUpdateAvailable = latestVersion > currentVersion;
 
@@ -47,7 +49,7 @@ public sealed class UpdateService(
         var canSelfUpdate = !CommandLineOptions.IsRunningInContainer && asset != null;
 
         return new UpdateCheckResultDto(
-            currentVersion.ToString(),
+            currentVersionStr,
             release.tag_name,
             isUpdateAvailable,
             canSelfUpdate,

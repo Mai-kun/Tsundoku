@@ -64,11 +64,27 @@ class ContextMenu extends ConsumerStatefulWidget {
   ConsumerState<ContextMenu> createState() => _ContextMenuState();
 }
 
-class _ContextMenuState extends ConsumerState<ContextMenu> {
+class _ContextMenuState extends ConsumerState<ContextMenu>
+    with SingleTickerProviderStateMixin {
   Offset? _renderedPosition;
   bool _isPositioned = false;
   String? _expandedSubmenu;
   bool _openSubmenuToLeft = false;
+
+  late final AnimationController _animController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 140),
+  );
+  late final Animation<double> _fadeAnim = CurvedAnimation(
+    parent: _animController,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<double> _scaleAnim =
+      Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
+  late final Animation<Offset> _slideAnim = Tween<Offset>(
+    begin: const Offset(0, -0.025),
+    end: Offset.zero,
+  ).animate(_fadeAnim);
 
   // Hold-to-delete: один общий контроллер с замыканиями на state (актуальный
   // heldItem читается в момент завершения холда — 1-в-1 с исходником).
@@ -96,12 +112,14 @@ class _ContextMenuState extends ConsumerState<ContextMenu> {
 
   @override
   void dispose() {
+    _animController.dispose();
     _menuHold.dispose();
     super.dispose();
   }
 
   void _resetForOpen(ContextMenuState state) {
     _menuHold.dispose();
+    _animController.reset();
     _heldItem = null;
     _heldItemId = null;
     _hintItemId = null;
@@ -115,6 +133,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu> {
         _renderedPosition = _updatePosition(state);
         _isPositioned = true;
       });
+      _animController.forward(from: 0.0);
     });
   }
 
@@ -180,37 +199,48 @@ class _ContextMenuState extends ConsumerState<ContextMenu> {
             top: position.dy,
             child: Opacity(
               opacity: isPositioned ? 1.0 : 0.0, // visibility hidden до позиции
-              child: ListenableBuilder(
-                listenable: _menuHold.changes,
-                builder: (context, _) => _MenuPanel(
-                  items: state.items,
-                  deletingLabel: t.holdToDelete.deleting,
-                  hintLabel: t.holdToDelete.hint,
-                  title: t.contextMenu.title,
-                  onEscape: _closeMenu,
-                  expandedSubmenu: _expandedSubmenu,
-                  openSubmenuToLeft: _openSubmenuToLeft,
-                  onSubmenuToggle: (id) {
-                    setState(() {
-                      _expandedSubmenu = _expandedSubmenu == id ? null : id;
-                    });
-                  },
-                  onSubmenuClose: () {
-                    setState(() => _expandedSubmenu = null);
-                    _closeMenu();
-                  },
-                  heldItemId: _heldItemId,
-                  hintItemId: _hintItemId,
-                  menuHold: _menuHold,
-                  heldItem: _heldItem,
-                  onHoldStart: (item) {
-                    setState(() {
-                      _heldItem = item;
-                      _heldItemId = item.id;
-                    });
-                    _menuHold.press();
-                  },
-                  onHoldRelease: () => _menuHold.release(),
+              child: FadeTransition(
+                opacity: _fadeAnim,
+                child: SlideTransition(
+                  position: _slideAnim,
+                  child: ScaleTransition(
+                    scale: _scaleAnim,
+                    alignment: Alignment.topLeft,
+                    child: ListenableBuilder(
+                      listenable: _menuHold.changes,
+                      builder: (context, _) => _MenuPanel(
+                        items: state.items,
+                        deletingLabel: t.holdToDelete.deleting,
+                        hintLabel: t.holdToDelete.hint,
+                        title: t.contextMenu.title,
+                        onEscape: _closeMenu,
+                        expandedSubmenu: _expandedSubmenu,
+                        openSubmenuToLeft: _openSubmenuToLeft,
+                        onSubmenuToggle: (id) {
+                          setState(() {
+                            _expandedSubmenu =
+                                _expandedSubmenu == id ? null : id;
+                          });
+                        },
+                        onSubmenuClose: () {
+                          setState(() => _expandedSubmenu = null);
+                          _closeMenu();
+                        },
+                        heldItemId: _heldItemId,
+                        hintItemId: _hintItemId,
+                        menuHold: _menuHold,
+                        heldItem: _heldItem,
+                        onHoldStart: (item) {
+                          setState(() {
+                            _heldItem = item;
+                            _heldItemId = item.id;
+                          });
+                          _menuHold.press();
+                        },
+                        onHoldRelease: () => _menuHold.release(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -425,10 +455,8 @@ class _MenuItemButton extends StatelessWidget {
                           color: danger || active ? hoverText : _iconColor),
                     ),
                   Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: _EllipsisTooltipText(
+                      label: label,
                       style: TextStyle(fontSize: 13, color: textColor),
                     ),
                   ),
@@ -556,10 +584,8 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
                                 color: isDanger ? _dangerText : _iconColor),
                           ),
                         Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: _EllipsisTooltipText(
+                            label: label,
                             style: TextStyle(
                                 fontSize: 13,
                                 color: isDanger ? _dangerText : _itemText),
@@ -574,6 +600,50 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Показывает tooltip после 3 секунд наведения, только если текст обрезается.
+class _EllipsisTooltipText extends StatelessWidget {
+  final String label;
+  final TextStyle style;
+
+  const _EllipsisTooltipText({
+    required this.label,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+
+    if (label.isEmpty) return textWidget;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth) return textWidget;
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+
+        if (!painter.didExceedMaxLines || Overlay.maybeOf(context) == null) {
+          return textWidget;
+        }
+        return Tooltip(
+          message: label,
+          waitDuration: const Duration(milliseconds: 1500),
+          child: textWidget,
+        );
+      },
     );
   }
 }

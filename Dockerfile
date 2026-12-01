@@ -6,6 +6,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 RUN apk add --no-cache clang build-base zlib-dev
 WORKDIR /app
+# csproj reads the single source of truth ../VERSION at restore time.
+COPY VERSION ./
 COPY MediaTracker.Server/MediaTracker.Server.csproj MediaTracker.Server/
 RUN dotnet restore MediaTracker.Server/MediaTracker.Server.csproj
 COPY MediaTracker.Server/ MediaTracker.Server/

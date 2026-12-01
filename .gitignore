@@ -520,6 +520,9 @@ Python/
 tsundoku-flutter/linux/flutter/generated_*
 tsundoku-flutter/windows/flutter/generated_*
 
+# Local visual-feedback pins from the Flutter Agentation MCP tool
+tsundoku-flutter/.flutter_agentation/
+
 # go-task state/cache directory (task audit artifacts)
 .task/
 

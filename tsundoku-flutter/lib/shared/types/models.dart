@@ -2698,6 +2698,8 @@ class StorageSettings {
   final StoragePathsInfo? defaultPaths;
   final StoragePathsInfo? portablePaths;
   final StoragePathsInfo? customPaths;
+  final String? settingsFilePath;
+  final String? storageConfigFilePath;
 
   const StorageSettings({
     required this.mode,
@@ -2711,6 +2713,8 @@ class StorageSettings {
     this.defaultPaths,
     this.portablePaths,
     this.customPaths,
+    this.settingsFilePath,
+    this.storageConfigFilePath,
   });
 
   factory StorageSettings.fromJson(Map<String, dynamic> json) =>
@@ -2738,6 +2742,8 @@ class StorageSettings {
             ? StoragePathsInfo.fromJson(
                 json['customPaths'] as Map<String, dynamic>)
             : null,
+        settingsFilePath: _str(json['settingsFilePath']),
+        storageConfigFilePath: _str(json['storageConfigFilePath']),
       );
 
   static StoragePathsInfo fallbackLayout(String root, {bool isPortable = false}) {
@@ -2796,6 +2802,34 @@ class StorageSettings {
     }
   }
 
+  static String _parentDir(String path) {
+    final trimmed = path.replaceAll(RegExp(r'[\\/]+$'), '');
+    final idx = trimmed.lastIndexOf(RegExp(r'[\\/]'));
+    return idx > 0 ? trimmed.substring(0, idx) : trimmed;
+  }
+
+  String get resolvedSettingsFilePath {
+    if (settingsFilePath != null && settingsFilePath!.isNotEmpty) {
+      return settingsFilePath!;
+    }
+    final base = isDevSandbox
+        ? resolvedCurrentPaths.rootDirectory
+        : _parentDir(portableDirectory);
+    final sep = base.contains('\\') ? '\\' : '/';
+    return '$base${sep}settings.jsonc';
+  }
+
+  String get resolvedStorageConfigFilePath {
+    if (storageConfigFilePath != null && storageConfigFilePath!.isNotEmpty) {
+      return storageConfigFilePath!;
+    }
+    final base = isDevSandbox
+        ? resolvedCurrentPaths.rootDirectory
+        : _parentDir(portableDirectory);
+    final sep = base.contains('\\') ? '\\' : '/';
+    return '$base${sep}storage.json';
+  }
+
   @override
   bool operator ==(Object other) =>
       other is StorageSettings &&
@@ -2809,7 +2843,9 @@ class StorageSettings {
       other.currentPaths == currentPaths &&
       other.defaultPaths == defaultPaths &&
       other.portablePaths == portablePaths &&
-      other.customPaths == customPaths;
+      other.customPaths == customPaths &&
+      other.settingsFilePath == settingsFilePath &&
+      other.storageConfigFilePath == storageConfigFilePath;
 
   @override
   int get hashCode => Object.hash(
@@ -2823,7 +2859,9 @@ class StorageSettings {
       currentPaths,
       defaultPaths,
       portablePaths,
-      customPaths);
+      customPaths,
+      settingsFilePath,
+      storageConfigFilePath);
 }
 
 /// Payload выбора/смены режима хранилища (отправляется на сервер).

@@ -109,27 +109,33 @@ class MediaGrid extends ConsumerWidget {
         label: res.sessionLabel, canFinishNow: res.canFinishNow);
   }
 
-  Widget _card(WidgetRef ref, MediaItem item, Translations t) {
-    final locale = ref.watch(i18nProvider);
+  Widget _card(MediaItem item, Translations t, Locale locale, WidgetRef ref) {
     final timeHint = _timeHint(ref, item, locale);
+    final key = ValueKey<String>(item.id);
 
-    final card = MediaCard(props: MediaCardProps(
-      item: item,
-      timeHint: timeHint,
-      showProgress: showProgress,
-      onOpen: onOpen,
-      onProgress: onProgress,
-      onProgressCommitted: onProgressCommitted,
-      onStatusChange: onStatusChange,
-      onDelete: onDelete,
-      onEdit: onEdit,
-      onEpisodeStep: onEpisodeStep,
-    ));
+    final remove = onRemoveFromList;
 
-    final removeFromList = onRemoveFromList;
-    if (removeFromList == null) return card;
+    final card = MediaCard(
+      key: remove == null ? key : null,
+      props: MediaCardProps(
+        item: item,
+        timeHint: timeHint,
+        showProgress: showProgress,
+        deferHover: true,
+        onOpen: onOpen,
+        onProgress: onProgress,
+        onProgressCommitted: onProgressCommitted,
+        onStatusChange: onStatusChange,
+        onDelete: onDelete,
+        onEdit: onEdit,
+        onEpisodeStep: onEpisodeStep,
+      ),
+    );
+
+    if (remove == null) return card;
 
     return Stack(
+      key: key,
       clipBehavior: Clip.none,
       children: [
         card,
@@ -138,7 +144,7 @@ class MediaGrid extends ConsumerWidget {
           right: 8, // right-2
           child: _RemoveFromListButton(
             semanticLabel: t.views.listRemoveItem,
-            onPressed: () => unawaited(removeFromList(item)),
+            onPressed: () => unawaited(remove(item)),
           ),
         ),
       ],
@@ -268,6 +274,10 @@ class MediaGrid extends ConsumerWidget {
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final columnsCount = columnsForWidth(viewportWidth);
 
+    final indexById = <String, int>{
+      for (var i = 0; i < items.length; i++) items[i].id: i,
+    };
+
     slivers.add(SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columnsCount,
@@ -276,20 +286,13 @@ class MediaGrid extends ConsumerWidget {
         childAspectRatio: 2 / 3, // aspect-[2/3]: титул живёт на постере
       ),
       delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final item = items[index];
-          return _card(ref, item, t);
-        },
+        (context, index) => _card(items[index], t, locale, ref),
         childCount: items.length,
+        addAutomaticKeepAlives: false,
         addRepaintBoundaries: true,
         // Ключи карточек 1-в-1 с {#each items (item.id)} — keyed each.
-        findChildIndexCallback: (key) {
-          final valueKey = key as ValueKey<String>?;
-          if (valueKey == null) return null;
-          final id = valueKey.value;
-          final index = items.indexWhere((i) => i.id == id);
-          return index < 0 ? null : index;
-        },
+        findChildIndexCallback: (key) =>
+            key is ValueKey<String> ? indexById[key.value] : null,
       ),
     ));
 

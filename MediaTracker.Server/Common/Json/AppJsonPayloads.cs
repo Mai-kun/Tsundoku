@@ -31,7 +31,9 @@ public sealed record StorageInfoResponse(
     StoragePathsDto? DefaultPaths = null,
     StoragePathsDto? PortablePaths = null,
     StoragePathsDto? CustomPaths = null,
-    bool IsDevSandbox = false);
+    bool IsDevSandbox = false,
+    string? SettingsFilePath = null,
+    string? StorageConfigFilePath = null);
 
 /// <summary>POST /api/settings/storage response: whether the backend scheduled a restart.</summary>
 public sealed record StorageRestartResponse(bool RestartScheduled);

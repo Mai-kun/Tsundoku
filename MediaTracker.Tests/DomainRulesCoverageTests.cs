@@ -259,7 +259,7 @@ public class DomainRulesCoverageTests
         movie.OriginalLanguage.Should().Be("en");
         movie.CountryOfOrigin.Should().Be("US");
         movie.OriginalTitle.Should().Be("Original");
-        movie.Genres.Should().Be("Sci-Fi");
+        movie.Genres.Should().Be("sci_fi");
         movie.ReleaseYear.Should().Be(2021);
         movie.ReleaseStatus.Should().Be("HIATUS");
     }
@@ -418,7 +418,7 @@ public class DomainRulesCoverageTests
         manga.LastActivityAt.Should().Be(stamp);
         manga.TranslatedSynopsis.Should().Be("ts");
         manga.TranslationLanguage.Should().Be("ru");
-        manga.Genres.Should().Be("Sci-Fi, RPG");
+        manga.Genres.Should().Be("sci_fi, rpg");
         manga.Tags.Should().Be("t1,t2");
         manga.UnlockedAchievements.Should().Be("ach");
         manga.WatchedOn.Should().Be("Kinopoisk");

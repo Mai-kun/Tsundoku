@@ -1,0 +1,13 @@
+{
+  "@all": "Filter chip showing items of any tracking status",
+  "all": "All",
+  "completed": "Completed",
+  "dropped": "Dropped",
+  "inProgress": "In progress",
+  "@label": "Section or field label for the media tracking status",
+  "label": "Status",
+  "@paused": "Media status meaning watching/reading is temporarily on hold",
+  "paused": "On hold",
+  "@planned": "Media status meaning the user plans to start this title",
+  "planned": "Planned"
+}

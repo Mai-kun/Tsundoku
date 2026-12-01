@@ -1,8 +1,10 @@
 using System.Net;
-using MediaTracker.Server.Infrastructure.Persistence;
-using Serilog;
-
+using System.Net.Sockets;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
+using MediaTracker.Server.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
+using Serilog;
 
 namespace MediaTracker.Server.Infrastructure.Security;
 
@@ -10,7 +12,6 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        // Allow CORS preflight requests
         if (HttpMethods.IsOptions(context.Request.Method))
         {
             await next(context);
@@ -28,46 +29,61 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
             return;
         }
 
+        var settings = context.RequestServices.GetService<IUnifiedSettingsService>();
+        var authMode = AuthRequirementModes.NormalizeOrDefault(settings?.Current?.Network?.AuthRequirementMode);
+
         var authHeader = context.Request.Headers.Authorization.ToString();
         var apiKeyHeader = context.Request.Headers["X-Api-Key"].ToString();
+        var token = ExtractToken(authHeader, apiKeyHeader);
         var hasAuthHeader = !string.IsNullOrWhiteSpace(authHeader) || !string.IsNullOrWhiteSpace(apiKeyHeader);
-        var isTrustedNetwork = IsTrustedLocalOrLanAddress(context.Connection.RemoteIpAddress);
 
-        // Local loopback and LAN access without explicit token headers is trusted (frictionless UI mode)
-        if (isTrustedNetwork && !hasAuthHeader)
+        if (!hasAuthHeader)
         {
+            if (IsTokenRequired(context, authMode))
+            {
+                await ReturnProblemAsync(
+                    context,
+                    StatusCodes.Status401Unauthorized,
+                    "Unauthorized",
+                    "API token is required for this request.");
+                return;
+            }
+
             await next(context);
             return;
         }
 
-        // Remote request or explicit token header provided: authenticate token
-        string? token = null;
-        if (!string.IsNullOrWhiteSpace(authHeader))
-        {
-            const string bearerPrefix = "Bearer ";
-            token = authHeader.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase)
-                ? authHeader[bearerPrefix.Length..].Trim()
-                : authHeader.Trim();
-        }
-        else if (!string.IsNullOrWhiteSpace(apiKeyHeader))
-        {
-            token = apiKeyHeader.Trim();
-        }
-
         if (string.IsNullOrEmpty(token))
         {
-            await ReturnUnauthorizedAsync(context, "API token is required for remote access");
+            await ReturnProblemAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "API token is invalid.");
             return;
         }
 
         var tokenHash = ApiTokenHelper.ComputeHash(token);
         var db = context.RequestServices.GetRequiredService<AppDbContext>();
-
-        var apiToken = await db.GetApiTokenByHashAsync(tokenHash, default);
+        var apiToken = await db.GetApiTokenByHashAsync(tokenHash, context.RequestAborted);
 
         if (apiToken is null || apiToken.ExpiresAt is { } exp && exp <= DateTime.UtcNow)
         {
-            await ReturnUnauthorizedAsync(context, "Invalid or expired API token");
+            await ReturnProblemAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "Invalid or expired API token.");
+            return;
+        }
+
+        if (!ApiEndpointScopes.IsTokenAllowed(apiToken, context.Request.Method, path, out var denialReason))
+        {
+            await ReturnProblemAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                denialReason ?? "API token does not have permission for this action.");
             return;
         }
 
@@ -94,83 +110,134 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static bool IsTrustedLocalOrLanAddress(IPAddress? address)
+    public static bool IsTokenRequired(HttpContext context, string authMode)
     {
-        if (address is null)
+        var normalizedMode = AuthRequirementModes.NormalizeOrDefault(authMode);
+        if (normalizedMode == AuthRequirementModes.Disabled)
+        {
+            return false;
+        }
+
+        if (normalizedMode == AuthRequirementModes.Always)
         {
             return true;
         }
 
+        var (isLoopback, isPrivateOrLan) = ClassifyClientNetwork(context);
+        return normalizedMode switch
+        {
+            AuthRequirementModes.PublicIpOnly => !(isLoopback || isPrivateOrLan),
+            AuthRequirementModes.ExternalOnly => !isLoopback,
+            _ => !(isLoopback || isPrivateOrLan),
+        };
+    }
+
+    public static (bool IsLoopback, bool IsPrivateOrLan) ClassifyClientNetwork(HttpContext context)
+    {
+        var remoteIp = NormalizeIp(context.Connection.RemoteIpAddress);
+        if (remoteIp is not null && !IsLoopbackAddress(remoteIp) && !IsPrivateOrLanAddress(remoteIp))
+        {
+            // Never trust X-Forwarded-For from an untrusted public peer.
+            return (false, false);
+        }
+
+        var forwardedRaw = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(forwardedRaw))
+        {
+            var firstIp = forwardedRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault();
+            if (!IPAddress.TryParse(firstIp, out var forwardedIp))
+            {
+                return (false, false);
+            }
+
+            forwardedIp = NormalizeIp(forwardedIp)!;
+            return (IsLoopbackAddress(forwardedIp), IsPrivateOrLanAddress(forwardedIp));
+        }
+
+        var realIpRaw = context.Request.Headers["X-Real-IP"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(realIpRaw))
+        {
+            if (!IPAddress.TryParse(realIpRaw.Trim(), out var realIp))
+            {
+                return (false, false);
+            }
+
+            realIp = NormalizeIp(realIp)!;
+            return (IsLoopbackAddress(realIp), IsPrivateOrLanAddress(realIp));
+        }
+
+        if (remoteIp is null)
+        {
+            return (true, true);
+        }
+
+        return (IsLoopbackAddress(remoteIp), IsPrivateOrLanAddress(remoteIp));
+    }
+
+    private static IPAddress? NormalizeIp(IPAddress? address) =>
+        address is not null && address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+
+    private static bool IsLoopbackAddress(IPAddress address) => IPAddress.IsLoopback(address);
+
+    private static bool IsPrivateOrLanAddress(IPAddress address)
+    {
         if (IPAddress.IsLoopback(address))
         {
             return true;
         }
 
-        if (address.IsIPv4MappedToIPv6)
+        if (address.AddressFamily == AddressFamily.InterNetwork)
         {
-            address = address.MapToIPv4();
-        }
-
-        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-        {
-            if (IPAddress.IsLoopback(address))
-            {
-                return true;
-            }
-
             Span<byte> bytes = stackalloc byte[4];
-            if (address.TryWriteBytes(bytes, out _))
+            if (!address.TryWriteBytes(bytes, out _))
             {
-                // 10.0.0.0/8 (10.x.x.x)
-                if (bytes[0] == 10)
-                {
-                    return true;
-                }
-
-                // 172.16.0.0/12 (172.16.x.x - 172.31.x.x)
-                if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-                {
-                    return true;
-                }
-
-                // 192.168.0.0/16 (192.168.x.x)
-                if (bytes[0] == 192 && bytes[1] == 168)
-                {
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            return bytes[0] == 10
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 169 && bytes[1] == 254);
         }
 
-        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
-            // IPv6 Link-Local (fe80::/10)
             if (address.IsIPv6LinkLocal)
             {
                 return true;
             }
 
             Span<byte> bytes = stackalloc byte[16];
-            if (address.TryWriteBytes(bytes, out _))
-            {
-                // IPv6 Unique Local Address fc00::/7 (fc00::/8 and fd00::/8)
-                if ((bytes[0] & 0xFE) == 0xFC)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return address.TryWriteBytes(bytes, out _) && (bytes[0] & 0xFE) == 0xFC;
         }
 
         return false;
     }
 
-    private static async Task ReturnUnauthorizedAsync(HttpContext context, string detail)
+    private static string? ExtractToken(string authHeader, string apiKeyHeader)
     {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        context.Response.ContentType = "application/json; charset=utf-8";
-        await context.Response.WriteAsJsonAsync(new ApiErrorDetail(detail), AppJsonSerializerContext.Default.ApiErrorDetail);
+        if (!string.IsNullOrWhiteSpace(authHeader))
+        {
+            const string bearerPrefix = "Bearer ";
+            return authHeader.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase)
+                ? authHeader[bearerPrefix.Length..].Trim()
+                : authHeader.Trim();
+        }
+
+        return !string.IsNullOrWhiteSpace(apiKeyHeader) ? apiKeyHeader.Trim() : null;
+    }
+
+    private static async Task ReturnProblemAsync(HttpContext context, int statusCode, string title, string detail)
+    {
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/problem+json; charset=utf-8";
+        var problem = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Detail = detail,
+        };
+        await context.Response.WriteAsJsonAsync(problem, AppJsonSerializerContext.Default.ProblemDetails);
     }
 }

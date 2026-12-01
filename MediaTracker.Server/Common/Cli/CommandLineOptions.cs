@@ -12,6 +12,7 @@ public sealed class CommandLineOptions
     public const string DefaultServerUrl = "http://127.0.0.1:5000";
 
     public int? Port { get; private set; }
+    public string? Host { get; private set; }
     public string? ServerUrl { get; private set; }
     public string? DataDirectory { get; private set; }
     public bool MigrateOnly { get; private set; }
@@ -19,11 +20,26 @@ public sealed class CommandLineOptions
     public bool RunSelfCheck { get; private set; }
     public bool IsDevMode { get; private set; }
 
-    /// <summary>Skip the tray icon and the automatic browser window (services, containers).</summary>
+    /// <summary>Skip the tray icon and the automatic UI window (services, containers).</summary>
     public bool IsHeadless { get; private set; }
 
     /// <summary>Keep the process in the tray without surfacing the UI (autostart, shortcuts).</summary>
     public bool StartMinimized { get; private set; }
+
+    /// <summary>Started with --no-ui / --no-browser: do not launch desktop UI and bind 0.0.0.0 by default.</summary>
+    public bool NoUi { get; private set; }
+
+    /// <summary>
+    /// Listening host address from CLI flags: explicit --host wins; otherwise 0.0.0.0 in
+    /// --no-ui / --no-browser / --headless modes so LAN/remote clients can connect, or 127.0.0.1
+    /// for local desktop runs.
+    /// </summary>
+    public string EffectiveHost =>
+        !string.IsNullOrWhiteSpace(Host)
+            ? Host
+            : (NoUi || IsHeadless)
+                ? "0.0.0.0"
+                : "127.0.0.1";
 
     /// <summary>
     /// Internal: PID окна Chromium, пережившего перезапуск (--adopt-browser-pid). Новый процесс
@@ -87,8 +103,13 @@ public sealed class CommandLineOptions
                 case "--client-only":
                     break;
 
-                // Start in the tray without opening the UI (autostart, shortcuts, internal restart).
+                // Start without opening the UI; --no-ui/--no-browser also enable network bind (0.0.0.0).
                 case "--no-browser":
+                case "--no-ui":
+                    options.StartMinimized = true;
+                    options.NoUi = true;
+                    break;
+
                 case "--tray":
                 case "--minimized":
                     options.StartMinimized = true;
@@ -172,6 +193,29 @@ public sealed class CommandLineOptions
                         }
 
                         options.Port = port;
+                        break;
+                    }
+
+                case "--host":
+                    {
+                        if (!TryTakeValue(args, ref i, out var host) || string.IsNullOrWhiteSpace(host))
+                        {
+                            return options.WithError($"Missing value for '{arg}'.");
+                        }
+
+                        options.Host = host.Trim();
+                        break;
+                    }
+
+                case var h when h.StartsWith("--host=", StringComparison.Ordinal):
+                    {
+                        var host = h["--host=".Length..].Trim();
+                        if (string.IsNullOrEmpty(host))
+                        {
+                            return options.WithError("Missing value for '--host='.");
+                        }
+
+                        options.Host = host;
                         break;
                     }
 
@@ -271,13 +315,15 @@ public sealed class CommandLineOptions
 
             Options:
               --headless, --server-only    Run without the tray icon and without opening a
-                                         browser window (systemd, Docker, scripts).
+                                         UI window (systemd, Docker, scripts; binds 0.0.0.0).
               --tray, --minimized          Start in the tray; the UI is not opened automatically.
-              --no-browser                 Do not launch browser window on startup.
+              --no-browser, --no-ui        Do not launch UI window on startup (binds 0.0.0.0).
               --import-offline-db          Import anime-offline-database into anime_offline.db.
               --offline-dump <path>        Custom path to anime-offline-database.json(l).
               --gui, --client-only         Legacy no-op.
               --server-url <url>           Address the UI connects to. Default: http://127.0.0.1:5000
+              --host <addr>                Override the Kestrel bind address.
+                                         Default: 127.0.0.1 (0.0.0.0 with --no-ui/--headless)
               --port <number>, -p <number> Override the Kestrel listening port. Default: 5000
               --data-dir <path>            Base folder for tracker.db, logs and covers.
                                          Default: %LOCALAPPDATA%\Tsundoku (current directory in Docker)
@@ -285,12 +331,12 @@ public sealed class CommandLineOptions
               --migrate-only               Apply database migrations and exit with code 0.
               --export-openapi <path>     Build the host in memory, write the OpenAPI schema
                                          (openapi.json) to <path> and exit. The server, tray,
-                                         browser and DB migrations are not started.
+                                         UI and DB migrations are not started.
               --help, -h                   Show this help and exit.
 
             Examples:
-              Tsundoku                                          Server + tray + UI in the browser
-              Tsundoku --port 8080                              Web server on port 8080
+              Tsundoku                                          Server + tray + native Flutter UI
+              Tsundoku --no-ui --port 8080                      Network server on 0.0.0.0:8080
               Tsundoku --port 5050 --data-dir D:\TsundokuData   Custom storage location
               Tsundoku --headless                               Pure service (no tray, no UI)
               Tsundoku --migrate-only                           CI/CD migration step

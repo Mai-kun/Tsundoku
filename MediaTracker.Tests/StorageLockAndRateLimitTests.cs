@@ -1,5 +1,6 @@
 using System.Net;
 using FluentAssertions;
+using MediaTracker.Server.Common.Cli;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -93,6 +94,161 @@ public class StorageLockAndRateLimitTests
         finally
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void AppPaths_PortableMode_ShouldResolveAllPathsInsideDataFolder()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_portable_" + Guid.NewGuid().ToString("N"));
+        var portableRoot = Path.Combine(tempDir, "data");
+
+        try
+        {
+            var paths = new AppPaths(portableRoot, isDevelopment: false, mode: "portable");
+
+            paths.DataDirectory.Should().Be(Path.GetFullPath(portableRoot));
+            paths.DatabaseFilePath.Should().Be(Path.Combine(portableRoot, "tracker.db"));
+            paths.MediaDirectory.Should().Be(Path.Combine(portableRoot, "media"));
+            paths.CoversDirectory.Should().Be(Path.Combine(portableRoot, "covers"));
+            paths.LogsDirectory.Should().Be(Path.Combine(portableRoot, "logs"));
+            paths.SearchCacheDbPath.Should().Be(Path.Combine(portableRoot, "search_cache.db"));
+            paths.OfflineDirectory.Should().Be(Path.Combine(portableRoot, "offline"));
+
+            Directory.Exists(paths.MediaDirectory).Should().BeTrue();
+            Directory.Exists(paths.CoversDirectory).Should().BeTrue();
+            Directory.Exists(paths.LogsDirectory).Should().BeTrue();
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void AppPaths_ResolveLayout_ShouldKeepPortableInsideDataAndDefaultInDataSubdir()
+    {
+        var appDataRoot = Path.Combine(Path.GetTempPath(), "tsundoku_def_" + Guid.NewGuid().ToString("N"));
+        var portableRoot = Path.Combine(appDataRoot, "data");
+
+        var defaultLayout = AppPaths.ResolveLayout(appDataRoot, isDevelopment: false, mode: "default");
+        defaultLayout.DatabaseFilePath.Should().Be(Path.Combine(appDataRoot, "tracker.db"));
+        defaultLayout.MediaDirectory.Should().Be(Path.Combine(appDataRoot, "data", "media"));
+        defaultLayout.LogsDirectory.Should().Be(Path.Combine(appDataRoot, "data", "logs"));
+
+        var portableLayout = AppPaths.ResolveLayout(portableRoot, isDevelopment: false, mode: "portable");
+        portableLayout.DatabaseFilePath.Should().Be(Path.Combine(portableRoot, "tracker.db"));
+        portableLayout.MediaDirectory.Should().Be(Path.Combine(portableRoot, "media"));
+        portableLayout.LogsDirectory.Should().Be(Path.Combine(portableRoot, "logs"));
+    }
+
+    [Fact]
+    public void AppPaths_DevSandbox_ShouldIsolateAllPathsInsideDataDevRegardlessOfConfigOrCli()
+    {
+        var devRoot = AppPaths.GetDevSandboxRoot();
+        var systemRoot = AppPaths.GetSystemDataRoot();
+        var storageConfigPath = AppPaths.GetStorageConfigPath(isDevSandbox: true);
+
+        try
+        {
+            if (File.Exists(storageConfigPath))
+            {
+                File.Delete(storageConfigPath);
+            }
+
+            // 1. Deleted/missing config -> strictly inside data-dev
+            var missingCfgPaths = AppPaths.Create(CommandLineOptions.Parse([]), isDevelopment: true, isDevSandbox: true);
+            AssertAllPathsInsideDevSandbox(missingCfgPaths, devRoot, systemRoot);
+            missingCfgPaths.IsFirstRunSetupRequired.Should().BeFalse();
+
+            // 2. storage.json with mode = "default" -> still strictly inside data-dev
+            Directory.CreateDirectory(Path.GetDirectoryName(storageConfigPath)!);
+            File.WriteAllText(storageConfigPath, "{\"mode\":\"default\"}");
+            var defaultCfgPaths = AppPaths.Create(CommandLineOptions.Parse([]), isDevelopment: true, isDevSandbox: true);
+            AssertAllPathsInsideDevSandbox(defaultCfgPaths, devRoot, systemRoot);
+
+            // 3. storage.json with mode = "custom" pointing to %LOCALAPPDATA%\Tsundoku -> blocked & isolated
+            var escapedSystemRoot = systemRoot.Replace("\\", "\\\\");
+            File.WriteAllText(storageConfigPath, $"{{\"mode\":\"custom\",\"customPath\":\"{escapedSystemRoot}\"}}");
+            var customCfgPaths = AppPaths.Create(CommandLineOptions.Parse([]), isDevelopment: true, isDevSandbox: true);
+            AssertAllPathsInsideDevSandbox(customCfgPaths, devRoot, systemRoot);
+
+            // 4. Explicit --data-dir pointing to %LOCALAPPDATA%\Tsundoku -> blocked & isolated
+            var cliBlockedPaths = AppPaths.Create(
+                CommandLineOptions.Parse(["--data-dir", systemRoot]),
+                isDevelopment: true,
+                isDevSandbox: true);
+            AssertAllPathsInsideDevSandbox(cliBlockedPaths, devRoot, systemRoot);
+
+            // 5. Discovery & config paths never point to systemRoot
+            AppPaths.GetServerInstancePaths(isDevSandbox: true)
+                .Should().AllSatisfy(p => AppPaths.IsPathInsideDirectory(p, devRoot).Should().BeTrue());
+            AppPaths.IsPathInsideDirectory(AppPaths.GetStorageConfigPath(isDevSandbox: true), devRoot).Should().BeTrue();
+        }
+        finally
+        {
+            if (File.Exists(storageConfigPath))
+            {
+                try { File.Delete(storageConfigPath); } catch { }
+            }
+        }
+    }
+
+    [Fact]
+    public void AppPaths_ReleaseMode_ShouldSupportDefaultPortableAndCustomModes()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_rel_" + Guid.NewGuid().ToString("N"));
+        var defaultRoot = Path.Combine(tempDir, "default-root");
+        var portableRoot = Path.Combine(tempDir, "data");
+        var customRoot = Path.Combine(tempDir, "custom-root");
+
+        try
+        {
+            var defaultPaths = new AppPaths(defaultRoot, isDevelopment: false, mode: "default", isDevSandbox: false);
+            defaultPaths.IsDevSandboxEnabled.Should().BeFalse();
+            defaultPaths.DatabaseFilePath.Should().Be(Path.Combine(defaultRoot, "tracker.db"));
+            defaultPaths.MediaDirectory.Should().Be(Path.Combine(defaultRoot, "data", "media"));
+            defaultPaths.LogsDirectory.Should().Be(Path.Combine(defaultRoot, "data", "logs"));
+
+            var portablePaths = new AppPaths(portableRoot, isDevelopment: false, mode: "portable", isDevSandbox: false);
+            portablePaths.IsDevSandboxEnabled.Should().BeFalse();
+            portablePaths.DatabaseFilePath.Should().Be(Path.Combine(portableRoot, "tracker.db"));
+            portablePaths.MediaDirectory.Should().Be(Path.Combine(portableRoot, "media"));
+            portablePaths.LogsDirectory.Should().Be(Path.Combine(portableRoot, "logs"));
+
+            var customPaths = new AppPaths(customRoot, isDevelopment: false, mode: "custom", customPath: customRoot, isDevSandbox: false);
+            customPaths.IsDevSandboxEnabled.Should().BeFalse();
+            customPaths.DatabaseFilePath.Should().Be(Path.Combine(customRoot, "tracker.db"));
+            customPaths.MediaDirectory.Should().Be(Path.Combine(customRoot, "data", "media"));
+            customPaths.LogsDirectory.Should().Be(Path.Combine(customRoot, "data", "logs"));
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    private static void AssertAllPathsInsideDevSandbox(AppPaths paths, string devRoot, string systemRoot)
+    {
+        paths.IsDevSandboxEnabled.Should().BeTrue();
+        var checkedPaths = new[]
+        {
+            paths.DataDirectory,
+            paths.DatabaseFilePath,
+            paths.MediaDirectory,
+            paths.CoversDirectory,
+            paths.LogsDirectory,
+            paths.SearchCacheDbPath,
+            paths.SearchImageCacheDirectory,
+            paths.OfflineDirectory,
+            paths.SettingsJsoncPath,
+            paths.ServerInstanceFilePath,
+        };
+
+        foreach (var path in checkedPaths)
+        {
+            AppPaths.IsPathInsideDirectory(path, devRoot).Should().BeTrue($"expected {path} to stay inside {devRoot}");
+            AppPaths.IsPathInsideDirectory(path, systemRoot).Should().BeFalse($"expected {path} never to touch {systemRoot}");
         }
     }
 

@@ -47,20 +47,28 @@ public static class SmartListEvaluator
         // Single allocation: one list built in one pass, then sorted in place.
         var filtered = new List<MediaItem>(allItems is ICollection<MediaItem> col ? col.Count : 128);
 
-        // Pre-compute target genres once (normalized, OrdinalIgnoreCase lookup).
+        // Pre-compute target genres once: each query value goes through the resolver, so the
+        // filter matches titles by canonical slug ("comics", "fantasy") and by the typed name
+        // ("Комиксы", "Фэнтези") alike — the raw needle stays in the set for legacy rows.
         HashSet<string>? targetGenres = null;
         if (query.Genres is { Count: > 0 } genres)
         {
             targetGenres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in genres)
             {
-                targetGenres.Add(GenreNormalizer.Normalize(g));
+                var trimmed = g.Trim();
+                if (trimmed.Length == 0) continue;
+                targetGenres.Add(trimmed);
+                foreach (var slug in GenreResolver.ResolveForFilter(trimmed))
+                {
+                    targetGenres.Add(slug);
+                }
             }
         }
 
-        // Caches normalized item-genre strings within this call so repeated genres are
-        // normalized once instead of once-per-item (Normalize allocates a StringBuilder + string).
-        Dictionary<string, string>? genreNormCache = null;
+        // Caches the match verdict per raw item-genre string within this call so repeated
+        // genres are resolved once instead of once-per-item.
+        Dictionary<string, bool>? genreNormCache = null;
 
         // Resolve sort direction and key selector up front so the loop is branch-free.
         bool desc = !string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase);
@@ -109,9 +117,9 @@ public static class SmartListEvaluator
             // External rating
             if (minExt is { } minExtVal && (item.ExternalRating is null || item.ExternalRating < minExtVal)) continue;
 
-            // Genres — intersection against pre-normalized target set. Inline scan over ','/';'
-            // segments avoids ExtractGenres' per-part string[] and Trim allocations; normalization
-            // results are cached so each unique genre string is normalized once.
+            // Genres — intersection against the pre-resolved target set. Inline scan over
+            // ','/';' segments avoids ExtractGenres' per-part string[] allocations; resolution
+            // results are cached so each unique genre string is resolved once per call.
             if (targetGenres is not null)
             {
                 var itemGenres = item.Genres;
@@ -125,19 +133,25 @@ public static class SmartListEvaluator
                         var segment = itemGenres.AsSpan(start, i - start).Trim();
                         if (!segment.IsEmpty)
                         {
-                            string normalized;
                             if (genreNormCache is null) genreNormCache = new();
                             var raw = segment.ToString();
-                            if (!genreNormCache.TryGetValue(raw, out string? cached))
+                            if (!genreNormCache.TryGetValue(raw, out bool matches))
                             {
-                                normalized = GenreNormalizer.Normalize(raw);
-                                genreNormCache[raw] = normalized;
+                                matches = targetGenres.Contains(raw);
+                                if (!matches)
+                                {
+                                    foreach (var slug in GenreResolver.ResolveForFilter(raw))
+                                    {
+                                        if (targetGenres.Contains(slug))
+                                        {
+                                            matches = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                genreNormCache[raw] = matches;
                             }
-                            else
-                            {
-                                normalized = cached ?? string.Empty;
-                            }
-                            if (targetGenres.Contains(normalized))
+                            if (matches)
                             {
                                 genreMatch = true;
                                 break;

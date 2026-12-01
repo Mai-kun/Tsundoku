@@ -1,0 +1,10 @@
+{
+  "collectionLabel": "Медиатека",
+  "emptyHint": "Попробуйте изменить фильтры или добавьте первый тайтл.",
+  "emptyTitle": "Ничего не найдено",
+  "filtersLabel": "Фильтры библиотеки",
+  "@resultCount": "Toolbar badge showing total matching library titles ({count})",
+  "resultCount": "Всего: {count: num}",
+  "@resultCountWithShown": "Toolbar badge showing {total} total titles and {shown} currently rendered",
+  "resultCountWithShown": "Всего: {total: num} (показано {shown: num})"
+}

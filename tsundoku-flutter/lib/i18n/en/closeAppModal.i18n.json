@@ -1,0 +1,15 @@
+{
+  "apply": "Apply",
+  "backgroundDescription": "The interface closes, the server keeps running in the background, and the tray icon stays.",
+  "backgroundTitle": "Minimize to tray",
+  "backgroundToast": "Tsundoku runs in the background — see the tray icon. You can close this tab.",
+  "@cancel": "Cancel button on exit/tray prompt modal",
+  "cancel": "Cancel",
+  "exitDescription": "Stops the server, closes the window, and removes the tray icon.",
+  "exitTitle": "Exit Tsundoku completely",
+  "forcePromptHint": "Opened via the power button in the app bar — you can always choose a one-time action here. The system window close button (✕) uses the saved setting in Settings → App.",
+  "rememberChoice": "Remember my choice",
+  "stoppedDescription": "You can close this tab",
+  "stoppedTitle": "Tsundoku has stopped",
+  "title": "Tsundoku Power"
+}

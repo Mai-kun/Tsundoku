@@ -12,6 +12,8 @@ public sealed class StorageConfig
     public string? CustomPath { get; set; }
 }
 
+public sealed record ServerInstanceInfo(string Url, int Pid);
+
 public sealed class AppPaths
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,44 +22,106 @@ public sealed class AppPaths
     };
     private readonly bool _hasExplicitDataDir;
 
-    public bool IsFirstRunSetupRequired => !CommandLineOptions.IsRunningInContainer &&
-                                           !_hasExplicitDataDir &&
-                                           !File.Exists(GetStorageConfigPath());
+    public static bool IsDevSandbox => DetectDevSandbox();
 
-    public AppPaths(string dataDirectory, bool isDevelopment = false, bool hasExplicitDataDir = false, string mode = "default", string? customPath = null)
+    public bool IsDevSandboxEnabled { get; }
+
+    public bool IsFirstRunSetupRequired => !IsDevSandboxEnabled &&
+                                           !CommandLineOptions.IsRunningInContainer &&
+                                           !_hasExplicitDataDir &&
+                                           !File.Exists(GetStorageConfigPath(IsDevSandboxEnabled));
+
+    public AppPaths(
+        string dataDirectory,
+        bool isDevelopment = false,
+        bool hasExplicitDataDir = false,
+        string mode = "default",
+        string? customPath = null,
+        bool? isDevSandbox = null)
     {
-        DataDirectory = dataDirectory;
+        IsDevSandboxEnabled = isDevSandbox ?? AppPaths.IsDevSandbox;
+
+        if (IsDevSandboxEnabled && !IsAllowedDevSandboxPath(dataDirectory))
+        {
+            dataDirectory = GetDevSandboxRoot();
+            mode = "portable";
+            customPath = null;
+        }
+
+        var layout = ResolveLayout(dataDirectory, isDevelopment, mode, IsDevSandboxEnabled);
+        DataDirectory = layout.RootDirectory;
         IsDevelopment = isDevelopment;
         _hasExplicitDataDir = hasExplicitDataDir;
         StorageMode = mode;
         CustomPath = customPath;
 
-        var dbFileName = isDevelopment ? "tracker.dev.db" : "tracker.db";
-        DatabaseFilePath = Path.Combine(dataDirectory, dbFileName);
-
-        if (isDevelopment)
-        {
-            CoversDirectory = Path.Combine(dataDirectory, "covers");
-            MediaDirectory = Path.Combine(dataDirectory, "media");
-            LogsDirectory = Path.Combine(dataDirectory, "logs");
-        }
-        else
-        {
-            var subDir = Path.GetFileName(dataDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                .Equals("data", StringComparison.OrdinalIgnoreCase)
-                ? dataDirectory
-                : Path.Combine(dataDirectory, "data");
-
-            CoversDirectory = Path.Combine(subDir, "covers");
-            MediaDirectory = Path.Combine(subDir, "media");
-            LogsDirectory = Path.Combine(subDir, "logs");
-        }
+        DatabaseFilePath = layout.DatabaseFilePath;
+        CoversDirectory = layout.CoversDirectory;
+        MediaDirectory = layout.MediaDirectory;
+        LogsDirectory = layout.LogsDirectory;
 
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(CoversDirectory);
         Directory.CreateDirectory(MediaDirectory);
         Directory.CreateDirectory(LogsDirectory);
     }
+
+    public sealed record ResolvedStorageLayout(
+        string RootDirectory,
+        string DatabaseFilePath,
+        string MediaDirectory,
+        string CoversDirectory,
+        string LogsDirectory)
+    {
+        public StoragePathsDto ToDto() => new(
+            RootDirectory,
+            DatabaseFilePath,
+            MediaDirectory,
+            CoversDirectory,
+            LogsDirectory);
+    }
+
+    /// <summary>
+    /// Computes the exact paths for a storage root without creating directories on disk.
+    /// In portable mode (and development mode), all files and subfolders live directly inside
+    /// <paramref name="dataDirectory"/> (e.g. <c>&lt;appDir&gt;\data\</c>).
+    /// </summary>
+    public static ResolvedStorageLayout ResolveLayout(
+        string dataDirectory,
+        bool isDevelopment = false,
+        string mode = "default",
+        bool? isDevSandbox = null)
+    {
+        var normalizedRoot = Path.GetFullPath(dataDirectory);
+        var dbFileName = isDevelopment ? "tracker.dev.db" : "tracker.db";
+        var databaseFilePath = Path.Combine(normalizedRoot, dbFileName);
+
+        var isPortable = string.Equals(mode, "portable", StringComparison.OrdinalIgnoreCase);
+        var rootLeaf = Path.GetFileName(
+            normalizedRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var subDir = (isDevelopment || isPortable || (isDevSandbox ?? false)
+                      || rootLeaf.Equals("data", StringComparison.OrdinalIgnoreCase)
+                      || rootLeaf.Equals("data-dev", StringComparison.OrdinalIgnoreCase))
+            ? normalizedRoot
+            : Path.Combine(normalizedRoot, "data");
+
+        return new ResolvedStorageLayout(
+            RootDirectory: normalizedRoot,
+            DatabaseFilePath: databaseFilePath,
+            MediaDirectory: Path.Combine(subDir, "media"),
+            CoversDirectory: Path.Combine(subDir, "covers"),
+            LogsDirectory: Path.Combine(subDir, "logs"));
+    }
+
+    public static string GetPortableDataRoot() =>
+        Path.GetFullPath(Path.Combine(GetAppDirectory(), "data"));
+
+    public StoragePathsDto ToStoragePathsDto() => new(
+        DataDirectory,
+        DatabaseFilePath,
+        MediaDirectory,
+        CoversDirectory,
+        LogsDirectory);
 
     public bool IsDevelopment { get; }
 
@@ -78,6 +142,18 @@ public sealed class AppPaths
     public string LogsDirectory { get; }
 
     public string DatabaseFilePath { get; }
+
+    public string SettingsJsoncPath => IsDevSandboxEnabled
+        ? Path.Combine(DataDirectory, "settings.jsonc")
+        : Path.Combine(GetAppDirectory(), "settings.jsonc");
+
+    public string ServerInstanceFilePath => Path.Combine(
+        IsDevSandboxEnabled
+            ? DataDirectory
+            : string.Equals(StorageMode, "portable", StringComparison.OrdinalIgnoreCase)
+                ? DataDirectory
+                : GetSystemDataRoot(),
+        "server-instance.json");
 
     public string OfflineDirectory => Path.Combine(DataDirectory, "offline");
 
@@ -109,7 +185,7 @@ public sealed class AppPaths
 
     public StorageConfig GetOrRecreateStorageConfig()
     {
-        var configPath = GetStorageConfigPath();
+        var configPath = GetStorageConfigPath(IsDevSandboxEnabled);
         try
         {
             if (File.Exists(configPath))
@@ -198,6 +274,100 @@ public sealed class AppPaths
         return Environment.ProcessPath ?? Environment.GetCommandLineArgs()[0];
     }
 
+    private static bool DetectDevSandbox()
+    {
+#if DEBUG
+        return true;
+#else
+        var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        if (string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var dotnetEnv = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        if (string.Equals(dotnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return FindRepoRoot() is not null;
+#endif
+    }
+
+    public static string? FindRepoRoot()
+    {
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "MediaTracker.slnx")))
+                {
+                    return dir.FullName;
+                }
+                dir = dir.Parent;
+            }
+        }
+        catch
+        {
+            // Ignore filesystem errors during repo root probe
+        }
+
+        return null;
+    }
+
+    public static string GetDevSandboxRoot()
+    {
+        var baseDir = FindRepoRoot() ?? GetAppDirectory();
+        return Path.GetFullPath(Path.Combine(baseDir, "data-dev"));
+    }
+
+    public static bool IsPathInsideDirectory(string candidatePath, string rootDirectory)
+    {
+        try
+        {
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            var fullCandidate = Path.GetFullPath(candidatePath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var fullRoot = Path.GetFullPath(rootDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            return string.Equals(fullCandidate, fullRoot, comparison)
+                || fullCandidate.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool IsPathInsideSystemDataRoot(string candidatePath) =>
+        IsPathInsideDirectory(candidatePath, GetSystemDataRoot());
+
+    internal static bool IsAllowedDevSandboxPath(string candidatePath)
+    {
+        if (string.IsNullOrWhiteSpace(candidatePath) || IsPathInsideSystemDataRoot(candidatePath))
+        {
+            return false;
+        }
+
+        if (IsPathInsideDirectory(candidatePath, GetDevSandboxRoot())
+            || IsPathInsideDirectory(candidatePath, Path.GetTempPath()))
+        {
+            return true;
+        }
+
+        if (FindRepoRoot() is { } repoRoot && IsPathInsideDirectory(candidatePath, repoRoot))
+        {
+            return true;
+        }
+
+        return IsPathInsideDirectory(candidatePath, GetAppDirectory());
+    }
+
     /// <summary>
     /// The per-user data root (~/.local/share/Tsundoku). GetFolderPath(LocalApplicationData)
     /// returns an empty string when neither XDG_DATA_HOME nor HOME is resolvable, which silently
@@ -218,8 +388,13 @@ public sealed class AppPaths
         return Path.Combine(baseDir, "Tsundoku");
     }
 
-    public static string GetStorageConfigPath()
+    public static string GetStorageConfigPath(bool? isDevSandbox = null)
     {
+        if (isDevSandbox ?? AppPaths.IsDevSandbox)
+        {
+            return Path.Combine(GetDevSandboxRoot(), "storage.json");
+        }
+
         var appDir = GetAppDirectory();
         var localConfig = Path.Combine(appDir, "storage.json");
         if (File.Exists(localConfig)) return localConfig;
@@ -233,8 +408,13 @@ public sealed class AppPaths
         return localConfig;
     }
 
-    public static string GetWritableStorageConfigPath(string mode)
+    public static string GetWritableStorageConfigPath(string mode, bool? isDevSandbox = null)
     {
+        if (isDevSandbox ?? AppPaths.IsDevSandbox)
+        {
+            return Path.Combine(GetDevSandboxRoot(), "storage.json");
+        }
+
         var appDir = GetAppDirectory();
         var appDirConfig = Path.Combine(appDir, "storage.json");
 
@@ -258,14 +438,40 @@ public sealed class AppPaths
         }
     }
 
-    public static AppPaths Create(CommandLineOptions options, bool isDevelopment)
+    public static AppPaths Create(CommandLineOptions options, bool isDevelopment, bool? isDevSandbox = null)
     {
+        var effectiveDevSandbox = isDevSandbox ?? AppPaths.IsDevSandbox;
         string dataDirectory;
         var appDir = GetAppDirectory();
-        var storageConfigPath = GetStorageConfigPath();
         var hasExplicitDir = false;
         var mode = "default";
         string? customPath = null;
+
+        if (effectiveDevSandbox)
+        {
+            if (options.DataDirectory is { Length: > 0 } configuredDevDirectory)
+            {
+                var fullConfigured = Path.GetFullPath(configuredDevDirectory);
+                if (IsAllowedDevSandboxPath(fullConfigured))
+                {
+                    dataDirectory = fullConfigured;
+                    hasExplicitDir = true;
+                }
+                else
+                {
+                    dataDirectory = GetDevSandboxRoot();
+                }
+            }
+            else
+            {
+                dataDirectory = GetDevSandboxRoot();
+            }
+
+            mode = "portable";
+            return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath: null, isDevSandbox: true);
+        }
+
+        var storageConfigPath = GetStorageConfigPath(isDevSandbox: false);
 
         if (options.DataDirectory is { Length: > 0 } configuredDirectory)
         {
@@ -293,14 +499,14 @@ public sealed class AppPaths
                 _ => "default"
             };
             customPath = config?.CustomPath;
-            if (mode == "portable") dataDirectory = Path.Combine(appDir, "data");
+            if (mode == "portable") dataDirectory = GetPortableDataRoot();
             else if (mode == "custom" && !string.IsNullOrEmpty(customPath)) dataDirectory = Path.GetFullPath(customPath);
             else dataDirectory = GetSystemDataRoot();
         }
         else if (!isDevelopment && !CommandLineOptions.IsRunningInContainer && (File.Exists(Path.Combine(appDir, ".portable")) || File.Exists(Path.Combine(AppContext.BaseDirectory, ".portable"))))
         {
             mode = "portable";
-            dataDirectory = Path.Combine(appDir, "data");
+            dataDirectory = GetPortableDataRoot();
         }
         else if (isDevelopment)
         {
@@ -328,7 +534,82 @@ public sealed class AppPaths
             dataDirectory = GetSystemDataRoot();
         }
 
-        return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath);
+        return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath, isDevSandbox: false);
+    }
+
+    public static IReadOnlyList<string> GetServerInstancePaths(bool? isDevSandbox = null)
+    {
+        if (isDevSandbox ?? AppPaths.IsDevSandbox)
+        {
+            return [Path.GetFullPath(Path.Combine(GetDevSandboxRoot(), "server-instance.json"))];
+        }
+
+        var candidates = new[]
+        {
+            Path.GetFullPath(Path.Combine(GetSystemDataRoot(), "server-instance.json")),
+            Path.GetFullPath(Path.Combine(GetAppDirectory(), "data", "server-instance.json")),
+        };
+        return candidates.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static void WriteServerInstance(int port, int? pid = null, IEnumerable<string>? paths = null)
+    {
+        var info = new ServerInstanceInfo($"http://127.0.0.1:{port}", pid ?? Environment.ProcessId);
+        var json = JsonSerializer.Serialize(info, AppJsonSerializerContext.Default.ServerInstanceInfo);
+        foreach (var path in paths ?? GetServerInstancePaths())
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                File.WriteAllText(path, json);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "Failed to write discovery file {Path}", path);
+            }
+        }
+    }
+
+    public static void RemoveServerInstance(int? expectedPid = null, IEnumerable<string>? paths = null)
+    {
+        foreach (var path in paths ?? GetServerInstancePaths())
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                if (expectedPid is { } pid)
+                {
+                    try
+                    {
+                        var info = JsonSerializer.Deserialize(
+                            File.ReadAllText(path),
+                            AppJsonSerializerContext.Default.ServerInstanceInfo);
+                        if (info is not null && info.Pid != pid)
+                        {
+                            continue;
+                        }
+                    }
+                    catch
+                    {
+                        // Malformed file: safe to clean up on shutdown.
+                    }
+                }
+
+                File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Debug(ex, "Failed to remove discovery file {Path}", path);
+            }
+        }
     }
 }
 
@@ -342,7 +623,7 @@ public sealed class FileLockGuard : IDisposable
     public FileLockGuard(AppPaths paths)
     {
         AcquireDataLock(paths.DataDirectory);
-        var configPath = AppPaths.GetStorageConfigPath();
+        var configPath = AppPaths.GetStorageConfigPath(paths.IsDevSandboxEnabled);
         if (File.Exists(configPath))
         {
             TryAcquireStorageLock(configPath);

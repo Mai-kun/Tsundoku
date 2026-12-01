@@ -231,8 +231,8 @@ public class MediaMergerGuardTests
         merged.Format.Should().NotBe("light_novel");
         merged.MangaFormat.Should().BeNull();
 
-        merged.Genres.Should().Contain("Fantasy");
-        merged.Genres.Should().Contain("Drama");
+        merged.Genres.Should().Contain("fantasy");
+        merged.Genres.Should().Contain("drama");
         merged.Genres.Should().NotContain("Хентай");
         merged.Genres.Should().NotContain("Hentai");
         merged.Genres.Should().NotContain("Эччи");

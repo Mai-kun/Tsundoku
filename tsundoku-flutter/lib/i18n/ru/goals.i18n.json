@@ -1,0 +1,72 @@
+{
+  "completedBadge": "Выполнено",
+  "@confirmDeleteBtn": "Confirm button when deleting a goal",
+  "confirmDeleteBtn": "Удалить",
+  "createGoal": "Новая цель",
+  "@deleteConfirm": "Confirmation prompt before deleting goal {title}",
+  "deleteConfirm": "Удалить цель «{title: String}»?",
+  "deleteGoal": "Удалить цель",
+  "deleted": "Цель удалена",
+  "empty": "На этот год целей пока нет — создайте первую!",
+  "finishHint": "Завершайте тайтлы — прогресс обновится сам",
+  "loadFailed": "Не удалось загрузить цели",
+  "modal": {
+    "categoryAll": "Всё подряд",
+    "categoryField": "Категория",
+    "create": "Создать цель",
+    "createFailed": "Не удалось создать цель",
+    "createTitle": "Новая цель",
+    "customTab": "Своя цель",
+    "descriptionField": "Описание (необязательно)",
+    "iconField": "Иконка",
+    "targetField": "Целевое число",
+    "@templateAnime": "Quick goal template title: watch {n} anime",
+    "templateAnime": {
+      "few": "Посмотреть {n: num} аниме",
+      "many": "Посмотреть {n: num} аниме",
+      "one": "Посмотреть {n: num} аниме",
+      "other": "Посмотреть {n: num} аниме",
+      "zero": "Посмотреть {n: num} аниме"
+    },
+    "@templateBooks": "Quick goal template title: read {n} books",
+    "templateBooks": {
+      "few": "Прочитать {n: num} книги",
+      "many": "Прочитать {n: num} книг",
+      "one": "Прочитать {n: num} книгу",
+      "other": "Прочитать {n: num} книги",
+      "zero": "Прочитать {n: num} книг"
+    },
+    "@templateGames": "Quick goal template title: finish {n} games",
+    "templateGames": {
+      "few": "Пройти {n: num} игры",
+      "many": "Пройти {n: num} игр",
+      "one": "Пройти {n: num} игру",
+      "other": "Пройти {n: num} игры",
+      "zero": "Пройти {n: num} игр"
+    },
+    "@templateRetro": "Quick goal template title: watch {n} pre-2000 movies",
+    "templateRetro": {
+      "few": "Ретро-марафон: {n: num} фильма до 2000 года",
+      "many": "Ретро-марафон: {n: num} фильмов до 2000 года",
+      "one": "Ретро-марафон: {n: num} фильм до 2000 года",
+      "other": "Ретро-марафон: {n: num} фильма до 2000 года",
+      "zero": "Ретро-марафон: {n: num} фильмов до 2000 года"
+    },
+    "templatesTab": "Быстрые шаблоны",
+    "titleField": "Название",
+    "yearField": "Год"
+  },
+  "noMatches": "Пока ни одного тайтла в зачёте",
+  "overallProgress": "Общий прогресс",
+  "@stepsSummary": "Aggregated progress across all goals: {current} of {target} steps ({percent}%)",
+  "stepsSummary": "Всего шагов: {current: num} из {target: num} ({percent: num}%)",
+  "@summaryOf": "Header summary showing {done} completed out of {total} goals",
+  "summaryOf(param=total)": {
+    "few": "Выполнено {done: num} из {total: num} целей",
+    "many": "Выполнено {done: num} из {total: num} целей",
+    "one": "Выполнено {done: num} из {total: num} цели",
+    "other": "Выполнено {done: num} из {total: num} целей",
+    "zero": "Выполнено {done: num} из {total: num} целей"
+  },
+  "yearLabel": "Год"
+}

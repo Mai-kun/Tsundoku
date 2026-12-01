@@ -56,7 +56,7 @@ public sealed class AnimeOfflineDatabaseImporter
 
         try
         {
-            await using (var conn = new SqliteConnection($"Data Source={tempDbPath};"))
+            await using (var conn = new SqliteConnection($"Data Source={tempDbPath};Pooling=False;"))
             {
                 await conn.OpenAsync(ct);
 

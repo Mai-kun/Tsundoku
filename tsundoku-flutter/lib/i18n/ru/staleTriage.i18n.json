@@ -1,0 +1,40 @@
+{
+  "@actionDrop": "Triage action button to mark a stale title as Dropped",
+  "actionDrop": "Бросить",
+  "@actionFocus": "Triage action button to return a stale title to active focus",
+  "actionFocus": "В фокус",
+  "actionOnHold": "На паузу",
+  "actionToPlanned": "В планы",
+  "@daysInactive": "Badge showing how many days ({days}) a title has been inactive since {date}",
+  "daysInactive": "⏱ Без активности: {days: num} дн. (с {date: String})",
+  "@foundCount": "Counter showing how many stale backlog items were found ({count})",
+  "foundCount": "Найдено висяков: {count: num}",
+  "staleBadge": "без активности >180 дн.",
+  "@staleCountBadge": "Home toolbar badge showing {count} stale titles inactive >180 days",
+  "staleCountBadge(param=count)": {
+    "few": "{count: num} без активности >180 дн.",
+    "many": "{count: num} без активности >180 дн.",
+    "one": "{count: num} без активности >180 дн.",
+    "other": "{count: num} без активности >180 дн.",
+    "zero": "{count: num} без активности >180 дн."
+  },
+  "staleTriageSubtitle": "Тайтлы в процессе, к которым вы давно не возвращались. Разгрузите список в 1 клик.",
+  "staleTriageTitle": "Ревизия заброшенного бэклога",
+  "threshold180": "180 дней (полгода)",
+  "threshold365": "1 год (365 дн.)",
+  "threshold90": "90 дней (3 мес)",
+  "toastDropped": "Помечено как брошенное",
+  "toastFocus": "Возвращено в фокус",
+  "toastOnHold": "Отложено на паузу",
+  "toastPlanned": "Перенесено в планы",
+  "triageActionLink": "Провести ревизию заброшенных тайтлов →",
+  "@triageCompleteText": "Empty-state message when no titles are inactive for more than {threshold} days",
+  "triageCompleteText(param=threshold)": {
+    "few": "В бэклоге нет заброшенных тайтлов старше {threshold: num} дней. Внимание свободно для актуальных историй.",
+    "many": "В бэклоге нет заброшенных тайтлов старше {threshold: num} дней. Внимание свободно для актуальных историй.",
+    "one": "В бэклоге нет заброшенных тайтлов старше {threshold: num} дня. Внимание свободно для актуальных историй.",
+    "other": "В бэклоге нет заброшенных тайтлов старше {threshold: num} дня. Внимание свободно для актуальных историй.",
+    "zero": "В бэклоге нет заброшенных тайтлов старше {threshold: num} дней. Внимание свободно для актуальных историй."
+  },
+  "triageCompleteTitle": "Отличная работа!"
+}

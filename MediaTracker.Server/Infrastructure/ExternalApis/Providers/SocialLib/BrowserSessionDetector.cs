@@ -1,6 +1,11 @@
 using System.Text;
 using System.Text.Json;
+using MediaTracker.Server.Features.Settings.SaveSourceKey;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
@@ -16,19 +21,11 @@ public sealed record MangalibSessionResponse(
     string? Message);
 
 /// <summary>
-/// Picks up an existing SocialLib (MangaLib / AnimeLib / RanobeLib) session from the user's own
-/// browsers so the import never needs a hand-pasted token. Two stores are searched:
-///  1. Firefox-family localStorage archives (Zen Browser, Firefox — incl. flatpak/snap variants):
-///     every <c>&lt;profile&gt;/storage/default/&lt;origin&gt;/ls/data.sqlite</c> whose folder name
-///     matches a SocialLib domain (mangalib, lib.social, auth.lib.social, anilib, ranobelib, …).
-///     Rows under keys auth / token / access_token / user are read from the <c>value</c> column
-///     (TEXT is parsed as JSON directly; BLOBs are decoded as UTF-8 first, then UTF-16LE);
-///  2. the isolated Chromium profile BrowserLauncher keeps at
-///     <c>~/.local/share/Tsundoku/tsundoku-chromium-profile</c> — its Local Storage leveldb is
-///     scanned for the auth JSON.
-/// Everything stays local: the file is always read from a temporary snapshot (copy first, so a
-/// running browser's exclusive lock cannot produce `database is locked`), and only the token/user
-/// pair leaves the detector.
+/// Picks up an existing SocialLib (MangaLib / AnimeLib / RanobeLib) or Simkl session from the
+/// user's own browsers so the import never needs a hand-pasted token. All SQLite databases
+/// (including WAL/SHM sidecars) and Chromium LevelDB files are copied into a temp snapshot using
+/// <see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/> before reading so active,
+/// open browsers on Windows never trigger sharing-violation IOExceptions.
 /// </summary>
 public static class BrowserSessionDetector
 {
@@ -50,14 +47,81 @@ public static class BrowserSessionDetector
     /// <summary>LocalStorage keys that carry the SocialLib auth JSON (any of them may hold it).</summary>
     private static readonly string[] AuthKeys = ["auth", "token", "access_token", "simkl_token", "user"];
 
-    /// <summary>
-    /// LocalStorage keys Simkl keeps its credentials under. <c>token</c>/<c>access_token</c> hold
-    /// the bearer token (a plain opaque string, not a JWT), <c>user</c> holds the profile JSON.
-    /// </summary>
-    private static readonly string[] SimklAuthKeys = ["token", "access_token", "simkl_token", "user"];
-
     /// <summary>Origin folders that belong to Simkl and are skipped by the SocialLib scan.</summary>
     private const string SimklOriginFragment = "simkl";
+
+    private static readonly SemaphoreSlim SimklAutoDetectLock = new(1, 1);
+    private static long _lastSimklAutoDetectTicks;
+    private static readonly TimeSpan SimklAutoDetectCooldown = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Shared auto-pickup for Simkl Auth V2: if <see cref="ExternalApiOptions.SimklUserToken"/> is not
+    /// configured yet, probes local browsers once per cooldown window and binds any detected token.
+    /// </summary>
+    public static async Task TryAutoDetectAndBindSimklSessionAsync(
+        IOptions<ExternalApiOptions> options,
+        IServiceScopeFactory? scopeFactory,
+        CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
+
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        var lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
+        if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
+        {
+            return;
+        }
+
+        if (!await SimklAutoDetectLock.WaitAsync(0, ct))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
+
+            nowTicks = DateTimeOffset.UtcNow.Ticks;
+            lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
+            if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
+            {
+                return;
+            }
+
+            Interlocked.Exchange(ref _lastSimklAutoDetectTicks, nowTicks);
+            var session = await TryDetectSimklSessionAsync(ct);
+            if (session is null) return;
+
+            options.Value.SetKey(ImportOnlyKeySources.SimklSession, session.Token);
+
+            if (scopeFactory is not null)
+            {
+                try
+                {
+                    using var scope = scopeFactory.CreateScope();
+                    var saveKey = scope.ServiceProvider.GetService<ISaveSourceKeyHandler>();
+                    if (saveKey is not null)
+                    {
+                        await saveKey.HandleAsync(
+                            new SaveSourceKeyCommand(ImportOnlyKeySources.SimklSession, session.Token),
+                            ct);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Serilog.Log.Debug(ex, "[Auth] Failed to persist auto-detected Simkl session");
+                }
+            }
+
+            Serilog.Log.Information(
+                "[Auth] Automatically detected and bound Simkl session from {Source}",
+                session.SourcePath);
+        }
+        finally
+        {
+            SimklAutoDetectLock.Release();
+        }
+    }
 
     public static Task<BrowserSession?> TryDetectSessionAsync(CancellationToken ct = default)
     {
@@ -65,12 +129,9 @@ public static class BrowserSessionDetector
         var stats = new DetectionStats();
 
         var zenProfiles = GetZenProfiles(home, out var checkedZenPaths);
-        var allCheckedPaths = new List<string>(checkedZenPaths)
-        {
-            Path.Combine(home, ".mozilla", "firefox"),
-            Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
-            Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-        };
+        var firefoxRoots = GetFirefoxRoots(home);
+        var allCheckedPaths = new List<string>(checkedZenPaths);
+        allCheckedPaths.AddRange(firefoxRoots);
 
         // 1. Check Zen Browser profiles first
         foreach (var profile in zenProfiles)
@@ -89,14 +150,7 @@ public static class BrowserSessionDetector
         }
 
         // 2. Check other Firefox-family profiles
-        var otherFirefoxRoots = new[]
-        {
-            Path.Combine(home, ".mozilla", "firefox"),
-            Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
-            Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-        };
-
-        foreach (var root in otherFirefoxRoots.Select(NormalizeHome).Where(Directory.Exists))
+        foreach (var root in firefoxRoots.Select(NormalizeHome).Where(Directory.Exists))
         {
             foreach (var profile in EnumerateProfileDirs(root))
             {
@@ -114,20 +168,18 @@ public static class BrowserSessionDetector
             }
         }
 
-        // 3. Chromium-family: the isolated profile BrowserLauncher maintains. Standard browser
-        // profiles are intentionally NOT scanned — only our own profile is unambiguous consent.
-        var chromiumLevelDb = Path.Combine(
-            home, ".local", "share", "Tsundoku", "tsundoku-chromium-profile",
-            "Default", "Local Storage", "leveldb");
-        if (Directory.Exists(chromiumLevelDb))
+        // 3. Chromium-family (Windows browsers + Tsundoku's isolated Chromium profile)
+        var chromiumRoots = GetChromiumProfileRoots(home);
+        allCheckedPaths.AddRange(chromiumRoots);
+        foreach (var levelDbDir in EnumerateChromiumLevelDbDirs(chromiumRoots))
         {
             ct.ThrowIfCancellationRequested();
-            var session = TryChromiumLevelDb(chromiumLevelDb);
+            var session = TryChromiumLevelDb(levelDbDir, simklMode: false);
             if (session is not null)
             {
                 Serilog.Log.Information(
-                    "MangaLib session found in isolated Chromium profile. Zen profiles found: {ZenCount}. Checked paths: {Paths}",
-                    zenProfiles.Count,
+                    "MangaLib session found in Chromium LevelDB: {LevelDbDir}. Checked paths: {Paths}",
+                    levelDbDir,
                     string.Join(", ", allCheckedPaths));
                 return Task.FromResult<BrowserSession?>(session);
             }
@@ -135,7 +187,7 @@ public static class BrowserSessionDetector
 
         // Nothing found: say what was actually inspected so a missing session is diagnosable.
         Serilog.Log.Information(
-            "MangaLib session not found. Zen profiles found: {ZenCount} ({ZenProfiles}). Checked paths: {Paths}. Total profiles scanned: {TotalProfiles}. data.sqlite checked: {Databases}. Domains seen: {Domains}",
+            "MangaLib session not found. Zen profiles found: {ZenCount} ({ZenProfiles}). Checked paths: {Paths}. Total profiles scanned: {TotalProfiles}. sqlite checked: {Databases}. Domains seen: {Domains}",
             zenProfiles.Count,
             zenProfiles.Count == 0 ? "(none)" : string.Join(", ", zenProfiles),
             string.Join(", ", allCheckedPaths),
@@ -148,24 +200,17 @@ public static class BrowserSessionDetector
 
     /// <summary>
     /// Picks up a Simkl session from the user's own browsers, mirroring <see cref="TryDetectSessionAsync"/>:
-    /// Firefox/Zen localStorage archives under <c>storage/default/https+++simkl.com/</c> (any TLD
-    /// variant the folder name carries) and the isolated Chromium profile's Local Storage leveldb.
-    /// Unlike SocialLib, Simkl keeps the bearer token as a plain opaque string (under
-    /// <c>token</c>/<c>access_token</c>/<c>simkl_token</c>) or inside a small JSON object — so the
-    /// extraction is value-shaped, not JWT-shaped.
+    /// Firefox/Zen localStorage/webappsstore/cookies archives and Chromium Local Storage leveldb.
     /// </summary>
-    public static async Task<BrowserSession?> TryDetectSimklSessionAsync(CancellationToken ct = default)
+    public static Task<BrowserSession?> TryDetectSimklSessionAsync(CancellationToken ct = default)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var stats = new DetectionStats();
 
         var zenProfiles = GetZenProfiles(home, out var checkedZenPaths);
-        var allCheckedPaths = new List<string>(checkedZenPaths)
-        {
-            Path.Combine(home, ".mozilla", "firefox"),
-            Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
-            Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-        };
+        var firefoxRoots = GetFirefoxRoots(home);
+        var allCheckedPaths = new List<string>(checkedZenPaths);
+        allCheckedPaths.AddRange(firefoxRoots);
 
         foreach (var profile in zenProfiles)
         {
@@ -177,16 +222,11 @@ public static class BrowserSessionDetector
                     "Simkl session found in Zen profile: {Profile}. Checked paths: {Paths}",
                     profile,
                     string.Join(", ", allCheckedPaths));
-                return session;
+                return Task.FromResult<BrowserSession?>(session);
             }
         }
 
-        foreach (var root in new[]
-                 {
-                     Path.Combine(home, ".mozilla", "firefox"),
-                     Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
-                     Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-                 }.Select(NormalizeHome).Where(Directory.Exists))
+        foreach (var root in firefoxRoots.Select(NormalizeHome).Where(Directory.Exists))
         {
             foreach (var profile in EnumerateProfileDirs(root))
             {
@@ -198,41 +238,104 @@ public static class BrowserSessionDetector
                         "Simkl session found in Firefox profile: {Profile}. Checked paths: {Paths}",
                         profile,
                         string.Join(", ", allCheckedPaths));
-                    return session;
+                    return Task.FromResult<BrowserSession?>(session);
                 }
             }
         }
 
-        // The isolated Chromium profile the launcher keeps is the only Chromium store that counts
-        // as consent; its leveldb scan works for Simkl JSON the same way it does for SocialLib.
-        var chromiumLevelDb = Path.Combine(
-            home, ".local", "share", "Tsundoku", "tsundoku-chromium-profile",
-            "Default", "Local Storage", "leveldb");
-        if (Directory.Exists(chromiumLevelDb))
+        var chromiumRoots = GetChromiumProfileRoots(home);
+        allCheckedPaths.AddRange(chromiumRoots);
+        foreach (var levelDbDir in EnumerateChromiumLevelDbDirs(chromiumRoots))
         {
             ct.ThrowIfCancellationRequested();
-            var session = TryChromiumLevelDb(chromiumLevelDb);
+            var session = TryChromiumLevelDb(levelDbDir, simklMode: true);
             if (session is not null)
             {
-                Serilog.Log.Information("Simkl session found in isolated Chromium profile.");
-                return session;
+                Serilog.Log.Information("Simkl session found in Chromium LevelDB: {LevelDbDir}", levelDbDir);
+                return Task.FromResult<BrowserSession?>(session);
+            }
+        }
+
+        foreach (var cookiesDb in EnumerateChromiumCookieDbs(chromiumRoots))
+        {
+            ct.ThrowIfCancellationRequested();
+            var session = TrySimklChromiumCookiesDb(cookiesDb, stats);
+            if (session is not null)
+            {
+                Serilog.Log.Information("Simkl session found in Chromium Cookies: {CookiesDb}", cookiesDb);
+                return Task.FromResult<BrowserSession?>(session);
             }
         }
 
         Serilog.Log.Information(
-            "Simkl session not found. Checked paths: {Paths}. data.sqlite checked: {Databases}. Domains seen: {Domains}",
+            "Simkl session not found. Checked paths: {Paths}. sqlite checked: {Databases}. Domains seen: {Domains}",
             string.Join(", ", allCheckedPaths),
             stats.DatabaseCount,
             stats.Domains.Count == 0 ? "(none)" : string.Join(", ", stats.Domains));
-        return null;
+        return Task.FromResult<BrowserSession?>(null);
+    }
 
-        static BrowserSession? TrySimklFirefoxProfile(string profileDir, DetectionStats stats)
+    private static bool IsSimklAuthCookieName(string name) =>
+        AuthKeys.Contains(name, StringComparer.OrdinalIgnoreCase)
+        || name.Contains("token", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("auth", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("simkl", StringComparison.OrdinalIgnoreCase);
+
+    internal static BrowserSession? TrySimklChromiumCookiesDb(string cookiesDbPath, DetectionStats? stats = null)
+    {
+        if (!File.Exists(cookiesDbPath)) return null;
+        if (stats is not null) stats.DatabaseCount++;
+
+        var profileName = Directory.GetParent(cookiesDbPath)?.Name is "Network"
+            ? Directory.GetParent(Path.GetDirectoryName(cookiesDbPath)!)?.Name ?? "Chromium"
+            : Directory.GetParent(cookiesDbPath)?.Name ?? "Chromium";
+
+        foreach (var (host, name, value) in ReadSqliteSnapshot(cookiesDbPath, TryQueryChromiumCookiesRows))
         {
-            stats.ProfileDirs.Add(profileDir);
+            if (!host.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsSimklAuthCookieName(name)) continue;
 
-            var storageDefault = Path.Combine(profileDir, "storage", "default");
-            if (!Directory.Exists(storageDefault)) return null;
+            var session = ParseSimklValue(value, $"{profileName}/Cookies");
+            if (session is not null) return session;
+        }
 
+        return null;
+    }
+
+    internal static IEnumerable<(string Host, string Name, string Value)> TryQueryChromiumCookiesRows(string dbPath)
+    {
+        var results = new List<(string, string, string)>();
+        try
+        {
+            using var conn = OpenReadOnlySqlite(dbPath);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT host_key, name, value FROM cookies WHERE host_key LIKE '%simkl%';";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.FieldCount < 3) continue;
+
+                var host = reader.GetValue(0)?.ToString() ?? string.Empty;
+                var name = reader.GetValue(1)?.ToString() ?? string.Empty;
+                var value = DecodeStoredValue(reader.GetValue(2));
+                if (value is not null)
+                {
+                    results.Add((host, name, value));
+                }
+            }
+        }
+        catch (SqliteException) { }
+        catch (IOException) { }
+        return results;
+    }
+
+    private static BrowserSession? TrySimklFirefoxProfile(string profileDir, DetectionStats stats)
+    {
+        stats.ProfileDirs.Add(profileDir);
+
+        var storageDefault = Path.Combine(profileDir, "storage", "default");
+        if (Directory.Exists(storageDefault))
+        {
             foreach (var originDir in Directory.EnumerateDirectories(storageDefault))
             {
                 var name = Path.GetFileName(originDir);
@@ -256,26 +359,54 @@ public static class BrowserSessionDetector
                 foreach (var dbPath in sqliteFiles)
                 {
                     stats.DatabaseCount++;
-                    foreach (var raw in ReadFirefoxAuthValues(dbPath))
+                    foreach (var raw in ReadSqliteSnapshot(dbPath, TryQueryAuthRows))
                     {
                         var session = ParseSimklValue(raw, $"{Path.GetFileName(profileDir)}/{name}");
                         if (session is not null) return session;
                     }
                 }
             }
-            return null;
         }
+
+        var webAppsStore = Path.Combine(profileDir, "webappsstore.sqlite");
+        if (File.Exists(webAppsStore))
+        {
+            stats.DatabaseCount++;
+            foreach (var (originKey, value) in ReadSqliteSnapshot(webAppsStore, TryQueryWebAppsStoreRows))
+            {
+                if (!originKey.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+                var session = ParseSimklValue(value, $"{Path.GetFileName(profileDir)}/webappsstore");
+                if (session is not null) return session;
+            }
+        }
+
+        var cookiesDb = Path.Combine(profileDir, "cookies.sqlite");
+        if (File.Exists(cookiesDb))
+        {
+            stats.DatabaseCount++;
+            foreach (var (host, name, value) in ReadSqliteSnapshot(cookiesDb, TryQueryCookiesRows))
+            {
+                if (!host.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!IsSimklAuthCookieName(name)) continue;
+                var session = ParseSimklValue(value, $"{Path.GetFileName(profileDir)}/cookies");
+                if (session is not null) return session;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
     /// Simkl keeps the bearer token either as a plain opaque string under one of
-    /// <see cref="SimklAuthKeys"/> or as JSON carrying <c>access_token</c>/<c>user_token</c>.
-    /// A value counts as a token when it is long, single-word and printable — Simkl tokens are
-    /// not JWTs, so the "eyJ" shortcut does not apply here.
+    /// <see cref="AuthKeys"/> or as JSON carrying <c>access_token</c>/<c>user_token</c>.
     /// </summary>
     internal static BrowserSession? ParseSimklValue(string raw, string sourcePath)
     {
         var trimmed = raw.Trim();
+        if (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"')
+        {
+            trimmed = trimmed[1..^1].Trim();
+        }
         if (trimmed.Length == 0) return null;
 
         string? token = null;
@@ -289,7 +420,8 @@ public static class BrowserSessionDetector
                 using var doc = JsonDocument.Parse(trimmed);
                 var root = doc.RootElement;
 
-                token = FirstString(root, "access_token", "user_token", "token");
+                token = FirstString(root, "access_token", "user_token", "simkl_token", "token")
+                    ?? ExtractToken(root);
                 if (root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
                 {
                     username = FirstString(userEl, "username", "login", "name");
@@ -307,7 +439,6 @@ public static class BrowserSessionDetector
         }
         else
         {
-            // A bare token: one word of printable characters, long enough not to be a fragment.
             if (trimmed.Length < 20 ||
                 trimmed.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch) || ch is '{' or '}'))
             {
@@ -320,8 +451,30 @@ public static class BrowserSessionDetector
         return new BrowserSession(userId, username ?? string.Empty, token, sourcePath);
     }
 
+    private static List<string> GetFirefoxRoots(string home)
+    {
+        var roots = new List<string>
+        {
+            Path.Combine(home, ".mozilla", "firefox"),
+            Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
+            Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
+        };
+
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (!string.IsNullOrWhiteSpace(appData))
+        {
+            roots.Add(Path.Combine(appData, "Mozilla", "Firefox", "Profiles"));
+            roots.Add(Path.Combine(appData, "Mozilla", "Firefox"));
+        }
+
+        return roots;
+    }
+
     private static List<string> GetZenProfiles(string home, out List<string> checkedZenPaths)
     {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
         checkedZenPaths =
         [
             Path.Combine(home, ".zen"),
@@ -330,6 +483,17 @@ public static class BrowserSessionDetector
             Path.Combine(home, ".var", "app", "app.zen_browser.zen"),
             Path.Combine(home, ".var", "app", "io.github.zen_browser.zen"),
         ];
+
+        if (!string.IsNullOrWhiteSpace(appData))
+        {
+            checkedZenPaths.Add(Path.Combine(appData, "zen", "Profiles"));
+            checkedZenPaths.Add(Path.Combine(appData, "zen"));
+        }
+        if (!string.IsNullOrWhiteSpace(localAppData))
+        {
+            checkedZenPaths.Add(Path.Combine(localAppData, "zen", "Profiles"));
+            checkedZenPaths.Add(Path.Combine(localAppData, "zen"));
+        }
 
         var profiles = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -342,12 +506,24 @@ public static class BrowserSessionDetector
             }
         }
 
-        foreach (var root in new[]
+        var directRoots = new List<string>
         {
             Path.Combine(home, ".zen"),
             Path.Combine(home, ".config", "zen"),
             Path.Combine(home, ".zen-browser"),
-        })
+        };
+        if (!string.IsNullOrWhiteSpace(appData))
+        {
+            directRoots.Add(Path.Combine(appData, "zen", "Profiles"));
+            directRoots.Add(Path.Combine(appData, "zen"));
+        }
+        if (!string.IsNullOrWhiteSpace(localAppData))
+        {
+            directRoots.Add(Path.Combine(localAppData, "zen", "Profiles"));
+            directRoots.Add(Path.Combine(localAppData, "zen"));
+        }
+
+        foreach (var root in directRoots)
         {
             if (!Directory.Exists(root)) continue;
             foreach (var p in EnumerateProfileDirs(root)) AddProfile(p);
@@ -392,6 +568,124 @@ public static class BrowserSessionDetector
         return profiles;
     }
 
+    private static List<string> GetChromiumProfileRoots(string home)
+    {
+        var roots = new List<string>
+        {
+            Path.Combine(AppPaths.GetSystemDataRoot(), "chromium-profile"),
+            Path.Combine(AppPaths.GetAppDirectory(), "data", "chromium-profile"),
+            Path.Combine(home, ".local", "share", "Tsundoku", "tsundoku-chromium-profile"),
+            Path.Combine(home, ".local", "share", "Tsundoku", "chromium-profile"),
+        };
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        if (!string.IsNullOrWhiteSpace(localAppData))
+        {
+            roots.Add(Path.Combine(localAppData, "Google", "Chrome", "User Data"));
+            roots.Add(Path.Combine(localAppData, "Microsoft", "Edge", "User Data"));
+            roots.Add(Path.Combine(localAppData, "BraveSoftware", "Brave-Browser", "User Data"));
+            roots.Add(Path.Combine(localAppData, "Chromium", "User Data"));
+            roots.Add(Path.Combine(localAppData, "Yandex", "YandexBrowser", "User Data"));
+            roots.Add(Path.Combine(localAppData, "Vivaldi", "User Data"));
+            roots.Add(Path.Combine(localAppData, "Opera Software"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(appData))
+        {
+            roots.Add(Path.Combine(appData, "Opera Software"));
+        }
+
+        return roots;
+    }
+
+    private static IEnumerable<string> EnumerateChromiumLevelDbDirs(IEnumerable<string> roots)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            {
+                continue;
+            }
+
+            var directLevelDb = Path.Combine(root, "Local Storage", "leveldb");
+            if (Directory.Exists(directLevelDb) && seen.Add(directLevelDb))
+            {
+                yield return directLevelDb;
+            }
+
+            IEnumerable<string> subDirs;
+            try
+            {
+                subDirs = Directory.EnumerateDirectories(root);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            foreach (var profileDir in subDirs)
+            {
+                var nested = Path.Combine(profileDir, "Local Storage", "leveldb");
+                if (Directory.Exists(nested) && seen.Add(nested))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateChromiumCookieDbs(IEnumerable<string> roots)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        static IEnumerable<string> CandidatePaths(string profileDir)
+        {
+            yield return Path.Combine(profileDir, "Network", "Cookies");
+            yield return Path.Combine(profileDir, "Cookies");
+        }
+
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (var candidate in CandidatePaths(root))
+            {
+                if (File.Exists(candidate) && seen.Add(candidate))
+                {
+                    yield return candidate;
+                }
+            }
+
+            IEnumerable<string> subDirs;
+            try
+            {
+                subDirs = Directory.EnumerateDirectories(root);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            foreach (var profileDir in subDirs)
+            {
+                foreach (var candidate in CandidatePaths(profileDir))
+                {
+                    if (File.Exists(candidate) && seen.Add(candidate))
+                    {
+                        yield return candidate;
+                    }
+                }
+            }
+        }
+    }
+
     /// <summary>What the last scan actually looked at — logged when no session is found.</summary>
     internal sealed class DetectionStats
     {
@@ -407,7 +701,9 @@ public static class BrowserSessionDetector
     {
         if (!Directory.Exists(root)) yield break;
 
-        if (Directory.Exists(Path.Combine(root, "storage", "default")))
+        if (Directory.Exists(Path.Combine(root, "storage", "default"))
+            || File.Exists(Path.Combine(root, "webappsstore.sqlite"))
+            || File.Exists(Path.Combine(root, "cookies.sqlite")))
         {
             yield return root;
             yield break;
@@ -428,96 +724,145 @@ public static class BrowserSessionDetector
         stats?.ProfileDirs.Add(profileDir);
 
         var storageDefault = Path.Combine(profileDir, "storage", "default");
-        if (!Directory.Exists(storageDefault)) return null;
-
-        // Origins drift (mangalib.me -> lib.social, auth.lib.social, …) and Zen containers add
-        // suffixes (…^userContextId=1): match the folder name against fragments instead of a
-        // hard-coded origin list.
-        foreach (var originDir in Directory.EnumerateDirectories(storageDefault))
+        if (Directory.Exists(storageDefault))
         {
-            var name = Path.GetFileName(originDir);
-            stats?.Domains.Add(name);
-
-            // Simkl stores live in the same storage/default tree (the shared pattern list covers
-            // them for the Simkl detector), but their tokens are not SocialLib sessions — a simkl
-            // JSON would parse cleanly here and get bound as a MangaLib token.
-            if (name.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase))
+            foreach (var originDir in Directory.EnumerateDirectories(storageDefault))
             {
-                continue;
-            }
+                var name = Path.GetFileName(originDir);
+                stats?.Domains.Add(name);
 
-            var matchesOrigin = StorageFolderPatterns.Any(pattern =>
-                name.Contains(pattern, StringComparison.OrdinalIgnoreCase));
-
-            IEnumerable<string> sqliteFiles;
-            try
-            {
-                if (matchesOrigin)
+                if (name.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase))
                 {
-                    sqliteFiles = Directory.EnumerateFiles(originDir, "data.sqlite", SearchOption.AllDirectories);
+                    continue;
                 }
-                else
+
+                var matchesOrigin = StorageFolderPatterns.Any(pattern =>
+                    name.Contains(pattern, StringComparison.OrdinalIgnoreCase));
+
+                IEnumerable<string> sqliteFiles;
+                try
                 {
-                    sqliteFiles = Directory.EnumerateDirectories(originDir, "*", SearchOption.AllDirectories)
-                        .Where(subDir => StorageFolderPatterns.Any(pattern =>
-                            Path.GetFileName(subDir).Contains(pattern, StringComparison.OrdinalIgnoreCase)))
-                        .SelectMany(subDir => Directory.EnumerateFiles(subDir, "data.sqlite", SearchOption.AllDirectories));
+                    if (matchesOrigin)
+                    {
+                        sqliteFiles = Directory.EnumerateFiles(originDir, "data.sqlite", SearchOption.AllDirectories);
+                    }
+                    else
+                    {
+                        sqliteFiles = Directory.EnumerateDirectories(originDir, "*", SearchOption.AllDirectories)
+                            .Where(subDir => StorageFolderPatterns.Any(pattern =>
+                                Path.GetFileName(subDir).Contains(pattern, StringComparison.OrdinalIgnoreCase)))
+                            .SelectMany(subDir => Directory.EnumerateFiles(subDir, "data.sqlite", SearchOption.AllDirectories));
+                    }
                 }
-            }
-            catch (Exception)
-            {
-                continue;
-            }
-
-            foreach (var dbPath in sqliteFiles)
-            {
-                if (stats is not null) stats.DatabaseCount++;
-
-                foreach (var raw in ReadFirefoxAuthValues(dbPath))
+                catch (Exception)
                 {
-                    var session = ParseAuthJson(raw, $"{Path.GetFileName(profileDir)}/{name}");
-                    if (session is not null) return session;
+                    continue;
+                }
 
-                    // The row holds the auth JSON in a non-parseable shape (truncated key,
-                    // extra wrapper): fall back to pulling the JWT straight out of the text.
-                    session = ExtractTokenByPattern(raw, $"{Path.GetFileName(profileDir)}/{name}");
-                    if (session is not null) return session;
+                foreach (var dbPath in sqliteFiles)
+                {
+                    if (stats is not null) stats.DatabaseCount++;
+
+                    foreach (var raw in ReadSqliteSnapshot(dbPath, TryQueryAuthRows))
+                    {
+                        var session = ParseSocialLibValue(raw, $"{Path.GetFileName(profileDir)}/{name}");
+                        if (session is not null) return session;
+                    }
                 }
             }
         }
+
+        // Legacy/fallback Firefox localStorage & cookie stores
+        var webAppsStore = Path.Combine(profileDir, "webappsstore.sqlite");
+        if (File.Exists(webAppsStore))
+        {
+            if (stats is not null) stats.DatabaseCount++;
+            foreach (var (originKey, value) in ReadSqliteSnapshot(webAppsStore, TryQueryWebAppsStoreRows))
+            {
+                if (originKey.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!StorageFolderPatterns.Any(p => originKey.Contains(p, StringComparison.OrdinalIgnoreCase))) continue;
+
+                var session = ParseSocialLibValue(value, $"{Path.GetFileName(profileDir)}/webappsstore");
+                if (session is not null) return session;
+            }
+        }
+
+        var cookiesDb = Path.Combine(profileDir, "cookies.sqlite");
+        if (File.Exists(cookiesDb))
+        {
+            if (stats is not null) stats.DatabaseCount++;
+            foreach (var (host, name, value) in ReadSqliteSnapshot(cookiesDb, TryQueryCookiesRows))
+            {
+                if (host.Contains(SimklOriginFragment, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!StorageFolderPatterns.Any(p => host.Contains(p, StringComparison.OrdinalIgnoreCase))) continue;
+                if (!AuthKeys.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+
+                var session = ParseSocialLibValue(value, $"{Path.GetFileName(profileDir)}/cookies");
+                if (session is not null) return session;
+            }
+        }
+
         return null;
     }
 
-    /// <summary>
-    /// Reads the DB from a snapshot: Firefox/Zen holds an exclusive lock while running, so the
-    /// live file is copied to /tmp first (WAL sidecars included). Direct read-only access is
-    /// only the fallback when the copy itself fails.
-    /// </summary>
-    private static IEnumerable<string> ReadFirefoxAuthValues(string dbPath)
+    private static BrowserSession? ParseSocialLibValue(string raw, string sourcePath)
     {
-        var temp = Path.Combine(Path.GetTempPath(), $"mangalib_detect_{Guid.NewGuid():N}.sqlite");
+        var session = ParseAuthJson(raw, sourcePath);
+        if (session is not null) return session;
+
+        return ExtractTokenByPattern(raw, sourcePath);
+    }
+
+    /// <summary>
+    /// Copies a potentially browser-locked file to <paramref name="destinationPath"/> using
+    /// <see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/> so reading works while
+    /// Chrome/Edge/Firefox/Zen/Yandex/Brave are open and actively writing on Windows.
+    /// </summary>
+    internal static void CopyFileShared(string sourcePath, string destinationPath)
+    {
+        using var source = new FileStream(
+            sourcePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        using var destination = new FileStream(
+            destinationPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None);
+        source.CopyTo(destination);
+    }
+
+    /// <summary>
+    /// Reads a SQLite database from a temp snapshot (including -wal and -shm sidecars) copied
+    /// with shared read/write/delete access.
+    /// </summary>
+    internal static IReadOnlyList<T> ReadSqliteSnapshot<T>(string dbPath, Func<string, IEnumerable<T>> query)
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"tsundoku_detect_{Guid.NewGuid():N}.sqlite");
         try
         {
-            File.Copy(dbPath, temp, overwrite: true);
+            CopyFileShared(dbPath, temp);
             foreach (var suffix in new[] { "-wal", "-shm" })
             {
                 var sidecar = dbPath + suffix;
                 if (File.Exists(sidecar))
                 {
-                    try { File.Copy(sidecar, temp + suffix, overwrite: true); }
+                    try { CopyFileShared(sidecar, temp + suffix); }
                     catch (IOException) { /* sidecar is optional */ }
+                    catch (UnauthorizedAccessException) { /* sidecar is optional */ }
                 }
             }
 
-            return TryQueryAuthRows(temp).ToList();
+            return query(temp).ToList();
         }
         catch (IOException)
         {
-            return TryQueryAuthRows(dbPath).ToList();
+            return query(dbPath).ToList();
         }
         catch (UnauthorizedAccessException)
         {
-            return TryQueryAuthRows(dbPath).ToList();
+            return query(dbPath).ToList();
         }
         finally
         {
@@ -533,20 +878,7 @@ public static class BrowserSessionDetector
         var results = new List<string>();
         try
         {
-            using var conn = new SqliteConnection(
-                new SqliteConnectionStringBuilder
-                {
-                    DataSource = dbPath,
-                    Mode = SqliteOpenMode.ReadOnly,
-                    Cache = SqliteCacheMode.Private,
-                    Pooling = false,
-                }.ToString());
-            conn.Open();
-
-            // Only the "value" column exists in current Firefox/Zen schemas — the legacy
-            // "utf16" column is gone, and SELECTing it throws `no such column`. Scan every row:
-            // the auth JSON may sit under any key, and the value may be TEXT or a BLOB
-            // (UTF-8/UTF-16LE payload).
+            using var conn = OpenReadOnlySqlite(dbPath);
             using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT key, value FROM data;";
             using var reader = cmd.ExecuteReader();
@@ -565,15 +897,80 @@ public static class BrowserSessionDetector
                 }
             }
         }
-        catch (SqliteException)
-        {
-            // Not a localStorage schema (or a locked/corrupt file): nothing to extract.
-        }
-        catch (IOException)
-        {
-            // The browser is mid-write; the temp-copy fallback retries.
-        }
+        catch (SqliteException) { }
+        catch (IOException) { }
         return results;
+    }
+
+    internal static IEnumerable<(string OriginKey, string Value)> TryQueryWebAppsStoreRows(string dbPath)
+    {
+        var results = new List<(string, string)>();
+        try
+        {
+            using var conn = OpenReadOnlySqlite(dbPath);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT originKey, key, value FROM webappsstore2;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.FieldCount < 3) continue;
+
+                var originKey = reader.GetValue(0)?.ToString() ?? string.Empty;
+                var key = reader.GetValue(1)?.ToString();
+                var text = DecodeStoredValue(reader.GetValue(2));
+                if (text is null) continue;
+
+                if (IsAuthCandidate(text) ||
+                    (key is not null && AuthKeys.Contains(key, StringComparer.OrdinalIgnoreCase)))
+                {
+                    results.Add((originKey, text));
+                }
+            }
+        }
+        catch (SqliteException) { }
+        catch (IOException) { }
+        return results;
+    }
+
+    internal static IEnumerable<(string Host, string Name, string Value)> TryQueryCookiesRows(string dbPath)
+    {
+        var results = new List<(string, string, string)>();
+        try
+        {
+            using var conn = OpenReadOnlySqlite(dbPath);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT host, name, value FROM moz_cookies;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.FieldCount < 3) continue;
+
+                var host = reader.GetValue(0)?.ToString() ?? string.Empty;
+                var name = reader.GetValue(1)?.ToString() ?? string.Empty;
+                var value = DecodeStoredValue(reader.GetValue(2));
+                if (value is not null)
+                {
+                    results.Add((host, name, value));
+                }
+            }
+        }
+        catch (SqliteException) { }
+        catch (IOException) { }
+        return results;
+    }
+
+    private static SqliteConnection OpenReadOnlySqlite(string dbPath)
+    {
+        var conn = new SqliteConnection(
+            new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Mode = SqliteOpenMode.ReadOnly,
+                Cache = SqliteCacheMode.Private,
+                Pooling = false,
+            }.ToString());
+        conn.Open();
+        return conn;
     }
 
     /// <summary>TEXT is used as-is; BLOBs decode as UTF-8 first, then UTF-16LE (NUL-padded).</summary>
@@ -583,8 +980,6 @@ public static class BrowserSessionDetector
 
         if (raw is byte[] blob)
         {
-            // Try UTF-8 first; when the decode is invalid (JSON starting with '{' but every
-            // second byte a NUL — the signature of UTF-16LE read as UTF-8), fall back.
             foreach (var encoding in new[] { Encoding.UTF8, Encoding.Unicode })
             {
                 var text = encoding.GetString(blob).TrimEnd('\0');
@@ -606,8 +1001,6 @@ public static class BrowserSessionDetector
     /// <summary>Last-resort extraction: a JWT substring straight out of arbitrary text.</summary>
     private static BrowserSession? ExtractTokenByPattern(string text, string sourcePath)
     {
-        // JWTs start with the base64url "eyJ" header marker and continue with base64url
-        // characters plus the two '.' separators.
         var start = text.IndexOf("eyJ", StringComparison.Ordinal);
         while (start >= 0)
         {
@@ -629,59 +1022,172 @@ public static class BrowserSessionDetector
         return null;
     }
 
-    private static BrowserSession? TryChromiumLevelDb(string levelDbDir)
+    internal static BrowserSession? TryChromiumLevelDb(string levelDbDir, bool simklMode = false)
     {
-        foreach (var file in Directory.EnumerateFiles(levelDbDir))
+        if (!Directory.Exists(levelDbDir))
+        {
+            return null;
+        }
+
+        IEnumerable<string> files;
+        try
+        {
+            files = Directory.EnumerateFiles(levelDbDir);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        foreach (var file in files)
         {
             var ext = Path.GetExtension(file);
             if (ext is not (".log" or ".ldb" or ".sst")) continue;
+
+            var tempCopy = Path.Combine(Path.GetTempPath(), $"tsundoku_ldb_{Guid.NewGuid():N}{ext}");
             try
             {
                 if (new FileInfo(file).Length > 256L * 1024 * 1024) continue;
-                var bytes = File.ReadAllBytes(file);
-                var session = ScanChromiumBytes(bytes, Path.GetFileName(file));
+                CopyFileShared(file, tempCopy);
+                var bytes = File.ReadAllBytes(tempCopy);
+                var session = ScanChromiumBytes(bytes, Path.GetFileName(file), simklMode);
                 if (session is not null) return session;
             }
             catch (IOException)
             {
-                // The shell may be mid-write; the next detection pass retries.
+                // The browser may be mid-rotation; continue scanning remaining files.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Skip protected files.
+            }
+            finally
+            {
+                try { File.Delete(tempCopy); } catch { /* best effort cleanup */ }
             }
         }
         return null;
     }
 
-    /// <summary>Chrome Local Storage keeps values as UTF-8 (0x01-prefixed) or UTF-16LE (0x00-prefixed)
-    /// records inside leveldb log/table files: search both encodings for the auth JSON.</summary>
-    private static BrowserSession? ScanChromiumBytes(byte[] bytes, string sourceName)
+    /// <summary>Chrome Local Storage keeps values as UTF-8 or UTF-16LE records inside leveldb
+    /// log/table files: search both encodings for the auth JSON.</summary>
+    internal static BrowserSession? ScanChromiumBytes(byte[] bytes, string sourceName, bool simklMode = false)
     {
+        var markers = simklMode
+            ? new[] { "\"access_token\":\"", "\"user_token\":\"", "\"simkl_token\":\"", "\"token\":\"" }
+            : new[] { "\"access_token\":\"" };
+
         foreach (var encoding in new[] { Encoding.UTF8, Encoding.Unicode })
         {
-            var tokenMarker = encoding.GetBytes("\"access_token\":\"");
-            var offset = IndexOf(bytes, tokenMarker);
-            while (offset >= 0)
+            foreach (var markerText in markers)
             {
-                var window = DecodeWindow(bytes, offset, encoding, windowSize: 4096);
-                var session = ParseAuthJson(window, sourceName);
-                if (session is not null) return session;
-                offset = IndexOf(bytes, tokenMarker, offset + tokenMarker.Length);
+                var tokenMarker = encoding.GetBytes(markerText);
+                var offset = IndexOf(bytes, tokenMarker);
+                while (offset >= 0)
+                {
+                    var (window, markerOffsetInWindow) = DecodeWindow(bytes, offset, encoding, windowSize: 4096);
+                    if (simklMode)
+                    {
+                        if (window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var jsonSlice in EnumerateEnclosingJsonObjects(window, markerOffsetInWindow))
+                            {
+                                var session = ParseSimklValue(jsonSlice, sourceName);
+                                if (session is not null) return session;
+                            }
+                        }
+                    }
+                    else if (!window.Contains("simkl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (var jsonSlice in EnumerateEnclosingJsonObjects(window, markerOffsetInWindow))
+                        {
+                            var session = ParseAuthJson(jsonSlice, sourceName);
+                            if (session is not null) return session;
+                        }
+
+                        var jwtFallback = ExtractTokenByPattern(
+                            window[Math.Max(0, markerOffsetInWindow)..],
+                            sourceName);
+                        if (jwtFallback is not null) return jwtFallback;
+                    }
+
+                    offset = IndexOf(bytes, tokenMarker, offset + tokenMarker.Length);
+                }
             }
         }
         return null;
     }
 
-    private static string DecodeWindow(byte[] bytes, int offset, Encoding encoding, int windowSize)
+    private static IEnumerable<string> EnumerateEnclosingJsonObjects(string window, int markerOffset)
+    {
+        var maxStart = Math.Min(markerOffset, window.Length - 1);
+        // Walk from outermost '{' inward so {"token":{...},"user":{...}} is preferred over {"access_token":...}.
+        for (var braceStart = 0; braceStart <= maxStart; braceStart++)
+        {
+            if (window[braceStart] != '{') continue;
+
+            var jsonEnd = FindBalancedJsonObjectEnd(window, braceStart);
+            if (jsonEnd > markerOffset)
+            {
+                yield return window[braceStart..(jsonEnd + 1)];
+            }
+        }
+    }
+
+    private static int FindBalancedJsonObjectEnd(string text, int start)
+    {
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+
+        for (var i = start; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (escaped)
+            {
+                escaped = false;
+                continue;
+            }
+
+            if (inString)
+            {
+                if (ch == '\\') escaped = true;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = true;
+            }
+            else if (ch == '{')
+            {
+                depth++;
+            }
+            else if (ch == '}')
+            {
+                depth--;
+                if (depth == 0) return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static (string Window, int MarkerOffsetInWindow) DecodeWindow(
+        byte[] bytes, int offset, Encoding encoding, int windowSize)
     {
         var start = Math.Max(0, offset - windowSize / 4);
         var length = Math.Min(bytes.Length - start, windowSize);
-        // Align the window start to the encoding's character size so UTF-16 decoding stays valid.
-        if (encoding is System.Text.UnicodeEncoding && (start & 1) == 1)
+        if (encoding is UnicodeEncoding && (start & 1) == 1)
         {
             start--;
-            length++;
+            length = Math.Min(bytes.Length - start, length + 1);
         }
+
         var decoded = encoding.GetString(bytes, start, length);
-        // The decoded window may start mid-JSON; keep the auth object tail which is what we parse.
-        return decoded;
+        var markerOffset = encoding.GetCharCount(bytes, start, Math.Max(0, offset - start));
+        return (decoded, markerOffset);
     }
 
     private static int IndexOf(byte[] haystack, byte[] needle, int from = 0)
@@ -703,8 +1209,7 @@ public static class BrowserSessionDetector
 
     /// <summary>
     /// Extracts the token and user from the SocialLib localStorage auth JSON:
-    /// <c>{"token":{"access_token":"eyJ…"},"user":{"id":123,"username":"…"}}</c> (older builds
-    /// store the token flat or under "token" directly).
+    /// <c>{"token":{"access_token":"eyJ…"},"user":{"id":123,"username":"…"}}</c>.
     /// </summary>
     internal static BrowserSession? ParseAuthJson(string json, string sourcePath)
     {
@@ -738,7 +1243,6 @@ public static class BrowserSessionDetector
         }
         catch (JsonException)
         {
-            // Not the auth row (or a truncated leveldb window).
             return null;
         }
     }

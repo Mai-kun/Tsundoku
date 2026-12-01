@@ -26,6 +26,13 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<AppDbContext>(sp => new AppDbContext(connectionString));
 
+        // Карантин жанров: резолвер пишет нераспознанные теги в UnknownGenreTags лениво,
+        // только в момент парсинга. Приёмник подключается до инициализации схемы, чтобы
+        // миграция Genres → канонические слаги тоже карантинила нераспознанные legacy-теги.
+        var genreQuarantineStore = new Features.Settings.GenreQuarantine.UnknownGenreTagStore(connectionString);
+        services.AddSingleton(genreQuarantineStore);
+        Features.Media.GetMediaStats.GenreResolver.SetQuarantineSink(genreQuarantineStore);
+
         services.AddFeatures();
 
         services.AddOptions<ExternalApiOptions>();
@@ -42,6 +49,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<
             MediaTracker.Server.Features.Settings.NavigationCategories.INavigationCategoriesService,
             MediaTracker.Server.Features.Settings.NavigationCategories.NavigationCategoriesService>();
+
+        // Единый портативный файл настроек settings.jsonc рядом с исполняемым файлом: живой снимок,
+        // горячая перечитка (FileSystemWatcher) и синхронизация с legacy-хранилищами.
+        services.AddSingleton<Features.Settings.UnifiedConfig.SettingsJsoncStore>();
+        services.AddSingleton<Features.Settings.UnifiedConfig.IUnifiedSettingsService>(services =>
+            services.GetRequiredService<Features.Settings.UnifiedConfig.SettingsJsoncStore>());
 
         // Reflection-based: every IMetadataProvider in the assembly registers itself.
         services.AddAllMetadataProviders();

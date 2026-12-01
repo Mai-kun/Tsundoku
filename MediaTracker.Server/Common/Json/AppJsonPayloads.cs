@@ -11,6 +11,14 @@ public sealed record CreatedEntityId(Guid Id);
 /// <summary><c>{"dismissed": N}</c> — the count of rows POST /api/media/dismiss-all-matches reset.</summary>
 public sealed record DismissedCount(int Dismissed);
 
+/// <summary>Resolved filesystem paths for a storage mode.</summary>
+public sealed record StoragePathsDto(
+    string RootDirectory,
+    string DatabaseFilePath,
+    string MediaDirectory,
+    string CoversDirectory,
+    string LogsDirectory);
+
 /// <summary>GET /api/settings/storage response.</summary>
 public sealed record StorageInfoResponse(
     string Mode,
@@ -18,7 +26,14 @@ public sealed record StorageInfoResponse(
     string PortableDirectory,
     string DefaultDirectory,
     string? CustomPath,
-    bool IsFirstRunSetupRequired);
+    bool IsFirstRunSetupRequired,
+    StoragePathsDto? CurrentPaths = null,
+    StoragePathsDto? DefaultPaths = null,
+    StoragePathsDto? PortablePaths = null,
+    StoragePathsDto? CustomPaths = null,
+    bool IsDevSandbox = false,
+    string? SettingsFilePath = null,
+    string? StorageConfigFilePath = null);
 
 /// <summary>POST /api/settings/storage response: whether the backend scheduled a restart.</summary>
 public sealed record StorageRestartResponse(bool RestartScheduled);

@@ -142,7 +142,7 @@ public class LiveLibMetadataProviderTests
         details.RatingVotes.Should().Be(89258);
         details.Ratings.Should().ContainSingle(rating =>
             rating.Source == "LiveLib" && rating.Rating == 9.0 && rating.Votes == 89258);
-        details.Genres.Should().Equal("Сказки", "Зарубежная классика", "Зарубежные детские книги");
+        details.Genres.Should().Equal("fairy_tale", "classic", "kids");
         details.Isbn.Should().Be("978-5-17-191259-8");
         details.Description.Should().Contain("самое знаменитое произведение").And.NotContain("Автор:");
         details.TotalCount.Should().Be(160);

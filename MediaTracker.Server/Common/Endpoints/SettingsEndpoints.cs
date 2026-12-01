@@ -9,6 +9,7 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.Storage;
 using MediaTracker.Server.Features.Settings.ApiTokens;
 using MediaTracker.Server.Features.Settings.GetCategoryOrder;
+using MediaTracker.Server.Features.Settings.GenreQuarantine;
 using MediaTracker.Server.Features.Settings.GetSourceKeyStatus;
 using MediaTracker.Server.Features.Settings.GetSourcePriority;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
@@ -20,6 +21,7 @@ using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Features.Settings.ResetData;
 using MediaTracker.Server.Features.Settings.TestSource;
 using MediaTracker.Server.Features.Settings.ToggleSource;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Features.System.Updates;
@@ -265,26 +267,85 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить настройки читалки и трекинга");
 
-        group.MapGet("/tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
-            handler.HandleAsync(ct).ToOk())
+        group.MapGet("/api-tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
+            handler.HandleWithPolicyAsync(ct).ToOk())
             .WithTags("Настройки / Settings")
-            .WithSummary("Список активных API-токенов");
+            .WithSummary("Список API-токенов, их права и политика авторизации");
 
-        group.MapPost("/tokens", (
+        group.MapPost("/api-tokens", (
                 CreateApiTokenRequest request,
                 [FromServices] ICreateApiTokenHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(request, ct).ToCreated("/api/settings/tokens"))
+            handler.HandleAsync(request, ct).ToCreated("/api/settings/api-tokens"))
             .WithTags("Настройки / Settings")
-            .WithSummary("Создать персональный API-токен");
+            .WithSummary("Создать API-токен с гранулярными правами");
 
-        group.MapDelete("/tokens/{id:guid}", (
+        group.MapPut("/api-tokens/{id:guid}", (
+                Guid id,
+                UpdateApiTokenRequest request,
+                [FromServices] IUpdateApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(id, request, ct).ToOk())
+            .WithTags("Настройки / Settings")
+            .WithSummary("Обновить имя и права существующего API-токена");
+
+        group.MapDelete("/api-tokens/{id:guid}", (
                 Guid id,
                 [FromServices] IRevokeApiTokenHandler handler,
                 CancellationToken ct) =>
             handler.HandleAsync(id, ct).ToNoContent())
             .WithTags("Настройки / Settings")
             .WithSummary("Отозвать API-токен");
+
+        group.MapGet("/auth-policy", ([FromServices] IUnifiedSettingsService store) =>
+            {
+                var mode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
+                    store.Current.Network.AuthRequirementMode);
+                return Results.Ok(new AuthPolicyDto(mode));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Получить режим требования API-токена по IP");
+
+        group.MapPut("/auth-policy", async (
+                AuthPolicyDto request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                if (!MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.IsValid(request.AuthRequirementMode))
+                {
+                    return Results.BadRequest(new ApiErrorDetail(
+                        $"authRequirementMode must be one of: {string.Join(", ", MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.All)}."));
+                }
+
+                var updated = store.Current.Clone();
+                updated.Network.AuthRequirementMode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
+                    request.AuthRequirementMode);
+                var result = await store.SaveAsync(updated, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(new AuthPolicyDto(saved.Network.AuthRequirementMode))
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Сохранить режим требования API-токена по IP (синхронизируется с settings.jsonc)");
+
+        // Legacy aliases kept for existing Flutter client compatibility until UI migration.
+        group.MapGet("/tokens", ([FromServices] IGetApiTokensHandler handler, CancellationToken ct) =>
+            handler.HandleAsync(ct).ToOk())
+            .ExcludeFromDescription();
+
+        group.MapPost("/tokens", (
+                CreateApiTokenRequest request,
+                [FromServices] ICreateApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(request, ct).ToCreated("/api/settings/tokens"))
+            .ExcludeFromDescription();
+
+        group.MapDelete("/tokens/{id:guid}", (
+                Guid id,
+                [FromServices] IRevokeApiTokenHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(id, ct).ToNoContent())
+            .ExcludeFromDescription();
 
         group.MapGet("/backup/export", async (
             [FromServices] MediaTracker.Server.Infrastructure.Storage.IBackupService backupService,
@@ -373,15 +434,30 @@ public static class SettingsEndpoints
 
         group.MapGet("/storage", ([FromServices] AppPaths appPaths) =>
         {
-            var appDir = AppPaths.GetAppDirectory();
             var config = appPaths.GetOrRecreateStorageConfig();
+            var defaultDir = AppPaths.GetSystemDataRoot();
+            var portableDir = AppPaths.GetPortableDataRoot();
+            var currentPaths = appPaths.ToStoragePathsDto();
+            var defaultPaths = AppPaths.ResolveLayout(defaultDir, appPaths.IsDevelopment, "default").ToDto();
+            var portablePaths = AppPaths.ResolveLayout(portableDir, appPaths.IsDevelopment, "portable").ToDto();
+            var customPaths = !string.IsNullOrWhiteSpace(config.CustomPath)
+                ? AppPaths.ResolveLayout(config.CustomPath, appPaths.IsDevelopment, "custom").ToDto()
+                : null;
+
             return Results.Ok(new StorageInfoResponse(
                 config.Mode ?? "default",
                 appPaths.DataDirectory,
-                Path.Combine(appDir, "data"),
-                AppPaths.GetSystemDataRoot(),
+                portableDir,
+                defaultDir,
                 config.CustomPath,
-                appPaths.IsFirstRunSetupRequired));
+                appPaths.IsFirstRunSetupRequired,
+                currentPaths,
+                defaultPaths,
+                portablePaths,
+                customPaths,
+                appPaths.IsDevSandboxEnabled,
+                appPaths.SettingsJsoncPath,
+                AppPaths.GetStorageConfigPath(appPaths.IsDevSandboxEnabled)));
         }).WithTags("Настройки / Settings").WithSummary("Получить настройки хранилища");
 
         group.MapPost("/storage", async (
@@ -390,28 +466,46 @@ public static class SettingsEndpoints
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime) =>
             {
-                var appDir = AppPaths.GetAppDirectory();
-                var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode);
+                if (currentPaths.IsDevSandboxEnabled)
+                {
+                    var isSystemMode = string.Equals(request.Mode, "default", StringComparison.OrdinalIgnoreCase);
+                    var isSystemCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(request.CustomPath)
+                        && AppPaths.IsPathInsideSystemDataRoot(request.CustomPath);
+
+                    if (isSystemMode || isSystemCustomPath)
+                    {
+                        return Results.BadRequest(new ApiErrorDetail(
+                            "В режиме Dev Sandbox запись в системную папку пользователя заблокирована."));
+                    }
+                }
+
+                var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode, currentPaths.IsDevSandboxEnabled);
                 // Captured BEFORE the config write: after it the first-run flag is already false.
                 var wasFirstRun = currentPaths.IsFirstRunSetupRequired;
 
                 string targetDataDir = request.Mode switch
                 {
-                    "portable" => Path.Combine(appDir, "data"),
-                    "custom" => request.CustomPath ?? throw new ArgumentException("CustomPath required for custom mode"),
+                    "portable" => AppPaths.GetPortableDataRoot(),
+                    "custom" => !string.IsNullOrWhiteSpace(request.CustomPath)
+                        ? request.CustomPath
+                        : throw new ArgumentException("CustomPath required for custom mode"),
                     _ => AppPaths.GetSystemDataRoot()
                 };
 
                 targetDataDir = Path.GetFullPath(targetDataDir);
+                var targetLayout = AppPaths.ResolveLayout(targetDataDir, currentPaths.IsDevelopment, request.Mode);
 
                 if (request.MigrateExistingData && !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase))
                 {
-                    Directory.CreateDirectory(targetDataDir);
+                    Directory.CreateDirectory(targetLayout.RootDirectory);
+                    Directory.CreateDirectory(targetLayout.MediaDirectory);
+                    Directory.CreateDirectory(targetLayout.CoversDirectory);
 
                     // 1. Database
                     if (File.Exists(currentPaths.DatabaseFilePath))
                     {
-                        var targetDbPath = Path.Combine(targetDataDir, Path.GetFileName(currentPaths.DatabaseFilePath));
+                        var targetDbPath = targetLayout.DatabaseFilePath;
                         if (File.Exists(targetDbPath))
                         {
                             File.Delete(targetDbPath);
@@ -426,21 +520,20 @@ public static class SettingsEndpoints
                     }
 
                     // 2. Media and Covers
-                    foreach (var dir in new[] { currentPaths.MediaDirectory, currentPaths.CoversDirectory })
+                    if (Directory.Exists(currentPaths.MediaDirectory))
                     {
-                        if (Directory.Exists(dir))
-                        {
-                            var targetSubDir = Path.Combine(targetDataDir, Path.GetFileName(dir));
-                            Directory.CreateDirectory(targetSubDir);
-                            CopyDirectory(dir, targetSubDir);
-                        }
+                        CopyDirectory(currentPaths.MediaDirectory, targetLayout.MediaDirectory);
+                    }
+                    if (Directory.Exists(currentPaths.CoversDirectory))
+                    {
+                        CopyDirectory(currentPaths.CoversDirectory, targetLayout.CoversDirectory);
                     }
 
                     // 3. Secret Key
                     var oldSecretKey = Path.Combine(currentPaths.DataDirectory, ".secret.key");
                     if (File.Exists(oldSecretKey))
                     {
-                        File.Copy(oldSecretKey, Path.Combine(targetDataDir, ".secret.key"), overwrite: true);
+                        File.Copy(oldSecretKey, Path.Combine(targetLayout.RootDirectory, ".secret.key"), overwrite: true);
                     }
                 }
 
@@ -468,7 +561,8 @@ public static class SettingsEndpoints
                     }
                 }
 
-                if (string.Equals(request.Mode, "portable", StringComparison.OrdinalIgnoreCase))
+                if (!currentPaths.IsDevSandboxEnabled
+                    && string.Equals(request.Mode, "portable", StringComparison.OrdinalIgnoreCase))
                 {
                     // Mode switch to portable: the previously created default-mode folder inside
                     // LocalApplicationData must not linger. Only an accidentally created empty
@@ -620,6 +714,88 @@ public static class SettingsEndpoints
         })
             .WithTags("Настройки / Settings")
             .WithSummary("Очистить кэш поисковых запросов");
+
+        // Карантин жанров: нераспознанные теги, отфильтрованные резолвером при парсинге
+        // (они не попадают в Genres тайтлов). Таблица наполняется лениво, только в момент
+        // парсинга — без фоновых таймеров, так что Idle Sleep не нарушается.
+        group.MapGet("/genres/quarantine", async (
+                [FromServices] UnknownGenreTagStore store,
+                CancellationToken ct) =>
+            Results.Ok(await store.GetTopAsync(UnknownGenreTagStore.DefaultTopLimit, ct)))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Топ нераспознанных жанровых тегов (карантин)");
+
+        group.MapDelete("/genres/quarantine", async (
+            [FromServices] UnknownGenreTagStore store,
+            CancellationToken ct) =>
+        {
+            await store.ClearAsync(ct);
+            return Results.NoContent();
+        })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Очистить карантин жанровых тегов");
+
+        // Единый портативный файл настроек settings.jsonc рядом с исполняемым файлом: типизированный
+        // снимок, атомарная запись с восстановлением комментариев и перенос между устройствами.
+        group.MapGet("/unified", ([FromServices] IUnifiedSettingsService store) =>
+            Results.Ok(store.Current))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Полный снимок настроек из settings.jsonc");
+
+        group.MapPut("/unified", async (
+                TsundokuSettingsConfig request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                var result = await store.SaveAsync(request, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Заменить весь файл настроек (валидация + атомарная запись settings.jsonc)");
+
+        group.MapPatch("/unified", async (
+                UnifiedSettingsPatch request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                // PATCH — частичное обновление: секция null = не трогать, заданная секция
+                // заменяется целиком. $schema в патче не участвует.
+                var merged = store.Current.ApplyPatch(request);
+                var result = await store.SaveAsync(merged, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Обновить выбранные секции настроек (остальные сохраняются)");
+
+        group.MapGet("/unified/raw", ([FromServices] IUnifiedSettingsService store) =>
+            Results.Text(store.ReadRawText(), contentType: "application/json; charset=utf-8"))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Выгрузить сам файл settings.jsonc (с комментариями) для переноса между устройствами");
+
+        group.MapPost("/unified/import", async (
+                HttpRequest request,
+                [FromServices] IUnifiedSettingsService store,
+                CancellationToken ct) =>
+            {
+                request.EnableBuffering();
+                using var reader = new StreamReader(request.Body, Encoding.UTF8);
+                var raw = await reader.ReadToEndAsync(ct);
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return Results.BadRequest(new ApiErrorDetail("Тело запроса пустое: жду содержимое settings.jsonc."));
+                }
+
+                var result = await store.SaveRawAsync(raw, ct);
+                return result.TryGetValue(out var saved)
+                    ? Results.Ok(saved)
+                    : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
+            })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Импортировать содержимое settings.jsonc (перенос настроек с другого устройства)");
 
         return app;
     }

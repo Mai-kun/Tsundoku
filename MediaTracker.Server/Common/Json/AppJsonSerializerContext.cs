@@ -24,10 +24,12 @@ using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Features.Seasons.UpdateSeasonProgress;
 using MediaTracker.Server.Features.Settings.ApiTokens;
+using MediaTracker.Server.Features.Settings.GenreQuarantine;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Features.Settings.ResetData;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
 using MediaTracker.Server.Features.Settings.ToggleSource;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Features.System.Updates;
 using MediaTracker.Server.Infrastructure.ExternalApis;
@@ -62,6 +64,10 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true,
+    // Терпимое чтение: единый файл настроек и прочие JSONC-блобы правятся руками
+    // (комментарии и висячие запятые не должны ломать ни API, ни чтение настроек).
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 // --- Minimal API: media contract ---
@@ -98,7 +104,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ResetDataRequest))]
 [JsonSerializable(typeof(StorageRequest))]
 [JsonSerializable(typeof(AppSettingsDto))]
-[JsonSerializable(typeof(SystemEndpoints.SwitchToBrowserRequest))]
+[JsonSerializable(typeof(ServerInstanceInfo))]
 [JsonSerializable(typeof(SystemEndpoints.RevealInExplorerRequest))]
 [JsonSerializable(typeof(ToggleSourceRequest))]
 [JsonSerializable(typeof(UpdateKeyRequest))]
@@ -116,10 +122,29 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyCommand))]
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyRequest))]
 [JsonSerializable(typeof(Features.Settings.ProxySettings.ToggleSourceProxyResponse))]
+// --- Единый файл настроек settings.jsonc (Features/Settings/UnifiedConfig) ---
+[JsonSerializable(typeof(TsundokuSettingsConfig))]
+[JsonSerializable(typeof(UnifiedSettingsPatch))]
+[JsonSerializable(typeof(WindowSettings))]
+[JsonSerializable(typeof(AppearanceSettings))]
+[JsonSerializable(typeof(StorageSettings))]
+[JsonSerializable(typeof(NetworkSettings))]
+[JsonSerializable(typeof(SourcesAndSearchSettings))]
+[JsonSerializable(typeof(ProviderImportPreset))]
+[JsonSerializable(typeof(Dictionary<string, ProviderImportPreset>))]
+[JsonSerializable(typeof(ReadingAndPaceSettings))]
+[JsonSerializable(typeof(MediaDetailSettings))]
+[JsonSerializable(typeof(LibraryViewSettings))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(Dictionary<string, bool>))]
+[JsonSerializable(typeof(Dictionary<string, List<string>>))]
 [JsonSerializable(typeof(CreateListRequest))]
 [JsonSerializable(typeof(UpdateListRequest))]
 [JsonSerializable(typeof(AddMediaToListRequest))]
 [JsonSerializable(typeof(CreateApiTokenRequest))]
+[JsonSerializable(typeof(UpdateApiTokenRequest))]
+[JsonSerializable(typeof(AuthPolicyDto))]
+[JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(UpdateOfflineModeRequest))]
 // --- Minimal API: responses ---
 [JsonSerializable(typeof(OfflineModeResponse))]
@@ -130,6 +155,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(CalendarScheduleDto))]
 [JsonSerializable(typeof(CalendarItemDto))]
 [JsonSerializable(typeof(BacklogDeadlineDto))]
+[JsonSerializable(typeof(List<BacklogDeadlineDto>))]
 [JsonSerializable(typeof(IReadOnlyList<BacklogDeadlineDto>))]
 [JsonSerializable(typeof(PendingMatchReviewDto))]
 [JsonSerializable(typeof(IReadOnlyList<PendingMatchReviewDto>))]
@@ -156,6 +182,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ReadingSettingsDto))]
 [JsonSerializable(typeof(ApiTokenDto))]
 [JsonSerializable(typeof(IReadOnlyList<ApiTokenDto>))]
+[JsonSerializable(typeof(ApiTokensResponse))]
 [JsonSerializable(typeof(CreatedApiTokenResponse))]
 [JsonSerializable(typeof(TranslateResponse))]
 [JsonSerializable(typeof(UpdateCheckResultDto))]
@@ -167,6 +194,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ApiErrorDetail))]
 [JsonSerializable(typeof(CreatedEntityId))]
 [JsonSerializable(typeof(DismissedCount))]
+[JsonSerializable(typeof(StoragePathsDto))]
 [JsonSerializable(typeof(StorageInfoResponse))]
 [JsonSerializable(typeof(StorageRestartResponse))]
 [JsonSerializable(typeof(MediaTracker.Server.Common.Endpoints.FranchiseReindexResponse))]
@@ -176,6 +204,14 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(OfflineDatabasesSummaryDto))]
 [JsonSerializable(typeof(SearchCacheInfoDto))]
 [JsonSerializable(typeof(TelemetryDto))]
+// --- Genre dictionary + quarantine (Features/Media/GetMediaStats, Features/Settings/GenreQuarantine) ---
+[JsonSerializable(typeof(GenreDictionaryModel))]
+[JsonSerializable(typeof(GenreTaxonomyNode))]
+[JsonSerializable(typeof(Dictionary<string, GenreTaxonomyNode>))]
+[JsonSerializable(typeof(Dictionary<string, Dictionary<string, string[]>>))]
+[JsonSerializable(typeof(UnknownGenreTagDto))]
+[JsonSerializable(typeof(List<UnknownGenreTagDto>))]
+[JsonSerializable(typeof(IReadOnlyList<UnknownGenreTagDto>))]
 // --- Privacy-first library export (import-compatible with CustomImportParser) ---
 [JsonSerializable(typeof(LibraryExportItemDto))]
 [JsonSerializable(typeof(List<LibraryExportItemDto>))]

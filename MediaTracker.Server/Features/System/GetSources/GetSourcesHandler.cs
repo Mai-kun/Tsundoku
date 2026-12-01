@@ -4,6 +4,8 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Features.System.GetSources;
@@ -13,10 +15,16 @@ public sealed class GetSourcesHandler(
     IOptions<ExternalApiOptions> options,
     ISourcePriorityService priorityService,
     IProxySettingsService proxySettings,
-    OfflineDatabaseManager? dbManager = null) : IGetSourcesHandler
+    OfflineDatabaseManager? dbManager = null,
+    IServiceScopeFactory? scopeFactory = null) : IGetSourcesHandler
 {
     public async Task<Result<IReadOnlyList<SourceInfo>>> HandleAsync(CancellationToken ct)
     {
+        if (scopeFactory is not null && string.IsNullOrWhiteSpace(options.Value.SimklUserToken))
+        {
+            await BrowserSessionDetector.TryAutoDetectAndBindSimklSessionAsync(options, scopeFactory, ct);
+        }
+
         var disabled = await priorityService.GetDisabledSourcesAsync(ct);
         // Once at least one offline database is indexed, every "*.db" file is already listed as its
         // own "[Офлайн] ..." source below; the generic "offline" provider would duplicate both the
@@ -41,6 +49,20 @@ public sealed class GetSourcesHandler(
                     isConfigured = offline.IsDatabaseAvailable;
                 }
 
+                var hasSession = false;
+                string? maskedSession = null;
+                if (provider.Id == "simkl")
+                {
+                    var simklToken = options.Value.SimklUserToken;
+                    hasSession = !string.IsNullOrWhiteSpace(simklToken);
+                    maskedSession = hasSession ? ApiKeyMask.Mask(simklToken) : null;
+                }
+                else if (provider.Id == "sociallib")
+                {
+                    hasSession = hasKey;
+                    maskedSession = ApiKeyMask.Mask(key);
+                }
+
                 return new SourceInfo(
                     Id: provider.Id,
                     Name: provider.Name,
@@ -55,7 +77,9 @@ public sealed class GetSourcesHandler(
                         && !disabled.Contains(MediaMerger.NormalizeSourceKey(provider.Id)))
                         && isConfigured,
                     IsScraper: provider.IsScraper,
-                    IsProxied: proxiedSources.Contains(provider.Id));
+                    IsProxied: proxiedSources.Contains(provider.Id),
+                    HasSession: hasSession,
+                    MaskedSession: maskedSession);
             })
             .OrderByDescending(source => source.IsEnabled)
             .ToList();

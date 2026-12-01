@@ -1,0 +1,399 @@
+{
+  "achievements": "Library achievements",
+  "activityStreak": "Activity streak",
+  "anime": "Anime",
+  "averageByCategory": "Average rating by category",
+  "averagePrefix": "Average",
+  "averageScore": "Average rating",
+  "@averageScoreChip": "Rating psychology average score pill ({score})",
+  "averageScoreChip": "Average: {score: num} ★",
+  "backlogTitle": "Library balance (Tsundoku Index)",
+  "badges": {
+    "bibliophile": {
+      "description": "Read 1,000+ pages or chapters",
+      "title": "Bibliophile"
+    },
+    "hundredClub": {
+      "description": "Complete 100 titles",
+      "title": "Century Club"
+    },
+    "omnivore": {
+      "description": "Be active in at least 4 media formats",
+      "title": "Cultural Omnivore"
+    },
+    "perfectionist": {
+      "description": "Give a 10-star rating to at least 3 titles",
+      "title": "Perfectionist"
+    },
+    "streakMaster": {
+      "description": "Maintain an activity streak of 7 days",
+      "title": "Streak Master"
+    },
+    "timeKeeper": {
+      "description": "Spend 100+ hours with media",
+      "title": "Time Keeper"
+    }
+  },
+  "balancedVerdict": "🟡 A healthy cultural balance. Your collection keeps growing and getting explored.",
+  "books": "Books",
+  "booksCompleted": "Books read",
+  "chapters": "Chapters read",
+  "@chaptersFormattedValue": "Chapters metric with formatted {count}",
+  "chaptersFormattedValue": "{count: String} ch.",
+  "chaptersShort": "ch.",
+  "completed": "Completed",
+  "@completedInYear": "Annual total badge on the monthly completions chart ({count})",
+  "completedInYear": "{count: num} this year",
+  "completedItems": "Completed",
+  "@completedOnDateTooltip": "Monthly completions bar tooltip ({date}, {completedText})",
+  "completedOnDateTooltip": "{date: String}: {completedText: String}",
+  "@completedTooltip": "Chart tooltip suffix showing {count} completed titles in a month",
+  "completedTooltip": "{count: num} completed",
+  "emptyVerdict": "Your library is empty. Add your first titles!",
+  "episodes": "Episodes watched",
+  "@episodesFormattedValue": "Episodes metric with formatted {count}",
+  "episodesFormattedValue": "{count: String} ep.",
+  "episodesShort": "ep.",
+  "games": "Games",
+  "gamesCompleted": "Games completed",
+  "genreCategories": {
+    "all": "All",
+    "anime": "Anime",
+    "book": "Books",
+    "game": "Games",
+    "manga": "Manga",
+    "movie": "Movies",
+    "series": "TV shows"
+  },
+  "heatmapTitle": "Activity over the past year",
+  "@heatmapTooltip": "Activity heatmap day tooltip showing {date} and {count} actions",
+  "heatmapTooltip(param=count)": {
+    "one": "{date: String}: {count: num} action",
+    "other": "{date: String}: {count: num} actions",
+    "zero": "{date: String}: 0 actions"
+  },
+  "@heatmapTotal": "Activity heatmap header showing total {count} actions over the year",
+  "heatmapTotal(param=count)": {
+    "one": "{count: num} action this year",
+    "other": "{count: num} actions this year",
+    "zero": "0 actions this year"
+  },
+  "@heroSubtitle": "Hero banner subtitle showing total equivalent days spent ({days})",
+  "heroSubtitle": "{days: String} days of stories, worlds, and adventures.",
+  "@heroTitle": "Hero banner headline summarizing {hours} spent across {titles}",
+  "heroTitle": "You spent {hours: String} hours across {titles: String} titles.",
+  "hours": "Hours played",
+  "@hoursFormattedValue": "Hours badge with formatted {hours}",
+  "hoursFormattedValue": "{hours: String} h",
+  "hoursShort": "h",
+  "@hoursValue": "Hours badge with numeric {hours}",
+  "hoursValue": "{hours: num} h",
+  "inProgress": "In progress",
+  "inProgressItems": "In progress",
+  "less": "Less",
+  "manga": "Manga",
+  "monthlyActivity": "Activity over 12 months",
+  "months": {
+    "apr": "Apr",
+    "aug": "Aug",
+    "dec": "Dec",
+    "feb": "Feb",
+    "jan": "Jan",
+    "jul": "Jul",
+    "jun": "Jun",
+    "mar": "Mar",
+    "may": "May",
+    "nov": "Nov",
+    "oct": "Oct",
+    "sep": "Sep"
+  },
+  "more": "More",
+  "movies": "Movies",
+  "moviesCompleted": "Movies watched",
+  "pages": "Pages read",
+  "@pagesFormattedValue": "Pages metric with formatted {count}",
+  "pagesFormattedValue": "{count: String} pp.",
+  "pagesShort": "pp.",
+  "planned": "Planned",
+  "plannedItems": "Planned",
+  "productiveVerdict": "🟢 Highly productive! You finish more than half of what you start. Your backlog is under control.",
+  "progress": "Progress",
+  "ratingDistribution": "Rating distribution",
+  "ratingPsychology": "Rating breakdown",
+  "scopeAll": "All with progress",
+  "scopeCompleted": "Completed only",
+  "@segmentTooltip": "Stacked bar tooltip showing category {label}, {count}, and {percent}%",
+  "segmentTooltip": "{label: String}: {count: num} ({percent: num}%)",
+  "series": "TV shows",
+  "@streakDays": "Hero metric showing consecutive active days ({count})",
+  "streakDays(param=count)": {
+    "one": "{count: num} active day in a row",
+    "other": "{count: num} active days in a row",
+    "zero": "0 active days in a row"
+  },
+  "tabSummary": "Summary",
+  "tabTaste": "Taste profile",
+  "taste": {
+    "disappointment": "The big letdown",
+    "disappointmentHint": "The world loved it, you didn't",
+    "divergenceBadge": "Gap",
+    "divergenceEmpty": "No titles with both your score and a world rating yet.",
+    "divergenceTitle": "Me against the world",
+    "dropAnalytics": {
+      "@avgDropText": "Insight text showing average progress percentage at drop ({avg}%)",
+      "avgDropText": "On average, you drop titles at {avg: num}% of progress",
+      "earlyDrop": "Early drop (<20%)",
+      "@earlyDropStat": "Early drop legend entry with {count} and {percent}%",
+      "earlyDropStat": "Early drop (<20%): {count: int} ({percent: int}%)",
+      "empty": "No dropped titles yet — everything started is finished or on hold.",
+      "insight": "Most drops happen early, before 20% progress.",
+      "lateDrop": "Near the end (>70%)",
+      "@lateDropStat": "Late drop legend entry with {count} and {percent}%",
+      "lateDropStat": "Near the end (>70%): {count: int} ({percent: int}%)",
+      "midDrop": "Midway (20–70%)",
+      "@midDropStat": "Midway drop legend entry with {count} and {percent}%",
+      "midDropStat": "Midway (20–70%): {count: int} ({percent: int}%)",
+      "noReturnTitle": "Point of No Return",
+      "title": "Drop Analysis",
+      "topReasonsTitle": "Top drop reasons",
+      "@totalDropped": "Badge showing total dropped titles ({count})",
+      "totalDropped": "Total dropped: {count: num}"
+    },
+    "emptyData": "Not enough data yet — add and rate titles to reveal your taste profile.",
+    "eraHint": "Decades of your favorite titles (rated 8+ or completed)",
+    "eraTitle": "Golden era",
+    "eras(map)": {
+      "1980s": "1980s",
+      "1990s": "1990s",
+      "2000s": "2000s",
+      "2010s": "2010s",
+      "2020s": "2020s",
+      "pre-1980": "Before 1980"
+    },
+    "hiddenGem": "My hidden gem",
+    "hiddenGemHint": "Your score towers over the world's",
+    "paradoxCompletion": "Completion",
+    "paradoxDrop": "Dropped",
+    "paradoxTitle": "Genre paradox",
+    "personaBadge": "Taste archetype",
+    "personas": {
+      "action_junkie": {
+        "description": "Action, shounen, and thriller titles make up the core of your library.",
+        "title": "Action Junkie",
+        "traits": [
+          "High tempo",
+          "Kinetic spectacle",
+          "Fighting spirit"
+        ]
+      },
+      "archivist": {
+        "description": "Your collection is balanced without leaning heavily toward a single genre or format.",
+        "title": "Thoughtful Archivist",
+        "traits": [
+          "Mindful pace",
+          "Depth over speed",
+          "Intentional curation"
+        ]
+      },
+      "bookworm": {
+        "description": "Books account for the largest share of your time and completed titles.",
+        "title": "Literary Bookworm",
+        "traits": [
+          "Power of prose",
+          "Mindful reading",
+          "Rich imagination"
+        ]
+      },
+      "cinephile": {
+        "description": "Feature films make up the largest share of your watch time.",
+        "title": "Cinephile Connoisseur",
+        "traits": [
+          "Visual language",
+          "Auteur cinema",
+          "Directorial style"
+        ]
+      },
+      "cozy_hedonist": {
+        "description": "Slice of life, comedy, and romance are your most frequent genres.",
+        "title": "Cozy Hedonist",
+        "traits": [
+          "Cozy vibes",
+          "Warmhearted tales",
+          "Stress-free comfort"
+        ]
+      },
+      "critic": {
+        "description": "Your scores are stricter than average, with top marks reserved for a few titles.",
+        "title": "Strict Critic",
+        "traits": [
+          "High standards",
+          "Honest reviews",
+          "Uncompromising taste"
+        ]
+      },
+      "dark_philosopher": {
+        "description": "Psychological, philosophical, and dark stories dominate your library.",
+        "title": "Seinen Philosopher",
+        "traits": [
+          "Grim realism",
+          "Psychological depth",
+          "Philosophical nuance"
+        ]
+      },
+      "enthusiast": {
+        "description": "You give high scores to most of the titles you finish.",
+        "title": "Generous Enthusiast",
+        "traits": [
+          "Pure enthusiasm",
+          "Generous marks",
+          "Open heart"
+        ]
+      },
+      "gamer": {
+        "description": "Video games take up the largest share of your tracked time.",
+        "title": "Hardcore Gamer",
+        "traits": [
+          "Deep immersion",
+          "Mechanics master",
+          "Interactive focus"
+        ]
+      },
+      "manga_reader": {
+        "description": "Manga and manhwa make up the core focus of your library.",
+        "title": "Manga Digger",
+        "traits": [
+          "Chapter hunter",
+          "Manhwa connoisseur",
+          "Visual pacing"
+        ]
+      },
+      "omnivore": {
+        "description": "You split your time evenly across games, movies, series, books, and manga.",
+        "title": "Cultural Omnivore",
+        "traits": [
+          "All formats",
+          "No genre limits",
+          "Eclectic appetite"
+        ]
+      },
+      "otaku": {
+        "description": "Anime makes up a significant share of your watch time.",
+        "title": "Anime Cinephile",
+        "traits": [
+          "Anime focus",
+          "Studio connoisseur",
+          "Sakuga lover"
+        ]
+      },
+      "perfectionist": {
+        "description": "You finish the vast majority of the titles you start.",
+        "title": "Perfectionist Completer",
+        "traits": [
+          "Finisher",
+          "Never DNFs",
+          "Iron focus"
+        ]
+      },
+      "serial_binger": {
+        "description": "TV series and multi-season stories account for most of your watch time.",
+        "title": "Serial Binger",
+        "traits": [
+          "Season binger",
+          "Complex plotlines",
+          "Serial enthusiast"
+        ]
+      },
+      "tsundoku_master": {
+        "description": "Your planned backlog is substantially larger than your completed list.",
+        "title": "Tsundoku Master",
+        "traits": [
+          "Infinite backlog",
+          "Treasure hunter",
+          "Dreamer"
+        ]
+      },
+      "visionary": {
+        "description": "Sci-fi and cyberpunk lead the genres in your collection.",
+        "title": "Futurist Visionary",
+        "traits": [
+          "Future genres",
+          "Tech and space",
+          "Expansive horizons"
+        ]
+      }
+    },
+    "radarHint": "Area — the genre's share of your library, ★ — your average score",
+    "radarTitle": "Taste radar",
+    "@scoreComparisonHeader": "Column header in Critical Divergence table",
+    "scoreComparisonHeader": "Your score · World rating",
+    "sunkCostAdvice": "Includes dropped titles and scores of 5 or lower.",
+    "@sunkCostCategoryHours": "Sunk cost legend row showing {category} and {hours}",
+    "sunkCostCategoryHours": "{category: String}: {hours: num} h",
+    "@sunkCostMessage": "Summary showing {hours} and {percent}% of time spent on low-rated/dropped titles",
+    "sunkCostMessage": "{hours: String} h ({percent: String}% of your total time) went to titles you didn't enjoy or dropped",
+    "sunkCostOther": "Other",
+    "sunkCostTitle": "Lost time syndrome",
+    "@sunkCostTitlesCount": "Count of titles in the low-score/dropped red zone ({count})",
+    "sunkCostTitlesCount": "titles in the red zone: {count: num}",
+    "traits": {
+      "all_formats": "All formats",
+      "anime_focus": "Anime focus",
+      "auteur_cinema": "Auteur cinema",
+      "chapter_hunter": "Chapter hunter",
+      "complex_plotlines": "Complex plotlines",
+      "cozy_vibes": "Cozy vibes",
+      "deep_immersion": "Deep immersion",
+      "depth_over_speed": "Depth over speed",
+      "directorial_style": "Directorial style",
+      "dreamer": "Dreamer",
+      "eclectic_appetite": "Eclectic appetite",
+      "expansive_horizons": "Expansive horizons",
+      "fighting_spirit": "Fighting spirit",
+      "finisher": "Finisher",
+      "future_genres": "Genres of the future",
+      "generous_marks": "Generous marks",
+      "grim_realism": "Grim realism",
+      "high_standards": "High standards",
+      "high_tempo": "High tempo",
+      "honest_reviews": "Honest reviews",
+      "infinite_backlog": "Infinite backlog",
+      "intentional_curation": "Intentional curation",
+      "interactive_focus": "Interactive focus",
+      "iron_focus": "Iron focus",
+      "kinetic_spectacle": "Kinetic spectacle",
+      "manhwa_connoisseur": "Manhwa connoisseur",
+      "mechanics_master": "Mechanics master",
+      "mindful_pace": "Mindful pace",
+      "mindful_reading": "Mindful reading",
+      "no_dnf": "Never DNFs",
+      "no_genre_limits": "No genre limits",
+      "open_heart": "Open heart",
+      "philosophical_nuance": "Philosophical nuance",
+      "power_of_prose": "Power of prose",
+      "psychological_depth": "Psychological depth",
+      "pure_enthusiasm": "Pure enthusiasm",
+      "rich_imagination": "Rich imagination",
+      "sakuga_lover": "Sakuga lover",
+      "season_binger": "Season binger",
+      "serial_enthusiast": "Serial enthusiast",
+      "stress_free_comfort": "Stress-free comfort",
+      "studio_connoisseur": "Studio connoisseur",
+      "tech_and_space": "Tech and space",
+      "treasure_hunter": "Treasure hunter",
+      "uncompromising_taste": "Uncompromising taste",
+      "visual_language": "Visual language",
+      "visual_pacing": "Visual pacing",
+      "warmhearted_tales": "Warmhearted tales"
+    },
+    "worldScore": "World rating",
+    "yourScore": "Your score"
+  },
+  "title": "Statistics",
+  "topGenres": "Top genres",
+  "totalItems": "Titles in library",
+  "totalTime": "Total time",
+  "tsundokuVerdict": "The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.",
+  "unlocked": "UNLOCKED ✓",
+  "@unlockedCount": "Achievement counter showing {count} of 6 badges unlocked ({percent}%)",
+  "unlockedCount": "{count: num} of 6 unlocked ({percent: num}%)"
+}

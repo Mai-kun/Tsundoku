@@ -206,7 +206,9 @@ public static unsafe class LinuxTray
     /// </summary>
     public static void EnsureDesktopIconRegistered(string iconSourcePath)
     {
-        if (!OperatingSystem.IsLinux() || !File.Exists(iconSourcePath))
+        if (MediaTracker.Server.Infrastructure.Storage.AppPaths.IsDevSandbox
+            || !OperatingSystem.IsLinux()
+            || !File.Exists(iconSourcePath))
         {
             return;
         }

@@ -1,0 +1,15 @@
+{
+  "author": "Автор",
+  "dateEmpty": "—",
+  "delete": "Удалить",
+  "director": "Режиссёр",
+  "edit": "Редактировать",
+  "finishedAt": "Завершение",
+  "network": "Сеть",
+  "platform": "Платформа",
+  "scoreEmpty": "Без оценки",
+  "startedAt": "Начало",
+  "studio": "Студия",
+  "typeLabel": "Тип",
+  "valueEmpty": "—"
+}

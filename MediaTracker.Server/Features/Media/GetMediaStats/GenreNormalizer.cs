@@ -1,105 +1,61 @@
-using System.Text;
 using System.Text.Json;
 
 using MediaTracker.Server.Common.Json;
-using MediaTracker.Server.Infrastructure.Storage;
 
 namespace MediaTracker.Server.Features.Media.GetMediaStats;
 
 /// <summary>
-/// Genre registry loaded from <c>Resources/genres-dictionary.json</c> (embedded, AOT-safe) with an
-/// optional external override at <c>data/dictionaries/genres.json</c> so new genres, synonyms and
-/// Russian names can be added by hand without a rebuild.
-///
-/// Each entry: canonical key -> { ru, en, isGenre, aliases }. <see cref="IsKnownGenre"/> accepts
-/// anything registered; <see cref="IsPrimaryGenre"/> only entries flagged <c>isGenre</c> — offline
-/// dumps carry hundreds of story tropes ("aim for the top", "bdsm") that must stay out of the
-/// Genres column, and <see cref="ToRussian"/> returns the display name for the UI.
+/// Обратно-совместимый фасад жанровой нормализации над <see cref="GenreResolver"/>.
+/// Контракт хранения изменился: возвращаются канонические латинские слаги
+/// (<c>action</c>, <c>sci_fi</c>, ...), а не отображаемые имена — локализация жанров
+/// живёт на клиенте. Неизвестные теги отбрасываются (и карантинятся резолвером):
+/// в <c>Genres</c> попадают только распознанные слаги, независимо от языка источника.
 /// </summary>
 public static class GenreNormalizer
 {
-    private sealed record GenreEntry(string Ru, string En, bool IsGenre, IReadOnlyList<string> Aliases);
-
-    private const string EmbeddedResourceName = "MediaTracker.Server.Resources.genres-dictionary.json";
-    private const string ExternalOverrideFolder = "data/dictionaries";
-    private const string DictionaryFileName = "genres-dictionary.json";
-
-    private static readonly Lazy<Dictionary<string, string>> LazyAliases = new(LoadAliases);
-    private static readonly Lazy<Dictionary<string, GenreEntry>> LazyEntries = new(LoadEntries);
-
-    private static Dictionary<string, GenreEntry> Entries => LazyEntries.Value;
-    private static Dictionary<string, string> Aliases => LazyAliases.Value;
-
+    /// <summary>Первый канонический слаг тега; пустая строка, если тег не распознан.</summary>
     public static string Normalize(string rawGenre)
     {
-        var value = rawGenre.Trim();
-        if (value.Length == 0)
+        if (string.IsNullOrWhiteSpace(rawGenre))
         {
-            return value;
+            return string.Empty;
         }
 
-        var key = BuildLookupKey(value);
-        // The canonical English name keeps the registry's casing ("Action", not the lowercase
-        // dictionary key) — stored genres stay readable alongside legacy rows.
-        return Aliases.TryGetValue(key, out var canonical) && Entries.TryGetValue(canonical, out var entry)
-            ? entry.En
-            : value;
+        var slugs = GenreResolver.Resolve(rawGenre);
+        return slugs.IsEmpty ? string.Empty : slugs[0];
     }
-
-    /// <summary>True when the raw tag resolves to any registered entry (genre or format).</summary>
-    public static bool IsKnownGenre(string? rawGenre) => Resolve(rawGenre) is not null;
 
     /// <summary>
-    /// True when the raw tag resolves to an entry flagged <c>isGenre</c> — the filter that keeps
-    /// story tropes out of the Genres column during offline imports and cleanups.
+    /// True, когда тег — имя формата/типа медиа («Аниме», «Книга», «Манга», «Сериал»,
+    /// «Игра» и т.п.), а не жанр: в <c>Genres</c> такие теги не попадают.
     /// </summary>
-    public static bool IsPrimaryGenre(string? rawGenre) =>
-        Resolve(rawGenre) is { } entry && Entries.GetValueOrDefault(entry)?.IsGenre is true;
-
-    /// <summary>The Russian display name for a registered tag; falls back to the raw value.</summary>
-    public static string ToRussian(string rawTag)
+    public static bool IsMediaType(string? rawGenre)
     {
-        var value = rawTag.Trim();
-        return Resolve(value) is { } entry && Entries.TryGetValue(entry, out var genre)
-            ? genre.Ru
-            : value;
-    }
-
-    private static string? Resolve(string? rawTag)
-    {
-        var value = rawTag?.Trim() ?? string.Empty;
-        return value.Length == 0 ? null : Aliases.GetValueOrDefault(BuildLookupKey(value));
-    }
-
-    internal static string BuildLookupKey(string value)
-    {
-        var sb = new StringBuilder(value.Length);
-        var inWhitespace = true;
-        for (var i = 0; i < value.Length; i++)
+        if (string.IsNullOrWhiteSpace(rawGenre))
         {
-            var ch = value[i];
-            if (ch is ' ' or '-' or '\t' or '\r' or '\n')
-            {
-                if (!inWhitespace)
-                {
-                    sb.Append(' ');
-                    inWhitespace = true;
-                }
-            }
-            else
-            {
-                sb.Append(char.ToLowerInvariant(ch));
-                inWhitespace = false;
-            }
+            return false;
         }
 
-        if (sb.Length > 0 && sb[^1] == ' ')
+        // Слаг формата вырезается из жанрового результата резолвером, поэтому
+        // распознанный формат здесь отличаем через ResolveForFilter.
+        var slugs = GenreResolver.ResolveForFilter(rawGenre);
+        if (slugs.Length == 1 && GenreResolver.KindOf(slugs[0]) == "format")
         {
-            sb.Length--;
+            return true;
         }
 
-        return sb.ToString();
+        // Слаги формата, которых нет в taxonomy (movie, сериал, игра...) — в ignored.
+        return GenreResolver.IsIgnored(rawGenre);
     }
+
+    /// <summary>True, когда тег распознан и даёт хотя бы один жанровый слаг.</summary>
+    public static bool IsKnownGenre(string? rawGenre) => GenreResolver.IsKnownTag(rawGenre);
+
+    /// <summary>
+    /// True, когда тег резолвится в жанровый (не форматный) слаг — фильтр, отделяющий
+    /// жанры от тегов при офлайн-импортах и чистках офлайн-дампов.
+    /// </summary>
+    public static bool IsPrimaryGenre(string? rawGenre) => GenreResolver.IsKnownTag(rawGenre);
 
     public static IEnumerable<string> ExtractGenres(string? genresRaw)
     {
@@ -145,7 +101,10 @@ public static class GenreNormalizer
         }
     }
 
-    /// <summary>Normalizes each entry, drops blanks and dedupes (case-insensitive), preserving order.</summary>
+    /// <summary>
+    /// Резолвит каждый тег в слаги (алиасы «один ко многим» разворачиваются полностью),
+    /// отбрасывает нераспознанные и дубликаты, сохраняя порядок.
+    /// </summary>
     public static IReadOnlyList<string> NormalizeList(IEnumerable<string>? rawGenres)
     {
         if (rawGenres is null)
@@ -153,14 +112,32 @@ public static class GenreNormalizer
             return [];
         }
 
-        return rawGenres
-            .Select(Normalize)
-            .Where(g => !string.IsNullOrWhiteSpace(g))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        List<string>? result = null;
+        HashSet<string>? seen = null;
+        foreach (var raw in rawGenres)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            foreach (var slug in GenreResolver.Resolve(raw))
+            {
+                seen ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!seen.Add(slug))
+                {
+                    continue;
+                }
+
+                result ??= [];
+                result.Add(slug);
+            }
+        }
+
+        return result ?? [];
     }
 
-    /// <summary>Splits, normalizes, dedupes and re-joins a genre list; null when nothing remains.</summary>
+    /// <summary>Splits, resolves, dedupes and re-joins a genre list; null when nothing remains.</summary>
     public static string? NormalizeToCommaString(IEnumerable<string>? rawGenres)
     {
         var genres = NormalizeList(rawGenres);
@@ -175,96 +152,5 @@ public static class GenreNormalizer
         }
 
         return NormalizeToCommaString(ExtractGenres(rawCommaSeparated));
-    }
-
-    /// <summary>
-    /// Loads the dictionary: the embedded resource first, then merges the user-editable override at
-    /// <c>data/dictionaries/genres.json</c> when present (entries with the same key replace the
-    /// bundled ones). Returns alias-key -> canonical key plus canonical-key -> entry.
-    /// </summary>
-    private static (Dictionary<string, string> Aliases, Dictionary<string, GenreEntry> Entries) LoadDictionary()
-    {
-        Dictionary<string, GenreEntry> entries;
-        try
-        {
-            using var stream = typeof(GenreNormalizer).Assembly.GetManifestResourceStream(EmbeddedResourceName)
-                ?? throw new InvalidOperationException($"Embedded resource '{EmbeddedResourceName}' is missing.");
-            entries = ParseEntries(stream);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A broken/missing dictionary must never take the process down; fall back to an empty
-            // registry where every tag passes through untouched.
-            Console.Error.WriteLine($"[GenreNormalizer] Failed to load the embedded genre dictionary: {ex.Message}");
-            return (new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, GenreEntry>(StringComparer.OrdinalIgnoreCase));
-        }
-
-        try
-        {
-            var overridePath = Path.Combine(AppPaths.GetAppDirectory(), ExternalOverrideFolder, DictionaryFileName);
-            if (File.Exists(overridePath))
-            {
-                using var stream = File.OpenRead(overridePath);
-                foreach (var (key, entry) in ParseEntries(stream))
-                {
-                    entries[key] = entry;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Console.Error.WriteLine($"[GenreNormalizer] Ignoring broken external genre dictionary override: {ex.Message}");
-        }
-
-        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, entry) in entries)
-        {
-            aliases[key] = key;
-            aliases[BuildLookupKey(entry.En)] = key;
-            foreach (var alias in entry.Aliases)
-            {
-                aliases[BuildLookupKey(alias)] = key;
-            }
-        }
-
-        return (aliases, entries);
-    }
-
-    private static Dictionary<string, GenreEntry> ParseEntries(Stream stream)
-    {
-        using var document = JsonDocument.Parse(stream);
-        var result = new Dictionary<string, GenreEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in document.RootElement.EnumerateObject())
-        {
-            if (property.Value.ValueKind != JsonValueKind.Object) continue;
-            var element = property.Value;
-            var ru = element.TryGetProperty("ru", out var ruProp) && ruProp.ValueKind == JsonValueKind.String ? ruProp.GetString() ?? property.Name : property.Name;
-            var en = element.TryGetProperty("en", out var enProp) && enProp.ValueKind == JsonValueKind.String ? enProp.GetString() ?? property.Name : property.Name;
-            var isGenre = !element.TryGetProperty("isGenre", out var genreProp) || genreProp.ValueKind != JsonValueKind.False;
-            var aliases = new List<string>();
-            if (element.TryGetProperty("aliases", out var aliasesProp) && aliasesProp.ValueKind == JsonValueKind.Array)
-            {
-                aliases.AddRange(aliasesProp.EnumerateArray()
-                    .Where(a => a.ValueKind == JsonValueKind.String)
-                    .Select(a => a.GetString()!)
-                    .Where(a => !string.IsNullOrWhiteSpace(a)));
-            }
-
-            result[property.Name] = new GenreEntry(ru, en, isGenre, aliases);
-        }
-
-        return result;
-    }
-
-    private static Dictionary<string, string> LoadAliases()
-    {
-        var (aliases, _) = LoadDictionary();
-        return aliases;
-    }
-
-    private static Dictionary<string, GenreEntry> LoadEntries()
-    {
-        var (_, entries) = LoadDictionary();
-        return entries;
     }
 }

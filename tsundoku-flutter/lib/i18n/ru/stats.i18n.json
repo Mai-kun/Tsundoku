@@ -1,0 +1,405 @@
+{
+  "achievements": "Достижения медиатеки",
+  "activityStreak": "Стрик активности",
+  "anime": "Аниме",
+  "averageByCategory": "Средний балл по категориям",
+  "averagePrefix": "Средняя",
+  "averageScore": "Средний балл",
+  "@averageScoreChip": "Rating psychology average score pill ({score})",
+  "averageScoreChip": "Средняя: {score: num} ★",
+  "backlogTitle": "Баланс медиатеки (Индекс Цундоку)",
+  "badges": {
+    "bibliophile": {
+      "description": "Прочитать 1,000+ страниц или глав",
+      "title": "Библиофил"
+    },
+    "hundredClub": {
+      "description": "Завершить 100 произведений",
+      "title": "Клуб сотен"
+    },
+    "omnivore": {
+      "description": "Активность хотя бы в 4 форматах медиа",
+      "title": "Культурный омнивор"
+    },
+    "perfectionist": {
+      "description": "Поставить 10 звезд хотя бы 3 тайтлам",
+      "title": "Перфекционист"
+    },
+    "streakMaster": {
+      "description": "Удержать стрик активности от 7 дней",
+      "title": "Мастер стриков"
+    },
+    "timeKeeper": {
+      "description": "Провести суммарно 100+ часов за медиа",
+      "title": "Хранитель времени"
+    }
+  },
+  "balancedVerdict": "🟡 Здоровый культурный баланс. Коллекция планомерно пополняется и осваивается.",
+  "books": "Книги",
+  "booksCompleted": "Прочитано книг",
+  "chapters": "Глав прочитано",
+  "@chaptersFormattedValue": "Chapters metric with formatted {count}",
+  "chaptersFormattedValue": "{count: String} гл.",
+  "chaptersShort": "гл.",
+  "completed": "Завершено",
+  "@completedInYear": "Annual total badge on the monthly completions chart ({count})",
+  "completedInYear": "{count: num} за год",
+  "completedItems": "Завершено",
+  "@completedOnDateTooltip": "Monthly completions bar tooltip ({date}, {completedText})",
+  "completedOnDateTooltip": "{date: String}: {completedText: String}",
+  "@completedTooltip": "Chart tooltip suffix showing {count} completed titles in a month",
+  "completedTooltip": "{count: num} завершено",
+  "emptyVerdict": "Ваша медиатека пока пуста. Добавьте свои первые произведения!",
+  "episodes": "Серий просмотрено",
+  "@episodesFormattedValue": "Episodes metric with formatted {count}",
+  "episodesFormattedValue": "{count: String} эп.",
+  "episodesShort": "эп.",
+  "games": "Игры",
+  "gamesCompleted": "Пройдено игр",
+  "genreCategories": {
+    "all": "Все",
+    "anime": "Аниме",
+    "book": "Книги",
+    "game": "Игры",
+    "manga": "Манга",
+    "movie": "Фильмы",
+    "series": "Сериалы"
+  },
+  "heatmapTitle": "Активность за год",
+  "@heatmapTooltip": "Activity heatmap day tooltip showing {date} and {count} actions",
+  "heatmapTooltip(param=count)": {
+    "few": "{date: String}: {count: num} действия",
+    "many": "{date: String}: {count: num} действий",
+    "one": "{date: String}: {count: num} действие",
+    "other": "{date: String}: {count: num} действия",
+    "zero": "{date: String}: {count: num} действий"
+  },
+  "@heatmapTotal": "Activity heatmap header showing total {count} actions over the year",
+  "heatmapTotal(param=count)": {
+    "few": "{count: num} действия за год",
+    "many": "{count: num} действий за год",
+    "one": "{count: num} действие за год",
+    "other": "{count: num} действия за год",
+    "zero": "{count: num} действий за год"
+  },
+  "@heroSubtitle": "Hero banner subtitle showing total equivalent days spent ({days})",
+  "heroSubtitle": "Это {days: String} дн. непрерывных историй, миров и приключений.",
+  "@heroTitle": "Hero banner headline summarizing {hours} spent across {titles}",
+  "heroTitle": "Вы провели {hours: String} ч. за {titles: String} тайтлами.",
+  "hours": "Часов в играх",
+  "@hoursFormattedValue": "Hours badge with formatted {hours}",
+  "hoursFormattedValue": "{hours: String} ч.",
+  "hoursShort": "ч.",
+  "@hoursValue": "Hours badge with numeric {hours}",
+  "hoursValue": "{hours: num} ч.",
+  "inProgress": "В процессе",
+  "inProgressItems": "В процессе",
+  "less": "Меньше",
+  "manga": "Манга",
+  "monthlyActivity": "Активность за 12 месяцев",
+  "months": {
+    "apr": "Апр",
+    "aug": "Авг",
+    "dec": "Дек",
+    "feb": "Фев",
+    "jan": "Янв",
+    "jul": "Июл",
+    "jun": "Июн",
+    "mar": "Мар",
+    "may": "Май",
+    "nov": "Ноя",
+    "oct": "Окт",
+    "sep": "Сен"
+  },
+  "more": "Больше",
+  "movies": "Фильмы",
+  "moviesCompleted": "Просмотрено фильмов",
+  "pages": "Страниц прочитано",
+  "@pagesFormattedValue": "Pages metric with formatted {count}",
+  "pagesFormattedValue": "{count: String} стр.",
+  "pagesShort": "стр.",
+  "planned": "В планах",
+  "plannedItems": "Запланировано",
+  "productiveVerdict": "🟢 Высокая продуктивность! Вы завершаете больше половины того, что начинаете. Бэклог под полным контролем.",
+  "progress": "Прогресс",
+  "ratingDistribution": "Распределение оценок",
+  "ratingPsychology": "Психология оценок",
+  "scopeAll": "Все с прогрессом",
+  "scopeCompleted": "✓ Только завершённые",
+  "@segmentTooltip": "Stacked bar tooltip showing category {label}, {count}, and {percent}%",
+  "segmentTooltip": "{label: String}: {count: num} ({percent: num}%)",
+  "series": "Сериалы",
+  "@streakDays": "Hero metric showing consecutive active days ({count})",
+  "streakDays(param=count)": {
+    "few": "{count: num} дн. активности подряд",
+    "many": "{count: num} дн. активности подряд",
+    "one": "{count: num} дн. активности подряд",
+    "other": "{count: num} дн. активности подряд",
+    "zero": "{count: num} дн. активности подряд"
+  },
+  "tabSummary": "Сводка",
+  "tabTaste": "Профиль вкуса",
+  "taste": {
+    "disappointment": "Главное разочарование",
+    "disappointmentHint": "Мир в восторге, а вы — нет",
+    "divergenceBadge": "Разрыв",
+    "divergenceEmpty": "Пока нет тайтлов с оценкой и внешним рейтингом.",
+    "divergenceTitle": "Я против всего мира",
+    "dropAnalytics": {
+      "@avgDropText": "Insight text showing average progress percentage at drop ({avg}%)",
+      "avgDropText": "В среднем вы бросаете произведения на {avg: num}% пути",
+      "earlyDrop": "Ранний дроп (<20%)",
+      "@earlyDropStat": "Early drop legend entry with {count} and {percent}%",
+      "earlyDropStat": "Ранний дроп (<20%): {count: int} ({percent: int}%)",
+      "empty": "Нет брошенных тайтлов — все начатое доведено до конца или отложено.",
+      "insight": "Большинство дропов происходит на раннем этапе (до 20% прогресса).",
+      "lateDrop": "В шаге от финала (>70%)",
+      "@lateDropStat": "Late drop legend entry with {count} and {percent}%",
+      "lateDropStat": "В шаге от финала (>70%): {count: int} ({percent: int}%)",
+      "midDrop": "В середине (20–70%)",
+      "@midDropStat": "Midway drop legend entry with {count} and {percent}%",
+      "midDropStat": "В середине (20–70%): {count: int} ({percent: int}%)",
+      "noReturnTitle": "Точка невозврата",
+      "title": "Анатомия дропа",
+      "topReasonsTitle": "Топ причин дропа",
+      "@totalDropped": "Badge showing total dropped titles ({count})",
+      "totalDropped": "Всего брошено: {count: num}"
+    },
+    "emptyData": "Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.",
+    "eraHint": "Десятилетия ваших любимых произведений (оценка 8+ или завершенные)",
+    "eraTitle": "Золотая эпоха",
+    "eras(map)": {
+      "1980s": "1980-е",
+      "1990s": "1990-е",
+      "2000s": "2000-е",
+      "2010s": "2010-е",
+      "2020s": "2020-е",
+      "pre-1980": "До 1980-х"
+    },
+    "hiddenGem": "Мой тайный шедевр",
+    "hiddenGemHint": "Ваша оценка заметно выше мировой",
+    "paradoxCompletion": "Завершение",
+    "paradoxDrop": "Дроп",
+    "paradoxTitle": "Парадокс жанров",
+    "personaBadge": "Архетип вкуса",
+    "personas": {
+      "action_junkie": {
+        "description": "В вашей библиотеке преобладают боевики, сёнэн и триллеры.",
+        "title": "Адреналиновый искатель",
+        "traits": [
+          "Высокий темп",
+          "Драйв и зрелищность",
+          "Боевой дух"
+        ]
+      },
+      "archivist": {
+        "description": "Коллекция собрана без перекоса в один жанр или формат.",
+        "title": "Вдумчивый архивариус",
+        "traits": [
+          "Спокойный темп",
+          "Глубина, а не скорость",
+          "Осознанный выбор"
+        ]
+      },
+      "bookworm": {
+        "description": "Основная доля времени и завершённых тайтлов приходится на книги.",
+        "title": "Литературный эстет",
+        "traits": [
+          "Сила слова",
+          "Вдумчивое чтение",
+          "Богатое воображение"
+        ]
+      },
+      "cinephile": {
+        "description": "Полнометражные фильмы занимают основную долю вашего просмотра.",
+        "title": "Киноман-эстет",
+        "traits": [
+          "Визуальный язык",
+          "Авторское кино",
+          "Режиссерский почерк"
+        ]
+      },
+      "cozy_hedonist": {
+        "description": "Чаще всего вы выбираете повседневность, комедии и романтику.",
+        "title": "Уютный гедонист",
+        "traits": [
+          "Уютная атмосфера",
+          "Доброта историй",
+          "Антистресс"
+        ]
+      },
+      "critic": {
+        "description": "Ваши оценки в среднем строже большинства, высокие баллы получают немногие тайтлы.",
+        "title": "Строгий критик",
+        "traits": [
+          "Высокие стандарты",
+          "Честные оценки",
+          "Неподкупный вкус"
+        ]
+      },
+      "dark_philosopher": {
+        "description": "В библиотеке преобладают психологические, философские и мрачные сюжеты.",
+        "title": "Сэйнэн-мыслитель",
+        "traits": [
+          "Мрачный реализм",
+          "Психологизм",
+          "Философский подтекст"
+        ]
+      },
+      "enthusiast": {
+        "description": "Вы ставите высокие оценки большинству завершённых произведений.",
+        "title": "Щедрый вдохновитель",
+        "traits": [
+          "Искренний восторг",
+          "Высокие оценки",
+          "Открытое сердце"
+        ]
+      },
+      "gamer": {
+        "description": "Видеоигры занимают основную часть вашего времени в медиатеке.",
+        "title": "Хардкорный геймер",
+        "traits": [
+          "Глубокое погружение",
+          "Мастер механик",
+          "Интерактивность"
+        ]
+      },
+      "manga_reader": {
+        "description": "Основной фокус вашей библиотеки приходится на мангу и манхву.",
+        "title": "Исследователь манги",
+        "traits": [
+          "Охотник за главами",
+          "Знаток манхвы",
+          "Визуальный темп"
+        ]
+      },
+      "omnivore": {
+        "description": "Вы равномерно распределяете время между играми, кино, сериалами, книгами и мангой.",
+        "title": "Культурный омнивор",
+        "traits": [
+          "Все форматы",
+          "Без жанровых рамок",
+          "Энциклопедичность"
+        ]
+      },
+      "otaku": {
+        "description": "Значительную долю вашего просмотра составляет аниме.",
+        "title": "Аниме-синефил",
+        "traits": [
+          "Фокус на аниме",
+          "Знаток студий",
+          "Сакуга-эстет"
+        ]
+      },
+      "perfectionist": {
+        "description": "Вы доводите до конца подавляющее большинство начатых произведений.",
+        "title": "Перфекционист-завершитель",
+        "traits": [
+          "Доводит до конца",
+          "Не бросает начатое",
+          "Железный фокус"
+        ]
+      },
+      "serial_binger": {
+        "description": "Сериалы и длинные многосезонные истории занимают основную часть вашего времени.",
+        "title": "Сериальный марафонец",
+        "traits": [
+          "Запоем по сезонам",
+          "Сюжетные арки",
+          "Телеман"
+        ]
+      },
+      "tsundoku_master": {
+        "description": "Количество запланированных тайтлов заметно превышает число завершённых.",
+        "title": "Хранитель Цундоку",
+        "traits": [
+          "Бесконечный бэклог",
+          "Охотник за сокровищами",
+          "Мечтатель"
+        ]
+      },
+      "visionary": {
+        "description": "Научная фантастика и киберпанк лидируют среди жанров вашей коллекции.",
+        "title": "Футурист-визионер",
+        "traits": [
+          "Жанры будущего",
+          "Технологии и космос",
+          "Широкий горизонт"
+        ]
+      }
+    },
+    "radarHint": "Площадь — доля жанра в библиотеке, ★ — средняя ваша оценка",
+    "radarTitle": "Радар вкуса",
+    "@scoreComparisonHeader": "Column header in Critical Divergence table",
+    "scoreComparisonHeader": "Ваша оценка · Мировая оценка",
+    "sunkCostAdvice": "Учитываются брошенные тайтлы и оценки 5 и ниже.",
+    "@sunkCostCategoryHours": "Sunk cost legend row showing {category} and {hours}",
+    "sunkCostCategoryHours": "{category: String}: {hours: num} ч.",
+    "@sunkCostMessage": "Summary showing {hours} and {percent}% of time spent on low-rated/dropped titles",
+    "sunkCostMessage": "{hours: String} ч. ({percent: String}% всего времени) ушло на непонравившиеся или брошенные произведения",
+    "sunkCostOther": "Остальное",
+    "sunkCostTitle": "Синдром потерянного времени",
+    "@sunkCostTitlesCount": "Count of titles in the low-score/dropped red zone ({count})",
+    "sunkCostTitlesCount": "тайтлов в убыточной зоне: {count: num}",
+    "traits": {
+      "all_formats": "Все форматы",
+      "anime_focus": "Фокус на аниме",
+      "auteur_cinema": "Авторское кино",
+      "chapter_hunter": "Охотник за главами",
+      "complex_plotlines": "Сюжетные арки",
+      "cozy_vibes": "Уютная атмосфера",
+      "deep_immersion": "Глубокое погружение",
+      "depth_over_speed": "Глубина, а не скорость",
+      "directorial_style": "Режиссерский почерк",
+      "dreamer": "Мечтатель",
+      "eclectic_appetite": "Энциклопедичность",
+      "expansive_horizons": "Широкий горизонт",
+      "fighting_spirit": "Боевой дух",
+      "finisher": "Доводит до конца",
+      "future_genres": "Жанры будущего",
+      "generous_marks": "Высокие оценки",
+      "grim_realism": "Мрачный реализм",
+      "high_standards": "Высокие стандарты",
+      "high_tempo": "Высокий темп",
+      "honest_reviews": "Честные оценки",
+      "infinite_backlog": "Бесконечный бэклог",
+      "intentional_curation": "Осознанный выбор",
+      "interactive_focus": "Интерактивность",
+      "iron_focus": "Железный фокус",
+      "kinetic_spectacle": "Драйв и зрелищность",
+      "manhwa_connoisseur": "Знаток манхвы",
+      "mechanics_master": "Мастер механик",
+      "mindful_pace": "Спокойный темп",
+      "mindful_reading": "Вдумчивое чтение",
+      "no_dnf": "Не бросает начатое",
+      "no_genre_limits": "Без жанровых рамок",
+      "open_heart": "Открытое сердце",
+      "philosophical_nuance": "Философский подтекст",
+      "power_of_prose": "Сила слова",
+      "psychological_depth": "Психологизм",
+      "pure_enthusiasm": "Искренний восторг",
+      "rich_imagination": "Богатое воображение",
+      "sakuga_lover": "Сакуга-эстет",
+      "season_binger": "Запоем по сезонам",
+      "serial_enthusiast": "Телеман",
+      "stress_free_comfort": "Антистресс",
+      "studio_connoisseur": "Знаток студий",
+      "tech_and_space": "Технологии и космос",
+      "treasure_hunter": "Охотник за сокровищами",
+      "uncompromising_taste": "Неподкупный вкус",
+      "visual_language": "Визуальный язык",
+      "visual_pacing": "Визуальный темп",
+      "warmhearted_tales": "Доброта историй"
+    },
+    "worldScore": "Мировая оценка",
+    "yourScore": "Ваша оценка"
+  },
+  "title": "Статистика",
+  "topGenres": "Любимые жанры",
+  "totalItems": "Тайтлов в библиотеке",
+  "totalTime": "Всего времени",
+  "tsundokuVerdict": "Истинный дух Цундоку! Стопка запланированного внушительна — библиотека полна будущих открытий. Самое время выбрать тайтл на вечер.",
+  "unlocked": "РАЗБЛОКИРОВАНО ✓",
+  "@unlockedCount": "Achievement counter showing {count} of 6 badges unlocked ({percent}%)",
+  "unlockedCount": "{count: num} из 6 разблокировано ({percent: num}%)"
+}

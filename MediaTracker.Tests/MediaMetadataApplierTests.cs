@@ -98,7 +98,7 @@ public class MediaMetadataApplierTests
         movie.Studio.Should().Be("Warner");
         movie.Director.Should().Be("Denis Villeneuve");
         movie.RomajiTitle.Should().Be("Dune Part One");
-        movie.Genres.Should().Be("Sci-Fi");
+        movie.Genres.Should().Be("sci_fi");
         movie.ReleaseYear.Should().Be(2021);
         movie.ReleaseStatus.Should().Be("FINISHED");
         movie.CastJson.Should().Contain("Paul");
@@ -399,7 +399,7 @@ public class MediaMetadataApplierTests
         movie.CastJson.Should().Contain("Paul");
         movie.StaffJson.Should().Contain("Denis Villeneuve");
         movie.ReleaseDate.Should().Be(new DateTime(2021, 10, 22));
-        movie.Genres.Should().Be("Sci-Fi");
+        movie.Genres.Should().Be("sci_fi");
         movie.DurationMinutes.Should().Be(155);
         movie.Studio.Should().Be("Warner");
         movie.Director.Should().Be("Denis Villeneuve");

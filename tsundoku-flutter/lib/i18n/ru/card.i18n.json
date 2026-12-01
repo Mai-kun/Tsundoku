@@ -1,0 +1,60 @@
+{
+  "@chapters": "Chapter progress on a media card: {current} of {total} chapters (0 shows em-dash)",
+  "chapters(param=total)": {
+    "few": "{current: num} / {total: num} гл.",
+    "many": "{current: num} / {total: num} гл.",
+    "one": "{current: num} / {total: num} гл.",
+    "other": "{current: num} / {total: num} гл.",
+    "zero": "{current: num} / — гл."
+  },
+  "@chaptersTotal": "Total chapters label in details: {total} chapters (0 shows em-dash)",
+  "chaptersTotal(param=total)": {
+    "few": "{total: num} гл.",
+    "many": "{total: num} гл.",
+    "one": "{total: num} гл.",
+    "other": "{total: num} гл.",
+    "zero": "— гл."
+  },
+  "@confirmDelete": "Confirmation prompt before deleting {title} from the library",
+  "confirmDelete": "Удалить «{title: String}»?",
+  "@copiedToast": "Toast title after copying title or cover from a media card",
+  "copiedToast": "Скопировано!",
+  "decrement": "Уменьшить прогресс",
+  "@deleteAria": "Accessibility label for deleting media card {title}",
+  "deleteAria": "Удалить {title: String}",
+  "@episodes": "Episode progress on a media card: {current} of {total} episodes (0 shows em-dash)",
+  "episodes(param=total)": {
+    "few": "{current: num} / {total: num} эп.",
+    "many": "{current: num} / {total: num} эп.",
+    "one": "{current: num} / {total: num} эп.",
+    "other": "{current: num} / {total: num} эп.",
+    "zero": "{current: num} / — эп."
+  },
+  "@episodesTotal": "Total episodes label in details: {total} episodes (0 shows em-dash)",
+  "episodesTotal(param=total)": {
+    "few": "{total: num} эп.",
+    "many": "{total: num} эп.",
+    "one": "{total: num} эп.",
+    "other": "{total: num} эп.",
+    "zero": "— эп."
+  },
+  "@hours": "Played hours badge on a game card ({hours})",
+  "hours": "{hours: num} ч.",
+  "increment": "Увеличить прогресс",
+  "@movie": "Movie runtime badge on a card ({minutes})",
+  "movie": "{minutes: num} мин.",
+  "@openDetails": "Accessibility label for opening the detail view of {title}",
+  "openDetails": "Открыть {title: String}",
+  "@pages": "Page progress on a book card: {current} of {total} pages",
+  "pages": "{current: num} / {total: num} стр.",
+  "@pagesTotal": "Total pages label in details: {total} pages (0 shows em-dash)",
+  "pagesTotal(param=total)": {
+    "few": "{total: num} стр.",
+    "many": "{total: num} стр.",
+    "one": "{total: num} стр.",
+    "other": "{total: num} стр.",
+    "zero": "—"
+  },
+  "@volume": "Current volume badge on a book or manga card ({volume})",
+  "volume": "Том {volume: num}"
+}

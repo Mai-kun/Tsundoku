@@ -1,0 +1,100 @@
+{
+  "actions": {
+    "@cancel": "Cancel button on the create/edit media modal",
+    "cancel": "Cancel",
+    "@saving": "Loading label on the create/edit modal save button",
+    "saving": "Saving…",
+    "@submitAdd": "Primary submit button when creating a new media entry",
+    "submitAdd": "Add",
+    "@submitSave": "Primary submit button when saving changes to an existing media entry",
+    "submitSave": "Save"
+  },
+  "addSeason": "Add season",
+  "altTitlesModule": {
+    "add": "Add",
+    "@cancel": "Cancel adding an alternative title",
+    "cancel": "Cancel",
+    "empty": "No alternative titles yet",
+    "quickAddPlaceholder": "Title 1 / Title 2",
+    "@remove": "Remove an alternative title chip",
+    "remove": "Delete"
+  },
+  "editTitle": "Edit Media",
+  "@episodesCountLabel": "Season row episode count label ({count})",
+  "episodesCountLabel": "Episodes: {count: int}",
+  "eyebrow": "New entry",
+  "eyebrowEdit": "Editing",
+  "fields": {
+    "altTitles": "Alternative titles",
+    "author": "Author",
+    "bookFormats": {
+      "audiobook": "Audiobook",
+      "book": "Standard Book",
+      "comics": "Comics",
+      "ebook": "E-book",
+      "light_novel": "Light Novel",
+      "web_novel": "Web Novel"
+    },
+    "coverUrl": "Cover",
+    "currentVolume": "Current volume",
+    "durationMinutes": "Duration (min.)",
+    "episodes": "Episodes",
+    "finishedAt": "Finished at",
+    "format": "Format",
+    "hoursPlayed": "Hours",
+    "isAnime": "Is it anime?",
+    "network": "Network",
+    "notes": "Notes",
+    "platform": "Platform",
+    "score": "Score",
+    "season": "Season",
+    "startedAt": "Started at",
+    "studio": "Studio",
+    "title": "Title",
+    "totalChapters": "Chapters",
+    "totalPages": "Pages",
+    "totalVolumes": "Volumes",
+    "type": "Type"
+  },
+  "imagesModule": {
+    "createModeHint": "File upload and the cover gallery become available after the entry is created",
+    "dropHere": "Click or drop images here",
+    "multiUrlsPlaceholder": "https://… (one URL per line)"
+  },
+  "modules": {
+    "altTitles": "Alternative titles",
+    "base": "Basics",
+    "category": "Category",
+    "images": "Covers & images",
+    "main": "Basics & category",
+    "notes": "Notes",
+    "quotes": "Quotes & highlights"
+  },
+  "placeholders": {
+    "author": "Author",
+    "network": "Streaming service or TV channel",
+    "notes": "Personal notes",
+    "platform": "PC, PlayStation, Switch",
+    "season": "Season title",
+    "studio": "Studio",
+    "title": "For example, The Witcher 3"
+  },
+  "@removeSeason": "Remove a season row in the TV show form",
+  "removeSeason": "Delete",
+  "@seasonNumber": "Season chip label with season number ({number})",
+  "seasonNumber": "Season {number: int}",
+  "@seasonNumberWithTitle": "Season row header with number ({number}) and custom title ({title})",
+  "seasonNumberWithTitle": "Season {number: int} — {title: String}",
+  "seasonsReadonly": "Seasons are edited on the show's page",
+  "title": "Add media",
+  "validation": {
+    "coverUrlInvalid": "Cover: an http(s) link or a local path, e.g. /media-assets/...",
+    "titleRequired": "Please provide a title."
+  },
+  "workspaceWindow": {
+    "@collapse": "Collapse an expanded edit module window",
+    "collapse": "Collapse",
+    "@expand": "Expand a docked edit module window",
+    "expand": "Expand"
+  }
+}

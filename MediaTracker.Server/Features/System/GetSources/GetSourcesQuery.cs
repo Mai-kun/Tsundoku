@@ -16,7 +16,11 @@ public sealed record SourceInfo(
     /// <summary>True for site scrapers (no public API); the settings list splits on it.</summary>
     bool IsScraper = false,
     /// <summary>Источник отмечен в ProxiedSources — его трафик идёт через настроенный прокси.</summary>
-    bool IsProxied = false);
+    bool IsProxied = false,
+    /// <summary>True when a browser session / user token is active (e.g. SocialLib or Simkl Auth V2).</summary>
+    bool HasSession = false,
+    /// <summary>Masked preview of the active browser session token.</summary>
+    string? MaskedSession = null);
 
 /// <summary>
 /// The settings screen's source list. It is produced by asking the container what providers exist,

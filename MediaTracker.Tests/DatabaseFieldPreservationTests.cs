@@ -360,7 +360,7 @@ public sealed class DatabaseFieldPreservationTests
         });
         item.TranslatedSynopsis = $"Translated Synopsis {k}";
         item.TranslationLanguage = $"Translation Language {k}";
-        item.Genres = "Кибербезопасность, Астрофизика";
+        item.Genres = "science, drama";
         item.Tags = $"Tag One {k}, Tag Two {k}";
         item.UnlockedAchievements = $"Achievement {k}";
         item.UserPlatform = $"UserPlatform {k}";
@@ -427,7 +427,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal(123, d.ExternalRatingVotes);
         Assert.Equal($"Translation Language {k}", d.TranslationLanguage);
         Assert.Equal($"DropReason {k}", d.DropReason);
-        Assert.Equal(new[] { "Кибербезопасность", "Астрофизика" }, d.Genres);
+        Assert.Equal(new[] { "science", "drama" }, d.Genres);
         Assert.Equal($"Tag One {k}, Tag Two {k}", d.Tags);
         Assert.Equal($"UserPlatform {k}", d.UserPlatform);
         Assert.Equal(13, d.AutoRefreshIntervalDays);
@@ -878,7 +878,7 @@ public sealed class DatabaseFieldPreservationTests
             ReleaseStatus = "Created ReleaseStatus",
             ExternalRating = 6.25,
             ExternalRatingVotes = 45,
-            Genres = "Кибербезопасность, Астрофизика",
+            Genres = "science, drama",
             Tags = "Created Tag One, Created Tag Two",
             UserPlatform = "Created UserPlatform",
         };
@@ -907,7 +907,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal("Created ReleaseStatus", dto.ReleaseStatus);
         Assert.Equal(6.25, dto.ExternalRating);
         Assert.Equal(45, dto.ExternalRatingVotes);
-        Assert.Equal(new[] { "Кибербезопасность", "Астрофизика" }, dto.Genres);
+        Assert.Equal(new[] { "science", "drama" }, dto.Genres);
         Assert.Equal("Created Tag One, Created Tag Two", dto.Tags);
         Assert.Equal("Created UserPlatform", dto.UserPlatform);
         Assert.Equal(SyncStatus.Ready, dto.SyncStatus);
@@ -1020,7 +1020,7 @@ public sealed class DatabaseFieldPreservationTests
             StartedAt = T6,
             FinishedAt = T7,
             LastActivityAt = T8,
-            Genres = "Кибербезопасность",
+            Genres = "science",
             Tags = "Updated Tag",
             UnlockedAchievements = "Updated Achievement",
             UserPlatform = "Updated UserPlatform",
@@ -1047,7 +1047,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal(T6, dto.StartedAt);
         Assert.Equal(T7, dto.FinishedAt);
         Assert.Equal(T8, dto.LastActivityAt);
-        Assert.Equal(new[] { "Кибербезопасность" }, dto.Genres);
+        Assert.Equal(new[] { "science" }, dto.Genres);
         Assert.Equal("Updated Tag", dto.Tags);
         Assert.Equal("Updated Achievement", dto.UnlockedAchievements);
         Assert.Equal("Updated UserPlatform", dto.UserPlatform);

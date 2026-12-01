@@ -145,6 +145,115 @@ public class BrowserSessionDetectorTests
         session.Username.Should().Be("tester");
     }
 
+    [Fact]
+    public void ReadSqliteSnapshot_ShouldReadLockedFileOpenedWithFileShareReadWrite()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tsundoku-lock-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        var dbPath = Path.Combine(tempDir, "data.sqlite");
+        CreateDataSqliteAt(dbPath, rows: [("auth", Encoding.UTF8.GetBytes(AuthJson))]);
+
+        try
+        {
+            // Simulate an open browser holding a ReadWrite handle to the SQLite file on Windows.
+            using var browserLock = new FileStream(
+                dbPath,
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var rows = BrowserSessionDetector.ReadSqliteSnapshot(dbPath, BrowserSessionDetector.TryQueryAuthRows);
+
+            rows.Should().HaveCount(1);
+            rows[0].Should().Contain("eyJhbGciOiJIUzI1NiJ9");
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void TryChromiumLevelDb_ShouldReadLockedLogFileOpenedWithFileShareReadWrite()
+    {
+        var levelDbDir = Path.Combine(Path.GetTempPath(), $"tsundoku-ldb-lock-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(levelDbDir);
+        var logPath = Path.Combine(levelDbDir, "000003.log");
+        var prefix = new byte[] { 0x01, 0x02, 0x00, 0xFF, 0x10 };
+        var payload = Encoding.UTF8.GetBytes($"_https://mangalib.me\x00\x01{AuthJson}");
+        var suffix = new byte[] { 0x00, 0xFE, 0xAA };
+        File.WriteAllBytes(logPath, [.. prefix, .. payload, .. suffix]);
+
+        try
+        {
+            using var browserLock = new FileStream(
+                logPath,
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var session = BrowserSessionDetector.TryChromiumLevelDb(levelDbDir);
+
+            session.Should().NotBeNull();
+            session!.Token.Should().Be("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123");
+            session.UserId.Should().Be(123456);
+            session.Username.Should().Be("reader");
+        }
+        finally
+        {
+            try { Directory.Delete(levelDbDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void TrySimklChromiumCookiesDb_ShouldReadLockedCookiesFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tsundoku-simkl-ck-{Guid.NewGuid():N}", "Default", "Network");
+        Directory.CreateDirectory(tempDir);
+        var dbPath = Path.Combine(tempDir, "Cookies");
+        using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            conn.Open();
+            using var create = conn.CreateCommand();
+            create.CommandText = "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT);";
+            create.ExecuteNonQuery();
+            using var insert = conn.CreateCommand();
+            insert.CommandText = "INSERT INTO cookies VALUES ('.simkl.com', 'simkl_token', '0123456789abcdef0123456789abcdef');";
+            insert.ExecuteNonQuery();
+        }
+
+        try
+        {
+            using var browserLock = new FileStream(
+                dbPath,
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var session = BrowserSessionDetector.TrySimklChromiumCookiesDb(dbPath);
+
+            session.Should().NotBeNull();
+            session!.Token.Should().Be("0123456789abcdef0123456789abcdef");
+        }
+        finally
+        {
+            try { Directory.Delete(Path.GetDirectoryName(Path.GetDirectoryName(tempDir)!)!, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ScanChromiumBytes_SimklMode_ExtractsSimklToken()
+    {
+        var payload = Encoding.UTF8.GetBytes("""_https://simkl.com\0\1{"simkl_token":"simkl_abcdef0123456789abcdef","user":{"id":77,"username":"simkl_user"}}""");
+
+        var session = BrowserSessionDetector.ScanChromiumBytes(payload, "000005.ldb", simklMode: true);
+
+        session.Should().NotBeNull();
+        session!.Token.Should().Be("simkl_abcdef0123456789abcdef");
+        session.UserId.Should().Be(77);
+        session.Username.Should().Be("simkl_user");
+    }
+
     private static string CreateDataSqlite(
         (string key, byte[] value)[] rows, bool textValue = false) =>
         CreateDataSqliteAt(
@@ -153,7 +262,7 @@ public class BrowserSessionDetectorTests
     private static string CreateDataSqliteAt(
         string path, (string key, byte[] value)[] rows, bool textValue = false)
     {
-        using var conn = new SqliteConnection($"Data Source={path}");
+        using var conn = new SqliteConnection($"Data Source={path};Pooling=False");
         conn.Open();
         using var create = conn.CreateCommand();
         create.CommandText = "CREATE TABLE data (key TEXT PRIMARY KEY, value);";

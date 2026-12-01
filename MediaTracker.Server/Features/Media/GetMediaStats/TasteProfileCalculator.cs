@@ -60,19 +60,18 @@ public static class TasteProfileCalculator
 
             foreach (var rawGenre in GenreNormalizer.ExtractGenres(item.Genres))
             {
-                var genre = GenreNormalizer.Normalize(rawGenre);
-                if (string.IsNullOrWhiteSpace(genre))
+                // Широкая статистика вкуса: поджанр засчитывается и своим слагом, и родителям
+                // (киберпанк подпитывает sci_fi, махо-сёдзё — fantasy).
+                foreach (var slug in GenreResolver.WithParents(GenreResolver.Resolve(rawGenre)))
                 {
-                    continue;
-                }
+                    if (!genreItems.TryGetValue(slug, out var tracked))
+                    {
+                        tracked = [];
+                        genreItems[slug] = tracked;
+                    }
 
-                if (!genreItems.TryGetValue(genre, out var tracked))
-                {
-                    tracked = [];
-                    genreItems[genre] = tracked;
+                    tracked.Add(item);
                 }
-
-                tracked.Add(item);
             }
         }
 
@@ -478,7 +477,7 @@ public static class TasteProfileCalculator
         if (totalGenreOccurrences >= 5)
         {
             var darkCount = genreItems
-                .Where(kv => kv.Key is "Psychological" or "Seinen" or "Mystery" or "Dark Fantasy" or "Philosophical")
+                .Where(kv => kv.Key is "psychological" or "seinen" or "mystery" or "dark_fantasy" or "philosophical")
                 .Sum(kv => kv.Value.Count);
             if ((double)darkCount / totalGenreOccurrences >= 0.25)
             {
@@ -490,7 +489,7 @@ public static class TasteProfileCalculator
             }
 
             var cozyCount = genreItems
-                .Where(kv => kv.Key is "Slice of Life" or "Comedy" or "Romance")
+                .Where(kv => kv.Key is "slice_of_life" or "comedy" or "romance")
                 .Sum(kv => kv.Value.Count);
             if ((double)cozyCount / totalGenreOccurrences >= 0.30)
             {
@@ -502,7 +501,7 @@ public static class TasteProfileCalculator
             }
 
             var actionCount = genreItems
-                .Where(kv => kv.Key is "Action" or "Shounen" or "Thriller")
+                .Where(kv => kv.Key is "action" or "shounen" or "thriller")
                 .Sum(kv => kv.Value.Count);
             if ((double)actionCount / totalGenreOccurrences >= 0.30)
             {
@@ -514,7 +513,7 @@ public static class TasteProfileCalculator
             }
 
             var sciFiCount = genreItems
-                .Where(kv => kv.Key is "Sci-Fi" or "Cyberpunk")
+                .Where(kv => kv.Key is "sci_fi" or "cyberpunk")
                 .Sum(kv => kv.Value.Count);
             if ((double)sciFiCount / totalGenreOccurrences >= 0.25)
             {

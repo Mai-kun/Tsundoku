@@ -1,0 +1,10 @@
+{
+  "created": "Date added",
+  "@label": "Dropdown label for sorting media cards",
+  "label": "Sort",
+  "newest": "Newest first",
+  "oldest": "Oldest first",
+  "rating": "Top rated",
+  "title": "Alphabetical",
+  "updated": "Recently active"
+}

@@ -164,7 +164,7 @@ public sealed class OfflineAnimeTests
             Directory.CreateDirectory(openvgdbDir);
             var mockVgdbPath = Path.Combine(openvgdbDir, "openvgdb.sqlite");
 
-            await using (var vgConn = new SqliteConnection($"Data Source={mockVgdbPath};"))
+            await using (var vgConn = new SqliteConnection($"Data Source={mockVgdbPath};Pooling=False;"))
             {
                 await vgConn.OpenAsync();
                 await using var createCmd = vgConn.CreateCommand();

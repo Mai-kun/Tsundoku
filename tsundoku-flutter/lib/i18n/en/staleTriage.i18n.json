@@ -1,0 +1,34 @@
+{
+  "@actionDrop": "Triage action button to mark a stale title as Dropped",
+  "actionDrop": "Drop",
+  "@actionFocus": "Triage action button to return a stale title to active focus",
+  "actionFocus": "Focus",
+  "actionOnHold": "Pause",
+  "actionToPlanned": "To Planned",
+  "@daysInactive": "Badge showing how many days ({days}) a title has been inactive since {date}",
+  "daysInactive": "⏱ Inactive: {days: num} d (since {date: String})",
+  "@foundCount": "Counter showing how many stale backlog items were found ({count})",
+  "foundCount": "Stale items found: {count: num}",
+  "staleBadge": "inactive >180 d",
+  "@staleCountBadge": "Home toolbar badge showing {count} stale titles inactive >180 days",
+  "staleCountBadge(param=count)": {
+    "one": "{count: num} inactive >180 d",
+    "other": "{count: num} inactive >180 d"
+  },
+  "staleTriageSubtitle": "In-progress titles you haven't returned to in a while. Declutter your list in 1 click.",
+  "staleTriageTitle": "Stale Backlog Triage",
+  "threshold180": "180 days (6 mo)",
+  "threshold365": "1 year (365 d)",
+  "threshold90": "90 days (3 mo)",
+  "toastDropped": "Marked as dropped",
+  "toastFocus": "Returned to focus",
+  "toastOnHold": "Paused",
+  "toastPlanned": "Moved to planned",
+  "triageActionLink": "Review abandoned titles →",
+  "@triageCompleteText": "Empty-state message when no titles are inactive for more than {threshold} days",
+  "triageCompleteText(param=threshold)": {
+    "one": "There are no abandoned titles older than {threshold: num} day in your backlog. Attention is free for current stories.",
+    "other": "There are no abandoned titles older than {threshold: num} days in your backlog. Attention is free for current stories."
+  },
+  "triageCompleteTitle": "Great job!"
+}

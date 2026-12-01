@@ -1,0 +1,12 @@
+{
+  "addButton": "Add media",
+  "description": "Personal tracker for games, movies, books and TV shows",
+  "@exit": "Tooltip for the power/exit button in the top app bar",
+  "exit": "Exit / Power",
+  "language": "Interface language",
+  "offlineBadgeText": "Offline",
+  "offlineBadgeTooltip": "Offline mode active: external networks blocked, search runs only on local databases",
+  "searchButton": "Search titles",
+  "searchTooltip": "Search titles — Ctrl+K",
+  "updatingData": "Updating data..."
+}

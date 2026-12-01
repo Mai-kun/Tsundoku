@@ -1,31 +1,34 @@
 {
   "mcpServers": {
     "dart": {
-      "command": "/home/maikun/development/flutter/bin/dart",
-      "args": [
-        "mcp-server"
-      ],
-      "env": {
-        "FLUTTER_ROOT": "/home/maikun/development/flutter"
-      }
+      "command": "C:\\src\\flutter\\bin\\cache\\dart-sdk\\bin\\dart.exe",
+      "args": ["mcp-server"]
+    },
+    "marionette": {
+      "command": "cmd",
+      "args": ["/c", "marionette_mcp"]
+    },
+    "flutter-agentation": {
+      "url": "http://127.0.0.1:4747/mcp"
     },
     "context7": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@upstash/context7-mcp"
-      ]
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@upstash/context7-mcp"]
     },
     "chrome-devtools": {
-      "command": "npx",
+      "command": "cmd",
       "args": [
+        "/c",
+        "npx",
         "-y",
         "chrome-devtools-mcp@latest"
       ]
     },
     "puppeteer": {
-      "command": "npx",
+      "command": "cmd",
       "args": [
+        "/c",
+        "npx",
         "-y",
         "@modelcontextprotocol/server-puppeteer"
       ]

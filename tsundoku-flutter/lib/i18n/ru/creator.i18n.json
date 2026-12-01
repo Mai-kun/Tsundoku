@@ -1,0 +1,26 @@
+{
+  "author": "Автор",
+  "averageScore": "Средний балл",
+  "@completedOf": "Creator card counter showing {completed} finished works out of {total}",
+  "completedOf": "Завершено: {completed: num} из {total: num}",
+  "developer": "Разработчик",
+  "director": "Режиссёр",
+  "inLibrary": "В вашей медиатеке",
+  "loading": "Загружаем статистику…",
+  "mangaka": "Мангака",
+  "network": "Телесеть",
+  "noCreator": "Информация о создателе пока недоступна",
+  "noOtherItems": "Это единственное произведение автора в вашей медиатеке",
+  "otherWorks": "Другие работы в вашей медиатеке",
+  "searchMore": "Искать ещё работы",
+  "staffHeading": "Авторы и создатели",
+  "studio": "Студия",
+  "@titlesCount": "Number of works by this creator in the user library ({count})",
+  "titlesCount(param=count)": {
+    "few": "{count: num} тайтла",
+    "many": "{count: num} тайтлов",
+    "one": "{count: num} тайтл",
+    "other": "{count: num} тайтла",
+    "zero": "{count: num} тайтлов"
+  }
+}

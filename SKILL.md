@@ -1,75 +1,85 @@
 ---
-name: tsundoku-design-and-deslop
-description: Design principles, UI math rules, and anti-slop guidelines for Tsundoku (Steam Deck Dark, Refactoring UI, Baseline UI).
+name: tsundoku-architecture-and-design
+description: Main architecture reference of Tsundoku — .NET 10 NativeAOT server + native Flutter client, configuration files, slang i18n, GenreResolver, Dart tooling — plus the design system and anti-slop rules of the UI.
 ---
 
-# Tsundoku Design System & De-Slop Rules
+# Tsundoku — Архитектура и дизайн-система
 
-Этот документ фиксирует канонические правила интерфейса, математику отступов и стандарты производительности верстки для Tsundoku (целевое окружение: Steam Deck / Linux WebView2 / Desktop Web).
+Канонический справочник проекта. Целевой стек: **.NET 10 NativeAOT** сервер + **нативный Flutter Desktop/Mobile** клиент. Node.js/npm из проекта удалены — весь тулинг на чистом Dart.
 
 ---
 
-## 1. Цветовая палитра и системные токены (Steam Deck Dark)
+## 1. Архитектура
 
-Tsundoku использует строгую палитру нейтрального графита без синего отлива и неонового шума. Прямой хардкод hex-цветов в утилитах запрещен — всегда используйте системные токены:
-
-| Токен | Hex / Значение | Роль в интерфейсе |
+| Компонент | Технология | Роль |
 |---|---|---|
-| `--color-canvas` | `#0d0f14` | Базовый фон окна и подложки (самый темный слой) |
-| `--color-surface` | `#12151c` | Шапка, боковая панель, хромиум-панели навигации |
-| `--color-card` | `#151a26` | Карточки медиатеки, модальные диалоги |
-| `--color-card-hover` | `#1a1e28` | Состояние наведения карточки |
-| `--color-panel` | `#1a1e28` | Внутренние плашки списков и настроек |
-| `--color-panel-border`| `rgba(255, 255, 255, 0.06)` | Тонкие разделители и границы карточек |
-| `--color-accent` | `#5844e0` | Фирменный фиолетовый акцент (кнопки действия, бейджи) |
-| `--color-accent-hover`| `#4a37d4` | Акцентное наведение |
-| `--color-accent-soft` | `#a5b4fc` | Мягкие акцентные подписи и надзаголовки |
-| `--color-ink` | `#f3f4f6` | Основной контрастный текст |
-| `--color-muted` | `#9ca3af` | Второстепенные описания, метаданные, даты |
+| `MediaTracker.Server` | .NET 10, NativeAOT, ASP.NET Minimal API | REST API, SQLite (`e_sqlite3`), импорт офлайн-баз, внешний поиск/обложки, трей+лаунчер на десктопе, headless-режим (`--no-ui`, `--headless`) для серверных сценариев |
+| `tsundoku-flutter/` | Flutter Desktop (Windows/Linux) + Android | Нативный клиент: HTTP-клиент к API, виртуальный скролл библиотеки, статистика, редактор |
+| `MediaTracker.Tests` | xUnit + coverlet | Бэкенд-контур тестов (47 файлов) |
+| `MediaTracker.Benchmarks` | BenchmarkDotNet | Микробенчмарки + сеялер стресс-БД (`--seed-db`) |
+| `MediaTracker.Generators` | Source generators | Кодогенерация сборки |
+| `scripts/` | Dart, только SDK (`dart:io/convert/math/ffi`) | 18 скриптов аудита/сборки данных + `sqlite_ffi.dart` |
 
----
+Сборка: **`./build.sh`** (определяет платформу сам, `--target windows|linux`) — Flutter UI → `openapi.json` → NativeAOT → `dist/Tsundoku-Portable/` (на Linux ещё AppImage). CI-релиз: `.github/workflows/release.yml` вызывает тот же скрипт с `VERSION` в env.
 
-## 2. Математика интерфейса и типографика (Refactoring UI & Baseline UI)
+## 2. Конфигурация и данные
 
-1. **Вложенность отступов (Box Math Rule)**:
-   - Внешний отступ контейнера (`padding`) **всегда больше или равен** внутреннему расстоянию между элементами (`gap`):
-     `Container padding >= Inner children gap`.
-   - Если карточка имеет `p-4`, элементы внутри нее разделяются `gap-2` или `gap-3` (но не `gap-6`).
-2. **Длина строки для читаемости (Measure Rule)**:
-   - Описания, аннотации и длинные текстовые блоки должны ограничиваться по ширине:
-     `max-w-prose` (~65 символов) или `max-w-2xl` (максимум 65ch–75ch). Строки на всю ширину 1080p экрана запрещены.
-3. **Иерархия веса и контраста**:
-   - Различайте статус и важность не радугой цветов, а весом шрифта и яркостью: `text-ink font-semibold` для главного, `text-muted text-sm` для деталей.
+- **`connections.json`** (клиент) — мульти-подключение к нескольким серверам: список URL/учёток, активное подключение.
+- **`settings.jsonc`** (клиент) — единый конфиг: все выборки UI (тема, порядок, поведение) привязаны к нему; валидация по `settings.schema.json`. Оба файла — локальные рантайм-файлы, в git не попадают.
+- **Серверные данные** — каталог `data-dir` (`--data-dir`): `tracker.db`, обложки, логи `session_*.log`. Офлайн-базы пользователя лежат в `Databases/` и **никогда не модифицируются** (чтение — read-only).
+- **Импорт офлайн-баз** — `--import-offline-db`, парсеры AniList/Shikimori/Anixart CSV; теги жанров нормализуются в канонические слаги.
 
----
+## 3. Локализация — slang
 
-## 3. Производительность WebView2 и 60 FPS Transitions
+- Типизированные namespaces: `tsundoku-flutter/lib/i18n/en/` и `ru/` (JSON по экранам/компонентам).
+- Кодогенерация: `dart run slang` (или `task i18n`); использование — `AppLocale`/`t` из `shared/i18n`.
+- Жанры локализуются **не строками, а каноническими слагами**: namespace `genres` содержит map `slug → перевод`; контракт защищён `test/shared/i18n/genres_taxonomy_contract_test.dart` (новый слаг без перевода красит тест).
 
-В WebView2 на Steam Deck / мобильных чипах вызов reflow/layout приводит к просадке кадров.
-1. **Жесткий запрет `transition-all`**:
-   - `transition-all` запрещен во всех `.svelte` компонентах.
-   - Используйте строго целевые свойства:
-     - `transition-colors` (для смены цвета фона, рамки, текста);
-     - `transition-transform` (для деликатного сдвига);
-     - `transition-opacity` (для появления/скрытия);
-     - `transition` (для стандартного набора transform/opacity/colors).
-2. **Скорость микроинтеракций**:
-   - Длительность реакции на ховер/клик: **150ms – 200ms** (`duration-150`, `duration-200`).
-   - Запрещены медленные `duration-500` и `duration-700` на интерактивных кнопках и переключателях (кроме кинематографичного медленного зума постера).
-3. **Деликатный масштаб ховера**:
-   - Запрещены агрессивные трансформации `hover:scale-105`, `hover:scale-110`, `hover:scale-125`.
-   - Максимальный допустимый масштаб карточки при фокусе: `hover:scale-[1.02]` или `hover:scale-[1.03]`.
+## 4. GenreResolver — канонические слаги
 
----
+- `MediaTracker.Server/Resources/genres-dictionary.json` — единственный источник таксономии: canonical latin slug + en/ru + алиасы.
+- На клиенте `GenreResolver` разрешает slug → метку **Zero-Allocation** (без аллокаций на горячем пути списков/статистики).
+- Правило: никаких сырых тегов офлайн-баз в UI — только нормализованные слаги; новый жанр добавляется в словарь + оба i18n-namespace.
 
-## 4. De-Slop Правила (Антипаттерны AI-генераторов)
+## 5. Тулинг — `scripts/*.dart` и Taskfile
 
-1. **Запрет кислотного градиентного текста**:
-   - Никаких штампов `bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-500 bg-clip-text text-transparent`.
-   - Текст должен быть четким, контрастным и легко читаемым (`text-ink`, `text-accent-soft`).
-2. **Запрет неоновых многослойных свечений**:
-   - Запрещены размытия `blur-[30px]`, `blur-[50px]` и светящиеся неоновые тени (`shadow-[0_0_50px_rgba(...)]`), создающие эффект дешевого крипто-лендинга.
-   - Разрешены только деликатные тени с темным токеном: `shadow-lg`, `shadow-black/20`.
-3. **Семантическая чистота кнопок**:
-   - Любой `<button>` обязан иметь атрибут `type="button"` или `type="submit"`.
-   - Запрещены кликабельные несемантические `<div>` с `onclick` без `role="button"`.
+- Запуск: `dart run scripts/<имя>.dart` (без pubspec/пакетов; SQLite через `sqlite_ffi.dart` на `dart:ffi` + `e_sqlite3.dll` проекта).
+- Основное: `seed_dev_db` (dev-БД), `capture_docs_screenshots` (31 скриншот в `docs/images/`), `audit_runner` → `generate_audit_report` (`docs/AUDIT_REPORT.{md,html}`), `inspect_code_smells`, `security_audit`, `stress_test`, `measure_api_payloads`, `measure_memory`, `run_benchmarks`, `profile_backend`, `inspect_sqlite_health`, `smoke_test_artifact`.
+- Полная карта — [docs/TESTS_AND_AUDIT_GUIDE.md](docs/TESTS_AND_AUDIT_GUIDE.md). Тесты: `task test` = `dotnet test` + `flutter test` (включая 12 golden-тестов `test/goldens/` и стражи `anti_slop_guard_test.dart`, `genres_taxonomy_contract_test.dart`).
+
+## 6. Дизайн-система (Flutter)
+
+Целевая тема — **Steam Deck Dark («Obsidian»)**: строгий графит без синего отлива и неонового шума. Реализация — `ThemeExtension<TsundokuTheme>` + `TsundokuPalette` (`lib/shared/theme/`).
+
+### 6.1. Токены (вместо хардкода hex)
+
+| Токен | Значение | Роль |
+|---|---|---|
+| `bgCanvas` | `#0D0F14` | Базовый фон |
+| `bgSurface` | `#12151C` | Панели, шапка, навигация |
+| `bgCard` / `bgElevated` | `#151A26` / `#171B24` | Карточки, модалы |
+| `textPrimary` / `textSecondary` / `textMuted` | `#F3F4F6` / `#D1D5DB` / `#9CA3AF` | Иерархия текста весом и яркостью, не радугой |
+| `accent` / `accentHover` / `accentSoft` | `#473BB8` / `#3D32A0` / `#A5B4FC` | Фирменный фиолетовый, мягкие подписи |
+| `danger` / `success` / `warning` | семантические | Статусы |
+
+Хардкод `Color(0x…)` в виджетах запрещён (страж `inspect_code_smells.dart` подсвечивает дубли литералов) — только токены темы.
+
+### 6.2. Математика интерфейса
+
+1. **Box Math**: внешний `padding` контейнера ≥ внутреннему `gap` между детьми (`padding: 24` → `gap: 8–12`).
+2. **Measure**: длинные тексты ограничены по ширине (~65–75ch), строки на весь экран запрещены.
+3. **Иерархия**: вес + яркость (`textPrimary` semibold / `textMuted` small), а не разноцветность.
+
+### 6.3. Анимации и производительность
+
+- Никаких «переходов всего» (`transition-all` эпохи CSS) — в Flutter это значит: **целевые** implicit-анимации (`AnimatedContainer`, `AnimatedOpacity`, `AnimatedScale`) с явной кривой (`Curves.easeOutCubic` и родня), а не дефолтный `linear`.
+- Микроинтеракции: 150–200 мс; `duration > 600ms` — только кинематографичный зум постера (страж `audit_animations.dart`).
+- Масштаб hover карточки — деликатный (≤1.02–1.03), без агрессивных scale-прыжков.
+- `AnimationController` — всегда `vsync` + `dispose()`; `AnimatedBuilder` — всегда `child:`; тяжёлые `BackdropFilter`/blur — точечно, не на каждый кадр списка.
+
+### 6.4. Anti-slop (антипаттерны AI-генераторов)
+
+1. Никаких градиентных текстов, неоновых свечений и «крипто-лендинга».
+2. Никаких декоративных эмодзи в UI-коде и uppercase-kickers — страж `test/architecture/anti_slop_guard_test.dart` падает на регресс.
+3. Семантика: интерактив — на виджетах с семантикой (`TextButton`/`InkWell`/`Semantics`), «кликабельный Container» без роли — slop.
+4. Типы медиа не протекают в жанры (следит `anti_slop_guard_test.dart` + таксономия слагов).

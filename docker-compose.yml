@@ -8,7 +8,22 @@ services:
     ports:
       - "5000:5000"
     volumes:
-      - ./data:/app/data
+      # Персистентные данные сервера: БД, обложки, логи, история запросов
+      - tsundoku-data:/app/data
+      # ОПЦИОНАЛЬНО: офлайн-базы пользователя в read-only.
+      # Раскомментируйте, если хотите, чтобы сервер видел ваши локальные базы
+      # (например, для сопоставления тегов жанров) — запись в них невозможна:
+      # - ./Databases:/app/data/offline:ro
     environment:
-      - ConnectionStrings__DefaultConnection=Data Source=/app/data/tracker.db
-      - HEADLESS=true
+      # Headless REST API демон (без трея и UI); порт и хост заданы в ENTRYPOINT.
+      ASPNETCORE_ENVIRONMENT: Production
+      # TSUNDOKU_GITHUB_REPO: проверка обновлений (по умолчанию mai-kun/tsundoku)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:5000/api/settings/storage >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  tsundoku-data:

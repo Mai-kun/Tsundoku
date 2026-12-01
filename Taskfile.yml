@@ -1,166 +1,152 @@
 version: '3'
 
+# Tsundoku task runner — Flutter + .NET 10 + Dart-скрипты.
+# Node.js/npm удалены из проекта: все утилиты живут в scripts/*.dart.
+
+env:
+  HEADLESS: 'true'
+
 tasks:
+  # ── Основной цикл разработки ─────────────────────────────────────────────
   fix:
-    desc: 'Fast fix & sanity check contour (~3-5s)'
+    desc: 'Автофикс форматирования + статические проверки C# и Flutter'
     cmds:
-      - npm --prefix mediatracker-ui run check:orphans
-      - node scripts/inspect-code-smells.mjs --fix
-      - npm --prefix mediatracker-ui run format:fix
+      - dart format tsundoku-flutter/lib tsundoku-flutter/test scripts
+      - dart run slang
+      - dart run scripts/inspect_code_smells.dart --fix
       - dotnet format --verify-no-changes || dotnet format
-      - npm --prefix mediatracker-ui run check
-      - npm --prefix mediatracker-ui run lint:es
-      - npm --prefix mediatracker-ui run lint:css
-      - npm --prefix mediatracker-ui run check:html
-      - npm --prefix mediatracker-ui run check:colors
-      - npm --prefix mediatracker-ui run check:deslop
-      - npm --prefix mediatracker-ui run check:state-raw
-      - npm --prefix mediatracker-ui run check:perf-marks
-      - npm --prefix mediatracker-ui run check:deadcode
-      - npm --prefix mediatracker-ui run check:i18n
-      - npm --prefix mediatracker-ui run check:leading-chars
-      - dotnet run --project MediaTracker.Server/MediaTracker.Server.csproj --no-build -- --selfcheck
 
-  build-ui:
-    desc: 'Build frontend and verify bundle budget'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/package.json'
-      - 'mediatracker-ui/vite.config.ts'
-    generates:
-      - 'reports/bundle-summary.json'
-      - 'reports/bundle-stats.html'
-    method: checksum
+  check:
+    desc: 'Проверка без изменений: формат, анализаторы, code smells'
     cmds:
-      - npm --prefix mediatracker-ui run check:bundle
-
-  browser-suite:
-    desc: 'Run Playwright browser suite (CDP, geometry, a11y, snapshots, Web Vitals)'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/checks/**/*'
-    generates:
-      - 'reports/browser-suite-summary.json'
-      - 'reports/cdp-performance.json'
-      - 'reports/layout-geometry.json'
-      - 'reports/axe-accessibility.json'
-      - 'reports/visual-snapshots.json'
-      - 'reports/web-vitals.json'
-    method: checksum
-    cmds:
-      - npm --prefix mediatracker-ui run check:browser-suite
-
-  check:jank:
-    desc: 'Run Playwright jank audit (long-task detection during interactions)'
-    sources:
-      - 'mediatracker-ui/src/**/*'
-      - 'mediatracker-ui/checks/e2e/jankAudit.check.ts'
-    method: checksum
-    cmds:
-      - npm --prefix mediatracker-ui run check:jank
-
-  benchmarks:
-    desc: 'Run BenchmarkDotNet microprofiling suite'
-    sources:
-      - 'MediaTracker.Server/**/*.cs'
-      - 'MediaTracker.Benchmarks/**/*.cs'
-      - 'MediaTracker.Benchmarks/MediaTracker.Benchmarks.csproj'
-    generates:
-      - 'reports/benchmarks-summary.json'
-      - 'reports/sqlite-query-plans.json'
-    method: checksum
-    cmds:
-      - node scripts/run-benchmarks.mjs
-
-  profile-backend:
-    desc: 'Run backend macroprofiling under concurrency load with EventPipe'
-    sources:
-      - 'MediaTracker.Server/**/*.cs'
-      - 'MediaTracker.Server/MediaTracker.Server.csproj'
-    generates:
-      - 'reports/backend-profile-summary.json'
-    method: checksum
-    cmds:
-      - node scripts/profile-backend.mjs
-
-  security:
-    desc: 'Run multi-layer security audit (NuGet CVEs, NPM prod dependencies, Secret Leak Scan)'
-    cmds:
-      - node scripts/security-audit.mjs
-
-  sqlite-health:
-    desc: 'Inspect SQLite database health, page fragmentation, and WAL'
-    cmds:
-      - node scripts/inspect-sqlite-health.mjs
-
-  api-payloads:
-    desc: 'Measure API wire payload sizes (Raw, Gzip, Brotli) and server latency'
-    cmds:
-      - node --experimental-strip-types scripts/measure-api-payloads.mjs
+      - dart format --output=none --set-exit-if-changed tsundoku-flutter/lib tsundoku-flutter/test scripts
+      - cmd: flutter analyze
+        dir: tsundoku-flutter
+      - dart run slang
+      - dart run scripts/inspect_code_smells.dart
+      - dotnet format --verify-no-changes
 
   test:
-    desc: 'Run backend & frontend unit/integration test suites with code coverage'
+    desc: 'Все тесты: xUnit (C#, coverlet) + flutter test (Dart, goldens)'
     cmds:
-      # coverlet.collector 6.0.4's VSTest datacollector ignores assembly Include filtering at
-      # collection time, so the product-assembly filter is applied at parse time in
-      # scripts/parse-backend-coverage.mjs (excludes NuGet/framework sources under /_1/).
-      - HEADLESS=true dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --collect:"XPlat Code Coverage;Format=cobertura" --results-directory ./reports/coverage -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[Tsundoku]*"
-      - node scripts/parse-backend-coverage.mjs
-      - npm --prefix mediatracker-ui run test:coverage
+      - dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj
+      - cmd: flutter test
+        dir: tsundoku-flutter
+
+  build:
+    desc: 'Сборка портативного дистрибутива в dist/Tsundoku-Portable (build.sh: Flutter UI + openapi + NativeAOT)'
+    cmds:
+      - bash ./build.sh
+
+  # ── Данные и артефакты ───────────────────────────────────────────────────
+  seed:
+    desc: 'Пересоздать богатую dev-БД (data-dev/tracker.db) с каноническими слагами жанров'
+    cmds:
+      - dart run scripts/seed_dev_db.dart
+
+  screenshots:
+    desc: 'Захватить все 31 полноразмерных скриншота UI в docs/images/'
+    cmds:
+      - dart run scripts/capture_docs_screenshots.dart
+
+  audit:
+    desc: 'Полный комбайн аудита -> docs/AUDIT_REPORT.md + docs/AUDIT_REPORT.html'
+    cmds:
+      - dart run scripts/audit_runner.dart
+
+  bench:
+    desc: 'Микробенчмарки BenchmarkDotNet + замер памяти сервера (idle/stress/trim)'
+    cmds:
+      - dart run scripts/run_benchmarks.dart
+      - dart run scripts/measure_memory.dart
+
+  # ── Точечные утилиты ─────────────────────────────────────────────────────
+  i18n:
+    desc: 'Регенерация типизированной локализации slang (lib/i18n/en + ru)'
+    cmds:
+      - cmd: dart run slang
+        dir: tsundoku-flutter
+
+  smells:
+    desc: 'Инспектор микрооптимизаций C# + Dart (без --fix)'
+    cmds:
+      - dart run scripts/inspect_code_smells.dart
+
+  security:
+    desc: 'Аудит безопасности: NuGet CVE, flutter pub outdated, скан секретов'
+    cmds:
+      - dart run scripts/security_audit.dart
 
   openapi:
-    desc: 'Generate up-to-date openapi.json (docs/openapi.json) without starting the server or browser'
+    desc: 'Выгрузить актуальную схему docs/openapi.json без запуска сервера'
     generates:
       - 'docs/openapi.json'
     cmds:
-      # Регулярная (не-AOT) Release-сборка: экспортер строит хост в памяти с временной папкой
-      # данных и закрывается сразу после выгрузки файла (без Chromium, трея и воркеров).
-      - dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release --nologo -v q
+      - dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false --nologo -v q
       - dotnet MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll --export-openapi docs/openapi.json
 
-  report:
-    desc: 'Generate unified audit report (AUDIT_REPORT.md and reports/audit-report.html)'
+  api-payloads:
+    desc: 'Замер размеров ответов API (Raw/Gzip/Brotli) и латентности'
     cmds:
-      - node scripts/generate-audit-report.mjs
+      - dart run scripts/measure_api_payloads.dart
 
-  audit:
-    desc: 'Full autonomous audit pipeline'
+  sqlite-health:
+    desc: 'Здоровье SQLite: целостность, фрагментация, WAL'
     cmds:
-      - task: fix
-      - task: security
-      - task: test
-      - task: openapi
-      - task: build-ui
-      - task: browser-suite
-      - task: check:jank
-      - task: api-payloads
-      - task: sqlite-health
-      - task: benchmarks
-      - task: profile-backend
-      - task: report
+      - dart run scripts/inspect_sqlite_health.dart
+
+  animations:
+    desc: 'Статический аудит анимаций Flutter-виджетов'
+    cmds:
+      - dart run scripts/audit_animations.dart
 
   stress:
-    desc: 'Run 144Hz high-refresh virtual scroll stress-test on 25k items'
+    desc: 'Нагрузочный тест API сервера (--count задает размер библиотеки)'
     cmds:
-      - node scripts/stress-test.mjs --count=25000
+      - dart run scripts/stress_test.dart --count=25000
 
-  smells:
-    desc: 'Inspect C# and Svelte micro-optimizations code smells'
+  profile-backend:
+    desc: 'Макропрофилирование бэкенда (EventPipe + SpeedScope + counters)'
     cmds:
-      - node scripts/inspect-code-smells.mjs
+      - dart run scripts/profile_backend.dart
 
-  check:orphans:
-    desc: 'Verify 100% of check scripts on disk are registered'
+  memory:
+    desc: 'Замер памяти сервера: cold idle -> stress -> trim-memory'
     cmds:
-      - npm --prefix mediatracker-ui run check:orphans
+      - dart run scripts/measure_memory.dart
+
+  genres:extract:
+    desc: 'Сверка тегов офлайн-баз с genres-dictionary.json (read-only)'
+    cmds:
+      - dart run scripts/extract_offline_genres.dart
+
+  ai-review:
+    desc: 'AI-ревью скриншотов через Gemini (нужен GEMINI_API_KEY в .env)'
+    cmds:
+      - dart run scripts/ai_ui_review.dart
 
   visual:
-    desc: 'Run BackstopJS visual regression test'
+    desc: 'Свежие скриншоты + регенерация отчёта'
     cmds:
-      - npm --prefix mediatracker-ui run visual:test
-      - node scripts/generate-audit-report.mjs
+      - dart run scripts/capture_docs_screenshots.dart
+      - dart run scripts/generate_audit_report.dart
 
   visual:approve:
-    desc: 'Approve BackstopJS visual regression reference snapshots'
+    desc: 'Утвердить golden-эталоны Flutter (test/goldens)'
     cmds:
-      - npm --prefix mediatracker-ui run visual:approve
+      - cmd: flutter test --update-goldens test/goldens
+        dir: tsundoku-flutter
+
+  coverage:
+    desc: 'Покрытие C# (coverlet) и Flutter (--coverage) с разбором отчётов'
+    cmds:
+      - dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --collect:"XPlat Code Coverage;Format=cobertura" --results-directory ./reports/coverage -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[Tsundoku]*"
+      - dart run scripts/parse_backend_coverage.dart
+      - cmd: flutter test --coverage
+        dir: tsundoku-flutter
+      - dart run scripts/parse_frontend_coverage.dart
+
+  smoke:
+    desc: 'Smoke-тест собранного артефакта dist/Tsundoku-Portable'
+    cmds:
+      - dart run scripts/smoke_test_artifact.dart dist/Tsundoku-Portable/Tsundoku

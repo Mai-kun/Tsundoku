@@ -1,0 +1,22 @@
+{
+  "backgroundJobs": "Background jobs",
+  "consoleLogs": "Console logs",
+  "copy": "Copy",
+  "copyCoverUrl": "Copy cover link",
+  "copyImage": "Copy image to clipboard",
+  "copyTitle": "Copy title",
+  "openDataDir": "Open data folder",
+  "openInBrowser": "Open in browser (Zen)",
+  "@openOnSource": "Context menu item to open the title page on external provider {source}",
+  "openOnSource": "Open on {source: String}",
+  "openTitleFolder": "Open title folder",
+  "posterMissing": "Local poster file not found",
+  "randomTitle": "Random title",
+  "reloadPage": "Reload page",
+  "revealPoster": "Reveal poster file in file manager",
+  "revealed": "Revealed in file manager",
+  "savePosterAs": "Save poster as…",
+  "searchExternal": "Search external source",
+  "searchInLibrary": "Search in library",
+  "title": "Context menu"
+}

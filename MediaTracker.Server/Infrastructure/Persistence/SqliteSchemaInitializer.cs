@@ -1,6 +1,8 @@
 using System.Data.Common;
 using System.Threading;
 
+using MediaTracker.Server.Features.Media.GetMediaStats;
+
 namespace MediaTracker.Server.Infrastructure.Persistence;
 
 /// <summary>
@@ -16,8 +18,11 @@ public static class SqliteSchemaInitializer
     /// Schema revision stored in <c>PRAGMA user_version</c>. MUST be bumped whenever
     /// <see cref="SchemaSql"/> or <see cref="MigrateAsync"/> changes, otherwise databases that are
     /// already stamped skip the new DDL/migration. A matching stamp skips all of it per connection.
+    /// v2: таблица карантина жанров UnknownGenreTags + перевод MediaItems.Genres
+    /// с локализованных названий на канонические слаги (через GenreResolver).
+    /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
     /// </summary>
-    private const int CurrentSchemaVersion = 1;
+    private const int CurrentSchemaVersion = 3;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -163,6 +168,104 @@ public static class SqliteSchemaInitializer
                    OR ReleaseStatus IN ('Завершён', 'завершён', 'ЗАВЕРШЁН', 'Завершено', 'завершено', 'ЗАВЕРШЕНО');";
             await statusCmd.ExecuteNonQueryAsync(ct);
         }
+
+        // Жанры legacy-баз ("Боевик, Приключения", JSON-массивы названий) переводятся на
+        // канонические латинские слаги ("action, adventure") через GenreResolver: нераспознанные
+        // теги отбрасываются и, если подключен приёмник карантина, попадают в UnknownGenreTags.
+        await MigrateGenresToCanonicalSlugsAsync(connection, ct);
+
+        await MigrateApiTokensColumnsAsync(connection, ct);
+    }
+
+    private static async Task MigrateApiTokensColumnsAsync(DbConnection connection, CancellationToken ct)
+    {
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var infoCmd = connection.CreateCommand())
+        {
+            infoCmd.CommandText = "PRAGMA table_info(ApiTokens);";
+            using var reader = await infoCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                existingColumns.Add(reader.GetString(1));
+            }
+        }
+
+        (string Name, string Definition)[] columns =
+        [
+            ("CanRead", "INTEGER NOT NULL DEFAULT 1"),
+            ("CanWrite", "INTEGER NOT NULL DEFAULT 1"),
+            ("CanDelete", "INTEGER NOT NULL DEFAULT 1"),
+            ("EndpointRuleMode", "TEXT NOT NULL DEFAULT 'all'"),
+            ("EndpointScopesJson", "TEXT NOT NULL DEFAULT '[]'"),
+        ];
+
+        foreach (var (name, definition) in columns)
+        {
+            if (existingColumns.Contains(name))
+            {
+                continue;
+            }
+
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = $"ALTER TABLE ApiTokens ADD COLUMN {name} {definition};";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Переписывает MediaItems.Genres в канонические слаги. Один проход на старте (версия схемы
+    /// штампуется только после успеха), без фоновых таймеров: строки с уже каноническими слагами
+    /// не трогаются — резолвинг идемпотентен. Строки, где ни один тег не распознан
+    /// (игнор-мусор, офлайн-тропы), очищаются, а не оставляют нерелевантный мусор.
+    /// </summary>
+    private static async Task MigrateGenresToCanonicalSlugsAsync(DbConnection connection, CancellationToken ct)
+    {
+        var updates = new List<(string Id, string? Genres)>();
+        using (var selectCmd = connection.CreateCommand())
+        {
+            selectCmd.CommandText = "SELECT Id, Genres FROM MediaItems WHERE Genres IS NOT NULL AND TRIM(Genres) != '';";
+            using var reader = await selectCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var id = reader.GetString(0);
+                var genres = reader.IsDBNull(1) ? null : reader.GetString(1);
+                if (string.IsNullOrWhiteSpace(genres))
+                {
+                    continue;
+                }
+
+                var migrated = GenreNormalizer.NormalizeToCommaString(GenreNormalizer.ExtractGenres(genres));
+                if (migrated is not null && !string.Equals(migrated, genres, StringComparison.Ordinal))
+                {
+                    updates.Add((id, migrated));
+                }
+                else if (migrated is null)
+                {
+                    updates.Add((id, null));
+                }
+            }
+        }
+
+        foreach (var (id, genres) in updates)
+        {
+            using var updateCmd = connection.CreateCommand();
+            updateCmd.CommandText = genres is null
+                ? "UPDATE MediaItems SET Genres = NULL WHERE Id = @id;"
+                : "UPDATE MediaItems SET Genres = @genres WHERE Id = @id;";
+            if (genres is not null)
+            {
+                var genresParam = updateCmd.CreateParameter();
+                genresParam.ParameterName = "@genres";
+                genresParam.Value = genres;
+                updateCmd.Parameters.Add(genresParam);
+            }
+
+            var idParam = updateCmd.CreateParameter();
+            idParam.ParameterName = "@id";
+            idParam.Value = id;
+            updateCmd.Parameters.Add(idParam);
+            await updateCmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     private const string SchemaSql = @"
@@ -173,7 +276,12 @@ CREATE TABLE IF NOT EXISTS ApiTokens (
     TokenPrefix TEXT NOT NULL,
     CreatedAt TEXT NOT NULL,
     LastUsedAt TEXT,
-    ExpiresAt TEXT
+    ExpiresAt TEXT,
+    CanRead INTEGER NOT NULL DEFAULT 1,
+    CanWrite INTEGER NOT NULL DEFAULT 1,
+    CanDelete INTEGER NOT NULL DEFAULT 1,
+    EndpointRuleMode TEXT NOT NULL DEFAULT 'all',
+    EndpointScopesJson TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS CustomLists (
@@ -351,6 +459,17 @@ CREATE TABLE IF NOT EXISTS Goals (
     Category TEXT,
     SmartQueryJson TEXT,
     CreatedAt TEXT NOT NULL
+);
+
+-- Карантин жанров: нераспознанные теги, отфильтрованные GenreResolver'ом при парсинге.
+-- Обновляется лениво, только в момент парсинга, без фоновых таймеров.
+CREATE TABLE IF NOT EXISTS UnknownGenreTags (
+    Provider TEXT NOT NULL DEFAULT '',
+    NormalizedTag TEXT NOT NULL,
+    RawSample TEXT NOT NULL,
+    HitCount INTEGER NOT NULL,
+    LastSeenUtc TEXT NOT NULL,
+    CONSTRAINT PK_UnknownGenreTags PRIMARY KEY (NormalizedTag, Provider)
 );
 
 CREATE INDEX IF NOT EXISTS IX_Goals_Year ON Goals (Year);

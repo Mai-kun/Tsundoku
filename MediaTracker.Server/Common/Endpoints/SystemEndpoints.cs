@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -19,13 +20,21 @@ public static class SystemEndpoints
     public static IEndpointRouteBuilder MapSystemEndpoints(
         this IEndpointRouteBuilder app, DesktopLinks links, AppPaths appPaths)
     {
+        app.MapGet("/api/system/sources", (
+                [FromServices] MediaTracker.Server.Features.System.GetSources.IGetSourcesHandler handler,
+                CancellationToken ct) =>
+            handler.HandleAsync(ct).ToOk())
+            .WithTags("Система / System")
+            .WithSummary("Проверка доступности сервера и источников")
+            .ExcludeFromDescription();
+
         app.MapPost("/api/system/open-ui", () =>
             {
                 BrowserLauncher.OpenUrl(links.UiUrl);
                 return Results.NoContent();
             })
             .WithTags("Система / System")
-            .WithSummary("Открыть окно приложения (Chromium --app или вкладка браузера)")
+            .WithSummary("Открыть окно приложения")
             .ExcludeFromDescription();
 
         app.MapPost("/api/system/open-logs", () =>
@@ -36,19 +45,6 @@ public static class SystemEndpoints
             .WithTags("Система / System")
             .WithSummary("Открыть консоль логов")
             .ExcludeFromDescription();
-
-        app.MapPost("/api/system/switch-to-browser", ([FromBody] SwitchToBrowserRequest? request) =>
-        {
-            // `preferAppWindow: false` forces a tab in the system default browser
-            // (xdg-open / Zen), instead of a --app window owned by the server.
-            var targetUrl = string.IsNullOrWhiteSpace(request?.Url) ? "http://127.0.0.1:5000" : request.Url;
-            BrowserLauncher.OpenUrl(targetUrl, preferAppWindow: false);
-            BrowserLauncher.CloseBrowser(); // закрываем окно Chromium --app
-            return Results.NoContent();
-        })
-        .WithTags("Система / System")
-        .WithSummary("Переключить текущую вкладку в системный браузер, закрыв окно Chromium --app")
-        .ExcludeFromDescription();
 
         app.MapPost("/api/system/shutdown", (
                 [FromServices] IHostApplicationLifetime lifetime) =>
@@ -127,8 +123,6 @@ public static class SystemEndpoints
 
         return app;
     }
-
-    public record SwitchToBrowserRequest(string? Url);
 
     public record RevealInExplorerRequest(string? Path);
 

@@ -1,0 +1,188 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using FluentAssertions;
+using MediaTracker.Server.Features.Media.Import;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.Persistence;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace MediaTracker.Tests;
+
+public class MangalibImportHandlerTests : IDisposable
+{
+    private readonly string _tempDir;
+
+    public MangalibImportHandlerTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"tsundoku_ml_import_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_tempDir, recursive: true); } catch { }
+    }
+
+    private sealed class StubHttpClientFactory(Func<HttpRequestMessage, HttpResponseMessage> handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new StubMessageHandler(handler));
+    }
+
+    private sealed class StubMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
+    }
+
+    private AppDbContext CreateDbContext()
+    {
+        var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
+        var db = new AppDbContext($"Data Source={dbPath}");
+        db.Database.EnsureCreated();
+        return db;
+    }
+
+    private static string MakeJwt(string payloadJson)
+    {
+        var header = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"alg":"HS256","typ":"JWT"}"""))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(payloadJson))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return $"{header}.{payload}.sig";
+    }
+
+    [Fact]
+    public void ExtractSocialLibUserId_RejectsZeroAndNegativeValues()
+    {
+        ImportMediaHandler.ExtractSocialLibUserId("0").Should().BeNull();
+        ImportMediaHandler.ExtractSocialLibUserId("https://mangalib.me/ru/users/0").Should().BeNull();
+        ImportMediaHandler.ExtractSocialLibUserId("").Should().BeNull();
+        ImportMediaHandler.ExtractSocialLibUserId("123456").Should().Be("123456");
+        ImportMediaHandler.ExtractSocialLibUserId("https://mangalib.me/ru/users/654321").Should().Be("654321");
+    }
+
+    [Fact]
+    public async Task ImportMangaLibProfileAsync_ZeroOrEmptyUserId_ExtractsFromSavedJwtToken()
+    {
+        using var db = CreateDbContext();
+        var jwt = MakeJwt("""{"sub":"424242"}""");
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey("sociallib", jwt);
+
+        var requestedUrls = new ConcurrentBag<string>();
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            requestedUrls.Add(url);
+
+            if (url.Contains("/bookmarks/folder/"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+
+            if (url.Contains("status=1") && url.Contains("page=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"rus_name":"Берсерк","slug_url":"berserk","site_id":1,"status":1}]}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var result = await handler.ImportMangaLibProfileAsync(
+            new MangaLibProfileRequest(ProfileUrlOrId: "0", SiteIds: [1], StatusIds: [1], IncludeCustomFolders: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.ImportedCount.Should().Be(1);
+        requestedUrls.Should().Contain(u => u.Contains("user_id=424242"));
+        requestedUrls.Should().NotContain(u => u.Contains("user_id=0"));
+    }
+
+    [Fact]
+    public async Task ImportMangaLibProfileAsync_NonJwtToken_ResolvesUserIdViaAuthMe()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey(ImportOnlyKeySources.MangaLib, "opaque_social_lib_token_1234567890");
+
+        var requestedUrls = new ConcurrentBag<string>();
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            requestedUrls.Add(url);
+
+            if (url.EndsWith("/api/auth/me"))
+            {
+                req.Headers.Authorization?.Parameter.Should().Be("opaque_social_lib_token_1234567890");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":{"id":777888,"username":"otaku"}}""")
+                };
+            }
+
+            if (url.Contains("/bookmarks/folder/"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+
+            if (url.Contains("status=1") && url.Contains("page=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"rus_name":"Монстр","slug_url":"monster","site_id":1,"status":1}]}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var result = await handler.ImportMangaLibProfileAsync(
+            new MangaLibProfileRequest(ProfileUrlOrId: "", SiteIds: [1], StatusIds: [1], IncludeCustomFolders: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.ImportedCount.Should().Be(1);
+        requestedUrls.Should().Contain(u => u.EndsWith("/api/auth/me"));
+        requestedUrls.Should().Contain(u => u.Contains("user_id=777888"));
+    }
+
+    [Fact]
+    public async Task ImportMangaLibProfileAsync_MultipleSites_ParallelImportToleratesSingleSiteError()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("site_id=5"))
+            {
+                throw new HttpRequestException("Simulated AnimeLib mirror timeout");
+            }
+
+            if (url.Contains("/bookmarks/folder/"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+
+            if (url.Contains("site_id=1") && url.Contains("status=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"rus_name":"Ван Пис","slug_url":"one-piece","site_id":1,"status":1}]}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var result = await handler.ImportMangaLibProfileAsync(
+            new MangaLibProfileRequest(ProfileUrlOrId: "123456", SiteIds: [1, 5], StatusIds: [1], IncludeCustomFolders: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.ImportedCount.Should().Be(1);
+    }
+}

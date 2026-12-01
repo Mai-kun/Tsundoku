@@ -254,6 +254,49 @@ public class BrowserSessionDetectorTests
         session.Username.Should().Be("simkl_user");
     }
 
+    [Fact]
+    public void TryExtractUserIdFromJwt_ExtractsPositiveNumericClaims_AndRejectsZero()
+    {
+        static string MakeJwt(string payloadJson)
+        {
+            var header = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"alg":"HS256","typ":"JWT"}"""))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(payloadJson))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            return $"{header}.{payload}.sig";
+        }
+
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"123456"}""")).Should().Be(123456);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":654321}""")).Should().Be(654321);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"user_id":999}""")).Should().Be(999);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"id":"42"}""")).Should().Be(42);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"0"}""")).Should().BeNull();
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":0}""")).Should().BeNull();
+        BrowserSessionDetector.TryExtractUserIdFromJwt("not-a-jwt").Should().BeNull();
+        BrowserSessionDetector.TryExtractUserIdFromJwt(null).Should().BeNull();
+    }
+
+    [Fact]
+    public void ParseAuthJson_FallsBackToJwtSubAndAuthObject_NeverZeroWhenJwtHasId()
+    {
+        var header = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"alg":"HS256"}"""))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"sub":"555777"}"""))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var jwt = $"{header}.{payload}.sig";
+
+        var jsonWithZeroUser = $$$"""{"token":{"access_token":"{{{jwt}}}"},"user":{"id":0,"username":"reader"}}""";
+        var fromJwt = BrowserSessionDetector.ParseAuthJson(jsonWithZeroUser, "test");
+        fromJwt.Should().NotBeNull();
+        fromJwt!.UserId.Should().Be(555777);
+
+        var jsonWithAuthObj = """{"auth":{"id":888999,"username":"auth_user"},"token":{"access_token":"opaque_or_jwt_token_1234567890"}}""";
+        var fromAuth = BrowserSessionDetector.ParseAuthJson(jsonWithAuthObj, "test");
+        fromAuth.Should().NotBeNull();
+        fromAuth!.UserId.Should().Be(888999);
+        fromAuth.Username.Should().Be("auth_user");
+    }
+
     private static string CreateDataSqlite(
         (string key, byte[] value)[] rows, bool textValue = false) =>
         CreateDataSqliteAt(

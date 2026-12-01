@@ -91,6 +91,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   ];
   final bool _mangalibIncludeCustomFolders = true;
   bool _mangalibDetectBusy = false;
+  bool _mangalibShowManualId = false;
 
   // Common options
   bool _skipDuplicates = true;
@@ -163,11 +164,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           .read(mangalibAuthProvider.notifier)
           .readMangalibStatus(autoDetectIfMissing: true);
       if (!mounted) return;
-      final auth = ref.read(mangalibAuthProvider);
-      if (auth.connected &&
-          auth.userId.isNotEmpty &&
-          _mangalibProfileController.text.isEmpty) {
-        _mangalibProfileController.text = auth.userId;
+      if (_sanitizeProfileInput(_mangalibProfileController.text) == null &&
+          _mangalibProfileController.text.isNotEmpty) {
+        _mangalibProfileController.clear();
       }
     });
   }
@@ -222,16 +221,17 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           clearLastUsername: _anilistUsernameController.text.trim().isEmpty,
         );
       case ImportProvider.mangalib:
+        final mangalibInput = _sanitizeProfileInput(_mangalibProfileController.text);
         next = existing.copyWith(
           mode: _mangalibMode == 'collector' ? 'collector' : 'file',
-          lastUsername: _mangalibProfileController.text.trim(),
+          lastUsername: mangalibInput,
           selectedLists: statuses,
           selectedSites: _mangalibSites.map((id) => '$id').toList()..sort(),
           skipDuplicates: _skipDuplicates,
           addToList: _addToList,
           targetListId: targetListId,
           clearTargetList: targetListId == null,
-          clearLastUsername: _mangalibProfileController.text.trim().isEmpty,
+          clearLastUsername: mangalibInput == null,
           includeCustomFolders: _mangalibIncludeCustomFolders,
         );
       case ImportProvider.steam:
@@ -291,9 +291,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         }
       case ImportProvider.mangalib:
         _mangalibMode = preset.mode == 'file' ? 'file' : 'collector';
-        final profile = preset.lastUsername;
+        final profile = _sanitizeProfileInput(preset.lastUsername);
         if (profile != null) {
           _mangalibProfileController.text = profile;
+        } else if (_mangalibProfileController.text.trim() == '0') {
+          _mangalibProfileController.clear();
         }
         if (preset.selectedSites.isNotEmpty) {
           final sites = preset.selectedSites
@@ -447,8 +449,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
+  String? _sanitizeProfileInput(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final parsed = int.tryParse(trimmed);
+    if (parsed != null && parsed <= 0) return null;
+    return trimmed;
+  }
+
   Future<void> _detectMangalibBrowser() async {
-    setState(() => _mangalibDetectBusy = true);
+    setState(() {
+      _mangalibDetectBusy = true;
+      _error = null;
+    });
     try {
       final res =
           await ref.read(apiClientProvider).detectMangalibBrowserSession();
@@ -456,11 +469,22 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         await ref
             .read(mangalibAuthProvider.notifier)
             .adoptBrowserSession(res.userId);
-        if (res.userId != null) {
-          _mangalibProfileController.text = '${res.userId}';
+        if (_sanitizeProfileInput(_mangalibProfileController.text) == null &&
+            _mangalibProfileController.text.isNotEmpty) {
+          _mangalibProfileController.clear();
         }
+      } else if (mounted) {
+        final t = ref.read(tProvider);
+        setState(() {
+          _error = res?.message ?? t.importModal.mangalibAuth.detectNotFound;
+        });
       }
-    } catch (_) {
+    } catch (caught) {
+      if (mounted) {
+        setState(() {
+          _error = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
+        });
+      }
     } finally {
       if (mounted) setState(() => _mangalibDetectBusy = false);
     }
@@ -519,12 +543,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     } else if (mangalibCollector) {
       final auth = ref.read(mangalibAuthProvider);
-      final idOrUrl =
-          _mangalibProfileController.text.trim().isNotEmpty
-              ? _mangalibProfileController.text.trim()
-              : auth.userId;
-      if (idOrUrl.isEmpty) {
-        setState(() => _error = 'Укажите ID пользователя MangaLib или ссылку.');
+      final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
+      final authId = normalizePositiveUserId(auth.userId);
+      final idOrUrl = manualInput ?? authId ?? '';
+      if (!auth.connected && idOrUrl.isEmpty) {
+        setState(() => _error = t.importModal.mangalibAuth.userIdRequired);
         return;
       }
     } else {
@@ -596,9 +619,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         }
       } else if (mangalibCollector) {
         final auth = ref.read(mangalibAuthProvider);
-        final idOrUrl = _mangalibProfileController.text.trim().isNotEmpty
-            ? _mangalibProfileController.text.trim()
-            : auth.userId;
+        final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
+        final authId = normalizePositiveUserId(auth.userId);
+        final idOrUrl = manualInput ?? authId ?? '';
         res = await api.importMangaLibProfile(MangaLibProfilePayload(
           profileUrlOrId: idOrUrl,
           siteIds: _mangalibSites,
@@ -634,9 +657,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     } catch (caught) {
       if (mounted) {
         setState(() {
-          _error = caught is Exception
-              ? caught.toString().replaceAll('Exception: ', '')
-              : 'Ошибка импорта';
+          _error = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
         });
       }
     } finally {
@@ -1671,7 +1692,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             SegmentedOption(
               value: 'collector',
               label: t.importModal.instantCollector,
-              icon: LucideIcons.sparkles,
             ),
             SegmentedOption(
               value: 'file',
@@ -1686,103 +1706,200 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         const SizedBox(height: 12),
 
         if (_mangalibMode == 'collector') ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0x80181E2C),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withAlpha(20)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (mangalibAuth.connected) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0x2610B981), // emerald-500/15
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: const Color(0x6634D399)), // emerald-400/40
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.check,
-                            size: 12, color: Color(0xFF6EE7B7)),
-                        const SizedBox(width: 6),
-                        Text(
-                          mangalibAuth.userId.isNotEmpty
-                              ? t.importModal.mangalibAuth.connectedWithId(
-                                  id: mangalibAuth.userId)
-                              : t.importModal.mangalibAuth.connected,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF6EE7B7),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    t.importModal.mangalibAuth.oneClickHint,
-                    style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFFCBD5E1),
-                        height: 1.4),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: TsundokuTextField(
-                        controller: _mangalibProfileController,
-                        placeholder: mangalibAuth.userId.isNotEmpty
-                            ? mangalibAuth.userId
-                            : '123456 · https://mangalib.org/ru/users/123456',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TsundokuButton(
-                      variant: ButtonVariant.primary,
-                      size: ButtonSize.md,
-                      onPressed:
-                          _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                      loading: _mangalibDetectBusy,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.sparkles, size: 14),
-                          const SizedBox(width: 6),
-                          Text(t.importModal.mangalibAuth.detectButton),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+          _buildMangaLibCollectorCard(mangalibAuth, t, theme),
         ] else ...[
           _buildFileDropArea(
             hint: t.importModal.supportsMangaLibFiles,
             st: st,
           ),
         ],
-        const SizedBox(height: 8),
-        Text(
-          _getHelpText(t),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.textMuted,
-            height: 1.5,
-          ),
-        ),
       ],
+    );
+  }
+
+  Widget _buildMangaLibCollectorCard(
+    MangalibAuthState mangalibAuth,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final validUserId = normalizePositiveUserId(mangalibAuth.userId);
+    final authCopy = t.importModal.mangalibAuth;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0x80181E2C),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withAlpha(20)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (mangalibAuth.connected) ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final statusBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.check,
+                            size: 14, color: Color(0xFF34D399)),
+                        Text(
+                          authCopy.sessionActive,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF34D399),
+                          ),
+                        ),
+                        if (validUserId != null)
+                          Text(
+                            '· ID: $validUserId',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                              color: Color(0xFF6EE7B7),
+                            ),
+                          )
+                        else if (mangalibAuth.maskedKey != null &&
+                            mangalibAuth.maskedKey!.isNotEmpty)
+                          Text(
+                            '· ${mangalibAuth.maskedKey!}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'monospace',
+                              color: Colors.white,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      authCopy.sessionReadyHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                );
+
+                final actions = Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TsundokuButton(
+                      variant: ButtonVariant.secondary,
+                      size: ButtonSize.sm,
+                      onPressed:
+                          _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                      loading: _mangalibDetectBusy,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.refreshCw, size: 13),
+                          const SizedBox(width: 6),
+                          Text(authCopy.refreshSession),
+                        ],
+                      ),
+                    ),
+                    TsundokuButton(
+                      variant: ButtonVariant.ghost,
+                      size: ButtonSize.sm,
+                      onPressed: () {
+                        setState(() {
+                          _mangalibShowManualId = !_mangalibShowManualId;
+                        });
+                      },
+                      child: Text(authCopy.enterOtherId),
+                    ),
+                  ],
+                );
+
+                if (constraints.maxWidth >= 560) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: statusBlock),
+                      const SizedBox(width: 12),
+                      actions,
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    statusBlock,
+                    const SizedBox(height: 12),
+                    actions,
+                  ],
+                );
+              },
+            ),
+            if (_mangalibShowManualId) ...[
+              const SizedBox(height: 12),
+              Divider(color: Colors.white.withAlpha(15), height: 1),
+              const SizedBox(height: 12),
+              Text(
+                authCopy.profileInputLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TsundokuTextField(
+                controller: _mangalibProfileController,
+                onSubmitted: (_) => _runImport(),
+                placeholder: authCopy.profileInputPlaceholder,
+              ),
+            ],
+          ] else ...[
+            Text(
+              authCopy.profileInputLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: theme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: TsundokuTextField(
+                    controller: _mangalibProfileController,
+                    onSubmitted: (_) => _runImport(),
+                    placeholder: authCopy.profileInputPlaceholder,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.md,
+                  onPressed:
+                      _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                  loading: _mangalibDetectBusy,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.refreshCw, size: 14),
+                      const SizedBox(width: 6),
+                      Text(authCopy.detectFromBrowser),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 

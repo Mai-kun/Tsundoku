@@ -438,4 +438,91 @@ void main() {
       expect(ended, 1);
     });
   });
+
+  group('Import timeouts and localized DioException messages', () {
+    test('import requests use 5-minute sendTimeout and receiveTimeout', () async {
+      api = makeApi((options) => jsonBody({
+            'totalFound': 1,
+            'importedCount': 1,
+            'skippedDuplicates': 0,
+          }));
+
+      await api.importMangaLibProfile(
+        const MangaLibProfilePayload(
+          profileUrlOrId: '123456',
+          siteIds: [1],
+          bearerToken: null,
+          statusIds: null,
+          includeCustomFolders: true,
+          skipDuplicates: true,
+          targetListId: null,
+          newListName: null,
+        ),
+      );
+      await api.importAniListProfile(
+        const AniListProfilePayload(
+          username: 'demo',
+          createList: false,
+          targetListId: null,
+          newListName: null,
+          skipDuplicates: true,
+        ),
+      );
+      await api.importSteamProfile(
+        const SteamImportPayload(
+          steamId: '76561198000000001',
+          profileUrl: null,
+          steamApiKey: null,
+          skipDuplicates: true,
+          targetListId: null,
+          newListName: null,
+          minPlaytimeMinutes: null,
+          syncAchievements: false,
+        ),
+      );
+      await api.importFile(FormData.fromMap({'provider': 'custom'}));
+
+      expect(adapter.seen, hasLength(4));
+      for (final opts in adapter.seen) {
+        expect(opts.sendTimeout, const Duration(minutes: 5));
+        expect(opts.receiveTimeout, const Duration(minutes: 5));
+      }
+    });
+
+    test('errorMessage translates DioException timeouts without raw English text',
+        () {
+      final req = RequestOptions(path: '/api/media/import/mangalib-profile');
+      final receiveTimeoutErr = DioException(
+        requestOptions: req,
+        type: DioExceptionType.receiveTimeout,
+        message:
+            'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
+      );
+
+      final ruMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.ru);
+      expect(ruMsg, isNot(contains('DioException')));
+      expect(ruMsg, isNot(contains('RequestOptions.receiveTimeout')));
+      expect(ruMsg, contains('Сервер не успел'));
+
+      final enMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.en);
+      expect(enMsg, isNot(contains('RequestOptions.receiveTimeout')));
+      expect(enMsg, contains('too long'));
+
+      final connTimeoutErr = DioException(
+        requestOptions: req,
+        type: DioExceptionType.connectionTimeout,
+        message: 'DioException [connection timeout]',
+      );
+      expect(TsundokuApi.errorMessage(connTimeoutErr, Locale.ru),
+          contains('Превышено время ожидания'));
+
+      final connErr = DioException(
+        requestOptions: req,
+        type: DioExceptionType.connectionError,
+        message: 'DioException [connection error]',
+      );
+      expect(TsundokuApi.errorMessage(connErr, Locale.ru),
+          contains('Не удалось подключиться'));
+    });
+  });
 }

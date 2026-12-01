@@ -834,9 +834,13 @@ public static class SettingsEndpoints
                 saved.Error?.Message ?? "Не удалось сохранить токен."));
         }
 
+        var resolvedUserId = session.UserId > 0
+            ? session.UserId
+            : BrowserSessionDetector.TryExtractUserIdFromJwt(session.Token);
+
         return Results.Ok(new MangalibSessionResponse(
             Success: savedValue.Success,
-            UserId: session.UserId,
+            UserId: resolvedUserId is > 0 ? resolvedUserId : null,
             Username: session.Username,
             Source: session.SourcePath,
             Message: null));
@@ -872,7 +876,7 @@ public static class SettingsEndpoints
 
         return Results.Ok(new MangalibSessionResponse(
             Success: savedValue.Success,
-            UserId: session.UserId,
+            UserId: session.UserId > 0 ? session.UserId : null,
             Username: session.Username,
             Source: session.SourcePath,
             Message: null));

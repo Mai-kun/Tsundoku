@@ -3,6 +3,7 @@ using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Security;
 using Microsoft.Extensions.Options;
@@ -11,7 +12,7 @@ namespace MediaTracker.Server.Features.Settings.SaveSourceKey;
 
 public sealed record SaveSourceKeyCommand(string SourceId, string? ApiKey);
 
-public sealed record SaveSourceKeyResponse(bool Success, bool HasKey, string? MaskedKey);
+public sealed record SaveSourceKeyResponse(bool Success, bool HasKey, string? MaskedKey, int? UserId = null);
 
 public interface ISaveSourceKeyHandler
 {
@@ -46,10 +47,22 @@ public sealed class SaveSourceKeyHandler(
         var encrypted = string.IsNullOrEmpty(key) ? string.Empty : encryption.Encrypt(key);
 
         await AppSettingStore.SetAsync(db, $"ApiKey_{normalizedId}", encrypted, ct);
-
         options.Value.SetKey(normalizedId, key);
 
+        // Keep "sociallib" (Sources tab) and "mangalib" (Import panel) synchronized.
+        int? userId = null;
+        if (normalizedId is ImportOnlyKeySources.MangaLib or "sociallib")
+        {
+            var siblingId = normalizedId == ImportOnlyKeySources.MangaLib ? "sociallib" : ImportOnlyKeySources.MangaLib;
+            await AppSettingStore.SetAsync(db, $"ApiKey_{siblingId}", encrypted, ct);
+            options.Value.SetKey(siblingId, key);
+            if (!string.IsNullOrEmpty(key))
+            {
+                userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+            }
+        }
+
         return Result<SaveSourceKeyResponse>.Success(
-            new SaveSourceKeyResponse(true, !string.IsNullOrEmpty(key), ApiKeyMask.Mask(key)));
+            new SaveSourceKeyResponse(true, !string.IsNullOrEmpty(key), ApiKeyMask.Mask(key), userId));
     }
 }

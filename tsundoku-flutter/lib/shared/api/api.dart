@@ -44,7 +44,10 @@ class ApiError implements Exception {
 /// `errorMessage(error)`: validationErrors → detail → errors.requestFailed;
 /// не-ApiError → errors.unexpected. Локаль передаётся явно (функция вне
 /// виджет-контекста; потребители берут локаль из i18nProvider).
-String errorMessage(Object error, Locale locale) {
+String errorMessage(Object error, Locale locale) =>
+    _formatErrorMessage(error, locale);
+
+String _formatErrorMessage(Object error, Locale locale) {
   if (error is ApiError) {
     final validationMessage = error.validationErrors.values
         .expand((messages) => messages)
@@ -69,8 +72,9 @@ String errorMessage(Object error, Locale locale) {
       return validationMessage.trim();
     }
     final detail = problem.detail?.trim() ?? '';
+    final dict = translationsFor(locale);
     if (error.response?.statusCode == 403) {
-      final prefix = translationsFor(locale).errors.forbidden;
+      final prefix = dict.errors.forbidden;
       return detail.isNotEmpty ? '$prefix: $detail' : prefix;
     }
     if (detail.isNotEmpty) {
@@ -79,9 +83,33 @@ String errorMessage(Object error, Locale locale) {
     if (problem.title != null && problem.title!.trim().isNotEmpty) {
       return problem.title!.trim();
     }
-    if (error.message != null && error.message!.trim().isNotEmpty) {
-      return error.message!.trim();
+    switch (error.type) {
+      case DioExceptionType.receiveTimeout:
+        return dict.errors.receiveTimeout;
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+        return dict.errors.connectionTimeout;
+      case DioExceptionType.connectionError:
+        return dict.errors.connectionError;
+      case DioExceptionType.cancel:
+        return dict.errors.requestCancelled;
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.badResponse:
+      case DioExceptionType.unknown:
+      default:
+        final errText = error.error?.toString() ?? '';
+        if (errText.contains('SocketException') ||
+            errText.contains('Connection refused')) {
+          return dict.errors.connectionError;
+        }
     }
+    final rawMessage = error.message?.trim() ?? '';
+    if (rawMessage.isNotEmpty &&
+        !rawMessage.contains('DioException') &&
+        !rawMessage.contains('RequestOptions.')) {
+      return rawMessage;
+    }
+    return dict.errors.requestFailed;
   }
   if (error is Exception) {
     final str = error.toString();
@@ -151,14 +179,16 @@ class MangalibDetectResult {
     required this.message,
   });
 
-  factory MangalibDetectResult.fromJson(Map<String, dynamic> json) =>
-      MangalibDetectResult(
-        success: json['success'] as bool? ?? false,
-        userId: (json['userId'] as num?)?.toInt(),
-        username: json['username'] as String?,
-        source: json['source'] as String?,
-        message: json['message'] as String?,
-      );
+  factory MangalibDetectResult.fromJson(Map<String, dynamic> json) {
+    final rawUserId = (json['userId'] as num?)?.toInt();
+    return MangalibDetectResult(
+      success: json['success'] as bool? ?? false,
+      userId: rawUserId != null && rawUserId > 0 ? rawUserId : null,
+      username: json['username'] as String?,
+      source: json['source'] as String?,
+      message: json['message'] as String?,
+    );
+  }
 }
 
 class ReadingSettings {
@@ -485,7 +515,11 @@ class TsundokuApi {
   String absoluteUrl(String path) => '${dio.options.baseUrl}$path';
 
   static const Duration requestTimeout = Duration(milliseconds: 15000);
+  static const Duration importTimeout = Duration(minutes: 5);
   static const int maxConnectionRetries = 10;
+
+  static String errorMessage(Object error, Locale locale) =>
+      _formatErrorMessage(error, locale);
 
   // ------------------------------------------------------------------
   // Ядро: apiFetch / requestJson / requestVoid.
@@ -549,6 +583,8 @@ class TsundokuApi {
     CancelToken? cancelToken,
     ResponseType? responseType,
     String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
   }) {
     final headers = authHeaders;
     return RequestOptions(
@@ -564,8 +600,8 @@ class TsundokuApi {
       // Не-2xx не бросает DioException: статус обрабатывает _isOk/_throwApiError
       // (1-в-1 с throwApiError(response) из TS).
       validateStatus: (_) => true,
-      sendTimeout: requestTimeout,
-      receiveTimeout: requestTimeout,
+      sendTimeout: sendTimeout ?? requestTimeout,
+      receiveTimeout: receiveTimeout ?? requestTimeout,
     );
   }
 
@@ -597,6 +633,8 @@ class TsundokuApi {
     T Function(Object? json)? parse,
     CancelToken? cancelToken,
     String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
   }) async {
     final response = await _fetch<dynamic>(_opts(
       path,
@@ -605,6 +643,8 @@ class TsundokuApi {
       query: query,
       cancelToken: cancelToken,
       contentType: contentType,
+      sendTimeout: sendTimeout,
+      receiveTimeout: receiveTimeout,
     ));
     if (!_isOk(response)) {
       await _throwApiError(response);
@@ -1029,6 +1069,8 @@ class TsundokuApi {
         '$mediaEndpoint/import/file',
         method: 'POST',
         body: formData,
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
         parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
       );
 
@@ -1038,6 +1080,8 @@ class TsundokuApi {
         method: 'POST',
         body: payload.toJson(),
         contentType: 'application/json',
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
         parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
       );
 
@@ -1048,6 +1092,8 @@ class TsundokuApi {
         method: 'POST',
         body: payload.toJson(),
         contentType: 'application/json',
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
         parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
       );
 
@@ -1058,6 +1104,8 @@ class TsundokuApi {
         method: 'POST',
         body: payload.toJson(),
         contentType: 'application/json',
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
         parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
       );
 
@@ -1818,23 +1866,28 @@ class ToggleResult {
       );
 }
 
-/// { success, hasKey, maskedKey } — ответы save/get source key.
+/// { success, hasKey, maskedKey, userId } — ответы save/get source key.
 class SourceKeyStatus {
   final bool success;
   final bool hasKey;
   final String? maskedKey;
+  final int? userId;
   const SourceKeyStatus({
     required this.success,
     required this.hasKey,
     required this.maskedKey,
+    this.userId,
   });
 
-  factory SourceKeyStatus.fromJson(Map<String, dynamic> json) =>
-      SourceKeyStatus(
-        success: json['success'] as bool,
-        hasKey: json['hasKey'] as bool,
-        maskedKey: json['maskedKey'] as String?,
-      );
+  factory SourceKeyStatus.fromJson(Map<String, dynamic> json) {
+    final rawUserId = (json['userId'] as num?)?.toInt();
+    return SourceKeyStatus(
+      success: json['success'] as bool,
+      hasKey: json['hasKey'] as bool,
+      maskedKey: json['maskedKey'] as String?,
+      userId: rawUserId != null && rawUserId > 0 ? rawUserId : null,
+    );
+  }
 }
 
 /// Ответ saveProxySettings.

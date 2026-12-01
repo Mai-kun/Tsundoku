@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
@@ -1014,7 +1015,8 @@ public static class BrowserSessionDetector
             var token = text[start..end];
             if (token.Length >= 20)
             {
-                return new BrowserSession(0, string.Empty, token, sourcePath);
+                var userId = TryExtractUserIdFromJwt(token) ?? 0;
+                return new BrowserSession(userId, string.Empty, token, sourcePath);
             }
 
             start = text.IndexOf("eyJ", start + 3, StringComparison.Ordinal);
@@ -1208,6 +1210,78 @@ public static class BrowserSessionDetector
     }
 
     /// <summary>
+    /// Decodes a JWT payload (Base64Url) and extracts a positive numeric user ID from
+    /// <c>sub</c>, <c>user_id</c>, <c>userId</c>, or <c>id</c>. Returns <c>null</c> when missing or &lt;= 0.
+    /// </summary>
+    public static int? TryExtractUserIdFromJwt(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return null;
+
+        var raw = token.Trim();
+        if (raw.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            raw = raw["Bearer ".Length..].Trim();
+        }
+
+        var firstDot = raw.IndexOf('.');
+        if (firstDot < 0) return null;
+        var secondDot = raw.IndexOf('.', firstDot + 1);
+        var payloadPart = secondDot > firstDot
+            ? raw[(firstDot + 1)..secondDot]
+            : raw[(firstDot + 1)..];
+        if (string.IsNullOrWhiteSpace(payloadPart)) return null;
+
+        var base64 = payloadPart.Replace('-', '+').Replace('_', '/');
+        switch (base64.Length % 4)
+        {
+            case 0: break;
+            case 2: base64 += "=="; break;
+            case 3: base64 += "="; break;
+            default: return null;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(base64);
+            using var doc = JsonDocument.Parse(bytes);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+
+            var id = ExtractPositiveInt(root, "sub", "user_id", "userId", "id");
+            if (id is > 0) return id;
+
+            if (root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
+            {
+                id = ExtractPositiveInt(userEl, "id", "user_id", "userId", "sub");
+                if (id is > 0) return id;
+            }
+        }
+        catch (FormatException) { }
+        catch (JsonException) { }
+
+        return null;
+    }
+
+    internal static int? ExtractPositiveInt(JsonElement el, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (!el.TryGetProperty(name, out var prop)) continue;
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var num) && num > 0)
+            {
+                return num;
+            }
+            if (prop.ValueKind == JsonValueKind.String
+                && int.TryParse(prop.GetString()?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                && parsed > 0)
+            {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Extracts the token and user from the SocialLib localStorage auth JSON:
     /// <c>{"token":{"access_token":"eyJ…"},"user":{"id":123,"username":"…"}}</c>.
     /// </summary>
@@ -1217,27 +1291,39 @@ public static class BrowserSessionDetector
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
 
-            var token = ExtractToken(root);
+            var hasAuth = root.TryGetProperty("auth", out var authEl) && authEl.ValueKind == JsonValueKind.Object;
+            var token = ExtractToken(root) ?? (hasAuth ? ExtractToken(authEl) : null);
             if (string.IsNullOrWhiteSpace(token) || token.Length < 20) return null;
 
-            var user = root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object
-                ? userEl
-                : root;
+            var candidates = new List<JsonElement>(4);
+            if (root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
+                candidates.Add(userEl);
+            if (hasAuth && authEl.TryGetProperty("user", out var authUserEl) && authUserEl.ValueKind == JsonValueKind.Object)
+                candidates.Add(authUserEl);
+            if (hasAuth)
+                candidates.Add(authEl);
+            candidates.Add(root);
 
-            var id = user.TryGetProperty("id", out var idEl) && idEl.ValueKind is JsonValueKind.Number or JsonValueKind.String
-                ? idEl.ToString() switch
-                {
-                    "" => 0,
-                    var s => int.TryParse(s, out var parsed) ? parsed : 0,
-                }
-                : 0;
-            if (id == 0 && user.TryGetProperty("userId", out var userIdEl))
+            var id = 0;
+            var username = string.Empty;
+            foreach (var candidate in candidates)
             {
-                int.TryParse(userIdEl.ToString(), out id);
+                if (id <= 0)
+                {
+                    id = ExtractPositiveInt(candidate, "id", "user_id", "userId") ?? 0;
+                }
+                if (string.IsNullOrEmpty(username))
+                {
+                    username = FirstString(candidate, "username", "login", "nickname", "name") ?? string.Empty;
+                }
             }
 
-            var username = FirstString(user, "username", "login", "nickname", "name") ?? string.Empty;
+            if (id <= 0)
+            {
+                id = TryExtractUserIdFromJwt(token) ?? 0;
+            }
 
             return new BrowserSession(id, username, token, sourcePath);
         }

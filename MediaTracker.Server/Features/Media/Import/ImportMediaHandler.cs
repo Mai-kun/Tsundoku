@@ -22,6 +22,7 @@ using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Features.Media.UpdateMedia;
 
 namespace MediaTracker.Server.Features.Media.Import;
@@ -308,36 +309,33 @@ public sealed class ImportMediaHandler(
     /// </summary>
     public async Task<Result<ImportResultDto>> ImportMangaLibProfileAsync(MangaLibProfileRequest request, CancellationToken ct)
     {
-        var rawInput = request.ProfileUrlOrId?.Trim();
-        if (string.IsNullOrWhiteSpace(rawInput))
-            return Result<ImportResultDto>.Failure(Error.Validation("Укажите ссылку на профиль или числовой ID пользователя SocialLib."));
-
-        var userId = ExtractSocialLibUserId(rawInput);
-        if (string.IsNullOrWhiteSpace(userId))
-            return Result<ImportResultDto>.Failure(Error.Validation("Не удалось определить ID пользователя из указанной ссылки."));
-
         var client = clients.CreateClient("Import");
         // A token captured by the desktop auth flow is stored as the source key;
         // the request-level token (browser collector path) takes precedence.
-        var bearerToken = request.BearerToken;
-        if (string.IsNullOrWhiteSpace(bearerToken))
+        var bearerToken = await ResolveSocialLibBearerTokenAsync(request.BearerToken, ct);
+
+        var rawInput = request.ProfileUrlOrId?.Trim();
+        var userId = ExtractSocialLibUserId(rawInput);
+
+        if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(bearerToken))
         {
-            bearerToken = apiOptions.Value.GetKey(ImportOnlyKeySources.MangaLib);
-        }
-        if (string.IsNullOrWhiteSpace(bearerToken))
-        {
-            var stored = await db.GetSettingAsync("ApiKey_mangalib", ct);
-            if (!string.IsNullOrWhiteSpace(stored))
+            var jwtUserId = BrowserSessionDetector.TryExtractUserIdFromJwt(bearerToken);
+            if (jwtUserId is > 0)
             {
-                try
-                {
-                    bearerToken = encryption?.Decrypt(stored) ?? stored;
-                }
-                catch
-                {
-                    bearerToken = stored;
-                }
+                userId = jwtUserId.Value.ToString(CultureInfo.InvariantCulture);
             }
+            else
+            {
+                userId = await FetchSocialLibCurrentUserIdAsync(client, bearerToken, ct);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            var msg = string.IsNullOrWhiteSpace(rawInput) || rawInput == "0"
+                ? "Укажите ссылку на профиль или числовой ID пользователя SocialLib."
+                : "Не удалось определить ID пользователя из указанной ссылки.";
+            return Result<ImportResultDto>.Failure(Error.Validation(msg));
         }
 
         var siteIds = request.SiteIds is { Length: > 0 } ? request.SiteIds : [1, 5, 3, 2, 4];
@@ -346,288 +344,199 @@ public sealed class ImportMediaHandler(
         {
             siteIds = siteIds.Where(id => id != 5).ToArray();
         }
-        var allItems = new List<ParsedMediaItemDto>();
-        var rawElements = new List<JsonElement>();
-        var totalSitesQueried = 0;
-        var authErrorCount = 0;
+        if (siteIds.Length == 0)
+        {
+            return Result<ImportResultDto>.Failure(Error.Validation("Выберите хотя бы один сайт SocialLib для импорта."));
+        }
 
         var jobId = Guid.NewGuid();
         jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка закладок SocialLib...", JobStatus.Running);
 
         var defaultFolderIds = new[] { 1, 2, 4, 3, 6, 5 };
         var standardFolderIds = new HashSet<int> { 1, 2, 3, 4, 5, 6 };
+        var targetStatuses = request.StatusIds is { Length: > 0 }
+            ? defaultFolderIds.Where(s => request.StatusIds.Contains(s)).ToList()
+            : defaultFolderIds.ToList();
 
-        foreach (var siteId in siteIds)
+        var siteResults = new (List<ParsedMediaItemDto> Items, List<JsonElement> RawElements, bool HadAuthError)[siteIds.Length];
+        for (var i = 0; i < siteResults.Length; i++)
         {
-            totalSitesQueried++;
-            var fetchedFolders = await FetchSocialLibFoldersAsync(client, userId, siteId, bearerToken, ct);
+            siteResults[i] = ([], [], false);
+        }
+        var loadedCount = 0;
 
-            // 1. Standard statuses: 1, 2, 4, 3, 6, 5 with &status={id}
-            var targetStatuses = request.StatusIds is { Length: > 0 }
-                ? defaultFolderIds.Where(s => request.StatusIds.Contains(s)).ToList()
-                : defaultFolderIds.ToList();
-
-            foreach (var statusId in targetStatuses)
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, siteIds.Length),
+            new ParallelOptions
             {
-                var folderName = GetStandardStatusName(statusId);
-                jobs?.ReportProgress(
-                    jobId,
-                    "Импорт SocialLib",
-                    10,
-                    $"Загрузка закладок SocialLib... Загружено {allItems.Count} тайтлов (папка {folderName})",
-                    JobStatus.Running);
-
-                var page = 1;
-                var folderCount = 0;
-                while (page <= 50)
-                {
-                    await Task.Delay(350, ct);
-
-                    var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&status={statusId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
-
-                    string? json = null;
-                    var success = false;
-
-                    for (var attempt = 1; attempt <= 3; attempt++)
-                    {
-                        HttpResponseMessage? response = null;
-                        try
-                        {
-                            using var msg = CreateSocialLibMessage(url, siteId, bearerToken);
-                            response = await client.SendAsync(msg, ct);
-
-                            if ((int)response.StatusCode is 401 or 403)
-                            {
-                                authErrorCount++;
-                                break;
-                            }
-
-                            if ((int)response.StatusCode == 422)
-                            {
-                                var errorBody = await response.Content.ReadAsStringAsync(ct);
-                                Console.WriteLine($"[SocialLib] status {statusId} 422 error details: {errorBody}");
-                                break;
-                            }
-
-                            if ((int)response.StatusCode == 429)
-                            {
-                                if (attempt < 3)
-                                {
-                                    await Task.Delay(2000, ct);
-                                    continue;
-                                }
-                                break;
-                            }
-
-                            if (!response.IsSuccessStatusCode)
-                            {
-                                if (attempt < 3)
-                                {
-                                    await Task.Delay(2000, ct);
-                                    continue;
-                                }
-                                break;
-                            }
-
-                            json = await response.Content.ReadAsStringAsync(ct);
-                            success = true;
-                            break;
-                        }
-                        catch (HttpRequestException) when (attempt < 3)
-                        {
-                            await Task.Delay(2000, ct);
-                        }
-                        catch (HttpRequestException)
-                        {
-                            break;
-                        }
-                        finally
-                        {
-                            response?.Dispose();
-                        }
-                    }
-
-                    if (!success || string.IsNullOrWhiteSpace(json))
-                        break;
-
-                    IReadOnlyList<ParsedMediaItemDto> pageItems;
-                    try
-                    {
-                        pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: statusId);
-                    }
-                    catch
-                    {
-                        break;
-                    }
-
-                    if (pageItems.Count == 0) break;
-
-                    TryCollectRawElements(json, rawElements);
-                    allItems.AddRange(pageItems);
-                    folderCount += pageItems.Count;
-
-                    jobs?.ReportProgress(
-                        jobId,
-                        "Импорт SocialLib",
-                        10,
-                        $"Загрузка закладок SocialLib... Загружено {allItems.Count} тайтлов (папка {folderName})",
-                        JobStatus.Running);
-
-                    if (pageItems.Count < 60) break;
-                    page++;
-                }
-
-                Console.WriteLine($"[SocialLib] Статус {statusId} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
-            }
-
-            // 2. Custom folders with &folder_id={id}
-            if (request.IncludeCustomFolders)
+                MaxDegreeOfParallelism = Math.Min(siteIds.Length, 3),
+                CancellationToken = ct,
+            },
+            async (siteIndex, token) =>
             {
-                var customFolders = fetchedFolders.Where(f => !standardFolderIds.Contains(f.Id)).ToList();
-                foreach (var folder in customFolders)
+                var siteId = siteIds[siteIndex];
+                var siteItems = new List<ParsedMediaItemDto>();
+                var siteRaw = new List<JsonElement>();
+                var siteAuthErrors = 0;
+
+                try
                 {
-                    var folderName = folder.Name;
-                    jobs?.ReportProgress(
-                        jobId,
-                        "Импорт SocialLib",
-                        50,
-                        $"Загрузка закладок SocialLib... Загружено {allItems.Count} тайтлов (папка {folderName})",
-                        JobStatus.Running);
+                    var fetchedFolders = await FetchSocialLibFoldersAsync(client, userId, siteId, bearerToken, token);
 
-                    var page = 1;
-                    var folderCount = 0;
-                    while (page <= 50)
+                    // 1. Standard statuses: 1, 2, 4, 3, 6, 5 with &status={id}
+                    foreach (var statusId in targetStatuses)
                     {
-                        await Task.Delay(350, ct);
-
-                        var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&folder_id={folder.Id}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
-
-                        string? json = null;
-                        var success = false;
-                        var is422 = false;
-
-                        for (var attempt = 1; attempt <= 3; attempt++)
-                        {
-                            HttpResponseMessage? response = null;
-                            try
-                            {
-                                using var msg = CreateSocialLibMessage(url, siteId, bearerToken);
-                                response = await client.SendAsync(msg, ct);
-
-                                if ((int)response.StatusCode is 401 or 403)
-                                {
-                                    authErrorCount++;
-                                    break;
-                                }
-
-                                if ((int)response.StatusCode == 422)
-                                {
-                                    is422 = true;
-                                    var errorBody = await response.Content.ReadAsStringAsync(ct);
-                                    Console.WriteLine($"[SocialLib] folder_id {folder.Id} 422 error details: {errorBody}");
-                                    break;
-                                }
-
-                                if ((int)response.StatusCode == 429)
-                                {
-                                    if (attempt < 3)
-                                    {
-                                        await Task.Delay(2000, ct);
-                                        continue;
-                                    }
-                                    break;
-                                }
-
-                                if (!response.IsSuccessStatusCode)
-                                {
-                                    if (attempt < 3)
-                                    {
-                                        await Task.Delay(2000, ct);
-                                        continue;
-                                    }
-                                    break;
-                                }
-
-                                json = await response.Content.ReadAsStringAsync(ct);
-                                success = true;
-                                break;
-                            }
-                            catch (HttpRequestException) when (attempt < 3)
-                            {
-                                await Task.Delay(2000, ct);
-                            }
-                            catch (HttpRequestException)
-                            {
-                                break;
-                            }
-                            finally
-                            {
-                                response?.Dispose();
-                            }
-                        }
-
-                        // Fallback endpoint if primary bookmarks query returned 422
-                        if (is422 && !success)
-                        {
-                            var altUrl = $"https://api.cdnlibs.org/api/bookmarks/folder/{folder.Id}?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
-                            HttpResponseMessage? altResponse = null;
-                            try
-                            {
-                                using var altMsg = CreateSocialLibMessage(altUrl, siteId, bearerToken);
-                                altResponse = await client.SendAsync(altMsg, ct);
-                                if (altResponse.IsSuccessStatusCode)
-                                {
-                                    json = await altResponse.Content.ReadAsStringAsync(ct);
-                                    success = true;
-                                }
-                                else if ((int)altResponse.StatusCode == 422)
-                                {
-                                    var altErrorBody = await altResponse.Content.ReadAsStringAsync(ct);
-                                    Console.WriteLine($"[SocialLib] folder_id {folder.Id} alt endpoint 422 error details: {altErrorBody}");
-                                }
-                            }
-                            catch
-                            {
-                            }
-                            finally
-                            {
-                                altResponse?.Dispose();
-                            }
-                        }
-
-                        if (!success || string.IsNullOrWhiteSpace(json))
-                            break;
-
-                        IReadOnlyList<ParsedMediaItemDto> pageItems;
-                        try
-                        {
-                            pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: null);
-                        }
-                        catch
-                        {
-                            break;
-                        }
-
-                        if (pageItems.Count == 0) break;
-
-                        TryCollectRawElements(json, rawElements);
-                        allItems.AddRange(pageItems);
-                        folderCount += pageItems.Count;
-
+                        var folderName = GetStandardStatusName(statusId);
                         jobs?.ReportProgress(
                             jobId,
                             "Импорт SocialLib",
-                            50,
-                            $"Загрузка закладок SocialLib... Загружено {allItems.Count} тайтлов (папка {folderName})",
+                            10,
+                            $"Загрузка закладок SocialLib... Загружено {Volatile.Read(ref loadedCount)} тайтлов (папка {folderName})",
                             JobStatus.Running);
 
-                        if (pageItems.Count < 60) break;
-                        page++;
+                        var page = 1;
+                        var folderCount = 0;
+                        while (page <= 50)
+                        {
+                            await Task.Delay(350, token);
+
+                            var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&status={statusId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
+                            var (success, json, authErr, _) = await SendSocialLibBookmarksPageAsync(
+                                client, url, siteId, bearerToken, $"status {statusId}", token);
+
+                            if (authErr) siteAuthErrors++;
+                            if (!success || string.IsNullOrWhiteSpace(json))
+                                break;
+
+                            IReadOnlyList<ParsedMediaItemDto> pageItems;
+                            try
+                            {
+                                pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: statusId);
+                            }
+                            catch
+                            {
+                                break;
+                            }
+
+                            if (pageItems.Count == 0) break;
+
+                            TryCollectRawElements(json, siteRaw);
+                            siteItems.AddRange(pageItems);
+                            folderCount += pageItems.Count;
+                            var currentTotal = Interlocked.Add(ref loadedCount, pageItems.Count);
+
+                            jobs?.ReportProgress(
+                                jobId,
+                                "Импорт SocialLib",
+                                10,
+                                $"Загрузка закладок SocialLib... Загружено {currentTotal} тайтлов (папка {folderName})",
+                                JobStatus.Running);
+
+                            if (pageItems.Count < 60) break;
+                            page++;
+                        }
+
+                        Console.WriteLine($"[SocialLib] site_id={siteId} статус {statusId} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
                     }
 
-                    Console.WriteLine($"[SocialLib] Папка {folder.Id} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
+                    // 2. Custom folders with &folder_id={id}
+                    if (request.IncludeCustomFolders)
+                    {
+                        var customFolders = fetchedFolders.Where(f => !standardFolderIds.Contains(f.Id)).ToList();
+                        foreach (var folder in customFolders)
+                        {
+                            var folderName = folder.Name;
+                            jobs?.ReportProgress(
+                                jobId,
+                                "Импорт SocialLib",
+                                50,
+                                $"Загрузка закладок SocialLib... Загружено {Volatile.Read(ref loadedCount)} тайтлов (папка {folderName})",
+                                JobStatus.Running);
+
+                            var page = 1;
+                            var folderCount = 0;
+                            while (page <= 50)
+                            {
+                                await Task.Delay(350, token);
+
+                                var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&folder_id={folder.Id}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
+                                var (success, json, authErr, is422) = await SendSocialLibBookmarksPageAsync(
+                                    client, url, siteId, bearerToken, $"folder_id {folder.Id}", token);
+
+                                if (authErr) siteAuthErrors++;
+
+                                // Fallback endpoint if primary bookmarks query returned 422
+                                if (is422 && !success)
+                                {
+                                    var altUrl = $"https://api.cdnlibs.org/api/bookmarks/folder/{folder.Id}?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
+                                    var (_, altJson, altAuthErr, _) = await SendSocialLibBookmarksPageAsync(
+                                        client, altUrl, siteId, bearerToken, $"folder_id {folder.Id} alt endpoint", token, maxAttempts: 1);
+                                    if (altAuthErr) siteAuthErrors++;
+                                    if (!string.IsNullOrWhiteSpace(altJson))
+                                    {
+                                        json = altJson;
+                                        success = true;
+                                    }
+                                }
+
+                                if (!success || string.IsNullOrWhiteSpace(json))
+                                    break;
+
+                                IReadOnlyList<ParsedMediaItemDto> pageItems;
+                                try
+                                {
+                                    pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: null);
+                                }
+                                catch
+                                {
+                                    break;
+                                }
+
+                                if (pageItems.Count == 0) break;
+
+                                TryCollectRawElements(json, siteRaw);
+                                siteItems.AddRange(pageItems);
+                                folderCount += pageItems.Count;
+                                var currentTotal = Interlocked.Add(ref loadedCount, pageItems.Count);
+
+                                jobs?.ReportProgress(
+                                    jobId,
+                                    "Импорт SocialLib",
+                                    50,
+                                    $"Загрузка закладок SocialLib... Загружено {currentTotal} тайтлов (папка {folderName})",
+                                    JobStatus.Running);
+
+                                if (pageItems.Count < 60) break;
+                                page++;
+                            }
+
+                            Console.WriteLine($"[SocialLib] site_id={siteId} папка {folder.Id} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
+                        }
+                    }
                 }
-            }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // Isolate single-mirror failures so other SocialLib sites still complete.
+                    Console.WriteLine($"[SocialLib] Ошибка при загрузке site_id={siteId}: {ex.Message}");
+                }
+
+                siteResults[siteIndex] = (siteItems, siteRaw, siteAuthErrors > 0 && siteItems.Count == 0);
+            });
+
+        var allItems = new List<ParsedMediaItemDto>();
+        var rawElements = new List<JsonElement>();
+        var totalSitesQueried = siteIds.Length;
+        var authErrorCount = 0;
+
+        foreach (var result in siteResults)
+        {
+            allItems.AddRange(result.Items);
+            rawElements.AddRange(result.RawElements);
+            if (result.HadAuthError) authErrorCount++;
         }
 
         jobs?.ReportProgress(
@@ -680,6 +589,138 @@ public sealed class ImportMediaHandler(
         return Result<ImportResultDto>.Success(importResult with { DumpUrl = dumpUrl, DumpFileName = dumpFileName });
     }
 
+    private async Task<string?> ResolveSocialLibBearerTokenAsync(string? requestToken, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(requestToken)) return requestToken;
+
+        var fromOptions = apiOptions.Value.GetKey(ImportOnlyKeySources.MangaLib);
+        if (!string.IsNullOrWhiteSpace(fromOptions)) return fromOptions;
+
+        fromOptions = apiOptions.Value.GetKey("sociallib");
+        if (!string.IsNullOrWhiteSpace(fromOptions)) return fromOptions;
+
+        foreach (var settingKey in new[] { "ApiKey_mangalib", "ApiKey_sociallib" })
+        {
+            var stored = await db.GetSettingAsync(settingKey, ct);
+            if (string.IsNullOrWhiteSpace(stored)) continue;
+            try
+            {
+                var decrypted = encryption?.Decrypt(stored) ?? stored;
+                if (!string.IsNullOrWhiteSpace(decrypted)) return decrypted;
+            }
+            catch
+            {
+                return stored;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<string?> FetchSocialLibCurrentUserIdAsync(
+        HttpClient client, string bearerToken, CancellationToken ct)
+    {
+        try
+        {
+            using var msg = CreateSocialLibMessage("https://api.cdnlibs.org/api/auth/me", 1, bearerToken);
+            using var res = await client.SendAsync(msg, ct);
+            if (!res.IsSuccessStatusCode) return null;
+
+            var json = await res.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+
+            int? id = null;
+            if (root.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
+            {
+                id = BrowserSessionDetector.ExtractPositiveInt(dataEl, "id", "user_id", "userId");
+            }
+            if (id is not > 0 && root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
+            {
+                id = BrowserSessionDetector.ExtractPositiveInt(userEl, "id", "user_id", "userId");
+            }
+            id ??= BrowserSessionDetector.ExtractPositiveInt(root, "id", "user_id", "userId");
+
+            return id is > 0 ? id.Value.ToString(CultureInfo.InvariantCulture) : null;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task<(bool Success, string? Json, bool AuthError, bool Is422)> SendSocialLibBookmarksPageAsync(
+        HttpClient client,
+        string url,
+        int siteId,
+        string? bearerToken,
+        string logLabel,
+        CancellationToken ct,
+        int maxAttempts = 3)
+    {
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            HttpResponseMessage? response = null;
+            try
+            {
+                using var msg = CreateSocialLibMessage(url, siteId, bearerToken);
+                response = await client.SendAsync(msg, ct);
+
+                if ((int)response.StatusCode is 401 or 403)
+                {
+                    return (false, null, true, false);
+                }
+
+                if ((int)response.StatusCode == 422)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync(ct);
+                    Console.WriteLine($"[SocialLib] {logLabel} 422 error details: {errorBody}");
+                    return (false, null, false, true);
+                }
+
+                if ((int)response.StatusCode == 429 || !response.IsSuccessStatusCode)
+                {
+                    if (attempt < maxAttempts)
+                    {
+                        await Task.Delay(2000, ct);
+                        continue;
+                    }
+                    return (false, null, false, false);
+                }
+
+                var json = await response.Content.ReadAsStringAsync(ct);
+                return (true, json, false, false);
+            }
+            catch (HttpRequestException) when (attempt < maxAttempts)
+            {
+                await Task.Delay(2000, ct);
+            }
+            catch (HttpRequestException)
+            {
+                return (false, null, false, false);
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested && attempt < maxAttempts)
+            {
+                await Task.Delay(2000, ct);
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return (false, null, false, false);
+            }
+            finally
+            {
+                response?.Dispose();
+            }
+        }
+
+        return (false, null, false, false);
+    }
+
     private static void TryCollectRawElements(string json, List<JsonElement> target)
     {
         try
@@ -724,26 +765,35 @@ public sealed class ImportMediaHandler(
         }
     }
 
-    private static string? ExtractSocialLibUserId(string input)
+    internal static string? ExtractSocialLibUserId(string? input)
     {
+        if (string.IsNullOrWhiteSpace(input)) return null;
         var trimmed = input.Trim();
+
+        static string? PositiveDigits(string candidate) =>
+            int.TryParse(candidate, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
+                ? parsed.ToString(CultureInfo.InvariantCulture)
+                : null;
+
         if (trimmed.All(char.IsDigit) && trimmed.Length > 0)
-            return trimmed;
+            return PositiveDigits(trimmed);
 
-        var match = Regex.Match(trimmed, @"/(?:ru/)?user[s]?/(\d+)", RegexOptions.IgnoreCase);
-        if (match.Success) return match.Groups[1].Value;
-
-        match = Regex.Match(trimmed, @"\buser[s]?/(\d+)", RegexOptions.IgnoreCase);
-        if (match.Success) return match.Groups[1].Value;
-
-        match = Regex.Match(trimmed, @"[?&]user_id=(\d+)", RegexOptions.IgnoreCase);
-        if (match.Success) return match.Groups[1].Value;
-
-        match = Regex.Match(trimmed, @"@(\d+)");
-        if (match.Success) return match.Groups[1].Value;
-
-        match = Regex.Match(trimmed, @"\b(\d{3,})\b");
-        if (match.Success) return match.Groups[1].Value;
+        foreach (var pattern in new[]
+        {
+            @"/(?:ru/)?user[s]?/(\d+)",
+            @"\buser[s]?/(\d+)",
+            @"[?&]user_id=(\d+)",
+            @"@(\d+)",
+            @"\b(\d{3,})\b"
+        })
+        {
+            var match = Regex.Match(trimmed, pattern, RegexOptions.IgnoreCase);
+            if (match.Success)
+            {
+                var valid = PositiveDigits(match.Groups[1].Value);
+                if (valid is not null) return valid;
+            }
+        }
 
         return null;
     }

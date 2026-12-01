@@ -74,7 +74,7 @@ public sealed record ImportFileRequest(
 public sealed record AniListProfileRequest(string Username, bool SkipDuplicates = true, Guid? TargetListId = null, string? NewListName = null);
 
 public sealed record MangaLibProfileRequest(
-    string ProfileUrlOrId,
+    string? ProfileUrlOrId = null,
     int[]? SiteIds = null,
     string? BearerToken = null,
     int[]? StatusIds = null,

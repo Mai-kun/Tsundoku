@@ -4,8 +4,11 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
+import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
@@ -13,6 +16,10 @@ import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final List<Object?> bodies = [];
+  bool mangalibConnected = false;
+  int? mangalibUserId;
+  String? mangalibMaskedKey;
+  DioException Function(RequestOptions)? importError;
 
   RequestOptions? get lastImportRequest =>
       requests.where((r) => r.path.contains('/api/media/import')).lastOrNull;
@@ -41,17 +48,32 @@ class _CapturingAdapter implements HttpClientAdapter {
         headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
-    if (path.contains('/api/sources')) {
+    if (path.contains('/api/settings/sources/mangalib/key')) {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'success': true,
+          'hasKey': mangalibConnected,
+          'maskedKey': mangalibMaskedKey,
+          'userId': mangalibUserId,
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+    if (path.contains('/api/sources') || path.contains('/api/settings/sources')) {
       return ResponseBody.fromString(
         jsonEncode([
           {'id': 'steam', 'name': 'Steam', 'hasKey': true},
-          {'id': 'mangalib', 'name': 'MangaLib', 'hasKey': false},
+          {'id': 'mangalib', 'name': 'MangaLib', 'hasKey': mangalibConnected},
         ]),
         200,
         headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
     if (path.contains('/api/media/import')) {
+      if (importError != null) {
+        throw importError!(options);
+      }
       return ResponseBody.fromString(
         jsonEncode({
           'totalFound': 15,
@@ -300,5 +322,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets(
+      'MangaLib connected state shows clean status without "0" input and no sparkles',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      userIdKey: '0',
+    });
+    final adapter = _CapturingAdapter()
+      ..mangalibConnected = true
+      ..mangalibUserId = 987654
+      ..mangalibMaskedKey = 'eyJ0••••••••abcd';
+
+    await _pumpSubject(tester, adapter: adapter);
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+    expect(find.text('· ID: 987654'), findsOneWidget);
+    expect(find.text('ID: 0'), findsNothing);
+    expect(find.text('0'), findsNothing);
+    expect(find.byIcon(LucideIcons.sparkles), findsNothing);
+    expect(find.byType(TsundokuTextField), findsNothing);
+    expect(
+      find.textContaining('Быстрый импорт закладок всей экосистемы SocialLib'),
+      findsNothing,
+    );
+    expect(find.text('Обновить сессию'), findsOneWidget);
+    expect(find.text('Ввести другой ID / ссылку'), findsOneWidget);
+
+    // Clicking "Ввести другой ID / ссылку" reveals empty input with clear placeholder.
+    await tester.tap(find.text('Ввести другой ID / ссылку'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TsundokuTextField), findsOneWidget);
+    expect(find.text('ID пользователя или ссылка на профиль MangaLib'),
+        findsOneWidget);
+    expect(
+      find.text('Напр. 123456 или https://mangalib.me/ru/users/123456'),
+      findsOneWidget,
+    );
+
+    // Import works using the connected session and real ID.
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+    expect(
+      adapter.lastImportRequest?.path,
+      contains('/api/media/import/mangalib-profile'),
+    );
+    expect((adapter.lastImportBody as Map)['profileUrlOrId'], '987654');
+  });
+
+  testWidgets(
+      'MangaLib import timeout renders localized error without raw DioException',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final adapter = _CapturingAdapter()
+      ..mangalibConnected = true
+      ..mangalibMaskedKey = 'eyJ0••••••••abcd'
+      ..importError = (opts) => DioException(
+            requestOptions: opts,
+            type: DioExceptionType.receiveTimeout,
+            message:
+                'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
+          );
+
+    await _pumpSubject(tester, adapter: adapter);
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+
+    // Masked key shown when token is non-JWT (no ID: 0!)
+    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+    expect(find.text('· eyJ0••••••••abcd'), findsOneWidget);
+    expect(find.textContaining('ID: 0'), findsNothing);
+
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Сервер не успел завершить операцию'),
+        findsOneWidget);
+    expect(find.textContaining('DioException'), findsNothing);
+    expect(find.textContaining('RequestOptions.receiveTimeout'), findsNothing);
   });
 }

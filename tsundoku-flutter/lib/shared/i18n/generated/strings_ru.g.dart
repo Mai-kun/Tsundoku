@@ -1139,7 +1139,11 @@ class _Translations$errors$ru extends Translations$errors$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get connectionError => 'Не удалось подключиться к локальному серверу Tsundoku.';
+	@override String get connectionTimeout => 'Превышено время ожидания подключения к серверу.';
 	@override String get forbidden => 'Недостаточно прав токена';
+	@override String get receiveTimeout => 'Сервер не успел завершить операцию вовремя. Попробуйте повторить запрос или выбрать меньше сайтов.';
+	@override String get requestCancelled => 'Запрос был отменён.';
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
 }
@@ -2812,10 +2816,12 @@ class _Translations$importModal$mangalibAuth$ru extends Translations$importModal
 
 	@override String get detectButton => 'Подхватить сессию';
 	@override String get detectFailedToast => 'Не удалось проверить браузерные профили';
+	@override String get detectFromBrowser => 'Подхватить сессию из браузера';
 	@override String get detectHint => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.';
 	@override String get detectNotFound => 'Сессия не найдена. Войдите на сайте lib.social и повторите';
 	@override String get detectTitle => 'Авторизация MangaLib (SocialLib)';
 	@override String get disconnectedToast => 'Аккаунт MangaLib отключён';
+	@override String get enterOtherId => 'Ввести другой ID / ссылку';
 	@override String get importNow => 'Импортировать закладки';
 	@override String get loginShort => 'Войти';
 	@override String get logout => 'Выйти';
@@ -2824,8 +2830,13 @@ class _Translations$importModal$mangalibAuth$ru extends Translations$importModal
 	@override String get manualTokenTitle => 'Ввести токен вручную';
 	@override String get oneClickHint => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.';
 	@override String get openLoginPage => 'Войти на lib.social';
+	@override String get profileInputLabel => 'ID пользователя или ссылка на профиль MangaLib';
+	@override String get profileInputPlaceholder => 'Напр. 123456 или https://mangalib.me/ru/users/123456';
 	@override String get reconnect => 'Сменить аккаунт';
+	@override String get refreshSession => 'Обновить сессию';
 	@override String get saveFailed => 'Не удалось сохранить токен MangaLib';
+	@override String get sessionActive => 'Сессия SocialLib активна';
+	@override String get sessionReadyHint => 'Токен подключён. Выберите нужные сайты и папки ниже и нажмите «Начать импорт».';
 	@override String get userIdRequired => 'Укажите User ID или ссылку на профиль SocialLib.';
 }
 
@@ -4638,7 +4649,11 @@ extension on TranslationsRu {
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
 			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} эп.',
 			'episodes.unmarkSeason' => 'Снять сезон',
+			'errors.connectionError' => 'Не удалось подключиться к локальному серверу Tsundoku.',
+			'errors.connectionTimeout' => 'Превышено время ожидания подключения к серверу.',
 			'errors.forbidden' => 'Недостаточно прав токена',
+			'errors.receiveTimeout' => 'Сервер не успел завершить операцию вовремя. Попробуйте повторить запрос или выбрать меньше сайтов.',
+			'errors.requestCancelled' => 'Запрос был отменён.',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
 			'genres.genres.action' => 'Боевик',
@@ -4901,10 +4916,12 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.connectedWithId' => ({required String id}) => 'Аккаунт подключен · ID: ${id}',
 			'importModal.mangalibAuth.detectButton' => 'Подхватить сессию',
 			'importModal.mangalibAuth.detectFailedToast' => 'Не удалось проверить браузерные профили',
+			'importModal.mangalibAuth.detectFromBrowser' => 'Подхватить сессию из браузера',
 			'importModal.mangalibAuth.detectHint' => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.',
 			'importModal.mangalibAuth.detectNotFound' => 'Сессия не найдена. Войдите на сайте lib.social и повторите',
 			'importModal.mangalibAuth.detectTitle' => 'Авторизация MangaLib (SocialLib)',
 			'importModal.mangalibAuth.disconnectedToast' => 'Аккаунт MangaLib отключён',
+			'importModal.mangalibAuth.enterOtherId' => 'Ввести другой ID / ссылку',
 			'importModal.mangalibAuth.importNow' => 'Импортировать закладки',
 			'importModal.mangalibAuth.loginShort' => 'Войти',
 			'importModal.mangalibAuth.logout' => 'Выйти',
@@ -4913,8 +4930,13 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
 			'importModal.mangalibAuth.oneClickHint' => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Войти на lib.social',
+			'importModal.mangalibAuth.profileInputLabel' => 'ID пользователя или ссылка на профиль MangaLib',
+			'importModal.mangalibAuth.profileInputPlaceholder' => 'Напр. 123456 или https://mangalib.me/ru/users/123456',
 			'importModal.mangalibAuth.reconnect' => 'Сменить аккаунт',
+			'importModal.mangalibAuth.refreshSession' => 'Обновить сессию',
 			'importModal.mangalibAuth.saveFailed' => 'Не удалось сохранить токен MangaLib',
+			'importModal.mangalibAuth.sessionActive' => 'Сессия SocialLib активна',
+			'importModal.mangalibAuth.sessionReadyHint' => 'Токен подключён. Выберите нужные сайты и папки ниже и нажмите «Начать импорт».',
 			'importModal.mangalibAuth.userIdRequired' => 'Укажите User ID или ссылку на профиль SocialLib.',
 			'importModal.newList' => 'Создать новый список',
 			'importModal.onHoldWaiting' => 'Отложено / Жду',
@@ -5035,6 +5057,8 @@ extension on TranslationsRu {
 			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · всего ${totalDuration}',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Глава',
+			_ => null,
+		} ?? switch (path) {
 			'progress.unitNounPage' => 'Страница',
 			'progress.unitNounSeries' => 'Серия',
 			'progress.unitShortCh' => 'гл.',
@@ -5046,8 +5070,6 @@ extension on TranslationsRu {
 			'progress.unitsHours' => 'Часы',
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.actions.addToLibrary' => 'Добавить',
 			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
@@ -5549,6 +5571,8 @@ extension on TranslationsRu {
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
 			'stats.taste.eras.2020s' => '2020-е',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',
 			'stats.taste.hiddenGemHint' => 'Ваша оценка заметно выше мировой',
@@ -5560,8 +5584,6 @@ extension on TranslationsRu {
 			'stats.taste.personas.action_junkie.title' => 'Адреналиновый искатель',
 			'stats.taste.personas.action_junkie.traits.0' => 'Высокий темп',
 			'stats.taste.personas.action_junkie.traits.1' => 'Драйв и зрелищность',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.traits.2' => 'Боевой дух',
 			'stats.taste.personas.archivist.description' => 'Коллекция собрана без перекоса в один жанр или формат.',
 			'stats.taste.personas.archivist.title' => 'Вдумчивый архивариус',

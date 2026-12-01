@@ -1,5 +1,9 @@
 {
+  "connectionError": "Could not connect to the local Tsundoku server.",
+  "connectionTimeout": "Connection to the server timed out.",
   "forbidden": "Insufficient token permissions",
+  "receiveTimeout": "The server took too long to respond. Try again or select fewer sites.",
+  "requestCancelled": "The request was cancelled.",
   "requestFailed": "The request could not be completed.",
   "unexpected": "Something went wrong. Please try again."
 }

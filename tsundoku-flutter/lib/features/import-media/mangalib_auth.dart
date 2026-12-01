@@ -11,6 +11,8 @@
 /// (решение #15: реальный toast подключается в Фазе 1).
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +21,59 @@ import '../../shared/api/api.dart';
 import '../../shared/i18n/index.dart';
 
 const String userIdKey = 'mangalib_user_id';
+
+/// Returns decimal user ID string when [raw] represents a positive integer (`> 0`);
+/// rejects `0`, `"0"`, negative numbers, and non-numeric values.
+String? normalizePositiveUserId(Object? raw) {
+  if (raw == null) return null;
+  if (raw is int) return raw > 0 ? '$raw' : null;
+  if (raw is num) {
+    final i = raw.toInt();
+    return i > 0 ? '$i' : null;
+  }
+  if (raw is String) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = int.tryParse(trimmed);
+    return parsed != null && parsed > 0 ? '$parsed' : null;
+  }
+  return null;
+}
+
+/// Decodes a JWT payload (Base64Url) and extracts a positive numeric user ID from
+/// `sub`, `user_id`, `userId`, or `id`. Returns `null` when missing or `<= 0`.
+String? extractUserIdFromJwt(String? token) {
+  if (token == null) return null;
+  var raw = token.trim();
+  if (raw.isEmpty) return null;
+  if (raw.toLowerCase().startsWith('bearer ')) {
+    raw = raw.substring(7).trim();
+  }
+  final parts = raw.split('.');
+  if (parts.length < 2 || parts[1].isEmpty) return null;
+
+  try {
+    final decoded = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+    final payload = jsonDecode(decoded);
+    if (payload is! Map<String, dynamic>) return null;
+
+    for (final key in const ['sub', 'user_id', 'userId', 'id']) {
+      final candidate = normalizePositiveUserId(payload[key]);
+      if (candidate != null) return candidate;
+    }
+
+    final nestedUser = payload['user'];
+    if (nestedUser is Map<String, dynamic>) {
+      for (final key in const ['id', 'user_id', 'userId', 'sub']) {
+        final candidate = normalizePositiveUserId(nestedUser[key]);
+        if (candidate != null) return candidate;
+      }
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
 
 @immutable
 class MangalibAuthState {
@@ -63,7 +118,15 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   Future<String> readStoredMangalibUserId() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(userIdKey)?.trim() ?? '';
+      final raw = prefs.getString(userIdKey);
+      final normalized = normalizePositiveUserId(raw);
+      if (normalized == null) {
+        if (raw != null) {
+          await prefs.remove(userIdKey);
+        }
+        return '';
+      }
+      return normalized;
     } catch (_) {
       return '';
     }
@@ -76,10 +139,19 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   Future<void> readMangalibStatus({bool autoDetectIfMissing = false}) async {
     try {
       final status = await ref.read(apiClientProvider).getSourceKeyStatus('mangalib');
+      final storedId = await readStoredMangalibUserId();
+      final serverId = normalizePositiveUserId(status.userId);
+      final effectiveId = storedId.isNotEmpty ? storedId : (serverId ?? '');
+      if (storedId.isEmpty && serverId != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(userIdKey, serverId);
+        } catch (_) {}
+      }
       state = state.copyWith(
         connected: status.hasKey,
         maskedKey: status.maskedKey,
-        userId: await readStoredMangalibUserId(),
+        userId: effectiveId,
       );
       if (autoDetectIfMissing && !status.hasKey) {
         final detected = await ref
@@ -105,6 +177,13 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
     final dict = translationsFor(ref.read(i18nProvider));
     try {
       await ref.read(apiClientProvider).saveSourceKey('mangalib', trimmed);
+      final jwtUserId = extractUserIdFromJwt(trimmed);
+      if (jwtUserId != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(userIdKey, jwtUserId);
+        } catch (_) {}
+      }
       await readMangalibStatus();
       showToast(
         title: dict.importModal.mangalibAuth.connectedToast,
@@ -126,13 +205,16 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   /// one-click imports and refreshes the shared state so the card flips to
   /// connected.
   Future<void> adoptBrowserSession(int? userId) async {
-    if (userId != null) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(userIdKey, '$userId');
-      } catch (_) {
-        // Storage unavailable: the user can still type the ID manually.
+    final validId = normalizePositiveUserId(userId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (validId != null) {
+        await prefs.setString(userIdKey, validId);
+      } else if (prefs.getString(userIdKey)?.trim() == '0') {
+        await prefs.remove(userIdKey);
       }
+    } catch (_) {
+      // Storage unavailable: the user can still type the ID manually.
     }
     // Read the server status directly: the detector already persisted the
     // token.

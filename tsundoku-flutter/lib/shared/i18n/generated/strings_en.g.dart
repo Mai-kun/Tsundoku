@@ -1988,8 +1988,20 @@ class Translations$errors$en {
 
 	// Translations
 
+	/// en: 'Could not connect to the local Tsundoku server.'
+	String get connectionError => 'Could not connect to the local Tsundoku server.';
+
+	/// en: 'Connection to the server timed out.'
+	String get connectionTimeout => 'Connection to the server timed out.';
+
 	/// en: 'Insufficient token permissions'
 	String get forbidden => 'Insufficient token permissions';
+
+	/// en: 'The server took too long to respond. Try again or select fewer sites.'
+	String get receiveTimeout => 'The server took too long to respond. Try again or select fewer sites.';
+
+	/// en: 'The request was cancelled.'
+	String get requestCancelled => 'The request was cancelled.';
 
 	/// en: 'The request could not be completed.'
 	String get requestFailed => 'The request could not be completed.';
@@ -5082,6 +5094,9 @@ class Translations$importModal$mangalibAuth$en {
 	/// en: 'Failed to scan browser profiles'
 	String get detectFailedToast => 'Failed to scan browser profiles';
 
+	/// en: 'Detect session from browser'
+	String get detectFromBrowser => 'Detect session from browser';
+
 	/// en: 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.'
 	String get detectHint => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.';
 
@@ -5093,6 +5108,9 @@ class Translations$importModal$mangalibAuth$en {
 
 	/// en: 'MangaLib account disconnected'
 	String get disconnectedToast => 'MangaLib account disconnected';
+
+	/// en: 'Enter another ID / URL'
+	String get enterOtherId => 'Enter another ID / URL';
 
 	/// en: 'Import bookmarks'
 	String get importNow => 'Import bookmarks';
@@ -5118,11 +5136,26 @@ class Translations$importModal$mangalibAuth$en {
 	/// en: 'Sign in at lib.social'
 	String get openLoginPage => 'Sign in at lib.social';
 
+	/// en: 'MangaLib user ID or profile URL'
+	String get profileInputLabel => 'MangaLib user ID or profile URL';
+
+	/// en: 'e.g. 123456 or https://mangalib.me/ru/users/123456'
+	String get profileInputPlaceholder => 'e.g. 123456 or https://mangalib.me/ru/users/123456';
+
 	/// en: 'Switch account'
 	String get reconnect => 'Switch account';
 
+	/// en: 'Refresh session'
+	String get refreshSession => 'Refresh session';
+
 	/// en: 'Failed to save the MangaLib token'
 	String get saveFailed => 'Failed to save the MangaLib token';
+
+	/// en: 'SocialLib session active'
+	String get sessionActive => 'SocialLib session active';
+
+	/// en: 'Token connected. Select sites and folders below and click "Start import".'
+	String get sessionReadyHint => 'Token connected. Select sites and folders below and click "Start import".';
 
 	/// en: 'Enter a User ID or profile URL for SocialLib.'
 	String get userIdRequired => 'Enter a User ID or profile URL for SocialLib.';
@@ -7882,7 +7915,11 @@ extension on Translations {
 			'episodes.titlePrefixPattern' => '^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*',
 			'episodes.totalEpProgress' => ({required int total}) => '  / ${total} ep.',
 			'episodes.unmarkSeason' => 'Clear season',
+			'errors.connectionError' => 'Could not connect to the local Tsundoku server.',
+			'errors.connectionTimeout' => 'Connection to the server timed out.',
 			'errors.forbidden' => 'Insufficient token permissions',
+			'errors.receiveTimeout' => 'The server took too long to respond. Try again or select fewer sites.',
+			'errors.requestCancelled' => 'The request was cancelled.',
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
 			'genres.genres.action' => 'Action',
@@ -8145,10 +8182,12 @@ extension on Translations {
 			'importModal.mangalibAuth.connectedWithId' => ({required String id}) => 'Account connected · ID: ${id}',
 			'importModal.mangalibAuth.detectButton' => 'Detect session',
 			'importModal.mangalibAuth.detectFailedToast' => 'Failed to scan browser profiles',
+			'importModal.mangalibAuth.detectFromBrowser' => 'Detect session from browser',
 			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
 			'importModal.mangalibAuth.detectNotFound' => 'No session found. Sign in at lib.social and try again',
 			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
 			'importModal.mangalibAuth.disconnectedToast' => 'MangaLib account disconnected',
+			'importModal.mangalibAuth.enterOtherId' => 'Enter another ID / URL',
 			'importModal.mangalibAuth.importNow' => 'Import bookmarks',
 			'importModal.mangalibAuth.loginShort' => 'Sign in',
 			'importModal.mangalibAuth.logout' => 'Sign out',
@@ -8157,8 +8196,13 @@ extension on Translations {
 			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
 			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Sign in at lib.social',
+			'importModal.mangalibAuth.profileInputLabel' => 'MangaLib user ID or profile URL',
+			'importModal.mangalibAuth.profileInputPlaceholder' => 'e.g. 123456 or https://mangalib.me/ru/users/123456',
 			'importModal.mangalibAuth.reconnect' => 'Switch account',
+			'importModal.mangalibAuth.refreshSession' => 'Refresh session',
 			'importModal.mangalibAuth.saveFailed' => 'Failed to save the MangaLib token',
+			'importModal.mangalibAuth.sessionActive' => 'SocialLib session active',
+			'importModal.mangalibAuth.sessionReadyHint' => 'Token connected. Select sites and folders below and click "Start import".',
 			'importModal.mangalibAuth.userIdRequired' => 'Enter a User ID or profile URL for SocialLib.',
 			'importModal.newList' => 'Create a new list',
 			'importModal.onHoldWaiting' => 'On Hold / Waiting',
@@ -8279,6 +8323,8 @@ extension on Translations {
 			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · ${totalDuration} total',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Chapter',
+			_ => null,
+		} ?? switch (path) {
 			'progress.unitNounPage' => 'Page',
 			'progress.unitNounSeries' => 'Episode',
 			'progress.unitShortCh' => 'ch.',
@@ -8290,8 +8336,6 @@ extension on Translations {
 			'progress.unitsHours' => 'Hours',
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.actions.addToLibrary' => 'Add',
 			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
@@ -8793,6 +8837,8 @@ extension on Translations {
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
 			'stats.taste.eras.2020s' => '2020s',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',
 			'stats.taste.hiddenGemHint' => 'Your score towers over the world\'s',
@@ -8804,8 +8850,6 @@ extension on Translations {
 			'stats.taste.personas.action_junkie.title' => 'Action Junkie',
 			'stats.taste.personas.action_junkie.traits.0' => 'High tempo',
 			'stats.taste.personas.action_junkie.traits.1' => 'Kinetic spectacle',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.traits.2' => 'Fighting spirit',
 			'stats.taste.personas.archivist.description' => 'Your collection is balanced without leaning heavily toward a single genre or format.',
 			'stats.taste.personas.archivist.title' => 'Thoughtful Archivist',

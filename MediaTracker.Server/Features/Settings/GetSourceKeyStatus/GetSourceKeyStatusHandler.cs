@@ -37,8 +37,22 @@ public sealed class GetSourceKeyStatusHandler(
         }
 
         var key = options.Value.GetKey(normalizedId) ?? string.Empty;
+        int? userId = null;
+        if (normalizedId is ImportOnlyKeySources.MangaLib or "sociallib")
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                var siblingId = normalizedId == ImportOnlyKeySources.MangaLib ? "sociallib" : ImportOnlyKeySources.MangaLib;
+                key = options.Value.GetKey(siblingId) ?? string.Empty;
+            }
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+            }
+        }
+
         var hasKey = !string.IsNullOrWhiteSpace(key);
         return Result<SaveSourceKeyResponse>.Success(
-            new SaveSourceKeyResponse(true, hasKey, ApiKeyMask.Mask(key)));
+            new SaveSourceKeyResponse(true, hasKey, ApiKeyMask.Mask(key), userId));
     }
 }

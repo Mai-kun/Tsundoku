@@ -1157,6 +1157,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             const SizedBox(height: 6),
             TsundokuTextField(
               controller: _proxyUrlController,
+              onChanged: (_) => setState(() {}),
               placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
             ),
             const SizedBox(height: 12),

@@ -624,4 +624,55 @@ public sealed class UpdateServiceTests
             if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_ExtractsChangelogTitleAndPublishedAt_WhenUpToDate()
+    {
+        var testDataDir = Path.Combine(Path.GetTempPath(), $"update_changelog_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDataDir);
+        var prevContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER");
+        var prevAppImage = Environment.GetEnvironmentVariable("APPIMAGE");
+        Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", null);
+        Environment.SetEnvironmentVariable("APPIMAGE", null);
+        try
+        {
+            var currentTag = $"v{AppVersion.Current}";
+            var json = $$"""
+                {
+                  "tag_name": "{{currentTag}}",
+                  "name": "Tsundoku {{currentTag}}",
+                  "body": "### Highlights\n- **Fast** streaming updates",
+                  "published_at": "2026-12-02T15:30:00Z",
+                  "html_url": "https://github.com/Mai-kun/Tsundoku/releases/tag/{{currentTag}}",
+                  "assets": []
+                }
+                """;
+            using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            });
+            var appPaths = new AppPaths(testDataDir, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
+            var service = new UpdateService(
+                new StubHttpClientFactory(handler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance);
+
+            var result = await service.CheckForUpdatesAsync(CancellationToken.None);
+
+            Assert.False(result.IsUpdateAvailable);
+            Assert.Equal(currentTag, result.LatestVersion);
+            Assert.Equal($"Tsundoku {currentTag}", result.ReleaseTitle);
+            Assert.Equal("### Highlights\n- **Fast** streaming updates", result.ReleaseNotes);
+            Assert.Equal("2026-12-02T15:30:00Z", result.PublishedAt);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", prevContainer);
+            Environment.SetEnvironmentVariable("APPIMAGE", prevAppImage);
+            if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
+        }
+    }
 }

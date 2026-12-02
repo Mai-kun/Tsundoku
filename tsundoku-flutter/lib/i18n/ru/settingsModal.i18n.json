@@ -382,6 +382,9 @@
   "update": {
     "appliedToast": "Обновление применено, сервер перезапускается...",
     "assetSize": "Размер архива: {size: String}",
+    "changelogFallbackHint": "Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.",
+    "changelogPublishedAt": "Опубликован: {date: String}",
+    "changelogTitle": "Список изменений (Changelog)",
     "checkButton": "Проверить обновления",
     "checking": "Проверка обновлений...",
     "currentVersion": "Версия: {version: String}",

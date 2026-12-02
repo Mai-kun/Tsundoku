@@ -461,12 +461,45 @@ public sealed class AppPaths
                 {
                     dataDirectory = GetDevSandboxRoot();
                 }
-            }
-            else
-            {
-                dataDirectory = GetDevSandboxRoot();
+
+                mode = "portable";
+                return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath: null, isDevSandbox: true);
             }
 
+            var devStorageConfigPath = GetStorageConfigPath(isDevSandbox: true);
+            if (File.Exists(devStorageConfigPath))
+            {
+                StorageConfig? devConfig = null;
+                try
+                {
+                    devConfig = JsonSerializer.Deserialize(
+                        File.ReadAllText(devStorageConfigPath),
+                        AppJsonSerializerContext.Default.StorageConfig);
+                }
+                catch
+                {
+                    // Fall back to default Dev Sandbox root when storage.json is unreadable.
+                }
+
+                if (devConfig is not null
+                    && string.Equals(devConfig.Mode, "custom", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(devConfig.CustomPath))
+                {
+                    var fullCustom = Path.GetFullPath(devConfig.CustomPath);
+                    if (IsAllowedDevSandboxPath(fullCustom))
+                    {
+                        return new AppPaths(
+                            fullCustom,
+                            isDevelopment,
+                            hasExplicitDataDir: false,
+                            mode: "custom",
+                            customPath: fullCustom,
+                            isDevSandbox: true);
+                    }
+                }
+            }
+
+            dataDirectory = GetDevSandboxRoot();
             mode = "portable";
             return new AppPaths(dataDirectory, isDevelopment, hasExplicitDir, mode, customPath: null, isDevSandbox: true);
         }

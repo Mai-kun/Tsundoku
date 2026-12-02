@@ -125,7 +125,7 @@ public sealed class UpdateService(
     UpdateProgressTracker? progressTracker = null,
     IServiceScopeFactory? scopeFactory = null) : IUpdateService
 {
-    private const int DownloadBufferSize = 64 * 1024;
+    private const int DownloadBufferSize = 128 * 1024;
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly UpdateProgressTracker _progress = progressTracker ?? new UpdateProgressTracker();
 
@@ -136,6 +136,8 @@ public sealed class UpdateService(
     public async Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct)
     {
         var repo = Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_REPO") ?? "mai-kun/tsundoku";
+        var apiBase = (Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_API_BASE") ?? "https://api.github.com")
+            .TrimEnd('/');
         var client = httpClientFactory.CreateClient("GitHubUpdater");
         if (client.DefaultRequestHeaders.UserAgent.Count == 0)
         {
@@ -147,15 +149,25 @@ public sealed class UpdateService(
         var checkCt = timeoutCts.Token;
 
         var currentVersionStr = AppVersion.Current;
-        var release = await FetchReleaseAsync(client, repo, checkCt);
+        var currentVersion = AppVersion.CurrentComparable;
+        var release = await FetchReleaseAsync(client, apiBase, repo, checkCt);
         if (release is null)
         {
             return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
         }
 
-        var currentVersion = AppVersion.CurrentComparable;
         var latestVersion = AppVersion.ParseComparable(release.tag_name);
         var isUpdateAvailable = latestVersion > currentVersion;
+
+        // When the installed binary is newer than or equal to /releases/latest (e.g., local build
+        // vs an older tag), try fetching the release matching the installed version so Changelog
+        // displays the current release's own notes instead of an older version's notes.
+        var changelogRelease = release;
+        if (!isUpdateAvailable && latestVersion < currentVersion)
+        {
+            changelogRelease = await FetchReleaseByVersionAsync(client, apiBase, repo, currentVersionStr, checkCt)
+                ?? release;
+        }
 
         var isWindows = OperatingSystem.IsWindows();
         var isLinux = OperatingSystem.IsLinux();
@@ -178,21 +190,25 @@ public sealed class UpdateService(
             release.tag_name,
             isUpdateAvailable,
             canSelfUpdate,
-            release.name,
-            release.body,
-            release.published_at,
-            release.html_url,
+            changelogRelease.name,
+            changelogRelease.body,
+            changelogRelease.published_at,
+            changelogRelease.html_url,
             asset?.browser_download_url,
             asset?.size,
             unavailableReason);
     }
 
-    private static async Task<GitHubReleaseDto?> FetchReleaseAsync(HttpClient client, string repo, CancellationToken ct)
+    private static async Task<GitHubReleaseDto?> FetchReleaseAsync(
+        HttpClient client,
+        string apiBase,
+        string repo,
+        CancellationToken ct)
     {
-        using var response = await client.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
+        using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases/latest", ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            using var listResponse = await client.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=5", ct);
+            using var listResponse = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=5", ct);
             if (!listResponse.IsSuccessStatusCode)
             {
                 return null;
@@ -218,6 +234,43 @@ public sealed class UpdateService(
         return await response.Content.ReadFromJsonAsync(
             AppJsonSerializerContext.Default.GitHubReleaseDto,
             cancellationToken: ct);
+    }
+
+    private static async Task<GitHubReleaseDto?> FetchReleaseByVersionAsync(
+        HttpClient client,
+        string apiBase,
+        string repo,
+        string version,
+        CancellationToken ct)
+    {
+        var normalized = version.Trim().TrimStart('v', 'V');
+        foreach (var tag in new[] { $"v{normalized}", normalized })
+        {
+            try
+            {
+                using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases/tags/{tag}", ct);
+                if (response.IsSuccessStatusCode)
+                {
+                    var tagged = await response.Content.ReadFromJsonAsync(
+                        AppJsonSerializerContext.Default.GitHubReleaseDto,
+                        cancellationToken: ct);
+                    if (tagged is { draft: false })
+                    {
+                        return tagged;
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Best-effort lookup for current version's release notes.
+            }
+        }
+
+        return null;
     }
 
     public async Task StartUpdateAsync(CancellationToken ct)
@@ -583,7 +636,8 @@ public sealed class UpdateService(
         }
         client.Timeout = TimeSpan.FromMinutes(10);
 
-        using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength ?? expectedTotalBytes;
@@ -591,7 +645,7 @@ public sealed class UpdateService(
         _progress.ReportDownloading(0, totalBytes);
 
         await using (var networkStream = await response.Content.ReadAsStreamAsync(ct))
-        await using (var fs = File.Create(destinationPath))
+        await using (var fs = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, DownloadBufferSize, useAsync: true))
         {
             var buffer = new byte[DownloadBufferSize];
             int read;
@@ -1021,11 +1075,11 @@ internal static class UpdatePayloadApplier
 
 public sealed record GitHubReleaseDto(
     string tag_name,
-    string name,
-    string body,
-    string published_at,
+    string? name,
+    string? body,
+    string? published_at,
     string html_url,
-    List<GitHubAssetDto> assets,
+    List<GitHubAssetDto>? assets,
     bool draft = false,
     bool prerelease = false);
 public sealed record GitHubAssetDto(string name, string browser_download_url, long size);

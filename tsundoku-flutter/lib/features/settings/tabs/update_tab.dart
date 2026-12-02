@@ -192,6 +192,145 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     };
   }
 
+  String _formatPublishedDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return '';
+    final parsed = DateTime.tryParse(raw.trim());
+    if (parsed == null) return raw.trim();
+    final local = parsed.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    return '$d.$m.$y';
+  }
+
+  String _fallbackChangelog(Translations t, String version) {
+    final isRu = t.$meta.locale == AppLocale.ru;
+    if (isRu) {
+      return '''
+### Ключевые возможности v$version
+- **Нативный стек (.NET 10 NativeAOT + Flutter Desktop)** — быстрый старт, низкое потребление памяти и плавный интерфейс
+- **Единый файл настроек (`settings.jsonc`)** — перенос конфигурации, прокси и пресетов импорта между устройствами
+- **Гранулярные API-токены и режимы доступа** — права на чтение/запись/удаление, allow/deny-скоупы и защита локальных подключений
+- **Управление хранилищем и кэшем** — перенос базы, обложек и логов с чекпоинтом WAL и мгновенная очистка кэша поиска
+- **Автообновление в 1 клик** — потоковое скачивание архива с живым прогресс-баром и сохранением пользовательских данных''';
+    }
+    return '''
+### Key highlights in v$version
+- **Native stack (.NET 10 NativeAOT + Flutter Desktop)** — fast startup, low memory footprint, and smooth desktop UI
+- **Unified configuration (`settings.jsonc`)** — portable settings, proxy rules, and import presets across devices
+- **Granular API tokens & access policies** — read/write/delete permissions, endpoint allow/deny scopes, and IP access modes
+- **Storage & search cache controls** — safe data migration with WAL checkpointing and one-click search cache cleanup
+- **One-click self-update** — streamed archive download with live progress and full user data preservation''';
+  }
+
+  Widget _buildChangelogCard(
+    Translations t,
+    TsundokuTheme theme,
+    UpdateCheckResult update,
+  ) {
+    final u = t.settingsModal.update;
+    final rawNotes = update.releaseNotes?.trim() ?? '';
+    final hasRemoteNotes = rawNotes.isNotEmpty;
+    final effectiveNotes = hasRemoteNotes
+        ? rawNotes
+        : _fallbackChangelog(t, update.currentVersion);
+    final releaseTitle = update.releaseTitle?.trim();
+    final publishedFormatted = _formatPublishedDate(update.publishedAt);
+    final versionBadge = update.isUpdateAvailable
+        ? (update.latestVersion?.trim().isNotEmpty == true
+            ? update.latestVersion!.trim()
+            : update.currentVersion)
+        : 'v${update.currentVersion}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.fileText, size: 15, color: theme.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    u.changelogTitle,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.accent.withAlpha(28),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: theme.accent.withAlpha(75)),
+                ),
+                child: Text(
+                  (releaseTitle != null && releaseTitle.isNotEmpty)
+                      ? releaseTitle
+                      : versionBadge,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: theme.accentSoft,
+                  ),
+                ),
+              ),
+              if (publishedFormatted.isNotEmpty)
+                Text(
+                  u.changelogPublishedAt(date: publishedFormatted),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+          if (!hasRemoteNotes) ...[
+            const SizedBox(height: 8),
+            Text(
+              u.changelogFallbackHint,
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.textMuted,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.black.withAlpha(45),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white.withAlpha(15)),
+            ),
+            child: _ChangelogMarkdownView(
+              markdown: effectiveNotes,
+              theme: theme,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
@@ -518,36 +657,216 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                         label: Text(u.openOnGithub),
                       ),
                     ],
-                    if (update != null &&
-                        update.isUpdateAvailable &&
-                        update.releaseNotes != null &&
-                        update.releaseNotes!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(50),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white.withAlpha(15)),
-                        ),
-                        child: Text(
-                          update.releaseNotes!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.5,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
+              if (update != null) ...[
+                const SizedBox(height: 16),
+                _buildChangelogCard(t, theme, update),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+class _ChangelogMarkdownView extends StatelessWidget {
+  final String markdown;
+  final TsundokuTheme theme;
+
+  const _ChangelogMarkdownView({
+    required this.markdown,
+    required this.theme,
+  });
+
+  static final RegExp _headingRe = RegExp(r'^(#{1,4})\s+(.+)$');
+  static final RegExp _bulletRe = RegExp(r'^(\s*)[-*]\s+(.+)$');
+  static final RegExp _numberedRe = RegExp(r'^(\s*)(\d+\.)\s+(.+)$');
+  static final RegExp _inlineTokenRe = RegExp(r'(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`)');
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = markdown.replaceAll('\r\n', '\n').split('\n');
+    final children = <Widget>[];
+
+    for (final rawLine in lines) {
+      final line = rawLine.trimRight();
+      if (line.trim().isEmpty) {
+        if (children.isNotEmpty) {
+          children.add(const SizedBox(height: 6));
+        }
+        continue;
+      }
+
+      final headingMatch = _headingRe.firstMatch(line.trim());
+      if (headingMatch != null) {
+        final level = headingMatch.group(1)!.length;
+        final text = headingMatch.group(2)!.trim();
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(top: children.isEmpty ? 0 : 8, bottom: 4),
+            child: Text.rich(
+              _parseInline(
+                text,
+                baseStyle: TextStyle(
+                  fontSize: level <= 2 ? 13.5 : 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textPrimary,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+
+      final bulletMatch = _bulletRe.firstMatch(line);
+      if (bulletMatch != null) {
+        final indent = (bulletMatch.group(1)!.length ~/ 2) * 14.0;
+        final body = bulletMatch.group(2)!.trim();
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(left: indent, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1, right: 8),
+                  child: Text(
+                    '•',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: theme.accentSoft,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    _parseInline(
+                      body,
+                      baseStyle: TextStyle(
+                        fontSize: 12.5,
+                        color: theme.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+
+      final numberedMatch = _numberedRe.firstMatch(line);
+      if (numberedMatch != null) {
+        final indent = (numberedMatch.group(1)!.length ~/ 2) * 14.0;
+        final marker = numberedMatch.group(2)!;
+        final body = numberedMatch.group(3)!.trim();
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(left: indent, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    marker,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.accentSoft,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    _parseInline(
+                      body,
+                      baseStyle: TextStyle(
+                        fontSize: 12.5,
+                        color: theme.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text.rich(
+            _parseInline(
+              line.trim(),
+              baseStyle: TextStyle(
+                fontSize: 12.5,
+                color: theme.textSecondary,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+
+  TextSpan _parseInline(String text, {required TextStyle baseStyle}) {
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+
+    for (final match in _inlineTokenRe.allMatches(text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      final token = match.group(0)!;
+      if ((token.startsWith('**') && token.endsWith('**')) ||
+          (token.startsWith('__') && token.endsWith('__'))) {
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: baseStyle.copyWith(
+              fontWeight: FontWeight.w700,
+              color: theme.textPrimary,
+            ),
+          ),
+        );
+      } else if (token.startsWith('`') && token.endsWith('`')) {
+        spans.add(
+          TextSpan(
+            text: token.substring(1, token.length - 1),
+            style: baseStyle.copyWith(
+              fontFamily: 'Consolas',
+              color: theme.accentSoft,
+            ),
+          ),
+        );
+      }
+      cursor = match.end;
+    }
+
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+
+    return TextSpan(style: baseStyle, children: spans);
   }
 }

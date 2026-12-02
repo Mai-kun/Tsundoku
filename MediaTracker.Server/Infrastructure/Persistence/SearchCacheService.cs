@@ -318,6 +318,7 @@ public sealed class SearchCacheService : IDisposable
                 await vacuum.ExecuteNonQueryAsync(ct);
             }
 
+            SqliteConnection.ClearAllPools();
             ClearImageCacheDirectory();
 
             _logger?.LogInformation("[SearchCache] Cleared ({DbPath})", DatabasePath);

@@ -3322,6 +3322,9 @@ class _Translations$settingsModal$update$ru extends Translations$settingsModal$u
 	// Translations
 	@override String get appliedToast => 'Обновление применено, сервер перезапускается...';
 	@override String assetSize({required String size}) => 'Размер архива: ${size}';
+	@override String get changelogFallbackHint => 'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.';
+	@override String changelogPublishedAt({required String date}) => 'Опубликован: ${date}';
+	@override String get changelogTitle => 'Список изменений (Changelog)';
 	@override String get checkButton => 'Проверить обновления';
 	@override String get checking => 'Проверка обновлений...';
 	@override String currentVersion({required String version}) => 'Версия: ${version}';
@@ -5517,6 +5520,9 @@ extension on TranslationsRu {
 			'settingsModal.title' => 'Настройки',
 			'settingsModal.update.appliedToast' => 'Обновление применено, сервер перезапускается...',
 			'settingsModal.update.assetSize' => ({required String size}) => 'Размер архива: ${size}',
+			'settingsModal.update.changelogFallbackHint' => 'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.',
+			'settingsModal.update.changelogPublishedAt' => ({required String date}) => 'Опубликован: ${date}',
+			'settingsModal.update.changelogTitle' => 'Список изменений (Changelog)',
 			'settingsModal.update.checkButton' => 'Проверить обновления',
 			'settingsModal.update.checking' => 'Проверка обновлений...',
 			'settingsModal.update.currentVersion' => ({required String version}) => 'Версия: ${version}',
@@ -5638,11 +5644,11 @@ extension on TranslationsRu {
 			'stats.months.sep' => 'Сен',
 			'stats.more' => 'Больше',
 			'stats.movies' => 'Фильмы',
+			_ => null,
+		} ?? switch (path) {
 			'stats.moviesCompleted' => 'Просмотрено фильмов',
 			'stats.pages' => 'Страниц прочитано',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} стр.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.pagesShort' => 'стр.',
 			'stats.planned' => 'В планах',
 			'stats.plannedItems' => 'Запланировано',

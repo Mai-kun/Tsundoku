@@ -661,7 +661,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                       ),
                       if (_searchCacheInfo != null)
                         Text(
-                          '${_searchCacheInfo!.entryCount} записей, ${_searchCacheInfo!.imageFileCount} картинок (${_formatBytes(_searchCacheInfo!.fileSizeBytes + _searchCacheInfo!.imageFileSizeBytes)})',
+                          '${_searchCacheInfo!.entryCount} записей, ${_searchCacheInfo!.imageFileCount} картинок (${_formatBytes((_searchCacheInfo!.entryCount == 0 && _searchCacheInfo!.imageFileCount == 0) ? 0 : _searchCacheInfo!.fileSizeBytes + _searchCacheInfo!.imageFileSizeBytes)})',
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.textMuted,

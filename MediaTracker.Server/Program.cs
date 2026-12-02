@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using MediaTracker.Server.Common.Cli;
@@ -243,6 +244,8 @@ try
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(3),
+        AutomaticDecompression = DecompressionMethods.All,
+        AllowAutoRedirect = true,
     });
     builder.Services.AddHttpClient("GitHubDownloader", client =>
     {
@@ -252,6 +255,8 @@ try
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(5),
+        AutomaticDecompression = DecompressionMethods.All,
+        AllowAutoRedirect = true,
     });
 
     builder.Services.AddSingleton(appPaths);

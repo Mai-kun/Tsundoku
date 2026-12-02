@@ -37,6 +37,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Jobs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Common.Endpoints;
@@ -436,12 +437,14 @@ public static class SettingsEndpoints
         {
             var config = appPaths.GetOrRecreateStorageConfig();
             var defaultDir = AppPaths.GetSystemDataRoot();
-            var portableDir = AppPaths.GetPortableDataRoot();
+            var portableDir = appPaths.IsDevSandboxEnabled
+                ? AppPaths.GetDevSandboxRoot()
+                : AppPaths.GetPortableDataRoot();
             var currentPaths = appPaths.ToStoragePathsDto();
             var defaultPaths = AppPaths.ResolveLayout(defaultDir, appPaths.IsDevelopment, "default").ToDto();
-            var portablePaths = AppPaths.ResolveLayout(portableDir, appPaths.IsDevelopment, "portable").ToDto();
+            var portablePaths = AppPaths.ResolveLayout(portableDir, appPaths.IsDevelopment, "portable", appPaths.IsDevSandboxEnabled).ToDto();
             var customPaths = !string.IsNullOrWhiteSpace(config.CustomPath)
-                ? AppPaths.ResolveLayout(config.CustomPath, appPaths.IsDevelopment, "custom").ToDto()
+                ? AppPaths.ResolveLayout(config.CustomPath, appPaths.IsDevelopment, "custom", appPaths.IsDevSandboxEnabled).ToDto()
                 : null;
 
             return Results.Ok(new StorageInfoResponse(
@@ -469,14 +472,16 @@ public static class SettingsEndpoints
                 if (currentPaths.IsDevSandboxEnabled)
                 {
                     var isSystemMode = string.Equals(request.Mode, "default", StringComparison.OrdinalIgnoreCase);
-                    var isSystemCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
-                        && !string.IsNullOrWhiteSpace(request.CustomPath)
-                        && AppPaths.IsPathInsideSystemDataRoot(request.CustomPath);
+                    var isCustomMode = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase);
+                    var isDisallowedCustom = isCustomMode
+                        && (string.IsNullOrWhiteSpace(request.CustomPath)
+                            || AppPaths.IsPathInsideSystemDataRoot(request.CustomPath)
+                            || !AppPaths.IsAllowedDevSandboxPath(request.CustomPath));
 
-                    if (isSystemMode || isSystemCustomPath)
+                    if (isSystemMode || isDisallowedCustom)
                     {
                         return Results.BadRequest(new ApiErrorDetail(
-                            "В режиме Dev Sandbox запись в системную папку пользователя заблокирована."));
+                            "В режиме Dev Sandbox запись в системную папку пользователя заблокирована (разрешены только data-dev или временная папка)."));
                     }
                 }
 
@@ -486,7 +491,9 @@ public static class SettingsEndpoints
 
                 string targetDataDir = request.Mode switch
                 {
-                    "portable" => AppPaths.GetPortableDataRoot(),
+                    "portable" => currentPaths.IsDevSandboxEnabled
+                        ? AppPaths.GetDevSandboxRoot()
+                        : AppPaths.GetPortableDataRoot(),
                     "custom" => !string.IsNullOrWhiteSpace(request.CustomPath)
                         ? request.CustomPath
                         : throw new ArgumentException("CustomPath required for custom mode"),
@@ -494,32 +501,65 @@ public static class SettingsEndpoints
                 };
 
                 targetDataDir = Path.GetFullPath(targetDataDir);
-                var targetLayout = AppPaths.ResolveLayout(targetDataDir, currentPaths.IsDevelopment, request.Mode);
+                var targetLayout = AppPaths.ResolveLayout(
+                    targetDataDir,
+                    currentPaths.IsDevelopment,
+                    request.Mode,
+                    currentPaths.IsDevSandboxEnabled);
 
                 if (request.MigrateExistingData && !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase))
                 {
                     Directory.CreateDirectory(targetLayout.RootDirectory);
                     Directory.CreateDirectory(targetLayout.MediaDirectory);
                     Directory.CreateDirectory(targetLayout.CoversDirectory);
+                    Directory.CreateDirectory(targetLayout.LogsDirectory);
 
-                    // 1. Database
+                    // 1. Database: flush WAL into main DB file and release all pooled SQLite handles
+                    //    before copying on Windows so no frames or file locks block migration.
                     if (File.Exists(currentPaths.DatabaseFilePath))
                     {
-                        var targetDbPath = targetLayout.DatabaseFilePath;
-                        if (File.Exists(targetDbPath))
-                        {
-                            File.Delete(targetDbPath);
-                        }
-
-                        var escapedTargetDbPath = targetDbPath.Replace("'", "''");
                         var conn2 = dbContext.Connection;
                         if (conn2.State != global::System.Data.ConnectionState.Open) await conn2.OpenAsync();
-                        using var vacuumCmd = conn2.CreateCommand();
-                        vacuumCmd.CommandText = $"VACUUM INTO '{escapedTargetDbPath}';";
-                        await vacuumCmd.ExecuteNonQueryAsync();
+                        using (var walCmd = conn2.CreateCommand())
+                        {
+                            walCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                            await walCmd.ExecuteNonQueryAsync();
+                        }
+                        await conn2.CloseAsync();
+                        SqliteConnection.ClearAllPools();
+
+                        var targetDbPath = targetLayout.DatabaseFilePath;
+                        DeleteSqliteFileWithSidecars(targetDbPath);
+                        File.Copy(currentPaths.DatabaseFilePath, targetDbPath, overwrite: true);
                     }
 
-                    // 2. Media and Covers
+                    // 1b. Search cache DB & preview images
+                    if (File.Exists(currentPaths.SearchCacheDbPath))
+                    {
+                        var cacheWalPath = currentPaths.SearchCacheDbPath + "-wal";
+                        if (File.Exists(cacheWalPath))
+                        {
+                            await using var cacheConn = new SqliteConnection(
+                                $"Data Source={currentPaths.SearchCacheDbPath};Pooling=False;Cache=Private;");
+                            await cacheConn.OpenAsync();
+                            await using var cacheWalCmd = cacheConn.CreateCommand();
+                            cacheWalCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                            await cacheWalCmd.ExecuteNonQueryAsync();
+                        }
+                        SqliteConnection.ClearAllPools();
+
+                        var targetCacheDb = Path.Combine(targetLayout.RootDirectory, Path.GetFileName(currentPaths.SearchCacheDbPath));
+                        DeleteSqliteFileWithSidecars(targetCacheDb);
+                        File.Copy(currentPaths.SearchCacheDbPath, targetCacheDb, overwrite: true);
+                    }
+                    if (Directory.Exists(currentPaths.SearchImageCacheDirectory))
+                    {
+                        CopyDirectory(
+                            currentPaths.SearchImageCacheDirectory,
+                            Path.Combine(targetLayout.RootDirectory, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
+                    }
+
+                    // 2. Media, Covers and Logs
                     if (Directory.Exists(currentPaths.MediaDirectory))
                     {
                         CopyDirectory(currentPaths.MediaDirectory, targetLayout.MediaDirectory);
@@ -528,16 +568,34 @@ public static class SettingsEndpoints
                     {
                         CopyDirectory(currentPaths.CoversDirectory, targetLayout.CoversDirectory);
                     }
+                    if (Directory.Exists(currentPaths.LogsDirectory))
+                    {
+                        CopyDirectory(currentPaths.LogsDirectory, targetLayout.LogsDirectory);
+                    }
 
-                    // 3. Secret Key
+                    // 3. Secret Key (and Dev Sandbox settings.jsonc)
                     var oldSecretKey = Path.Combine(currentPaths.DataDirectory, ".secret.key");
                     if (File.Exists(oldSecretKey))
                     {
                         File.Copy(oldSecretKey, Path.Combine(targetLayout.RootDirectory, ".secret.key"), overwrite: true);
                     }
+                    if (currentPaths.IsDevSandboxEnabled)
+                    {
+                        foreach (var name in new[] { "settings.jsonc", "settings.schema.json" })
+                        {
+                            var srcSettings = Path.Combine(currentPaths.DataDirectory, name);
+                            if (File.Exists(srcSettings))
+                            {
+                                File.Copy(srcSettings, Path.Combine(targetLayout.RootDirectory, name), overwrite: true);
+                            }
+                        }
+                    }
                 }
 
-                var config = new StorageConfig { Mode = request.Mode, CustomPath = request.CustomPath };
+                var normalizedCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
+                    ? targetDataDir
+                    : request.CustomPath;
+                var config = new StorageConfig { Mode = request.Mode, CustomPath = normalizedCustomPath };
                 currentPaths.SaveStorageConfig(configPath, config);
 
                 // Leaving the first run: the provisional database folder (created before the user
@@ -800,11 +858,35 @@ public static class SettingsEndpoints
         return app;
     }
 
+    private static void DeleteSqliteFileWithSidecars(string dbPath)
+    {
+        foreach (var candidate in new[] { dbPath, dbPath + "-wal", dbPath + "-shm" })
+        {
+            if (File.Exists(candidate))
+            {
+                File.Delete(candidate);
+            }
+        }
+    }
+
     private static void CopyDirectory(string sourceDir, string targetDir)
     {
         Directory.CreateDirectory(targetDir);
         foreach (var file in Directory.GetFiles(sourceDir))
-            File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+        {
+            var destFile = Path.Combine(targetDir, Path.GetFileName(file));
+            using var sourceStream = new FileStream(
+                file,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            using var destStream = new FileStream(
+                destFile,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None);
+            sourceStream.CopyTo(destStream);
+        }
         foreach (var directory in Directory.GetDirectories(sourceDir))
             CopyDirectory(directory, Path.Combine(targetDir, Path.GetFileName(directory)));
     }

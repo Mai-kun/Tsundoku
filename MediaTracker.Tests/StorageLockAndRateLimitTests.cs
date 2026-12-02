@@ -184,6 +184,26 @@ public class StorageLockAndRateLimitTests
             AppPaths.GetServerInstancePaths(isDevSandbox: true)
                 .Should().AllSatisfy(p => AppPaths.IsPathInsideDirectory(p, devRoot).Should().BeTrue());
             AppPaths.IsPathInsideDirectory(AppPaths.GetStorageConfigPath(isDevSandbox: true), devRoot).Should().BeTrue();
+
+            // 6. storage.json with mode = "custom" inside data-dev/ or $TEMP IS allowed in Dev Sandbox
+            var tempCustomRoot = Path.Combine(Path.GetTempPath(), $"tsundoku_dev_custom_{Guid.NewGuid():N}");
+            var escapedTempCustomRoot = tempCustomRoot.Replace("\\", "\\\\");
+            File.WriteAllText(storageConfigPath, $"{{\"mode\":\"custom\",\"customPath\":\"{escapedTempCustomRoot}\"}}");
+            try
+            {
+                var allowedCustomPaths = AppPaths.Create(CommandLineOptions.Parse([]), isDevelopment: true, isDevSandbox: true);
+                allowedCustomPaths.IsDevSandboxEnabled.Should().BeTrue();
+                allowedCustomPaths.StorageMode.Should().Be("custom");
+                allowedCustomPaths.DataDirectory.Should().Be(Path.GetFullPath(tempCustomRoot));
+                AppPaths.IsPathInsideDirectory(allowedCustomPaths.DataDirectory, systemRoot).Should().BeFalse();
+            }
+            finally
+            {
+                if (Directory.Exists(tempCustomRoot))
+                {
+                    try { Directory.Delete(tempCustomRoot, recursive: true); } catch { }
+                }
+            }
         }
         finally
         {

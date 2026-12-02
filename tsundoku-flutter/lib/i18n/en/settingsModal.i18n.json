@@ -378,6 +378,9 @@
   "update": {
     "appliedToast": "Update applied, restarting server...",
     "assetSize": "Package size: {size: String}",
+    "changelogFallbackHint": "GitHub release notes are empty — showing key highlights for the current version.",
+    "changelogPublishedAt": "Published: {date: String}",
+    "changelogTitle": "Changelog",
     "checkButton": "Check for updates",
     "checking": "Checking for updates...",
     "currentVersion": "Version: {version: String}",

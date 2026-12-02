@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using MediaTracker.Server.Infrastructure.Storage;
 
 namespace MediaTracker.Server.Infrastructure.Desktop;
@@ -63,12 +65,47 @@ public static class AppRestartService
 
         if (OperatingSystem.IsWindows())
         {
-            var escapedArgs = string.Join(" ", args.Select(a => $"\"{a.Replace("\"", "\\\"")}\""));
-            var psi = new ProcessStartInfo("cmd.exe", $"/c timeout /t 1 /nobreak >nul & start \"\" \"{exePath}\" {escapedArgs}")
+            var appDir = Path.GetFullPath(AppPaths.GetAppDirectory()).TrimEnd('\\', '/');
+            var scriptPath = Path.Combine(Path.GetTempPath(), $"tsundoku-restart-{Guid.NewGuid():N}.cmd");
+            var pidText = Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
+            var formattedArgs = args.Length == 0
+                ? string.Empty
+                : " " + string.Join(' ', args.Select(a =>
+                    $"\"{a.Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal)}\""));
+
+            var script = string.Join(
+                "\r\n",
+                "@echo off",
+                "chcp 65001 >nul",
+                "setlocal EnableExtensions",
+                $"set \"OLD_PID={pidText}\"",
+                $"set \"APP_DIR={appDir}\"",
+                $"set \"EXE_PATH={exePath}\"",
+                "set /a ATTEMPTS=0",
+                ":wait_old",
+                "tasklist /FI \"PID eq %OLD_PID%\" /FO CSV /NH 2>nul | findstr /C:\",\\\"%OLD_PID%\\\",\" >nul",
+                "if not errorlevel 1 (",
+                "    set /a ATTEMPTS+=1",
+                "    if %ATTEMPTS% GEQ 10 goto launch_new",
+                "    ping -n 2 127.0.0.1 >nul",
+                "    goto wait_old",
+                ")",
+                ":launch_new",
+                $"start \"\" /D \"%APP_DIR%\" \"%EXE_PATH%\"{formattedArgs}",
+                "cd /d \"%TEMP%\"",
+                "(goto) 2>nul & del /F /Q \"%~f0\" >nul 2>&1",
+                string.Empty);
+
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            var psi = new ProcessStartInfo("cmd.exe")
             {
                 CreateNoWindow = true,
-                UseShellExecute = false
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetTempPath(),
             };
+            psi.ArgumentList.Add("/c");
+            psi.ArgumentList.Add(scriptPath);
             Process.Start(psi);
             return;
         }

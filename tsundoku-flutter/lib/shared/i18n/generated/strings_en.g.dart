@@ -6136,6 +6136,15 @@ class Translations$settingsModal$update$en {
 	/// en: 'Package size: {size: String}'
 	String assetSize({required String size}) => 'Package size: ${size}';
 
+	/// en: 'GitHub release notes are empty — showing key highlights for the current version.'
+	String get changelogFallbackHint => 'GitHub release notes are empty — showing key highlights for the current version.';
+
+	/// en: 'Published: {date: String}'
+	String changelogPublishedAt({required String date}) => 'Published: ${date}';
+
+	/// en: 'Changelog'
+	String get changelogTitle => 'Changelog';
+
 	/// en: 'Check for updates'
 	String get checkButton => 'Check for updates';
 
@@ -8866,6 +8875,9 @@ extension on Translations {
 			'settingsModal.title' => 'Settings',
 			'settingsModal.update.appliedToast' => 'Update applied, restarting server...',
 			'settingsModal.update.assetSize' => ({required String size}) => 'Package size: ${size}',
+			'settingsModal.update.changelogFallbackHint' => 'GitHub release notes are empty — showing key highlights for the current version.',
+			'settingsModal.update.changelogPublishedAt' => ({required String date}) => 'Published: ${date}',
+			'settingsModal.update.changelogTitle' => 'Changelog',
 			'settingsModal.update.checkButton' => 'Check for updates',
 			'settingsModal.update.checking' => 'Checking for updates...',
 			'settingsModal.update.currentVersion' => ({required String version}) => 'Version: ${version}',
@@ -8987,11 +8999,11 @@ extension on Translations {
 			'stats.months.sep' => 'Sep',
 			'stats.more' => 'More',
 			'stats.movies' => 'Movies',
+			_ => null,
+		} ?? switch (path) {
 			'stats.moviesCompleted' => 'Movies watched',
 			'stats.pages' => 'Pages read',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} pp.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.pagesShort' => 'pp.',
 			'stats.planned' => 'Planned',
 			'stats.plannedItems' => 'Planned',

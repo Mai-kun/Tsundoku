@@ -163,6 +163,14 @@ void main() {
 
     expect(find.text('Версия: 1.2.0'), findsOneWidget);
     expect(find.text('Установлена актуальная версия.'), findsOneWidget);
+    expect(find.text('Список изменений (Changelog)'), findsOneWidget);
+    expect(
+      find.text(
+        'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ключевые возможности v1.2.0'), findsOneWidget);
     expect(find.text('Проверить обновления'), findsOneWidget);
     expect(find.text('Проверить снова'), findsNothing);
     expect(
@@ -206,8 +214,8 @@ void main() {
       'isUpdateAvailable': true,
       'canSelfUpdate': true,
       'releaseTitle': 'Tsundoku v0.1.1',
-      'releaseNotes': '- Fixed bugs\n- Added Windows auto-update',
-      'publishedAt': '2026-12-01',
+      'releaseNotes': '### Что нового\n- **Автообновление** для Windows\n* Исправлены ошибки',
+      'publishedAt': '2026-12-01T12:00:00Z',
       'releaseUrl': 'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.1.1',
       'downloadUrl':
           'https://github.com/Mai-kun/Tsundoku/releases/download/v0.1.1/Tsundoku-Windows-x64.zip',
@@ -222,7 +230,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Доступна версия: 0.1.0 → v0.1.1'), findsOneWidget);
-    expect(find.text('- Fixed bugs\n- Added Windows auto-update'), findsOneWidget);
+    expect(find.text('Список изменений (Changelog)'), findsOneWidget);
+    expect(find.text('Tsundoku v0.1.1'), findsOneWidget);
+    expect(find.text('Что нового'), findsOneWidget);
+    expect(find.textContaining('Автообновление для Windows', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Исправлены ошибки', findRichText: true), findsOneWidget);
+    expect(find.textContaining('###'), findsNothing);
+    expect(find.textContaining('**'), findsNothing);
     expect(find.text('Открыть на GitHub'), findsOneWidget);
 
     final applyBtn = find.text('Скачать и установить обновление');
@@ -384,5 +398,43 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Версия: 1.2.0'), findsOneWidget);
     expect(container.read(networkActivityProvider), 0);
+  });
+
+  testWidgets(
+      'UpdateTab renders remote changelog with formatted sections and bullets when up-to-date',
+      (tester) async {
+    final adapter = _CapturingAdapter();
+    adapter.updateCheckResponse = {
+      'currentVersion': '0.1.0',
+      'latestVersion': 'v0.1.0',
+      'isUpdateAvailable': false,
+      'canSelfUpdate': true,
+      'releaseTitle': 'Tsundoku v0.1.0',
+      'releaseNotes': '### Что нового\n- **Быстрый запуск** NativeAOT\n* Поддержка `settings.jsonc`',
+      'publishedAt': '2026-12-02T10:00:00Z',
+      'releaseUrl': 'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.1.0',
+      'downloadUrl': null,
+      'assetSizeBytes': null,
+      'selfUpdateUnavailableReason': null,
+    };
+
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Установлена актуальная версия.'), findsOneWidget);
+    expect(find.text('Список изменений (Changelog)'), findsOneWidget);
+    expect(find.text('Tsundoku v0.1.0'), findsOneWidget);
+    expect(find.text('Что нового'), findsOneWidget);
+    expect(find.textContaining('Быстрый запуск NativeAOT', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Поддержка settings.jsonc', findRichText: true), findsOneWidget);
+    expect(
+      find.text(
+        'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.',
+      ),
+      findsNothing,
+    );
   });
 }

@@ -11,12 +11,12 @@ using Microsoft.Extensions.Options;
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
 /// <summary>Detection result handed to the settings endpoint; the token is persisted encrypted.</summary>
-public sealed record BrowserSession(int UserId, string Username, string Token, string SourcePath);
+public sealed record BrowserSession(long UserId, string Username, string Token, string SourcePath);
 
 /// <summary>JSON contract of <c>POST /api/settings/sources/mangalib/detect-token</c>.</summary>
 public sealed record MangalibSessionResponse(
     bool Success,
-    int? UserId,
+    long? UserId,
     string? Username,
     string? Source,
     string? Message);
@@ -412,7 +412,7 @@ public static class BrowserSessionDetector
 
         string? token = null;
         string? username = null;
-        var userId = 0;
+        long userId = 0;
 
         if (trimmed.StartsWith('{'))
         {
@@ -427,7 +427,8 @@ public static class BrowserSessionDetector
                 {
                     username = FirstString(userEl, "username", "login", "name");
                     if (userEl.TryGetProperty("id", out var idEl)
-                        && int.TryParse(idEl.ToString(), out var parsedId))
+                        && long.TryParse(idEl.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedId)
+                        && parsedId > 0)
                     {
                         userId = parsedId;
                     }
@@ -1213,11 +1214,12 @@ public static class BrowserSessionDetector
     /// Decodes a JWT payload (Base64Url) and extracts a positive numeric user ID from
     /// <c>sub</c>, <c>user_id</c>, <c>userId</c>, or <c>id</c>. Returns <c>null</c> when missing or &lt;= 0.
     /// </summary>
-    public static int? TryExtractUserIdFromJwt(string? token)
+    public static long? TryExtractUserIdFromJwt(string? token)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
 
         var raw = token.Trim();
+        if (raw.Contains('•')) return null;
         if (raw.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
             raw = raw["Bearer ".Length..].Trim();
@@ -1247,12 +1249,12 @@ public static class BrowserSessionDetector
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return null;
 
-            var id = ExtractPositiveInt(root, "sub", "user_id", "userId", "id");
+            var id = ExtractPositiveLong(root, "sub", "user_id", "userId", "id");
             if (id is > 0) return id;
 
             if (root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
             {
-                id = ExtractPositiveInt(userEl, "id", "user_id", "userId", "sub");
+                id = ExtractPositiveLong(userEl, "id", "user_id", "userId", "sub");
                 if (id is > 0) return id;
             }
         }
@@ -1262,17 +1264,17 @@ public static class BrowserSessionDetector
         return null;
     }
 
-    internal static int? ExtractPositiveInt(JsonElement el, params string[] names)
+    internal static long? ExtractPositiveLong(JsonElement el, params string[] names)
     {
         foreach (var name in names)
         {
             if (!el.TryGetProperty(name, out var prop)) continue;
-            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var num) && num > 0)
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt64(out var num) && num > 0)
             {
                 return num;
             }
             if (prop.ValueKind == JsonValueKind.String
-                && int.TryParse(prop.GetString()?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                && long.TryParse(prop.GetString()?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
                 && parsed > 0)
             {
                 return parsed;
@@ -1306,13 +1308,13 @@ public static class BrowserSessionDetector
                 candidates.Add(authEl);
             candidates.Add(root);
 
-            var id = 0;
+            long id = 0;
             var username = string.Empty;
             foreach (var candidate in candidates)
             {
                 if (id <= 0)
                 {
-                    id = ExtractPositiveInt(candidate, "id", "user_id", "userId") ?? 0;
+                    id = ExtractPositiveLong(candidate, "id", "user_id", "userId") ?? 0;
                 }
                 if (string.IsNullOrEmpty(username))
                 {

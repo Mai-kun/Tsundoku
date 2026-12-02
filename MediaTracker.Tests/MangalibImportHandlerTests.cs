@@ -3,7 +3,12 @@ using System.Net;
 using System.Text;
 using FluentAssertions;
 using MediaTracker.Server.Features.Media.Import;
+using MediaTracker.Server.Features.Settings.GetSourceKeyStatus;
+using MediaTracker.Server.Features.System.GetSources;
+using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
@@ -184,5 +189,140 @@ public class MangalibImportHandlerTests : IDisposable
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.ImportedCount.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("""{"sub":"7654321"}""")]
+    [InlineData("""{"sub":7654321}""")]
+    public async Task ImportMangaLibProfileAsync_ExtractsUserIdFromStringOrNumericSub(string payloadJson)
+    {
+        using var db = CreateDbContext();
+        var jwt = MakeJwt(payloadJson);
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey(ImportOnlyKeySources.MangaLib, jwt);
+
+        var requestedUrls = new ConcurrentBag<string>();
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            requestedUrls.Add(url);
+
+            if (url.Contains("/bookmarks/folder/"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+
+            if (url.Contains("status=1") && url.Contains("page=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"rus_name":"Блич","slug_url":"bleach","site_id":1,"status":1}]}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var result = await handler.ImportMangaLibProfileAsync(
+            new MangaLibProfileRequest(ProfileUrlOrId: "", SiteIds: [1], StatusIds: [1], IncludeCustomFolders: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        requestedUrls.Should().Contain(u => u.Contains("user_id=7654321"));
+        requestedUrls.Should().NotContain(u => u.EndsWith("/api/auth/me"));
+    }
+
+    [Fact]
+    public async Task ImportMangaLibProfileAsync_AuthMeFallsBackToMangalibMeWithHeaders()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey("sociallib", "opaque_token_without_jwt_sub_123456");
+
+        var requestedUrls = new ConcurrentBag<string>();
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            requestedUrls.Add(url);
+
+            if (url == "https://api.cdnlibs.org/api/auth/me")
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadGateway);
+            }
+
+            if (url == "https://api.mangalib.me/api/auth/me")
+            {
+                req.Headers.Authorization?.Scheme.Should().Be("Bearer");
+                req.Headers.Authorization?.Parameter.Should().Be("opaque_token_without_jwt_sub_123456");
+                req.Headers.GetValues("Site-Id").Should().Contain("1");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":{"id":909090,"username":"fallback_user"}}""")
+                };
+            }
+
+            if (url.Contains("/bookmarks/folder/"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+
+            if (url.Contains("status=1") && url.Contains("page=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"rus_name":"Клеймор","slug_url":"claymore","site_id":1,"status":1}]}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[]}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var result = await handler.ImportMangaLibProfileAsync(
+            new MangaLibProfileRequest(ProfileUrlOrId: "", SiteIds: [1], StatusIds: [1], IncludeCustomFolders: false),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        requestedUrls.Should().Contain("https://api.cdnlibs.org/api/auth/me");
+        requestedUrls.Should().Contain("https://api.mangalib.me/api/auth/me");
+        requestedUrls.Should().Contain(u => u.Contains("user_id=909090"));
+    }
+
+    [Fact]
+    public async Task SourceStatusHandlers_ExposeServerExtractedUserIdFromRawToken()
+    {
+        var jwt = MakeJwt("""{"sub":"7654321"}""");
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey(ImportOnlyKeySources.MangaLib, jwt);
+
+        var keyStatusHandler = new GetSourceKeyStatusHandler(options);
+        var keyStatus = await keyStatusHandler.HandleAsync(new GetSourceKeyStatusQuery("mangalib"), CancellationToken.None);
+
+        keyStatus.IsSuccess.Should().BeTrue();
+        keyStatus.Value!.HasKey.Should().BeTrue();
+        keyStatus.Value.UserId.Should().Be(7654321);
+        keyStatus.Value.MaskedKey.Should().Contain("•");
+
+        var sourcesHandler = new GetSourcesHandler(
+            [new SocialLibMetadataProvider(new StubHttpClientFactory(_ => new HttpResponseMessage(HttpStatusCode.OK)), options)],
+            options,
+            new StubPriorityService(),
+            new ProxySettingsService());
+        var sourcesResult = await sourcesHandler.HandleAsync(CancellationToken.None);
+
+        sourcesResult.IsSuccess.Should().BeTrue();
+        var socialLib = sourcesResult.Value!.Single(s => s.Id == "sociallib");
+        socialLib.HasSession.Should().BeTrue();
+        socialLib.UserId.Should().Be(7654321);
+        socialLib.MaskedSession.Should().Contain("•");
+    }
+
+    private sealed class StubPriorityService : ISourcePriorityService
+    {
+        public int Version => 1;
+        public ValueTask<IReadOnlyList<string>> GetPrioritiesAsync(string type, CancellationToken ct) =>
+            ValueTask.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlySet<string>> GetDisabledSourcesAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+        public Task SetSourceEnabledAsync(string sourceId, bool enabled, CancellationToken ct) =>
+            Task.CompletedTask;
+        public void InvalidateCache() { }
     }
 }

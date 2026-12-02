@@ -40,6 +40,10 @@ public sealed class GetSourcesHandler(
             .Select(provider =>
             {
                 var key = options.Value.GetKey(provider.Id);
+                if (provider.Id == "sociallib" && string.IsNullOrWhiteSpace(key))
+                {
+                    key = options.Value.GetKey(ImportOnlyKeySources.MangaLib);
+                }
                 // A provider that works without a key is always configured; HasKey only reflects
                 // whether an (optional) key was actually saved.
                 var hasKey = !string.IsNullOrWhiteSpace(key);
@@ -51,6 +55,7 @@ public sealed class GetSourcesHandler(
 
                 var hasSession = false;
                 string? maskedSession = null;
+                long? userId = null;
                 if (provider.Id == "simkl")
                 {
                     var simklToken = options.Value.SimklUserToken;
@@ -61,6 +66,10 @@ public sealed class GetSourcesHandler(
                 {
                     hasSession = hasKey;
                     maskedSession = ApiKeyMask.Mask(key);
+                    if (hasKey)
+                    {
+                        userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+                    }
                 }
 
                 return new SourceInfo(
@@ -79,7 +88,8 @@ public sealed class GetSourcesHandler(
                     IsScraper: provider.IsScraper,
                     IsProxied: proxiedSources.Contains(provider.Id),
                     HasSession: hasSession,
-                    MaskedSession: maskedSession);
+                    MaskedSession: maskedSession,
+                    UserId: userId);
             })
             .OrderByDescending(source => source.IsEnabled)
             .ToList();

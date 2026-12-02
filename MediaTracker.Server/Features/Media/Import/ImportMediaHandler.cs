@@ -617,41 +617,52 @@ public sealed class ImportMediaHandler(
         return null;
     }
 
+    private static readonly string[] SocialLibAuthMeEndpoints =
+    [
+        "https://api.cdnlibs.org/api/auth/me",
+        "https://api.mangalib.me/api/auth/me",
+    ];
+
     private static async Task<string?> FetchSocialLibCurrentUserIdAsync(
         HttpClient client, string bearerToken, CancellationToken ct)
     {
-        try
+        foreach (var endpoint in SocialLibAuthMeEndpoints)
         {
-            using var msg = CreateSocialLibMessage("https://api.cdnlibs.org/api/auth/me", 1, bearerToken);
-            using var res = await client.SendAsync(msg, ct);
-            if (!res.IsSuccessStatusCode) return null;
-
-            var json = await res.Content.ReadAsStringAsync(ct);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return null;
-
-            int? id = null;
-            if (root.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
+            try
             {
-                id = BrowserSessionDetector.ExtractPositiveInt(dataEl, "id", "user_id", "userId");
-            }
-            if (id is not > 0 && root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
-            {
-                id = BrowserSessionDetector.ExtractPositiveInt(userEl, "id", "user_id", "userId");
-            }
-            id ??= BrowserSessionDetector.ExtractPositiveInt(root, "id", "user_id", "userId");
+                using var msg = CreateSocialLibMessage(endpoint, 1, bearerToken);
+                using var res = await client.SendAsync(msg, ct);
+                if (!res.IsSuccessStatusCode) continue;
 
-            return id is > 0 ? id.Value.ToString(CultureInfo.InvariantCulture) : null;
+                var json = await res.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) continue;
+
+                long? id = null;
+                if (root.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
+                {
+                    id = BrowserSessionDetector.ExtractPositiveLong(dataEl, "id", "user_id", "userId");
+                }
+                if (id is not > 0 && root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
+                {
+                    id = BrowserSessionDetector.ExtractPositiveLong(userEl, "id", "user_id", "userId");
+                }
+                id ??= BrowserSessionDetector.ExtractPositiveLong(root, "id", "user_id", "userId");
+
+                if (id is > 0) return id.Value.ToString(CultureInfo.InvariantCulture);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Try fallback auth/me mirror
+            }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            return null;
-        }
+
+        return null;
     }
 
     private static async Task<(bool Success, string? Json, bool AuthError, bool Is422)> SendSocialLibBookmarksPageAsync(
@@ -771,7 +782,7 @@ public sealed class ImportMediaHandler(
         var trimmed = input.Trim();
 
         static string? PositiveDigits(string candidate) =>
-            int.TryParse(candidate, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
+            long.TryParse(candidate, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
                 ? parsed.ToString(CultureInfo.InvariantCulture)
                 : null;
 

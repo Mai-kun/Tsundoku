@@ -20,7 +20,9 @@ public sealed record SourceInfo(
     /// <summary>True when a browser session / user token is active (e.g. SocialLib or Simkl Auth V2).</summary>
     bool HasSession = false,
     /// <summary>Masked preview of the active browser session token.</summary>
-    string? MaskedSession = null);
+    string? MaskedSession = null,
+    /// <summary>Numeric user ID extracted server-side from the raw session token when available.</summary>
+    long? UserId = null);
 
 /// <summary>
 /// The settings screen's source list. It is produced by asking the container what providers exist,

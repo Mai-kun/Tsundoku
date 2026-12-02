@@ -47,6 +47,7 @@ void main() {
       expect(extractUserIdFromJwt(_makeJwt({'sub': '0'})), isNull);
       expect(extractUserIdFromJwt(_makeJwt({'sub': 0})), isNull);
       expect(extractUserIdFromJwt(_makeJwt({'id': -5})), isNull);
+      expect(extractUserIdFromJwt('eyJ0••••••••hbGc'), isNull);
       expect(extractUserIdFromJwt('invalid-token'), isNull);
       expect(extractUserIdFromJwt(null), isNull);
 

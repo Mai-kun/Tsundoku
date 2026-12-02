@@ -37,7 +37,7 @@ public sealed class GetSourceKeyStatusHandler(
         }
 
         var key = options.Value.GetKey(normalizedId) ?? string.Empty;
-        int? userId = null;
+        long? userId = null;
         if (normalizedId is ImportOnlyKeySources.MangaLib or "sociallib")
         {
             if (string.IsNullOrWhiteSpace(key))

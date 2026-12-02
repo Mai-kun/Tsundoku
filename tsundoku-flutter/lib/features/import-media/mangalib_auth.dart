@@ -45,7 +45,7 @@ String? normalizePositiveUserId(Object? raw) {
 String? extractUserIdFromJwt(String? token) {
   if (token == null) return null;
   var raw = token.trim();
-  if (raw.isEmpty) return null;
+  if (raw.isEmpty || raw.contains('•')) return null;
   if (raw.toLowerCase().startsWith('bearer ')) {
     raw = raw.substring(7).trim();
   }
@@ -88,6 +88,8 @@ class MangalibAuthState {
     this.maskedKey,
     this.userId = '',
   });
+
+  bool get hasActiveSession => connected;
 
   MangalibAuthState copyWith({
     bool? checking,

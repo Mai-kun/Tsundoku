@@ -267,9 +267,14 @@ public class BrowserSessionDetectorTests
         }
 
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"123456"}""")).Should().Be(123456);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"7654321"}""")).Should().Be(7654321);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":7654321}""")).Should().Be(7654321);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"3000000001"}""")).Should().Be(3000000001L);
+        BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":3000000001}""")).Should().Be(3000000001L);
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":654321}""")).Should().Be(654321);
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"user_id":999}""")).Should().Be(999);
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"id":"42"}""")).Should().Be(42);
+        BrowserSessionDetector.TryExtractUserIdFromJwt("eyJ0••••••••hbGc").Should().BeNull();
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":"0"}""")).Should().BeNull();
         BrowserSessionDetector.TryExtractUserIdFromJwt(MakeJwt("""{"sub":0}""")).Should().BeNull();
         BrowserSessionDetector.TryExtractUserIdFromJwt("not-a-jwt").Should().BeNull();

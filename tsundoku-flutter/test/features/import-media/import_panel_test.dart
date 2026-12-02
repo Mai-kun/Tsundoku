@@ -408,4 +408,90 @@ void main() {
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('RequestOptions.receiveTimeout'), findsNothing);
   });
+
+  testWidgets(
+      'MangaLib active session with masked token and null userId sends import without blocking and puts mode/session above sites',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final adapter = _CapturingAdapter()
+      ..mangalibConnected = true
+      ..mangalibUserId = null
+      ..mangalibMaskedKey = 'eyJ0••••••••hbGc';
+    var importCompleted = false;
+
+    await _pumpSubject(
+      tester,
+      onImportCompleted: () => importCompleted = true,
+      adapter: adapter,
+    );
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+
+    // Input is hidden while session is active and no error has occurred yet.
+    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+    expect(find.text('· eyJ0••••••••hbGc'), findsOneWidget);
+    expect(find.byType(TsundokuTextField), findsNothing);
+
+    // Logical block order: mode switcher & session card sit above sites & lists.
+    final modeY = tester.getTopLeft(find.text('Мгновенный сборщик закладок')).dy;
+    final sessionY = tester.getTopLeft(find.text('Сессия SocialLib активна')).dy;
+    final sitesY = tester.getTopLeft(find.text('Сайты экосистемы SocialLib')).dy;
+    final listsY = tester.getTopLeft(find.text('Какие списки импортировать')).dy;
+    expect(modeY, lessThan(sessionY));
+    expect(sessionY, lessThan(sitesY));
+    expect(sitesY, lessThan(listsY));
+
+    // Clicking "Начать импорт" must NOT fail with "Укажите ссылку..." and must POST to server.
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Укажите'), findsNothing);
+    expect(
+      adapter.lastImportRequest?.path,
+      contains('/api/media/import/mangalib-profile'),
+    );
+    expect((adapter.lastImportBody as Map)['profileUrlOrId'], '');
+    expect(importCompleted, isTrue);
+    expect(find.text('Импорт завершён'), findsOneWidget);
+  });
+
+  testWidgets(
+      'MangaLib reveals manual ID input automatically if server asks for userId',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final adapter = _CapturingAdapter()
+      ..mangalibConnected = true
+      ..mangalibUserId = null
+      ..mangalibMaskedKey = 'eyJ0••••••••hbGc'
+      ..importError = (opts) => DioException(
+            requestOptions: opts,
+            type: DioExceptionType.badResponse,
+            response: Response<Map<String, dynamic>>(
+              requestOptions: opts,
+              statusCode: 400,
+              data: <String, dynamic>{
+                'detail':
+                    'Укажите ссылку на профиль или числовой ID пользователя SocialLib.',
+              },
+            ),
+          );
+
+    await _pumpSubject(tester, adapter: adapter);
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TsundokuTextField), findsNothing);
+
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Укажите ссылку на профиль или числовой ID пользователя SocialLib.'),
+      findsOneWidget,
+    );
+    expect(find.byType(TsundokuTextField), findsOneWidget);
+  });
 }

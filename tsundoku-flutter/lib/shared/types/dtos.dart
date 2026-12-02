@@ -1364,6 +1364,7 @@ class SourceInfo {
   final bool? isProxied;
   final bool hasSession;
   final String? maskedSession;
+  final int? userId;
 
   const SourceInfo({
     required this.id,
@@ -1380,9 +1381,12 @@ class SourceInfo {
     required this.isProxied,
     this.hasSession = false,
     this.maskedSession,
+    this.userId,
   });
 
-  factory SourceInfo.fromJson(Map<String, dynamic> json) => SourceInfo(
+  factory SourceInfo.fromJson(Map<String, dynamic> json) {
+    final rawUserId = (json['userId'] as num?)?.toInt();
+    return SourceInfo(
         id: json['id'] as String,
         name: json['name'] as String,
         description: json['description'] as String,
@@ -1398,7 +1402,9 @@ class SourceInfo {
         isProxied: json['isProxied'] as bool?,
         hasSession: json['hasSession'] as bool? ?? false,
         maskedSession: json['maskedSession'] as String?,
+        userId: rawUserId != null && rawUserId > 0 ? rawUserId : null,
       );
+  }
 
   SourceInfo copyWith({
     String? id,
@@ -1415,6 +1421,7 @@ class SourceInfo {
     bool? isProxied,
     bool? hasSession,
     String? maskedSession,
+    int? userId,
   }) =>
       SourceInfo(
         id: id ?? this.id,
@@ -1431,6 +1438,7 @@ class SourceInfo {
         isProxied: isProxied ?? this.isProxied,
         hasSession: hasSession ?? this.hasSession,
         maskedSession: maskedSession ?? this.maskedSession,
+        userId: userId ?? this.userId,
       );
 
   @override

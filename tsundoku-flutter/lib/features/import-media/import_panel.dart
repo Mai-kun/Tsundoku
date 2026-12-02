@@ -457,6 +457,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return trimmed;
   }
 
+  bool _isUserIdRequiredError(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('id пользователя') ||
+        lower.contains('user id') ||
+        lower.contains('userid') ||
+        lower.contains('укажите ссылку') ||
+        lower.contains('числовой id');
+  }
+
   Future<void> _detectMangalibBrowser() async {
     setState(() {
       _mangalibDetectBusy = true;
@@ -546,8 +555,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
       final authId = normalizePositiveUserId(auth.userId);
       final idOrUrl = manualInput ?? authId ?? '';
-      if (!auth.connected && idOrUrl.isEmpty) {
-        setState(() => _error = t.importModal.mangalibAuth.userIdRequired);
+      if (!auth.hasActiveSession && idOrUrl.isEmpty) {
+        setState(() {
+          _mangalibShowManualId = true;
+          _error = t.importModal.mangalibAuth.userIdRequired;
+        });
         return;
       }
     } else {
@@ -656,8 +668,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     } catch (caught) {
       if (mounted) {
+        final msg = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
         setState(() {
-          _error = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
+          if (mangalibCollector && _isUserIdRequiredError(msg)) {
+            _mangalibShowManualId = true;
+          }
+          _error = msg;
         });
       }
     } finally {
@@ -1436,7 +1452,38 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         ),
         const SizedBox(height: 10),
 
-        // 1. Sites selection card
+        // 1. Mode switcher: Collector vs File
+        TsundokuSegmentedControl<String>(
+          value: _mangalibMode,
+          options: [
+            SegmentedOption(
+              value: 'collector',
+              label: t.importModal.instantCollector,
+            ),
+            SegmentedOption(
+              value: 'file',
+              label: t.importModal.fileJsonCsv,
+            ),
+          ],
+          onChanged: (val) {
+            setState(() => _mangalibMode = val);
+            _persistPreset();
+          },
+        ),
+        const SizedBox(height: 12),
+
+        // 2. Active session / profile / file card
+        if (_mangalibMode == 'collector') ...[
+          _buildMangaLibCollectorCard(mangalibAuth, t, theme),
+        ] else ...[
+          _buildFileDropArea(
+            hint: t.importModal.supportsMangaLibFiles,
+            st: st,
+          ),
+        ],
+        const SizedBox(height: 12),
+
+        // 3. Sites selection card
         Container(
           padding: const EdgeInsets.all(14), // p-3.5
           decoration: BoxDecoration(
@@ -1568,7 +1615,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         ),
         const SizedBox(height: 12),
 
-        // 2. Folders selection card
+        // 4. Folders selection card
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1683,36 +1730,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        // 3. Tabs: Collector vs File
-        TsundokuSegmentedControl<String>(
-          value: _mangalibMode,
-          options: [
-            SegmentedOption(
-              value: 'collector',
-              label: t.importModal.instantCollector,
-            ),
-            SegmentedOption(
-              value: 'file',
-              label: t.importModal.fileJsonCsv,
-            ),
-          ],
-          onChanged: (val) {
-            setState(() => _mangalibMode = val);
-            _persistPreset();
-          },
-        ),
-        const SizedBox(height: 12),
-
-        if (_mangalibMode == 'collector') ...[
-          _buildMangaLibCollectorCard(mangalibAuth, t, theme),
-        ] else ...[
-          _buildFileDropArea(
-            hint: t.importModal.supportsMangaLibFiles,
-            st: st,
-          ),
-        ],
       ],
     );
   }

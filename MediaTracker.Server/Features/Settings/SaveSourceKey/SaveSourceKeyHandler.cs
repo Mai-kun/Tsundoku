@@ -12,7 +12,7 @@ namespace MediaTracker.Server.Features.Settings.SaveSourceKey;
 
 public sealed record SaveSourceKeyCommand(string SourceId, string? ApiKey);
 
-public sealed record SaveSourceKeyResponse(bool Success, bool HasKey, string? MaskedKey, int? UserId = null);
+public sealed record SaveSourceKeyResponse(bool Success, bool HasKey, string? MaskedKey, long? UserId = null);
 
 public interface ISaveSourceKeyHandler
 {
@@ -50,7 +50,7 @@ public sealed class SaveSourceKeyHandler(
         options.Value.SetKey(normalizedId, key);
 
         // Keep "sociallib" (Sources tab) and "mangalib" (Import panel) synchronized.
-        int? userId = null;
+        long? userId = null;
         if (normalizedId is ImportOnlyKeySources.MangaLib or "sociallib")
         {
             var siblingId = normalizedId == ImportOnlyKeySources.MangaLib ? "sociallib" : ImportOnlyKeySources.MangaLib;

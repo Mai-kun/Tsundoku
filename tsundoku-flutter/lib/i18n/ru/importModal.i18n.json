@@ -193,5 +193,23 @@
   "templateCsvLabel": "CSV-заголовки",
   "templateJsonLabel": "Пример JSON",
   "title": "Импорт медиатеки",
-  "total": "Всего найдено"
+  "total": "Всего найдено",
+  "preview": {
+    "title": "Предпросмотр импорта",
+    "subtitle": "Проверьте список и выберите тайтлы для переноса в медиатеку",
+    "foundLabel": "Найдено: {count: num}",
+    "selectedLabel": "Выбрано к импорту: {count: num}",
+    "existingLabel": "Уже в медиатеке: {count: num}",
+    "allChip": "Все ({count: num})",
+    "allSitesChip": "Все сайты",
+    "searchPlaceholder": "Поиск по названию, оригиналу или автору…",
+    "selectAllVisible": "Выбрать все видимые",
+    "deselectAllVisible": "Снять выбор с видимых",
+    "uncheckExisting": "Снять галочки с уже существующих в медиатеке",
+    "alreadyInLibrary": "Уже в медиатеке",
+    "emptyFilter": "По текущим фильтрам тайтлов не найдено",
+    "cancel": "Отмена",
+    "commitButton": "Импортировать выбранные ({count: num})",
+    "committing": "Импортируем..."
+  }
 }

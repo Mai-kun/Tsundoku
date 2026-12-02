@@ -583,8 +583,11 @@ class TsundokuApi {
     return false;
   }
 
-  Future<Response<T>> _fetch<T>(RequestOptions opts) async {
-    onRequestStart?.call();
+  Future<Response<T>> _fetch<T>(
+    RequestOptions opts, {
+    bool trackActivity = true,
+  }) async {
+    if (trackActivity) onRequestStart?.call();
     try {
       var attempt = 0;
       while (true) {
@@ -600,7 +603,7 @@ class TsundokuApi {
         }
       }
     } finally {
-      onRequestEnd?.call();
+      if (trackActivity) onRequestEnd?.call();
     }
   }
 
@@ -664,6 +667,7 @@ class TsundokuApi {
     String? contentType,
     Duration? sendTimeout,
     Duration? receiveTimeout,
+    bool trackActivity = true,
   }) async {
     final response = await _fetch<dynamic>(_opts(
       path,
@@ -674,7 +678,7 @@ class TsundokuApi {
       contentType: contentType,
       sendTimeout: sendTimeout,
       receiveTimeout: receiveTimeout,
-    ));
+    ), trackActivity: trackActivity);
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
@@ -692,6 +696,7 @@ class TsundokuApi {
     String? contentType,
     Duration? sendTimeout,
     Duration? receiveTimeout,
+    bool trackActivity = true,
   }) async {
     final response = await _fetch<dynamic>(_opts(
       path,
@@ -702,7 +707,7 @@ class TsundokuApi {
       contentType: contentType,
       sendTimeout: sendTimeout,
       receiveTimeout: receiveTimeout,
-    ));
+    ), trackActivity: trackActivity);
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
@@ -1134,6 +1139,41 @@ class TsundokuApi {
       MangaLibProfilePayload payload) =>
       requestJson<ImportResultDto>(
         '$mediaEndpoint/import/mangalib-profile',
+        method: 'POST',
+        body: payload.toJson(),
+        contentType: 'application/json',
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
+        parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
+      );
+
+  Future<ImportPreviewResponseDto> previewImportFile(FormData formData) =>
+      requestJson<ImportPreviewResponseDto>(
+        '$mediaEndpoint/import/preview',
+        method: 'POST',
+        body: formData,
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
+        parse: (json) =>
+            ImportPreviewResponseDto.fromJson(json as Map<String, dynamic>),
+      );
+
+  Future<ImportPreviewResponseDto> previewImportProfile(
+          ImportPreviewRequest payload) =>
+      requestJson<ImportPreviewResponseDto>(
+        '$mediaEndpoint/import/preview',
+        method: 'POST',
+        body: payload.toJson(),
+        contentType: 'application/json',
+        sendTimeout: importTimeout,
+        receiveTimeout: importTimeout,
+        parse: (json) =>
+            ImportPreviewResponseDto.fromJson(json as Map<String, dynamic>),
+      );
+
+  Future<ImportResultDto> commitImport(ImportCommitRequest payload) =>
+      requestJson<ImportResultDto>(
+        '$mediaEndpoint/import/commit',
         method: 'POST',
         body: payload.toJson(),
         contentType: 'application/json',
@@ -1798,6 +1838,7 @@ class TsundokuApi {
 
   Future<UpdateCheckResult> checkAppUpdate() => requestJson<UpdateCheckResult>(
         '/api/settings/update/check',
+        trackActivity: false,
         parse: (json) =>
             UpdateCheckResult.fromJson(json as Map<String, dynamic>),
       );
@@ -1806,11 +1847,13 @@ class TsundokuApi {
         '/api/system/updates/apply',
         method: 'POST',
         receiveTimeout: const Duration(minutes: 5),
+        trackActivity: false,
       );
 
   Future<UpdateInstallProgress> getUpdateProgress() =>
       requestJson<UpdateInstallProgress>(
         '/api/system/updates/progress',
+        trackActivity: false,
         parse: (json) =>
             UpdateInstallProgress.fromJson(json as Map<String, dynamic>),
       );

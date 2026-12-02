@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/update_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/network_activity.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
@@ -13,6 +15,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   int storageCallCount = 0;
   int progressCallCount = 0;
+  Completer<void>? checkGate;
 
   List<Map<String, dynamic>> progressSequence = [
     {
@@ -48,6 +51,10 @@ class _CapturingAdapter implements HttpClientAdapter {
     final path = options.path;
 
     if (path.contains('/api/settings/update/check')) {
+      final gate = checkGate;
+      if (gate != null && !gate.isCompleted) {
+        await gate.future;
+      }
       return ResponseBody.fromString(
         jsonEncode(updateCheckResponse),
         200,
@@ -104,11 +111,36 @@ class _CapturingAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-Widget _buildSubject({_CapturingAdapter? adapter}) {
+Widget _buildSubject({
+  _CapturingAdapter? adapter,
+  ProviderContainer? container,
+}) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
+  final api = TsundokuApi(dio);
+  if (container != null) {
+    api
+      ..onRequestStart =
+          (() => container.read(networkActivityProvider.notifier).begin())
+      ..onRequestEnd =
+          (() => container.read(networkActivityProvider.notifier).end());
+    return UncontrolledProviderScope(
+      container: container,
+      child: ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+        ],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          home: const Scaffold(
+            body: UpdateTab(),
+          ),
+        ),
+      ),
+    );
+  }
   return ProviderScope(
     overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      apiClientProvider.overrideWithValue(api),
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
@@ -318,5 +350,39 @@ void main() {
     );
     expect(find.text('Скачать и установить обновление'), findsNothing);
     expect(find.text('Открыть на GitHub'), findsOneWidget);
+  });
+
+  testWidgets(
+      'UpdateTab shows only one spinner inside check button and does not increment networkActivity',
+      (tester) async {
+    final gate = Completer<void>();
+    final adapter = _CapturingAdapter()..checkGate = gate;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject(
+      adapter: adapter,
+      container: container,
+    ));
+    // Flush post-frame callback so _handleCheckUpdate starts while checkGate is pending.
+    await tester.pump();
+    await tester.pump();
+
+    // Exactly 1 spinner on screen (inside the button), version text preserved on the left,
+    // and global networkActivity stays 0.
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Версия: 0.1.0'), findsOneWidget);
+    expect(container.read(networkActivityProvider), 0);
+    expect(container.read(networkActivityLoadingProvider), isFalse);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Версия: 1.2.0'), findsOneWidget);
+    expect(container.read(networkActivityProvider), 0);
   });
 }

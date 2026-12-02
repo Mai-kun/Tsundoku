@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
@@ -16,6 +17,7 @@ import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -91,7 +93,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   ];
   final bool _mangalibIncludeCustomFolders = true;
   bool _mangalibDetectBusy = false;
-  bool _mangalibShowManualId = false;
 
   // Common options
   bool _skipDuplicates = true;
@@ -141,6 +142,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   List<CustomListSummary> _lists = const <CustomListSummary>[];
   bool _busy = false;
   String? _error;
+  ImportPreviewResponseDto? _preview;
   ImportResultDto? _result;
   bool _showSkippedTitles = false;
   bool _templateCopied = false;
@@ -168,7 +170,16 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           _mangalibProfileController.text.isNotEmpty) {
         _mangalibProfileController.clear();
       }
+      _syncMangalibProfileFromAuth(ref.read(mangalibAuthProvider).userId);
     });
+  }
+
+  void _syncMangalibProfileFromAuth(Object? authUserId) {
+    final validId = normalizePositiveUserId(authUserId);
+    if (validId == null) return;
+    if (_sanitizeProfileInput(_mangalibProfileController.text) == null) {
+      _mangalibProfileController.text = validId;
+    }
   }
 
   @override
@@ -457,15 +468,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return trimmed;
   }
 
-  bool _isUserIdRequiredError(String message) {
-    final lower = message.toLowerCase();
-    return lower.contains('id пользователя') ||
-        lower.contains('user id') ||
-        lower.contains('userid') ||
-        lower.contains('укажите ссылку') ||
-        lower.contains('числовой id');
-  }
-
   Future<void> _detectMangalibBrowser() async {
     setState(() {
       _mangalibDetectBusy = true;
@@ -482,6 +484,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             _mangalibProfileController.text.isNotEmpty) {
           _mangalibProfileController.clear();
         }
+        _syncMangalibProfileFromAuth(
+          res.userId ?? ref.read(mangalibAuthProvider).userId,
+        );
       } else if (mounted) {
         final t = ref.read(tProvider);
         setState(() {
@@ -557,7 +562,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       final idOrUrl = manualInput ?? authId ?? '';
       if (!auth.hasActiveSession && idOrUrl.isEmpty) {
         setState(() {
-          _mangalibShowManualId = true;
           _error = t.importModal.mangalibAuth.userIdRequired;
         });
         return;
@@ -592,87 +596,62 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
     try {
       final api = ref.read(apiClientProvider);
-      final targetListId =
-          _addToList && _listMode == 'existing' ? _targetListId : null;
-      final newListName = _addToList && _listMode == 'new'
-          ? _newListNameController.text.trim()
-          : null;
-
-      ImportResultDto res;
+      final statusIds = _selectedStatuses.toList()..sort();
+      ImportPreviewResponseDto preview;
 
       if (anilistProfile) {
-        res = await api.importAniListProfile(AniListProfilePayload(
+        preview = await api.previewImportProfile(ImportPreviewRequest(
+          provider: 'anilist',
           username: _anilistUsernameController.text.trim(),
-          createList: _addToList,
-          targetListId: targetListId,
-          newListName: newListName,
-          skipDuplicates: _skipDuplicates,
+          statusIds: statusIds,
         ));
       } else if (steamProfile) {
         final val = _steamProfileController.text.trim();
         final isNumeric = RegExp(r'^\d+$').hasMatch(val);
-        res = await api.importSteamProfile(SteamImportPayload(
+        final apiKey = _steamApiKeyController.text.trim();
+        preview = await api.previewImportProfile(ImportPreviewRequest(
+          provider: 'steam',
           steamId: isNumeric ? val : null,
           profileUrl: isNumeric ? null : val,
-          steamApiKey: _steamApiKeyController.text.trim().isNotEmpty
-              ? _steamApiKeyController.text.trim()
-              : null,
-          skipDuplicates: _skipDuplicates,
-          targetListId: targetListId,
-          newListName: newListName,
+          steamApiKey: apiKey.isNotEmpty ? apiKey : null,
           minPlaytimeMinutes: _steamSkipShortSessions ? 120 : null,
-          syncAchievements: _steamSyncAchievements,
         ));
 
-        if (_saveSteamKey &&
-            _steamApiKeyController.text.trim().isNotEmpty) {
-          await api.saveSourceKey(
-              'steam', _steamApiKeyController.text.trim());
+        if (_saveSteamKey && apiKey.isNotEmpty) {
+          await api.saveSourceKey('steam', apiKey);
         }
       } else if (mangalibCollector) {
         final auth = ref.read(mangalibAuthProvider);
         final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
         final authId = normalizePositiveUserId(auth.userId);
         final idOrUrl = manualInput ?? authId ?? '';
-        res = await api.importMangaLibProfile(MangaLibProfilePayload(
+        preview = await api.previewImportProfile(ImportPreviewRequest(
+          provider: 'mangalib',
           profileUrlOrId: idOrUrl,
           siteIds: _mangalibSites,
-          bearerToken: null,
-          statusIds: null,
+          statusIds: statusIds,
           includeCustomFolders: _mangalibIncludeCustomFolders,
-          skipDuplicates: _skipDuplicates,
-          targetListId: targetListId,
-          newListName: newListName,
         ));
       } else {
-        final formMap = <String, dynamic>{
+        final formData = FormData.fromMap(<String, dynamic>{
           'file': MultipartFile.fromBytes(
             _file!.bytes,
             filename: _file!.name,
           ),
           'provider': _provider.id,
-          'skipDuplicates': _skipDuplicates,
-        };
-        if (targetListId != null) formMap['targetListId'] = targetListId;
-        if (newListName != null) formMap['newListName'] = newListName;
-        final formData = FormData.fromMap(formMap);
-        res = await api.importFile(formData);
+        });
+        preview = await api.previewImportFile(formData);
       }
 
       if (mounted) {
         setState(() {
-          _result = res;
+          _preview = preview;
         });
-        widget.onImportCompleted?.call();
-        _loadListsAndSources();
       }
     } catch (caught) {
       if (mounted) {
         final msg = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
         setState(() {
-          if (mangalibCollector && _isUserIdRequiredError(msg)) {
-            _mangalibShowManualId = true;
-          }
           _error = msg;
         });
       }
@@ -683,8 +662,35 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
+  Future<void> _commitPreviewSelection(
+      List<ParsedMediaItemDto> selectedItems) async {
+    final api = ref.read(apiClientProvider);
+    final targetListId =
+        _addToList && _listMode == 'existing' ? _targetListId : null;
+    final newListName = _addToList && _listMode == 'new'
+        ? _newListNameController.text.trim()
+        : null;
+
+    final res = await api.commitImport(ImportCommitRequest(
+      items: selectedItems,
+      skipDuplicates: _skipDuplicates,
+      targetListId: targetListId,
+      newListName: newListName,
+    ));
+
+    if (mounted) {
+      setState(() {
+        _preview = null;
+        _result = res;
+      });
+      widget.onImportCompleted?.call();
+      _loadListsAndSources();
+    }
+  }
+
   void _resetResult() {
     setState(() {
+      _preview = null;
       _result = null;
       _file = null;
       _error = null;
@@ -696,105 +702,123 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
+    ref.listen<MangalibAuthState>(mangalibAuthProvider, (_, next) {
+      _syncMangalibProfileFromAuth(next.userId);
+    });
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
       children: [
-        // Section Header (space-y-6 = 24px)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.importModal.title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+            // Section Header (space-y-6 = 24px)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.importModal.title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4), // mt-1 = 4
+                      Text(
+                        t.importModal.description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: theme.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4), // mt-1 = 4
-                  Text(
-                    t.importModal.description,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.textMuted,
-                    ),
+                ),
+                if (widget.showCloseButton && widget.onClose != null) ...[
+                  const SizedBox(width: 8),
+                  TsundokuButton(
+                    variant: ButtonVariant.ghost,
+                    size: ButtonSize.sm,
+                    iconOnly: true,
+                    onPressed: widget.onClose,
+                    child: const Icon(LucideIcons.x, size: 18),
                   ),
                 ],
-              ),
+              ],
             ),
-            if (widget.showCloseButton && widget.onClose != null) ...[
-              const SizedBox(width: 8),
-              TsundokuButton(
-                variant: ButtonVariant.ghost,
-                size: ButtonSize.sm,
-                iconOnly: true,
-                onPressed: widget.onClose,
-                child: const Icon(LucideIcons.x, size: 18),
-              ),
+            const SizedBox(height: 24), // space-y-6 = 24px
+
+            // Success result banner
+            if (_result != null) ...[
+              _buildResultBanner(t, theme),
+            ],
+
+            if (_result == null) ...[
+              // Block 1: Provider Selection Rail
+              _buildProviderSelector(theme, t),
+              const SizedBox(height: 24),
+
+              // Block 2: Provider Specific Settings
+              _buildProviderBody(t, theme),
+              const SizedBox(height: 24),
+
+              // Block 3: Common Options (Duplicates + Destination List)
+              _buildCommonOptions(t, theme),
+              const SizedBox(height: 24),
+
+              // Error alert
+              if (_error != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(14), // p-3.5 = 14
+                  decoration: BoxDecoration(
+                    color: const Color(0x1AF43F5E), // rose-500/10
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: const Color(0x40F43F5E)), // rose-400/25
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.alertCircle,
+                        size: 16,
+                        color: Color(0xFFFB7185), // rose-400
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFFECDD3), // rose-200
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+
+              // Block 4: Footer action button
+              _buildSubmitButton(t, theme),
             ],
           ],
         ),
-        const SizedBox(height: 24), // space-y-6 = 24px
-
-        // Success result banner
-        if (_result != null) ...[
-          _buildResultBanner(t, theme),
-        ],
-
-        if (_result == null) ...[
-          // Block 1: Provider Selection Rail
-          _buildProviderSelector(theme, t),
-          const SizedBox(height: 24),
-
-          // Block 2: Provider Specific Settings
-          _buildProviderBody(t, theme),
-          const SizedBox(height: 24),
-
-          // Block 3: Common Options (Duplicates + Destination List)
-          _buildCommonOptions(t, theme),
-          const SizedBox(height: 24),
-
-          // Error alert
-          if (_error != null) ...[
-            Container(
-              padding: const EdgeInsets.all(14), // p-3.5 = 14
-              decoration: BoxDecoration(
-                color: const Color(0x1AF43F5E), // rose-500/10
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0x40F43F5E)), // rose-400/25
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    LucideIcons.alertCircle,
-                    size: 16,
-                    color: Color(0xFFFB7185), // rose-400
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFFECDD3), // rose-200
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Block 4: Footer action button
-          _buildSubmitButton(t, theme),
-        ],
+        TsundokuOverlayModal(
+          isOpen: _preview != null,
+          modal: ImportPreviewModal(
+            isOpen: _preview != null,
+            preview: _preview,
+            initialSkipDuplicates: _skipDuplicates,
+            onClose: () => setState(() => _preview = null),
+            onConfirmCommit: _commitPreviewSelection,
+          ),
+        ),
       ],
     );
   }
@@ -1806,36 +1830,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ],
                 );
 
-                final actions = Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    TsundokuButton(
-                      variant: ButtonVariant.secondary,
-                      size: ButtonSize.sm,
-                      onPressed:
-                          _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                      loading: _mangalibDetectBusy,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.refreshCw, size: 13),
-                          const SizedBox(width: 6),
-                          Text(authCopy.refreshSession),
-                        ],
-                      ),
-                    ),
-                    TsundokuButton(
-                      variant: ButtonVariant.ghost,
-                      size: ButtonSize.sm,
-                      onPressed: () {
-                        setState(() {
-                          _mangalibShowManualId = !_mangalibShowManualId;
-                        });
-                      },
-                      child: Text(authCopy.enterOtherId),
-                    ),
-                  ],
+                final refreshAction = TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.sm,
+                  onPressed:
+                      _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                  loading: _mangalibDetectBusy,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.refreshCw, size: 13),
+                      const SizedBox(width: 6),
+                      Text(authCopy.refreshSession),
+                    ],
+                  ),
                 );
 
                 if (constraints.maxWidth >= 560) {
@@ -1844,7 +1852,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     children: [
                       Expanded(child: statusBlock),
                       const SizedBox(width: 12),
-                      actions,
+                      refreshAction,
                     ],
                   );
                 }
@@ -1853,30 +1861,28 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   children: [
                     statusBlock,
                     const SizedBox(height: 12),
-                    actions,
+                    refreshAction,
                   ],
                 );
               },
             ),
-            if (_mangalibShowManualId) ...[
-              const SizedBox(height: 12),
-              Divider(color: Colors.white.withAlpha(15), height: 1),
-              const SizedBox(height: 12),
-              Text(
-                authCopy.profileInputLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: theme.textSecondary,
-                ),
+            const SizedBox(height: 12),
+            Divider(color: Colors.white.withAlpha(15), height: 1),
+            const SizedBox(height: 12),
+            Text(
+              authCopy.profileInputLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: theme.textSecondary,
               ),
-              const SizedBox(height: 6),
-              TsundokuTextField(
-                controller: _mangalibProfileController,
-                onSubmitted: (_) => _runImport(),
-                placeholder: authCopy.profileInputPlaceholder,
-              ),
-            ],
+            ),
+            const SizedBox(height: 6),
+            TsundokuTextField(
+              controller: _mangalibProfileController,
+              onSubmitted: (_) => _runImport(),
+              placeholder: authCopy.profileInputPlaceholder,
+            ),
           ] else ...[
             Text(
               authCopy.profileInputLabel,

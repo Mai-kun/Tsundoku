@@ -1575,6 +1575,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get templateJsonLabel => 'Пример JSON';
 	@override String get title => 'Импорт медиатеки';
 	@override String get total => 'Всего найдено';
+	@override late final _Translations$importModal$preview$ru preview = _Translations$importModal$preview$ru._(_root);
 }
 
 // Path: library
@@ -2839,6 +2840,31 @@ class _Translations$importModal$mangalibAuth$ru extends Translations$importModal
 	@override String get sessionActive => 'Сессия SocialLib активна';
 	@override String get sessionReadyHint => 'Токен подключён. Выберите нужные сайты и папки ниже и нажмите «Начать импорт».';
 	@override String get userIdRequired => 'Укажите User ID или ссылку на профиль SocialLib.';
+}
+
+// Path: importModal.preview
+class _Translations$importModal$preview$ru extends Translations$importModal$preview$en {
+	_Translations$importModal$preview$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Предпросмотр импорта';
+	@override String get subtitle => 'Проверьте список и выберите тайтлы для переноса в медиатеку';
+	@override String foundLabel({required num count}) => 'Найдено: ${count}';
+	@override String selectedLabel({required num count}) => 'Выбрано к импорту: ${count}';
+	@override String existingLabel({required num count}) => 'Уже в медиатеке: ${count}';
+	@override String allChip({required num count}) => 'Все (${count})';
+	@override String get allSitesChip => 'Все сайты';
+	@override String get searchPlaceholder => 'Поиск по названию, оригиналу или автору…';
+	@override String get selectAllVisible => 'Выбрать все видимые';
+	@override String get deselectAllVisible => 'Снять выбор с видимых';
+	@override String get uncheckExisting => 'Снять галочки с уже существующих в медиатеке';
+	@override String get alreadyInLibrary => 'Уже в медиатеке';
+	@override String get emptyFilter => 'По текущим фильтрам тайтлов не найдено';
+	@override String get cancel => 'Отмена';
+	@override String commitButton({required num count}) => 'Импортировать выбранные (${count})';
+	@override String get committing => 'Импортируем...';
 }
 
 // Path: searchModal.actions
@@ -5044,6 +5070,22 @@ extension on TranslationsRu {
 			'importModal.templateJsonLabel' => 'Пример JSON',
 			'importModal.title' => 'Импорт медиатеки',
 			'importModal.total' => 'Всего найдено',
+			'importModal.preview.title' => 'Предпросмотр импорта',
+			'importModal.preview.subtitle' => 'Проверьте список и выберите тайтлы для переноса в медиатеку',
+			'importModal.preview.foundLabel' => ({required num count}) => 'Найдено: ${count}',
+			'importModal.preview.selectedLabel' => ({required num count}) => 'Выбрано к импорту: ${count}',
+			'importModal.preview.existingLabel' => ({required num count}) => 'Уже в медиатеке: ${count}',
+			'importModal.preview.allChip' => ({required num count}) => 'Все (${count})',
+			'importModal.preview.allSitesChip' => 'Все сайты',
+			'importModal.preview.searchPlaceholder' => 'Поиск по названию, оригиналу или автору…',
+			'importModal.preview.selectAllVisible' => 'Выбрать все видимые',
+			'importModal.preview.deselectAllVisible' => 'Снять выбор с видимых',
+			'importModal.preview.uncheckExisting' => 'Снять галочки с уже существующих в медиатеке',
+			'importModal.preview.alreadyInLibrary' => 'Уже в медиатеке',
+			'importModal.preview.emptyFilter' => 'По текущим фильтрам тайтлов не найдено',
+			'importModal.preview.cancel' => 'Отмена',
+			'importModal.preview.commitButton' => ({required num count}) => 'Импортировать выбранные (${count})',
+			'importModal.preview.committing' => 'Импортируем...',
 			'library.collectionLabel' => 'Медиатека',
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
@@ -5085,6 +5127,8 @@ extension on TranslationsRu {
 			'progress.remainPlayVerb' => 'До финала',
 			'progress.remainReadVerb' => 'Осталось читать',
 			'progress.remainWatchVerb' => 'Осталось смотреть',
+			_ => null,
+		} ?? switch (path) {
 			'progress.remainingOf' => ({required num remaining, required num total}) => 'Осталось ${remaining} из ${total}',
 			'progress.remainingTimeLabel' => 'Осталось',
 			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
@@ -5101,8 +5145,6 @@ extension on TranslationsRu {
 			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · всего ${totalDuration}',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Глава',
-			_ => null,
-		} ?? switch (path) {
 			'progress.unitNounPage' => 'Страница',
 			'progress.unitNounSeries' => 'Серия',
 			'progress.unitShortCh' => 'гл.',
@@ -5599,6 +5641,8 @@ extension on TranslationsRu {
 			'stats.moviesCompleted' => 'Просмотрено фильмов',
 			'stats.pages' => 'Страниц прочитано',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} стр.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.pagesShort' => 'стр.',
 			'stats.planned' => 'В планах',
 			'stats.plannedItems' => 'Запланировано',
@@ -5615,8 +5659,6 @@ extension on TranslationsRu {
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.disappointment' => 'Главное разочарование',
 			'stats.taste.disappointmentHint' => 'Мир в восторге, а вы — нет',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.divergenceBadge' => 'Разрыв',
 			'stats.taste.divergenceEmpty' => 'Пока нет тайтлов с оценкой и внешним рейтингом.',
 			'stats.taste.divergenceTitle' => 'Я против всего мира',

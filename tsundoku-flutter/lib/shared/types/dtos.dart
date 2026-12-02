@@ -631,6 +631,340 @@ class MangaLibProfilePayload {
   int get hashCode => toJson().hashCode;
 }
 
+/// Предпросмотр одного элемента импорта (1:1 с `ParsedMediaItemDto` на сервере).
+/// Поддерживает полный round-trip через `toJson()` в `POST /api/media/import/commit`.
+class ParsedMediaItemDto {
+  final String title;
+  final String type;
+  final int status;
+  final int? score;
+  final int? currentProgress;
+  final int? totalCount;
+  final String? author;
+  final int? releaseYear;
+  final String? watchedAt;
+  final String? externalId;
+  final String? externalSource;
+  final String? coverUrl;
+  final String? description;
+  final String? genres;
+  final String? releaseDate;
+  final String? endDate;
+  final String? releaseStatus;
+  final String? romajiTitle;
+  final String? originalTitle;
+  final double? rating;
+  final int? ratingVotes;
+  final String? studio;
+  final String? director;
+  final int? durationMinutes;
+  final String? platform;
+  final int? currentVolumes;
+  final int? totalVolumes;
+  final String? folderName;
+  final bool? isCustomFolder;
+  final String? notes;
+  final String previewId;
+  final String sourceProvider;
+  final String? sourceSiteName;
+  final String sourceListName;
+  final bool isExistingInLibrary;
+
+  const ParsedMediaItemDto({
+    required this.title,
+    required this.type,
+    required this.status,
+    this.score,
+    this.currentProgress,
+    this.totalCount,
+    this.author,
+    this.releaseYear,
+    this.watchedAt,
+    this.externalId,
+    this.externalSource,
+    this.coverUrl,
+    this.description,
+    this.genres,
+    this.releaseDate,
+    this.endDate,
+    this.releaseStatus,
+    this.romajiTitle,
+    this.originalTitle,
+    this.rating,
+    this.ratingVotes,
+    this.studio,
+    this.director,
+    this.durationMinutes,
+    this.platform,
+    this.currentVolumes,
+    this.totalVolumes,
+    this.folderName,
+    this.isCustomFolder,
+    this.notes,
+    this.previewId = '',
+    this.sourceProvider = '',
+    this.sourceSiteName,
+    this.sourceListName = '',
+    this.isExistingInLibrary = false,
+  });
+
+  static int _parseStatus(Object? raw) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) {
+      final asInt = int.tryParse(raw.trim());
+      if (asInt != null) return asInt;
+      switch (raw.trim().toLowerCase()) {
+        case 'planned':
+          return 0;
+        case 'inprogress':
+        case 'in_progress':
+          return 1;
+        case 'completed':
+          return 2;
+        case 'onhold':
+        case 'on_hold':
+          return 3;
+        case 'dropped':
+          return 4;
+      }
+    }
+    return 0;
+  }
+
+  factory ParsedMediaItemDto.fromJson(Map<String, dynamic> json) =>
+      ParsedMediaItemDto(
+        title: (json['title'] as String?) ?? '',
+        type: (json['type'] as String?) ?? 'book',
+        status: _parseStatus(json['status']),
+        score: (json['score'] as num?)?.toInt(),
+        currentProgress: (json['currentProgress'] as num?)?.toInt(),
+        totalCount: (json['totalCount'] as num?)?.toInt(),
+        author: json['author'] as String?,
+        releaseYear: (json['releaseYear'] as num?)?.toInt(),
+        watchedAt: json['watchedAt'] as String?,
+        externalId: json['externalId'] as String?,
+        externalSource: json['externalSource'] as String?,
+        coverUrl: json['coverUrl'] as String?,
+        description: json['description'] as String?,
+        genres: json['genres'] as String?,
+        releaseDate: json['releaseDate'] as String?,
+        endDate: json['endDate'] as String?,
+        releaseStatus: json['releaseStatus'] as String?,
+        romajiTitle: json['romajiTitle'] as String?,
+        originalTitle: json['originalTitle'] as String?,
+        rating: (json['rating'] as num?)?.toDouble(),
+        ratingVotes: (json['ratingVotes'] as num?)?.toInt(),
+        studio: json['studio'] as String?,
+        director: json['director'] as String?,
+        durationMinutes: (json['durationMinutes'] as num?)?.toInt(),
+        platform: json['platform'] as String?,
+        currentVolumes: (json['currentVolumes'] as num?)?.toInt(),
+        totalVolumes: (json['totalVolumes'] as num?)?.toInt(),
+        folderName: json['folderName'] as String?,
+        isCustomFolder: json['isCustomFolder'] as bool?,
+        notes: json['notes'] as String?,
+        previewId: (json['previewId'] as String?) ?? '',
+        sourceProvider: (json['sourceProvider'] as String?) ?? '',
+        sourceSiteName: json['sourceSiteName'] as String?,
+        sourceListName: (json['sourceListName'] as String?) ?? '',
+        isExistingInLibrary: (json['isExistingInLibrary'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'title': title,
+        'type': type,
+        'status': status,
+        if (score != null) 'score': score,
+        if (currentProgress != null) 'currentProgress': currentProgress,
+        if (totalCount != null) 'totalCount': totalCount,
+        if (author != null) 'author': author,
+        if (releaseYear != null) 'releaseYear': releaseYear,
+        if (watchedAt != null) 'watchedAt': watchedAt,
+        if (externalId != null) 'externalId': externalId,
+        if (externalSource != null) 'externalSource': externalSource,
+        if (coverUrl != null) 'coverUrl': coverUrl,
+        if (description != null) 'description': description,
+        if (genres != null) 'genres': genres,
+        if (releaseDate != null) 'releaseDate': releaseDate,
+        if (endDate != null) 'endDate': endDate,
+        if (releaseStatus != null) 'releaseStatus': releaseStatus,
+        if (romajiTitle != null) 'romajiTitle': romajiTitle,
+        if (originalTitle != null) 'originalTitle': originalTitle,
+        if (rating != null) 'rating': rating,
+        if (ratingVotes != null) 'ratingVotes': ratingVotes,
+        if (studio != null) 'studio': studio,
+        if (director != null) 'director': director,
+        if (durationMinutes != null) 'durationMinutes': durationMinutes,
+        if (platform != null) 'platform': platform,
+        if (currentVolumes != null) 'currentVolumes': currentVolumes,
+        if (totalVolumes != null) 'totalVolumes': totalVolumes,
+        if (folderName != null) 'folderName': folderName,
+        if (isCustomFolder != null) 'isCustomFolder': isCustomFolder,
+        if (notes != null) 'notes': notes,
+        'previewId': previewId,
+        'sourceProvider': sourceProvider,
+        if (sourceSiteName != null) 'sourceSiteName': sourceSiteName,
+        'sourceListName': sourceListName,
+        'isExistingInLibrary': isExistingInLibrary,
+      };
+}
+
+/// Запрос предпросмотра импорта профиля (`POST /api/media/import/preview`).
+class ImportPreviewRequest {
+  final String provider;
+  final String? username;
+  final String? profileUrlOrId;
+  final List<int>? siteIds;
+  final List<int>? statusIds;
+  final List<String>? selectedLists;
+  final String? bearerToken;
+  final bool? includeCustomFolders;
+  final String? category;
+  final String? steamId;
+  final String? profileUrl;
+  final String? steamApiKey;
+  final int? minPlaytimeMinutes;
+  final bool? createCustomLists;
+  final int? customFolderStatus;
+  final String? customFolderConfigs;
+  final String? content;
+  final String? fileName;
+
+  const ImportPreviewRequest({
+    required this.provider,
+    this.username,
+    this.profileUrlOrId,
+    this.siteIds,
+    this.statusIds,
+    this.selectedLists,
+    this.bearerToken,
+    this.includeCustomFolders,
+    this.category,
+    this.steamId,
+    this.profileUrl,
+    this.steamApiKey,
+    this.minPlaytimeMinutes,
+    this.createCustomLists,
+    this.customFolderStatus,
+    this.customFolderConfigs,
+    this.content,
+    this.fileName,
+  });
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'provider': provider,
+        if (username != null) 'username': username,
+        if (profileUrlOrId != null) 'profileUrlOrId': profileUrlOrId,
+        if (siteIds != null) 'siteIds': siteIds,
+        if (statusIds != null) 'statusIds': statusIds,
+        if (selectedLists != null) 'selectedLists': selectedLists,
+        if (bearerToken != null) 'bearerToken': bearerToken,
+        if (includeCustomFolders != null)
+          'includeCustomFolders': includeCustomFolders,
+        if (category != null) 'category': category,
+        if (steamId != null) 'steamId': steamId,
+        if (profileUrl != null) 'profileUrl': profileUrl,
+        if (steamApiKey != null) 'steamApiKey': steamApiKey,
+        if (minPlaytimeMinutes != null)
+          'minPlaytimeMinutes': minPlaytimeMinutes,
+        if (createCustomLists != null) 'createCustomLists': createCustomLists,
+        if (customFolderStatus != null)
+          'customFolderStatus': customFolderStatus,
+        if (customFolderConfigs != null)
+          'customFolderConfigs': customFolderConfigs,
+        if (content != null) 'content': content,
+        if (fileName != null) 'fileName': fileName,
+      };
+}
+
+/// Ответ предпросмотра импорта (`POST /api/media/import/preview`).
+class ImportPreviewResponseDto {
+  final String provider;
+  final List<ParsedMediaItemDto> items;
+  final int totalCount;
+  final int newCount;
+  final int existingCount;
+  final Map<String, int> countsByList;
+  final Map<String, int> countsBySite;
+  final String? dumpUrl;
+  final String? dumpFileName;
+
+  const ImportPreviewResponseDto({
+    required this.provider,
+    required this.items,
+    required this.totalCount,
+    required this.newCount,
+    required this.existingCount,
+    this.countsByList = const <String, int>{},
+    this.countsBySite = const <String, int>{},
+    this.dumpUrl,
+    this.dumpFileName,
+  });
+
+  static Map<String, int> _parseIntMap(Object? raw) {
+    if (raw is! Map) return const <String, int>{};
+    return <String, int>{
+      for (final e in raw.entries)
+        if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+    };
+  }
+
+  factory ImportPreviewResponseDto.fromJson(Map<String, dynamic> json) {
+    final itemsList = (json['items'] as List<dynamic>? ?? const [])
+        .map((e) => ParsedMediaItemDto.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final existing = (json['existingCount'] as num?)?.toInt() ??
+        itemsList.where((i) => i.isExistingInLibrary).length;
+    final total = (json['totalCount'] as num?)?.toInt() ?? itemsList.length;
+    final newCount = (json['newCount'] as num?)?.toInt() ?? (total - existing);
+    return ImportPreviewResponseDto(
+      provider: (json['provider'] as String?) ?? '',
+      items: itemsList,
+      totalCount: total,
+      newCount: newCount,
+      existingCount: existing,
+      countsByList: _parseIntMap(json['countsByList']),
+      countsBySite: _parseIntMap(json['countsBySite']),
+      dumpUrl: json['dumpUrl'] as String?,
+      dumpFileName: json['dumpFileName'] as String?,
+    );
+  }
+}
+
+/// Запрос сохранения выбранных элементов импорта (`POST /api/media/import/commit`).
+class ImportCommitRequest {
+  final List<ParsedMediaItemDto> items;
+  final bool skipDuplicates;
+  final String? targetListId;
+  final String? newListName;
+  final bool createCustomLists;
+  final int? customFolderStatus;
+  final String? customFolderConfigs;
+
+  const ImportCommitRequest({
+    required this.items,
+    this.skipDuplicates = true,
+    this.targetListId,
+    this.newListName,
+    this.createCustomLists = false,
+    this.customFolderStatus,
+    this.customFolderConfigs,
+  });
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'items': items.map((i) => i.toJson()).toList(),
+        'skipDuplicates': skipDuplicates,
+        if (targetListId != null) 'targetListId': targetListId,
+        if (newListName != null) 'newListName': newListName,
+        'createCustomLists': createCustomLists,
+        if (customFolderStatus != null)
+          'customFolderStatus': customFolderStatus,
+        if (customFolderConfigs != null)
+          'customFolderConfigs': customFolderConfigs,
+      };
+}
+
 // ---------------------------------------------------------------------------
 // Create / Update media payload'ы.
 // ---------------------------------------------------------------------------

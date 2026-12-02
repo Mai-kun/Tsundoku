@@ -189,5 +189,23 @@
   "templateCsvLabel": "CSV headers",
   "templateJsonLabel": "JSON example",
   "title": "Import your library",
-  "total": "Total found"
+  "total": "Total found",
+  "preview": {
+    "title": "Import Preview",
+    "subtitle": "Review parsed items and choose which titles to add to your library",
+    "foundLabel": "Found: {count: num}",
+    "selectedLabel": "Selected to import: {count: num}",
+    "existingLabel": "Already in library: {count: num}",
+    "allChip": "All ({count: num})",
+    "allSitesChip": "All sites",
+    "searchPlaceholder": "Search by title, original title, or author…",
+    "selectAllVisible": "Select all visible",
+    "deselectAllVisible": "Deselect all visible",
+    "uncheckExisting": "Uncheck existing library items",
+    "alreadyInLibrary": "Already in library",
+    "emptyFilter": "No titles match the current filters",
+    "cancel": "Cancel",
+    "commitButton": "Import selected ({count: num})",
+    "committing": "Importing..."
+  }
 }

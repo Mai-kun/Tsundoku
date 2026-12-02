@@ -233,17 +233,21 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       children: [
                         Expanded(
                           child: _isChecking && update == null
-                              ? Row(
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    Text(
+                                      u.currentVersion(version: '0.1.0'),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textPrimary,
+                                      ),
                                     ),
-                                    const SizedBox(width: 10),
+                                    const SizedBox(height: 4),
                                     Text(
                                       u.checking,
-                                      style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                      style: TextStyle(fontSize: 12, color: theme.textMuted),
                                     ),
                                   ],
                                 )

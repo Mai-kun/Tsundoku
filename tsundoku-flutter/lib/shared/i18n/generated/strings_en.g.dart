@@ -2784,6 +2784,8 @@ class Translations$importModal$en {
 
 	/// en: 'Total found'
 	String get total => 'Total found';
+
+	late final Translations$importModal$preview$en preview = Translations$importModal$preview$en.internal(_root);
 }
 
 // Path: library
@@ -5161,6 +5163,63 @@ class Translations$importModal$mangalibAuth$en {
 
 	/// en: 'Enter a User ID or profile URL for SocialLib.'
 	String get userIdRequired => 'Enter a User ID or profile URL for SocialLib.';
+}
+
+// Path: importModal.preview
+class Translations$importModal$preview$en {
+	Translations$importModal$preview$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Import Preview'
+	String get title => 'Import Preview';
+
+	/// en: 'Review parsed items and choose which titles to add to your library'
+	String get subtitle => 'Review parsed items and choose which titles to add to your library';
+
+	/// en: 'Found: {count: num}'
+	String foundLabel({required num count}) => 'Found: ${count}';
+
+	/// en: 'Selected to import: {count: num}'
+	String selectedLabel({required num count}) => 'Selected to import: ${count}';
+
+	/// en: 'Already in library: {count: num}'
+	String existingLabel({required num count}) => 'Already in library: ${count}';
+
+	/// en: 'All ({count: num})'
+	String allChip({required num count}) => 'All (${count})';
+
+	/// en: 'All sites'
+	String get allSitesChip => 'All sites';
+
+	/// en: 'Search by title, original title, or author…'
+	String get searchPlaceholder => 'Search by title, original title, or author…';
+
+	/// en: 'Select all visible'
+	String get selectAllVisible => 'Select all visible';
+
+	/// en: 'Deselect all visible'
+	String get deselectAllVisible => 'Deselect all visible';
+
+	/// en: 'Uncheck existing library items'
+	String get uncheckExisting => 'Uncheck existing library items';
+
+	/// en: 'Already in library'
+	String get alreadyInLibrary => 'Already in library';
+
+	/// en: 'No titles match the current filters'
+	String get emptyFilter => 'No titles match the current filters';
+
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// en: 'Import selected ({count: num})'
+	String commitButton({required num count}) => 'Import selected (${count})';
+
+	/// en: 'Importing...'
+	String get committing => 'Importing...';
 }
 
 // Path: searchModal.actions
@@ -8360,6 +8419,22 @@ extension on Translations {
 			'importModal.templateJsonLabel' => 'JSON example',
 			'importModal.title' => 'Import your library',
 			'importModal.total' => 'Total found',
+			'importModal.preview.title' => 'Import Preview',
+			'importModal.preview.subtitle' => 'Review parsed items and choose which titles to add to your library',
+			'importModal.preview.foundLabel' => ({required num count}) => 'Found: ${count}',
+			'importModal.preview.selectedLabel' => ({required num count}) => 'Selected to import: ${count}',
+			'importModal.preview.existingLabel' => ({required num count}) => 'Already in library: ${count}',
+			'importModal.preview.allChip' => ({required num count}) => 'All (${count})',
+			'importModal.preview.allSitesChip' => 'All sites',
+			'importModal.preview.searchPlaceholder' => 'Search by title, original title, or author…',
+			'importModal.preview.selectAllVisible' => 'Select all visible',
+			'importModal.preview.deselectAllVisible' => 'Deselect all visible',
+			'importModal.preview.uncheckExisting' => 'Uncheck existing library items',
+			'importModal.preview.alreadyInLibrary' => 'Already in library',
+			'importModal.preview.emptyFilter' => 'No titles match the current filters',
+			'importModal.preview.cancel' => 'Cancel',
+			'importModal.preview.commitButton' => ({required num count}) => 'Import selected (${count})',
+			'importModal.preview.committing' => 'Importing...',
 			'library.collectionLabel' => 'Media library',
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
@@ -8401,6 +8476,8 @@ extension on Translations {
 			'progress.remainPlayVerb' => 'To finish',
 			'progress.remainReadVerb' => 'Left to read',
 			'progress.remainWatchVerb' => 'Left to watch',
+			_ => null,
+		} ?? switch (path) {
 			'progress.remainingOf' => ({required num remaining, required num total}) => '${remaining} of ${total} left',
 			'progress.remainingTimeLabel' => 'Remaining',
 			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
@@ -8417,8 +8494,6 @@ extension on Translations {
 			'progress.unitAndTotalDuration' => ({required String noun, required String unitDuration, required String totalDuration}) => '${noun} ${unitDuration} · ${totalDuration} total',
 			'progress.unitDuration' => ({required String noun, required String minutes}) => '${noun} ${minutes}',
 			'progress.unitNounChapter' => 'Chapter',
-			_ => null,
-		} ?? switch (path) {
 			'progress.unitNounPage' => 'Page',
 			'progress.unitNounSeries' => 'Episode',
 			'progress.unitShortCh' => 'ch.',
@@ -8915,6 +8990,8 @@ extension on Translations {
 			'stats.moviesCompleted' => 'Movies watched',
 			'stats.pages' => 'Pages read',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} pp.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.pagesShort' => 'pp.',
 			'stats.planned' => 'Planned',
 			'stats.plannedItems' => 'Planned',
@@ -8931,8 +9008,6 @@ extension on Translations {
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.disappointment' => 'The big letdown',
 			'stats.taste.disappointmentHint' => 'The world loved it, you didn\'t',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.divergenceBadge' => 'Gap',
 			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',
 			'stats.taste.divergenceTitle' => 'Me against the world',

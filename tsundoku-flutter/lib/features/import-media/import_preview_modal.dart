@@ -1,0 +1,881 @@
+/// Интерактивное модальное окно предпросмотра импорта для всех 9 провайдеров.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/ui/badge.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
+
+typedef PreviewCommitCallback = Future<void> Function(
+  List<ParsedMediaItemDto> selectedItems,
+);
+
+class _PreviewEntry {
+  final String key;
+  final ParsedMediaItemDto item;
+
+  const _PreviewEntry({required this.key, required this.item});
+}
+
+/// Модальное окно «Предпросмотр импорта» (`ModalSize.xl`, Obsidian Dark).
+/// Поддерживает фильтрацию по исходным спискам/папкам (`SourceListName`),
+/// сайтам (`SourceSiteName`), поиск, массовое выделение и виртуализированный список.
+class ImportPreviewModal extends ConsumerStatefulWidget {
+  final bool isOpen;
+  final ImportPreviewResponseDto? preview;
+  final bool initialSkipDuplicates;
+  final VoidCallback onClose;
+  final PreviewCommitCallback onConfirmCommit;
+
+  const ImportPreviewModal({
+    super.key,
+    required this.isOpen,
+    required this.preview,
+    this.initialSkipDuplicates = true,
+    required this.onClose,
+    required this.onConfirmCommit,
+  });
+
+  @override
+  ConsumerState<ImportPreviewModal> createState() => _ImportPreviewModalState();
+}
+
+class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
+  final TextEditingController _searchController = TextEditingController();
+  final TsundokuSmoothScrollController _scrollController =
+      TsundokuSmoothScrollController();
+
+  List<_PreviewEntry> _entries = const <_PreviewEntry>[];
+  final Set<String> _selectedKeys = <String>{};
+  String? _selectedList;
+  String? _selectedSite;
+  String _searchQuery = '';
+  bool _committing = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromPreview();
+  }
+
+  @override
+  void didUpdateWidget(covariant ImportPreviewModal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.preview, widget.preview) ||
+        (!oldWidget.isOpen && widget.isOpen)) {
+      _syncFromPreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncFromPreview() {
+    final preview = widget.preview;
+    _selectedList = null;
+    _selectedSite = null;
+    _searchQuery = '';
+    _searchController.clear();
+    _committing = false;
+    _error = null;
+    _selectedKeys.clear();
+
+    if (preview == null) {
+      _entries = const <_PreviewEntry>[];
+      return;
+    }
+
+    final usedKeys = <String>{};
+    final nextEntries = <_PreviewEntry>[];
+    for (var i = 0; i < preview.items.length; i++) {
+      final item = preview.items[i];
+      var key = item.previewId.isNotEmpty
+          ? item.previewId
+          : '${i}_${item.type}_${item.title}';
+      if (!usedKeys.add(key)) {
+        key = '${key}_$i';
+        usedKeys.add(key);
+      }
+      nextEntries.add(_PreviewEntry(key: key, item: item));
+      if (!widget.initialSkipDuplicates || !item.isExistingInLibrary) {
+        _selectedKeys.add(key);
+      }
+    }
+    _entries = nextEntries;
+  }
+
+  List<MapEntry<String, int>> _buildListCounts(ImportPreviewResponseDto preview) {
+    if (preview.countsByList.isNotEmpty) {
+      return preview.countsByList.entries
+          .where((e) => e.key.trim().isNotEmpty)
+          .toList();
+    }
+    final counts = <String, int>{};
+    for (final entry in _entries) {
+      final list = entry.item.sourceListName.trim();
+      if (list.isNotEmpty) {
+        counts[list] = (counts[list] ?? 0) + 1;
+      }
+    }
+    return counts.entries.toList();
+  }
+
+  List<MapEntry<String, int>> _buildSiteCounts(ImportPreviewResponseDto preview) {
+    if (preview.countsBySite.isNotEmpty) {
+      return preview.countsBySite.entries
+          .where((e) => e.key.trim().isNotEmpty)
+          .toList();
+    }
+    final counts = <String, int>{};
+    for (final entry in _entries) {
+      final site = (entry.item.sourceSiteName ?? '').trim();
+      if (site.isNotEmpty) {
+        counts[site] = (counts[site] ?? 0) + 1;
+      }
+    }
+    return counts.entries.toList();
+  }
+
+  List<_PreviewEntry> _filteredEntries() {
+    final query = _searchQuery.trim().toLowerCase();
+    return _entries.where((entry) {
+      final item = entry.item;
+      if (_selectedList != null && item.sourceListName != _selectedList) {
+        return false;
+      }
+      if (_selectedSite != null && item.sourceSiteName != _selectedSite) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final inTitle = item.title.toLowerCase().contains(query);
+        final inOrig =
+            (item.originalTitle ?? '').toLowerCase().contains(query);
+        final inRomaji =
+            (item.romajiTitle ?? '').toLowerCase().contains(query);
+        final inAuthor = (item.author ?? '').toLowerCase().contains(query);
+        if (!inTitle && !inOrig && !inRomaji && !inAuthor) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  void _toggleEntry(String key) {
+    setState(() {
+      if (_selectedKeys.contains(key)) {
+        _selectedKeys.remove(key);
+      } else {
+        _selectedKeys.add(key);
+      }
+    });
+  }
+
+  void _selectAllVisible(List<_PreviewEntry> visible) {
+    setState(() {
+      for (final entry in visible) {
+        _selectedKeys.add(entry.key);
+      }
+    });
+  }
+
+  void _deselectAllVisible(List<_PreviewEntry> visible) {
+    setState(() {
+      for (final entry in visible) {
+        _selectedKeys.remove(entry.key);
+      }
+    });
+  }
+
+  void _uncheckExisting() {
+    setState(() {
+      for (final entry in _entries) {
+        if (entry.item.isExistingInLibrary) {
+          _selectedKeys.remove(entry.key);
+        }
+      }
+    });
+  }
+
+  Future<void> _handleCommit() async {
+    if (_committing || _selectedKeys.isEmpty) return;
+    final selected = _entries
+        .where((e) => _selectedKeys.contains(e.key))
+        .map((e) => e.item)
+        .toList();
+    if (selected.isEmpty) return;
+
+    setState(() {
+      _committing = true;
+      _error = null;
+    });
+    try {
+      await widget.onConfirmCommit(selected);
+    } catch (caught) {
+      if (mounted) {
+        setState(() {
+          _error = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _committing = false);
+      }
+    }
+  }
+
+  static IconData _iconForType(String type) {
+    switch (type.toLowerCase()) {
+      case 'game':
+        return LucideIcons.gamepad2;
+      case 'movie':
+        return LucideIcons.film;
+      case 'tvshow':
+        return LucideIcons.tv;
+      case 'manga':
+        return LucideIcons.bookMarked;
+      case 'book':
+      default:
+        return LucideIcons.bookOpen;
+    }
+  }
+
+  static String? _buildSubtitle(ParsedMediaItemDto item) {
+    final parts = <String>[];
+    final alt = (item.originalTitle ?? item.romajiTitle)?.trim();
+    if (alt != null &&
+        alt.isNotEmpty &&
+        alt.toLowerCase() != item.title.trim().toLowerCase()) {
+      parts.add(alt);
+    }
+    if (item.author != null && item.author!.trim().isNotEmpty) {
+      parts.add(item.author!.trim());
+    }
+    if (item.releaseYear != null && item.releaseYear! > 0) {
+      parts.add('${item.releaseYear}');
+    }
+    if (parts.isEmpty) return null;
+    return parts.join(' · ');
+  }
+
+  static String? _buildMetricsLabel(ParsedMediaItemDto item) {
+    final parts = <String>[];
+    final progress = item.currentProgress;
+    final total = item.totalCount;
+    if ((progress != null && progress > 0) || (total != null && total > 0)) {
+      final t = item.type.toLowerCase();
+      final p = progress ?? 0;
+      if (t == 'game') {
+        if (p > 0) parts.add('${(p / 60).toStringAsFixed(p >= 60 ? 0 : 1)} ч.');
+      } else {
+        final unit = (t == 'manga' || t == 'book') ? 'гл.' : 'эп.';
+        if (total != null && total > 0) {
+          parts.add('$p/$total $unit');
+        } else {
+          parts.add('$p $unit');
+        }
+      }
+    }
+    if (item.score != null && item.score! > 0) {
+      parts.add('★ ${item.score}');
+    }
+    if (parts.isEmpty) return null;
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = widget.preview;
+    final t = ref.watch(tProvider);
+    final p = t.importModal.preview;
+    final theme = TsundokuTheme.of(context);
+
+    final listCounts =
+        preview != null ? _buildListCounts(preview) : const <MapEntry<String, int>>[];
+    final siteCounts =
+        preview != null ? _buildSiteCounts(preview) : const <MapEntry<String, int>>[];
+    final visible =
+        preview != null ? _filteredEntries() : const <_PreviewEntry>[];
+    final selectedCount = _selectedKeys.length;
+    final existingCount = preview?.existingCount ??
+        _entries.where((e) => e.item.isExistingInLibrary).length;
+    final selectedExistingCount = _entries
+        .where((e) => e.item.isExistingInLibrary && _selectedKeys.contains(e.key))
+        .length;
+
+    return TsundokuModal(
+      isOpen: widget.isOpen && preview != null,
+      size: ModalSize.xl,
+      closable: !_committing,
+      onClose: widget.onClose,
+      contentPadding: const EdgeInsets.all(20),
+      child: preview == null
+          ? const SizedBox.shrink()
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.title,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            p.subtitle,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    TsundokuButton(
+                      variant: ButtonVariant.ghost,
+                      size: ButtonSize.sm,
+                      iconOnly: true,
+                      onPressed: _committing ? null : widget.onClose,
+                      child: const Icon(LucideIcons.x, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Summary bar + quick actions
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0x99181E2C),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white.withAlpha(20)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _SummaryPill(
+                            label: p.foundLabel(count: preview.totalCount),
+                            color: theme.textPrimary,
+                            bg: Colors.white.withValues(alpha: 0.06),
+                            border: Colors.white.withValues(alpha: 0.12),
+                          ),
+                          _SummaryPill(
+                            label: p.selectedLabel(count: selectedCount),
+                            color: const Color(0xFF6EE7B7),
+                            bg: const Color(0x1A10B981),
+                            border: const Color(0x4034D399),
+                          ),
+                          _SummaryPill(
+                            label: p.existingLabel(count: existingCount),
+                            color: const Color(0xFFFCD34D),
+                            bg: const Color(0x1AF59E0B),
+                            border: const Color(0x40FBBF24),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // Search + quick action buttons
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 300,
+                            child: TsundokuTextField(
+                              controller: _searchController,
+                              placeholder: p.searchPlaceholder,
+                              prefixIcon: const Icon(LucideIcons.search, size: 14),
+                              suffix: _searchQuery.isNotEmpty
+                                  ? InkWell(
+                                      onTap: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                      child: const Icon(LucideIcons.x, size: 14),
+                                    )
+                                  : null,
+                              onChanged: (val) =>
+                                  setState(() => _searchQuery = val),
+                            ),
+                          ),
+                          TsundokuButton(
+                            variant: ButtonVariant.secondary,
+                            size: ButtonSize.sm,
+                            onPressed: visible.isEmpty
+                                ? null
+                                : () => _selectAllVisible(visible),
+                            child: Text(p.selectAllVisible),
+                          ),
+                          TsundokuButton(
+                            variant: ButtonVariant.ghost,
+                            size: ButtonSize.sm,
+                            onPressed: visible.isEmpty
+                                ? null
+                                : () => _deselectAllVisible(visible),
+                            child: Text(p.deselectAllVisible),
+                          ),
+                          if (existingCount > 0)
+                            TsundokuButton(
+                              variant: ButtonVariant.outline,
+                              size: ButtonSize.sm,
+                              onPressed: selectedExistingCount > 0
+                                  ? _uncheckExisting
+                                  : null,
+                              child: Text(p.uncheckExisting),
+                            ),
+                        ],
+                      ),
+
+                      // Filter chips by SourceListName
+                      if (listCounts.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _FilterChipButton(
+                                label: p.allChip(count: preview.totalCount),
+                                active: _selectedList == null,
+                                accent: theme.accent,
+                                onTap: () =>
+                                    setState(() => _selectedList = null),
+                              ),
+                              for (final entry in listCounts) ...[
+                                const SizedBox(width: 6),
+                                _FilterChipButton(
+                                  label: '${entry.key} (${entry.value})',
+                                  active: _selectedList == entry.key,
+                                  accent: theme.accent,
+                                  onTap: () => setState(() {
+                                    _selectedList = _selectedList == entry.key
+                                        ? null
+                                        : entry.key;
+                                  }),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Filter chips by SourceSiteName (if > 1 site)
+                      if (siteCounts.length > 1) ...[
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _FilterChipButton(
+                                label: p.allSitesChip,
+                                active: _selectedSite == null,
+                                accent: const Color(0xFF38BDF8),
+                                onTap: () =>
+                                    setState(() => _selectedSite = null),
+                              ),
+                              for (final entry in siteCounts) ...[
+                                const SizedBox(width: 6),
+                                _FilterChipButton(
+                                  label: '${entry.key} (${entry.value})',
+                                  active: _selectedSite == entry.key,
+                                  accent: const Color(0xFF38BDF8),
+                                  onTap: () => setState(() {
+                                    _selectedSite = _selectedSite == entry.key
+                                        ? null
+                                        : entry.key;
+                                  }),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Virtualized candidate list
+                Flexible(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F1219),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white.withAlpha(20)),
+                    ),
+                    child: visible.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Text(
+                                p.emptyFilter,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.textMuted,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Scrollbar(
+                            controller: _scrollController,
+                            thumbVisibility: true,
+                            child: ListView.separated(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.all(8),
+                              itemCount: visible.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 6),
+                              itemBuilder: (context, index) {
+                                final entry = visible[index];
+                                final item = entry.item;
+                                final checked =
+                                    _selectedKeys.contains(entry.key);
+                                return _PreviewRow(
+                                  item: item,
+                                  checked: checked,
+                                  alreadyInLibraryLabel: p.alreadyInLibrary,
+                                  accent: theme.accent,
+                                  accentSoft: theme.accentSoft,
+                                  textMuted: theme.textMuted,
+                                  subtitle: _buildSubtitle(item),
+                                  metrics: _buildMetricsLabel(item),
+                                  fallbackIcon: _iconForType(item.type),
+                                  onToggle: () => _toggleEntry(entry.key),
+                                );
+                              },
+                            ),
+                          ),
+                  ),
+                ),
+
+                // Error banner
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x1AF43F5E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0x40F43F5E)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(LucideIcons.alertCircle,
+                            size: 16, color: Color(0xFFFB7185)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFFFECDD3)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 14),
+
+                // Footer
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TsundokuButton(
+                      variant: ButtonVariant.ghost,
+                      size: ButtonSize.md,
+                      onPressed: _committing ? null : widget.onClose,
+                      child: Text(p.cancel),
+                    ),
+                    const SizedBox(width: 10),
+                    TsundokuButton(
+                      variant: ButtonVariant.primary,
+                      size: ButtonSize.md,
+                      loading: _committing,
+                      onPressed:
+                          (_committing || selectedCount == 0) ? null : _handleCommit,
+                      child: Text(
+                        _committing
+                            ? p.committing
+                            : p.commitButton(count: selectedCount),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _SummaryPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final Color bg;
+  final Color border;
+
+  const _SummaryPill({
+    required this.label,
+    required this.color,
+    required this.bg,
+    required this.border,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipButton extends StatelessWidget {
+  final String label;
+  final bool active;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _FilterChipButton({
+    required this.label,
+    required this.active,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: active
+              ? accent.withValues(alpha: 0.20)
+              : Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active
+                ? accent.withValues(alpha: 0.65)
+                : Colors.white.withValues(alpha: 0.10),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active ? Colors.white : const Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewRow extends StatelessWidget {
+  final ParsedMediaItemDto item;
+  final bool checked;
+  final String alreadyInLibraryLabel;
+  final Color accent;
+  final Color accentSoft;
+  final Color textMuted;
+  final String? subtitle;
+  final String? metrics;
+  final IconData fallbackIcon;
+  final VoidCallback onToggle;
+
+  const _PreviewRow({
+    required this.item,
+    required this.checked,
+    required this.alreadyInLibraryLabel,
+    required this.accent,
+    required this.accentSoft,
+    required this.textMuted,
+    required this.subtitle,
+    required this.metrics,
+    required this.fallbackIcon,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final coverUrl = item.coverUrl?.trim() ?? '';
+
+    final placeholder = Container(
+      width: 40,
+      height: 54,
+      decoration: BoxDecoration(
+        color: const Color(0xFF181E2C),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white.withAlpha(20)),
+      ),
+      alignment: Alignment.center,
+      child: Icon(fallbackIcon, size: 18, color: textMuted),
+    );
+
+    return InkWell(
+      onTap: onToggle,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: checked
+              ? Colors.white.withValues(alpha: 0.05)
+              : const Color(0xFF131824),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: checked
+                ? accent.withValues(alpha: 0.35)
+                : Colors.white.withAlpha(15),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color:
+                    checked ? accent.withValues(alpha: 0.25) : Colors.black26,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color:
+                      checked ? accent.withValues(alpha: 0.70) : Colors.white24,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: checked
+                  ? Icon(LucideIcons.check, size: 13, color: accentSoft)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            if (coverUrl.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: TsundokuImage(
+                  imageUrl: coverUrl,
+                  width: 40,
+                  height: 54,
+                  fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  placeholder: placeholder,
+                  errorWidget: placeholder,
+                ),
+              )
+            else
+              placeholder,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: textMuted),
+                    ),
+                  ],
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (item.sourceListName.trim().isNotEmpty)
+                        TsundokuBadge(
+                          tone: BadgeTone.accent,
+                          size: BadgeSize.xs,
+                          child: Text(item.sourceListName),
+                        ),
+                      if (item.sourceSiteName != null &&
+                          item.sourceSiteName!.trim().isNotEmpty)
+                        TsundokuBadge(
+                          tone: BadgeTone.info,
+                          size: BadgeSize.xs,
+                          child: Text(item.sourceSiteName!),
+                        ),
+                      if (item.isExistingInLibrary)
+                        TsundokuBadge(
+                          tone: BadgeTone.warning,
+                          size: BadgeSize.xs,
+                          child: Text(alreadyInLibraryLabel),
+                        ),
+                      if (metrics != null)
+                        Text(
+                          metrics!,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

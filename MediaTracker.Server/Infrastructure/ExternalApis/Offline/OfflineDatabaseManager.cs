@@ -95,6 +95,12 @@ public sealed class OfflineDatabaseManager
         }
     }
 
+    public void InvalidateDisabledFilesCache()
+    {
+        _disabledFilesCache = null;
+        _disabledFilesCacheUntil = DateTimeOffset.MinValue;
+    }
+
     private static bool IsDisabledFile(string dbPath, IReadOnlySet<string> disabled) =>
         disabled.Contains(Path.GetFileName(dbPath));
 
@@ -666,7 +672,9 @@ public sealed class OfflineDatabaseManager
                 FileSizeBytes: fileSizeBytes,
                 LastModified: lastModified,
                 IsActive: isActive,
-                SourceDumpFileName: FindSourceDumpForDatabase(fileName)));
+                SourceDumpFileName: FindSourceDumpForDatabase(fileName) is { } dumpPath
+                    ? Path.GetFileName(dumpPath)
+                    : null));
         }
 
         statuses.Sort((a, b) =>

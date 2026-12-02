@@ -205,6 +205,7 @@ public sealed class SourcePriorityService(
         await db.SetSettingAsync("DisabledSources", json, ct);
         cache.Set(DisabledSourcesCacheKey, list, CacheDuration);
         cache.Remove(PriorityCacheKey);
+        dbManager?.InvalidateDisabledFilesCache();
         BumpVersion();
     }
 
@@ -212,6 +213,7 @@ public sealed class SourcePriorityService(
     {
         cache.Remove(PriorityCacheKey);
         cache.Remove(DisabledSourcesCacheKey);
+        dbManager?.InvalidateDisabledFilesCache();
         BumpVersion();
     }
 

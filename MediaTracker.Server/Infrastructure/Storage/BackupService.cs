@@ -42,6 +42,11 @@ public sealed class BackupService(
             {
                 zipArchive.CreateEntryFromFile(tempDbPath, "database.db", CompressionLevel.Optimal);
 
+                if (File.Exists(appPaths.SettingsJsoncPath))
+                {
+                    zipArchive.CreateEntryFromFile(appPaths.SettingsJsoncPath, "settings.jsonc", CompressionLevel.Optimal);
+                }
+
                 if (Directory.Exists(appPaths.MediaDirectory))
                 {
                     AddDirectoryToZip(zipArchive, appPaths.MediaDirectory, "media");
@@ -149,6 +154,12 @@ public sealed class BackupService(
                 }
                 Directory.CreateDirectory(appPaths.CoversDirectory);
                 CopyDirectory(extractedCoversDir, appPaths.CoversDirectory);
+            }
+
+            var extractedSettingsPath = Path.Combine(extractDir, "settings.jsonc");
+            if (File.Exists(extractedSettingsPath))
+            {
+                File.Copy(extractedSettingsPath, appPaths.SettingsJsoncPath, overwrite: true);
             }
 
             if (cache is MemoryCache memoryCache)

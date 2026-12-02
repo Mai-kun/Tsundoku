@@ -16,6 +16,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -111,6 +112,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
 
       setState(() => _isRestoring = true);
       await ref.read(apiClientProvider).restoreBackup(picked.bytes, fileName: picked.name);
+      ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
 
       _toast(
         title: t.settingsModal.backup.restoreSuccess,
@@ -480,6 +482,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       setState(() => _isResetting = true);
       try {
         await ref.read(apiClientProvider).resetAllData(keepApiKeys: keepApiKeys);
+        ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
         _toast(
           title: t.settingsModal.backup.resetSuccess,
           description: t.toast.descSaved,

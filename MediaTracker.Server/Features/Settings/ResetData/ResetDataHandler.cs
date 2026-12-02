@@ -21,7 +21,8 @@ public sealed class ResetDataHandler(
     AppDbContext db,
     AppPaths appPaths,
     IOptions<ExternalApiOptions> apiOptions,
-    IMemoryCache cache) : IResetDataHandler
+    IMemoryCache cache,
+    SearchCacheService searchCache) : IResetDataHandler
 {
     public async Task<Result> HandleAsync(ResetDataRequest request, CancellationToken ct)
     {
@@ -38,6 +39,8 @@ public sealed class ResetDataHandler(
             await conn.ExecuteAsync("DELETE FROM Events;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM TvSeasons;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM MangaVolumes;", transaction: tx);
+            await conn.ExecuteAsync("DELETE FROM Goals;", transaction: tx);
+            await conn.ExecuteAsync("DELETE FROM UnknownGenreTags;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM MediaItems;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM Franchises;", transaction: tx);
 
@@ -68,11 +71,13 @@ public sealed class ResetDataHandler(
         ResetDirectory(appPaths.MediaDirectory);
         ResetDirectory(appPaths.CoversDirectory);
 
+        SqliteConnection.ClearAllPools();
         await conn.ExecuteAsync("VACUUM;");
+        await searchCache.ClearAsync(ct);
 
         if (cache is MemoryCache memoryCache)
         {
-            memoryCache.Compact(1.0);
+            memoryCache.Clear();
         }
 
         return Result.Success();

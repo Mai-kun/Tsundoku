@@ -24,7 +24,8 @@ public sealed class SaveSourceKeyHandler(
     AppDbContext db,
     IEncryptionService encryption,
     IOptions<ExternalApiOptions> options,
-    IEnumerable<IMetadataProvider> providers) : ISaveSourceKeyHandler
+    IEnumerable<IMetadataProvider> providers,
+    IHttpClientFactory? httpClientFactory = null) : ISaveSourceKeyHandler
 {
     public async Task<Result<SaveSourceKeyResponse>> HandleAsync(
         SaveSourceKeyCommand command,
@@ -59,6 +60,11 @@ public sealed class SaveSourceKeyHandler(
             if (!string.IsNullOrEmpty(key))
             {
                 userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+                if (userId is not > 0 && httpClientFactory is not null)
+                {
+                    userId = await BrowserSessionDetector.ResolveSocialLibUserIdAsync(
+                        httpClientFactory.CreateClient("Import"), key, ct);
+                }
             }
         }
 

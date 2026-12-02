@@ -90,9 +90,10 @@ public static class ShikimoriImportParser
         var userScore = Number(entry, "score") is > 0 and var s ? Math.Clamp(s, 1, 10) : (int?)null;
         var description = CleanDescription(String(target, "description") ?? String(target, "description_html"));
 
+        var type = isManga ? "manga" : "anime";
         return new ParsedMediaItemDto(
             Title: title,
-            Type: isManga ? "manga" : "anime",
+            Type: type,
             Status: status,
             Score: userScore,
             CurrentProgress: progress,
@@ -110,7 +111,10 @@ public static class ShikimoriImportParser
             OriginalTitle: origName,
             Rating: rating,
             CurrentVolumes: currentVolumes,
-            TotalVolumes: totalVolumes);
+            TotalVolumes: totalVolumes,
+            SourceProvider: "shikimori",
+            SourceSiteName: "Shikimori",
+            SourceListName: MangalibParser.DefaultListNameForStatus(status, type));
     }
 
     private static string? ExtractCover(JsonElement target)

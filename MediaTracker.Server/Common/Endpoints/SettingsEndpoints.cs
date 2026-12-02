@@ -811,6 +811,7 @@ public static class SettingsEndpoints
 
     private static async Task<IResult> DetectSocialLibSessionAsync(
         [FromServices] ISaveSourceKeyHandler saveKey,
+        [FromServices] IHttpClientFactory httpClientFactory,
         CancellationToken ct)
     {
         var session = await BrowserSessionDetector.TryDetectSessionAsync(ct);
@@ -836,7 +837,10 @@ public static class SettingsEndpoints
 
         var resolvedUserId = session.UserId > 0
             ? session.UserId
-            : BrowserSessionDetector.TryExtractUserIdFromJwt(session.Token);
+            : savedValue.UserId is > 0
+                ? savedValue.UserId
+                : await BrowserSessionDetector.ResolveSocialLibUserIdAsync(
+                    httpClientFactory.CreateClient("Import"), session.Token, ct);
 
         return Results.Ok(new MangalibSessionResponse(
             Success: savedValue.Success,

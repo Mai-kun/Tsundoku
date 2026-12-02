@@ -235,6 +235,25 @@ try
     // connections and background workers should not hold the port during graceful shutdown.
     builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(1.5));
 
+    builder.Services.AddHttpClient("GitHubUpdater", client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(6);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(3),
+    });
+    builder.Services.AddHttpClient("GitHubDownloader", client =>
+    {
+        client.Timeout = TimeSpan.FromMinutes(10);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+    });
+
     builder.Services.AddSingleton(appPaths);
     builder.Services.AddSingleton(fileLockGuard);
     builder.Services.AddSingleton<UpdateProgressTracker>();

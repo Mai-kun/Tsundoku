@@ -48,10 +48,13 @@ public static class CustomImportParser
 
         var year = Number(row, "releaseyear", "year", "год") ?? ParseYear(releaseDate);
 
+        var status = Status(Get(row, "status", "статус"));
+        var folderName = NullIfEmpty(Get(row, "folder", "foldername", "folder_name", "list", "список", "папка"));
+
         return new ParsedMediaItemDto(
             Title: title,
             Type: type,
-            Status: Status(Get(row, "status", "статус")),
+            Status: status,
             Score: score is > 0 ? Math.Clamp(score.Value, 1, 10) : null,
             CurrentProgress: Number(row, "progress", "прогресс"),
             TotalCount: Number(row, "totalcount", "total_count", "всего"),
@@ -70,7 +73,11 @@ public static class CustomImportParser
             Notes: notes,
             Rating: rating,
             Studio: studio,
-            Director: director);
+            Director: director,
+            FolderName: folderName,
+            SourceProvider: "custom",
+            SourceSiteName: externalSource ?? "Custom",
+            SourceListName: folderName ?? MangalibParser.DefaultListNameForStatus(status, type));
     }
 
     private static string? Type(string value) => value.Trim().ToLowerInvariant() switch

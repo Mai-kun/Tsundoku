@@ -16,13 +16,30 @@ public sealed class GetSourcesHandler(
     ISourcePriorityService priorityService,
     IProxySettingsService proxySettings,
     OfflineDatabaseManager? dbManager = null,
-    IServiceScopeFactory? scopeFactory = null) : IGetSourcesHandler
+    IServiceScopeFactory? scopeFactory = null,
+    IHttpClientFactory? httpClientFactory = null) : IGetSourcesHandler
 {
     public async Task<Result<IReadOnlyList<SourceInfo>>> HandleAsync(CancellationToken ct)
     {
         if (scopeFactory is not null && string.IsNullOrWhiteSpace(options.Value.SimklUserToken))
         {
             await BrowserSessionDetector.TryAutoDetectAndBindSimklSessionAsync(options, scopeFactory, ct);
+        }
+
+        var socialLibKey = options.Value.GetKey("sociallib");
+        if (string.IsNullOrWhiteSpace(socialLibKey))
+        {
+            socialLibKey = options.Value.GetKey(ImportOnlyKeySources.MangaLib);
+        }
+        long? resolvedSocialLibUserId = null;
+        if (!string.IsNullOrWhiteSpace(socialLibKey))
+        {
+            resolvedSocialLibUserId = BrowserSessionDetector.TryExtractUserIdFromJwt(socialLibKey);
+            if (resolvedSocialLibUserId is not > 0 && httpClientFactory is not null)
+            {
+                resolvedSocialLibUserId = await BrowserSessionDetector.ResolveSocialLibUserIdAsync(
+                    httpClientFactory.CreateClient("Import"), socialLibKey, ct);
+            }
         }
 
         var disabled = await priorityService.GetDisabledSourcesAsync(ct);
@@ -68,7 +85,7 @@ public sealed class GetSourcesHandler(
                     maskedSession = ApiKeyMask.Mask(key);
                     if (hasKey)
                     {
-                        userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+                        userId = resolvedSocialLibUserId is > 0 ? resolvedSocialLibUserId : null;
                     }
                 }
 

@@ -20,11 +20,15 @@ public static class MalXmlParser
             var score = ParseInt(Get("my_score"));
             var progress = ParseInt(Get(manga ? "my_read_chapters" : "my_watched_episodes"));
             var total = ParseInt(Get(manga ? "chapters" : "episodes"));
-            return new ParsedMediaItemDto(Get("series_title") ?? "", manga ? "manga" : "anime", status,
+            var type = manga ? "manga" : "anime";
+            return new ParsedMediaItemDto(Get("series_title") ?? "", type, status,
                 score is > 0 ? score : null, progress, total, ReleaseYear: ParseInt(Get("start_date")) is null ? null : ParseYear(Get("start_date")),
                 ExternalId: Get(manga ? "series_mangadb_id" : "series_animedb_id"), ExternalSource: "mal",
                 CurrentVolumes: manga ? ParseInt(Get("my_read_volumes")) : null,
-                TotalVolumes: manga ? ParseInt(Get("volumes")) : null);
+                TotalVolumes: manga ? ParseInt(Get("volumes")) : null,
+                SourceProvider: "mal",
+                SourceSiteName: "MyAnimeList",
+                SourceListName: MangalibParser.DefaultListNameForStatus(status, type));
         }).Where(item => !string.IsNullOrWhiteSpace(item.Title)).ToArray();
     }
 

@@ -39,6 +39,100 @@ public static class MediaEndpoints
         // Per-title external source bindings ("Внешние источники" panel).
         app.MapLinkedSourcesEndpoints();
 
+        group.MapPost("/import/preview", async (
+            HttpRequest httpRequest,
+            [FromServices] ImportMediaHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (httpRequest.HasFormContentType)
+                {
+                    var form = await httpRequest.ReadFormAsync(ct);
+                    var provider = CoverEndpointHelpers.ReadFormValue(form, "provider") ?? string.Empty;
+                    var file = form.Files["file"] ?? form.Files.FirstOrDefault();
+
+                    MediaStatus? parsedStatus = null;
+                    var rawFolderStatus = CoverEndpointHelpers.ReadFormValue(form, "customFolderStatus");
+                    if (!string.IsNullOrWhiteSpace(rawFolderStatus) &&
+                        Enum.TryParse<MediaStatus>(rawFolderStatus, true, out var parsed))
+                    {
+                        parsedStatus = parsed;
+                    }
+
+                    var createCustomLists = string.Equals(
+                        CoverEndpointHelpers.ReadFormValue(form, "createCustomLists"),
+                        "true",
+                        StringComparison.OrdinalIgnoreCase);
+
+                    if (file is not null)
+                    {
+                        var filePreview = await handler.PreviewFileAsync(new ImportFileRequest(
+                            file,
+                            provider,
+                            CreateCustomLists: createCustomLists,
+                            CustomFolderStatus: parsedStatus,
+                            CustomFolderConfigs: CoverEndpointHelpers.ReadFormValue(form, "customFolderConfigs")), ct);
+                        return filePreview.TryGetValue(out var fp)
+                            ? Results.Ok(fp)
+                            : Results.BadRequest(new ApiErrorDetail(filePreview.Error?.Message ?? "Preview failed."));
+                    }
+
+                    var formReq = new ImportPreviewRequest(
+                        Provider: provider,
+                        Username: CoverEndpointHelpers.ReadFormValue(form, "username"),
+                        ProfileUrlOrId: CoverEndpointHelpers.ReadFormValue(form, "profileUrlOrId"),
+                        BearerToken: CoverEndpointHelpers.ReadFormValue(form, "bearerToken"),
+                        Category: CoverEndpointHelpers.ReadFormValue(form, "category"),
+                        SteamId: CoverEndpointHelpers.ReadFormValue(form, "steamId"),
+                        ProfileUrl: CoverEndpointHelpers.ReadFormValue(form, "profileUrl"),
+                        SteamApiKey: CoverEndpointHelpers.ReadFormValue(form, "steamApiKey"),
+                        CreateCustomLists: createCustomLists,
+                        CustomFolderStatus: parsedStatus,
+                        CustomFolderConfigs: CoverEndpointHelpers.ReadFormValue(form, "customFolderConfigs"),
+                        Content: CoverEndpointHelpers.ReadFormValue(form, "content"),
+                        FileName: CoverEndpointHelpers.ReadFormValue(form, "fileName"));
+                    var formPreview = await handler.PreviewAsync(formReq, ct);
+                    return formPreview.TryGetValue(out var formDto)
+                        ? Results.Ok(formDto)
+                        : Results.BadRequest(new ApiErrorDetail(formPreview.Error?.Message ?? "Preview failed."));
+                }
+
+                var body = await httpRequest.ReadFromJsonAsync(
+                    AppJsonSerializerContext.Default.ImportPreviewRequest,
+                    cancellationToken: ct);
+                if (body is null || string.IsNullOrWhiteSpace(body.Provider))
+                {
+                    return Results.BadRequest(new ApiErrorDetail("Provider is required."));
+                }
+
+                var preview = await handler.PreviewAsync(body, ct);
+                return preview.TryGetValue(out var dto)
+                    ? Results.Ok(dto)
+                    : Results.BadRequest(new ApiErrorDetail(preview.Error?.Message ?? "Preview failed."));
+            }
+            catch (FormatException error) { return Results.BadRequest(new ApiErrorDetail(error.Message)); }
+            catch (HttpRequestException error) { return Results.BadRequest(new ApiErrorDetail($"Import preview request failed: {error.Message}")); }
+        }).DisableAntiforgery()
+        .WithTags("Импорт / Import")
+        .WithSummary("Предпросмотр импорта из любого источника (9 провайдеров)")
+        .WithDescription("Парсит файл или профиль (AniList, MangaLib/SocialLib, MAL, Shikimori, Steam, Letterboxd, Goodreads, Anixart, Custom) без записи в БД, возвращает список с SourceListName и IsExistingInLibrary.");
+
+        group.MapPost("/import/commit", async (
+            ImportCommitRequest request,
+            [FromServices] ImportMediaHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await handler.CommitAsync(request, ct));
+            }
+            catch (FormatException error) { return Results.BadRequest(new ApiErrorDetail(error.Message)); }
+        })
+        .WithTags("Импорт / Import")
+        .WithSummary("Подтверждение и сохранение выбранных элементов импорта")
+        .WithDescription("Принимает отмеченные пользователем элементы предпросмотра и сохраняет их в библиотеку с фоновым обогащением.");
+
         group.MapPost("/import/file", async (
             [FromForm] IFormFile file, [FromForm] string provider, [FromForm] bool? skipDuplicates,
             [FromForm] Guid? targetListId, [FromForm] string? newListName,

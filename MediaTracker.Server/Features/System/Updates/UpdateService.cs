@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
+using System.Net;
 using System.Text;
 using MediaTracker.Server.Common.Cli;
 using MediaTracker.Server.Common.Json;
@@ -130,22 +131,23 @@ public sealed class UpdateService(
 
     public UpdateInstallProgressDto GetInstallProgress() => _progress.GetSnapshot();
 
+    private static readonly TimeSpan UpdateCheckTimeout = TimeSpan.FromSeconds(6);
+
     public async Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken ct)
     {
         var repo = Environment.GetEnvironmentVariable("TSUNDOKU_GITHUB_REPO") ?? "mai-kun/tsundoku";
-        var client = httpClientFactory.CreateClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
-
-        var currentVersionStr = AppVersion.Current;
-        var response = await client.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
-        if (!response.IsSuccessStatusCode)
+        var client = httpClientFactory.CreateClient("GitHubUpdater");
+        if (client.DefaultRequestHeaders.UserAgent.Count == 0)
         {
-            return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
         }
 
-        var release = await response.Content.ReadFromJsonAsync(
-            AppJsonSerializerContext.Default.GitHubReleaseDto,
-            cancellationToken: ct);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(UpdateCheckTimeout);
+        var checkCt = timeoutCts.Token;
+
+        var currentVersionStr = AppVersion.Current;
+        var release = await FetchReleaseAsync(client, repo, checkCt);
         if (release is null)
         {
             return new UpdateCheckResultDto(currentVersionStr, null, false, false, null, null, null, null, null, null);
@@ -183,6 +185,39 @@ public sealed class UpdateService(
             asset?.browser_download_url,
             asset?.size,
             unavailableReason);
+    }
+
+    private static async Task<GitHubReleaseDto?> FetchReleaseAsync(HttpClient client, string repo, CancellationToken ct)
+    {
+        using var response = await client.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            using var listResponse = await client.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=5", ct);
+            if (!listResponse.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var releases = await listResponse.Content.ReadFromJsonAsync(
+                AppJsonSerializerContext.Default.ListGitHubReleaseDto,
+                cancellationToken: ct);
+            if (releases is null or { Count: 0 })
+            {
+                return null;
+            }
+
+            return releases.FirstOrDefault(r => !r.draft && !r.prerelease)
+                ?? releases.FirstOrDefault(r => !r.draft);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        return await response.Content.ReadFromJsonAsync(
+            AppJsonSerializerContext.Default.GitHubReleaseDto,
+            cancellationToken: ct);
     }
 
     public async Task StartUpdateAsync(CancellationToken ct)
@@ -541,8 +576,11 @@ public sealed class UpdateService(
         long? expectedTotalBytes,
         CancellationToken ct)
     {
-        var client = httpClientFactory.CreateClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
+        var client = httpClientFactory.CreateClient("GitHubDownloader");
+        if (client.DefaultRequestHeaders.UserAgent.Count == 0)
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
+        }
         client.Timeout = TimeSpan.FromMinutes(10);
 
         using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -981,5 +1019,13 @@ internal static class UpdatePayloadApplier
     }
 }
 
-public sealed record GitHubReleaseDto(string tag_name, string name, string body, string published_at, string html_url, List<GitHubAssetDto> assets);
+public sealed record GitHubReleaseDto(
+    string tag_name,
+    string name,
+    string body,
+    string published_at,
+    string html_url,
+    List<GitHubAssetDto> assets,
+    bool draft = false,
+    bool prerelease = false);
 public sealed record GitHubAssetDto(string name, string browser_download_url, long size);

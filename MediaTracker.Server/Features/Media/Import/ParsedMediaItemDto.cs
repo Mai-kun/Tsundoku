@@ -32,7 +32,52 @@ public sealed record ParsedMediaItemDto(
     int? TotalVolumes = null,
     string? FolderName = null,
     bool? IsCustomFolder = null,
-    string? Notes = null);
+    string? Notes = null,
+    string PreviewId = "",
+    string SourceProvider = "",
+    string? SourceSiteName = null,
+    string SourceListName = "",
+    bool IsExistingInLibrary = false);
+
+public sealed record ImportPreviewRequest(
+    string Provider,
+    string? Username = null,
+    string? ProfileUrlOrId = null,
+    int[]? SiteIds = null,
+    int[]? StatusIds = null,
+    string[]? SelectedLists = null,
+    string? BearerToken = null,
+    bool IncludeCustomFolders = true,
+    string? Category = null,
+    string? SteamId = null,
+    string? ProfileUrl = null,
+    string? SteamApiKey = null,
+    int? MinPlaytimeMinutes = null,
+    bool CreateCustomLists = false,
+    MediaStatus? CustomFolderStatus = null,
+    string? CustomFolderConfigs = null,
+    string? Content = null,
+    string? FileName = null);
+
+public sealed record ImportPreviewResponseDto(
+    string Provider,
+    IReadOnlyList<ParsedMediaItemDto> Items,
+    int TotalCount,
+    int NewCount,
+    int ExistingCount,
+    Dictionary<string, int> CountsByList,
+    Dictionary<string, int> CountsBySite,
+    string? DumpUrl = null,
+    string? DumpFileName = null);
+
+public sealed record ImportCommitRequest(
+    List<ParsedMediaItemDto> Items,
+    bool SkipDuplicates = true,
+    Guid? TargetListId = null,
+    string? NewListName = null,
+    bool CreateCustomLists = false,
+    MediaStatus? CustomFolderStatus = null,
+    string? CustomFolderConfigs = null);
 
 public sealed record ImportResultDto(
     int TotalFound,

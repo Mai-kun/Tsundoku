@@ -77,6 +77,11 @@ public static class AnixartCsvParser
                 isCustomFolder = true;
             }
 
+            var rawStatusLabel = Get(row, "Статус просмотра");
+            var sourceListName = !string.IsNullOrWhiteSpace(rawStatusLabel) && !isUnwatching
+                ? rawStatusLabel.Trim()
+                : MangalibParser.DefaultListNameForStatus(itemStatus, "anime");
+
             items.Add(new ParsedMediaItemDto(
                 Title: title,
                 Type: "anime",
@@ -86,7 +91,10 @@ public static class AnixartCsvParser
                 RomajiTitle: romajiTitle,
                 OriginalTitle: originalTitle,
                 FolderName: folderName,
-                IsCustomFolder: isCustomFolder));
+                IsCustomFolder: isCustomFolder,
+                SourceProvider: "anixart",
+                SourceSiteName: "Anixart",
+                SourceListName: sourceListName));
         }
 
         return items;

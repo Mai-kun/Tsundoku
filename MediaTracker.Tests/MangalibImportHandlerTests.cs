@@ -314,6 +314,171 @@ public class MangalibImportHandlerTests : IDisposable
         socialLib.MaskedSession.Should().Contain("•");
     }
 
+    [Fact]
+    public async Task SourceStatusHandlers_FallbackToAuthMe_WhenTokenHasNoEmbeddedUserId()
+    {
+        var opaqueToken = "opaque_social_lib_token_no_jwt_sub_987654";
+        var options = Options.Create(new ExternalApiOptions());
+        options.Value.SetKey(ImportOnlyKeySources.MangaLib, opaqueToken);
+
+        var factory = new StubHttpClientFactory(req =>
+        {
+            if (req.RequestUri!.ToString() == "https://api.cdnlibs.org/api/auth/me")
+            {
+                req.Headers.Authorization?.Scheme.Should().Be("Bearer");
+                req.Headers.Authorization?.Parameter.Should().Be(opaqueToken);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":{"id":3915258,"username":"4svFox"}}""")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        var keyStatusHandler = new GetSourceKeyStatusHandler(options, scopeFactory: null, httpClientFactory: factory);
+        var keyStatus = await keyStatusHandler.HandleAsync(new GetSourceKeyStatusQuery("mangalib"), CancellationToken.None);
+
+        keyStatus.IsSuccess.Should().BeTrue();
+        keyStatus.Value!.UserId.Should().Be(3915258);
+
+        var sourcesHandler = new GetSourcesHandler(
+            [new SocialLibMetadataProvider(factory, options)],
+            options,
+            new StubPriorityService(),
+            new ProxySettingsService(),
+            dbManager: null,
+            scopeFactory: null,
+            httpClientFactory: factory);
+        var sourcesResult = await sourcesHandler.HandleAsync(CancellationToken.None);
+
+        sourcesResult.IsSuccess.Should().BeTrue();
+        sourcesResult.Value!.Single(s => s.Id == "sociallib").UserId.Should().Be(3915258);
+    }
+
+    [Fact]
+    public async Task ImportMangaLibProfileAsync_PaginatesAllPagesWhenPerPage24_AndFiltersStrictFolder()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        var page1Called = false;
+        var page2Called = false;
+
+        var factory = new StubHttpClientFactory(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("/bookmarks/folder/"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                    {
+                      "data": [
+                        { "id": 1, "name": "Читаю", "count": 5 },
+                        { "id": 4, "name": "Прочитано", "count": 26 },
+                        { "id": 24, "name": "Просмотрено", "count": 1 },
+                        { "id": 2487340, "name": "Жду", "count": 3 }
+                      ]
+                    }
+                    """)
+                };
+            }
+
+            // Custom folder or other folders must NEVER be queried when StatusIds=[4]
+            if (url.Contains("status=1") || url.Contains("status=2487340"))
+                throw new InvalidOperationException($"Unexpected folder query: {url}");
+
+            if (url.Contains("site_id=1") && url.Contains("status=4") && url.Contains("page=1"))
+            {
+                page1Called = true;
+                var items = Enumerable.Range(1, 24).Select(i =>
+                    $$$"""{"status":4,"media":{"id":{{{i}}},"rus_name":"Тайтл {{{i}}}","slug_url":"{{{i}}}--title-{{{i}}}","site":1}}""");
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent($$$"""{"data":[{{{string.Join(",", items)}}}],"meta":{"current_page":1,"next_page_url":true}}""")
+                };
+            }
+
+            if (url.Contains("site_id=1") && url.Contains("status=4") && url.Contains("page=2"))
+            {
+                page2Called = true;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                    {
+                      "data": [
+                        {"status":4,"media":{"id":25,"rus_name":"Тайтл 25","slug_url":"25--title-25","site":1}},
+                        {"status":4,"media":{"id":26,"rus_name":"Тайтл 26","slug_url":"26--title-26","site":1}},
+                        {"status":2,"media":{"id":999,"rus_name":"Утечка В планах","slug_url":"999--leak","site":1}}
+                      ],
+                      "meta": {"current_page":2,"next_page_url":false}
+                    }
+                    """)
+                };
+            }
+
+            if (url.Contains("site_id=5") && url.Contains("status=24") && url.Contains("page=1"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                    {
+                      "data": [{"status":24,"media":{"id":500,"rus_name":"Аниме Просмотрено","slug_url":"500--anime","site":5}}],
+                      "meta": {"current_page":1,"next_page_url":false}
+                    }
+                    """)
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"data":[],"meta":{"next_page_url":false}}""") };
+        });
+
+        var handler = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options);
+        var preview = await handler.PreviewAsync(new ImportPreviewRequest(
+            Provider: "mangalib",
+            ProfileUrlOrId: "123456",
+            SiteIds: [1, 5],
+            StatusIds: [4],
+            IncludeCustomFolders: true), CancellationToken.None);
+
+        preview.IsSuccess.Should().BeTrue();
+        page1Called.Should().BeTrue();
+        page2Called.Should().BeTrue();
+        preview.Value!.TotalCount.Should().Be(27);
+        preview.Value.Items.Should().OnlyContain(i => i.Status == MediaTracker.Server.Domain.Entities.MediaStatus.Completed);
+        preview.Value.Items.Should().NotContain(i => i.Title == "Утечка В планах");
+        preview.Value.CountsBySite.Should().ContainKey("MangaLib").WhoseValue.Should().Be(26);
+        preview.Value.CountsBySite.Should().ContainKey("AnimeLib").WhoseValue.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Import_DoesNotCollapseSameTitleAcrossMangaBookAndAnime()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        var handler = new ImportMediaHandler(
+            db,
+            new StubHttpClientFactory(_ => new HttpResponseMessage(HttpStatusCode.OK)),
+            new ConfigurationBuilder().Build(),
+            options);
+
+        var items = new List<ParsedMediaItemDto>
+        {
+            new("Поднятие уровня в одиночку", "manga", MediaTracker.Server.Domain.Entities.MediaStatus.Completed, ExternalId: "100--solo", ExternalSource: "MangaLib"),
+            new("Поднятие уровня в одиночку", "book", MediaTracker.Server.Domain.Entities.MediaStatus.Completed, ExternalId: "100--solo", ExternalSource: "RanobeLib"),
+            new("Поднятие уровня в одиночку", "anime", MediaTracker.Server.Domain.Entities.MediaStatus.Completed, ExternalId: "100--solo", ExternalSource: "AnimeLib"),
+        };
+
+        var commitResult = await handler.CommitAsync(new ImportCommitRequest(items, SkipDuplicates: true), CancellationToken.None);
+        commitResult.ImportedCount.Should().Be(3);
+        commitResult.SkippedDuplicates.Should().Be(0);
+
+        var saved = await db.LoadAllMediaItemsAsync();
+        saved.Should().HaveCount(3);
+        saved.OfType<MediaTracker.Server.Domain.Entities.Manga>().Should().ContainSingle();
+        saved.OfType<MediaTracker.Server.Domain.Entities.Book>().Should().ContainSingle();
+        saved.OfType<MediaTracker.Server.Domain.Entities.TvShow>().Should().ContainSingle();
+    }
+
     private sealed class StubPriorityService : ISourcePriorityService
     {
         public int Version => 1;

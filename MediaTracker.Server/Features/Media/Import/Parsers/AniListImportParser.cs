@@ -20,11 +20,11 @@ public static class AniListImportParser
         var entries = CollectEntries(document.RootElement);
         var results = new List<ParsedMediaItemDto>(entries.Count);
 
-        foreach (var entry in entries)
+        foreach (var (entry, listName) in entries)
         {
             try
             {
-                var item = MapEntry(entry, mangaFile);
+                var item = MapEntry(entry, mangaFile, listName);
                 if (!string.IsNullOrWhiteSpace(item.Title))
                 {
                     results.Add(item);
@@ -41,9 +41,10 @@ public static class AniListImportParser
 
     /// <summary>Unwraps the GraphQL envelope (data → MediaListCollection → lists[].entries[]) and
     /// flattens every list into one entry sequence; a plain export array passes through as-is.</summary>
-    private static List<JsonElement> CollectEntries(JsonElement root)
+    private static List<(JsonElement Entry, string? ListName)> CollectEntries(JsonElement root)
     {
-        if (root.ValueKind == JsonValueKind.Array) return [.. root.EnumerateArray()];
+        if (root.ValueKind == JsonValueKind.Array)
+            return [.. root.EnumerateArray().Select(e => (e, (string?)null))];
         if (root.ValueKind != JsonValueKind.Object) throw new FormatException("AniList JSON must contain a list of entries.");
         if (root.TryGetProperty("errors", out var errors))
         {
@@ -56,13 +57,31 @@ public static class AniListImportParser
         if (root.TryGetProperty("MediaListCollection", out var collection))
             return collection.ValueKind == JsonValueKind.Null ? [] : CollectEntries(collection);
         if (root.TryGetProperty("lists", out var lists) && lists.ValueKind == JsonValueKind.Array)
-            return [.. lists.EnumerateArray()
-                .Where(list => list.ValueKind == JsonValueKind.Object && list.TryGetProperty("entries", out var e) && e.ValueKind == JsonValueKind.Array)
-                .SelectMany(list => list.GetProperty("entries").EnumerateArray())];
+        {
+            var result = new List<(JsonElement, string?)>();
+            foreach (var list in lists.EnumerateArray())
+            {
+                if (list.ValueKind != JsonValueKind.Object || !list.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+                    continue;
+                var listName = list.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String
+                    ? nameProp.GetString()?.Trim()
+                    : null;
+                foreach (var entry in entries.EnumerateArray())
+                {
+                    result.Add((entry, listName));
+                }
+            }
+            return result;
+        }
         // A combined export puts the anime and manga lists side by side under their own keys; the
         // per-entry media.type still decides the type, so flattening every array is enough.
-        var namedLists = root.EnumerateObject().Where(property => property.Value.ValueKind == JsonValueKind.Array).Select(property => property.Value).ToArray();
-        if (namedLists.Length > 0) return [.. namedLists.SelectMany(list => list.EnumerateArray())];
+        var namedLists = root.EnumerateObject()
+            .Where(property => property.Value.ValueKind == JsonValueKind.Array)
+            .ToArray();
+        if (namedLists.Length > 0)
+        {
+            return [.. namedLists.SelectMany(prop => prop.Value.EnumerateArray().Select(e => (e, (string?)prop.Name)))];
+        }
         throw new FormatException("AniList JSON must contain a list of entries.");
     }
 
@@ -72,7 +91,7 @@ public static class AniListImportParser
         ? message.GetString()
         : null;
 
-    private static ParsedMediaItemDto MapEntry(JsonElement entry, bool mangaFile)
+    private static ParsedMediaItemDto MapEntry(JsonElement entry, bool mangaFile, string? listName = null)
     {
         var media = entry.TryGetProperty("media", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : entry;
         string? Value(JsonElement node, string key) =>
@@ -114,9 +133,14 @@ public static class AniListImportParser
         int? duration = Whole(media, "duration");
         int? releaseYear = ParseYear(releaseDate);
 
+        var type = isManga ? "manga" : "anime";
+        var sourceListName = !string.IsNullOrWhiteSpace(listName)
+            ? listName
+            : MangalibParser.DefaultListNameForStatus(status, type);
+
         return new ParsedMediaItemDto(
             Title: Title(media),
-            Type: isManga ? "manga" : "anime",
+            Type: type,
             Status: status,
             Score: score,
             CurrentProgress: Whole(entry, "progress"),
@@ -137,7 +161,10 @@ public static class AniListImportParser
             Studio: studio,
             DurationMinutes: duration,
             CurrentVolumes: isManga ? Whole(entry, "progressVolumes") ?? Whole(entry, "volumes") : null,
-            TotalVolumes: isManga ? Whole(media, "volumes") : null);
+            TotalVolumes: isManga ? Whole(media, "volumes") : null,
+            SourceProvider: "anilist",
+            SourceSiteName: "AniList",
+            SourceListName: sourceListName);
     }
 
     private static string Title(JsonElement media)

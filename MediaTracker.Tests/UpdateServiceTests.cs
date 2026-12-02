@@ -539,4 +539,89 @@ public sealed class UpdateServiceTests
         Assert.Equal(AppVersion.ParseComparable("v1.0.0"), AppVersion.ParseComparable("1.0.0.0"));
         Assert.False(AppVersion.Current.EndsWith(".0.0", StringComparison.Ordinal) && AppVersion.Current.Split('.').Length == 4);
     }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_FallsBackToReleasesListOn404_AndReturnsNoUpdateWhenEmpty()
+    {
+        var testDataDir = Path.Combine(Path.GetTempPath(), $"update_404_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDataDir);
+        var prevContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER");
+        var prevAppImage = Environment.GetEnvironmentVariable("APPIMAGE");
+        Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", null);
+        Environment.SetEnvironmentVariable("APPIMAGE", null);
+        try
+        {
+            var appPaths = new AppPaths(testDataDir, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
+
+            // Case 1: /releases/latest -> 404, /releases?per_page=5 -> non-draft release
+            var requestedUrls = new List<string>();
+            using var fallbackHandler = new StubHttpMessageHandler(req =>
+            {
+                var url = req.RequestUri!.ToString();
+                requestedUrls.Add(url);
+                if (url.EndsWith("/releases/latest", StringComparison.Ordinal))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                    [
+                      {
+                        "tag_name": "v99.3.0-rc.1",
+                        "name": "Pre-release",
+                        "body": "RC",
+                        "published_at": "2026-12-02T00:00:00Z",
+                        "html_url": "https://github.com/Mai-kun/Tsundoku/releases/tag/v99.3.0-rc.1",
+                        "draft": false,
+                        "prerelease": true,
+                        "assets": [
+                          { "name": "Tsundoku-Windows-x64.zip", "browser_download_url": "https://example.com/win.zip", "size": 1234 },
+                          { "name": "Tsundoku-Linux-x64.zip", "browser_download_url": "https://example.com/lin.zip", "size": 1234 }
+                        ]
+                      }
+                    ]
+                    """, Encoding.UTF8, "application/json"),
+                };
+            });
+
+            var svc1 = new UpdateService(
+                new StubHttpClientFactory(fallbackHandler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance);
+
+            var res1 = await svc1.CheckForUpdatesAsync(CancellationToken.None);
+            Assert.Contains(requestedUrls, u => u.EndsWith("/releases/latest", StringComparison.Ordinal));
+            Assert.Contains(requestedUrls, u => u.EndsWith("/releases?per_page=5", StringComparison.Ordinal));
+            Assert.True(res1.IsUpdateAvailable);
+            Assert.Equal("v99.3.0-rc.1", res1.LatestVersion);
+
+            // Case 2: /releases/latest -> 404, /releases?per_page=5 -> empty array -> UpdateAvailable = false
+            using var emptyHandler = new StubHttpMessageHandler(req =>
+                req.RequestUri!.ToString().EndsWith("/releases/latest", StringComparison.Ordinal)
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") });
+
+            var svc2 = new UpdateService(
+                new StubHttpClientFactory(emptyHandler),
+                appPaths,
+                dbContext,
+                new StubHostLifetime(),
+                NullLogger<UpdateService>.Instance);
+
+            var res2 = await svc2.CheckForUpdatesAsync(CancellationToken.None);
+            Assert.False(res2.IsUpdateAvailable);
+            Assert.Null(res2.LatestVersion);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER", prevContainer);
+            Environment.SetEnvironmentVariable("APPIMAGE", prevAppImage);
+            if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
+        }
+    }
 }

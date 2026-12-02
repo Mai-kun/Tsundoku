@@ -30,14 +30,19 @@ public static class MangalibParser
         "Пересматриваю",
         "Отложено"
     };
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string content, int? defaultSiteId = null, int? defaultStatusId = null)
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(
+        string content,
+        int? defaultSiteId = null,
+        int? defaultStatusId = null,
+        string? defaultFolderName = null,
+        bool? defaultIsCustomFolder = null)
     {
         var trimmed = content.TrimStart();
         if (trimmed.StartsWith('[') || trimmed.StartsWith('{'))
         {
             try
             {
-                return ParseJson(trimmed, defaultSiteId, defaultStatusId);
+                return ParseJson(trimmed, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder);
             }
             catch (JsonException)
             {
@@ -45,10 +50,15 @@ public static class MangalibParser
             }
         }
 
-        return ParseCsv(content, defaultSiteId);
+        return ParseCsv(content, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder);
     }
 
-    private static IReadOnlyList<ParsedMediaItemDto> ParseJson(string json, int? defaultSiteId, int? defaultStatusId = null)
+    private static IReadOnlyList<ParsedMediaItemDto> ParseJson(
+        string json,
+        int? defaultSiteId,
+        int? defaultStatusId = null,
+        string? defaultFolderName = null,
+        bool? defaultIsCustomFolder = null)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -66,7 +76,7 @@ public static class MangalibParser
 
             if (root.ValueKind != JsonValueKind.Array)
             {
-                var single = MapJsonElement(root, defaultSiteId, defaultStatusId);
+                var single = MapJsonElement(root, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder);
                 return single is not null && !string.IsNullOrWhiteSpace(single.Title) ? [single] : [];
             }
         }
@@ -75,13 +85,18 @@ public static class MangalibParser
             return [];
 
         return root.EnumerateArray()
-            .Select(elem => MapJsonElement(elem, defaultSiteId, defaultStatusId))
+            .Select(elem => MapJsonElement(elem, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder))
             .Where(item => item is not null && !string.IsNullOrWhiteSpace(item.Title))
             .Select(item => item!)
             .ToArray();
     }
 
-    private static ParsedMediaItemDto? MapJsonElement(JsonElement elem, int? defaultSiteId, int? defaultStatusId = null)
+    private static ParsedMediaItemDto? MapJsonElement(
+        JsonElement elem,
+        int? defaultSiteId,
+        int? defaultStatusId = null,
+        string? defaultFolderName = null,
+        bool? defaultIsCustomFolder = null)
     {
         if (elem.ValueKind != JsonValueKind.Object) return null;
 
@@ -133,11 +148,12 @@ public static class MangalibParser
             romaji = romaji.Replace('-', ' ');
         }
 
-        // Status
-        var folderName = GetJsonString(elem, "folder_name")
+        // Status: explicit item fields always take precedence over caller defaults so a status-filtered
+        // folder query never masks a mismatched item status.
+        var explicitFolderName = GetJsonString(elem, "folder_name")
             ?? (elem.TryGetProperty("folder", out var folderObj) && folderObj.ValueKind == JsonValueKind.Object ? GetJsonString(folderObj, "name") : null);
 
-        var statusName = folderName
+        var explicitStatusName = explicitFolderName
             ?? GetJsonString(elem, "status_name")
             ?? (elem.TryGetProperty("status", out var statusObj) && statusObj.ValueKind == JsonValueKind.Object ? GetJsonString(statusObj, "name") : null)
             ?? (elem.TryGetProperty("status", out var statusProp) && statusProp.ValueKind == JsonValueKind.String ? statusProp.GetString() : null);
@@ -147,17 +163,29 @@ public static class MangalibParser
             ?? (elem.TryGetProperty("status", out statusObj) && statusObj.ValueKind == JsonValueKind.Object ? GetJsonString(statusObj, "id") : null)
             ?? GetJsonString(elem, "status");
 
+        int? numCode = null;
+        if (!string.IsNullOrWhiteSpace(rawCode) && int.TryParse(rawCode.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedCode))
+        {
+            numCode = parsedCode;
+        }
+
+        var folderName = explicitFolderName;
+        if (string.IsNullOrWhiteSpace(folderName) && !string.IsNullOrWhiteSpace(defaultFolderName)
+            && (string.IsNullOrWhiteSpace(explicitStatusName) && (!numCode.HasValue || !defaultStatusId.HasValue || numCode.Value == defaultStatusId.Value)))
+        {
+            folderName = NullIfEmpty(defaultFolderName);
+        }
+
+        var statusName = explicitStatusName
+            ?? (string.IsNullOrWhiteSpace(rawCode) || (!IsStandardFolderCode(numCode ?? 0) && defaultStatusId.HasValue && numCode == defaultStatusId)
+                ? folderName
+                : null);
+
         bool? isCustomFolder = null;
         if (elem.TryGetProperty("is_custom_folder", out var customProp) &&
             (customProp.ValueKind is JsonValueKind.True or JsonValueKind.False))
         {
             isCustomFolder = customProp.GetBoolean();
-        }
-
-        int? numCode = null;
-        if (!string.IsNullOrWhiteSpace(rawCode) && int.TryParse(rawCode.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedCode))
-        {
-            numCode = parsedCode;
         }
 
         if (!string.IsNullOrWhiteSpace(statusName) && IsStandardStatusName(statusName))
@@ -168,7 +196,11 @@ public static class MangalibParser
         {
             if (numCode.HasValue)
             {
-                isCustomFolder = numCode.Value is not (1 or 2 or 3 or 4 or 5 or 6);
+                isCustomFolder = !IsStandardFolderCode(numCode.Value);
+            }
+            else if (defaultIsCustomFolder.HasValue)
+            {
+                isCustomFolder = defaultIsCustomFolder.Value;
             }
             else if (!string.IsNullOrWhiteSpace(statusName))
             {
@@ -182,6 +214,7 @@ public static class MangalibParser
         }
 
         var status = MapStatus(statusName, rawCode, defaultStatusId);
+        var sourceListName = ResolveSourceListName(folderName, statusName, numCode ?? defaultStatusId, status, type);
 
         // Progress & Counts
         var progressNum = hasProgress ? GetJsonDouble(progress, "number", "chapter", "episode") : null;
@@ -197,6 +230,11 @@ public static class MangalibParser
 
         var total = hasMedia ? GetJsonInt(media, "chap_count", "chapters_count", "episodes_count", "chapters", "episodes") : null;
         total ??= GetJsonInt(elem, "chap_count", "chapters", "total_chapters", "episodes_count", "chapters_count", "episodes", "totalCount");
+        if (total is not > 0 && hasMedia && media.TryGetProperty("items_count", out var itemsCountObj) && itemsCountObj.ValueKind == JsonValueKind.Object)
+        {
+            var itemsTotal = GetJsonInt(itemsCountObj, "total");
+            total = itemsTotal is > 0 ? itemsTotal : GetJsonInt(itemsCountObj, "uploaded");
+        }
 
         // Score
         var scoreVal = hasProgress ? GetJsonInt(progress, "rating", "score", "user_rating") : null;
@@ -238,17 +276,30 @@ public static class MangalibParser
             CurrentVolumes: currentVol,
             TotalVolumes: totalVol,
             FolderName: folderName,
-            IsCustomFolder: isCustomFolder);
+            IsCustomFolder: isCustomFolder,
+            SourceProvider: "mangalib",
+            SourceSiteName: source,
+            SourceListName: sourceListName);
     }
 
-    private static IReadOnlyList<ParsedMediaItemDto> ParseCsv(string csv, int? defaultSiteId) =>
+    private static IReadOnlyList<ParsedMediaItemDto> ParseCsv(
+        string csv,
+        int? defaultSiteId,
+        int? defaultStatusId = null,
+        string? defaultFolderName = null,
+        bool? defaultIsCustomFolder = null) =>
         CsvHelperMini.ReadRecords(csv)
-            .Select(row => MapCsvRow(row, defaultSiteId))
+            .Select(row => MapCsvRow(row, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder))
             .Where(item => item is not null && !string.IsNullOrWhiteSpace(item.Title) && !StandardFolderTitles.Contains(item.Title.Trim()))
             .Select(item => item!)
             .ToArray();
 
-    private static ParsedMediaItemDto? MapCsvRow(Dictionary<string, string> row, int? defaultSiteId)
+    private static ParsedMediaItemDto? MapCsvRow(
+        Dictionary<string, string> row,
+        int? defaultSiteId,
+        int? defaultStatusId = null,
+        string? defaultFolderName = null,
+        bool? defaultIsCustomFolder = null)
     {
         var siteId = Number(row, "site_id", "site") ?? defaultSiteId;
         var rawType = Get(row, "type", "model");
@@ -261,10 +312,10 @@ public static class MangalibParser
         if (string.IsNullOrWhiteSpace(title) || StandardFolderTitles.Contains(title.Trim()))
             return null;
 
-        var folderName = NullIfEmpty(Get(row, "folder_name"));
+        var folderName = NullIfEmpty(Get(row, "folder_name")) ?? NullIfEmpty(defaultFolderName);
         var statusName = folderName ?? NullIfEmpty(Get(row, "status_name")) ?? NullIfEmpty(Get(row, "status"));
         var rawStatus = Get(row, "status", "folder_id", "status_id");
-        var status = MapStatus(statusName, rawStatus);
+        var status = MapStatus(statusName, rawStatus, defaultStatusId);
 
         var isCustomStr = Get(row, "is_custom_folder");
         bool? isCustomFolder = bool.TryParse(isCustomStr, out var bVal) ? bVal : null;
@@ -276,9 +327,13 @@ public static class MangalibParser
         }
         else if (!isCustomFolder.HasValue)
         {
-            if (numCode.HasValue)
+            if (defaultIsCustomFolder.HasValue)
             {
-                isCustomFolder = numCode.Value is not (1 or 2 or 3 or 4 or 5 or 6);
+                isCustomFolder = defaultIsCustomFolder.Value;
+            }
+            else if (numCode.HasValue)
+            {
+                isCustomFolder = !IsStandardFolderCode(numCode.Value);
             }
             else if (!string.IsNullOrWhiteSpace(statusName))
             {
@@ -290,6 +345,8 @@ public static class MangalibParser
         {
             folderName ??= statusName;
         }
+
+        var sourceListName = ResolveSourceListName(folderName, statusName, numCode ?? defaultStatusId, status, type);
 
         var progress = Number(row, "user_chapters", "read_chapters", "chapters_read", "chapter", "episodes_read", "episodes_watched", "progress");
         var currentVol = Number(row, "volumes", "volume", "user_volumes");
@@ -321,7 +378,10 @@ public static class MangalibParser
             CurrentVolumes: currentVol,
             TotalVolumes: totalVol,
             FolderName: folderName,
-            IsCustomFolder: isCustomFolder);
+            IsCustomFolder: isCustomFolder,
+            SourceProvider: "mangalib",
+            SourceSiteName: source,
+            SourceListName: sourceListName);
     }
 
     public static (string Type, string Source) DetermineTypeAndSource(int? siteId, string? rawType)
@@ -373,17 +433,66 @@ public static class MangalibParser
         {
             return code switch
             {
-                1 => MediaStatus.InProgress,
-                2 => MediaStatus.Planned,
-                3 => MediaStatus.Dropped,
-                4 or 5 => MediaStatus.Completed,
-                6 => MediaStatus.OnHold,
+                1 or 21 or 26 => MediaStatus.InProgress,
+                2 or 22 => MediaStatus.Planned,
+                3 or 23 => MediaStatus.Dropped,
+                4 or 5 or 24 or 25 => MediaStatus.Completed,
+                6 or 27 => MediaStatus.OnHold,
                 _ => MediaStatus.Planned
             };
         }
 
         return MediaStatus.Planned;
     }
+
+    internal static bool IsStandardFolderCode(int code) =>
+        code is (>= 1 and <= 6) or (>= 21 and <= 27);
+
+    private static string ResolveSourceListName(
+        string? folderName,
+        string? statusName,
+        int? code,
+        MediaStatus status,
+        string type)
+    {
+        if (!string.IsNullOrWhiteSpace(folderName))
+            return folderName;
+
+        if (!string.IsNullOrWhiteSpace(statusName) && !int.TryParse(statusName.Trim(), out _))
+            return statusName;
+
+        if (code.HasValue)
+        {
+            return code.Value switch
+            {
+                1 => "Читаю",
+                2 => "В планах",
+                3 => "Брошено",
+                4 => "Прочитано",
+                5 => "Любимые",
+                6 => "Отложено",
+                21 => "Смотрю",
+                22 => "Запланировано",
+                23 => "Брошено",
+                24 => "Просмотрено",
+                25 => "Любимые",
+                26 => "Пересматриваю",
+                27 => "Отложено",
+                _ => DefaultListNameForStatus(status, type)
+            };
+        }
+
+        return DefaultListNameForStatus(status, type);
+    }
+
+    internal static string DefaultListNameForStatus(MediaStatus status, string type) => status switch
+    {
+        MediaStatus.Completed => type is "anime" or "movie" or "tvshow" ? "Просмотрено" : (type == "game" ? "Пройдено" : "Прочитано"),
+        MediaStatus.InProgress => type is "anime" or "movie" or "tvshow" ? "Смотрю" : (type == "game" ? "Играю" : "Читаю"),
+        MediaStatus.OnHold => "Отложено",
+        MediaStatus.Dropped => "Брошено",
+        _ => "В планах"
+    };
 
     private static MediaStatus? MatchStatusWord(string text)
     {

@@ -123,6 +123,7 @@ public static partial class MetadataSourceRegistry
         .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
         {
             // Непривязанный клиент: источник резолвится по корневому домену цели.
+            ConnectTimeout = TimeSpan.FromSeconds(5),
             UseProxy = true,
             Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
         })

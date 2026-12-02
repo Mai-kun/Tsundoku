@@ -26,17 +26,21 @@ public static class SteamLibraryParser
                 var coverUrl = !string.IsNullOrWhiteSpace(appId)
                     ? $"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appId}/library_600x900.jpg"
                     : null;
+                var status = minutes > 0 ? MediaStatus.InProgress : MediaStatus.Planned;
                 return (minutes, item: new ParsedMediaItemDto(
                     Title: name,
                     Type: "game",
                     // A game never launched is a plan, not a playthrough; any played minute lands it
                     // in progress with the hours already on the row.
-                    Status: minutes > 0 ? MediaStatus.InProgress : MediaStatus.Planned,
+                    Status: status,
                     CurrentProgress: (int)Math.Min(minutes / 60, int.MaxValue),
                     ExternalId: appId,
                     ExternalSource: "Steam",
                     CoverUrl: coverUrl,
-                    Platform: "PC"));
+                    Platform: "PC",
+                    SourceProvider: "steam",
+                    SourceSiteName: "Steam",
+                    SourceListName: MangalibParser.DefaultListNameForStatus(status, "game")));
             })
             .Where(entry => !string.IsNullOrWhiteSpace(entry.item.Title))
             // Random launches and refund-bait: below the threshold they are only noise in the list.

@@ -23,7 +23,8 @@ public interface IGetSourceKeyStatusHandler
 
 public sealed class GetSourceKeyStatusHandler(
     IOptions<ExternalApiOptions> options,
-    IServiceScopeFactory? scopeFactory = null)
+    IServiceScopeFactory? scopeFactory = null,
+    IHttpClientFactory? httpClientFactory = null)
     : IGetSourceKeyStatusHandler
 {
     public async Task<Result<SaveSourceKeyResponse>> HandleAsync(GetSourceKeyStatusQuery query, CancellationToken ct)
@@ -48,6 +49,11 @@ public sealed class GetSourceKeyStatusHandler(
             if (!string.IsNullOrWhiteSpace(key))
             {
                 userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);
+                if (userId is not > 0 && httpClientFactory is not null)
+                {
+                    userId = await BrowserSessionDetector.ResolveSocialLibUserIdAsync(
+                        httpClientFactory.CreateClient("Import"), key, ct);
+                }
             }
         }
 

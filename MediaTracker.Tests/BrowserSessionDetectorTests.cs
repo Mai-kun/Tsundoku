@@ -302,6 +302,64 @@ public class BrowserSessionDetectorTests
         fromAuth.Username.Should().Be("auth_user");
     }
 
+    [Fact]
+    public void TryQueryAuthRows_SnappyCompressedLsngBlob_IsDecompressedAndParsed()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"tsundoku-lsng-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            var utf8Payload = Encoding.UTF8.GetBytes(AuthJson);
+            var snappyBlob = CompressSnappyLiteralOnly(utf8Payload);
+
+            using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+            {
+                conn.Open();
+                using var create = conn.CreateCommand();
+                create.CommandText = "CREATE TABLE data (key TEXT PRIMARY KEY, utf16_length INTEGER, conversion_type INTEGER, compression_type INTEGER, value BLOB);";
+                create.ExecuteNonQuery();
+                using var insert = conn.CreateCommand();
+                insert.CommandText = "INSERT INTO data (key, utf16_length, conversion_type, compression_type, value) VALUES ('auth', @len, 1, 1, @val);";
+                insert.Parameters.AddWithValue("@len", AuthJson.Length);
+                insert.Parameters.AddWithValue("@val", snappyBlob);
+                insert.ExecuteNonQuery();
+            }
+
+            var rows = BrowserSessionDetector.TryQueryAuthRows(dbPath).ToList();
+            rows.Should().ContainSingle();
+            var session = BrowserSessionDetector.ParseAuthJson(rows[0], "lsng-test");
+            session.Should().NotBeNull();
+            session!.UserId.Should().Be(123456);
+            session.Username.Should().Be("reader");
+            session.Token.Should().StartWith("eyJ");
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static byte[] CompressSnappyLiteralOnly(ReadOnlySpan<byte> raw)
+    {
+        var bytes = new List<byte>();
+        var n = raw.Length;
+        while (n >= 0x80)
+        {
+            bytes.Add((byte)((n & 0x7F) | 0x80));
+            n >>= 7;
+        }
+        bytes.Add((byte)n);
+
+        var offset = 0;
+        while (offset < raw.Length)
+        {
+            var chunkLen = Math.Min(60, raw.Length - offset);
+            bytes.Add((byte)((chunkLen - 1) << 2));
+            bytes.AddRange(raw.Slice(offset, chunkLen).ToArray());
+            offset += chunkLen;
+        }
+        return [.. bytes];
+    }
+
     private static string CreateDataSqlite(
         (string key, byte[] value)[] rows, bool textValue = false) =>
         CreateDataSqliteAt(

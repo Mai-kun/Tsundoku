@@ -881,14 +881,20 @@ public static class BrowserSessionDetector
         try
         {
             using var conn = OpenReadOnlySqlite(dbPath);
+            var hasLsngColumns = HasColumns(conn, "data", "conversion_type", "compression_type");
+
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT key, value FROM data;";
+            cmd.CommandText = hasLsngColumns
+                ? "SELECT key, value, conversion_type, compression_type FROM data;"
+                : "SELECT key, value FROM data;";
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
                 if (reader.FieldCount < 2) continue;
 
-                var text = DecodeStoredValue(reader.GetValue(1));
+                var text = hasLsngColumns && reader.FieldCount >= 4
+                    ? DecodeLsngStoredValue(reader.GetValue(1), reader.GetValue(2), reader.GetValue(3))
+                    : DecodeStoredValue(reader.GetValue(1));
                 if (text is null) continue;
 
                 var key = reader.GetValue(0)?.ToString();
@@ -902,6 +908,165 @@ public static class BrowserSessionDetector
         catch (SqliteException) { }
         catch (IOException) { }
         return results;
+    }
+
+    private static bool HasColumns(SqliteConnection conn, string tableName, params string[] expectedColumns)
+    {
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info({tableName});";
+            using var reader = cmd.ExecuteReader();
+            var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                if (reader.FieldCount >= 2 && reader.GetValue(1)?.ToString() is { } name)
+                {
+                    cols.Add(name);
+                }
+            }
+            return expectedColumns.All(cols.Contains);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Decodes Firefox/Zen LSNG <c>data.sqlite</c> values: <c>compression_type == 1</c> is Snappy-compressed,
+    /// <c>conversion_type == 0</c> is UTF-16LE and <c>1</c> is UTF-8. Falls back to <see cref="DecodeStoredValue"/>.
+    /// </summary>
+    internal static string? DecodeLsngStoredValue(object? raw, object? rawConversionType, object? rawCompressionType)
+    {
+        if (raw is not byte[] blob)
+        {
+            return DecodeStoredValue(raw);
+        }
+
+        var compressionType = int.TryParse(rawCompressionType?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var comp) ? comp : 0;
+        var conversionType = int.TryParse(rawConversionType?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var conv) ? conv : -1;
+
+        var payload = blob;
+        if (compressionType == 1)
+        {
+            if (!TryDecompressSnappy(blob, out var decompressed))
+            {
+                return DecodeStoredValue(raw);
+            }
+            payload = decompressed;
+        }
+
+        if (conversionType == 0)
+        {
+            var utf16 = Encoding.Unicode.GetString(payload).TrimEnd('\0');
+            return string.IsNullOrWhiteSpace(utf16) ? null : utf16;
+        }
+
+        if (conversionType == 1)
+        {
+            var utf8 = Encoding.UTF8.GetString(payload).TrimEnd('\0');
+            return string.IsNullOrWhiteSpace(utf8) ? null : utf8;
+        }
+
+        return DecodeStoredValue(payload);
+    }
+
+    internal static bool TryDecompressSnappy(ReadOnlySpan<byte> input, out byte[] output)
+    {
+        output = [];
+        if (input.IsEmpty) return false;
+
+        try
+        {
+            var pos = 0;
+            var uncompressedLen = 0;
+            var shift = 0;
+            while (pos < input.Length)
+            {
+                var b = input[pos++];
+                if (shift > 28) return false;
+                uncompressedLen |= (b & 0x7F) << shift;
+                if ((b & 0x80) == 0) break;
+                shift += 7;
+            }
+
+            if (uncompressedLen is <= 0 or > 16 * 1024 * 1024)
+            {
+                return false;
+            }
+
+            output = new byte[uncompressedLen];
+            var outPos = 0;
+            while (pos < input.Length && outPos < uncompressedLen)
+            {
+                var tag = input[pos++];
+                var tagType = tag & 0x03;
+                if (tagType == 0)
+                {
+                    var len = (tag >> 2) & 0x3F;
+                    if (len < 60)
+                    {
+                        len += 1;
+                    }
+                    else
+                    {
+                        var extraBytes = len - 59;
+                        if (pos + extraBytes > input.Length) return false;
+                        len = 0;
+                        for (var i = 0; i < extraBytes; i++)
+                        {
+                            len |= input[pos++] << (8 * i);
+                        }
+                        len += 1;
+                    }
+
+                    if (len <= 0 || pos + len > input.Length || outPos + len > uncompressedLen) return false;
+                    input.Slice(pos, len).CopyTo(output.AsSpan(outPos));
+                    pos += len;
+                    outPos += len;
+                }
+                else
+                {
+                    int len;
+                    int offset;
+                    if (tagType == 1)
+                    {
+                        if (pos >= input.Length) return false;
+                        len = ((tag >> 2) & 0x07) + 4;
+                        offset = ((tag >> 5) << 8) | input[pos++];
+                    }
+                    else if (tagType == 2)
+                    {
+                        if (pos + 2 > input.Length) return false;
+                        len = (tag >> 2) + 1;
+                        offset = input[pos] | (input[pos + 1] << 8);
+                        pos += 2;
+                    }
+                    else
+                    {
+                        if (pos + 4 > input.Length) return false;
+                        len = (tag >> 2) + 1;
+                        offset = input[pos] | (input[pos + 1] << 8) | (input[pos + 2] << 16) | (input[pos + 3] << 24);
+                        pos += 4;
+                    }
+
+                    if (offset <= 0 || offset > outPos || outPos + len > uncompressedLen) return false;
+                    for (var i = 0; i < len; i++)
+                    {
+                        output[outPos] = output[outPos - offset];
+                        outPos++;
+                    }
+                }
+            }
+
+            return outPos == uncompressedLen;
+        }
+        catch
+        {
+            output = [];
+            return false;
+        }
     }
 
     internal static IEnumerable<(string OriginKey, string Value)> TryQueryWebAppsStoreRows(string dbPath)
@@ -1014,7 +1179,8 @@ public static class BrowserSessionDetector
             }
 
             var token = text[start..end];
-            if (token.Length >= 20)
+            // A valid JWT has three dot-separated segments (header.payload.signature); reject truncated snippets.
+            if (token.Length >= 40 && token.Count(c => c == '.') >= 2)
             {
                 var userId = TryExtractUserIdFromJwt(token) ?? 0;
                 return new BrowserSession(userId, string.Empty, token, sourcePath);
@@ -1260,6 +1426,89 @@ public static class BrowserSessionDetector
         }
         catch (FormatException) { }
         catch (JsonException) { }
+
+        return null;
+    }
+
+    private static readonly string[] SocialLibAuthMeEndpoints =
+    [
+        "https://api.cdnlibs.org/api/auth/me",
+        "https://api.mangalib.me/api/auth/me",
+    ];
+
+    /// <summary>
+    /// Resolves the SocialLib numeric user ID from an unmasked Bearer token: first by decoding
+    /// the JWT payload (<c>sub</c>/<c>user_id</c>/<c>id</c>), then falling back to
+    /// <c>GET /api/auth/me</c> when the token carries no embedded user ID.
+    /// </summary>
+    public static async Task<long?> ResolveSocialLibUserIdAsync(
+        HttpClient client,
+        string? rawToken,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(rawToken) || rawToken.Contains('•'))
+        {
+            return null;
+        }
+
+        var jwtUserId = TryExtractUserIdFromJwt(rawToken);
+        if (jwtUserId is > 0)
+        {
+            return jwtUserId;
+        }
+
+        var token = rawToken.Trim();
+        if (token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            token = token["Bearer ".Length..].Trim();
+        }
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        foreach (var endpoint in SocialLibAuthMeEndpoints)
+        {
+            try
+            {
+                using var msg = new HttpRequestMessage(HttpMethod.Get, endpoint);
+                msg.Headers.TryAddWithoutValidation("Site-Id", "1");
+                msg.Headers.TryAddWithoutValidation("Accept", "application/json");
+                msg.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+                msg.Headers.TryAddWithoutValidation("Origin", "https://mangalib.me");
+                msg.Headers.TryAddWithoutValidation("Referer", "https://mangalib.me/");
+                msg.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+
+                using var res = await client.SendAsync(msg, ct);
+                if (!res.IsSuccessStatusCode) continue;
+
+                var json = await res.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) continue;
+
+                long? id = null;
+                if (root.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
+                {
+                    id = ExtractPositiveLong(dataEl, "id", "user_id", "userId");
+                }
+                if (id is not > 0 && root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
+                {
+                    id = ExtractPositiveLong(userEl, "id", "user_id", "userId");
+                }
+                id ??= ExtractPositiveLong(root, "id", "user_id", "userId");
+
+                if (id is > 0) return id;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Try fallback auth/me mirror
+            }
+        }
 
         return null;
     }

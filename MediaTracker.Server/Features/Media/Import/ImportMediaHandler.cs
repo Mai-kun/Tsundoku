@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -36,37 +38,427 @@ public sealed class ImportMediaHandler(
     IJobManager? jobs = null,
     AppPaths? appPaths = null)
 {
-    public async Task<ImportResultDto> ImportFileAsync(ImportFileRequest request, CancellationToken ct)
+    public async Task<Result<ImportPreviewResponseDto>> PreviewFileAsync(ImportFileRequest request, CancellationToken ct)
     {
         if (request.File.Length == 0) throw new FormatException("The uploaded file is empty.");
         if (request.File.Length > 25 * 1024 * 1024) throw new FormatException("The file must be smaller than 25 MB.");
         using var reader = new StreamReader(request.File.OpenReadStream());
         var content = await reader.ReadToEndAsync(ct);
-        var provider = request.Provider.Trim().ToLowerInvariant();
+        var provider = NormalizeProvider(request.Provider);
+
+        var items = ParseFileContent(
+            provider,
+            content,
+            request.File.FileName,
+            request.CustomFolderStatus,
+            request.CreateCustomLists);
+
+        return Result<ImportPreviewResponseDto>.Success(
+            await BuildPreviewResponseAsync(provider, items, null, null, null, null, ct));
+    }
+
+    public async Task<Result<ImportPreviewResponseDto>> PreviewAsync(ImportPreviewRequest request, CancellationToken ct)
+    {
+        var provider = NormalizeProvider(request.Provider);
         IReadOnlyList<ParsedMediaItemDto> items;
+        string? dumpUrl = null;
+        string? dumpFileName = null;
+
+        if (!string.IsNullOrWhiteSpace(request.Content))
+        {
+            items = ParseFileContent(
+                provider,
+                request.Content,
+                request.FileName ?? string.Empty,
+                request.CustomFolderStatus,
+                request.CreateCustomLists);
+        }
+        else
+        {
+            switch (provider)
+            {
+                case "anilist":
+                {
+                    var fetched = await FetchAniListProfileItemsAsync(request.Username, ct);
+                    if (!fetched.TryGetValue(out var aniItems))
+                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                    items = aniItems;
+                    break;
+                }
+                case "mangalib":
+                {
+                    var mlReq = new MangaLibProfileRequest(
+                        ProfileUrlOrId: request.ProfileUrlOrId ?? request.Username,
+                        SiteIds: request.SiteIds,
+                        BearerToken: request.BearerToken,
+                        StatusIds: request.StatusIds,
+                        IncludeCustomFolders: request.IncludeCustomFolders,
+                        Category: request.Category);
+                    var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, saveDump: false, ct);
+                    if (!fetched.TryGetValue(out var mlResult))
+                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                    items = mlResult.Items;
+                    dumpUrl = mlResult.DumpUrl;
+                    dumpFileName = mlResult.DumpFileName;
+                    break;
+                }
+                case "steam":
+                {
+                    var (_, games) = await FetchSteamProfileItemsAsync(
+                        request.SteamId ?? request.ProfileUrlOrId ?? request.Username,
+                        request.ProfileUrl,
+                        request.SteamApiKey,
+                        request.MinPlaytimeMinutes,
+                        ct);
+                    items = games;
+                    break;
+                }
+                case "mal":
+                {
+                    var fetched = await FetchMalProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
+                    if (!fetched.TryGetValue(out var malItems))
+                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                    items = malItems;
+                    break;
+                }
+                case "shikimori":
+                {
+                    var fetched = await FetchShikimoriProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
+                    if (!fetched.TryGetValue(out var shikiItems))
+                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                    items = shikiItems;
+                    break;
+                }
+                default:
+                    return Result<ImportPreviewResponseDto>.Failure(
+                        Error.Validation($"Провайдер '{request.Provider}' требует загрузки файла."));
+            }
+        }
+
+        // For non-SocialLib providers (SocialLib already filters folders during fetch), apply optional list/status filter.
+        if (provider != "mangalib")
+        {
+            items = FilterItemsBySelection(items, request.StatusIds, request.SelectedLists);
+        }
+
+        return Result<ImportPreviewResponseDto>.Success(
+            await BuildPreviewResponseAsync(provider, items, dumpUrl, dumpFileName, request.StatusIds, request.SelectedLists, ct));
+    }
+
+    public Task<ImportResultDto> CommitAsync(ImportCommitRequest request, CancellationToken ct)
+    {
+        if (request.Items is null or { Count: 0 })
+        {
+            return Task.FromResult(new ImportResultDto(0, 0, 0, request.TargetListId, null, []));
+        }
+
+        return ImportAsync(
+            request.Items,
+            request.SkipDuplicates,
+            request.TargetListId,
+            request.NewListName,
+            ct,
+            request.CreateCustomLists,
+            request.CustomFolderStatus,
+            request.CustomFolderConfigs);
+    }
+
+    private static string NormalizeProvider(string? provider) =>
+        (provider ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "sociallib" or "animelib" or "ranobelib" or "slashlib" or "hentailib" => "mangalib",
+            var p => p,
+        };
+
+    private static IReadOnlyList<ParsedMediaItemDto> ParseFileContent(
+        string provider,
+        string content,
+        string fileName,
+        MediaStatus? customFolderStatus,
+        bool createCustomLists)
+    {
         try
         {
-            items = provider switch
+            var isMangaFile = fileName.Contains("manga", StringComparison.OrdinalIgnoreCase);
+            return provider switch
             {
                 "mal" => content.TrimStart().StartsWith('<')
-                    ? MalXmlParser.Parse(content, request.File.FileName.Contains("manga", StringComparison.OrdinalIgnoreCase))
-                        : MalJsonParser.Parse(content, request.File.FileName.Contains("manga", StringComparison.OrdinalIgnoreCase)),
+                    ? MalXmlParser.Parse(content, isMangaFile)
+                    : MalJsonParser.Parse(content, isMangaFile),
                 "shikimori" => content.TrimStart().StartsWith('<')
-                    ? MalXmlParser.Parse(content, request.File.FileName.Contains("manga", StringComparison.OrdinalIgnoreCase))
-                        .Select(item => item with { ExternalSource = "shikimori" }).ToArray()
+                    ? MalXmlParser.Parse(content, isMangaFile)
+                        .Select(item => item with { ExternalSource = "shikimori", SourceProvider = "shikimori", SourceSiteName = "Shikimori" }).ToArray()
                     : ShikimoriImportParser.Parse(content),
                 "letterboxd" => LetterboxdCsvParser.Parse(content),
                 "goodreads" => GoodreadsCsvParser.Parse(content),
                 "steam" => SteamLibraryParser.Parse(content),
-                "anilist" => AniListImportParser.Parse(content, request.File.FileName.Contains("manga", StringComparison.OrdinalIgnoreCase)),
+                "anilist" => AniListImportParser.Parse(content, isMangaFile),
                 "mangalib" => MangalibParser.Parse(content),
-                "anixart" => AnixartCsvParser.Parse(content, request.CustomFolderStatus, request.CreateCustomLists),
+                "anixart" => AnixartCsvParser.Parse(content, customFolderStatus, createCustomLists),
                 "custom" => CustomImportParser.Parse(content),
                 _ => throw new FormatException("Unsupported import provider.")
             };
         }
         catch (XmlException error) { throw new FormatException("The XML file is malformed.", error); }
         catch (JsonException error) { throw new FormatException("The JSON file is malformed.", error); }
+    }
+
+    private async Task<ImportPreviewResponseDto> BuildPreviewResponseAsync(
+        string provider,
+        IReadOnlyList<ParsedMediaItemDto> rawItems,
+        string? dumpUrl,
+        string? dumpFileName,
+        int[]? statusIds,
+        string[]? selectedLists,
+        CancellationToken ct)
+    {
+        var (byExternalKey, bySocialLibExternalKey, byTitleKey) = await BuildLibraryLookupAsync(ct);
+
+        var occurrenceMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var enrichedItems = new List<ParsedMediaItemDto>(rawItems.Count);
+        var countsByList = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var countsBySite = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var existingCount = 0;
+
+        foreach (var raw in rawItems)
+        {
+            var sourceProvider = !string.IsNullOrWhiteSpace(raw.SourceProvider) ? raw.SourceProvider : provider;
+            var sourceSiteName = !string.IsNullOrWhiteSpace(raw.SourceSiteName)
+                ? raw.SourceSiteName
+                : (!string.IsNullOrWhiteSpace(raw.ExternalSource) ? raw.ExternalSource : DefaultSiteName(sourceProvider));
+            var sourceListName = !string.IsNullOrWhiteSpace(raw.SourceListName)
+                ? raw.SourceListName
+                : (!string.IsNullOrWhiteSpace(raw.FolderName)
+                    ? raw.FolderName
+                    : MangalibParser.DefaultListNameForStatus(raw.Status, raw.Type));
+
+            var isExisting = FindExistingMatch(raw, byExternalKey, bySocialLibExternalKey, byTitleKey) is not null;
+            if (isExisting) existingCount++;
+
+            var baseIdentity = $"{sourceProvider}|{raw.Type}|{raw.ExternalId ?? ""}|{raw.Title.Trim()}|{sourceListName}";
+            var occ = occurrenceMap.GetValueOrDefault(baseIdentity, 0) + 1;
+            occurrenceMap[baseIdentity] = occ;
+            var previewId = ComputePreviewId($"{baseIdentity}|{occ}");
+
+            enrichedItems.Add(raw with
+            {
+                PreviewId = previewId,
+                SourceProvider = sourceProvider,
+                SourceSiteName = sourceSiteName,
+                SourceListName = sourceListName,
+                IsExistingInLibrary = isExisting,
+            });
+
+            countsByList[sourceListName] = countsByList.GetValueOrDefault(sourceListName, 0) + 1;
+            if (!string.IsNullOrWhiteSpace(sourceSiteName))
+            {
+                countsBySite[sourceSiteName] = countsBySite.GetValueOrDefault(sourceSiteName, 0) + 1;
+            }
+        }
+
+        return new ImportPreviewResponseDto(
+            Provider: provider,
+            Items: enrichedItems,
+            TotalCount: enrichedItems.Count,
+            NewCount: enrichedItems.Count - existingCount,
+            ExistingCount: existingCount,
+            CountsByList: countsByList,
+            CountsBySite: countsBySite,
+            DumpUrl: dumpUrl,
+            DumpFileName: dumpFileName);
+    }
+
+    private static string ComputePreviewId(string seed)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));
+        return Convert.ToHexStringLower(hash.AsSpan(0, 8));
+    }
+
+    private static string DefaultSiteName(string provider) => provider switch
+    {
+        "mangalib" => "MangaLib",
+        "anilist" => "AniList",
+        "mal" => "MyAnimeList",
+        "shikimori" => "Shikimori",
+        "steam" => "Steam",
+        "letterboxd" => "Letterboxd",
+        "goodreads" => "Goodreads",
+        "anixart" => "Anixart",
+        _ => "Custom"
+    };
+
+    private static IReadOnlyList<ParsedMediaItemDto> FilterItemsBySelection(
+        IReadOnlyList<ParsedMediaItemDto> items,
+        int[]? statusIds,
+        string[]? selectedLists)
+    {
+        var hasStatuses = statusIds is { Length: > 0 };
+        var hasLists = selectedLists is { Length: > 0 };
+        if (!hasStatuses && !hasLists) return items;
+
+        var allowedStatuses = new HashSet<MediaStatus>();
+        if (hasStatuses)
+        {
+            foreach (var code in statusIds!)
+            {
+                allowedStatuses.Add(MangalibParser.MapStatus(null, code.ToString(CultureInfo.InvariantCulture)));
+            }
+        }
+
+        var allowedNames = hasLists
+            ? new HashSet<string>(selectedLists!.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()), StringComparer.OrdinalIgnoreCase)
+            : null;
+
+        return items.Where(item =>
+        {
+            if (allowedStatuses.Count > 0 && allowedStatuses.Contains(item.Status))
+                return true;
+            if (allowedNames is not null)
+            {
+                var listName = !string.IsNullOrWhiteSpace(item.SourceListName)
+                    ? item.SourceListName
+                    : MangalibParser.DefaultListNameForStatus(item.Status, item.Type);
+                if (allowedNames.Contains(listName) || (!string.IsNullOrWhiteSpace(item.FolderName) && allowedNames.Contains(item.FolderName)))
+                    return true;
+                if (allowedNames.Any(name => MangalibParser.MapStatus(name, name) == item.Status))
+                    return true;
+            }
+            return false;
+        }).ToArray();
+    }
+
+    private async Task<Result<IReadOnlyList<ParsedMediaItemDto>>> FetchMalProfileItemsAsync(string? rawUsername, CancellationToken ct)
+    {
+        var username = rawUsername?.Trim();
+        if (string.IsNullOrWhiteSpace(username))
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Укажите имя пользователя MyAnimeList."));
+
+        var client = clients.CreateClient("Import");
+        var all = new List<ParsedMediaItemDto>();
+
+        foreach (var (endpointKind, isManga) in new[] { ("animelist", false), ("mangalist", true) })
+        {
+            var offset = 0;
+            while (offset < 6000)
+            {
+                var url = $"https://myanimelist.net/{endpointKind}/{Uri.EscapeDataString(username)}/load.json?status=7&offset={offset}";
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.TryAddWithoutValidation("Accept", "application/json");
+                req.Headers.TryAddWithoutValidation("User-Agent", "Tsundoku/1.0");
+                using var res = await client.SendAsync(req, ct);
+                if ((int)res.StatusCode == 400 || (int)res.StatusCode == 404)
+                {
+                    break;
+                }
+                if (!res.IsSuccessStatusCode)
+                {
+                    if (all.Count == 0 && endpointKind == "animelist" && offset == 0)
+                        return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"MAL вернул ошибку {(int)res.StatusCode} для '{username}'."));
+                    break;
+                }
+
+                var json = await res.Content.ReadAsStringAsync(ct);
+                var page = MalJsonParser.Parse(json, mangaFile: isManga);
+                if (page.Count == 0) break;
+                all.AddRange(page);
+                if (page.Count < 300) break;
+                offset += 300;
+            }
+        }
+
+        if (all.Count == 0)
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"У пользователя MAL '{username}' не найдено публичных списков."));
+
+        return Result<IReadOnlyList<ParsedMediaItemDto>>.Success(all);
+    }
+
+    private async Task<Result<IReadOnlyList<ParsedMediaItemDto>>> FetchShikimoriProfileItemsAsync(string? rawUsername, CancellationToken ct)
+    {
+        var username = rawUsername?.Trim();
+        if (string.IsNullOrWhiteSpace(username))
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Укажите никнейм или ID пользователя Shikimori."));
+
+        var client = clients.CreateClient("Import");
+        string? activeDomain = null;
+        string? userId = null;
+
+        var domains = new[] { ShikimoriMirrors.ActiveDomain }
+            .Concat(ShikimoriMirrors.Mirrors)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var domain in domains)
+        {
+            try
+            {
+                using var userReq = new HttpRequestMessage(HttpMethod.Get, $"https://{domain}/api/users/{Uri.EscapeDataString(username)}");
+                userReq.Headers.TryAddWithoutValidation("User-Agent", "MediaTracker/1.0 (Tsundoku)");
+                using var userRes = await client.SendAsync(userReq, ct);
+                if (!userRes.IsSuccessStatusCode) continue;
+
+                var userJson = await userRes.Content.ReadAsStringAsync(ct);
+                using var userDoc = JsonDocument.Parse(userJson);
+                if (userDoc.RootElement.ValueKind == JsonValueKind.Object &&
+                    userDoc.RootElement.TryGetProperty("id", out var idProp))
+                {
+                    userId = idProp.ToString();
+                    activeDomain = domain;
+                    ShikimoriMirrors.SetActive(domain);
+                    break;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Try next mirror
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(activeDomain) || string.IsNullOrWhiteSpace(userId))
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"Пользователь Shikimori '{username}' не найден."));
+
+        var all = new List<ParsedMediaItemDto>();
+        foreach (var rateType in new[] { "anime_rates", "manga_rates" })
+        {
+            var page = 1;
+            while (page <= 20)
+            {
+                var url = $"https://{activeDomain}/api/users/{Uri.EscapeDataString(userId)}/{rateType}?limit=500&page={page}";
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.TryAddWithoutValidation("User-Agent", "MediaTracker/1.0 (Tsundoku)");
+                using var res = await client.SendAsync(req, ct);
+                if (!res.IsSuccessStatusCode) break;
+
+                var json = await res.Content.ReadAsStringAsync(ct);
+                var parsed = ShikimoriImportParser.Parse(json);
+                if (parsed.Count == 0) break;
+                all.AddRange(parsed);
+                if (parsed.Count < 500) break;
+                page++;
+            }
+        }
+
+        if (all.Count == 0)
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"У пользователя Shikimori '{username}' нет записей в списках."));
+
+        return Result<IReadOnlyList<ParsedMediaItemDto>>.Success(all);
+    }
+
+    public async Task<ImportResultDto> ImportFileAsync(ImportFileRequest request, CancellationToken ct)
+    {
+        if (request.File.Length == 0) throw new FormatException("The uploaded file is empty.");
+        if (request.File.Length > 25 * 1024 * 1024) throw new FormatException("The file must be smaller than 25 MB.");
+        using var reader = new StreamReader(request.File.OpenReadStream());
+        var content = await reader.ReadToEndAsync(ct);
+        var provider = NormalizeProvider(request.Provider);
+        var items = ParseFileContent(
+            provider,
+            content,
+            request.File.FileName,
+            request.CustomFolderStatus,
+            request.CreateCustomLists);
 
         string? dumpUrl = null;
         string? dumpFileName = null;
@@ -104,10 +496,49 @@ public sealed class ImportMediaHandler(
 
     public async Task<ImportResultDto> ImportSteamAsync(SteamImportRequest request, CancellationToken ct)
     {
-        var steamId = request.SteamId?.Trim();
-        if (string.IsNullOrWhiteSpace(steamId) && !string.IsNullOrWhiteSpace(request.ProfileUrl))
+        var (steamId, games) = await FetchSteamProfileItemsAsync(
+            request.SteamId,
+            request.ProfileUrl,
+            request.SteamApiKey,
+            request.MinPlaytimeMinutes,
+            ct);
+        var importResult = await ImportAsync(games, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
+
+        // Remember whose library this is: the enrichment job later uses the stored SteamID64 to sync
+        // per-game unlocked achievements without asking again.
+        await AppSettingStore.SetAsync(db, "Steam_SteamId64", steamId, ct);
+
+        if (request.SyncAchievements)
         {
-            var uri = Uri.TryCreate(request.ProfileUrl, UriKind.Absolute, out var parsed) ? parsed : null;
+            var key = ResolveSteamApiKey(request.SteamApiKey);
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                await SyncSteamAchievementsAsync(steamId, key, ct);
+            }
+        }
+
+        return importResult;
+    }
+
+    private string? ResolveSteamApiKey(string? requestKey)
+    {
+        var key = !string.IsNullOrWhiteSpace(requestKey)
+            ? requestKey
+            : apiOptions.Value.GetKey("steam");
+        return string.IsNullOrWhiteSpace(key) ? configuration["Steam:ApiKey"] : key;
+    }
+
+    private async Task<(string SteamId, IReadOnlyList<ParsedMediaItemDto> Games)> FetchSteamProfileItemsAsync(
+        string? rawSteamId,
+        string? profileUrl,
+        string? requestApiKey,
+        int? minPlaytimeMinutesOption,
+        CancellationToken ct)
+    {
+        var steamId = rawSteamId?.Trim();
+        if (string.IsNullOrWhiteSpace(steamId) && !string.IsNullOrWhiteSpace(profileUrl))
+        {
+            var uri = Uri.TryCreate(profileUrl, UriKind.Absolute, out var parsed) ? parsed : null;
             if (uri is null || !uri.Host.EndsWith("steamcommunity.com", StringComparison.OrdinalIgnoreCase))
                 throw new FormatException("Enter a valid Steam profile URL or SteamID64.");
             var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -121,31 +552,18 @@ public sealed class ImportMediaHandler(
                 steamId = match.Success ? match.Groups[1].Value : null;
             }
         }
-        if (string.IsNullOrWhiteSpace(steamId) || steamId.Length != 17 || !steamId.All(char.IsDigit)) throw new FormatException("Could not resolve this profile to a SteamID64.");
+        if (string.IsNullOrWhiteSpace(steamId) || steamId.Length != 17 || !steamId.All(char.IsDigit))
+            throw new FormatException("Could not resolve this profile to a SteamID64.");
         var api = clients.CreateClient("steam");
-        var key = !string.IsNullOrWhiteSpace(request.SteamApiKey)
-            ? request.SteamApiKey
-            : apiOptions.Value.GetKey("steam");
-        key = string.IsNullOrWhiteSpace(key) ? configuration["Steam:ApiKey"] : key;
+        var key = ResolveSteamApiKey(requestApiKey);
         var keyParameter = string.IsNullOrWhiteSpace(key) ? "" : $"&key={Uri.EscapeDataString(key)}";
         var result = await api.GetAsync($"https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?steamid={Uri.EscapeDataString(steamId)}&include_appinfo=true&include_played_free_games=true{keyParameter}", ct);
         result.EnsureSuccessStatusCode();
         var json = await result.Content.ReadAsStringAsync(ct);
-        var minPlaytimeMinutes = request.MinPlaytimeMinutes is > 0 ? request.MinPlaytimeMinutes.Value : 0;
+        var minPlaytimeMinutes = minPlaytimeMinutesOption is > 0 ? minPlaytimeMinutesOption.Value : 0;
         var games = SteamLibraryParser.Parse(json, minPlaytimeMinutes);
         if (games.Count == 0) throw new FormatException("Steam returned no games. Check that the profile and game details are public.");
-        var importResult = await ImportAsync(games, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
-
-        // Remember whose library this is: the enrichment job later uses the stored SteamID64 to sync
-        // per-game unlocked achievements without asking again.
-        await AppSettingStore.SetAsync(db, "Steam_SteamId64", steamId, ct);
-
-        if (request.SyncAchievements && !string.IsNullOrWhiteSpace(key))
-        {
-            await SyncSteamAchievementsAsync(steamId, key, ct);
-        }
-
-        return importResult;
+        return (steamId, games);
     }
 
     /// <summary>
@@ -217,9 +635,19 @@ public sealed class ImportMediaHandler(
     /// </summary>
     public async Task<Result<ImportResultDto>> ImportAniListProfileAsync(AniListProfileRequest request, CancellationToken ct)
     {
-        var username = request.Username?.Trim();
+        var fetched = await FetchAniListProfileItemsAsync(request.Username, ct);
+        if (!fetched.TryGetValue(out var items))
+            return Result<ImportResultDto>.Failure(fetched.Error!);
+
+        var importResult = await ImportAsync(items, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
+        return Result<ImportResultDto>.Success(importResult);
+    }
+
+    private async Task<Result<IReadOnlyList<ParsedMediaItemDto>>> FetchAniListProfileItemsAsync(string? rawUsername, CancellationToken ct)
+    {
+        var username = rawUsername?.Trim();
         if (string.IsNullOrWhiteSpace(username))
-            return Result<ImportResultDto>.Failure(Error.Validation("Enter an AniList username."));
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Enter an AniList username."));
 
         // Named so the external-call logger (AddHttpMessageHandler on "Import") sees the traffic.
         var client = clients.CreateClient("Import");
@@ -227,7 +655,7 @@ public sealed class ImportMediaHandler(
         foreach (var type in new[] { "ANIME", "MANGA" })
         {
             var payload = JsonSerializer.Serialize(new AniListProfileGraphQlPayload(
-                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { entries { progress status score media { id type format title { romaji english native } description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes } } } } }",
+                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { name entries { progress status score media { id type format title { romaji english native } description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes } } } } }",
                     new AniListProfileVariables(username, type)), AppJsonSerializerContext.Default.AniListProfileGraphQlPayload);
             using var content = new StringContent(payload, global::System.Text.Encoding.UTF8, "application/json");
             using var response = await client.PostAsync("https://graphql.anilist.co", content, ct);
@@ -236,7 +664,7 @@ public sealed class ImportMediaHandler(
             if (!response.IsSuccessStatusCode)
             {
                 var errMsg = AniListError(json) ?? $"AniList request failed ({(int)response.StatusCode}).";
-                return Result<ImportResultDto>.Failure(Error.Validation($"AniList error: {errMsg}"));
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"AniList error: {errMsg}"));
             }
 
             try
@@ -255,12 +683,12 @@ public sealed class ImportMediaHandler(
                     {
                         msg = msgProp.GetString() ?? "Unknown error";
                     }
-                    return Result<ImportResultDto>.Failure(Error.Validation($"AniList error: {msg}"));
+                    return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"AniList error: {msg}"));
                 }
             }
             catch (JsonException)
             {
-                return Result<ImportResultDto>.Failure(Error.Validation("AniList returned a malformed response."));
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("AniList returned a malformed response."));
             }
 
             try
@@ -269,19 +697,18 @@ public sealed class ImportMediaHandler(
             }
             catch (FormatException ex)
             {
-                return Result<ImportResultDto>.Failure(Error.Validation(ex.Message));
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation(ex.Message));
             }
             catch (JsonException)
             {
-                return Result<ImportResultDto>.Failure(Error.Validation("AniList returned a malformed response."));
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("AniList returned a malformed response."));
             }
         }
 
         if (items.Count == 0)
-            return Result<ImportResultDto>.Failure(Error.Validation($"AniList has no public lists for '{username}'."));
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"AniList has no public lists for '{username}'."));
 
-        var importResult = await ImportAsync(items, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
-        return Result<ImportResultDto>.Success(importResult);
+        return Result<IReadOnlyList<ParsedMediaItemDto>>.Success(items);
     }
 
     private static string? AniListError(string json)
@@ -303,11 +730,30 @@ public sealed class ImportMediaHandler(
         return null;
     }
 
+    private sealed record SocialLibFetchResult(
+        IReadOnlyList<ParsedMediaItemDto> Items,
+        string? DumpUrl,
+        string? DumpFileName);
+
     /// <summary>
     /// Direct SocialLib ecosystem import (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib).
     /// Queries https://api.cdnlibs.org/api/bookmarks for each selected site_id.
     /// </summary>
     public async Task<Result<ImportResultDto>> ImportMangaLibProfileAsync(MangaLibProfileRequest request, CancellationToken ct)
+    {
+        var fetched = await FetchSocialLibProfileAsync(request, selectedLists: null, saveDump: true, ct);
+        if (!fetched.TryGetValue(out var payload))
+            return Result<ImportResultDto>.Failure(fetched.Error!);
+
+        var importResult = await ImportAsync(payload.Items, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
+        return Result<ImportResultDto>.Success(importResult with { DumpUrl = payload.DumpUrl, DumpFileName = payload.DumpFileName });
+    }
+
+    private async Task<Result<SocialLibFetchResult>> FetchSocialLibProfileAsync(
+        MangaLibProfileRequest request,
+        string[]? selectedLists,
+        bool saveDump,
+        CancellationToken ct)
     {
         var client = clients.CreateClient("Import");
         // A token captured by the desktop auth flow is stored as the source key;
@@ -319,14 +765,10 @@ public sealed class ImportMediaHandler(
 
         if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(bearerToken))
         {
-            var jwtUserId = BrowserSessionDetector.TryExtractUserIdFromJwt(bearerToken);
-            if (jwtUserId is > 0)
+            var resolvedId = await BrowserSessionDetector.ResolveSocialLibUserIdAsync(client, bearerToken, ct);
+            if (resolvedId is > 0)
             {
-                userId = jwtUserId.Value.ToString(CultureInfo.InvariantCulture);
-            }
-            else
-            {
-                userId = await FetchSocialLibCurrentUserIdAsync(client, bearerToken, ct);
+                userId = resolvedId.Value.ToString(CultureInfo.InvariantCulture);
             }
         }
 
@@ -335,7 +777,7 @@ public sealed class ImportMediaHandler(
             var msg = string.IsNullOrWhiteSpace(rawInput) || rawInput == "0"
                 ? "Укажите ссылку на профиль или числовой ID пользователя SocialLib."
                 : "Не удалось определить ID пользователя из указанной ссылки.";
-            return Result<ImportResultDto>.Failure(Error.Validation(msg));
+            return Result<SocialLibFetchResult>.Failure(Error.Validation(msg));
         }
 
         var siteIds = request.SiteIds is { Length: > 0 } ? request.SiteIds : [1, 5, 3, 2, 4];
@@ -346,17 +788,11 @@ public sealed class ImportMediaHandler(
         }
         if (siteIds.Length == 0)
         {
-            return Result<ImportResultDto>.Failure(Error.Validation("Выберите хотя бы один сайт SocialLib для импорта."));
+            return Result<SocialLibFetchResult>.Failure(Error.Validation("Выберите хотя бы один сайт SocialLib для импорта."));
         }
 
         var jobId = Guid.NewGuid();
         jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка закладок SocialLib...", JobStatus.Running);
-
-        var defaultFolderIds = new[] { 1, 2, 4, 3, 6, 5 };
-        var standardFolderIds = new HashSet<int> { 1, 2, 3, 4, 5, 6 };
-        var targetStatuses = request.StatusIds is { Length: > 0 }
-            ? defaultFolderIds.Where(s => request.StatusIds.Contains(s)).ToList()
-            : defaultFolderIds.ToList();
 
         var siteResults = new (List<ParsedMediaItemDto> Items, List<JsonElement> RawElements, bool HadAuthError)[siteIds.Length];
         for (var i = 0; i < siteResults.Length; i++)
@@ -382,27 +818,33 @@ public sealed class ImportMediaHandler(
                 try
                 {
                     var fetchedFolders = await FetchSocialLibFoldersAsync(client, userId, siteId, bearerToken, token);
+                    var folderTargets = ResolveSocialLibFolderTargets(
+                        siteId,
+                        fetchedFolders,
+                        request.StatusIds,
+                        selectedLists,
+                        request.IncludeCustomFolders);
 
-                    // 1. Standard statuses: 1, 2, 4, 3, 6, 5 with &status={id}
-                    foreach (var statusId in targetStatuses)
+                    foreach (var folder in folderTargets)
                     {
-                        var folderName = GetStandardStatusName(statusId);
                         jobs?.ReportProgress(
                             jobId,
                             "Импорт SocialLib",
-                            10,
-                            $"Загрузка закладок SocialLib... Загружено {Volatile.Read(ref loadedCount)} тайтлов (папка {folderName})",
+                            folder.IsCustom ? 50 : 10,
+                            $"Загрузка закладок SocialLib... Загружено {Volatile.Read(ref loadedCount)} тайтлов (папка {folder.Name})",
                             JobStatus.Running);
 
                         var page = 1;
                         var folderCount = 0;
-                        while (page <= 50)
-                        {
-                            await Task.Delay(350, token);
+                        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                            var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&status={statusId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
+                        while (page <= 200)
+                        {
+                            await Task.Delay(250, token);
+
+                            var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&status={folder.Id}&page={page}&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
                             var (success, json, authErr, _) = await SendSocialLibBookmarksPageAsync(
-                                client, url, siteId, bearerToken, $"status {statusId}", token);
+                                client, url, siteId, bearerToken, $"status {folder.Id} ({folder.Name})", token);
 
                             if (authErr) siteAuthErrors++;
                             if (!success || string.IsNullOrWhiteSpace(json))
@@ -411,7 +853,12 @@ public sealed class ImportMediaHandler(
                             IReadOnlyList<ParsedMediaItemDto> pageItems;
                             try
                             {
-                                pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: statusId);
+                                pageItems = MangalibParser.Parse(
+                                    json,
+                                    defaultSiteId: siteId,
+                                    defaultStatusId: folder.Id,
+                                    defaultFolderName: folder.Name,
+                                    defaultIsCustomFolder: folder.IsCustom);
                             }
                             catch
                             {
@@ -420,98 +867,52 @@ public sealed class ImportMediaHandler(
 
                             if (pageItems.Count == 0) break;
 
+                            var addedOnPage = 0;
+                            foreach (var rawItem in pageItems)
+                            {
+                                // Strict status isolation: when the user selected specific lists (e.g. only "Прочитано"),
+                                // never let titles with a mismatched status from another folder slip through.
+                                if (folder.StrictExpectedStatus is { } expectedStatus && rawItem.Status != expectedStatus)
+                                {
+                                    continue;
+                                }
+
+                                var item = rawItem with
+                                {
+                                    SourceProvider = "mangalib",
+                                    SourceSiteName = !string.IsNullOrWhiteSpace(rawItem.SourceSiteName)
+                                        ? rawItem.SourceSiteName
+                                        : rawItem.ExternalSource,
+                                    SourceListName = folder.Name,
+                                    FolderName = folder.IsCustom ? folder.Name : rawItem.FolderName,
+                                    IsCustomFolder = folder.IsCustom,
+                                };
+
+                                var dedupKey = $"{item.Type}\u001f{item.ExternalId ?? item.Title}";
+                                if (!seenKeys.Add(dedupKey))
+                                    continue;
+
+                                siteItems.Add(item);
+                                addedOnPage++;
+                                folderCount++;
+                            }
+
                             TryCollectRawElements(json, siteRaw);
-                            siteItems.AddRange(pageItems);
-                            folderCount += pageItems.Count;
-                            var currentTotal = Interlocked.Add(ref loadedCount, pageItems.Count);
+                            var currentTotal = Interlocked.Add(ref loadedCount, addedOnPage);
 
                             jobs?.ReportProgress(
                                 jobId,
                                 "Импорт SocialLib",
-                                10,
-                                $"Загрузка закладок SocialLib... Загружено {currentTotal} тайтлов (папка {folderName})",
+                                folder.IsCustom ? 50 : 10,
+                                $"Загрузка закладок SocialLib... Загружено {currentTotal} тайтлов (папка {folder.Name})",
                                 JobStatus.Running);
 
-                            if (pageItems.Count < 60) break;
+                            if (addedOnPage == 0 || !HasMoreSocialLibPages(json))
+                                break;
                             page++;
                         }
 
-                        Console.WriteLine($"[SocialLib] site_id={siteId} статус {statusId} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
-                    }
-
-                    // 2. Custom folders with &folder_id={id}
-                    if (request.IncludeCustomFolders)
-                    {
-                        var customFolders = fetchedFolders.Where(f => !standardFolderIds.Contains(f.Id)).ToList();
-                        foreach (var folder in customFolders)
-                        {
-                            var folderName = folder.Name;
-                            jobs?.ReportProgress(
-                                jobId,
-                                "Импорт SocialLib",
-                                50,
-                                $"Загрузка закладок SocialLib... Загружено {Volatile.Read(ref loadedCount)} тайтлов (папка {folderName})",
-                                JobStatus.Running);
-
-                            var page = 1;
-                            var folderCount = 0;
-                            while (page <= 50)
-                            {
-                                await Task.Delay(350, token);
-
-                                var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&folder_id={folder.Id}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
-                                var (success, json, authErr, is422) = await SendSocialLibBookmarksPageAsync(
-                                    client, url, siteId, bearerToken, $"folder_id {folder.Id}", token);
-
-                                if (authErr) siteAuthErrors++;
-
-                                // Fallback endpoint if primary bookmarks query returned 422
-                                if (is422 && !success)
-                                {
-                                    var altUrl = $"https://api.cdnlibs.org/api/bookmarks/folder/{folder.Id}?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&page={page}&per_page=60&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
-                                    var (_, altJson, altAuthErr, _) = await SendSocialLibBookmarksPageAsync(
-                                        client, altUrl, siteId, bearerToken, $"folder_id {folder.Id} alt endpoint", token, maxAttempts: 1);
-                                    if (altAuthErr) siteAuthErrors++;
-                                    if (!string.IsNullOrWhiteSpace(altJson))
-                                    {
-                                        json = altJson;
-                                        success = true;
-                                    }
-                                }
-
-                                if (!success || string.IsNullOrWhiteSpace(json))
-                                    break;
-
-                                IReadOnlyList<ParsedMediaItemDto> pageItems;
-                                try
-                                {
-                                    pageItems = MangalibParser.Parse(json, defaultSiteId: siteId, defaultStatusId: null);
-                                }
-                                catch
-                                {
-                                    break;
-                                }
-
-                                if (pageItems.Count == 0) break;
-
-                                TryCollectRawElements(json, siteRaw);
-                                siteItems.AddRange(pageItems);
-                                folderCount += pageItems.Count;
-                                var currentTotal = Interlocked.Add(ref loadedCount, pageItems.Count);
-
-                                jobs?.ReportProgress(
-                                    jobId,
-                                    "Импорт SocialLib",
-                                    50,
-                                    $"Загрузка закладок SocialLib... Загружено {currentTotal} тайтлов (папка {folderName})",
-                                    JobStatus.Running);
-
-                                if (pageItems.Count < 60) break;
-                                page++;
-                            }
-
-                            Console.WriteLine($"[SocialLib] site_id={siteId} папка {folder.Id} ({folderName}): успешно загружено {folderCount} закладок (страниц: {page})");
-                        }
+                        Console.WriteLine($"[SocialLib] site_id={siteId} папка {folder.Id} ({folder.Name}): загружено {folderCount} закладок (страниц: {page})");
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -550,43 +951,45 @@ public sealed class ImportMediaHandler(
         {
             if (totalSitesQueried > 0 && authErrorCount == totalSitesQueried)
             {
-                return Result<ImportResultDto>.Failure(Error.Validation("API SocialLib закрыт защитой Cloudflare или профиль приватный. Воспользуйтесь встроенным быстрым скриптом-сборщиком ниже (работает за 1 секунду прямо из браузера)!"));
+                return Result<SocialLibFetchResult>.Failure(Error.Validation("API SocialLib закрыт защитой Cloudflare или профиль приватный. Воспользуйтесь встроенным быстрым скриптом-сборщиком ниже (работает за 1 секунду прямо из браузера)!"));
             }
 
-            return Result<ImportResultDto>.Failure(Error.Validation($"У пользователя {userId} не найдено закладок на выбранных сайтах SocialLib."));
+            return Result<SocialLibFetchResult>.Failure(Error.Validation($"У пользователя {userId} не найдено закладок на выбранных сайтах SocialLib."));
         }
 
         string? dumpUrl = null;
         string? dumpFileName = null;
-        try
+        if (saveDump)
         {
-            var dataDir = appPaths?.DataDirectory ?? Path.Combine(AppPaths.GetAppDirectory(), "data");
-            var importsDir = Path.Combine(dataDir, "imports");
-            Directory.CreateDirectory(importsDir);
-            dumpFileName = $"tsundoku-sociallib-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
-            var dumpPath = Path.Combine(importsDir, dumpFileName);
-
-            using (var stream = File.Create(dumpPath))
-            using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+            try
             {
-                writer.WriteStartArray();
-                foreach (var elem in rawElements)
+                var dataDir = appPaths?.DataDirectory ?? Path.Combine(AppPaths.GetAppDirectory(), "data");
+                var importsDir = Path.Combine(dataDir, "imports");
+                Directory.CreateDirectory(importsDir);
+                dumpFileName = $"tsundoku-sociallib-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
+                var dumpPath = Path.Combine(importsDir, dumpFileName);
+
+                using (var stream = File.Create(dumpPath))
+                using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
                 {
-                    elem.WriteTo(writer);
+                    writer.WriteStartArray();
+                    foreach (var elem in rawElements)
+                    {
+                        elem.WriteTo(writer);
+                    }
+                    writer.WriteEndArray();
                 }
-                writer.WriteEndArray();
+
+                dumpUrl = $"/api/media/import/dump/{dumpFileName}";
+                Console.WriteLine($"[SocialLib] Сохранён полный дамп закладок: {dumpPath}");
             }
-
-            dumpUrl = $"/api/media/import/dump/{dumpFileName}";
-            Console.WriteLine($"[SocialLib] Сохранён полный дамп закладок: {dumpPath}");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[SocialLib] Ошибка при автосохранении дампа закладок: {ex.Message}");
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SocialLib] Ошибка при автосохранении дампа закладок: {ex.Message}");
+            }
         }
 
-        var importResult = await ImportAsync(allItems, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
-        return Result<ImportResultDto>.Success(importResult with { DumpUrl = dumpUrl, DumpFileName = dumpFileName });
+        return Result<SocialLibFetchResult>.Success(new SocialLibFetchResult(allItems, dumpUrl, dumpFileName));
     }
 
     private async Task<string?> ResolveSocialLibBearerTokenAsync(string? requestToken, CancellationToken ct)
@@ -611,54 +1014,6 @@ public sealed class ImportMediaHandler(
             catch
             {
                 return stored;
-            }
-        }
-
-        return null;
-    }
-
-    private static readonly string[] SocialLibAuthMeEndpoints =
-    [
-        "https://api.cdnlibs.org/api/auth/me",
-        "https://api.mangalib.me/api/auth/me",
-    ];
-
-    private static async Task<string?> FetchSocialLibCurrentUserIdAsync(
-        HttpClient client, string bearerToken, CancellationToken ct)
-    {
-        foreach (var endpoint in SocialLibAuthMeEndpoints)
-        {
-            try
-            {
-                using var msg = CreateSocialLibMessage(endpoint, 1, bearerToken);
-                using var res = await client.SendAsync(msg, ct);
-                if (!res.IsSuccessStatusCode) continue;
-
-                var json = await res.Content.ReadAsStringAsync(ct);
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) continue;
-
-                long? id = null;
-                if (root.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
-                {
-                    id = BrowserSessionDetector.ExtractPositiveLong(dataEl, "id", "user_id", "userId");
-                }
-                if (id is not > 0 && root.TryGetProperty("user", out var userEl) && userEl.ValueKind == JsonValueKind.Object)
-                {
-                    id = BrowserSessionDetector.ExtractPositiveLong(userEl, "id", "user_id", "userId");
-                }
-                id ??= BrowserSessionDetector.ExtractPositiveLong(root, "id", "user_id", "userId");
-
-                if (id is > 0) return id.Value.ToString(CultureInfo.InvariantCulture);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch
-            {
-                // Try fallback auth/me mirror
             }
         }
 
@@ -837,7 +1192,8 @@ public sealed class ImportMediaHandler(
         return msg;
     }
 
-    private sealed record SocialLibFolderInfo(int Id, string Name);
+    private sealed record SocialLibFolderInfo(int Id, string Name, int? Count);
+    private sealed record SocialLibFolderTarget(int Id, string Name, bool IsCustom, MediaStatus? StrictExpectedStatus);
 
     private static string GetStandardStatusName(int statusId) => statusId switch
     {
@@ -847,8 +1203,165 @@ public sealed class ImportMediaHandler(
         4 => "Прочитано",
         5 => "Любимое",
         6 => "Отложено",
+        21 => "Смотрю",
+        22 => "Запланировано",
+        23 => "Брошено",
+        24 => "Просмотрено",
+        25 => "Любимые",
+        26 => "Пересматриваю",
+        27 => "Отложено",
         _ => $"Статус {statusId}"
     };
+
+    private static int CanonicalSocialLibStatusId(int folderId) => folderId switch
+    {
+        21 or 26 => 1,
+        22 => 2,
+        23 => 3,
+        24 => 4,
+        25 => 5,
+        27 => 6,
+        _ => folderId
+    };
+
+    private static MediaStatus? CanonicalExpectedMediaStatus(int folderId) => CanonicalSocialLibStatusId(folderId) switch
+    {
+        1 => MediaStatus.InProgress,
+        2 => MediaStatus.Planned,
+        3 => MediaStatus.Dropped,
+        4 or 5 => MediaStatus.Completed,
+        6 => MediaStatus.OnHold,
+        _ => null
+    };
+
+    internal static bool HasMoreSocialLibPages(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+
+            if (root.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object)
+            {
+                if (meta.TryGetProperty("next_page_url", out var npu))
+                {
+                    return npu.ValueKind switch
+                    {
+                        JsonValueKind.True => true,
+                        JsonValueKind.False or JsonValueKind.Null => false,
+                        JsonValueKind.String => !string.IsNullOrWhiteSpace(npu.GetString()),
+                        _ => false
+                    };
+                }
+
+                if (meta.TryGetProperty("current_page", out var cp) && cp.TryGetInt32(out var cur) &&
+                    meta.TryGetProperty("last_page", out var lp) && lp.TryGetInt32(out var last))
+                {
+                    return cur < last;
+                }
+            }
+
+            if (root.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Object &&
+                links.TryGetProperty("next", out var nextLink))
+            {
+                return nextLink.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(nextLink.GetString());
+            }
+        }
+        catch
+        {
+            return false;
+        }
+
+        // Stub/minimal responses in tests lack meta/links: advance until an empty page is returned.
+        return true;
+    }
+
+    private static IReadOnlyList<SocialLibFolderTarget> ResolveSocialLibFolderTargets(
+        int siteId,
+        IReadOnlyList<SocialLibFolderInfo> fetchedFolders,
+        int[]? statusIds,
+        string[]? selectedLists,
+        bool includeCustomFolders)
+    {
+        var requestedStatusIds = statusIds is { Length: > 0 } ? new HashSet<int>(statusIds) : [];
+        var requestedNames = selectedLists is { Length: > 0 }
+            ? new HashSet<string>(selectedLists.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()), StringComparer.OrdinalIgnoreCase)
+            : [];
+
+        // Map list name aliases in selectedLists into canonical status IDs as well.
+        foreach (var name in requestedNames)
+        {
+            var mappedId = name.Trim().ToLowerInvariant() switch
+            {
+                "читаю" or "смотрю" or "пересматриваю" or "reading" or "watching" => 1,
+                "в планах" or "запланировано" or "planned" => 2,
+                "брошено" or "dropped" => 3,
+                "прочитано" or "просмотрено" or "completed" => 4,
+                "любимые" or "любимое" or "favorites" => 5,
+                "отложено" or "on_hold" or "hold" => 6,
+                _ => 0
+            };
+            if (mappedId > 0) requestedStatusIds.Add(mappedId);
+            else if (int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numId) && numId > 0)
+                requestedStatusIds.Add(numId);
+        }
+
+        var hasFilter = requestedStatusIds.Count > 0 || requestedNames.Count > 0;
+
+        if (fetchedFolders.Count > 0)
+        {
+            var targets = new List<SocialLibFolderTarget>();
+            foreach (var folder in fetchedFolders)
+            {
+                if (folder.Count is 0) continue;
+
+                var isCustom = !MangalibParser.IsStandardFolderCode(folder.Id);
+                if (!isCustom && !folder.Count.HasValue)
+                {
+                    // When API did not supply counts, avoid querying AnimeLib IDs on non-Anime sites and vice versa.
+                    if (siteId == 5 && folder.Id is >= 1 and <= 6) continue;
+                    if (siteId != 5 && folder.Id is >= 21 and <= 27) continue;
+                }
+
+                var canonicalId = CanonicalSocialLibStatusId(folder.Id);
+                if (hasFilter)
+                {
+                    var matchesId = requestedStatusIds.Contains(folder.Id) || (!isCustom && requestedStatusIds.Contains(canonicalId));
+                    var matchesName = requestedNames.Contains(folder.Name) || (!isCustom && requestedNames.Contains(GetStandardStatusName(canonicalId)));
+                    if (!matchesId && !matchesName) continue;
+                }
+                else if (isCustom && !includeCustomFolders)
+                {
+                    continue;
+                }
+
+                var strictStatus = hasFilter && !isCustom ? CanonicalExpectedMediaStatus(folder.Id) : null;
+                targets.Add(new SocialLibFolderTarget(folder.Id, folder.Name, isCustom, strictStatus));
+            }
+            return targets;
+        }
+
+        // Fallback when folder discovery returned empty (e.g. unit test stubs or network fallback).
+        var fallbackIds = siteId == 5
+            ? new[] { 21, 22, 24, 23, 27, 25, 26 }
+            : new[] { 1, 2, 4, 3, 6, 5 };
+
+        var result = new List<SocialLibFolderTarget>();
+        foreach (var id in fallbackIds)
+        {
+            var canonical = CanonicalSocialLibStatusId(id);
+            if (hasFilter && !requestedStatusIds.Contains(id) && !requestedStatusIds.Contains(canonical)
+                && !requestedNames.Contains(GetStandardStatusName(id))
+                && !requestedNames.Contains(GetStandardStatusName(canonical)))
+            {
+                continue;
+            }
+            result.Add(new SocialLibFolderTarget(id, GetStandardStatusName(id), false, hasFilter ? CanonicalExpectedMediaStatus(id) : null));
+        }
+
+        return result;
+    }
 
     private static async Task<IReadOnlyList<SocialLibFolderInfo>> FetchSocialLibFoldersAsync(
         HttpClient client, string userId, int siteId, string? bearerToken, CancellationToken ct)
@@ -873,7 +1386,8 @@ public sealed class ImportMediaHandler(
                         if (elem.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var id))
                         {
                             var name = elem.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
-                            list.Add(new SocialLibFolderInfo(id, !string.IsNullOrWhiteSpace(name) ? name : $"Папка {id}"));
+                            int? count = elem.TryGetProperty("count", out var countProp) && countProp.TryGetInt32(out var c) ? c : null;
+                            list.Add(new SocialLibFolderInfo(id, !string.IsNullOrWhiteSpace(name) ? name : GetStandardStatusName(id), count));
                         }
                     }
                     if (list.Count > 0) return list;
@@ -885,6 +1399,86 @@ public sealed class ImportMediaHandler(
         }
 
         return [];
+    }
+
+    private async Task<(
+        Dictionary<string, MediaItem> ByExternalKey,
+        Dictionary<string, MediaItem> BySocialLibKey,
+        Dictionary<string, MediaItem> ByTitleKey)> BuildLibraryLookupAsync(CancellationToken ct)
+    {
+        var existing = await db.LoadAllMediaItemsAsync(ct);
+
+        var byExternalKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
+        var bySocialLibKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
+        var byTitleKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in existing)
+        {
+            var type = GetType(item);
+            if (!string.IsNullOrWhiteSpace(item.ExternalId))
+            {
+                byExternalKey.TryAdd($"{type}\u001f{item.ExternalSource}\u001f{item.ExternalId}", item);
+                if (IsSocialLibSource(item.ExternalSource))
+                {
+                    bySocialLibKey.TryAdd($"{type}\u001f{item.ExternalId}", item);
+                }
+            }
+
+            byTitleKey.TryAdd($"{type}\u001f{item.Title.Trim()}", item);
+
+            string? romaji = item switch
+            {
+                Manga m => m.RomajiTitle,
+                Movie mov => mov.RomajiTitle,
+                TvShow tv => tv.RomajiTitle,
+                _ => null
+            };
+            if (!string.IsNullOrWhiteSpace(romaji))
+            {
+                byTitleKey.TryAdd($"{type}\u001f{romaji.Trim()}", item);
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.OriginalTitle))
+            {
+                byTitleKey.TryAdd($"{type}\u001f{item.OriginalTitle.Trim()}", item);
+            }
+        }
+
+        return (byExternalKey, bySocialLibKey, byTitleKey);
+    }
+
+    private static bool IsSocialLibSource(string? source) =>
+        !string.IsNullOrWhiteSpace(source)
+        && source.Trim().ToLowerInvariant() is "sociallib" or "mangalib" or "animelib" or "ranobelib" or "slashlib" or "hentailib";
+
+    private static MediaItem? FindExistingMatch(
+        ParsedMediaItemDto dto,
+        Dictionary<string, MediaItem> byExternalKey,
+        Dictionary<string, MediaItem> bySocialLibKey,
+        Dictionary<string, MediaItem> byTitleKey)
+    {
+        if (!string.IsNullOrWhiteSpace(dto.ExternalId))
+        {
+            if (byExternalKey.TryGetValue($"{dto.Type}\u001f{dto.ExternalSource}\u001f{dto.ExternalId}", out var extMatch))
+                return extMatch;
+
+            if (IsSocialLibSource(dto.ExternalSource) &&
+                bySocialLibKey.TryGetValue($"{dto.Type}\u001f{dto.ExternalId}", out var slMatch))
+                return slMatch;
+        }
+
+        if (byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.Title.Trim()}", out var titleMatch))
+            return titleMatch;
+
+        if (!string.IsNullOrWhiteSpace(dto.RomajiTitle) &&
+            byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.RomajiTitle.Trim()}", out var romajiMatch))
+            return romajiMatch;
+
+        if (!string.IsNullOrWhiteSpace(dto.OriginalTitle) &&
+            byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.OriginalTitle.Trim()}", out var origMatch))
+            return origMatch;
+
+        return null;
     }
 
     private async Task<ImportResultDto> ImportAsync(
@@ -921,31 +1515,7 @@ public sealed class ImportMediaHandler(
             }
         }
 
-        var existing = await db.LoadAllMediaItemsAsync(ct);
-
-        var byExternalKey = existing
-            .Where(item => !string.IsNullOrWhiteSpace(item.ExternalId))
-            .GroupBy(item => $"{item.ExternalSource}\u001f{item.ExternalId}", StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-        var byTitleKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in existing)
-        {
-            var type = GetType(item);
-            byTitleKey.TryAdd($"{type}\u001f{item.Title.Trim()}", item);
-
-            string? romaji = item switch
-            {
-                Manga m => m.RomajiTitle,
-                Movie mov => mov.RomajiTitle,
-                TvShow tv => tv.RomajiTitle,
-                _ => null
-            };
-            if (!string.IsNullOrWhiteSpace(romaji))
-            {
-                byTitleKey.TryAdd($"{type}\u001f{romaji.Trim()}", item);
-            }
-        }
+        var (byExternalKey, bySocialLibKey, byTitleKey) = await BuildLibraryLookupAsync(ct);
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();
         var duplicateCount = 0;
@@ -986,19 +1556,10 @@ public sealed class ImportMediaHandler(
                 ? folderSetting.CreateList
                 : createCustomLists;
 
-            var externalKey = string.IsNullOrWhiteSpace(dto.ExternalId) ? null : $"{dto.ExternalSource}\u001f{dto.ExternalId}";
+            var externalKey = string.IsNullOrWhiteSpace(dto.ExternalId) ? null : $"{dto.Type}\u001f{dto.ExternalSource}\u001f{dto.ExternalId}";
             var titleKey = $"{dto.Type}\u001f{dto.Title.Trim()}";
 
-            MediaItem? match = null;
-            if (externalKey is not null && byExternalKey.TryGetValue(externalKey, out match))
-            {
-            }
-            else if (byTitleKey.TryGetValue(titleKey, out match))
-            {
-            }
-            else if (!string.IsNullOrWhiteSpace(dto.RomajiTitle) && byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.RomajiTitle.Trim()}", out match))
-            {
-            }
+            var match = FindExistingMatch(dto, byExternalKey, bySocialLibKey, byTitleKey);
 
             if (match is not null)
             {

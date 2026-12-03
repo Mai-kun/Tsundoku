@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
+using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
@@ -270,7 +272,8 @@ public sealed class MetadataAggregatorService(
         IReadOnlyList<LinkedSourceDto>? knownSources = null,
         IReadOnlyList<string>? altTitles = null,
         TimeSpan? enrichTimeout = null,
-        Action<IReadOnlyList<string>>? onSources = null)
+        Action<IReadOnlyList<string>>? onSources = null,
+        MediaItem? targetItem = null)
     {
         var normalizedType = MediaMerger.NormalizeMediaType(type, source);
         var cacheKey = DetailsCacheKey(normalizedType, source ?? string.Empty, externalId, title);
@@ -299,7 +302,7 @@ public sealed class MetadataAggregatorService(
         var shared = inFlightDetails.GetOrAdd(
             cacheKey,
             _ => new Lazy<Task<ExternalMediaDto?>>(
-                () => RunCoalescedDetailsAsync(cacheKey, normalizedType, externalId, title, source, knownSources, altTitles, enrichTimeout, onSources),
+                () => RunCoalescedDetailsAsync(cacheKey, normalizedType, externalId, title, source, knownSources, altTitles, enrichTimeout, onSources, targetItem),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         return await shared.Value.WaitAsync(ct);
@@ -310,12 +313,13 @@ public sealed class MetadataAggregatorService(
         IReadOnlyList<LinkedSourceDto>? knownSources,
         IReadOnlyList<string>? altTitles,
         TimeSpan? enrichTimeout,
-        Action<IReadOnlyList<string>>? onSources)
+        Action<IReadOnlyList<string>>? onSources,
+        MediaItem? targetItem)
     {
         using var timeout = new CancellationTokenSource(CoalescedDetailsTimeout);
         try
         {
-            var result = await DetailsCoreAsync(normalizedType, externalId, title, source, timeout.Token, knownSources, altTitles, enrichTimeout, onSources);
+            var result = await DetailsCoreAsync(normalizedType, externalId, title, source, timeout.Token, knownSources, altTitles, enrichTimeout, onSources, targetItem);
             if (result is not null)
             {
                 cache.Set(cacheKey, result, CacheDuration);
@@ -336,7 +340,8 @@ public sealed class MetadataAggregatorService(
         IReadOnlyList<LinkedSourceDto>? knownSources = null,
         IReadOnlyList<string>? altTitles = null,
         TimeSpan? enrichTimeout = null,
-        Action<IReadOnlyList<string>>? onSources = null)
+        Action<IReadOnlyList<string>>? onSources = null,
+        MediaItem? targetItem = null)
     {
         if (await IsOfflineModeAsync(ct))
         {
@@ -379,7 +384,7 @@ public sealed class MetadataAggregatorService(
                 return null;
             }
 
-            return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources);
+            return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource);
         }
 
         initialDetails = null;
@@ -402,7 +407,78 @@ public sealed class MetadataAggregatorService(
 
         if (initialDetails is null) return null;
 
-        return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources);
+        return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource);
+    }
+
+    /// <summary>
+    /// Cross-provider enrichment for an existing <see cref="MediaItem"/>: queries all enabled
+    /// sources (skipping <paramref name="initialDetails"/>'s own source when already fetched),
+    /// merges missing fields in FillMissing mode, and registers every contributing source in
+    /// <c>LinkedSourcesJson</c>.
+    /// </summary>
+    public async Task<ExternalMediaDto?> EnrichItemAsync(
+        MediaItem item,
+        ExternalMediaDto? initialDetails,
+        CancellationToken ct,
+        TimeSpan? timeout = null,
+        Action<IReadOnlyList<string>>? onSources = null,
+        Action<TvSeason>? trackNewSeason = null)
+    {
+        var type = AggregatorTypes.Resolve(item);
+        var linkedSources = LinkedSourceCatalog.GetFor(item);
+        var altTitles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles);
+
+        var romaji = item switch
+        {
+            Manga manga => manga.RomajiTitle,
+            Movie movie => movie.RomajiTitle,
+            TvShow show => show.RomajiTitle,
+            _ => null,
+        };
+        var author = item switch
+        {
+            Manga manga => manga.Author,
+            Book book => book.Author,
+            _ => null,
+        };
+
+        var seed = initialDetails is not null
+            ? initialDetails with
+            {
+                Title = !string.IsNullOrWhiteSpace(item.Title) ? item.Title : initialDetails.Title,
+                OriginalTitle = !string.IsNullOrWhiteSpace(initialDetails.OriginalTitle) ? initialDetails.OriginalTitle : item.OriginalTitle,
+                RomajiTitle = !string.IsNullOrWhiteSpace(initialDetails.RomajiTitle) ? initialDetails.RomajiTitle : romaji,
+                Author = !string.IsNullOrWhiteSpace(initialDetails.Author) ? initialDetails.Author : author,
+                ReleaseYear = initialDetails.ReleaseYear ?? item.ReleaseYear,
+                Synonyms = altTitles.Count > 0 ? altTitles : initialDetails.Synonyms,
+            }
+            : new ExternalMediaDto
+            {
+                ExternalId = item.ExternalId ?? string.Empty,
+                Title = item.Title,
+                Type = type,
+                RomajiTitle = romaji,
+                OriginalTitle = item.OriginalTitle,
+                Author = author,
+                ReleaseYear = item.ReleaseYear,
+                ExternalSource = item.ExternalSource,
+                Synonyms = altTitles.Count > 0 ? altTitles : null,
+            };
+
+        var enriched = await EnrichAsync(
+            seed,
+            type,
+            ct,
+            linkedSources,
+            altTitles,
+            timeout,
+            onSources,
+            targetItem: item,
+            skipSource: initialDetails?.ExternalSource);
+
+        MediaMetadataApplier.ApplyIfMissing(item, enriched, trackNewSeason ?? (_ => { }));
+        LinkedSourceCatalog.ApplyContributions(item, enriched.SourceContributions);
+        return enriched;
     }
 
     public async Task<ExternalMediaDto> EnrichAsync(
@@ -412,7 +488,9 @@ public sealed class MetadataAggregatorService(
         IReadOnlyList<LinkedSourceDto>? knownSources = null,
         IReadOnlyList<string>? altTitles = null,
         TimeSpan? timeout = null,
-        Action<IReadOnlyList<string>>? onSources = null)
+        Action<IReadOnlyList<string>>? onSources = null,
+        MediaItem? targetItem = null,
+        string? skipSource = null)
     {
         if (await IsOfflineModeAsync(ct))
         {
@@ -436,9 +514,16 @@ public sealed class MetadataAggregatorService(
 
         var isClassicBook = MediaMerger.IsClassicBook(current);
 
+        var normalizedSkip = string.IsNullOrWhiteSpace(skipSource) ? null : MediaMerger.NormalizeSourceKey(skipSource);
+
         foreach (var source in prioritySources)
         {
             var normalizedSource = MediaMerger.NormalizeSourceKey(source);
+            if (normalizedSkip is not null && normalizedSource == normalizedSkip)
+            {
+                continue;
+            }
+
             bool hasRatingFromSource = ratings.Any(r => MediaMerger.NormalizeSourceKey(r.Source) == normalizedSource);
             bool needsData = MediaMerger.HasMissingMetadata(current, type);
 
@@ -464,7 +549,7 @@ public sealed class MetadataAggregatorService(
 
         var queryTimeout = timeout ?? EnrichmentQueryTimeout;
         var tasks = candidateSources.Select(source =>
-            QuerySourceEnrichmentAsync(source, type, current, ratings, ct, knownSources, altTitles, queryTimeout));
+            QuerySourceEnrichmentAsync(source, type, current, ratings, ct, knownSources, altTitles, queryTimeout, targetItem)).ToArray();
 
         // A hung provider must not hold the request open: the batch deadline aborts whatever has not
         // answered yet, and the partial answers already collected are still merged below.
@@ -483,7 +568,7 @@ public sealed class MetadataAggregatorService(
                 "[Aggregator] Enrichment batch exceeded {Timeout}s for '{Title}'; merging the answers that arrived",
                 batchTimeout.TotalSeconds,
                 current.Title);
-            return current with { Ratings = ratings };
+            results = tasks.Where(t => t.IsCompletedSuccessfully).Select(t => t.Result).ToArray();
         }
 
         var resultMap = results.ToDictionary(r => r.Source, StringComparer.OrdinalIgnoreCase);
@@ -547,7 +632,8 @@ public sealed class MetadataAggregatorService(
         CancellationToken ct,
         IReadOnlyList<LinkedSourceDto>? knownSources,
         IReadOnlyList<string>? altTitles,
-        TimeSpan queryTimeout)
+        TimeSpan queryTimeout,
+        MediaItem? targetItem = null)
     {
         var normalizedSource = MediaMerger.NormalizeSourceKey(source);
         bool hasRatingFromSource = existingRatings.Any(r => MediaMerger.NormalizeSourceKey(r.Source) == normalizedSource);
@@ -600,17 +686,18 @@ public sealed class MetadataAggregatorService(
                 foreach (var title in SearchTitles(current, altTitles, source))
                 {
                     var search = await ExternalApiRetry.RunAsync(
-                        async token => await provider.SearchAsync(title, token),
+                        async token => await SearchSourceAsync(type, title, source, token),
                         rateLimiter,
                         source,
                         queryCts.Token);
-                    if (search is null)
+                    if (search is null || search.Count == 0)
                     {
                         continue;
                     }
 
-                    ExternalApiLog.Returned(logger, provider.Name, search.Count, sw.ElapsedMilliseconds);
-                    match = FindStrictEnrichmentMatch(current, search, source);
+                    match = targetItem is not null
+                        ? FindScorerMatch(targetItem, search, source)
+                        : FindStrictEnrichmentMatch(current, search, source);
                     if (match is not null)
                     {
                         break;
@@ -677,6 +764,16 @@ public sealed class MetadataAggregatorService(
             logger.LogDebug(ex, "[Aggregator] Enrichment query failed for source '{Source}' and title '{Title}': {Message}", source, current.Title, ex.Message);
             return new SourceEnrichmentResult(source, null, null);
         }
+    }
+
+    internal static ExternalMediaDto? FindScorerMatch(
+        MediaItem targetItem,
+        IReadOnlyList<ExternalMediaDto> search,
+        string source)
+    {
+        if (search.Count == 0) return null;
+        var verdict = ImportMatchScorer.EvaluateCandidates(targetItem, search, [source]);
+        return verdict.Kind == MatchVerdictKind.Confident ? verdict.Winner : null;
     }
 
     internal static ExternalMediaDto? FindStrictEnrichmentMatch(
@@ -755,9 +852,11 @@ public sealed class MetadataAggregatorService(
 
         // AniList/Kitsu/MangaUpdates/MAL index romaji and English, so a Cyrillic display title is
         // the worst first query: trying it first was why a localized title stopped re-enriching.
-        return PrefersLatin(source)
-            ? titles.OrderBy(title => ContainsCyrillic(title) ? 1 : 0)
+        var ordered = PrefersLatin(source)
+            ? titles.OrderBy(title => ContainsCyrillic(title) ? 2 : ContainsNonLatinScript(title) ? 1 : 0)
             : titles;
+
+        return ordered.Take(6);
     }
 
     private static readonly HashSet<string> LatinFirstSources =
@@ -768,6 +867,9 @@ public sealed class MetadataAggregatorService(
 
     private static bool ContainsCyrillic(string text) =>
         text.Any(c => c is >= '\u0400' and <= '\u04FF');
+
+    private static bool ContainsNonLatinScript(string text) =>
+        text.Any(c => c > '\u024F' && !char.IsPunctuation(c) && !char.IsSymbol(c) && !char.IsWhiteSpace(c));
 
     /// <summary>
     /// The id is the fallback label: a details request may carry no title, and an empty query in the

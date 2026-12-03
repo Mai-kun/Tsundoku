@@ -213,6 +213,9 @@ public static class BatchImportEnrichmentJob
                     if (directDetails is not null
                         && await PendingMatchApplier.ApplyAsync(db, item, directDetails, imageStorage, ct, _ => { }))
                     {
+                        // Phase 2: cross-provider enrichment using the newly populated titles, author, and year.
+                        await aggregator.EnrichItemAsync(item, directDetails, ct, timeout: TimeSpan.FromSeconds(15));
+                        await db.UpdateMediaItemAsync(item, ct);
                         return MatchVerdictKind.Confident;
                     }
                 }
@@ -298,13 +301,20 @@ public static class BatchImportEnrichmentJob
         string type,
         CancellationToken ct)
     {
-        var full = await aggregator.GetDetailsAsync(type, winner.ExternalId, winner.Title, ct, winner.ExternalSource);
+        var full = await aggregator.GetDetailsAsync(type, winner.ExternalId, winner.Title, ct, winner.ExternalSource, targetItem: item);
         if (full is null)
         {
             return false;
         }
 
-        return await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { });
+        var applied = await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { });
+        if (applied)
+        {
+            LinkedSourceCatalog.ApplyContributions(item, full.SourceContributions);
+            await db.UpdateMediaItemAsync(item, ct);
+        }
+
+        return applied;
     }
 
     private static async Task CollectStrictCandidateCoversAsync(

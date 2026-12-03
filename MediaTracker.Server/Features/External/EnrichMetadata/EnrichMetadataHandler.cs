@@ -90,7 +90,8 @@ public sealed class EnrichMetadataHandler(
                             sources => progress.Report(new JobProgressDto(
                                 Guid.Empty, null, string.Empty, 30,
                                 $"Обогащение: {string.Join(", ", sources)}...",
-                                JobStatus.Running, DateTime.MinValue, null))),
+                                JobStatus.Running, DateTime.MinValue, null)),
+                            targetItem: current),
                         sp.GetService<RateLimitTracker>(),
                         requestedSource ?? string.Empty,
                         token,
@@ -115,19 +116,14 @@ public sealed class EnrichMetadataHandler(
 
                     // A source that contributed data (even only a rating) auto-binds, the same way
                     // the refresh and add jobs do; without this the panel lost the contributor.
-                    if (external?.SourceContributions is { Count: > 0 } contributions)
+                    if (external is not null)
                     {
-                        foreach (var contribution in contributions)
+                        var beforeLinked = current.LinkedSourcesJson;
+                        LinkedSourceCatalog.ApplyContributions(current, external.SourceContributions);
+                        if (current.LinkedSourcesJson != beforeLinked)
                         {
-                            LinkedSourceCatalog.AppendFromExternal(
-                                current,
-                                contribution.Source,
-                                contribution.ExternalId,
-                                contribution.Title,
-                                [.. contribution.Fields]);
+                            changed = true;
                         }
-
-                        changed = true;
                     }
 
                     progress.Report(new JobProgressDto(

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 
 namespace MediaTracker.Server.Domain.Rules;
@@ -293,6 +294,38 @@ public static class LinkedSourceCatalog
         }
 
         item.LinkedSourcesJson = Serialize(list);
+    }
+
+    /// <summary>
+    /// Seeds the primary source if LinkedSourcesJson is still empty, appends every contributing
+    /// secondary source from an enrichment result, and persists the normalized catalog.
+    /// </summary>
+    public static void ApplyContributions(MediaItem item, IReadOnlyList<SourceContributionDto>? contributions)
+    {
+        var initial = GetFor(item);
+        if (string.IsNullOrWhiteSpace(item.LinkedSourcesJson) && initial.Count > 0)
+        {
+            SaveFor(item, initial);
+        }
+
+        if (contributions is { Count: > 0 })
+        {
+            foreach (var contribution in contributions)
+            {
+                AppendFromExternal(
+                    item,
+                    contribution.Source,
+                    contribution.ExternalId,
+                    contribution.Title,
+                    [.. contribution.Fields]);
+            }
+        }
+
+        var finalSources = GetFor(item);
+        if (finalSources.Count > 0)
+        {
+            SaveFor(item, finalSources);
+        }
     }
 
     private static List<string>? MergeFields(List<string>? current, List<string>? incoming)

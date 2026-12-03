@@ -182,18 +182,23 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   /// Вью не активна — эффекты не гоняются (Svelte рендерит только active).
   @override
   Widget build(BuildContext context) {
-    // Реактивный тихий рефетч при завершении фоновых задач (в т.ч. в IndexedStack).
+    // Реактивный тихий рефетч во время и при завершении фоновых задач (в т.ч. в IndexedStack).
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       final prevActive = previous?.jobs.any(isActiveJob) ?? false;
       final nextActive = next.jobs.any(isActiveJob);
       final settledChanged =
           previous != null && next.settledVersion != previous.settledVersion;
+      final progressChanged =
+          previous != null && next.progressVersion != previous.progressVersion;
       final activeDropped = prevActive && !nextActive;
-      if (settledChanged || activeDropped) {
-        _stuckReloadTimer?.cancel();
-        _stuckReloadTimer = null;
+      if (settledChanged || progressChanged || activeDropped) {
+        if (settledChanged || activeDropped) {
+          _stuckReloadTimer?.cancel();
+          _stuckReloadTimer = null;
+        }
         categoryCache.clear();
         ref.read(mediaDetailCacheProvider).clear();
+        PaintingBinding.instance.imageCache.clear();
         _refresh();
       }
     });

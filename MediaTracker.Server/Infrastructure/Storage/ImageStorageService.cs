@@ -149,9 +149,22 @@ public sealed class ImageStorageService(
             var host = uri.Host;
             if (host.EndsWith("imglib.info", StringComparison.OrdinalIgnoreCase)
                 || host.EndsWith("cdnlibs.org", StringComparison.OrdinalIgnoreCase)
-                || host.EndsWith("mangalib.me", StringComparison.OrdinalIgnoreCase))
+                || host.EndsWith("mangalib.me", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("hentailib.me", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("slashlib.me", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("ranobelib.me", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("animelib.org", StringComparison.OrdinalIgnoreCase))
             {
-                request.Headers.TryAddWithoutValidation("Referer", "https://mangalib.me/");
+                var referer = host.EndsWith("hentailib.me", StringComparison.OrdinalIgnoreCase)
+                    ? "https://hentailib.me/"
+                    : host.EndsWith("slashlib.me", StringComparison.OrdinalIgnoreCase)
+                        ? "https://slashlib.me/"
+                        : host.EndsWith("ranobelib.me", StringComparison.OrdinalIgnoreCase)
+                            ? "https://ranobelib.me/"
+                            : host.EndsWith("animelib.org", StringComparison.OrdinalIgnoreCase)
+                                ? "https://v5.animelib.org/"
+                                : "https://mangalib.me/";
+                request.Headers.TryAddWithoutValidation("Referer", referer);
                 request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
             }
             else if (host.EndsWith("mangadex.org", StringComparison.OrdinalIgnoreCase))

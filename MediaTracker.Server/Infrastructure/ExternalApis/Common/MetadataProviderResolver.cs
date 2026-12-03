@@ -1,4 +1,5 @@
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Common;
 
@@ -24,7 +25,9 @@ public sealed class MetadataProviderResolver(IServiceProvider serviceProvider) :
                     return null;
                 }
 
-                return provider;
+                return provider is SocialLibMetadataProvider socialLib
+                    ? socialLib.ForSource(source, normType)
+                    : provider;
             }
         }
 

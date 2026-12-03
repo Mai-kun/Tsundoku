@@ -432,4 +432,72 @@ void main() {
       expect(pendingCalls, 1);
     });
   });
+
+  test('connect задаёт receiveTimeout = Duration.zero для /api/jobs/stream и загружает pendingMatches', () async {
+    adapter = StubAdapter((options) {
+      if (options.path == '/api/jobs/stream') {
+        return ResponseBody.fromBytes(<int>[], 200);
+      }
+      if (options.path == '/api/jobs') {
+        return jsonBody(<Map<String, dynamic>>[], 200);
+      }
+      if (options.path == '/api/media/pending-matches') {
+        return jsonBody([
+          {
+            'id': 'm-pending-1',
+            'title': 'Ambiguous Title',
+            'type': 'manga',
+            'syncStatus': 'NeedsReview',
+            'pendingMatches': <dynamic>[],
+          }
+        ], 200);
+      }
+      return jsonBody(null, 200);
+    });
+    final dio = Dio()
+      ..httpClientAdapter = adapter
+      ..options.baseUrl = 'http://127.0.0.1:5150';
+    api = TsundokuApi(dio);
+    client.attachApi(api);
+
+    client.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final streamReq = adapter.seen.firstWhere((o) => o.path == '/api/jobs/stream');
+    expect(streamReq.receiveTimeout, Duration.zero);
+    expect(container.read(pendingMatchesCountProvider), 1);
+  });
+
+  test('syncJobs подхватывает активные задачи с сервера и progressVersion растёт по ходу прогресса', () async {
+    adapter = StubAdapter((options) {
+      if (options.path == '/api/jobs') {
+        return jsonBody([
+          {
+            'jobId': 'batch-1',
+            'mediaId': null,
+            'title': 'Обогащение импорта',
+            'progressPercent': 25,
+            'currentStep': '[1/4] Title 1',
+            'status': 'Running',
+            'startedAt': '2026-11-21T00:00:00Z',
+            'errorMessage': null,
+          }
+        ], 200);
+      }
+      return jsonBody(<Map<String, dynamic>>[], 200);
+    });
+    final dio = Dio()
+      ..httpClientAdapter = adapter
+      ..options.baseUrl = 'http://127.0.0.1:5150';
+    api = TsundokuApi(dio);
+    client.attachApi(api);
+
+    expect(container.read(jobsClientProvider).progressVersion, 0);
+    await client.syncJobs();
+
+    final state = container.read(jobsClientProvider);
+    expect(state.jobs.length, 1);
+    expect(state.jobs.single.jobId, 'batch-1');
+    expect(state.progressVersion, 1);
+  });
 }

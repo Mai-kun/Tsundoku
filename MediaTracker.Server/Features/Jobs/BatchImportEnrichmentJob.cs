@@ -23,8 +23,11 @@ namespace MediaTracker.Server.Features.Jobs;
 /// </summary>
 public static class BatchImportEnrichmentJob
 {
-    /// <summary>Pause between titles; external providers rate-limit hard on import-sized traffic.</summary>
-    private static readonly TimeSpan Throttle = TimeSpan.FromMilliseconds(2500);
+    /// <summary>Gentle pause between titles in a batch to avoid API rate limits (HTTP 429).</summary>
+    private static readonly TimeSpan Throttle = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Per-provider timeout during batch fallback search so one slow/blocked source never stalls 200+ titles.</summary>
+    private static readonly TimeSpan FallbackProviderTimeout = TimeSpan.FromSeconds(4);
 
     public static async Task RunAsync(
         IServiceProvider services,
@@ -189,6 +192,45 @@ public static class BatchImportEnrichmentJob
         CancellationToken ct)
     {
         var type = AggregatorTypes.Resolve(item);
+
+        // 1. Direct enrichment from the item's own primary source (e.g. HentaiLib, SlashLib, MangaLib, RanobeLib, AnimeLib)
+        // using its ExternalId (slug_url) or title. Downloads cover to disk & saves immediately without
+        // wasting 15s polling unrelated providers (Kitsu/AniList/MangaUpdates).
+        if (!string.IsNullOrWhiteSpace(item.ExternalSource))
+        {
+            var directProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, item.ExternalSource);
+            if (directProvider is not null)
+            {
+                try
+                {
+                    using var directCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    directCts.CancelAfter(TimeSpan.FromSeconds(10));
+                    var directDetails = await directProvider.GetDetailsAsync(
+                        item.ExternalId ?? string.Empty,
+                        item.Title,
+                        directCts.Token);
+
+                    if (directDetails is not null
+                        && await PendingMatchApplier.ApplyAsync(db, item, directDetails, imageStorage, ct, _ => { }))
+                    {
+                        return MatchVerdictKind.Confident;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    services.GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("BatchImportEnrichmentJob")
+                        .LogDebug(ex, "[BatchImportEnrichment] Direct lookup failed for '{Title}' ({Source}), falling back to search",
+                            item.Title, item.ExternalSource);
+                }
+            }
+        }
+
+        // 2. Fallback fan-out across configured providers.
         var priorities = await services.GetRequiredService<ISourcePriorityService>().GetPrioritiesAsync(type, ct);
         var candidates = await FindCandidatesAsync(aggregator, item, type, priorities, ct);
         var verdict = ImportMatchScorer.EvaluateCandidates(item, candidates, priorities);
@@ -342,10 +384,16 @@ public static class BatchImportEnrichmentJob
         var searchTasks = new List<(string Source, Task<IReadOnlyList<ExternalMediaDto>> Task)>();
 
         void Add(string source, Task<IReadOnlyList<ExternalMediaDto>> task) =>
-            searchTasks.Add((source, task));
+            searchTasks.Add((source, SafeSearchAsync(task, ct)));
 
         if (type == "manga")
         {
+            var socialSource = !string.IsNullOrWhiteSpace(item.ExternalSource)
+                && MediaMerger.NormalizeSourceKey(item.ExternalSource) == "sociallib"
+                ? item.ExternalSource
+                : "sociallib";
+            Add(socialSource, aggregator.SearchSourceAsync("manga", MediaTitleHelper.IsCyrillic(russian) ? russian : (latin ?? item.Title), socialSource, ct));
+
             if (!string.IsNullOrWhiteSpace(latin))
             {
                 Add("anilist", aggregator.SearchSourceAsync("manga", latin, "anilist", ct));
@@ -537,6 +585,24 @@ public static class BatchImportEnrichmentJob
             .ThenByDescending(candidate => candidate.Score)
             .Select(candidate => candidate.Dto)
             .ToList();
+    }
+
+    private static async Task<IReadOnlyList<ExternalMediaDto>> SafeSearchAsync(
+        Task<IReadOnlyList<ExternalMediaDto>> task,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await task.WaitAsync(FallbackProviderTimeout, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return [];
+        }
     }
 
     private static bool Is429Error(Exception ex, IServiceProvider services)

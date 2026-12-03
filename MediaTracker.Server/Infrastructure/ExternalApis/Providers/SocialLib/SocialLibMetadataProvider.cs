@@ -32,18 +32,63 @@ public sealed class SocialLibMetadataProvider(
         Aliases: ["mangalib", "ranobelib", "animelib", "slashlib", "hentailib"],
         UserAgent: BrowserUserAgent);
 
-    private readonly string _mediaType =
-        serviceKey?.StartsWith("book", StringComparison.OrdinalIgnoreCase) is true ||
-        serviceKey?.StartsWith("novel", StringComparison.OrdinalIgnoreCase) is true ||
-        serviceKey?.StartsWith("ranobe", StringComparison.OrdinalIgnoreCase) is true ||
-        serviceKey?.Contains(":ranobelib", StringComparison.OrdinalIgnoreCase) is true ||
-        string.Equals(serviceKey, "ranobelib", StringComparison.OrdinalIgnoreCase)
-            ? "book"
-            : (serviceKey?.StartsWith("anime", StringComparison.OrdinalIgnoreCase) is true ||
-               serviceKey?.Contains(":animelib", StringComparison.OrdinalIgnoreCase) is true ||
-               string.Equals(serviceKey, "animelib", StringComparison.OrdinalIgnoreCase)
-                ? "anime"
-                : "manga");
+    private readonly (string MediaType, int SiteId, string Referer, string Origin, string DefaultSource) _site =
+        ResolveSiteProfile(serviceKey);
+
+    private string _mediaType => _site.MediaType;
+    private int SiteId => _site.SiteId;
+
+    /// <summary>
+    /// Returns a site-scoped provider instance when the caller specifies a concrete SocialLib site
+    /// (HentaiLib, SlashLib, RanobeLib, AnimeLib, MangaLib) so Site-Id, Referer and BasePath match.
+    /// </summary>
+    public SocialLibMetadataProvider ForSource(string? source, string? mediaType = null)
+    {
+        if (string.IsNullOrWhiteSpace(source)
+            || source.Equals("sociallib", StringComparison.OrdinalIgnoreCase))
+        {
+            return this;
+        }
+
+        var key = string.IsNullOrWhiteSpace(mediaType) ? source : $"{mediaType}:{source}";
+        var resolved = ResolveSiteProfile(key);
+        return resolved == _site ? this : new SocialLibMetadataProvider(httpClientFactory, options, key);
+    }
+
+    private static (string MediaType, int SiteId, string Referer, string Origin, string DefaultSource) ResolveSiteProfile(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return ("manga", 1, "https://mangalib.me/", "https://mangalib.me", "MangaLib");
+        }
+
+        if (key.Contains("hentailib", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("manga", 4, "https://hentailib.me/", "https://hentailib.me", "HentaiLib");
+        }
+
+        if (key.Contains("slashlib", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("yaoilib", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("manga", 2, "https://slashlib.me/", "https://slashlib.me", "SlashLib");
+        }
+
+        if (key.StartsWith("book", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("novel", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("ranobe", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("ranobelib", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("book", 3, "https://ranobelib.me/", "https://ranobelib.me", "RanobeLib");
+        }
+
+        if (key.StartsWith("anime", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("animelib", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("anime", 5, "https://v5.animelib.org/", "https://v5.animelib.org", "AnimeLib");
+        }
+
+        return ("manga", 1, "https://mangalib.me/", "https://mangalib.me", "MangaLib");
+    }
 
     public override async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
     {
@@ -59,34 +104,13 @@ public sealed class SocialLibMetadataProvider(
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
     {
-        // ExternalId is the site's slug_url ("195--naruto"); the API's detail route answers only
-        // to the bare slug, so the leading "{id}--" part is stripped.
-        var slug = externalId;
-        var dash = slug.IndexOf("--", StringComparison.Ordinal);
-        if (dash > 0) slug = slug[(dash + 2)..];
-
-        var url = $"{BasePath}/{Uri.EscapeDataString(slug)}?fields[]=summary&fields[]=genres&fields[]=authors&fields[]=rate&fields[]=chap_count&site_id[]={SiteId}";
-        var json = await SendWithFallbackAsync(url, ct);
-
-        if (!string.IsNullOrWhiteSpace(json))
+        // Bare numeric IDs return 404 on /api/manga/{id}; only slug_url ("12345--slug") or bare slug works.
+        if (!string.IsNullOrWhiteSpace(externalId) && !externalId.All(char.IsDigit))
         {
-            try
+            var mapped = await FetchDetailsBySlugAsync(externalId, ct);
+            if (mapped is not null)
             {
-                using var doc = JsonDocument.Parse(json);
-                var elem = doc.RootElement;
-                if (elem.TryGetProperty("data", out var dataElem) && dataElem.ValueKind == JsonValueKind.Object)
-                {
-                    elem = dataElem;
-                }
-                var mapped = MapElement(elem);
-                if (mapped is not null)
-                {
-                    return mapped;
-                }
-            }
-            catch (JsonException)
-            {
-                // fallback to search
+                return mapped;
             }
         }
 
@@ -96,20 +120,53 @@ public sealed class SocialLibMetadataProvider(
         }
 
         var results = await SearchAsync(title, ct);
-        return results.FirstOrDefault(r => string.Equals(r.ExternalId, externalId, StringComparison.OrdinalIgnoreCase))
+        var best = results.FirstOrDefault(r => string.Equals(r.ExternalId, externalId, StringComparison.OrdinalIgnoreCase))
             ?? (results.Count > 0 ? results[0] : null);
+
+        if (best is not null && !string.IsNullOrWhiteSpace(best.ExternalId) && !best.ExternalId.All(char.IsDigit))
+        {
+            var detailed = await FetchDetailsBySlugAsync(best.ExternalId, ct);
+            if (detailed is not null)
+            {
+                return detailed;
+            }
+        }
+
+        return best;
     }
 
-    /// <summary>Manga and novels live under /api/manga; AnimeLib has its own /api/anime tree.</summary>
-    private string BasePath => _mediaType == "anime" ? "anime" : "manga";
-
-    /// <summary>site_id narrows the shared catalog to one site: manga 1, novels 3, anime 5.</summary>
-    private int SiteId => _mediaType switch
+    private async Task<ExternalMediaDto?> FetchDetailsBySlugAsync(string slugOrUrl, CancellationToken ct)
     {
-        "book" => 3,
-        "anime" => 5,
-        _ => 1
-    };
+        var fields = BasePath == "anime"
+            ? "fields[]=summary&fields[]=genres&fields[]=tags&fields[]=releaseDate&fields[]=otherNames&fields[]=rate_avg&fields[]=rate"
+            : "fields[]=summary&fields[]=genres&fields[]=tags&fields[]=authors&fields[]=artists&fields[]=publisher&fields[]=releaseDate&fields[]=otherNames&fields[]=rate_avg&fields[]=rate";
+
+        var url = $"{BasePath}/{Uri.EscapeDataString(slugOrUrl)}?{fields}&site_id[]={SiteId}";
+        var json = await SendWithFallbackAsync(url, ct);
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var elem = doc.RootElement;
+            if (elem.TryGetProperty("data", out var dataElem) && dataElem.ValueKind == JsonValueKind.Object)
+            {
+                elem = dataElem;
+            }
+            return MapElement(elem);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Manga, SlashLib, HentaiLib and RanobeLib live under /api/manga; AnimeLib uses /api/anime.</summary>
+    private string BasePath => _mediaType == "anime" ? "anime" : "manga";
 
     private async Task<string?> SendWithFallbackAsync(string relativeUrl, CancellationToken ct)
     {
@@ -161,16 +218,9 @@ public sealed class SocialLibMetadataProvider(
         var fullUri = new Uri(new Uri(baseUrl), relativeUrl);
         var request = new HttpRequestMessage(HttpMethod.Get, fullUri);
 
-        var (siteId, referer, origin) = _mediaType switch
-        {
-            "book" => ("3", "https://ranobelib.me/", "https://ranobelib.me"),
-            "anime" => ("5", "https://v5.animelib.org/", "https://v5.animelib.org"),
-            _ => ("1", "https://mangalib.me/", "https://mangalib.me")
-        };
-
-        request.Headers.TryAddWithoutValidation("Site-Id", siteId);
-        request.Headers.TryAddWithoutValidation("Referer", referer);
-        request.Headers.TryAddWithoutValidation("Origin", origin);
+        request.Headers.TryAddWithoutValidation("Site-Id", SiteId.ToString(CultureInfo.InvariantCulture));
+        request.Headers.TryAddWithoutValidation("Referer", _site.Referer);
+        request.Headers.TryAddWithoutValidation("Origin", _site.Origin);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
 
         if (!request.Headers.Contains("User-Agent"))
@@ -187,7 +237,10 @@ public sealed class SocialLibMetadataProvider(
 
         var token = options.Value.GetKey("sociallib")
             ?? options.Value.GetKey(ImportOnlyKeySources.MangaLib)
-            ?? options.Value.GetKey("ranobelib");
+            ?? options.Value.GetKey("ranobelib")
+            ?? options.Value.GetKey("hentailib")
+            ?? options.Value.GetKey("slashlib")
+            ?? options.Value.GetKey("animelib");
 
         if (!string.IsNullOrWhiteSpace(token))
         {
@@ -291,23 +344,15 @@ public sealed class SocialLibMetadataProvider(
                 externalSource = "AnimeLib";
                 break;
             default:
-                type = _mediaType switch
-                {
-                    "book" => "book",
-                    "anime" => "anime",
-                    _ => "manga"
-                };
+                type = _mediaType;
                 mangaFormat = type == "book" ? "light_novel" : null;
-                externalSource = type switch
-                {
-                    "book" => "RanobeLib",
-                    "anime" => "AnimeLib",
-                    _ => "MangaLib"
-                };
+                externalSource = _site.DefaultSource;
                 break;
         }
 
         int? count = ExtractCount(elem);
+        int? volumes = ExtractVolumes(elem);
+        var (releaseYear, releaseDate) = ExtractReleaseDate(elem);
 
         int? chapters = type != "anime" ? count : null;
         IReadOnlyList<ExternalEpisodeDto>? episodes = type == "anime" && count is > 0
@@ -319,6 +364,11 @@ public sealed class SocialLibMetadataProvider(
             ? new List<ExternalRatingDto> { new() { Source = externalSource, Rating = rating.Value, Votes = votes } }
             : null;
 
+        var authors = ExtractNameList(elem, "authors");
+        var artists = ExtractNameList(elem, "artists");
+        var authorText = JoinUnique(authors, artists);
+        var publishers = ExtractNameList(elem, "publisher");
+
         return new ExternalMediaDto
         {
             ExternalId = id ?? string.Empty,
@@ -328,17 +378,23 @@ public sealed class SocialLibMetadataProvider(
             RomajiTitle = romajiTitle,
             CoverUrl = ExtractCover(elem),
             Description = ExtractSummary(elem),
-            Author = ExtractAuthors(elem),
+            Author = authorText,
+            Publisher = publishers is { Count: > 0 } ? string.Join(", ", publishers) : null,
             Type = type,
             MangaFormat = mangaFormat,
             TotalCount = count,
             Chapters = chapters,
+            Volumes = volumes,
             Episodes = episodes,
+            ReleaseYear = releaseYear,
+            ReleaseDate = releaseDate,
             ReleaseStatus = ExtractReleaseStatus(elem),
             Rating = rating,
             RatingVotes = votes,
             Ratings = ratings,
-            Genres = ExtractGenres(elem)
+            Genres = ExtractNameList(elem, "genres"),
+            Tags = ExtractNameList(elem, "tags"),
+            Synonyms = ExtractNameList(elem, "otherNames"),
         };
     }
 
@@ -561,47 +617,86 @@ public sealed class SocialLibMetadataProvider(
         return (null, null);
     }
 
-    private static string? ExtractAuthors(JsonElement elem)
+    private static int? ExtractVolumes(JsonElement elem)
     {
-        if (!elem.TryGetProperty("authors", out var authorsProp)) return null;
-        if (authorsProp.ValueKind == JsonValueKind.Array)
+        if (elem.TryGetProperty("volumes_count", out var vp) && vp.TryGetInt32(out var v) && v > 0)
         {
-            var names = new List<string>();
-            foreach (var a in authorsProp.EnumerateArray())
-            {
-                if (a.ValueKind == JsonValueKind.Object)
-                {
-                    if (a.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(nameProp.GetString()))
-                        names.Add(nameProp.GetString()!);
-                    else if (a.TryGetProperty("rus_name", out var rusProp) && rusProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rusProp.GetString()))
-                        names.Add(rusProp.GetString()!);
-                }
-                else if (a.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(a.GetString()))
-                {
-                    names.Add(a.GetString()!);
-                }
-            }
-            return names.Count > 0 ? string.Join(", ", names) : null;
+            return v;
         }
         return null;
     }
 
-    private static List<string>? ExtractGenres(JsonElement elem)
+    private static (int? Year, string? Date) ExtractReleaseDate(JsonElement elem)
     {
-        if (!elem.TryGetProperty("genres", out var genresProp) || genresProp.ValueKind != JsonValueKind.Array) return null;
-        var list = new List<string>();
-        foreach (var g in genresProp.EnumerateArray())
+        string? raw = null;
+        if (elem.TryGetProperty("releaseDate", out var rd))
         {
-            if (g.ValueKind == JsonValueKind.Object)
+            if (rd.ValueKind == JsonValueKind.String) raw = rd.GetString()?.Trim();
+            else if (rd.ValueKind == JsonValueKind.Number && rd.TryGetInt32(out var y)) return (y, y.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (string.IsNullOrWhiteSpace(raw) && elem.TryGetProperty("releaseDateString", out var rds) && rds.ValueKind == JsonValueKind.String)
+        {
+            raw = rds.GetString()?.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(raw)) return (null, null);
+
+        int? year = null;
+        for (var i = 0; i <= raw.Length - 4; i++)
+        {
+            if (char.IsDigit(raw[i]) && char.IsDigit(raw[i + 1]) && char.IsDigit(raw[i + 2]) && char.IsDigit(raw[i + 3])
+                && int.TryParse(raw.AsSpan(i, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                && parsed is >= 1900 and <= 2100)
             {
-                if (g.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(nameProp.GetString()))
-                    list.Add(nameProp.GetString()!);
-                else if (g.TryGetProperty("rus_name", out var rusProp) && rusProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rusProp.GetString()))
-                    list.Add(rusProp.GetString()!);
+                year = parsed;
+                break;
             }
-            else if (g.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(g.GetString()))
+        }
+
+        var date = year.HasValue && raw.EndsWith("г.", StringComparison.Ordinal)
+            ? year.Value.ToString(CultureInfo.InvariantCulture)
+            : raw;
+        return (year, date);
+    }
+
+    private static string? JoinUnique(List<string>? primary, List<string>? secondary)
+    {
+        var merged = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (primary is not null)
+        {
+            foreach (var item in primary)
             {
-                list.Add(g.GetString()!);
+                if (seen.Add(item)) merged.Add(item);
+            }
+        }
+        if (secondary is not null)
+        {
+            foreach (var item in secondary)
+            {
+                if (seen.Add(item)) merged.Add(item);
+            }
+        }
+        return merged.Count > 0 ? string.Join(", ", merged) : null;
+    }
+
+    private static List<string>? ExtractNameList(JsonElement elem, string propertyName)
+    {
+        if (!elem.TryGetProperty(propertyName, out var prop) || prop.ValueKind != JsonValueKind.Array) return null;
+        var list = new List<string>();
+        foreach (var entry in prop.EnumerateArray())
+        {
+            if (entry.ValueKind == JsonValueKind.Object)
+            {
+                if (entry.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(nameProp.GetString()))
+                    list.Add(nameProp.GetString()!.Trim());
+                else if (entry.TryGetProperty("rus_name", out var rusProp) && rusProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rusProp.GetString()))
+                    list.Add(rusProp.GetString()!.Trim());
+            }
+            else if (entry.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(entry.GetString()))
+            {
+                list.Add(entry.GetString()!.Trim());
             }
         }
         return list.Count > 0 ? list : null;

@@ -225,4 +225,87 @@ public class SocialLibMetadataProviderTests
         details.RatingVotes.Should().Be(50);
         details.Ratings.Should().ContainSingle(r => r.Source == "RanobeLib" && r.Rating == 9.2);
     }
+
+    [Theory]
+    [InlineData("HentaiLib", "4", "https://hentailib.me/", "https://hentailib.me")]
+    [InlineData("hentailib", "4", "https://hentailib.me/", "https://hentailib.me")]
+    [InlineData("SlashLib", "2", "https://slashlib.me/", "https://slashlib.me")]
+    [InlineData("slashlib", "2", "https://slashlib.me/", "https://slashlib.me")]
+    public async Task GetDetailsAsync_ShouldSendSiteIdBearerAndFieldsForHentaiLibAndSlashLib(
+        string sourceKey,
+        string expectedSiteId,
+        string expectedReferer,
+        string expectedOrigin)
+    {
+        HttpRequestMessage? capturedRequest = null;
+        var factory = new StubHttpClientFactory(req =>
+        {
+            capturedRequest = req;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""
+                {
+                    "data": {
+                        "id": 12345,
+                        "slug_url": "12345--punishing-my-pet-slave-elf",
+                        "name": "Punishing My Pet Slave ELF",
+                        "rus_name": "Наказание моей рабыни-эльфийки",
+                        "site": {{expectedSiteId}},
+                        "releaseDate": "2023",
+                        "status": { "id": 1, "label": "Онгоинг" },
+                        "summary": "Описание",
+                        "authors": [{ "name": "Test Author" }],
+                        "genres": [{ "name": "Фэнтези" }],
+                        "tags": [{ "name": "Эльфы" }],
+                        "publisher": [{ "name": "LibPub" }],
+                        "otherNames": ["Pet Slave ELF"],
+                        "rating": { "average": "8.9", "votes": 42 }
+                    }
+                }
+                """)
+            });
+        });
+
+        var apiOptions = new ExternalApiOptions();
+        apiOptions.SetKey("sociallib", "jwt-token-123");
+        var options = Options.Create(apiOptions);
+        var provider = new SocialLibMetadataProvider(factory, options, "manga:sociallib")
+            .ForSource(sourceKey, "manga");
+
+        var details = await provider.GetDetailsAsync(
+            "12345--punishing-my-pet-slave-elf",
+            "Punishing My Pet Slave ELF",
+            CancellationToken.None);
+
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.Headers.GetValues("Site-Id").Should().Contain(expectedSiteId);
+        capturedRequest.Headers.GetValues("Referer").Should().Contain(expectedReferer);
+        capturedRequest.Headers.GetValues("Origin").Should().Contain(expectedOrigin);
+        capturedRequest.Headers.Authorization.Should().NotBeNull();
+        capturedRequest.Headers.Authorization!.Parameter.Should().Be("jwt-token-123");
+
+        var query = capturedRequest.RequestUri!.Query;
+        query.Should().Contain("fields[]=summary");
+        query.Should().Contain("fields[]=genres");
+        query.Should().Contain("fields[]=tags");
+        query.Should().Contain("fields[]=authors");
+        query.Should().Contain("fields[]=artists");
+        query.Should().Contain("fields[]=publisher");
+        query.Should().Contain("fields[]=releaseDate");
+        query.Should().Contain("fields[]=otherNames");
+        query.Should().Contain("fields[]=rate_avg");
+        query.Should().Contain("fields[]=rate");
+
+        details.Should().NotBeNull();
+        details!.ExternalId.Should().Be("12345--punishing-my-pet-slave-elf");
+        details.ExternalSource.Should().Be(sourceKey.Equals("HentaiLib", StringComparison.OrdinalIgnoreCase) ? "HentaiLib" : "SlashLib");
+        details.Description.Should().Be("Описание");
+        details.Author.Should().Be("Test Author");
+        details.Publisher.Should().Be("LibPub");
+        details.ReleaseYear.Should().Be(2023);
+        details.ReleaseDate.Should().Be("2023");
+        details.Genres.Should().Contain("Фэнтези");
+        details.Tags.Should().Contain("Эльфы");
+        details.Synonyms.Should().Contain("Pet Slave ELF");
+    }
 }

@@ -29,8 +29,17 @@ const Duration activeJobTimeout = Duration(milliseconds: 70000);
 /// events were lost.
 const Duration syncInterval = Duration(seconds: 10);
 
+/// Fast polling interval after import/refresh while active jobs are running.
+const Duration activePollInterval = Duration(seconds: 2);
+
+/// Delay before reconnecting a dropped SSE stream.
+const Duration sseReconnectDelay = Duration(seconds: 3);
+
 /// The queue '+ results' pair must not be hammered on every SSE tick.
-const Duration pendingRefreshThrottle = Duration(milliseconds: 5000);
+const Duration pendingRefreshThrottle = Duration(milliseconds: 2500);
+
+/// Throttle for incremental UI cache invalidation + refetch during batch jobs.
+const Duration progressRefreshThrottle = Duration(milliseconds: 2500);
 
 bool isActiveJob(JobProgress job) =>
     job.status == JobStatus.running || job.status == JobStatus.queued;
@@ -46,6 +55,7 @@ class JobsState {
   final bool isModalOpen;
   final JobsModalTab modalTab;
   final int settledVersion;
+  final int progressVersion;
 
   const JobsState({
     this.jobs = const <JobProgress>[],
@@ -53,6 +63,7 @@ class JobsState {
     this.isModalOpen = false,
     this.modalTab = JobsModalTab.jobs,
     this.settledVersion = 0,
+    this.progressVersion = 0,
   });
 
   JobsState copyWith({
@@ -61,6 +72,7 @@ class JobsState {
     bool? isModalOpen,
     JobsModalTab? modalTab,
     int? settledVersion,
+    int? progressVersion,
   }) =>
       JobsState(
         jobs: jobs ?? this.jobs,
@@ -68,6 +80,7 @@ class JobsState {
         isModalOpen: isModalOpen ?? this.isModalOpen,
         modalTab: modalTab ?? this.modalTab,
         settledVersion: settledVersion ?? this.settledVersion,
+        progressVersion: progressVersion ?? this.progressVersion,
       );
 }
 
@@ -77,7 +90,12 @@ class JobsClientController extends Notifier<JobsState> {
   final Map<String, Timer> _evictionTimers = <String, Timer>{};
   final Map<String, Timer> _safetyTimers = <String, Timer>{};
   Timer? _syncInterval;
+  Timer? _reconnectTimer;
+  Timer? _pollWhileActiveTimer;
+  Timer? _finalCheckTimer;
+  bool _connected = false;
   int _pendingRefreshedAt = 0;
+  int _progressRefreshedAt = 0;
   int _pendingSequence = 0;
   final Set<void Function(JobProgress job)> _jobSettledListeners =
       <void Function(JobProgress)>{};
@@ -111,10 +129,26 @@ class JobsClientController extends Notifier<JobsState> {
   void connect() {
     // The socket is opened lazily so importing this module never touches the
     // network from a non-app context.
-    if (_streamSub != null) return;
+    _connected = true;
+    _openStream();
+    unawaited(syncJobs());
+    unawaited(refreshPendingMatches());
+
+    _syncInterval ??= Timer.periodic(syncInterval, (_) {
+      if (activeCount > 0) {
+        unawaited(syncJobs());
+      }
+    });
+  }
+
+  void _openStream() {
+    if (!_connected || _streamSub != null) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
 
     final request = _dioFetchStream('/api/jobs/stream');
     request.then((response) {
+      if (!_connected) return;
       _streamSub = response.stream
           .transform(utf8.decoder)
           .transform(const LineSplitter())
@@ -123,24 +157,27 @@ class JobsClientController extends Notifier<JobsState> {
             applyJson,
             onError: (Object _) {
               _streamSub = null;
-              // Reconcile on reconnect / disconnect in case events were lost.
-              syncJobs();
+              unawaited(syncJobs());
+              _scheduleReconnect();
             },
             onDone: () {
               _streamSub = null;
-              syncJobs();
+              unawaited(syncJobs());
+              _scheduleReconnect();
             },
           );
     }).catchError((Object _) {
       _streamSub = null;
-      syncJobs();
+      unawaited(syncJobs());
+      _scheduleReconnect();
     });
-    refreshPendingMatches();
+  }
 
-    _syncInterval ??= Timer.periodic(syncInterval, (_) {
-      if (activeCount > 0) {
-        syncJobs();
-      }
+  void _scheduleReconnect() {
+    if (!_connected || _reconnectTimer != null) return;
+    _reconnectTimer = Timer(sseReconnectDelay, () {
+      _reconnectTimer = null;
+      _openStream();
     });
   }
 
@@ -183,10 +220,17 @@ class JobsClientController extends Notifier<JobsState> {
   }
 
   void disconnect() {
+    _connected = false;
     _streamSub?.cancel();
     _streamSub = null;
     _syncInterval?.cancel();
     _syncInterval = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _pollWhileActiveTimer?.cancel();
+    _pollWhileActiveTimer = null;
+    _finalCheckTimer?.cancel();
+    _finalCheckTimer = null;
     for (final timer in _safetyTimers.values) {
       timer.cancel();
     }
@@ -221,7 +265,8 @@ class JobsClientController extends Notifier<JobsState> {
   // syncJobs (reconcile).
   // ------------------------------------------------------------------
 
-  /// Direct snapshot sync with backend to clean up any desynced active jobs.
+  /// Direct snapshot sync with backend to pick up missed jobs and clean up
+  /// desynced active jobs.
   Future<void> syncJobs() async {
     try {
       final snapshot = await api.requestJson<List<JobProgress>>(
@@ -230,14 +275,31 @@ class JobsClientController extends Notifier<JobsState> {
             .map((e) => JobProgress.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
-      final activeServerJobMap = <String, JobProgress>{
+      final serverJobMap = <String, JobProgress>{
         for (final j in snapshot) j.jobId: j,
       };
+      final localJobMap = <String, JobProgress>{
+        for (final j in state.jobs) j.jobId: j,
+      };
+
+      // Pick up any active server jobs not yet known locally (e.g. if SSE missed them)
+      // or whose progress/step changed.
+      for (final serverJob in snapshot) {
+        final localJob = localJobMap[serverJob.jobId];
+        if (localJob == null) {
+          if (isActiveJob(serverJob)) {
+            applyJson(jsonEncode(serverJob.toJson()));
+          }
+        } else if (serverJob.status != localJob.status ||
+            serverJob.progressPercent != localJob.progressPercent ||
+            serverJob.currentStep != localJob.currentStep) {
+          applyJson(jsonEncode(serverJob.toJson()));
+        }
+      }
 
       for (final localJob in List<JobProgress>.from(state.jobs)) {
         if (!isActiveJob(localJob)) continue;
-        final serverJob = activeServerJobMap[localJob.jobId];
-        if (serverJob == null) {
+        if (!serverJobMap.containsKey(localJob.jobId)) {
           // Job is no longer on server (already finished/forgotten).
           applyJson(jsonEncode({
             ...localJob.toJson(),
@@ -245,14 +307,40 @@ class JobsClientController extends Notifier<JobsState> {
             'progressPercent': 100,
             'currentStep': 'Готово',
           }));
-        } else if (serverJob.status != localJob.status ||
-            serverJob.progressPercent != localJob.progressPercent) {
-          applyJson(jsonEncode(serverJob.toJson()));
         }
+      }
+
+      if (snapshot.any(isActiveJob)) {
+        _refreshPendingMatchesThrottled(false);
       }
     } catch (_) {
       // Игнорируем — как в исходнике (catch {}).
     }
+  }
+
+  /// Polls `/api/jobs` and `/api/media/pending-matches` every 2s while active
+  /// jobs are running on the server, plus one final check 1s after they finish.
+  void startActivePolling() {
+    _finalCheckTimer?.cancel();
+    _finalCheckTimer = null;
+    unawaited(syncJobs());
+    unawaited(refreshPendingMatches());
+
+    _pollWhileActiveTimer?.cancel();
+    _pollWhileActiveTimer = Timer.periodic(activePollInterval, (_) async {
+      await syncJobs();
+      await refreshPendingMatches();
+      if (activeCount == 0) {
+        _pollWhileActiveTimer?.cancel();
+        _pollWhileActiveTimer = null;
+        _finalCheckTimer?.cancel();
+        _finalCheckTimer = Timer(const Duration(seconds: 1), () {
+          _finalCheckTimer = null;
+          unawaited(syncJobs());
+          unawaited(refreshPendingMatches());
+        });
+      }
+    });
   }
 
   // ------------------------------------------------------------------
@@ -379,11 +467,24 @@ class JobsClientController extends Notifier<JobsState> {
     final activeCleared = wasActiveCount > 0 && nowActiveCount == 0;
     final jobSettled = nowTerminal && !wasTerminal;
 
+    var nextProgressVersion = state.progressVersion;
+    if (isActiveJob(job) &&
+        (previous == null ||
+            previous.progressPercent != job.progressPercent ||
+            previous.currentStep != job.currentStep)) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _progressRefreshedAt >= progressRefreshThrottle.inMilliseconds) {
+        _progressRefreshedAt = now;
+        nextProgressVersion++;
+      }
+    }
+
     state = state.copyWith(
       jobs: jobs,
       settledVersion: (jobSettled || activeCleared)
           ? state.settledVersion + 1
           : state.settledVersion,
+      progressVersion: nextProgressVersion,
     );
 
     if (jobSettled) {

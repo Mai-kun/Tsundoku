@@ -2657,6 +2657,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       final updated =
           await ref.read(apiClientProvider).refreshMetadata(target.id, fillMissing: fillMissing);
+      ref.read(jobsClientProvider.notifier).startActivePolling();
       setState(() {
         _media = updated;
         _syncFrom(updated);
@@ -3388,7 +3389,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (job == null) {
         final settledChanged =
             previous != null && next.settledVersion != previous.settledVersion;
-        if (settledChanged && _media?.syncStatus == SyncStatus.syncing) {
+        final progressChanged =
+            previous != null && next.progressVersion != previous.progressVersion;
+        if ((settledChanged || progressChanged) &&
+            _media?.syncStatus == SyncStatus.syncing) {
+          ref.read(mediaDetailCacheProvider).invalidate(mediaId);
+          PaintingBinding.instance.imageCache.clear();
           unawaited(_refreshMediaDetail(_container, mediaId).then((loaded) {
             if (loaded.id != mediaId || !mounted) return;
             setState(() {

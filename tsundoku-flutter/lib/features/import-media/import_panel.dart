@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -683,6 +684,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _preview = null;
         _result = res;
       });
+      ref.read(jobsClientProvider.notifier).startActivePolling();
       widget.onImportCompleted?.call();
       _loadListsAndSources();
     }

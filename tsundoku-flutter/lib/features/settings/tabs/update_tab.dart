@@ -18,6 +18,7 @@ import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
+import '../../../shared/utils/app_version.dart';
 
 class UpdateTab extends ConsumerStatefulWidget {
   const UpdateTab({super.key});
@@ -57,7 +58,12 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     setState(() => _isChecking = true);
     try {
       final res = await ref.read(apiClientProvider).checkAppUpdate();
-      if (mounted) setState(() => _updateCheck = res);
+      if (mounted) {
+        ref
+            .read(appVersionProvider.notifier)
+            .setConfirmedVersion(res.currentVersion);
+        setState(() => _updateCheck = res);
+      }
     } catch (e) {
       if (!mounted) return;
       final t = ref.read(tProvider);
@@ -203,11 +209,38 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     return '$d.$m.$y';
   }
 
+  static final RegExp _fullChangelogLineRe = RegExp(
+    r'^\s*\*{0,2}Full Changelog\*{0,2}:\s*(https?://\S+)\s*$',
+    caseSensitive: false,
+    multiLine: true,
+  );
+
+  static ({String body, String? compareUrl}) _splitCompareLink(String? raw) {
+    if (raw == null || raw.trim().isEmpty) {
+      return (body: '', compareUrl: null);
+    }
+    String? compareUrl;
+    final cleaned = raw
+        .replaceAllMapped(_fullChangelogLineRe, (m) {
+          compareUrl ??= m.group(1)?.trim();
+          return '';
+        })
+        .trim();
+    return (body: cleaned, compareUrl: compareUrl);
+  }
+
+  static String _normalizeVersionTag(String raw) =>
+      raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
+
   String _fallbackChangelog(Translations t, String version) {
     final isRu = t.$meta.locale == AppLocale.ru;
+    final normalized = _normalizeVersionTag(version);
+    final known = _knownVersionNotes(normalized, isRu: isRu);
+    if (known != null) return known;
+
     if (isRu) {
       return '''
-### Ключевые возможности v$version
+### Ключевые возможности v$normalized
 - **Нативный стек (.NET 10 NativeAOT + Flutter Desktop)** — быстрый старт, низкое потребление памяти и плавный интерфейс
 - **Единый файл настроек (`settings.jsonc`)** — перенос конфигурации, прокси и пресетов импорта между устройствами
 - **Гранулярные API-токены и режимы доступа** — права на чтение/запись/удаление, allow/deny-скоупы и защита локальных подключений
@@ -215,7 +248,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
 - **Автообновление в 1 клик** — потоковое скачивание архива с живым прогресс-баром и сохранением пользовательских данных''';
     }
     return '''
-### Key highlights in v$version
+### Key highlights in v$normalized
 - **Native stack (.NET 10 NativeAOT + Flutter Desktop)** — fast startup, low memory footprint, and smooth desktop UI
 - **Unified configuration (`settings.jsonc`)** — portable settings, proxy rules, and import presets across devices
 - **Granular API tokens & access policies** — read/write/delete permissions, endpoint allow/deny scopes, and IP access modes
@@ -223,112 +256,321 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
 - **One-click self-update** — streamed archive download with live progress and full user data preservation''';
   }
 
+  static String? _knownVersionNotes(String version, {required bool isRu}) {
+    if (isRu) {
+      return switch (version) {
+        '0.3.3' => '''
+### Новое
+- **Двухэтапный импорт с выбором списков** — загрузка реальных папок и категорий из AniList, MangaLib, Steam и Anixart с предпросмотром до сохранения
+- **Локальные коллекции Steam и резолв ссылок** — поддержка `steamcommunity.com/id/...`, vanity-ников и автоматическая группировка по времени игры
+### Улучшения
+- **Мгновенное отображение текущей версии** — устранено мигание версии при открытии настроек обновлений
+- **Форматированный Changelog** — структурированное отображение изменений по секциям и история релизов
+### Исправления
+- **Импорт AniList по никнейму** — корректный разбор списков манги, ранобэ (`NOVEL` → Книги), ваншотов и таймаутов API
+- **Парсинг оценок Anixart CSV** — поддержка оценок формата `3 из 5` и многострочных альтернативных названий''',
+        '0.3.2' => '''
+### Улучшения
+- **Кросс-провайдерное обогащение импорта** — двухфазный поиск метаданных и обложек в `BatchImportEnrichmentJob`
+- **Надёжность фоновых задач и SocialLib** — исправлена обработка SlashLib/HentaiLib и живое обновление прогресса через SSE''',
+        '0.3.1' => '''
+### Новое
+- **Потоковое скачивание обновлений** — отображение точного размера пакета в МБ и этапов установки
+### Исправления
+- **Перенос хранилища и перезапуск Windows** — безопасный WAL-чекпоинт SQLite перед миграцией и корректный рестарт UI''',
+        '0.3.0' => '''
+### Новое
+- **Интерактивное окно предпросмотра импорта** — фильтрация, поиск и выборочное сохранение тайтлов
+### Улучшения
+- **Быстрая проверка обновлений GitHub** — оптимизированы таймауты и автоопределение профиля MangaLib''',
+        _ => null,
+      };
+    }
+    return switch (version) {
+      '0.3.3' => '''
+### New
+- **Two-stage import with list selection** — fetch real lists and categories from AniList, MangaLib, Steam, and Anixart with preview before saving
+- **Local Steam collections & URL resolution** — support for `steamcommunity.com/id/...`, vanity usernames, and playtime grouping
+### Improvements
+- **Instant app version display** — eliminated version flicker when opening Updates settings
+- **Formatted Changelog** — structured release notes with sections and release history
+### Fixes
+- **AniList profile import** — fixed parsing of manga, light novels (`NOVEL` → Books), one-shots, and API timeouts
+- **Anixart CSV score parsing** — support for `3 из 5` ratings and multiline alternative titles''',
+      '0.3.2' => '''
+### Improvements
+- **Cross-provider import enrichment** — two-phase metadata and cover matching in `BatchImportEnrichmentJob`
+- **Background jobs & SocialLib reliability** — fixed SlashLib/HentaiLib enrichment and live SSE progress updates''',
+      '0.3.1' => '''
+### New
+- **Streamed update downloads** — live MB progress and stage indicators during self-update
+### Fixes
+- **Storage migration & Windows restart** — safe SQLite WAL checkpointing before migration and clean UI restart''',
+      '0.3.0' => '''
+### New
+- **Interactive import preview modal** — filtering, search, and selective commit before saving
+### Improvements
+- **Faster GitHub update checks** — tighter timeouts and smoother MangaLib session detection''',
+      _ => null,
+    };
+  }
+
   Widget _buildChangelogCard(
     Translations t,
     TsundokuTheme theme,
-    UpdateCheckResult update,
+    UpdateCheckResult? update,
+    String knownVersion,
   ) {
     final u = t.settingsModal.update;
-    final rawNotes = update.releaseNotes?.trim() ?? '';
-    final hasRemoteNotes = rawNotes.isNotEmpty;
-    final effectiveNotes = hasRemoteNotes
-        ? rawNotes
-        : _fallbackChangelog(t, update.currentVersion);
-    final releaseTitle = update.releaseTitle?.trim();
-    final publishedFormatted = _formatPublishedDate(update.publishedAt);
-    final versionBadge = update.isUpdateAvailable
-        ? (update.latestVersion?.trim().isNotEmpty == true
-            ? update.latestVersion!.trim()
-            : update.currentVersion)
-        : 'v${update.currentVersion}';
+    final currentVer = _normalizeVersionTag(update?.currentVersion ?? knownVersion);
+    final latestVer = update?.latestVersion?.trim();
+    final targetVer = (update != null &&
+            update.isUpdateAvailable &&
+            latestVer != null &&
+            latestVer.isNotEmpty)
+        ? _normalizeVersionTag(latestVer)
+        : currentVer;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+    final split = _splitCompareLink(update?.releaseNotes);
+    final hasRemoteNotes = split.body.isNotEmpty;
+    final effectiveNotes = hasRemoteNotes
+        ? split.body
+        : _fallbackChangelog(t, targetVer);
+    final releaseTitle = update?.releaseTitle?.trim();
+    final publishedFormatted = _formatPublishedDate(update?.publishedAt);
+    final versionBadge = (update != null &&
+            update.isUpdateAvailable &&
+            latestVer != null &&
+            latestVer.isNotEmpty)
+        ? latestVer
+        : 'v$currentVer';
+    final sectionHeading = (update != null && update.isUpdateAvailable)
+        ? u.changelogNewVersionTitle(version: versionBadge)
+        : u.changelogCurrentVersionTitle(version: currentVer);
+
+    final historyItems = _buildHistoryEntries(t, update, targetVer);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: theme.bgSurface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(LucideIcons.fileText, size: 15, color: theme.accent),
-                  const SizedBox(width: 8),
-                  Text(
-                    u.changelogTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.fileText, size: 15, color: theme.accent),
+                      const SizedBox(width: 8),
+                      Text(
+                        u.changelogTitle,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: theme.accent.withAlpha(28),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: theme.accent.withAlpha(75)),
+                    ),
+                    child: Text(
+                      (releaseTitle != null && releaseTitle.isNotEmpty)
+                          ? releaseTitle
+                          : versionBadge,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.accentSoft,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
+                  if (publishedFormatted.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(10),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.white.withAlpha(20)),
+                      ),
+                      child: Text(
+                        u.changelogPublishedAt(date: publishedFormatted),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: theme.accent.withAlpha(28),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: theme.accent.withAlpha(75)),
-                ),
-                child: Text(
-                  (releaseTitle != null && releaseTitle.isNotEmpty)
-                      ? releaseTitle
-                      : versionBadge,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: theme.accentSoft,
-                  ),
+              const SizedBox(height: 8),
+              Text(
+                sectionHeading,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              if (publishedFormatted.isNotEmpty)
+              if (!hasRemoteNotes) ...[
+                const SizedBox(height: 4),
                 Text(
-                  u.changelogPublishedAt(date: publishedFormatted),
+                  u.changelogFallbackHint,
                   style: TextStyle(
                     fontSize: 11,
                     color: theme.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+              ],
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(45),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white.withAlpha(15)),
+                ),
+                child: _ChangelogMarkdownView(
+                  markdown: effectiveNotes,
+                  theme: theme,
+                ),
+              ),
+              if (split.compareUrl != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.textSecondary,
+                      side: BorderSide(color: theme.borderSubtle),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onPressed: () =>
+                        platformService.openExternalUrl(split.compareUrl!),
+                    icon: const Icon(LucideIcons.gitCompare, size: 13),
+                    label: Text(
+                      u.changelogCompareCommits,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-          if (!hasRemoteNotes) ...[
-            const SizedBox(height: 8),
-            Text(
-              u.changelogFallbackHint,
-              style: TextStyle(
-                fontSize: 11,
-                color: theme.textMuted,
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
+        ),
+        if (historyItems.isNotEmpty) ...[
+          const SizedBox(height: 16),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.black.withAlpha(45),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white.withAlpha(15)),
+              color: theme.bgSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.borderSubtle),
             ),
-            child: _ChangelogMarkdownView(
-              markdown: effectiveNotes,
-              theme: theme,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(LucideIcons.history, size: 15, color: theme.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      u.changelogHistoryTitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                for (var i = 0; i < historyItems.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  _ReleaseHistoryItemCard(
+                    entry: historyItems[i],
+                    theme: theme,
+                  ),
+                ],
+              ],
             ),
           ),
         ],
-      ),
+      ],
     );
+  }
+
+  List<({String tag, String? date, String notes, String? url})>
+      _buildHistoryEntries(
+    Translations t,
+    UpdateCheckResult? update,
+    String activeVersion,
+  ) {
+    final isRu = t.$meta.locale == AppLocale.ru;
+    final remote = update?.releases ?? const <ReleaseEntry>[];
+    if (remote.isNotEmpty) {
+      final results = <({String tag, String? date, String notes, String? url})>[];
+      for (final rel in remote) {
+        final norm = _normalizeVersionTag(rel.tagName);
+        if (norm == activeVersion) continue;
+        final split = _splitCompareLink(rel.notes);
+        final body = split.body.isNotEmpty
+            ? split.body
+            : (_knownVersionNotes(norm, isRu: isRu) ?? '');
+        if (body.isEmpty) continue;
+        results.add((
+          tag: rel.tagName.startsWith('v') ? rel.tagName : 'v${rel.tagName}',
+          date: _formatPublishedDate(rel.publishedAt),
+          notes: body,
+          url: rel.releaseUrl ?? split.compareUrl,
+        ));
+        if (results.length >= 4) break;
+      }
+      if (results.isNotEmpty) return results;
+    }
+
+    // Fallback: show recent known versions when remote releases are absent/unpopulated
+    if (_knownVersionNotes(activeVersion, isRu: isRu) == null) {
+      return const [];
+    }
+    const versions = ['0.3.3', '0.3.2', '0.3.1', '0.3.0'];
+    final fallback = <({String tag, String? date, String notes, String? url})>[];
+    for (final v in versions) {
+      if (v == activeVersion) continue;
+      final notes = _knownVersionNotes(v, isRu: isRu);
+      if (notes != null) {
+        fallback.add((tag: 'v$v', date: null, notes: notes, url: null));
+      }
+    }
+    return fallback;
   }
 
   @override
@@ -336,6 +578,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     final t = ref.watch(tProvider);
     final u = t.settingsModal.update;
     final theme = TsundokuTheme.of(context);
+    final knownVersion = ref.watch(appVersionProvider);
     final update = _updateCheck;
     final progress = _installProgress;
 
@@ -376,11 +619,14 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      u.currentVersion(version: '0.1.0'),
+                                      u.currentVersion(version: knownVersion),
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                         color: theme.textPrimary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -400,6 +646,9 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600,
                                             color: theme.textPrimary,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 4),
@@ -462,9 +711,26 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                           ),
                                       ],
                                     )
-                                  : Text(
-                                      u.loadFailed,
-                                      style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          u.currentVersion(version: knownVersion),
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.textPrimary,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          u.loadFailed,
+                                          style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                        ),
+                                      ],
                                     ),
                         ),
                         const SizedBox(width: 16),
@@ -660,10 +926,8 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                   ],
                 ),
               ),
-              if (update != null) ...[
-                const SizedBox(height: 16),
-                _buildChangelogCard(t, theme, update),
-              ],
+              const SizedBox(height: 16),
+              _buildChangelogCard(t, theme, update, knownVersion),
             ],
           ),
         ),
@@ -868,5 +1132,115 @@ class _ChangelogMarkdownView extends StatelessWidget {
     }
 
     return TextSpan(style: baseStyle, children: spans);
+  }
+}
+
+class _ReleaseHistoryItemCard extends StatefulWidget {
+  final ({String tag, String? date, String notes, String? url}) entry;
+  final TsundokuTheme theme;
+
+  const _ReleaseHistoryItemCard({
+    required this.entry,
+    required this.theme,
+  });
+
+  @override
+  State<_ReleaseHistoryItemCard> createState() =>
+      _ReleaseHistoryItemCardState();
+}
+
+class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme;
+    final entry = widget.entry;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black.withAlpha(35),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withAlpha(15)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: theme.accent.withAlpha(24),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: theme.accent.withAlpha(65)),
+                    ),
+                    child: Text(
+                      entry.tag,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.accentSoft,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  if (entry.date != null && entry.date!.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      entry.date!,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (entry.url != null && entry.url!.isNotEmpty)
+                    IconButton(
+                      icon: Icon(
+                        LucideIcons.externalLink,
+                        size: 13,
+                        color: theme.textMuted,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      onPressed: () =>
+                          platformService.openExternalUrl(entry.url!),
+                    ),
+                  Icon(
+                    _expanded
+                        ? LucideIcons.chevronDown
+                        : LucideIcons.chevronRight,
+                    size: 15,
+                    color: theme.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded) ...[
+            Divider(color: Colors.white.withAlpha(14), height: 1),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: _ChangelogMarkdownView(
+                markdown: entry.notes,
+                theme: theme,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

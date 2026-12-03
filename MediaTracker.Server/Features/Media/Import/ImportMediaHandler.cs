@@ -191,7 +191,7 @@ public sealed class ImportMediaHandler(
                     : ShikimoriImportParser.Parse(content),
                 "letterboxd" => LetterboxdCsvParser.Parse(content),
                 "goodreads" => GoodreadsCsvParser.Parse(content),
-                "steam" => SteamLibraryParser.Parse(content),
+                "steam" => SteamLibraryParser.Parse(content, collectionsByAppId: SteamCollectionReader.ReadLocalCollections()),
                 "anilist" => AniListImportParser.Parse(content, isMangaFile),
                 "mangalib" => MangalibParser.Parse(content),
                 "anixart" => AnixartCsvParser.Parse(content, customFolderStatus, createCustomLists),
@@ -528,6 +528,48 @@ public sealed class ImportMediaHandler(
         return string.IsNullOrWhiteSpace(key) ? configuration["Steam:ApiKey"] : key;
     }
 
+    internal static (string? SteamId64, string? VanityName) ParseSteamInput(string? rawInput)
+    {
+        var input = rawInput?.Trim();
+        if (string.IsNullOrWhiteSpace(input)) return (null, null);
+
+        if (input.Length == 17 && input.All(char.IsDigit))
+        {
+            return (input, null);
+        }
+
+        if (input.Contains("steamcommunity.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var candidate = input.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                            input.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                ? input
+                : $"https://{input}";
+            if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
+                !uri.Host.EndsWith("steamcommunity.com", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FormatException("Enter a valid Steam profile URL, vanity name, or SteamID64.");
+            }
+
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 2 && segments[0].Equals("profiles", StringComparison.OrdinalIgnoreCase))
+            {
+                return (segments[1], null);
+            }
+            if (segments.Length >= 2 && segments[0].Equals("id", StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, segments[1]);
+            }
+            throw new FormatException("Enter a valid Steam profile URL, vanity name, or SteamID64.");
+        }
+
+        if (!input.Contains('/') && !input.Contains(' '))
+        {
+            return (null, input);
+        }
+
+        throw new FormatException("Enter a valid Steam profile URL, vanity name, or SteamID64.");
+    }
+
     private async Task<(string SteamId, IReadOnlyList<ParsedMediaItemDto> Games)> FetchSteamProfileItemsAsync(
         string? rawSteamId,
         string? profileUrl,
@@ -535,33 +577,55 @@ public sealed class ImportMediaHandler(
         int? minPlaytimeMinutesOption,
         CancellationToken ct)
     {
-        var steamId = rawSteamId?.Trim();
-        if (string.IsNullOrWhiteSpace(steamId) && !string.IsNullOrWhiteSpace(profileUrl))
+        var rawInput = !string.IsNullOrWhiteSpace(rawSteamId) ? rawSteamId : profileUrl;
+        var (steamId, vanityName) = ParseSteamInput(rawInput);
+
+        var api = clients.CreateClient("steam");
+        var key = ResolveSteamApiKey(requestApiKey);
+
+        if (string.IsNullOrWhiteSpace(steamId) && !string.IsNullOrWhiteSpace(vanityName))
         {
-            var uri = Uri.TryCreate(profileUrl, UriKind.Absolute, out var parsed) ? parsed : null;
-            if (uri is null || !uri.Host.EndsWith("steamcommunity.com", StringComparison.OrdinalIgnoreCase))
-                throw new FormatException("Enter a valid Steam profile URL or SteamID64.");
-            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (segments.Length >= 2 && segments[0].Equals("profiles", StringComparison.OrdinalIgnoreCase)) steamId = segments[1];
-            else if (segments.Length >= 2 && segments[0].Equals("id", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(key))
             {
-                var response = await clients.CreateClient("steam").GetAsync($"https://steamcommunity.com/id/{Uri.EscapeDataString(segments[1])}/?xml=1", ct);
+                var vanityRes = await api.GetAsync(
+                    $"https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key={Uri.EscapeDataString(key)}&vanityurl={Uri.EscapeDataString(vanityName)}",
+                    ct);
+                if (vanityRes.IsSuccessStatusCode)
+                {
+                    var vanityJson = await vanityRes.Content.ReadAsStringAsync(ct);
+                    using var doc = JsonDocument.Parse(vanityJson);
+                    if (doc.RootElement.TryGetProperty("response", out var resp) &&
+                        resp.TryGetProperty("success", out var successProp) &&
+                        successProp.TryGetInt32(out var success) &&
+                        success == 1 &&
+                        resp.TryGetProperty("steamid", out var sidProp) &&
+                        sidProp.ValueKind == JsonValueKind.String)
+                    {
+                        steamId = sidProp.GetString();
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(steamId))
+            {
+                var response = await api.GetAsync($"https://steamcommunity.com/id/{Uri.EscapeDataString(vanityName)}/?xml=1", ct);
                 response.EnsureSuccessStatusCode();
                 var xml = await response.Content.ReadAsStringAsync(ct);
                 var match = Regex.Match(xml, "<steamID64>(\\d+)</steamID64>");
                 steamId = match.Success ? match.Groups[1].Value : null;
             }
         }
+
         if (string.IsNullOrWhiteSpace(steamId) || steamId.Length != 17 || !steamId.All(char.IsDigit))
             throw new FormatException("Could not resolve this profile to a SteamID64.");
-        var api = clients.CreateClient("steam");
-        var key = ResolveSteamApiKey(requestApiKey);
+
         var keyParameter = string.IsNullOrWhiteSpace(key) ? "" : $"&key={Uri.EscapeDataString(key)}";
         var result = await api.GetAsync($"https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?steamid={Uri.EscapeDataString(steamId)}&include_appinfo=true&include_played_free_games=true{keyParameter}", ct);
         result.EnsureSuccessStatusCode();
         var json = await result.Content.ReadAsStringAsync(ct);
         var minPlaytimeMinutes = minPlaytimeMinutesOption is > 0 ? minPlaytimeMinutesOption.Value : 0;
-        var games = SteamLibraryParser.Parse(json, minPlaytimeMinutes);
+        var collections = SteamCollectionReader.ReadLocalCollections(steamId);
+        var games = SteamLibraryParser.Parse(json, minPlaytimeMinutes, collections);
         if (games.Count == 0) throw new FormatException("Steam returned no games. Check that the profile and game details are public.");
         return (steamId, games);
     }
@@ -655,11 +719,17 @@ public sealed class ImportMediaHandler(
         foreach (var type in new[] { "ANIME", "MANGA" })
         {
             var payload = JsonSerializer.Serialize(new AniListProfileGraphQlPayload(
-                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { name entries { progress status score media { id type format title { romaji english native } description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes } } } } }",
+                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { name isCustomList entries { progress progressVolumes status score media { id type format title { romaji english native } description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes } } } } }",
                     new AniListProfileVariables(username, type)), AppJsonSerializerContext.Default.AniListProfileGraphQlPayload);
             using var content = new StringContent(payload, global::System.Text.Encoding.UTF8, "application/json");
             using var response = await client.PostAsync("https://graphql.anilist.co", content, ct);
             var json = await response.Content.ReadAsStringAsync(ct);
+
+            if (response.StatusCode == global::System.Net.HttpStatusCode.TooManyRequests)
+            {
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(
+                    Error.Validation("AniList rate limit exceeded. Please wait a minute and try again."));
+            }
 
             if (!response.IsSuccessStatusCode)
             {

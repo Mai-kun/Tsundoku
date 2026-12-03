@@ -385,10 +385,11 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Exactly 1 spinner on screen (inside the button), version text preserved on the left,
-    // and global networkActivity stays 0.
+    // Exactly 1 spinner on screen (inside the button), initialized app version shown
+    // without '0.1.0' flicker, and global networkActivity stays 0.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Версия: 0.1.0'), findsOneWidget);
+    expect(find.text('Версия: 0.3.3'), findsOneWidget);
+    expect(find.text('Версия: 0.1.0'), findsNothing);
     expect(container.read(networkActivityProvider), 0);
     expect(container.read(networkActivityLoadingProvider), isFalse);
 
@@ -436,5 +437,61 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets(
+      'UpdateTab renders structured current version changelog and history when GitHub only has compare link',
+      (tester) async {
+    final adapter = _CapturingAdapter();
+    adapter.updateCheckResponse = {
+      'currentVersion': '0.3.3',
+      'latestVersion': 'v0.3.3',
+      'isUpdateAvailable': false,
+      'canSelfUpdate': true,
+      'releaseTitle': 'Tsundoku v0.3.3',
+      'releaseNotes':
+          '**Full Changelog**: https://github.com/Mai-kun/Tsundoku/compare/v0.3.2...v0.3.3',
+      'publishedAt': '2026-12-03T20:50:23Z',
+      'releaseUrl': 'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.3.3',
+      'downloadUrl': null,
+      'assetSizeBytes': null,
+      'selfUpdateUnavailableReason': null,
+      'releases': [
+        {
+          'tagName': 'v0.3.3',
+          'title': 'Tsundoku v0.3.3',
+          'notes':
+              '**Full Changelog**: https://github.com/Mai-kun/Tsundoku/compare/v0.3.2...v0.3.3',
+          'publishedAt': '2026-12-03T20:50:23Z',
+          'releaseUrl':
+              'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.3.3',
+        },
+        {
+          'tagName': 'v0.3.2',
+          'title': 'Tsundoku v0.3.2',
+          'notes':
+              '**Full Changelog**: https://github.com/Mai-kun/Tsundoku/compare/v0.3.1...v0.3.2',
+          'publishedAt': '2026-12-03T19:14:15Z',
+          'releaseUrl':
+              'https://github.com/Mai-kun/Tsundoku/releases/tag/v0.3.2',
+        },
+      ],
+    };
+
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Что нового в текущей версии (v0.3.3)'), findsOneWidget);
+    expect(find.text('Новое'), findsOneWidget);
+    expect(find.text('Улучшения'), findsOneWidget);
+    expect(find.text('Исправления'), findsOneWidget);
+    expect(find.text('Сравнение коммитов на GitHub'), findsOneWidget);
+    expect(find.text('История релизов'), findsOneWidget);
+    expect(find.text('v0.3.2'), findsOneWidget);
+    expect(find.textContaining('###'), findsNothing);
+    expect(find.textContaining('**'), findsNothing);
   });
 }

@@ -50,6 +50,18 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
   ConsumerState<ImportPreviewModal> createState() => _ImportPreviewModalState();
 }
 
+class _PreviewGroup {
+  final String name;
+  final List<_PreviewEntry> entries;
+  final int dominantStatus;
+
+  const _PreviewGroup({
+    required this.name,
+    required this.entries,
+    required this.dominantStatus,
+  });
+}
+
 class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   final TextEditingController _searchController = TextEditingController();
   final TsundokuSmoothScrollController _scrollController =
@@ -57,6 +69,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   List<_PreviewEntry> _entries = const <_PreviewEntry>[];
   final Set<String> _selectedKeys = <String>{};
+  final Set<String> _expandedGroups = <String>{};
   String? _selectedList;
   String? _selectedSite;
   String _searchQuery = '';
@@ -94,6 +107,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     _committing = false;
     _error = null;
     _selectedKeys.clear();
+    _expandedGroups.clear();
 
     if (preview == null) {
       _entries = const <_PreviewEntry>[];
@@ -102,6 +116,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
     final usedKeys = <String>{};
     final nextEntries = <_PreviewEntry>[];
+    final groupNames = <String>{};
     for (var i = 0; i < preview.items.length; i++) {
       final item = preview.items[i];
       var key = item.previewId.isNotEmpty
@@ -112,11 +127,107 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         usedKeys.add(key);
       }
       nextEntries.add(_PreviewEntry(key: key, item: item));
+      groupNames.add(_groupNameFor(item));
       if (!widget.initialSkipDuplicates || !item.isExistingInLibrary) {
         _selectedKeys.add(key);
       }
     }
     _entries = nextEntries;
+    if (groupNames.length == 1) {
+      _expandedGroups.add(groupNames.first);
+    }
+  }
+
+  static String _groupNameFor(ParsedMediaItemDto item) {
+    final name = item.sourceListName.trim();
+    return name.isNotEmpty ? name : 'Список';
+  }
+
+  List<_PreviewGroup> _buildGroups(List<_PreviewEntry> visible) {
+    final map = <String, List<_PreviewEntry>>{};
+    for (final entry in visible) {
+      final name = _groupNameFor(entry.item);
+      map.putIfAbsent(name, () => <_PreviewEntry>[]).add(entry);
+    }
+    return map.entries.map((e) {
+      final statusCounts = <int, int>{};
+      for (final entry in e.value) {
+        statusCounts[entry.item.status] =
+            (statusCounts[entry.item.status] ?? 0) + 1;
+      }
+      final dominant = statusCounts.entries
+          .reduce((a, b) => a.value >= b.value ? a : b)
+          .key;
+      return _PreviewGroup(
+        name: e.key,
+        entries: e.value,
+        dominantStatus: dominant,
+      );
+    }).toList();
+  }
+
+  void _toggleGroupSelection(_PreviewGroup group) {
+    final allSelected =
+        group.entries.every((e) => _selectedKeys.contains(e.key));
+    setState(() {
+      if (allSelected) {
+        for (final e in group.entries) {
+          _selectedKeys.remove(e.key);
+        }
+      } else {
+        for (final e in group.entries) {
+          _selectedKeys.add(e.key);
+        }
+      }
+    });
+  }
+
+  void _toggleGroupExpanded(String groupName) {
+    setState(() {
+      if (_expandedGroups.contains(groupName)) {
+        _expandedGroups.remove(groupName);
+      } else {
+        _expandedGroups.add(groupName);
+      }
+    });
+  }
+
+  static ({String label, Color color, Color bg, Color border}) _statusBadge(
+    int status,
+    Translations t,
+  ) {
+    return switch (status) {
+      1 => (
+          label: t.importModal.readingWatching,
+          color: const Color(0xFF38BDF8),
+          bg: const Color(0x1A0EA5E9),
+          border: const Color(0x4038BDF8),
+        ),
+      2 => (
+          label: t.importModal.completed,
+          color: const Color(0xFF6EE7B7),
+          bg: const Color(0x1A10B981),
+          border: const Color(0x4034D399),
+        ),
+      3 => (
+          label: t.importModal.onHoldWaiting,
+          color: const Color(0xFFFCD34D),
+          bg: const Color(0x1AF59E0B),
+          border: const Color(0x40FBBF24),
+        ),
+      4 => (
+          label: t.importModal.dropped,
+          color: const Color(0xFFFB7185),
+          bg: const Color(0x1AF43F5E),
+          border: const Color(0x40FB7185),
+        ),
+      _ => (
+          label: t.importModal.planned,
+          color: const Color(0xFFA78BFA),
+          bg: const Color(0x1A8B5CF6),
+          border: const Color(0x40A78BFA),
+        ),
+    };
   }
 
   List<MapEntry<String, int>> _buildListCounts(ImportPreviewResponseDto preview) {
@@ -311,6 +422,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         preview != null ? _buildSiteCounts(preview) : const <MapEntry<String, int>>[];
     final visible =
         preview != null ? _filteredEntries() : const <_PreviewEntry>[];
+    final groups = _buildGroups(visible);
     final selectedCount = _selectedKeys.length;
     final existingCount = preview?.existingCount ??
         _entries.where((e) => e.item.isExistingInLibrary).length;
@@ -554,25 +666,42 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                             child: ListView.separated(
                               controller: _scrollController,
                               padding: const EdgeInsets.all(8),
-                              itemCount: visible.length,
+                              itemCount: groups.length,
                               separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 8),
                               itemBuilder: (context, index) {
-                                final entry = visible[index];
-                                final item = entry.item;
-                                final checked =
-                                    _selectedKeys.contains(entry.key);
-                                return _PreviewRow(
-                                  item: item,
-                                  checked: checked,
-                                  alreadyInLibraryLabel: p.alreadyInLibrary,
+                                final group = groups[index];
+                                final expanded =
+                                    groups.length == 1 ||
+                                    _expandedGroups.contains(group.name) ||
+                                        _searchQuery.trim().isNotEmpty ||
+                                        _selectedList != null;
+                                final selectedInGroup = group.entries
+                                    .where((e) => _selectedKeys.contains(e.key))
+                                    .length;
+                                final statusInfo =
+                                    _statusBadge(group.dominantStatus, t);
+                                return _PreviewGroupAccordion(
+                                  group: group,
+                                  expanded: expanded,
+                                  selectedInGroup: selectedInGroup,
+                                  statusLabel: statusInfo.label,
+                                  statusColor: statusInfo.color,
+                                  statusBg: statusInfo.bg,
+                                  statusBorder: statusInfo.border,
                                   accent: theme.accent,
                                   accentSoft: theme.accentSoft,
                                   textMuted: theme.textMuted,
-                                  subtitle: _buildSubtitle(item),
-                                  metrics: _buildMetricsLabel(item),
-                                  fallbackIcon: _iconForType(item.type),
-                                  onToggle: () => _toggleEntry(entry.key),
+                                  alreadyInLibraryLabel: p.alreadyInLibrary,
+                                  selectedKeys: _selectedKeys,
+                                  onToggleGroupSelection: () =>
+                                      _toggleGroupSelection(group),
+                                  onToggleExpanded: () =>
+                                      _toggleGroupExpanded(group.name),
+                                  onToggleEntry: _toggleEntry,
+                                  buildSubtitle: _buildSubtitle,
+                                  buildMetrics: _buildMetricsLabel,
+                                  iconForType: _iconForType,
                                 );
                               },
                             ),
@@ -630,6 +759,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                         _committing
                             ? p.committing
                             : p.commitButton(count: selectedCount),
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
@@ -875,6 +1007,190 @@ class _PreviewRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PreviewGroupAccordion extends StatelessWidget {
+  final _PreviewGroup group;
+  final bool expanded;
+  final int selectedInGroup;
+  final String statusLabel;
+  final Color statusColor;
+  final Color statusBg;
+  final Color statusBorder;
+  final Color accent;
+  final Color accentSoft;
+  final Color textMuted;
+  final String alreadyInLibraryLabel;
+  final Set<String> selectedKeys;
+  final VoidCallback onToggleGroupSelection;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<String> onToggleEntry;
+  final String? Function(ParsedMediaItemDto) buildSubtitle;
+  final String? Function(ParsedMediaItemDto) buildMetrics;
+  final IconData Function(String) iconForType;
+
+  const _PreviewGroupAccordion({
+    required this.group,
+    required this.expanded,
+    required this.selectedInGroup,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.statusBg,
+    required this.statusBorder,
+    required this.accent,
+    required this.accentSoft,
+    required this.textMuted,
+    required this.alreadyInLibraryLabel,
+    required this.selectedKeys,
+    required this.onToggleGroupSelection,
+    required this.onToggleExpanded,
+    required this.onToggleEntry,
+    required this.buildSubtitle,
+    required this.buildMetrics,
+    required this.iconForType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = group.entries.length;
+    final allSelected = selectedInGroup == total && total > 0;
+    final someSelected = selectedInGroup > 0 && selectedInGroup < total;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xCC141925),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: selectedInGroup > 0
+              ? accent.withValues(alpha: 0.25)
+              : Colors.white.withAlpha(18),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggleExpanded,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: onToggleGroupSelection,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: (allSelected || someSelected)
+                              ? accent.withValues(alpha: 0.25)
+                              : Colors.black26,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: (allSelected || someSelected)
+                                ? accent.withValues(alpha: 0.75)
+                                : Colors.white24,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: allSelected
+                            ? Icon(LucideIcons.check, size: 12, color: accentSoft)
+                            : someSelected
+                                ? Icon(LucideIcons.minus,
+                                    size: 12, color: accentSoft)
+                                : null,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            group.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '($selectedInGroup/$total)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: statusBorder),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    expanded
+                        ? LucideIcons.chevronDown
+                        : LucideIcons.chevronRight,
+                    size: 16,
+                    color: textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            Divider(color: Colors.white.withAlpha(14), height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < group.entries.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 6),
+                    _PreviewRow(
+                      item: group.entries[i].item,
+                      checked: selectedKeys.contains(group.entries[i].key),
+                      alreadyInLibraryLabel: alreadyInLibraryLabel,
+                      accent: accent,
+                      accentSoft: accentSoft,
+                      textMuted: textMuted,
+                      subtitle: buildSubtitle(group.entries[i].item),
+                      metrics: buildMetrics(group.entries[i].item),
+                      fallbackIcon: iconForType(group.entries[i].item.type),
+                      onToggle: () => onToggleEntry(group.entries[i].key),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

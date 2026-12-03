@@ -24,7 +24,7 @@ import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 enum ImportProvider {
-  anilist('anilist', 'AniList', 'AL', 'JSON или профиль пользователя'),
+  anilist('anilist', 'AniList', 'AL', 'Профиль пользователя'),
   mangalib('mangalib', 'MangaLib', 'ML', 'MangaLib / AnimeLib / RanobeLib'),
   mal('mal', 'MyAnimeList', 'MAL', 'XML / JSON'),
   shikimori('shikimori', 'Shikimori', 'SH', 'XML / JSON'),
@@ -33,6 +33,19 @@ enum ImportProvider {
   steam('steam', 'Steam', 'S', 'Games / Profile'),
   anixart('anixart', 'Anixart', 'AX', 'Экспорт аниме в CSV'),
   custom('custom', 'Свой файл', '{ }', 'Универсальный JSON / CSV');
+
+  static const List<ImportProvider> visibleProviders = <ImportProvider>[
+    ImportProvider.anilist,
+    ImportProvider.mangalib,
+    // Временно скрытые источники импорта (можно легко вернуть позже):
+    // ImportProvider.mal,
+    // ImportProvider.shikimori,
+    // ImportProvider.letterboxd,
+    // ImportProvider.goodreads,
+    ImportProvider.steam,
+    ImportProvider.anixart,
+    ImportProvider.custom,
+  ];
 
   final String id;
   final String label;
@@ -102,14 +115,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   String? _targetListId;
   final TextEditingController _newListNameController = TextEditingController();
   final Set<int> _selectedStatuses = <int>{1, 2, 4, 6, 5};
-  static const _folderOptions = [
-    (id: 1, label: 'Читаю / Смотрю'),
-    (id: 2, label: 'В планах'),
-    (id: 4, label: 'Прочитано'),
-    (id: 6, label: 'Отложено / Жду'),
-    (id: 3, label: 'Брошено / Удалено'),
-    (id: 5, label: 'Любимые'),
-  ];
 
   // Template state
   bool _showTemplate = false;
@@ -291,7 +296,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
     switch (provider) {
       case ImportProvider.anilist:
-        _anilistMode = preset.mode == 'file' ? 'file' : 'profile';
+        _anilistMode = 'profile';
         final username = preset.lastUsername;
         if (username != null) {
           _anilistUsernameController.text = username;
@@ -518,19 +523,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     _persistPreset();
   }
 
-  void _toggleStatus(int id) {
-    setState(() {
-      if (_selectedStatuses.contains(id)) {
-        if (_selectedStatuses.length > 1) {
-          _selectedStatuses.remove(id);
-        }
-      } else {
-        _selectedStatuses.add(id);
-      }
-    });
-    _persistPreset();
-  }
-
   Future<void> _runImport() async {
     if (_busy) return;
     final t = ref.read(tProvider);
@@ -597,14 +589,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
     try {
       final api = ref.read(apiClientProvider);
-      final statusIds = _selectedStatuses.toList()..sort();
       ImportPreviewResponseDto preview;
-
       if (anilistProfile) {
         preview = await api.previewImportProfile(ImportPreviewRequest(
           provider: 'anilist',
           username: _anilistUsernameController.text.trim(),
-          statusIds: statusIds,
         ));
       } else if (steamProfile) {
         final val = _steamProfileController.text.trim();
@@ -630,7 +619,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           provider: 'mangalib',
           profileUrlOrId: idOrUrl,
           siteIds: _mangalibSites,
-          statusIds: statusIds,
           includeCustomFolders: _mangalibIncludeCustomFolders,
         ));
       } else {
@@ -1093,7 +1081,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: ImportProvider.values.length,
+              itemCount: ImportProvider.visibleProviders.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
                 crossAxisSpacing: 10,
@@ -1101,7 +1089,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 mainAxisExtent: 82,
               ),
               itemBuilder: (context, index) {
-                final p = ImportProvider.values[index];
+                final p = ImportProvider.visibleProviders[index];
                 final isSelected = _provider == p;
                 final pTheme = theme.sourceTheme(p.id);
 
@@ -1242,76 +1230,38 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          title: t.importModal.fileLabel,
+          title: t.importModal.anilistProfileTab,
           dotColor: st.accent,
         ),
         const SizedBox(height: 10),
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _buildTabPill(
-                label: t.importModal.anilistProfileTab,
-                active: _anilistMode == 'profile',
-                onTap: () { setState(() => _anilistMode = 'profile'); _persistPreset(); },
-                st: st,
+            Text(
+              t.importModal.anilistUsername,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: theme.textSecondary,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildTabPill(
-                label: t.importModal.anilistFileTab,
-                active: _anilistMode == 'file',
-                onTap: () { setState(() => _anilistMode = 'file'); _persistPreset(); },
-                st: st,
-              ),
+            const SizedBox(height: 6),
+            TsundokuTextField(
+              controller: _anilistUsernameController,
+              onSubmitted: (_) => _runImport(),
+              placeholder: t.importModal.anilistUsernamePlaceholder,
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (_anilistMode == 'profile') ...[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.importModal.anilistUsername,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: theme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              TsundokuTextField(
-                controller: _anilistUsernameController,
-                onSubmitted: (_) => _runImport(),
-                placeholder: t.importModal.anilistUsernamePlaceholder,
-              ),
-            ],
+        const SizedBox(height: 8),
+        Text(
+          _getHelpText(t),
+          style: TextStyle(
+            fontSize: 12,
+            color: theme.textMuted,
+            height: 1.5,
           ),
-          const SizedBox(height: 8),
-          Text(
-            _getHelpText(t),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.textMuted,
-              height: 1.5,
-            ),
-          ),
-        ] else ...[
-          _buildFileDropArea(
-            hint: t.importModal.formats(formats: _fileAccept),
-            st: st,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _getHelpText(t),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.textMuted,
-              height: 1.5,
-            ),
-          ),
-        ],
+        ),
       ],
     );
   }
@@ -1390,6 +1340,42 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   placeholder: _steamKeyConfigured
                       ? 'Ключ уже сохранён на сервере'
                       : '••••••••••••••••••••••••••••••••',
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: InkWell(
+                      onTap: () => platformService.openExternalUrl(
+                        'https://steamcommunity.com/dev/apikey',
+                      ),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.externalLink,
+                              size: 13,
+                              color: st.text,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              t.importModal.steamApiKeyLinkLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: st.text,
+                                decoration: TextDecoration.underline,
+                                decorationColor: st.text.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 if (_steamKeyConfigured) ...[
                   const SizedBox(height: 6),
@@ -1626,123 +1612,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // 4. Folders selection card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0x80181E2C),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withAlpha(20)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    t.importModal.listsToImport,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  Text(
-                    t.importModal.selectedOf(selected: _selectedStatuses.length, total: _folderOptions.length),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: st.text,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 540 ? 3 : 2;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _folderOptions.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      mainAxisExtent: 40,
-                    ),
-                    itemBuilder: (context, index) {
-                      final opt = _folderOptions[index];
-                      final isChecked = _selectedStatuses.contains(opt.id);
-
-                      return InkWell(
-                        onTap: () => _toggleStatus(opt.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isChecked
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : const Color(0x05FFFFFF),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.08),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: isChecked
-                                      ? theme.accent.withValues(alpha: 0.25)
-                                      : Colors.black26,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: isChecked
-                                        ? theme.accent.withValues(alpha: 0.65)
-                                        : Colors.white24,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: isChecked
-                                    ? Icon(LucideIcons.check,
-                                        size: 12, color: theme.accentSoft)
-                                    : null,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  opt.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: isChecked
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                    color: isChecked
-                                        ? Colors.white
-                                        : const Color(0xFF94A3B8),
-                                  ),
                                 ),
                               ),
                             ],
@@ -2406,118 +2275,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ],
                 ],
               ),
-            ),
-          ],
-
-          // Folder selection chips for other sources
-          if (_provider != ImportProvider.mangalib &&
-              _provider != ImportProvider.anixart &&
-              _provider != ImportProvider.steam) ...[
-            const SizedBox(height: 14),
-            Divider(color: Colors.white.withAlpha(15), height: 1),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  t.importModal.listsToImport,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFE2E8F0),
-                  ),
-                ),
-                Text(
-                  t.importModal.selectedOf(selected: _selectedStatuses.length, total: _folderOptions.length),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: st.text,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cols = constraints.maxWidth >= 540 ? 3 : 2;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _folderOptions.length,
-                  gridDelegate:
-                      SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    mainAxisExtent: 40,
-                  ),
-                  itemBuilder: (context, index) {
-                    final opt = _folderOptions[index];
-                    final isChecked = _selectedStatuses.contains(opt.id);
-
-                    return InkWell(
-                      onTap: () => _toggleStatus(opt.id),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isChecked
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : const Color(0x05FFFFFF),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 16,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: isChecked
-                                    ? theme.accent.withValues(alpha: 0.25)
-                                    : Colors.black26,
-                                borderRadius:
-                                    BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: isChecked
-                                      ? theme.accent.withValues(alpha: 0.65)
-                                      : Colors.white24,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: isChecked
-                                  ? Icon(LucideIcons.check,
-                                      size: 12, color: theme.accentSoft)
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                opt.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isChecked
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  color: isChecked
-                                      ? Colors.white
-                                      : const Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
             ),
           ],
         ],

@@ -2517,8 +2517,8 @@ class Translations$importModal$en {
 	/// en: 'Supported formats: {formats: String}'
 	String formats({required String formats}) => 'Supported formats: ${formats}';
 
-	/// en: 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.'
-	String get helpAnilist => 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.';
+	/// en: 'Enter your AniList profile username — lists will be loaded via the public API.'
+	String get helpAnilist => 'Enter your AniList profile username — lists will be loaded via the public API.';
 
 	/// en: 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.'
 	String get helpAnixart => 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.';
@@ -2707,6 +2707,9 @@ class Translations$importModal$en {
 	/// en: 'Steam Web API key (optional if configured on the server)'
 	String get steamApiKey => 'Steam Web API key (optional if configured on the server)';
 
+	/// en: 'Get Steam API key: steamcommunity.com/dev/apikey'
+	String get steamApiKeyLinkLabel => 'Get Steam API key: steamcommunity.com/dev/apikey';
+
 	/// en: 'JSON file'
 	String get steamFileTab => 'JSON file';
 
@@ -2749,8 +2752,8 @@ class Translations$importModal$en {
 	/// en: 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click'
 	String get step3TextPre => 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click';
 
-	/// en: 'JSON or user profile'
-	String get subtitleAnilist => 'JSON or user profile';
+	/// en: 'User profile'
+	String get subtitleAnilist => 'User profile';
 
 	/// en: 'Anime CSV export'
 	String get subtitleAnixart => 'Anime CSV export';
@@ -6136,8 +6139,20 @@ class Translations$settingsModal$update$en {
 	/// en: 'Package size: {size: String}'
 	String assetSize({required String size}) => 'Package size: ${size}';
 
+	/// en: 'Compare commits on GitHub'
+	String get changelogCompareCommits => 'Compare commits on GitHub';
+
+	/// en: 'What's new in current version (v{version: String})'
+	String changelogCurrentVersionTitle({required String version}) => 'What\'s new in current version (v${version})';
+
 	/// en: 'GitHub release notes are empty — showing key highlights for the current version.'
 	String get changelogFallbackHint => 'GitHub release notes are empty — showing key highlights for the current version.';
+
+	/// en: 'Release history'
+	String get changelogHistoryTitle => 'Release history';
+
+	/// en: 'What's new in {version: String}'
+	String changelogNewVersionTitle({required String version}) => 'What\'s new in ${version}';
 
 	/// en: 'Published: {date: String}'
 	String changelogPublishedAt({required String date}) => 'Published: ${date}';
@@ -8311,7 +8326,7 @@ extension on Translations {
 			'importModal.fileLabel' => 'File or profile',
 			'importModal.fileSelected' => 'File selected',
 			'importModal.formats' => ({required String formats}) => 'Supported formats: ${formats}',
-			'importModal.helpAnilist' => 'AniList: Settings → Account → Export Data — or enter a profile username to fetch it via the public API.',
+			'importModal.helpAnilist' => 'Enter your AniList profile username — lists will be loaded via the public API.',
 			'importModal.helpAnixart' => 'Export bookmarks from the Anixart mobile app as a CSV file and upload it here.',
 			'importModal.helpCustom' => 'Import your own JSON or CSV with the columns: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.',
 			'importModal.helpGoodreads' => 'Goodreads: My Books → Import and Export → Export Library.',
@@ -8402,6 +8417,7 @@ extension on Translations {
 			'importModal.statusSkip' => 'Skip',
 			'importModal.steamAchievementsNeedKey' => 'A Steam Web API key is required to sync achievements',
 			'importModal.steamApiKey' => 'Steam Web API key (optional if configured on the server)',
+			'importModal.steamApiKeyLinkLabel' => 'Get Steam API key: steamcommunity.com/dev/apikey',
 			'importModal.steamFileTab' => 'JSON file',
 			'importModal.steamKeyConfigured' => '✓ API key is configured on the server',
 			'importModal.steamProfile' => 'SteamID64 or public profile URL',
@@ -8416,7 +8432,7 @@ extension on Translations {
 			'importModal.step3TextBtn' => '"Paste from clipboard and import"',
 			'importModal.step3TextPost' => 'below.',
 			'importModal.step3TextPre' => 'If direct upload was blocked by the browser, the data is already copied to clipboard: simply click',
-			'importModal.subtitleAnilist' => 'JSON or user profile',
+			'importModal.subtitleAnilist' => 'User profile',
 			'importModal.subtitleAnixart' => 'Anime CSV export',
 			'importModal.subtitleCustom' => 'Universal JSON / CSV',
 			'importModal.subtitleMangalib' => 'MangaLib / AnimeLib / RanobeLib',
@@ -8484,9 +8500,9 @@ extension on Translations {
 			'progress.readVerb' => 'Read',
 			'progress.remainPlayVerb' => 'To finish',
 			'progress.remainReadVerb' => 'Left to read',
-			'progress.remainWatchVerb' => 'Left to watch',
 			_ => null,
 		} ?? switch (path) {
+			'progress.remainWatchVerb' => 'Left to watch',
 			'progress.remainingOf' => ({required num remaining, required num total}) => '${remaining} of ${total} left',
 			'progress.remainingTimeLabel' => 'Remaining',
 			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
@@ -8875,7 +8891,11 @@ extension on Translations {
 			'settingsModal.title' => 'Settings',
 			'settingsModal.update.appliedToast' => 'Update applied, restarting server...',
 			'settingsModal.update.assetSize' => ({required String size}) => 'Package size: ${size}',
+			'settingsModal.update.changelogCompareCommits' => 'Compare commits on GitHub',
+			'settingsModal.update.changelogCurrentVersionTitle' => ({required String version}) => 'What\'s new in current version (v${version})',
 			'settingsModal.update.changelogFallbackHint' => 'GitHub release notes are empty — showing key highlights for the current version.',
+			'settingsModal.update.changelogHistoryTitle' => 'Release history',
+			'settingsModal.update.changelogNewVersionTitle' => ({required String version}) => 'What\'s new in ${version}',
 			'settingsModal.update.changelogPublishedAt' => ({required String date}) => 'Published: ${date}',
 			'settingsModal.update.changelogTitle' => 'Changelog',
 			'settingsModal.update.checkButton' => 'Check for updates',
@@ -8994,13 +9014,13 @@ extension on Translations {
 			'stats.months.jun' => 'Jun',
 			'stats.months.mar' => 'Mar',
 			'stats.months.may' => 'May',
+			_ => null,
+		} ?? switch (path) {
 			'stats.months.nov' => 'Nov',
 			'stats.months.oct' => 'Oct',
 			'stats.months.sep' => 'Sep',
 			'stats.more' => 'More',
 			'stats.movies' => 'Movies',
-			_ => null,
-		} ?? switch (path) {
 			'stats.moviesCompleted' => 'Movies watched',
 			'stats.pages' => 'Pages read',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} pp.',

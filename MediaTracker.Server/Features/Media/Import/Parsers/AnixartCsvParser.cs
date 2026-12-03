@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MediaTracker.Server.Domain.Entities;
 
 namespace MediaTracker.Server.Features.Media.Import.Parsers;
@@ -13,13 +14,16 @@ public static class AnixartCsvParser
         var records = CsvHelperMini.ReadRecords(csv).ToList();
         if (records.Count == 0) return [];
 
-        var rawScores = records
-            .Select(r => ParseScore(Get(r, "Моя оценка")))
-            .Where(s => s.HasValue)
-            .Select(s => s!.Value)
-            .ToList();
+        var rawScores = new List<int>();
+        var anyExplicit5Scale = false;
+        foreach (var r in records)
+        {
+            var s = ParseScore(Get(r, "Моя оценка"), out var is5);
+            if (is5) anyExplicit5Scale = true;
+            if (s.HasValue) rawScores.Add(s.Value);
+        }
 
-        var is5Scale = rawScores.Count > 0 && rawScores.Max() <= 5;
+        var is5Scale = anyExplicit5Scale || (rawScores.Count > 0 && rawScores.Max() <= 5);
         var items = new List<ParsedMediaItemDto>(records.Count);
 
         foreach (var row in records)
@@ -58,7 +62,7 @@ public static class AnixartCsvParser
                 romajiTitle = MediaTitleHelper.ExtractLatinFromTitle(title);
             }
 
-            var rawScore = ParseScore(Get(row, "Моя оценка"));
+            var rawScore = ParseScore(Get(row, "Моя оценка"), out _);
             int? score = null;
             if (rawScore.HasValue)
             {
@@ -120,8 +124,9 @@ public static class AnixartCsvParser
         return trimmed;
     }
 
-    private static int? ParseScore(string? value)
+    private static int? ParseScore(string? value, out bool explicit5Scale)
     {
+        explicit5Scale = false;
         if (string.IsNullOrWhiteSpace(value)) return null;
         var trimmed = value.Trim();
         if (trimmed.Equals("Не оценено", StringComparison.OrdinalIgnoreCase) ||
@@ -129,7 +134,23 @@ public static class AnixartCsvParser
         {
             return null;
         }
-        return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var score) && score > 0 ? score : null;
+        if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var score))
+        {
+            return score > 0 ? score : null;
+        }
+        // Handle formats like "3 из 5" or "8 из 10" or "4/5"
+        var match = Regex.Match(
+            trimmed,
+            @"^(\d+)\s*(?:из|/)\s*(\d+)$",
+            RegexOptions.IgnoreCase);
+        if (match.Success &&
+            int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) &&
+            int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var scale))
+        {
+            explicit5Scale = scale == 5;
+            return parsed > 0 ? parsed : null;
+        }
+        return null;
     }
 
     private static (MediaStatus? Status, bool IsUnwatching) ParseStatus(string? value)

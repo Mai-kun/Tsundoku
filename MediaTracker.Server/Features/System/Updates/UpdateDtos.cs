@@ -1,5 +1,12 @@
 namespace MediaTracker.Server.Features.System.Updates;
 
+public sealed record ReleaseEntryDto(
+    string TagName,
+    string? Title,
+    string? Notes,
+    string? PublishedAt,
+    string? ReleaseUrl);
+
 public sealed record UpdateCheckResultDto(
     string CurrentVersion,
     string? LatestVersion,
@@ -11,7 +18,8 @@ public sealed record UpdateCheckResultDto(
     string? ReleaseUrl,
     string? DownloadUrl,
     long? AssetSizeBytes,
-    string? SelfUpdateUnavailableReason = null);
+    string? SelfUpdateUnavailableReason = null,
+    IReadOnlyList<ReleaseEntryDto>? Releases = null);
 
 public sealed record UpdateInstallProgressDto(
     string Stage,

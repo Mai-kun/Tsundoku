@@ -113,6 +113,7 @@ public static class MediaEndpoints
             }
             catch (FormatException error) { return Results.BadRequest(new ApiErrorDetail(error.Message)); }
             catch (HttpRequestException error) { return Results.BadRequest(new ApiErrorDetail($"Import preview request failed: {error.Message}")); }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return Results.BadRequest(new ApiErrorDetail("External provider request timed out. Please try again.")); }
         }).DisableAntiforgery()
         .WithTags("Импорт / Import")
         .WithSummary("Предпросмотр импорта из любого источника (9 провайдеров)")

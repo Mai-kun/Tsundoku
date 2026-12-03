@@ -102,7 +102,11 @@ public static class AniListImportParser
         int? Whole(JsonElement node, string key) => Number(node, key) is { } value ? (int)Math.Round(value) : null;
 
         var typeText = Value(media, "type") ?? Value(entry, "type");
-        var isManga = mangaFile || typeText?.Equals("MANGA", StringComparison.OrdinalIgnoreCase) == true;
+        var formatText = Value(media, "format")?.ToUpperInvariant();
+        var isManga = typeText is not null
+            ? typeText.Equals("MANGA", StringComparison.OrdinalIgnoreCase)
+            : mangaFile;
+        var isNovel = string.Equals(formatText, "NOVEL", StringComparison.OrdinalIgnoreCase);
         // The export file calls it listStatus, GraphQL calls it status.
         var statusText = (Value(entry, "status") ?? Value(entry, "listStatus") ?? "").ToUpperInvariant();
         var status = statusText switch
@@ -133,7 +137,9 @@ public static class AniListImportParser
         int? duration = Whole(media, "duration");
         int? releaseYear = ParseYear(releaseDate);
 
-        var type = isManga ? "manga" : "anime";
+        var type = isNovel
+            ? "book"
+            : isManga ? "manga" : "anime";
         var sourceListName = !string.IsNullOrWhiteSpace(listName)
             ? listName
             : MangalibParser.DefaultListNameForStatus(status, type);
@@ -143,8 +149,8 @@ public static class AniListImportParser
             Type: type,
             Status: status,
             Score: score,
-            CurrentProgress: Whole(entry, "progress"),
-            TotalCount: Whole(media, isManga ? "chapters" : "episodes"),
+            CurrentProgress: isNovel ? null : Whole(entry, "progress"),
+            TotalCount: isNovel ? null : Whole(media, isManga ? "chapters" : "episodes"),
             Author: author,
             ReleaseYear: releaseYear,
             ExternalId: Value(media, "id"),
@@ -160,8 +166,8 @@ public static class AniListImportParser
             Rating: rating,
             Studio: studio,
             DurationMinutes: duration,
-            CurrentVolumes: isManga ? Whole(entry, "progressVolumes") ?? Whole(entry, "volumes") : null,
-            TotalVolumes: isManga ? Whole(media, "volumes") : null,
+            CurrentVolumes: isManga && !isNovel ? Whole(entry, "progressVolumes") ?? Whole(entry, "volumes") : null,
+            TotalVolumes: isManga && !isNovel ? Whole(media, "volumes") : null,
             SourceProvider: "anilist",
             SourceSiteName: "AniList",
             SourceListName: sourceListName);

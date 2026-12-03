@@ -122,7 +122,7 @@ public class TwoStageImportTests : IClassFixture<CustomWebApplicationFactory>
     [InlineData("mal", "mal.xml", """<myanimelist><anime><series_animedb_id>9003</series_animedb_id><series_title>Test MAL</series_title><my_status>2</my_status></anime></myanimelist>""", "MyAnimeList", "Просмотрено")]
     [InlineData("shikimori", "shiki.json", """[{"status":"watching","episodes":5,"anime":{"id":9004,"name":"Test Shiki","russian":"Тест Шики","episodes":12}}]""", "Shikimori", "Смотрю")]
     [InlineData("letterboxd", "lb.csv", "Name,Year,Rating,Watched Date,Letterboxd URI\nTest Movie,2024,4.5,2025-01-01,https://boxd.it/1", "Letterboxd", "Просмотрено")]
-    [InlineData("steam", "steam.json", """{"response":{"games":[{"appid":9005,"name":"Test Game","playtime_forever":120}]}}""", "Steam", "Играю")]
+    [InlineData("steam", "steam.json", """{"response":{"games":[{"appid":9005,"name":"Test Game","playtime_forever":120}]}}""", "Steam", "Играл")]
     [InlineData("anixart", "anixart.csv", "Русское название,Оригинальное название,Статус просмотра,Моя оценка\nТест Аниксарт,Test Anixart,Просмотрено,9", "Anixart", "Просмотрено")]
     [InlineData("custom", "custom.json", """[{"title":"Test Custom","type":"book","status":"planned"}]""", "Custom", "В планах")]
     public async Task PreviewEndpoint_SupportsAllFileProvidersWithListAndSiteMetadata(

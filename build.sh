@@ -154,7 +154,7 @@ mv tsundoku-flutter/pubspec.yaml.tmp tsundoku-flutter/pubspec.yaml
 # 1. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Windows Release)..."
-  (cd tsundoku-flutter && flutter build windows --release --build-name="$VERSION" --build-number=1)
+  (cd tsundoku-flutter && flutter build windows --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/windows/x64/runner/Release/* dist/Tsundoku-Portable/ui/
   if [ ! -f dist/Tsundoku-Portable/ui/tsundoku_flutter.exe ]; then
@@ -163,7 +163,7 @@ if [ "$TARGET" = "windows" ]; then
   fi
 else
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
-  (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1)
+  (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
   mkdir -p dist/Tsundoku-Portable/ui
   cp -r tsundoku-flutter/build/linux/x64/release/bundle/* dist/Tsundoku-Portable/ui/
   chmod +x dist/Tsundoku-Portable/ui/tsundoku_flutter

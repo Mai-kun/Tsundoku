@@ -388,6 +388,30 @@ class SaveProxySettingsInput {
   int get hashCode => toJson().hashCode;
 }
 
+class ReleaseEntry {
+  final String tagName;
+  final String? title;
+  final String? notes;
+  final String? publishedAt;
+  final String? releaseUrl;
+
+  const ReleaseEntry({
+    required this.tagName,
+    this.title,
+    this.notes,
+    this.publishedAt,
+    this.releaseUrl,
+  });
+
+  factory ReleaseEntry.fromJson(Map<String, dynamic> json) => ReleaseEntry(
+        tagName: json['tagName'] as String? ?? '',
+        title: json['title'] as String?,
+        notes: json['notes'] as String?,
+        publishedAt: json['publishedAt'] as String?,
+        releaseUrl: json['releaseUrl'] as String?,
+      );
+}
+
 class UpdateCheckResult {
   final String currentVersion;
   final String? latestVersion;
@@ -400,6 +424,7 @@ class UpdateCheckResult {
   final String? downloadUrl;
   final int? assetSizeBytes;
   final String? selfUpdateUnavailableReason;
+  final List<ReleaseEntry> releases;
 
   const UpdateCheckResult({
     required this.currentVersion,
@@ -413,6 +438,7 @@ class UpdateCheckResult {
     required this.downloadUrl,
     required this.assetSizeBytes,
     this.selfUpdateUnavailableReason,
+    this.releases = const <ReleaseEntry>[],
   });
 
   factory UpdateCheckResult.fromJson(Map<String, dynamic> json) =>
@@ -429,6 +455,10 @@ class UpdateCheckResult {
         assetSizeBytes: (json['assetSizeBytes'] as num?)?.toInt(),
         selfUpdateUnavailableReason:
             json['selfUpdateUnavailableReason'] as String?,
+        releases: (json['releases'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map<String, dynamic>>()
+            .map(ReleaseEntry.fromJson)
+            .toList(),
       );
 }
 

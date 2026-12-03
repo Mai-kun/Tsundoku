@@ -184,6 +184,7 @@ public sealed class UpdateService(
             isTargetWritable: !CommandLineOptions.IsRunningInContainer && IsDirectoryWritable(targetDir));
 
         var canSelfUpdate = unavailableReason is null;
+        var recentReleases = await FetchRecentReleasesAsync(client, apiBase, repo, checkCt);
 
         return new UpdateCheckResultDto(
             currentVersionStr,
@@ -196,7 +197,45 @@ public sealed class UpdateService(
             changelogRelease.html_url,
             asset?.browser_download_url,
             asset?.size,
-            unavailableReason);
+            unavailableReason,
+            recentReleases);
+    }
+
+    private static async Task<IReadOnlyList<ReleaseEntryDto>?> FetchRecentReleasesAsync(
+        HttpClient client,
+        string apiBase,
+        string repo,
+        CancellationToken ct)
+    {
+        try
+        {
+            using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=8", ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var list = await response.Content.ReadFromJsonAsync(
+                AppJsonSerializerContext.Default.ListGitHubReleaseDto,
+                cancellationToken: ct);
+            if (list is null or { Count: 0 }) return null;
+
+            return list
+                .Where(r => !r.draft && !string.IsNullOrWhiteSpace(r.tag_name))
+                .Select(r => new ReleaseEntryDto(
+                    r.tag_name,
+                    r.name,
+                    r.body,
+                    r.published_at,
+                    r.html_url))
+                .ToArray();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Best-effort: stubbed test handlers or network hiccups may only answer /releases/latest.
+            return null;
+        }
     }
 
     private static async Task<GitHubReleaseDto?> FetchReleaseAsync(

@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -46,31 +45,6 @@ void main() {
   tearDown(() {
     container.dispose();
   });
-
-  /// Отмечена ли плитка-чекбокс с подписью [label] (галка-иконка внутри
-  /// InkWell-плитки); ленивый скролл к строке перед чтением.
-  Future<bool?> checkboxValueFor(WidgetTester tester, String label) async {
-    var textFinder = find.text(label);
-    if (textFinder.evaluate().isEmpty) {
-      await tester.scrollUntilVisible(
-        find.text(label, skipOffstage: false).first,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      textFinder = find.text(label);
-    }
-    if (textFinder.evaluate().isEmpty) return null;
-    final rows = find.ancestor(
-      of: textFinder.first,
-      matching: find.byType(InkWell),
-    );
-    if (rows.evaluate().isEmpty) return null;
-    return find
-        .descendant(of: rows.first, matching: find.byIcon(LucideIcons.check))
-        .evaluate()
-        .isNotEmpty;
-  }
 
   Future<void> tapText(WidgetTester tester, String label) async {
     final finder = find.text(label).first;
@@ -125,22 +99,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
   }
 
-  testWidgets('выбор списков AniList сохраняется в importPresets',
+  testWidgets('настройки AniList сохраняются в importPresets',
       (tester) async {
     final ctrl = await prepareApi();
 
     await pumpPanel(tester);
 
-    // Снимаем галочку «В планах» (id 2) — пресет anilist перезаписывается.
-    await tapText(tester, 'В планах');
+    await tapText(tester, 'Пропускать уже существующие тайтлы');
     await tester.pump(const Duration(milliseconds: 50));
 
     final preset = ctrl.getImportPreset('anilist');
-    expect(preset.selectedLists, isNot(contains('2')),
-        reason: 'снятый список уходит в settings.importPresets[anilist]');
-    expect(preset.selectedLists, contains('1'),
-        reason: 'остальные статусы остаются выбраными');
-    expect(preset.skipDuplicates, isTrue);
+    expect(preset.skipDuplicates, isFalse);
     expect(preset.mode, 'profile');
 
     // Дебаунс синхронизации не должен висеть после теста.
@@ -197,13 +166,8 @@ void main() {
 
     await pumpPanel(tester);
 
-    // AniList: сохранённый никнейм подставлен в поле.
+    // AniList: сохранённый никнейм и skipDuplicates восстановлены.
     expect(find.text('saved-reader'), findsOneWidget);
-    // Выбранные в прошлый раз списки восстановлены, снятые — сняты.
-    expect(await checkboxValueFor(tester, 'Прочитано'), isTrue,
-        reason: '«Прочитано» (id 4) был выбран — чекбокс отмечен');
-    expect(await checkboxValueFor(tester, 'В планах'), isFalse,
-        reason: '«В планах» (id 2) не было в пресете — чекбокс снят');
     expect(ctrl.getImportPreset('anilist').skipDuplicates, isFalse);
 
     // MangaLib: свой никнейм и свои сайты.

@@ -1476,7 +1476,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	/// Hint line listing accepted file extensions ({formats})
 	@override String formats({required String formats}) => 'Поддерживаемые форматы: ${formats}';
 
-	@override String get helpAnilist => 'AniList: Settings → Account → Export Data. Либо введите никнейм профиля — список загрузится через публичный API.';
+	@override String get helpAnilist => 'Введите никнейм профиля AniList — списки загрузятся через публичный API.';
 	@override String get helpAnixart => 'Экспортируйте закладки из мобильного приложения Anixart в формате CSV и загрузите файл сюда.';
 	@override String get helpCustom => 'Импортируйте собственный JSON или CSV с колонками: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.';
 	@override String get helpGoodreads => 'Goodreads: My Books → Import and Export → Export Library.';
@@ -1549,6 +1549,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get statusSkip => 'Пропустить';
 	@override String get steamAchievementsNeedKey => 'Для синхронизации достижений нужен Steam Web API key';
 	@override String get steamApiKey => 'Steam Web API key (необязательно, если настроен на сервере)';
+	@override String get steamApiKeyLinkLabel => 'Получить API-ключ Steam: steamcommunity.com/dev/apikey';
 	@override String get steamFileTab => 'JSON-файл';
 	@override String get steamKeyConfigured => '✓ API-ключ настроен на сервере';
 	@override String get steamProfile => 'SteamID64 или ссылка на публичный профиль';
@@ -1563,7 +1564,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get step3TextBtn => '«Вставить из буфера и импортировать»';
 	@override String get step3TextPost => 'ниже.';
 	@override String get step3TextPre => 'Если прямое сохранение заблокировано браузером — данные уже скопированы в буфер обмена: просто нажмите';
-	@override String get subtitleAnilist => 'JSON или профиль пользователя';
+	@override String get subtitleAnilist => 'Профиль пользователя';
 	@override String get subtitleAnixart => 'Экспорт аниме в CSV';
 	@override String get subtitleCustom => 'Универсальный JSON / CSV';
 	@override String get subtitleMangalib => 'MangaLib / AnimeLib / RanobeLib';
@@ -3322,7 +3323,11 @@ class _Translations$settingsModal$update$ru extends Translations$settingsModal$u
 	// Translations
 	@override String get appliedToast => 'Обновление применено, сервер перезапускается...';
 	@override String assetSize({required String size}) => 'Размер архива: ${size}';
+	@override String get changelogCompareCommits => 'Сравнение коммитов на GitHub';
+	@override String changelogCurrentVersionTitle({required String version}) => 'Что нового в текущей версии (v${version})';
 	@override String get changelogFallbackHint => 'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.';
+	@override String get changelogHistoryTitle => 'История релизов';
+	@override String changelogNewVersionTitle({required String version}) => 'Что нового в версии ${version}';
 	@override String changelogPublishedAt({required String date}) => 'Опубликован: ${date}';
 	@override String get changelogTitle => 'Список изменений (Changelog)';
 	@override String get checkButton => 'Проверить обновления';
@@ -4956,7 +4961,7 @@ extension on TranslationsRu {
 			'importModal.fileLabel' => 'Файл или профиль',
 			'importModal.fileSelected' => 'Файл выбран',
 			'importModal.formats' => ({required String formats}) => 'Поддерживаемые форматы: ${formats}',
-			'importModal.helpAnilist' => 'AniList: Settings → Account → Export Data. Либо введите никнейм профиля — список загрузится через публичный API.',
+			'importModal.helpAnilist' => 'Введите никнейм профиля AniList — списки загрузятся через публичный API.',
 			'importModal.helpAnixart' => 'Экспортируйте закладки из мобильного приложения Anixart в формате CSV и загрузите файл сюда.',
 			'importModal.helpCustom' => 'Импортируйте собственный JSON или CSV с колонками: title, type, status, score, progress, totalCount, author / studio / director, releaseYear.',
 			'importModal.helpGoodreads' => 'Goodreads: My Books → Import and Export → Export Library.',
@@ -5047,6 +5052,7 @@ extension on TranslationsRu {
 			'importModal.statusSkip' => 'Пропустить',
 			'importModal.steamAchievementsNeedKey' => 'Для синхронизации достижений нужен Steam Web API key',
 			'importModal.steamApiKey' => 'Steam Web API key (необязательно, если настроен на сервере)',
+			'importModal.steamApiKeyLinkLabel' => 'Получить API-ключ Steam: steamcommunity.com/dev/apikey',
 			'importModal.steamFileTab' => 'JSON-файл',
 			'importModal.steamKeyConfigured' => '✓ API-ключ настроен на сервере',
 			'importModal.steamProfile' => 'SteamID64 или ссылка на публичный профиль',
@@ -5061,7 +5067,7 @@ extension on TranslationsRu {
 			'importModal.step3TextBtn' => '«Вставить из буфера и импортировать»',
 			'importModal.step3TextPost' => 'ниже.',
 			'importModal.step3TextPre' => 'Если прямое сохранение заблокировано браузером — данные уже скопированы в буфер обмена: просто нажмите',
-			'importModal.subtitleAnilist' => 'JSON или профиль пользователя',
+			'importModal.subtitleAnilist' => 'Профиль пользователя',
 			'importModal.subtitleAnixart' => 'Экспорт аниме в CSV',
 			'importModal.subtitleCustom' => 'Универсальный JSON / CSV',
 			'importModal.subtitleMangalib' => 'MangaLib / AnimeLib / RanobeLib',
@@ -5129,9 +5135,9 @@ extension on TranslationsRu {
 			'progress.readVerb' => 'Прочитано',
 			'progress.remainPlayVerb' => 'До финала',
 			'progress.remainReadVerb' => 'Осталось читать',
-			'progress.remainWatchVerb' => 'Осталось смотреть',
 			_ => null,
 		} ?? switch (path) {
+			'progress.remainWatchVerb' => 'Осталось смотреть',
 			'progress.remainingOf' => ({required num remaining, required num total}) => 'Осталось ${remaining} из ${total}',
 			'progress.remainingTimeLabel' => 'Осталось',
 			'progress.seasonEpisodesSummary' => ({required String season, required String count}) => '${season}: ${count}',
@@ -5520,7 +5526,11 @@ extension on TranslationsRu {
 			'settingsModal.title' => 'Настройки',
 			'settingsModal.update.appliedToast' => 'Обновление применено, сервер перезапускается...',
 			'settingsModal.update.assetSize' => ({required String size}) => 'Размер архива: ${size}',
+			'settingsModal.update.changelogCompareCommits' => 'Сравнение коммитов на GitHub',
+			'settingsModal.update.changelogCurrentVersionTitle' => ({required String version}) => 'Что нового в текущей версии (v${version})',
 			'settingsModal.update.changelogFallbackHint' => 'Описание релиза на GitHub пустое — показаны ключевые изменения текущей версии.',
+			'settingsModal.update.changelogHistoryTitle' => 'История релизов',
+			'settingsModal.update.changelogNewVersionTitle' => ({required String version}) => 'Что нового в версии ${version}',
 			'settingsModal.update.changelogPublishedAt' => ({required String date}) => 'Опубликован: ${date}',
 			'settingsModal.update.changelogTitle' => 'Список изменений (Changelog)',
 			'settingsModal.update.checkButton' => 'Проверить обновления',
@@ -5639,13 +5649,13 @@ extension on TranslationsRu {
 			'stats.months.jun' => 'Июн',
 			'stats.months.mar' => 'Мар',
 			'stats.months.may' => 'Май',
+			_ => null,
+		} ?? switch (path) {
 			'stats.months.nov' => 'Ноя',
 			'stats.months.oct' => 'Окт',
 			'stats.months.sep' => 'Сен',
 			'stats.more' => 'Больше',
 			'stats.movies' => 'Фильмы',
-			_ => null,
-		} ?? switch (path) {
 			'stats.moviesCompleted' => 'Просмотрено фильмов',
 			'stats.pages' => 'Страниц прочитано',
 			'stats.pagesFormattedValue' => ({required String count}) => '${count} стр.',

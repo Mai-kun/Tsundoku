@@ -247,15 +247,15 @@ Future<void> _pumpSubject(
 }
 
 void main() {
-  testWidgets('renders all 9 providers in selector', (tester) async {
+  testWidgets('renders 5 active providers in selector and hides deferred ones', (tester) async {
     await _pumpSubject(tester);
 
     expect(find.text('AniList'), findsOneWidget);
     expect(find.text('MangaLib'), findsOneWidget);
-    expect(find.text('MyAnimeList'), findsOneWidget);
-    expect(find.text('Shikimori'), findsOneWidget);
-    expect(find.text('Letterboxd'), findsOneWidget);
-    expect(find.text('Goodreads'), findsOneWidget);
+    expect(find.text('MyAnimeList'), findsNothing);
+    expect(find.text('Shikimori'), findsNothing);
+    expect(find.text('Letterboxd'), findsNothing);
+    expect(find.text('Goodreads'), findsNothing);
     expect(find.text('Steam'), findsOneWidget);
     expect(find.text('Anixart'), findsOneWidget);
     expect(find.text('Свой файл'), findsOneWidget);
@@ -321,6 +321,12 @@ void main() {
     expect(find.text('Найдено: 3'), findsOneWidget);
     expect(find.text('Выбрано к импорту: 2'), findsOneWidget);
     expect(find.text('Уже в медиатеке: 1'), findsOneWidget);
+
+    // Expand groups in accordion to inspect and toggle individual items
+    await tester.tap(find.text('Прочитано').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Читаю').last);
+    await tester.pumpAndSettle();
     expect(find.text('Berserk'), findsOneWidget);
     expect(find.text('Steins;Gate'), findsOneWidget);
     expect(find.text('Уже в медиатеке'), findsOneWidget);
@@ -387,16 +393,12 @@ void main() {
     expect(find.text('Название нового списка'), findsOneWidget);
   });
 
-  testWidgets('switches across all providers and modes without errors',
+  testWidgets('switches across all active providers and modes without errors',
       (tester) async {
     await _pumpSubject(tester);
 
-    await tester.tap(find.text('Загрузить JSON-файл'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.text('По никнейму профиля'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    expect(find.text('По никнейму профиля'), findsOneWidget);
+    expect(find.text('Загрузить JSON-файл'), findsNothing);
 
     await tester.tap(find.text('MangaLib'));
     await tester.pumpAndSettle();
@@ -416,10 +418,6 @@ void main() {
     expect(tester.takeException(), isNull);
 
     for (final label in [
-      'MyAnimeList',
-      'Shikimori',
-      'Letterboxd',
-      'Goodreads',
       'Anixart',
       'Свой файл',
     ]) {
@@ -462,18 +460,16 @@ void main() {
     ));
     expect(fieldWidget.controller?.text, '987654');
 
-    // Logical block order: mode -> session/ID input -> sites -> lists
+    // Logical block order: mode -> session/ID input -> sites
     final modeY = tester.getTopLeft(find.text('Мгновенный сборщик закладок')).dy;
     final sessionY = tester.getTopLeft(find.text('Сессия SocialLib активна')).dy;
     final inputY = tester
         .getTopLeft(find.text('ID пользователя или ссылка на профиль MangaLib'))
         .dy;
     final sitesY = tester.getTopLeft(find.text('Сайты экосистемы SocialLib')).dy;
-    final listsY = tester.getTopLeft(find.text('Какие списки импортировать')).dy;
     expect(modeY, lessThan(sessionY));
     expect(sessionY, lessThan(inputY));
     expect(inputY, lessThan(sitesY));
-    expect(sitesY, lessThan(listsY));
 
     // Start preview -> opens modal with multi-site SocialLib chips
     await tester.ensureVisible(find.text('Начать импорт'));

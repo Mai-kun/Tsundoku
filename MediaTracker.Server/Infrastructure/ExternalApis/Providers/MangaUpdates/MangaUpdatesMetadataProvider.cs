@@ -51,11 +51,17 @@ public sealed class MangaUpdatesMetadataProvider(
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
     {
+        var normalizedId = NormalizeSeriesId(externalId);
+        if (string.IsNullOrWhiteSpace(normalizedId))
+        {
+            return null;
+        }
+
         var client = httpClientFactory.CreateClient(Id);
 
         try
         {
-            var response = await client.GetFromJsonAsync($"series/{externalId}", AppJsonSerializerContext.Default.MuSeriesRecord, ct);
+            var response = await client.GetFromJsonAsync($"series/{normalizedId}", AppJsonSerializerContext.Default.MuSeriesRecord, ct);
             if (response is null)
             {
                 return null;
@@ -67,6 +73,33 @@ public sealed class MangaUpdatesMetadataProvider(
         {
             throw;
         }
+    }
+
+    internal static string NormalizeSeriesId(string? externalId)
+    {
+        var trimmed = externalId?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && uri.Host.Contains("mangaupdates.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var idMatch = System.Text.RegularExpressions.Regex.Match(uri.Query, @"(?:^|[?&])id=(\d+)");
+            if (idMatch.Success)
+            {
+                return idMatch.Groups[1].Value;
+            }
+
+            var segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 2 && segments[0].Equals("series", StringComparison.OrdinalIgnoreCase))
+            {
+                return segments[1];
+            }
+        }
+
+        return trimmed;
     }
 
     /// <summary>
@@ -182,6 +215,9 @@ public sealed class MangaUpdatesMetadataProvider(
         return new ExternalMediaDto
         {
             ExternalId = record.SeriesId.ToString(),
+            ExternalUrl = !string.IsNullOrWhiteSpace(record.Url)
+                ? record.Url.Trim()
+                : $"https://www.mangaupdates.com/series.html?id={record.SeriesId}",
             Title = record.Title,
             OriginalTitle = record.Associated?.FirstOrDefault()?.Title,
             CoverUrl = cover,

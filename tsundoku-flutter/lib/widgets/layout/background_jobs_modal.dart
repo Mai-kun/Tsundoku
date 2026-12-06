@@ -50,9 +50,19 @@ const Map<String, List<String>> defaultPriorities = {
   'game': ['steam', 'rawg'],
 };
 
+final RegExp _latinParenRe = RegExp(r'\(([^)]*[a-zA-Z]{2,}[^)]*)\)');
+final RegExp _russianPrefixRe = RegExp(r'^([^\(]+)\s*\([^)]*[a-zA-Z][^)]*\)');
+final RegExp _suffixCleanRe = RegExp(
+  r'\s*[\(\[](?:новелла|манхва|манга|сборник|ранобэ)[\)\]]',
+  caseSensitive: false,
+);
+final RegExp _nonAlnumNormRe = RegExp('[^a-z0-9а-яё]');
+final RegExp _token3PlusRe = RegExp('[a-z0-9а-яё]{3,}');
+final RegExp _stepCountsRe = RegExp(r'\[(\d+)\s*\/\s*(\d+)\]');
+
 String? extractLatin(String title) {
   if (title.isEmpty) return null;
-  final match = RegExp(r'\(([^)]*[a-zA-Z]{2,}[^)]*)\)').firstMatch(title);
+  final match = _latinParenRe.firstMatch(title);
   if (match != null) return match.group(1)!.trim();
   final isLatin = !_cyrillicRe.hasMatch(title) && _latinLetterRe.hasMatch(title);
   if (isLatin) return title.trim();
@@ -61,23 +71,18 @@ String? extractLatin(String title) {
 
 String extractRussian(String title) {
   if (title.isEmpty) return '';
-  final match =
-      RegExp(r'^([^\(]+)\s*\([^)]*[a-zA-Z][^)]*\)').firstMatch(title);
+  final match = _russianPrefixRe.firstMatch(title);
   if (match != null && _cyrillicRe.hasMatch(match.group(1)!)) {
     return match.group(1)!.trim();
   }
   return title.trim();
 }
 
-String _cleanSuffix(String? s) => (s ?? '')
-    .replaceAll(
-        RegExp(r'\s*[\(\[](?:новелла|манхва|манга|сборник|ранобэ)[\)\]]',
-            caseSensitive: false),
-        '')
-    .trim();
+String _cleanSuffix(String? s) =>
+    (s ?? '').replaceAll(_suffixCleanRe, '').trim();
 
 String _norm(String? s) =>
-    _cleanSuffix(s).toLowerCase().replaceAll(RegExp('[^a-z0-9а-яё]'), '');
+    _cleanSuffix(s).toLowerCase().replaceAll(_nonAlnumNormRe, '');
 
 /// Скоринг кандидата 0..100: точное/частичное совпадение названий,
 /// direct-url (100), год, автор/студия, количество, manhwa/manga-миссматч.
@@ -116,15 +121,17 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   // matches with shared query tokens).
   if (best == 0) {
     final itemTokens = targets
-        .expand((t) => RegExp('[a-z0-9а-яё]{3,}').allMatches(t).map((m) => m.group(0)!))
+        .expand((t) => _token3PlusRe.allMatches(t).map((m) => m.group(0)!))
         .toList();
     final candTokens = candTitles
-        .expand((c) => RegExp('[a-z0-9а-яё]{3,}').allMatches(c).map((m) => m.group(0)!))
-        .toList();
-    final shared =
-        itemTokens.where((tok) => candTokens.contains(tok)).toList();
-    if (shared.isNotEmpty &&
-        shared.length >=
+        .expand((c) => _token3PlusRe.allMatches(c).map((m) => m.group(0)!))
+        .toSet();
+    var sharedCount = 0;
+    for (final tok in itemTokens) {
+      if (candTokens.contains(tok)) sharedCount++;
+    }
+    if (sharedCount > 0 &&
+        sharedCount >=
             0.3 *
                 math.min(itemTokens.isEmpty ? 1 : itemTokens.length,
                     candTokens.isEmpty ? 1 : candTokens.length)) {
@@ -230,19 +237,24 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
     return idx >= 0 ? idx : 999;
   }
 
-  final copy = [...list];
-  copy.sort((a, b) {
-    final rankA = getRank(a.externalSource);
-    final rankB = getRank(b.externalSource);
-    if (rankA != rankB) return rankA - rankB;
-    return scoreCandidate(item, b) - scoreCandidate(item, a);
+  final decorated = [
+    for (final c in list)
+      (
+        cand: c,
+        rank: getRank(c.externalSource),
+        score: scoreCandidate(item, c),
+      ),
+  ];
+  decorated.sort((a, b) {
+    if (a.rank != b.rank) return a.rank - b.rank;
+    return b.score - a.score;
   });
-  return copy;
+  return [for (final d in decorated) d.cand];
 }
 
 /// Batch-import steps look like «[12/377] Title (авто: …)».
 ({int current, int total})? stepCounts(String? step) {
-  final match = RegExp(r'\[(\d+)\s*\/\s*(\d+)\]').firstMatch(step ?? '');
+  final match = _stepCountsRe.firstMatch(step ?? '');
   if (match == null) return null;
   return (
     current: int.parse(match.group(1)!),
@@ -1260,6 +1272,125 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   Widget _duplicateCard(Translations t, TsundokuTheme th,
       PendingMatchItemDto item, DuplicateConflictDto duplicate) {
     final merging = _mergingDuplicates[item.id] ?? false;
+    final matchPct = duplicate.matchPercentage;
+    final matchColors =
+        matchPct != null ? _matchScoreColors(matchPct, th) : null;
+    final countUnit =
+        (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
+            ? 'эп.'
+            : 'гл.';
+
+    String? formatMeta(
+        String? source, String? author, int? year, int? count, int? score) {
+      final parts = <String>[];
+      if (source != null && source.trim().isNotEmpty) parts.add(source.trim());
+      if (author != null && author.trim().isNotEmpty) parts.add(author.trim());
+      if (year != null && year > 0) parts.add('$year');
+      if (count != null && count > 0) parts.add('$count $countUnit');
+      if (score != null && score > 0) parts.add('★ $score');
+      return parts.isEmpty ? null : parts.join(' · ');
+    }
+
+    Widget sideCard({
+      required String label,
+      required String title,
+      required String? originalTitle,
+      required String? coverUrl,
+      required String? meta,
+      required Color accentColor,
+    }) {
+      final cover = coverUrl?.trim() ?? '';
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: Colors.black.withValues(alpha: 0.25),
+          border: Border.all(color: accentColor.withValues(alpha: 0.30)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: accentColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (cover.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: TsundokuImage(
+                      imageUrl: cover,
+                      width: 48,
+                      height: 68,
+                      fit: BoxFit.cover,
+                      cacheWidth: 96,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 48,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF181E2C),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(LucideIcons.bookOpen,
+                        size: 16, color: th.textMuted),
+                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (originalTitle != null &&
+                          originalTitle.trim().isNotEmpty &&
+                          originalTitle.trim().toLowerCase() !=
+                              title.trim().toLowerCase()) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          originalTitle.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: th.textMuted),
+                        ),
+                      ],
+                      if (meta != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          meta,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: th.textMuted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(16), // p-4
       decoration: BoxDecoration(
@@ -1271,13 +1402,86 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (matchPct != null && matchColors != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: matchColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: matchColors.border),
+              ),
+              child: Text(
+                t.backgroundJobs.matchScore(score: matchPct),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: matchColors.text,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           Text(
-            t.backgroundJobs.duplicateIntro(incoming: duplicate.incomingTitle ?? item.title, existing: duplicate.existingTitle),
+            t.backgroundJobs.duplicateIntro(
+                incoming: duplicate.incomingTitle ?? item.title,
+                existing: duplicate.existingTitle),
             style: const TextStyle(
               fontSize: 14, // text-sm
               height: 1.625, // leading-relaxed
               color: Color(0xFFFDE68A), // text-amber-200
             ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final incomingCard = sideCard(
+                label: t.importModal.preview.importSideLabel.replaceAll(':', ''),
+                title: duplicate.incomingTitle ?? item.title,
+                originalTitle:
+                    duplicate.incomingOriginalTitle ?? item.originalTitle,
+                coverUrl: duplicate.incomingCoverUrl,
+                meta: formatMeta(
+                  duplicate.incomingSource,
+                  duplicate.incomingAuthor ?? item.author,
+                  duplicate.incomingReleaseYear ?? item.releaseYear,
+                  duplicate.incomingTotalCount ?? item.totalCount,
+                  null,
+                ),
+                accentColor: const Color(0xFFFBBF24),
+              );
+              final existingCard = sideCard(
+                label: t.importModal.preview.librarySideLabel.replaceAll(':', ''),
+                title: duplicate.existingTitle,
+                originalTitle: duplicate.existingOriginalTitle,
+                coverUrl: duplicate.existingCoverUrl,
+                meta: formatMeta(
+                  null,
+                  duplicate.existingAuthor,
+                  duplicate.existingReleaseYear,
+                  duplicate.existingTotalCount,
+                  duplicate.existingScore,
+                ),
+                accentColor: const Color(0xFF34D399),
+              );
+              if (constraints.maxWidth >= 560) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: incomingCard),
+                    const SizedBox(width: 12),
+                    Expanded(child: existingCard),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  incomingCard,
+                  const SizedBox(height: 10),
+                  existingCard,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16), // mt-4
           Wrap(
@@ -2644,11 +2848,15 @@ class _PendingRow extends StatelessWidget {
                           color: Colors.white.withAlpha(15), // bg-white/[0.06]
                         ),
                         child: Text(
-                          '$candidateCount',
+                          item.duplicate?.matchPercentage != null
+                              ? '${item.duplicate!.matchPercentage}%'
+                              : '$candidateCount',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w500,
-                            color: th.textMuted,
+                            color: item.duplicate?.matchPercentage != null
+                                ? th.warningText
+                                : th.textMuted,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),

@@ -70,14 +70,22 @@ public static class MediaMerger
     {
         if (type == "manga")
         {
-            if (d.Chapters == null || d.Volumes == null || string.IsNullOrWhiteSpace(d.Author))
+            if (d.Chapters == null
+                || d.Volumes == null
+                || string.IsNullOrWhiteSpace(d.Author)
+                || d.Staff is not { Count: > 0 }
+                || d.Cast is not { Count: > 0 }
+                || d.Genres is not { Count: > 0 })
             {
                 return true;
             }
         }
         else if (type is "anime" or "tvshow")
         {
-            if (d.TotalCount == null || string.IsNullOrWhiteSpace(d.Studio) || MissingCastOrTrailer(d))
+            if (d.TotalCount == null
+                || string.IsNullOrWhiteSpace(d.Studio)
+                || MissingCastOrTrailer(d)
+                || (type == "anime" && d.Staff is not { Count: > 0 }))
             {
                 return true;
             }

@@ -12,8 +12,9 @@ public static class LetterboxdCsvParser
         int? score = double.TryParse(Get(row, "Rating"), NumberStyles.Number, CultureInfo.InvariantCulture, out var rating)
             ? (int?)Math.Clamp((int)Math.Round(rating * 2, MidpointRounding.AwayFromZero), 1, 10) : null;
         DateTime? watched = DateTime.TryParse(Get(row, "Watched Date"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) ? date : null;
-        return new ParsedMediaItemDto(name, "movie", MediaStatus.Completed, score, ReleaseYear: year, WatchedAt: watched, ExternalId: Get(row, "Letterboxd URI"), ExternalSource: "letterboxd",
-            SourceProvider: "letterboxd", SourceSiteName: "Letterboxd", SourceListName: "Просмотрено");
+        var uri = Get(row, "Letterboxd URI");
+        return new ParsedMediaItemDto(name, "movie", MediaStatus.Completed, score, ReleaseYear: year, WatchedAt: watched, ExternalId: uri, ExternalSource: "letterboxd",
+            SourceProvider: "letterboxd", SourceSiteName: "Letterboxd", SourceListName: "Просмотрено", ExternalUrl: string.IsNullOrWhiteSpace(uri) ? null : uri);
     }).Where(item => !string.IsNullOrWhiteSpace(item.Title)).ToArray();
 
     private static string Get(Dictionary<string, string> row, params string[] keys) => keys.Select(key => row.GetValueOrDefault(key, "")).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "";

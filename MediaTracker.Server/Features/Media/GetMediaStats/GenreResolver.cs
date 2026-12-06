@@ -173,6 +173,35 @@ public static class GenreResolver
     /// Расширяет слаги родителями поджанров для агрегации широкой статистики
     /// (киберпанк подпитывает sci_fi, махо-сёдзё — fantasy). Порядок стабилен, дубликатов нет.
     /// </summary>
+    public static ImmutableArray<string> WithParents(ImmutableArray<string> slugs)
+    {
+        if (slugs.IsEmpty) return ImmutableArray<string>.Empty;
+        var taxonomy = Registry.Taxonomy;
+        if (slugs.Length == 1)
+        {
+            var single = slugs[0];
+            if (!taxonomy.TryGetValue(single, out var entry) || entry.Parents.Length == 0)
+            {
+                return slugs;
+            }
+        }
+
+        var builder = ImmutableArray.CreateBuilder<string>(slugs.Length + 2);
+        foreach (var slug in slugs)
+        {
+            if (!builder.Contains(slug)) builder.Add(slug);
+        }
+        foreach (var slug in slugs)
+        {
+            if (!taxonomy.TryGetValue(slug, out var entry)) continue;
+            foreach (var parent in entry.Parents)
+            {
+                if (!builder.Contains(parent)) builder.Add(parent);
+            }
+        }
+        return builder.ToImmutable();
+    }
+
     public static IReadOnlyCollection<string> WithParents(IEnumerable<string> slugs)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -181,9 +210,10 @@ public static class GenreResolver
             seen.Add(slug);
         }
 
+        var taxonomy = Registry.Taxonomy;
         foreach (var slug in slugs)
         {
-            if (!Registry.Taxonomy.TryGetValue(slug, out var entry))
+            if (!taxonomy.TryGetValue(slug, out var entry))
             {
                 continue;
             }

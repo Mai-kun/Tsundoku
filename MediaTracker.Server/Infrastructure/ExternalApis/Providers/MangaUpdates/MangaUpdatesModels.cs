@@ -31,6 +31,9 @@ internal sealed class MuSeriesRecord
     [JsonPropertyName("series_id")]
     public long SeriesId { get; set; }
 
+    [JsonPropertyName("url")]
+    public string? Url { get; set; }
+
     [JsonPropertyName("title")]
     public string Title { get; set; } = string.Empty;
 

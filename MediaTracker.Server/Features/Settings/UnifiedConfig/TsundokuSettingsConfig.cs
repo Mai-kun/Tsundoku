@@ -212,6 +212,17 @@ public sealed class LibraryViewSettings
 
     /// <summary>Ограничивать ли ряды полок на главном экране.</summary>
     public bool HomeClampRows { get; set; } = true;
+
+    /// <summary>Многоуровневая цепочка приоритетов сортировки библиотеки.</summary>
+    public List<SortPriorityRuleSetting>? SortPriorities { get; set; }
+}
+
+/// <summary>Один уровень в цепочке приоритетов сортировки библиотеки.</summary>
+public sealed class SortPriorityRuleSetting
+{
+    public string Criterion { get; set; } = "completedAt";
+    public bool Enabled { get; set; } = true;
+    public string Direction { get; set; } = "desc";
 }
 
 /// <summary>

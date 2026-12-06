@@ -135,10 +135,11 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     );
     if (!confirmed) return;
 
+    final prevGoals = _goals;
+    setState(() => _goals = _goals.where((g) => g.id != goal.id).toList());
     try {
       await ref.read(apiClientProvider).deleteGoal(goal.id);
       if (!mounted) return;
-      setState(() => _goals = _goals.where((g) => g.id != goal.id).toList());
       showToast(
         ref,
         ToastOptions(
@@ -148,6 +149,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       );
     } catch (_) {
       if (!mounted) return;
+      setState(() => _goals = prevGoals);
       showToast(
         ref,
         ToastOptions(

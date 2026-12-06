@@ -64,23 +64,49 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
             _ => []
         };
 
-        var items = rows.Select(r => r.ToEntity()).ToList();
-        var scores = items.Where(item => item.Score.HasValue).Select(item => (double)item.Score!.Value).ToArray();
-        var others = items
-            .Where(item => item.Id != excludeId)
-            .OrderByDescending(item => item.Score.HasValue)
-            .ThenByDescending(item => item.Score)
-            .ThenBy(item => item.Title)
-            .Take(8)
-            .Select(MediaResponseMapper.ToListDto)
-            .ToArray();
+        var totalCount = 0;
+        var completedCount = 0;
+        var scoreSum = 0.0;
+        var scoreCount = 0;
+        var candidates = new List<MediaItem>();
+
+        foreach (var row in rows)
+        {
+            var item = row.ToEntity();
+            totalCount++;
+            if (item.Status == MediaStatus.Completed) completedCount++;
+            if (item.Score is { } s)
+            {
+                scoreSum += s;
+                scoreCount++;
+            }
+            if (item.Id != excludeId)
+            {
+                candidates.Add(item);
+            }
+        }
+
+        candidates.Sort(static (a, b) =>
+        {
+            var hasCompare = b.Score.HasValue.CompareTo(a.Score.HasValue);
+            if (hasCompare != 0) return hasCompare;
+            var scoreCompare = Nullable.Compare(b.Score, a.Score);
+            return scoreCompare != 0 ? scoreCompare : string.Compare(a.Title, b.Title, StringComparison.Ordinal);
+        });
+
+        var take = Math.Min(8, candidates.Count);
+        var others = new MediaListDto[take];
+        for (var i = 0; i < take; i++)
+        {
+            others[i] = MediaResponseMapper.ToListDto(candidates[i]);
+        }
 
         return new CreatorSummaryDto(
             name,
             role,
-            items.Count,
-            items.Count(item => item.Status == MediaStatus.Completed),
-            scores.Length > 0 ? Math.Round(scores.Average(), 1) : null,
+            totalCount,
+            completedCount,
+            scoreCount > 0 ? Math.Round(scoreSum / scoreCount, 1) : null,
             others);
     }
 }

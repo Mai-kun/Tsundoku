@@ -17,10 +17,12 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/ui/badge.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 enum ImportProvider {
@@ -58,6 +60,7 @@ enum ImportProvider {
 class ImportPanel extends ConsumerStatefulWidget {
   final VoidCallback? onImportCompleted;
   final ValueChanged<String>? onNavigateToList;
+  final ValueChanged<String>? onNavigateToMedia;
   final VoidCallback? onClose;
   final bool showCloseButton;
 
@@ -65,6 +68,7 @@ class ImportPanel extends ConsumerStatefulWidget {
     super.key,
     this.onImportCompleted,
     this.onNavigateToList,
+    this.onNavigateToMedia,
     this.onClose,
     this.showCloseButton = false,
   });
@@ -150,7 +154,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   String? _error;
   ImportPreviewResponseDto? _preview;
   ImportResultDto? _result;
-  bool _showSkippedTitles = false;
+  String? _activeResultTab;
   bool _templateCopied = false;
 
   /// Дебаунс сохранения пресета при вводе никнейма/профиля.
@@ -652,7 +656,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _commitPreviewSelection(
-      List<ParsedMediaItemDto> selectedItems) async {
+    List<ParsedMediaItemDto> selectedItems, {
+    int? totalPreviewCount,
+    List<ParsedMediaItemDto>? skippedItems,
+  }) async {
     final api = ref.read(apiClientProvider);
     final targetListId =
         _addToList && _listMode == 'existing' ? _targetListId : null;
@@ -665,14 +672,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       skipDuplicates: _skipDuplicates,
       targetListId: targetListId,
       newListName: newListName,
+      totalPreviewCount: totalPreviewCount,
+      skippedItems: skippedItems,
     ));
 
     if (mounted) {
       setState(() {
         _preview = null;
         _result = res;
+        _activeResultTab = res.clarificationCount > 0 ? 'clarification' : null;
       });
-      ref.read(jobsClientProvider.notifier).startActivePolling();
+      final jobsNotifier = ref.read(jobsClientProvider.notifier);
+      jobsNotifier.startActivePolling();
+      unawaited(jobsNotifier.refreshPendingMatches());
       widget.onImportCompleted?.call();
       _loadListsAndSources();
     }
@@ -684,7 +696,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       _result = null;
       _file = null;
       _error = null;
-      _showSkippedTitles = false;
+      _activeResultTab = null;
     });
   }
 
@@ -756,6 +768,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               // Block 2: Provider Specific Settings
               _buildProviderBody(t, theme),
               const SizedBox(height: 24),
+              const Divider(color: Color(0x14FFFFFF), height: 1),
+              const SizedBox(height: 20),
 
               // Block 3: Common Options (Duplicates + Destination List)
               _buildCommonOptions(t, theme),
@@ -882,6 +896,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   valueColor: const Color(0xFFF1F5F9),
                   bgColor: const Color(0x99181E2C), // card/60
                   borderColor: Colors.white.withAlpha(25), // white/10
+                  active: _activeResultTab == 'all',
+                  onTap: () => setState(() => _activeResultTab =
+                      _activeResultTab == 'all' ? null : 'all'),
                 ),
               ),
               const SizedBox(width: 12), // gap-3 = 12
@@ -892,78 +909,68 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   valueColor: const Color(0xFFA7F3D0), // emerald-200
                   bgColor: const Color(0x0D10B981), // emerald-400/5
                   borderColor: const Color(0x3334D399), // emerald-400/20
+                  active: _activeResultTab == 'imported',
+                  onTap: () => setState(() => _activeResultTab =
+                      _activeResultTab == 'imported' ? null : 'imported'),
                 ),
               ),
               const SizedBox(width: 12), // gap-3 = 12
               Expanded(
                 child: _buildMetricCard(
                   label: t.importModal.skipped,
-                  value: '${res.skippedDuplicates}',
+                  value: '${res.skippedDuplicates + res.mergedCount}',
                   valueColor: const Color(0xFFF1F5F9),
                   bgColor: const Color(0x99181E2C), // card/60
                   borderColor: Colors.white.withAlpha(25), // white/10
+                  active: _activeResultTab == 'skipped',
+                  onTap: () => setState(() => _activeResultTab =
+                      _activeResultTab == 'skipped' ? null : 'skipped'),
                 ),
               ),
+              if (res.clarificationCount > 0) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildMetricCard(
+                    label: t.importModal.clarificationCard,
+                    value: '${res.clarificationCount}',
+                    valueColor: const Color(0xFFFCD34D),
+                    bgColor: const Color(0x1AF59E0B),
+                    borderColor: const Color(0x4DFBBF24),
+                    active: _activeResultTab == 'clarification',
+                    onTap: () => setState(() => _activeResultTab =
+                        _activeResultTab == 'clarification'
+                            ? null
+                            : 'clarification'),
+                  ),
+                ),
+              ],
             ],
           ),
-          if (res.skippedTitles != null && res.skippedTitles!.isNotEmpty) ...[
-            const SizedBox(height: 12), // mt-3 = 12
+          if (_activeResultTab != null) ...[
+            const SizedBox(height: 12),
+            _buildResultDetailList(res, _activeResultTab!, t, theme),
+          ] else if (res.skippedTitles != null && res.skippedTitles!.isNotEmpty) ...[
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12), // p-3 = 12
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0x66181E2C), // card/40
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(color: Colors.white.withAlpha(25)), // white/10
+                color: const Color(0x66181E2C),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white.withAlpha(25)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    onTap: () =>
-                        setState(() => _showSkippedTitles = !_showSkippedTitles),
-                    splashFactory: NoSplash.splashFactory,
-                    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          t.importModal.skippedDuplicatesWithCount(count: res.skippedTitles!.length),
-                          style: TextStyle(fontSize: 12, color: theme.textMuted),
-                        ),
-                        AnimatedRotation(
-                          turns: _showSkippedTitles ? 0.5 : 0.0,
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOutCubic,
-                          child: Icon(
-                            LucideIcons.chevronDown,
-                            size: 14,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
+              child: InkWell(
+                onTap: () => setState(() => _activeResultTab = 'skipped'),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      t.importModal.skippedDuplicatesWithCount(
+                          count: res.skippedTitles!.length),
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
-                  ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOutCubic,
-                      opacity: _showSkippedTitles ? 1.0 : 0.0,
-                      child: _showSkippedTitles
-                          ? Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                t.importModal.duplicatesWithTitles(titles: res.skippedTitles!.join(', ')),
-                                style: TextStyle(
-                                    fontSize: 12, color: theme.textMuted, height: 1.5),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
+                    Icon(LucideIcons.chevronDown, size: 14, color: theme.textMuted),
+                  ],
+                ),
               ),
             ),
           ],
@@ -979,6 +986,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   onPressed: () =>
                       widget.onNavigateToList?.call(res.targetListId!),
                   child: Text(t.importModal.openList),
+                ),
+              if (res.clarificationCount > 0)
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.md,
+                  onPressed: () => ref
+                      .read(jobsClientProvider.notifier)
+                      .openModal(JobsModalTab.review),
+                  child: Text(t.importModal.openClarify),
                 ),
               TsundokuButton(
                 variant: ButtonVariant.secondary,
@@ -1000,34 +1016,285 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
+  Widget _buildResultDetailList(
+    ImportResultDto res,
+    String tab,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final allItems = res.items ?? const <ImportResultItemDto>[];
+    final List<ImportResultItemDto> filtered;
+    if (allItems.isNotEmpty) {
+      filtered = switch (tab) {
+        'imported' =>
+          allItems.where((i) => i.resultKind == 'Imported').toList(),
+        'skipped' => allItems
+            .where((i) =>
+                i.resultKind == 'SkippedDuplicate' ||
+                i.resultKind == 'MergedDuplicate')
+            .toList(),
+        'clarification' =>
+          allItems.where((i) => i.resultKind == 'NeedsClarification').toList(),
+        _ => allItems,
+      };
+    } else if (tab == 'skipped' && res.skippedTitles != null) {
+      filtered = res.skippedTitles!
+          .map((title) => ImportResultItemDto(
+                title: title,
+                type: 'manga',
+                resultKind: 'SkippedDuplicate',
+              ))
+          .toList();
+    } else {
+      filtered = const <ImportResultItemDto>[];
+    }
+
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 320),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0x990F1219),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withAlpha(25)),
+      ),
+      child: filtered.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: Text(
+                  t.importModal.emptyCategoryList,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
+              ),
+            )
+          : ListView.separated(
+              shrinkWrap: true,
+              itemCount: filtered.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              itemBuilder: (context, index) =>
+                  _buildResultItemRow(filtered[index], t, theme),
+            ),
+    );
+  }
+
+  Widget _buildResultItemRow(
+    ImportResultItemDto item,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final isSkipped = item.resultKind == 'SkippedDuplicate';
+    final isMerged = item.resultKind == 'MergedDuplicate';
+    final isClarify = item.resultKind == 'NeedsClarification';
+    final cover = item.coverUrl?.trim() ?? '';
+    final targetId = (isSkipped || isMerged)
+        ? (item.matchedLibraryItemId ?? item.mediaItemId)
+        : item.mediaItemId;
+
+    final badgeTone = isClarify
+        ? BadgeTone.warning
+        : (isSkipped || isMerged)
+            ? BadgeTone.info
+            : BadgeTone.success;
+    final badgeLabel = isClarify
+        ? t.importModal.badgeClarification
+        : isMerged
+            ? t.importModal.badgeMerged
+            : isSkipped
+                ? t.importModal.badgeSkipped
+                : t.importModal.badgeImported;
+
+    String? relationText;
+    if ((isSkipped || isMerged) &&
+        item.matchedLibraryTitle != null &&
+        item.matchedLibraryTitle!.isNotEmpty) {
+      relationText = item.matchPercentage != null
+          ? '→ ${t.importModal.alreadyInLibraryPercent(title: item.matchedLibraryTitle!, percent: item.matchPercentage!)}'
+          : '→ ${t.importModal.alreadyInLibrarySimple(title: item.matchedLibraryTitle!)}';
+    } else if (isClarify &&
+        item.matchedLibraryTitle != null &&
+        item.matchedLibraryTitle!.isNotEmpty) {
+      relationText =
+          '→ ${t.importModal.similarToPercent(title: item.matchedLibraryTitle!, percent: item.matchPercentage ?? 50)}';
+    }
+
+    final statusLabel = switch (item.status) {
+      1 => t.importModal.readingWatching,
+      2 => t.importModal.completed,
+      3 => t.importModal.onHoldWaiting,
+      4 => t.importModal.dropped,
+      _ => t.importModal.planned,
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151A26),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withAlpha(16)),
+      ),
+      child: Row(
+        children: [
+          if (cover.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: TsundokuImage(
+                imageUrl: cover,
+                width: 32,
+                height: 44,
+                fit: BoxFit.cover,
+                cacheWidth: 64,
+              ),
+            )
+          else
+            Container(
+              width: 32,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1D2434),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              alignment: Alignment.center,
+              child: Icon(LucideIcons.bookOpen, size: 14, color: theme.textMuted),
+            ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                if (relationText != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    relationText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isClarify
+                          ? const Color(0xFFFCD34D)
+                          : const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TsundokuBadge(
+                      tone: badgeTone,
+                      size: BadgeSize.xs,
+                      child: Text(badgeLabel),
+                    ),
+                    if (item.sourceListName != null &&
+                        item.sourceListName!.trim().isNotEmpty)
+                      TsundokuBadge(
+                        tone: BadgeTone.accent,
+                        size: BadgeSize.xs,
+                        child: Text(item.sourceListName!),
+                      ),
+                    if (!isSkipped)
+                      Text(
+                        statusLabel,
+                        style: TextStyle(fontSize: 11, color: theme.textMuted),
+                      ),
+                    if (item.author != null && item.author!.trim().isNotEmpty)
+                      Text(
+                        item.author!,
+                        style: TextStyle(fontSize: 11, color: theme.textMuted),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (isClarify)
+            TsundokuButton(
+              variant: ButtonVariant.outline,
+              size: ButtonSize.sm,
+              onPressed: () => ref
+                  .read(jobsClientProvider.notifier)
+                  .openModal(JobsModalTab.review),
+              child: Text(t.importModal.openClarify),
+            )
+          else if (targetId != null && widget.onNavigateToMedia != null)
+            TsundokuButton(
+              variant: ButtonVariant.ghost,
+              size: ButtonSize.sm,
+              onPressed: () {
+                widget.onClose?.call();
+                widget.onNavigateToMedia?.call(targetId);
+              },
+              child: Text(t.importModal.openCard),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMetricCard({
     required String label,
     required String value,
     required Color valueColor,
     required Color bgColor,
     required Color borderColor,
+    bool active = false,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(14), // p-3.5 = 14
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.all(14), // p-3.5 = 14
+        decoration: BoxDecoration(
+          color: active ? valueColor.withValues(alpha: 0.12) : bgColor,
+          borderRadius: BorderRadius.circular(8), // rounded-lg
+          border: Border.all(
+            color: active ? valueColor.withValues(alpha: 0.75) : borderColor,
+            width: active ? 1.5 : 1.0,
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: valueColor), // text-xl = 20
-          ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(
+                    active ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                    size: 13,
+                    color: const Color(0xFF94A3B8),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: valueColor), // text-xl = 20
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1300,128 +1567,120 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         ),
         const SizedBox(height: 12),
         if (_steamMode == 'profile') ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0x80181E2C), // bg-card/50
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withAlpha(20)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Steam ID или ссылка на профиль',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: theme.textSecondary,
-                  ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Steam ID или ссылка на профиль',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: theme.textSecondary,
                 ),
-                const SizedBox(height: 6),
-                TsundokuTextField(
-                  controller: _steamProfileController,
-                  placeholder:
-                      'https://steamcommunity.com/id/... or 76561198...',
+              ),
+              const SizedBox(height: 6),
+              TsundokuTextField(
+                controller: _steamProfileController,
+                placeholder:
+                    'https://steamcommunity.com/id/... or 76561198...',
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Steam Web API Key (опционально)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: theme.textSecondary,
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'Steam Web API Key (опционально)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: theme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TsundokuTextField(
-                  controller: _steamApiKeyController,
-                  obscureText: true,
-                  placeholder: _steamKeyConfigured
-                      ? 'Ключ уже сохранён на сервере'
-                      : '••••••••••••••••••••••••••••••••',
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: InkWell(
-                      onTap: () => platformService.openExternalUrl(
-                        'https://steamcommunity.com/dev/apikey',
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.externalLink,
-                              size: 13,
+              ),
+              const SizedBox(height: 6),
+              TsundokuTextField(
+                controller: _steamApiKeyController,
+                obscureText: true,
+                placeholder: _steamKeyConfigured
+                    ? 'Ключ уже сохранён на сервере'
+                    : '••••••••••••••••••••••••••••••••',
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: InkWell(
+                    onTap: () => platformService.openExternalUrl(
+                      'https://steamcommunity.com/dev/apikey',
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.externalLink,
+                            size: 13,
+                            color: st.text,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            t.importModal.steamApiKeyLinkLabel,
+                            style: TextStyle(
+                              fontSize: 12,
                               color: st.text,
+                              decoration: TextDecoration.underline,
+                              decorationColor: st.text.withValues(alpha: 0.6),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              t.importModal.steamApiKeyLinkLabel,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: st.text,
-                                decoration: TextDecoration.underline,
-                                decorationColor: st.text.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                if (_steamKeyConfigured) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(LucideIcons.check,
-                          size: 14, color: Color(0xFF6EE7B7)),
-                      const SizedBox(width: 6),
-                      Text(
-                        t.importModal.steamKeyConfigured,
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF6EE7B7)),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 12),
-                _buildCheckboxRow(
-                  label: 'Сохранить ключ Steam в настройках',
-                  value: _saveSteamKey,
-                  accentColor: st.accent,
-                  onChanged: (v) => setState(() => _saveSteamKey = v ?? false),
-                ),
-                const SizedBox(height: 10),
-                Divider(color: Colors.white.withAlpha(15), height: 1),
-                const SizedBox(height: 10),
-                _buildCheckboxRow(
-                  label: 'Пропускать игры с временем < 2 часов',
-                  value: _steamSkipShortSessions,
-                  accentColor: st.accent,
-                  onChanged: (v) {
-                    setState(() => _steamSkipShortSessions = v ?? true);
-                    _persistPreset();
-                  },
-                ),
-                _buildCheckboxRow(
-                  label: 'Синхронизировать достижения',
-                  value: _steamSyncAchievements,
-                  accentColor: st.accent,
-                  onChanged: (v) {
-                    setState(() => _steamSyncAchievements = v ?? true);
-                    _persistPreset();
-                  },
+              ),
+              if (_steamKeyConfigured) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(LucideIcons.check,
+                        size: 14, color: Color(0xFF6EE7B7)),
+                    const SizedBox(width: 6),
+                    Text(
+                      t.importModal.steamKeyConfigured,
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF6EE7B7)),
+                    ),
+                  ],
                 ),
               ],
-            ),
+              const SizedBox(height: 12),
+              _buildCheckboxRow(
+                label: 'Сохранить ключ Steam в настройках',
+                value: _saveSteamKey,
+                accentColor: st.accent,
+                onChanged: (v) => setState(() => _saveSteamKey = v ?? false),
+              ),
+              const SizedBox(height: 10),
+              Divider(color: Colors.white.withAlpha(15), height: 1),
+              const SizedBox(height: 10),
+              _buildCheckboxRow(
+                label: 'Пропускать игры с временем < 2 часов',
+                value: _steamSkipShortSessions,
+                accentColor: st.accent,
+                onChanged: (v) {
+                  setState(() => _steamSkipShortSessions = v ?? true);
+                  _persistPreset();
+                },
+              ),
+              _buildCheckboxRow(
+                label: 'Синхронизировать достижения',
+                value: _steamSyncAchievements,
+                accentColor: st.accent,
+                onChanged: (v) {
+                  setState(() => _steamSyncAchievements = v ?? true);
+                  _persistPreset();
+                },
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Text(
@@ -1493,137 +1752,129 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             st: st,
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
-        // 3. Sites selection card
-        Container(
-          padding: const EdgeInsets.all(14), // p-3.5
-          decoration: BoxDecoration(
-            color: const Color(0x80181E2C), // bg-card/50
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withAlpha(20)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    t.importModal.socialLibSites,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFE2E8F0),
-                    ),
+        // 3. Sites selection
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  t.importModal.socialLibSites,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFE2E8F0),
                   ),
-                  Text(
-                    t.importModal.selectedOf(selected: _mangalibSites.length, total: _socialLibSites.length),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: st.text,
-                    ),
+                ),
+                Text(
+                  t.importModal.selectedOf(selected: _mangalibSites.length, total: _socialLibSites.length),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: st.text,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 540 ? 3 : 2;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _socialLibSites.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      mainAxisExtent: 52,
-                    ),
-                    itemBuilder: (context, index) {
-                      final site = _socialLibSites[index];
-                      final isChecked = _mangalibSites.contains(site.id);
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 540 ? 3 : 2;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _socialLibSites.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    mainAxisExtent: 52,
+                  ),
+                  itemBuilder: (context, index) {
+                    final site = _socialLibSites[index];
+                    final isChecked = _mangalibSites.contains(site.id);
 
-                      return InkWell(
-                        onTap: () => _toggleMangalibSite(site.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isChecked
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : const Color(0x05FFFFFF),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.08),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: isChecked
-                                      ? theme.accent.withValues(alpha: 0.25)
-                                      : Colors.black26,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: isChecked
-                                        ? theme.accent.withValues(alpha: 0.65)
-                                        : Colors.white24,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: isChecked
-                                    ? Icon(LucideIcons.check,
-                                        size: 12, color: theme.accentSoft)
-                                    : null,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      site.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: isChecked
-                                            ? Colors.white
-                                            : const Color(0xFF94A3B8),
-                                      ),
-                                    ),
-                                    Text(
-                                      site.tag,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: theme.textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                    return InkWell(
+                      onTap: () => _toggleMangalibSite(site.id),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isChecked
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0x05FFFFFF),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
                           ),
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 16,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                color: isChecked
+                                    ? theme.accent.withValues(alpha: 0.25)
+                                    : Colors.black26,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: isChecked
+                                      ? theme.accent.withValues(alpha: 0.65)
+                                      : Colors.white24,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: isChecked
+                                  ? Icon(LucideIcons.check,
+                                      size: 12, color: theme.accentSoft)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    site.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: isChecked
+                                          ? Colors.white
+                                          : const Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                  Text(
+                                    site.tag,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: theme.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ],
         ),
       ],
     );
@@ -1637,163 +1888,155 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final validUserId = normalizePositiveUserId(mangalibAuth.userId);
     final authCopy = t.importModal.mangalibAuth;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0x80181E2C),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withAlpha(20)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (mangalibAuth.connected) ...[
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final statusBlock = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.check,
-                            size: 14, color: Color(0xFF34D399)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (mangalibAuth.connected) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final statusBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.check,
+                          size: 14, color: Color(0xFF34D399)),
+                      Text(
+                        authCopy.sessionActive,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF34D399),
+                        ),
+                      ),
+                      if (validUserId != null)
                         Text(
-                          authCopy.sessionActive,
+                          '· ID: $validUserId',
                           style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF34D399),
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                            color: Color(0xFF6EE7B7),
+                          ),
+                        )
+                      else if (mangalibAuth.maskedKey != null &&
+                          mangalibAuth.maskedKey!.isNotEmpty)
+                        Text(
+                          '· ${mangalibAuth.maskedKey!}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            color: Colors.white,
                           ),
                         ),
-                        if (validUserId != null)
-                          Text(
-                            '· ID: $validUserId',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontFamily: 'monospace',
-                              color: Color(0xFF6EE7B7),
-                            ),
-                          )
-                        else if (mangalibAuth.maskedKey != null &&
-                            mangalibAuth.maskedKey!.isNotEmpty)
-                          Text(
-                            '· ${mangalibAuth.maskedKey!}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontFamily: 'monospace',
-                              color: Colors.white,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      authCopy.sessionReadyHint,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.textMuted,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                );
-
-                final refreshAction = TsundokuButton(
-                  variant: ButtonVariant.secondary,
-                  size: ButtonSize.sm,
-                  onPressed:
-                      _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                  loading: _mangalibDetectBusy,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.refreshCw, size: 13),
-                      const SizedBox(width: 6),
-                      Text(authCopy.refreshSession),
                     ],
                   ),
-                );
+                  const SizedBox(height: 6),
+                  Text(
+                    authCopy.sessionReadyHint,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.textMuted,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              );
 
-                if (constraints.maxWidth >= 560) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: statusBlock),
-                      const SizedBox(width: 12),
-                      refreshAction,
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              final refreshAction = TsundokuButton(
+                variant: ButtonVariant.secondary,
+                size: ButtonSize.sm,
+                onPressed:
+                    _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                loading: _mangalibDetectBusy,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    statusBlock,
-                    const SizedBox(height: 12),
+                    const Icon(LucideIcons.refreshCw, size: 13),
+                    const SizedBox(width: 6),
+                    Text(authCopy.refreshSession),
+                  ],
+                ),
+              );
+
+              if (constraints.maxWidth >= 560) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: statusBlock),
+                    const SizedBox(width: 12),
                     refreshAction,
                   ],
                 );
-              },
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  statusBlock,
+                  const SizedBox(height: 12),
+                  refreshAction,
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          Divider(color: Colors.white.withAlpha(15), height: 1),
+          const SizedBox(height: 12),
+          Text(
+            authCopy.profileInputLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: theme.textSecondary,
             ),
-            const SizedBox(height: 12),
-            Divider(color: Colors.white.withAlpha(15), height: 1),
-            const SizedBox(height: 12),
-            Text(
-              authCopy.profileInputLabel,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: theme.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 6),
+          TsundokuTextField(
+            controller: _mangalibProfileController,
+            onSubmitted: (_) => _runImport(),
+            placeholder: authCopy.profileInputPlaceholder,
+          ),
+        ] else ...[
+          Text(
+            authCopy.profileInputLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: theme.textSecondary,
             ),
-            const SizedBox(height: 6),
-            TsundokuTextField(
-              controller: _mangalibProfileController,
-              onSubmitted: (_) => _runImport(),
-              placeholder: authCopy.profileInputPlaceholder,
-            ),
-          ] else ...[
-            Text(
-              authCopy.profileInputLabel,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: theme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: TsundokuTextField(
-                    controller: _mangalibProfileController,
-                    onSubmitted: (_) => _runImport(),
-                    placeholder: authCopy.profileInputPlaceholder,
-                  ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: TsundokuTextField(
+                  controller: _mangalibProfileController,
+                  onSubmitted: (_) => _runImport(),
+                  placeholder: authCopy.profileInputPlaceholder,
                 ),
-                const SizedBox(width: 8),
-                TsundokuButton(
-                  variant: ButtonVariant.secondary,
-                  size: ButtonSize.md,
-                  onPressed:
-                      _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                  loading: _mangalibDetectBusy,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.refreshCw, size: 14),
-                      const SizedBox(width: 6),
-                      Text(authCopy.detectFromBrowser),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 8),
+              TsundokuButton(
+                variant: ButtonVariant.secondary,
+                size: ButtonSize.md,
+                onPressed:
+                    _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                loading: _mangalibDetectBusy,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.refreshCw, size: 14),
+                    const SizedBox(width: 6),
+                    Text(authCopy.detectFromBrowser),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -2134,151 +2377,143 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   Widget _buildCommonOptions(Translations t, TsundokuTheme theme) {
     final st = theme.sourceTheme(_provider.id);
 
-    return Container(
-      padding: const EdgeInsets.all(16), // p-4 = 16
-      decoration: BoxDecoration(
-        color: const Color(0x99181E2C), // bg-card/60
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withAlpha(20)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.importModal.optionsTitle.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
-              color: theme.textMuted,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.importModal.optionsTitle.toUpperCase(),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+            color: theme.textMuted,
           ),
-          const SizedBox(height: 12),
-          _buildCheckboxRow(
-            label: t.importModal.skipDuplicates,
-            value: _skipDuplicates,
-            accentColor: st.accent,
-            onChanged: (v) {
-              setState(() => _skipDuplicates = v ?? true);
-              _persistPreset();
-            },
-          ),
-          _buildCheckboxRow(
-            label: t.importModal.addToList,
-            value: _addToList,
-            accentColor: st.accent,
-            onChanged: (v) {
-              setState(() => _addToList = v ?? false);
-              _persistPreset();
-            },
-          ),
-          if (_addToList) ...[
-            const SizedBox(height: 8),
-            Container(
-              margin: const EdgeInsets.only(left: 24),
-              padding: const EdgeInsets.only(left: 16, top: 4),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                      color: Colors.white.withAlpha(25), width: 2),
-                ),
+        ),
+        const SizedBox(height: 12),
+        _buildCheckboxRow(
+          label: t.importModal.skipDuplicates,
+          value: _skipDuplicates,
+          accentColor: st.accent,
+          onChanged: (v) {
+            setState(() => _skipDuplicates = v ?? true);
+            _persistPreset();
+          },
+        ),
+        _buildCheckboxRow(
+          label: t.importModal.addToList,
+          value: _addToList,
+          accentColor: st.accent,
+          onChanged: (v) {
+            setState(() => _addToList = v ?? false);
+            _persistPreset();
+          },
+        ),
+        if (_addToList) ...[
+          const SizedBox(height: 8),
+          Container(
+            margin: const EdgeInsets.only(left: 24),
+            padding: const EdgeInsets.only(left: 16, top: 4),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                    color: Colors.white.withAlpha(25), width: 2),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _buildTabPill(
-                        label: t.importModal.newList,
-                        active: _listMode == 'new',
-                        onTap: () {
-                          setState(() => _listMode = 'new');
-                          _persistPreset();
-                        },
-                        st: st,
-                      ),
-                      const SizedBox(width: 8),
-                      _buildTabPill(
-                        label: t.importModal.existingList,
-                        active: _listMode == 'existing',
-                        onTap: () {
-                          setState(() => _listMode = 'existing');
-                          _persistPreset();
-                        },
-                        st: st,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (_listMode == 'new') ...[
-                    Text(
-                      'Название нового списка',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TsundokuTextField(
-                      controller: _newListNameController,
-                      placeholder: t.importModal.defaultList(provider: _provider.label),
-                    ),
-                  ] else ...[
-                    Text(
-                      t.importModal.selectList,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      initialValue: _targetListId,
-                      dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(
-                          fontSize: 13, color: Colors.white),
-                      decoration: InputDecoration(
-                        constraints: const BoxConstraints(
-                            minHeight: 36, maxHeight: 36),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        filled: true,
-                        fillColor: const Color(0xFF0F1219),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0x1AFFFFFF)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0x1AFFFFFF)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: theme.accent.withAlpha(153)),
-                        ),
-                      ),
-                      items: _lists.map((l) {
-                        return DropdownMenuItem<String>(
-                          value: l.id,
-                          child: Text(l.name),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        setState(() => _targetListId = val);
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _buildTabPill(
+                      label: t.importModal.newList,
+                      active: _listMode == 'new',
+                      onTap: () {
+                        setState(() => _listMode = 'new');
                         _persistPreset();
-                      }),
+                      },
+                      st: st,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildTabPill(
+                      label: t.importModal.existingList,
+                      active: _listMode == 'existing',
+                      onTap: () {
+                        setState(() => _listMode = 'existing');
+                        _persistPreset();
+                      },
+                      st: st,
+                    ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                if (_listMode == 'new') ...[
+                  Text(
+                    'Название нового списка',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TsundokuTextField(
+                    controller: _newListNameController,
+                    placeholder: t.importModal.defaultList(provider: _provider.label),
+                  ),
+                ] else ...[
+                  Text(
+                    t.importModal.selectList,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _targetListId,
+                    dropdownColor: const Color(0xFF1E2230),
+                    style: const TextStyle(
+                        fontSize: 13, color: Colors.white),
+                    decoration: InputDecoration(
+                      constraints: const BoxConstraints(
+                          minHeight: 36, maxHeight: 36),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      filled: true,
+                      fillColor: const Color(0xFF0F1219),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide:
+                            const BorderSide(color: Color(0x1AFFFFFF)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide:
+                            const BorderSide(color: Color(0x1AFFFFFF)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                            color: theme.accent.withAlpha(153)),
+                      ),
+                    ),
+                    items: _lists.map((l) {
+                      return DropdownMenuItem<String>(
+                        value: l.id,
+                        child: Text(l.name),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      setState(() => _targetListId = val);
+                      _persistPreset();
+                    }),
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 

@@ -39,6 +39,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   bool _rateLimitsRefreshing = false;
   Timer? _countdownTimer;
   Timer? _pollTimer;
+  Timer? _hoverCloseTimer;
 
   Future<void> _refreshRateLimits() async {
     setState(() => _rateLimitsRefreshing = true);
@@ -84,7 +85,22 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
     _pollTimer = null;
   }
 
+  void _scheduleHoverClose() {
+    _cancelHoverClose();
+    _hoverCloseTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || !_portal.isShowing) return;
+      _portal.hide();
+      _stopRateLimitTracking();
+    });
+  }
+
+  void _cancelHoverClose() {
+    _hoverCloseTimer?.cancel();
+    _hoverCloseTimer = null;
+  }
+
   void _toggle() {
+    _cancelHoverClose();
     if (_portal.isShowing) {
       _portal.hide();
       _stopRateLimitTracking();
@@ -95,6 +111,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   }
 
   void _openProcesses(JobsModalTab tab) {
+    _cancelHoverClose();
     if (_portal.isShowing) _portal.hide();
     _stopRateLimitTracking();
     ref.read(jobsClientProvider.notifier).openModal(tab);
@@ -140,6 +157,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   @override
   void dispose() {
     _jobs.disconnect();
+    _cancelHoverClose();
     _stopRateLimitTracking();
     super.dispose();
   }
@@ -164,22 +182,34 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
         return Positioned(
           top: buttonTop + box.size.height + 8, // top: anchor(bottom) + 8px
           right: screenWidth - buttonRight, // right: anchor(right)
-          child: _Popover(
-            state: this,
-            t: t,
-            th: th,
-            jobs: jobs,
+          child: MouseRegion(
+            onEnter: (_) => _cancelHoverClose(),
+            onExit: (_) {
+              if (_portal.isShowing) _scheduleHoverClose();
+            },
+            child: _Popover(
+              state: this,
+              t: t,
+              th: th,
+              jobs: jobs,
+            ),
           ),
         );
       },
-      child: _ActivityButton(
-        key: _buttonKey,
-        t: t,
-        th: th,
-        activeCount: jobs.jobs.where(isActiveJob).length,
-        pendingCount: jobs.pendingMatches.length,
-        spinning: jobs.jobs.where(isActiveJob).isNotEmpty,
-        onPressed: _toggle,
+      child: MouseRegion(
+        onEnter: (_) => _cancelHoverClose(),
+        onExit: (_) {
+          if (_portal.isShowing) _scheduleHoverClose();
+        },
+        child: _ActivityButton(
+          key: _buttonKey,
+          t: t,
+          th: th,
+          activeCount: jobs.jobs.where(isActiveJob).length,
+          pendingCount: jobs.pendingMatches.length,
+          spinning: jobs.jobs.where(isActiveJob).isNotEmpty,
+          onPressed: _toggle,
+        ),
       ),
     );
   }
@@ -356,48 +386,73 @@ class _Popover extends StatelessWidget {
             children: [
               _Header(th: th, t: t, activeCount: activeCount),
               const SizedBox(height: 8), // mb-2
-              if (pendingCount > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _PendingReviewButton(
-                    t: t,
-                    pendingCount: pendingCount,
-                    onPressed: () => state._openProcesses(JobsModalTab.review),
-                  ),
-                ),
-              if (jobs.jobs.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 4),
-                  child: Column(
-                    children: [
-                      Text(
-                        t.activity.empty,
-                        style: TextStyle(
-                          fontSize: 14, // text-sm
-                          fontWeight: FontWeight.w500, // font-medium
-                          color: th.textPrimary, // text-ink
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: pendingCount > 0
+                    ? Padding(
+                        key: const ValueKey('pending-review'),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _PendingReviewButton(
+                          t: t,
+                          pendingCount: pendingCount,
+                          onPressed: () =>
+                              state._openProcesses(JobsModalTab.review),
                         ),
-                      ),
-                      const SizedBox(height: 4), // mt-1
-                      Text(
-                        t.activity.emptyHint,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted, // text-muted
+                      )
+                    : const SizedBox.shrink(key: ValueKey('no-pending-review')),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: jobs.jobs.isEmpty
+                    ? Padding(
+                        key: const ValueKey('empty-jobs'),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 24, horizontal: 4),
+                        child: Column(
+                          children: [
+                            Text(
+                              t.activity.empty,
+                              style: TextStyle(
+                                fontSize: 14, // text-sm
+                                fontWeight: FontWeight.w500, // font-medium
+                                color: th.textPrimary, // text-ink
+                              ),
+                            ),
+                            const SizedBox(height: 4), // mt-1
+                            Text(
+                              t.activity.emptyHint,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12, // text-xs
+                                color: th.textMuted, // text-muted
+                              ),
+                            ),
+                          ],
                         ),
+                      )
+                    : Column(
+                        key: const ValueKey('jobs-list'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final job in jobs.jobs)
+                            _JobCard(
+                              job: job,
+                              t: t,
+                              th: th,
+                              statusLabel: _statusLabel(job),
+                              cancellable: _isCancellable(job),
+                              onCancel: () => unawaited(state.ref
+                                  .read(jobsClientProvider.notifier)
+                                  .cancel(job.jobId)),
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                )
-              else
-                ...[for (final job in jobs.jobs) _JobCard(job: job, t: t, th: th,
-                    statusLabel: _statusLabel(job),
-                    cancellable: _isCancellable(job),
-                    onCancel: () =>
-                        unawaited(state.ref
-                            .read(jobsClientProvider.notifier)
-                            .cancel(job.jobId)))],
+              ),
               if (state._rateLimits.isNotEmpty)
                 _RateLimitsSection(
                   state: state,

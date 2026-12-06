@@ -17,8 +17,10 @@ import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
 typedef PreviewCommitCallback = Future<void> Function(
-  List<ParsedMediaItemDto> selectedItems,
-);
+  List<ParsedMediaItemDto> selectedItems, {
+  int? totalPreviewCount,
+  List<ParsedMediaItemDto>? skippedItems,
+});
 
 class _PreviewEntry {
   final String key;
@@ -69,9 +71,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   List<_PreviewEntry> _entries = const <_PreviewEntry>[];
   final Set<String> _selectedKeys = <String>{};
+  final Map<String, String> _resolutionActions = <String, String>{};
   final Set<String> _expandedGroups = <String>{};
   String? _selectedList;
   String? _selectedSite;
+  String? _selectedDuplicateFilter;
   String _searchQuery = '';
   bool _committing = false;
   String? _error;
@@ -102,11 +106,13 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final preview = widget.preview;
     _selectedList = null;
     _selectedSite = null;
+    _selectedDuplicateFilter = null;
     _searchQuery = '';
     _searchController.clear();
     _committing = false;
     _error = null;
     _selectedKeys.clear();
+    _resolutionActions.clear();
     _expandedGroups.clear();
 
     if (preview == null) {
@@ -128,7 +134,13 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       }
       nextEntries.add(_PreviewEntry(key: key, item: item));
       groupNames.add(_groupNameFor(item));
-      if (!widget.initialSkipDuplicates || !item.isExistingInLibrary) {
+      if (item.duplicateStatus == 'ProbableDuplicate') {
+        final action = item.resolutionAction ?? 'Clarify';
+        _resolutionActions[key] = action;
+        if (action != 'Skip') {
+          _selectedKeys.add(key);
+        }
+      } else if (!widget.initialSkipDuplicates || !item.isExistingInLibrary) {
         _selectedKeys.add(key);
       }
     }
@@ -272,6 +284,18 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       if (_selectedSite != null && item.sourceSiteName != _selectedSite) {
         return false;
       }
+      if (_selectedDuplicateFilter != null) {
+        final isExact =
+            item.duplicateStatus == 'ExactMatch' || item.isExistingInLibrary;
+        final isProbable = item.duplicateStatus == 'ProbableDuplicate';
+        if (_selectedDuplicateFilter == 'ExactMatch' && !isExact) return false;
+        if (_selectedDuplicateFilter == 'ProbableDuplicate' && !isProbable) {
+          return false;
+        }
+        if (_selectedDuplicateFilter == 'NoMatch' && (isExact || isProbable)) {
+          return false;
+        }
+      }
       if (query.isNotEmpty) {
         final inTitle = item.title.toLowerCase().contains(query);
         final inOrig =
@@ -279,7 +303,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         final inRomaji =
             (item.romajiTitle ?? '').toLowerCase().contains(query);
         final inAuthor = (item.author ?? '').toLowerCase().contains(query);
-        if (!inTitle && !inOrig && !inRomaji && !inAuthor) {
+        final inMatched =
+            (item.matchedLibraryTitle ?? '').toLowerCase().contains(query);
+        if (!inTitle && !inOrig && !inRomaji && !inAuthor && !inMatched) {
           return false;
         }
       }
@@ -289,7 +315,27 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   void _toggleEntry(String key) {
     setState(() {
+      final entry = _entries.where((e) => e.key == key).firstOrNull;
       if (_selectedKeys.contains(key)) {
+        _selectedKeys.remove(key);
+        if (entry?.item.duplicateStatus == 'ProbableDuplicate') {
+          _resolutionActions[key] = 'Skip';
+        }
+      } else {
+        _selectedKeys.add(key);
+        if (entry?.item.duplicateStatus == 'ProbableDuplicate' &&
+            (_resolutionActions[key] == null ||
+                _resolutionActions[key] == 'Skip')) {
+          _resolutionActions[key] = 'Clarify';
+        }
+      }
+    });
+  }
+
+  void _setResolutionAction(String key, String action) {
+    setState(() {
+      _resolutionActions[key] = action;
+      if (action == 'Skip') {
         _selectedKeys.remove(key);
       } else {
         _selectedKeys.add(key);
@@ -324,19 +370,34 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   }
 
   Future<void> _handleCommit() async {
-    if (_committing || _selectedKeys.isEmpty) return;
+    if (_committing) return;
     final selected = _entries
         .where((e) => _selectedKeys.contains(e.key))
-        .map((e) => e.item)
+        .map((e) {
+          final action = _resolutionActions[e.key];
+          return action != null ? e.item.copyWith(resolutionAction: action) : e.item;
+        })
         .toList();
-    if (selected.isEmpty) return;
+    final skipped = _entries
+        .where((e) =>
+            !_selectedKeys.contains(e.key) &&
+            (e.item.isExistingInLibrary ||
+                e.item.duplicateStatus == 'ExactMatch' ||
+                e.item.duplicateStatus == 'ProbableDuplicate'))
+        .map((e) => e.item.copyWith(resolutionAction: 'Skip'))
+        .toList();
+    if (selected.isEmpty && skipped.isEmpty) return;
 
     setState(() {
       _committing = true;
       _error = null;
     });
     try {
-      await widget.onConfirmCommit(selected);
+      await widget.onConfirmCommit(
+        selected,
+        totalPreviewCount: widget.preview?.totalCount,
+        skippedItems: skipped,
+      );
     } catch (caught) {
       if (mounted) {
         setState(() {
@@ -426,6 +487,12 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final selectedCount = _selectedKeys.length;
     final existingCount = preview?.existingCount ??
         _entries.where((e) => e.item.isExistingInLibrary).length;
+    final probableCount = preview?.probableDuplicateCount ??
+        _entries
+            .where((e) => e.item.duplicateStatus == 'ProbableDuplicate')
+            .length;
+    final newCount = preview?.newCount ??
+        (_entries.length - existingCount - probableCount).clamp(0, _entries.length);
     final selectedExistingCount = _entries
         .where((e) => e.item.isExistingInLibrary && _selectedKeys.contains(e.key))
         .length;
@@ -511,10 +578,61 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                           ),
                           _SummaryPill(
                             label: p.existingLabel(count: existingCount),
-                            color: const Color(0xFFFCD34D),
-                            bg: const Color(0x1AF59E0B),
-                            border: const Color(0x40FBBF24),
+                            color: const Color(0xFF6EE7B7),
+                            bg: const Color(0x1A10B981),
+                            border: const Color(0x4034D399),
                           ),
+                          if (probableCount > 0)
+                            _SummaryPill(
+                              label: p.clarifyFilterChip(count: probableCount),
+                              color: const Color(0xFFFCD34D),
+                              bg: const Color(0x1AF59E0B),
+                              border: const Color(0x40FBBF24),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // Quick duplicate-status filters: Новые (X) · Уже в библиотеке (Y) · Требуют уточнения (Z)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _FilterChipButton(
+                            label: p.newFilterChip(count: newCount),
+                            active: _selectedDuplicateFilter == 'NoMatch',
+                            accent: const Color(0xFF6EE7B7),
+                            onTap: () => setState(() {
+                              _selectedDuplicateFilter =
+                                  _selectedDuplicateFilter == 'NoMatch'
+                                      ? null
+                                      : 'NoMatch';
+                            }),
+                          ),
+                          _FilterChipButton(
+                            label: p.existingFilterChip(count: existingCount),
+                            active: _selectedDuplicateFilter == 'ExactMatch',
+                            accent: const Color(0xFF38BDF8),
+                            onTap: () => setState(() {
+                              _selectedDuplicateFilter =
+                                  _selectedDuplicateFilter == 'ExactMatch'
+                                      ? null
+                                      : 'ExactMatch';
+                            }),
+                          ),
+                          if (probableCount > 0)
+                            _FilterChipButton(
+                              label: p.clarifyFilterChip(count: probableCount),
+                              active: _selectedDuplicateFilter ==
+                                  'ProbableDuplicate',
+                              accent: const Color(0xFFF59E0B),
+                              onTap: () => setState(() {
+                                _selectedDuplicateFilter =
+                                    _selectedDuplicateFilter ==
+                                            'ProbableDuplicate'
+                                        ? null
+                                        : 'ProbableDuplicate';
+                              }),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -675,7 +793,8 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                                     groups.length == 1 ||
                                     _expandedGroups.contains(group.name) ||
                                         _searchQuery.trim().isNotEmpty ||
-                                        _selectedList != null;
+                                        _selectedList != null ||
+                                        _selectedDuplicateFilter != null;
                                 final selectedInGroup = group.entries
                                     .where((e) => _selectedKeys.contains(e.key))
                                     .length;
@@ -692,13 +811,15 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                                   accent: theme.accent,
                                   accentSoft: theme.accentSoft,
                                   textMuted: theme.textMuted,
-                                  alreadyInLibraryLabel: p.alreadyInLibrary,
+                                  previewTranslations: p,
                                   selectedKeys: _selectedKeys,
+                                  resolutionActions: _resolutionActions,
                                   onToggleGroupSelection: () =>
                                       _toggleGroupSelection(group),
                                   onToggleExpanded: () =>
                                       _toggleGroupExpanded(group.name),
                                   onToggleEntry: _toggleEntry,
+                                  onSetResolutionAction: _setResolutionAction,
                                   buildSubtitle: _buildSubtitle,
                                   buildMetrics: _buildMetricsLabel,
                                   iconForType: _iconForType,
@@ -753,8 +874,13 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       variant: ButtonVariant.primary,
                       size: ButtonSize.md,
                       loading: _committing,
-                      onPressed:
-                          (_committing || selectedCount == 0) ? null : _handleCommit,
+                      onPressed: (_committing ||
+                              (selectedCount == 0 &&
+                                  !_entries.any((e) =>
+                                      e.item.isExistingInLibrary ||
+                                      e.item.duplicateStatus == 'ExactMatch')))
+                          ? null
+                          : _handleCommit,
                       child: Text(
                         _committing
                             ? p.committing
@@ -853,7 +979,8 @@ class _FilterChipButton extends StatelessWidget {
 class _PreviewRow extends StatelessWidget {
   final ParsedMediaItemDto item;
   final bool checked;
-  final String alreadyInLibraryLabel;
+  final dynamic previewTranslations;
+  final String? resolutionAction;
   final Color accent;
   final Color accentSoft;
   final Color textMuted;
@@ -861,11 +988,13 @@ class _PreviewRow extends StatelessWidget {
   final String? metrics;
   final IconData fallbackIcon;
   final VoidCallback onToggle;
+  final ValueChanged<String>? onSelectAction;
 
   const _PreviewRow({
     required this.item,
     required this.checked,
-    required this.alreadyInLibraryLabel,
+    required this.previewTranslations,
+    required this.resolutionAction,
     required this.accent,
     required this.accentSoft,
     required this.textMuted,
@@ -873,11 +1002,45 @@ class _PreviewRow extends StatelessWidget {
     required this.metrics,
     required this.fallbackIcon,
     required this.onToggle,
+    this.onSelectAction,
   });
+
+  static String _formatSideDetails({
+    String? author,
+    int? year,
+    int? count,
+    String type = 'manga',
+    int? score,
+    String Function({required num count})? ratingLabel,
+  }) {
+    final parts = <String>[];
+    if (author != null && author.trim().isNotEmpty) {
+      parts.add(author.trim());
+    }
+    if (year != null && year > 0) {
+      parts.add('$year');
+    }
+    if (count != null && count > 0) {
+      final t = type.toLowerCase();
+      final unit = (t == 'manga' || t == 'book') ? 'гл.' : 'эп.';
+      parts.add('$count $unit');
+    }
+    if (score != null && score > 0 && ratingLabel != null) {
+      parts.add(ratingLabel(count: score));
+    }
+    return parts.join(', ');
+  }
 
   @override
   Widget build(BuildContext context) {
     final coverUrl = item.coverUrl?.trim() ?? '';
+    final isExact =
+        item.duplicateStatus == 'ExactMatch' || item.isExistingInLibrary;
+    final isProbable = item.duplicateStatus == 'ProbableDuplicate';
+    final matchedTitle = item.matchedLibraryTitle?.trim() ?? '';
+    final showNamedMatch = isExact &&
+        matchedTitle.isNotEmpty &&
+        matchedTitle.toLowerCase() != item.title.trim().toLowerCase();
 
     final placeholder = Container(
       width: 40,
@@ -902,110 +1065,312 @@ class _PreviewRow extends StatelessWidget {
               : const Color(0xFF131824),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: checked
-                ? accent.withValues(alpha: 0.35)
-                : Colors.white.withAlpha(15),
+            color: isProbable
+                ? const Color(0x66F59E0B)
+                : checked
+                    ? accent.withValues(alpha: 0.35)
+                    : Colors.white.withAlpha(15),
           ),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color:
-                    checked ? accent.withValues(alpha: 0.25) : Colors.black26,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color:
-                      checked ? accent.withValues(alpha: 0.70) : Colors.white24,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: checked
-                  ? Icon(LucideIcons.check, size: 13, color: accentSoft)
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            if (coverUrl.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: TsundokuImage(
-                  imageUrl: coverUrl,
-                  width: 40,
-                  height: 54,
-                  fit: BoxFit.cover,
-                  cacheWidth: 96,
-                  placeholder: placeholder,
-                  errorWidget: placeholder,
-                ),
-              )
-            else
-              placeholder,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+            Row(
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: checked
+                        ? accent.withValues(alpha: 0.25)
+                        : Colors.black26,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: checked
+                          ? accent.withValues(alpha: 0.70)
+                          : Colors.white24,
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: textMuted),
+                  alignment: Alignment.center,
+                  child: checked
+                      ? Icon(LucideIcons.check, size: 13, color: accentSoft)
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                if (coverUrl.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: TsundokuImage(
+                      imageUrl: coverUrl,
+                      width: 40,
+                      height: 54,
+                      fit: BoxFit.cover,
+                      cacheWidth: 96,
+                      placeholder: placeholder,
+                      errorWidget: placeholder,
                     ),
-                  ],
-                  const SizedBox(height: 5),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  )
+                else
+                  placeholder,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (item.sourceListName.trim().isNotEmpty)
-                        TsundokuBadge(
-                          tone: BadgeTone.accent,
-                          size: BadgeSize.xs,
-                          child: Text(item.sourceListName),
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
                         ),
-                      if (item.sourceSiteName != null &&
-                          item.sourceSiteName!.trim().isNotEmpty)
-                        TsundokuBadge(
-                          tone: BadgeTone.info,
-                          size: BadgeSize.xs,
-                          child: Text(item.sourceSiteName!),
-                        ),
-                      if (item.isExistingInLibrary)
-                        TsundokuBadge(
-                          tone: BadgeTone.warning,
-                          size: BadgeSize.xs,
-                          child: Text(alreadyInLibraryLabel),
-                        ),
-                      if (metrics != null)
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
                         Text(
-                          metrics!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: textMuted,
-                          ),
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: textMuted),
                         ),
+                      ],
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (item.sourceListName.trim().isNotEmpty)
+                            TsundokuBadge(
+                              tone: BadgeTone.accent,
+                              size: BadgeSize.xs,
+                              child: Text(item.sourceListName),
+                            ),
+                          if (item.sourceSiteName != null &&
+                              item.sourceSiteName!.trim().isNotEmpty)
+                            TsundokuBadge(
+                              tone: BadgeTone.info,
+                              size: BadgeSize.xs,
+                              child: Text(item.sourceSiteName!),
+                            ),
+                          if (isExact)
+                            TsundokuBadge(
+                              tone: BadgeTone.success,
+                              size: BadgeSize.xs,
+                              child: Text(
+                                showNamedMatch
+                                    ? previewTranslations.alreadyInLibraryNamed(
+                                        title: matchedTitle,
+                                      ) as String
+                                    : previewTranslations.alreadyInLibrary
+                                        as String,
+                              ),
+                            ),
+                          if (isProbable)
+                            TsundokuBadge(
+                              tone: BadgeTone.warning,
+                              size: BadgeSize.xs,
+                              child: Text(
+                                item.duplicateConfidence != null
+                                    ? '${previewTranslations.probableDuplicateBadge as String} (${previewTranslations.matchPercentBadge(percent: item.duplicateConfidence!) as String})'
+                                    : previewTranslations.probableDuplicateBadge
+                                        as String,
+                              ),
+                            ),
+                          if (metrics != null)
+                            Text(
+                              metrics!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+            if (isProbable && matchedTitle.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0x1AF59E0B),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0x40FBBF24)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ComparisonLine(
+                      label: previewTranslations.importSideLabel as String,
+                      title: item.title,
+                      details: _formatSideDetails(
+                        author: item.author ?? item.studio,
+                        year: item.releaseYear,
+                        count: item.totalCount,
+                        type: item.type,
+                      ),
+                      titleColor: Colors.white,
+                      mutedColor: textMuted,
+                    ),
+                    const SizedBox(height: 4),
+                    _ComparisonLine(
+                      label: previewTranslations.librarySideLabel as String,
+                      title: matchedTitle,
+                      details: _formatSideDetails(
+                        author: item.matchedLibraryAuthor,
+                        year: item.matchedLibraryReleaseYear,
+                        count: item.matchedLibraryTotalCount,
+                        type: item.type,
+                        score: item.matchedLibraryScore,
+                        ratingLabel: ({required num count}) =>
+                            previewTranslations.ratingLabel(score: count)
+                                as String,
+                      ),
+                      titleColor: const Color(0xFF6EE7B7),
+                      mutedColor: textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _ResolutionActionChip(
+                          label: previewTranslations.actionClarify as String,
+                          active: (resolutionAction ?? 'Clarify') == 'Clarify',
+                          activeColor: const Color(0xFFF59E0B),
+                          onTap: () => onSelectAction?.call('Clarify'),
+                        ),
+                        _ResolutionActionChip(
+                          label: previewTranslations.actionMerge as String,
+                          active: resolutionAction == 'Merge',
+                          activeColor: const Color(0xFF10B981),
+                          onTap: () => onSelectAction?.call('Merge'),
+                        ),
+                        _ResolutionActionChip(
+                          label: previewTranslations.actionCreateNew as String,
+                          active: resolutionAction == 'CreateNew',
+                          activeColor: const Color(0xFF38BDF8),
+                          onTap: () => onSelectAction?.call('CreateNew'),
+                        ),
+                        _ResolutionActionChip(
+                          label: previewTranslations.actionSkip as String,
+                          active: resolutionAction == 'Skip',
+                          activeColor: const Color(0xFFF43F5E),
+                          onTap: () => onSelectAction?.call('Skip'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ComparisonLine extends StatelessWidget {
+  final String label;
+  final String title;
+  final String details;
+  final Color titleColor;
+  final Color mutedColor;
+
+  const _ComparisonLine({
+    required this.label,
+    required this.title,
+    required this.details,
+    required this.titleColor,
+    required this.mutedColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label ',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: mutedColor,
+          ),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: title,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: titleColor,
+                  ),
+                ),
+                if (details.isNotEmpty)
+                  TextSpan(
+                    text: ' ($details)',
+                    style: TextStyle(fontSize: 11, color: mutedColor),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResolutionActionChip extends StatelessWidget {
+  final String label;
+  final bool active;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _ResolutionActionChip({
+    required this.label,
+    required this.active,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: active
+              ? activeColor.withValues(alpha: 0.20)
+              : Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: active
+                ? activeColor.withValues(alpha: 0.70)
+                : Colors.white.withValues(alpha: 0.14),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active ? Colors.white : const Color(0xFF94A3B8),
+          ),
         ),
       ),
     );
@@ -1023,11 +1388,13 @@ class _PreviewGroupAccordion extends StatelessWidget {
   final Color accent;
   final Color accentSoft;
   final Color textMuted;
-  final String alreadyInLibraryLabel;
+  final dynamic previewTranslations;
   final Set<String> selectedKeys;
+  final Map<String, String> resolutionActions;
   final VoidCallback onToggleGroupSelection;
   final VoidCallback onToggleExpanded;
   final ValueChanged<String> onToggleEntry;
+  final void Function(String key, String action) onSetResolutionAction;
   final String? Function(ParsedMediaItemDto) buildSubtitle;
   final String? Function(ParsedMediaItemDto) buildMetrics;
   final IconData Function(String) iconForType;
@@ -1043,11 +1410,13 @@ class _PreviewGroupAccordion extends StatelessWidget {
     required this.accent,
     required this.accentSoft,
     required this.textMuted,
-    required this.alreadyInLibraryLabel,
+    required this.previewTranslations,
     required this.selectedKeys,
+    required this.resolutionActions,
     required this.onToggleGroupSelection,
     required this.onToggleExpanded,
     required this.onToggleEntry,
+    required this.onSetResolutionAction,
     required this.buildSubtitle,
     required this.buildMetrics,
     required this.iconForType,
@@ -1176,7 +1545,8 @@ class _PreviewGroupAccordion extends StatelessWidget {
                     _PreviewRow(
                       item: group.entries[i].item,
                       checked: selectedKeys.contains(group.entries[i].key),
-                      alreadyInLibraryLabel: alreadyInLibraryLabel,
+                      previewTranslations: previewTranslations,
+                      resolutionAction: resolutionActions[group.entries[i].key],
                       accent: accent,
                       accentSoft: accentSoft,
                       textMuted: textMuted,
@@ -1184,6 +1554,8 @@ class _PreviewGroupAccordion extends StatelessWidget {
                       metrics: buildMetrics(group.entries[i].item),
                       fallbackIcon: iconForType(group.entries[i].item.type),
                       onToggle: () => onToggleEntry(group.entries[i].key),
+                      onSelectAction: (action) =>
+                          onSetResolutionAction(group.entries[i].key, action),
                     ),
                   ],
                 ],

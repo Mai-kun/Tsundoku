@@ -64,6 +64,7 @@ public static class MediaEnrichmentJob
             ExternalMediaDto? external;
             try
             {
+                var rateLimiter = services.GetService<RateLimitTracker>();
                 var linkedSources = LinkedSourceCatalog.GetFor(item);
                 var primary = linkedSources.FirstOrDefault(source => source.IsPrimary);
                 var source = !string.IsNullOrWhiteSpace(primary?.Source)
@@ -73,6 +74,15 @@ public static class MediaEnrichmentJob
                     ? primary.ExternalId
                     : item.ExternalId;
                 var altTitles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles);
+
+                if (rateLimiter is not null && !string.IsNullOrWhiteSpace(source))
+                {
+                    await rateLimiter.WaitForReserveAsync(source, jobCts.Token, onWait: (st, sec) =>
+                    {
+                        Report(progress, 20, $"Ожидание резерва лимита {st.Provider} ({sec} сек)...");
+                        return Task.CompletedTask;
+                    }).ConfigureAwait(false);
+                }
 
                 external = await ExternalApiRetry.RunAsync(
                     async retryToken => await services.GetRequiredService<MetadataAggregatorService>()
@@ -85,8 +95,9 @@ public static class MediaEnrichmentJob
                             linkedSources,
                             altTitles,
                             TimeSpan.FromSeconds(45),
-                            sources => Report(progress, 30, $"Обогащение: {string.Join(", ", sources)}...")),
-                    services.GetService<RateLimitTracker>(),
+                            sources => Report(progress, 30, $"Обогащение: {string.Join(", ", sources)}..."),
+                            respectSafetyReserve: true),
+                    rateLimiter,
                     source ?? string.Empty,
                     jobCts.Token,
                     seconds =>

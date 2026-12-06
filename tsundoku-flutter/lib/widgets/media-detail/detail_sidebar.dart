@@ -629,13 +629,18 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   opacity:
                       hovered || _imgError || media.coverUrl == null ? 1 : 0,
                   duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOutCubic,
                   child: _HoverBuilder(
                     builder: (context, btnHovered) => GestureDetector(
                       onTap: () => setState(() => _isCoverManagerOpen = true),
                       child: Semantics(
                         button: true,
                         label: t.coversModal.openCovers,
-                        child: Container(
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOutCubic,
+                          scale: btnHovered ? 1.03 : 1.0,
+                          child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4), // px-2.5 py-1
                           decoration: BoxDecoration(
@@ -691,6 +696,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     ),
                   ),
                 ),
+              ),
               ),
             ],
           ),

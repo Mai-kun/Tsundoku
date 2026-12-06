@@ -69,7 +69,8 @@ public sealed class GetMediaListHandler(
             query.Limit,
             query.Offset,
             resolved.Include,
-            resolved.Exclude);
+            resolved.Exclude,
+            includeDetailBlobs: false);
 
         var dtos = items.Select(MediaResponseMapper.ToListDto).ToList();
         if (cache is not null)

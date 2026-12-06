@@ -4,26 +4,27 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/views/category_model.dart';
 
-/// Widget-тесты `FilterBar.svelte`: группировка/статус/сортировка через
-/// поповеры, дебаунс поиска 300ms, TotalBadge, счётчик статуса.
+/// Widget-тесты `FilterBar`: группировка/статус/многоуровневая сортировка
+/// с приоритетами и Drag-and-Drop, дебаунс поиска 300ms, TotalBadge.
 void main() {
   final statuses = <StatusFilter>[];
-  final sorts = <String>[];
+  final priorityUpdates = <List<SortRule>>[];
   final groups = <String>[];
   final searches = <String>[];
 
   Future<void> pumpBar(
     WidgetTester tester, {
     StatusFilter status = const StatusFilter.all(),
-    String sort = 'newest',
+    List<SortRule> sortPriorities = defaultSortPriorities,
     String groupBy = groupByStatus,
     Map<StatusFilter, int> counts = const {},
     int? totalCount,
     int? shownCount,
   }) async {
     statuses.clear();
-    sorts.clear();
+    priorityUpdates.clear();
     groups.clear();
     searches.clear();
     await tester.pumpWidget(ProviderScope(
@@ -33,14 +34,14 @@ void main() {
             width: 1200,
             child: FilterBar(
               status: status,
-              sort: sort,
+              sortPriorities: sortPriorities,
               groupBy: groupBy,
               search: '',
               counts: counts,
               totalCount: totalCount,
               shownCount: shownCount,
               onStatusChange: statuses.add,
-              onSortChange: sorts.add,
+              onSortPrioritiesChange: priorityUpdates.add,
               onGroupByChange: groups.add,
               onSearchChange: searches.add,
             ),
@@ -57,9 +58,10 @@ void main() {
         counts: {const StatusFilter.all(): 42},
         totalCount: 100,
         shownCount: 42);
-    // Триггеры-иконки: группировка (ListChecks), сортировка (ArrowDown).
+    // Триггеры: группировка (ListChecks), сортировка (ArrowUpDown + Время прочтения · +1).
     expect(find.byIcon(LucideIcons.listChecks), findsOneWidget);
-    expect(find.byIcon(LucideIcons.arrowDown), findsOneWidget);
+    expect(find.byIcon(LucideIcons.arrowUpDown), findsOneWidget);
+    expect(find.text('Время прочтения · +1'), findsOneWidget);
     // Статус-триггер: «Все» + счётчик 42 + ChevronDown.
     expect(find.text('Все'), findsOneWidget);
     expect(find.text('42'), findsOneWidget);
@@ -86,15 +88,84 @@ void main() {
     expect(statuses, [const StatusFilter.status(2)]);
   });
 
-  testWidgets('сортировка: выбор «По алфавиту» → onSortChange(title)',
+  testWidgets('сортировка: поповер приоритетов, переключение направления и сброс',
       (tester) async {
     await pumpBar(tester);
-    await tester.tap(find.byIcon(LucideIcons.arrowDown));
+    await tester.tap(find.text('Время прочтения · +1'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('По алфавиту'), warnIfMissed: false);
+    expect(find.text('Приоритет сортировки'), findsOneWidget);
+    expect(find.text('Время завершения'), findsOneWidget);
+    expect(find.text('Название'), findsOneWidget);
+    expect(find.text('Моя оценка'), findsOneWidget);
+    expect(find.text('Год выхода'), findsOneWidget);
+    expect(find.text('Дата добавления'), findsOneWidget);
+    expect(find.text('Прогресс'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.gripVertical), findsNWidgets(6));
+    expect(find.byIcon(LucideIcons.rotateCcw), findsOneWidget);
+
+    // Переключаем направление 1-го критерия (По убыванию -> По возрастанию).
+    await tester.tap(find.text('По убыванию').first);
     await tester.pumpAndSettle();
-    expect(sorts, ['title']);
+    expect(priorityUpdates, hasLength(1));
+    expect(priorityUpdates.first[0].criterion, SortCriterion.completedAt);
+    expect(priorityUpdates.first[0].direction, SortOrder.asc);
+
+    // Поповер остаётся открытым для множественной настройки: обновляем
+    // priorities через pumpWidget с теми же параметрами, включаем «Моя оценка»
+    // и нажимаем «Сбросить».
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1200,
+            child: FilterBar(
+              status: const StatusFilter.all(),
+              sortPriorities: priorityUpdates.last,
+              groupBy: groupByStatus,
+              search: '',
+              onStatusChange: statuses.add,
+              onSortPrioritiesChange: priorityUpdates.add,
+              onGroupByChange: groups.add,
+              onSearchChange: searches.add,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('Моя оценка'));
+    await tester.pumpAndSettle();
+    expect(priorityUpdates.last[2].enabled, isTrue);
+
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(priorityUpdates.last, defaultSortPriorities);
+  });
+
+  testWidgets('сортировка: drag-and-drop перетаскивание меняет порядок приоритетов',
+      (tester) async {
+    await pumpBar(tester);
+    await tester.tap(find.text('Время прочтения · +1'));
+    await tester.pumpAndSettle();
+
+    final handles = find.byIcon(LucideIcons.gripVertical);
+    final firstCenter = tester.getCenter(handles.at(0));
+    final thirdCenter = tester.getCenter(handles.at(2));
+
+    // Перетаскиваем 1-й элемент (completedAt) ниже 3-го (userRating).
+    final gesture = await tester.startGesture(firstCenter);
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveTo(Offset(thirdCenter.dx, thirdCenter.dy + 20));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(priorityUpdates, isNotEmpty);
+    final reordered = priorityUpdates.last;
+    expect(reordered[0].criterion, SortCriterion.title);
+    expect(reordered.indexWhere((r) => r.criterion == SortCriterion.completedAt),
+        greaterThan(0));
   });
 
   testWidgets('группировка: выбор «По франшизе» → onGroupByChange',
@@ -116,15 +187,5 @@ void main() {
     await tester.enterText(find.byType(TextField), 'норагами');
     await tester.pump(const Duration(milliseconds: 350));
     expect(searches, ['норагами']);
-  });
-
-  testWidgets('иконки опций сортировки в поповере (leading)',
-      (tester) async {
-    await pumpBar(tester);
-    await tester.tap(find.byIcon(LucideIcons.arrowDown));
-    await tester.pumpAndSettle();
-    // renderOption-аналог: иконки строк.
-    expect(find.byIcon(LucideIcons.star), findsOneWidget);
-    expect(find.byIcon(LucideIcons.type), findsOneWidget);
   });
 }

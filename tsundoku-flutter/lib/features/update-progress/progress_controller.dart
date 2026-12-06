@@ -151,6 +151,7 @@ class CardProgressState {
     api.setProgress(target.id, 0).then((_) {
       return api.updateStatus(target.id, previousStatus);
     }).catchError((Object failure) {});
+    options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
     _notifyChanged();
   }
 
@@ -171,6 +172,7 @@ class CardProgressState {
           .resolve(target.id, value);
     }).catchError((Object failure) {});
     api.updateStatus(target.id, previousStatus).catchError((Object failure) {});
+    options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
     _notifyChanged();
   }
 
@@ -197,7 +199,7 @@ class CardProgressState {
         item.status != MediaStatus.inProgress) {
       final previousStatus = item.status;
       final flipped = transitionToInProgress(
-        item,
+        steppedItem,
         options.getOnStatusChange?.call(),
         updateStatus: (id, status) =>
             options.ref.read(apiClientProvider).updateStatus(id, status),

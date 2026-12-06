@@ -147,6 +147,15 @@ void main() {
           const ParsedMediaUrl(source: 'kitsu', id: 'berserk', type: 'manga'));
     });
 
+    test('MangaUpdates series URL', () {
+      expect(parseMediaUrl('https://www.mangaupdates.com/series.html?id=47228290987'),
+          const ParsedMediaUrl(
+              source: 'mangaupdates', id: '47228290987', type: 'manga'));
+      expect(parseMediaUrl('https://www.mangaupdates.com/series/abc123/chainsaw-man'),
+          const ParsedMediaUrl(
+              source: 'mangaupdates', id: 'abc123', type: 'manga'));
+    });
+
     test('Steam store/community со слагами и query', () {
       expect(
         parseMediaUrl('https://store.steampowered.com/app/2237970/Lies_of_P/'),

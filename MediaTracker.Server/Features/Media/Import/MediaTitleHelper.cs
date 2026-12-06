@@ -68,4 +68,27 @@ public static partial class MediaTitleHelper
 
         return title.Trim();
     }
+
+    public static IReadOnlyList<string>? CollectAlternativeTitles(string? mainTitle, params string?[] candidates)
+    {
+        var main = mainTitle?.Trim();
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(main))
+        {
+            seen.Add(main);
+        }
+
+        foreach (var raw in candidates)
+        {
+            var trimmed = raw?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed)) continue;
+            if (seen.Add(trimmed))
+            {
+                list.Add(trimmed);
+            }
+        }
+
+        return list.Count > 0 ? list : null;
+    }
 }

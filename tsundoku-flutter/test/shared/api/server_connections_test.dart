@@ -289,7 +289,6 @@ void main() {
       categoryCache.set('book', [_sampleItem('2')]);
       savedCategoryState['book'] = const SavedCategoryState(
         status: StatusFilter.all(),
-        sort: 'newest',
         groupBy: 'status',
         search: 'dune',
       );

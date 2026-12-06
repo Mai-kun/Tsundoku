@@ -29,12 +29,18 @@ class SeriesStepContext {
   MediaItem item; // изменяется rollback-ом (аналог TS writeCardProgress(context.item…))
   /// Series total before the first pending step: the error rollback target.
   final int previousTotal;
+  final MediaStatus? previousStatus;
   final void Function(String id)? onCommitted;
+  final void Function(MediaItem item, MediaStatus status)? onStatusChange;
+  final void Function(int revertedTotal)? onReverted;
 
   SeriesStepContext({
     required this.item,
     required this.previousTotal,
+    this.previousStatus,
     this.onCommitted,
+    this.onStatusChange,
+    this.onReverted,
   });
 }
 
@@ -123,9 +129,15 @@ class SeriesProgressController {
         final context = _contexts.remove(id);
         ref.read(optimisticProgressProvider.notifier).clear(id);
         if (context != null) {
-          // Roll the raw item back; the card's effect reads this field, so
-          // the visible counter resnaps without any extra plumbing.
+          // Roll the raw item back and notify card/parent if promoted.
           context.item = writeCardProgress(context.item, context.previousTotal);
+          if (context.previousStatus != null &&
+              context.item.status != context.previousStatus) {
+            context.item =
+                context.item.copyWithFields(status: context.previousStatus);
+            context.onStatusChange?.call(context.item, context.previousStatus!);
+          }
+          context.onReverted?.call(context.previousTotal);
           showToast(
             title: ref.read(tProvider).toast.actionFailed,
             description: errorMessage(failure, ref.read(i18nProvider)),
@@ -161,10 +173,19 @@ class SeriesProgressController {
     MediaItem item,
     int delta, {
     void Function(String id)? onCommitted,
+    void Function(MediaItem item, MediaStatus status)? onStatusChange,
+    void Function(int revertedTotal)? onReverted,
   }) {
+    final existing = _contexts[item.id];
     final current = item.totalEpisodesWatched ?? 0;
     final next = current + delta < 0 ? 0 : current + delta;
     if (next == current) return;
+
+    var targetItem = existing?.item ?? item;
+    var resolvedPrevStatus = existing?.previousStatus;
+    final resolvedOnCommitted = onCommitted ?? existing?.onCommitted;
+    final resolvedOnStatusChange = onStatusChange ?? existing?.onStatusChange;
+    final resolvedOnReverted = onReverted ?? existing?.onReverted;
 
     // Rule 1 of the status contract: only the exact 0 → 1 step of the series
     // total implies watching started. The badge flips optimistically here; the
@@ -172,9 +193,12 @@ class SeriesProgressController {
     // an F5) shows the very same status. The flip is announced by an
     // interactive toast with persisted undo / keep-status outcomes.
     if (shouldPromoteToInProgress(current, next) &&
-        item.status != MediaStatus.inProgress) {
-      final previousStatus = item.status;
-      final flipped = item.copyWithFields(status: MediaStatus.inProgress);
+        targetItem.status != MediaStatus.inProgress) {
+      final previousStatus = targetItem.status;
+      resolvedPrevStatus ??= previousStatus;
+      final stepped = writeCardProgress(targetItem, next);
+      final flipped = stepped.copyWithFields(status: MediaStatus.inProgress);
+      resolvedOnStatusChange?.call(flipped, MediaStatus.inProgress);
       notifyAutoInProgress(flipped, previousStatus,
           show: (spec) {
             // Показ тоста выполняется общей infra-инъекцией контроллера.
@@ -184,20 +208,17 @@ class SeriesProgressController {
             undo: () => _revertSeriesPromotion(item, previousStatus),
             keepStatus: () => _keepSeriesProgressOnly(item, previousStatus, next),
           ));
-      // Обновляем контекст на переведённый item.
-      _contexts[item.id] = SeriesStepContext(
-        item: flipped,
-        previousTotal: _contexts[item.id]?.previousTotal ?? current,
-        onCommitted: onCommitted ?? _contexts[item.id]?.onCommitted,
-      );
+      targetItem = flipped;
     }
 
-    final targetItem = _contexts[item.id]?.item ?? item;
     _contexts[item.id] = SeriesStepContext(
       item: writeCardProgress(targetItem, next),
       // Roll back to where the burst started, not to the previous click.
-      previousTotal: _contexts[item.id]?.previousTotal ?? current,
-      onCommitted: onCommitted ?? _contexts[item.id]?.onCommitted,
+      previousTotal: existing?.previousTotal ?? current,
+      previousStatus: resolvedPrevStatus,
+      onCommitted: resolvedOnCommitted,
+      onStatusChange: resolvedOnStatusChange,
+      onReverted: resolvedOnReverted,
     );
     ref.read(optimisticProgressProvider.notifier).apply(item.id, next);
     updateCachedDetailProgressRef(ref, item.id, next);
@@ -210,14 +231,20 @@ class SeriesProgressController {
   /// season is zeroed and the previous status restored — both persisted
   /// server-side.
   Future<void> _revertSeriesPromotion(MediaItem item, MediaStatus previousStatus) async {
+    final existing = _contexts[item.id];
     _getDebouncer(item.id).cancel();
     ref.read(optimisticProgressProvider.notifier).clear(item.id);
     ref.read(mediaDetailCacheProvider).invalidate(item.id);
+    final reverted = writeCardProgress(item, 0).copyWithFields(status: previousStatus);
     _contexts[item.id] = SeriesStepContext(
-      item: writeCardProgress(item, 0).copyWithFields(status: previousStatus),
+      item: reverted,
       previousTotal: 0,
-      onCommitted: _contexts[item.id]?.onCommitted,
+      onCommitted: existing?.onCommitted,
+      onStatusChange: existing?.onStatusChange,
+      onReverted: existing?.onReverted,
     );
+    existing?.onReverted?.call(0);
+    existing?.onStatusChange?.call(reverted, previousStatus);
     try {
       final step = await resolveSeriesStep(ref, item.id, 0);
       if (step != null) {
@@ -236,12 +263,17 @@ class SeriesProgressController {
   /// the debounced write is cancelled) and the previous status is restored.
   Future<void> _keepSeriesProgressOnly(
       MediaItem item, MediaStatus previousStatus, int value) async {
+    final existing = _contexts[item.id];
     _getDebouncer(item.id).cancel();
+    final updated = writeCardProgress(item, value).copyWithFields(status: previousStatus);
     _contexts[item.id] = SeriesStepContext(
-      item: item.copyWithFields(status: previousStatus),
-      previousTotal: _contexts[item.id]?.previousTotal ?? 0,
-      onCommitted: _contexts[item.id]?.onCommitted,
+      item: updated,
+      previousTotal: existing?.previousTotal ?? 0,
+      onCommitted: existing?.onCommitted,
+      onStatusChange: existing?.onStatusChange,
+      onReverted: existing?.onReverted,
     );
+    existing?.onStatusChange?.call(updated, previousStatus);
     try {
       final step = await resolveSeriesStep(ref, item.id, value);
       if (step != null) {

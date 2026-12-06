@@ -91,6 +91,12 @@ final List<_MatchRule> _rules = <_MatchRule>[
   _MatchRule(RegExp(r'mangadex\.org\/title\/([a-f0-9\-]+)', caseSensitive: false),
       'mangadex', 'manga', _m1),
 
+  // MangaUpdates
+  _MatchRule(RegExp(r'mangaupdates\.com\/series\.html\?[^#]*\bid=(\d+)', caseSensitive: false),
+      'mangaupdates', 'manga', _m1),
+  _MatchRule(RegExp(r'mangaupdates\.com\/series\/([a-z0-9]+)', caseSensitive: false),
+      'mangaupdates', 'manga', _m1),
+
   // TMDb
   _MatchRule(RegExp(r'themoviedb\.org\/movie\/(\d+)', caseSensitive: false),
       'tmdb', 'movie', _m1),

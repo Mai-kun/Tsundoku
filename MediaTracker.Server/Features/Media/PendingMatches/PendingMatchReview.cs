@@ -35,7 +35,20 @@ public sealed record DuplicateConflictDto(
     string ExistingTitle,
     string? IncomingSource,
     string? IncomingExternalId,
-    string? IncomingTitle);
+    string? IncomingTitle,
+    int? MatchPercentage = null,
+    string? MatchReason = null,
+    string? ExistingOriginalTitle = null,
+    string? ExistingCoverUrl = null,
+    string? ExistingAuthor = null,
+    int? ExistingReleaseYear = null,
+    int? ExistingTotalCount = null,
+    int? ExistingScore = null,
+    string? IncomingOriginalTitle = null,
+    string? IncomingCoverUrl = null,
+    string? IncomingAuthor = null,
+    int? IncomingReleaseYear = null,
+    int? IncomingTotalCount = null);
 
 /// <summary>
 /// One row of the "review ambiguous matches" screen: the library title as the user imported it plus
@@ -342,15 +355,16 @@ internal static class PendingMatchEnrichment
             try
             {
                 var rateLimiter = sp.GetService<RateLimitTracker>();
-                var status = rateLimiter?.GetStatus(source);
-                if (status is not null && status.Remaining <= 2 && status.ResetSecondsRemaining > 0)
+                if (rateLimiter is not null)
                 {
-                    var waitSec = status.ResetSecondsRemaining;
-                    progress?.Report(new JobProgressDto(
-                        Guid.Empty, null, string.Empty, 20,
-                        $"Ожидание сброса лимита {status.Provider} ({waitSec} сек)...",
-                        JobStatus.Running, DateTime.MinValue, null));
-                    await Task.Delay(TimeSpan.FromSeconds(waitSec + 2), ct);
+                    await rateLimiter.WaitForReserveAsync(source, ct, RateLimitTracker.DefaultSafetyReserve, (status, waitSec) =>
+                    {
+                        progress?.Report(new JobProgressDto(
+                            Guid.Empty, null, string.Empty, 20,
+                            $"Ожидание сброса лимита {status.Provider} ({waitSec} сек)...",
+                            JobStatus.Running, DateTime.MinValue, null));
+                        return Task.CompletedTask;
+                    });
                 }
 
                 return await aggregator.GetDetailsAsync(type, externalId, title, ct, source);
@@ -554,6 +568,16 @@ public sealed class MergeDuplicateHandler(
         MergeSources(existing, duplicate);
         var seasonsAdded = EnrichGaps(existing, duplicate);
         MergeRatings(existing, duplicate);
+        if (existing.Score is null or <= 0 && duplicate.Score is >= 1 and <= 10)
+        {
+            existing.Score = duplicate.Score;
+        }
+        var altCandidates = new List<string?> { duplicate.Title, duplicate.OriginalTitle };
+        if (duplicate is Manga dm) altCandidates.Add(dm.RomajiTitle);
+        else if (duplicate is Movie dmv) altCandidates.Add(dmv.RomajiTitle);
+        else if (duplicate is TvShow dtv) altCandidates.Add(dtv.RomajiTitle);
+        altCandidates.AddRange(MediaMetadataApplier.DeserializeAltTitles(duplicate.AltTitles));
+        MediaMetadataApplier.UpdateAltTitles(existing, [.. altCandidates]);
 
         existing.MarkUpdated();
         await db.UpdateMediaItemAsync(existing, ct);

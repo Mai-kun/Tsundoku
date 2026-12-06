@@ -21,8 +21,9 @@ import '../../shared/ui/segmented_control.dart';
 /// `lg:`-граница Tailwind (Svelte-классы перестраивают разметку по ней).
 const double _lgBreakpoint = 1024;
 
-/// Кривая slide-индикатора (CSS cubic-bezier(0.2, 0, 0, 1)).
-const Cubic _indicatorCurve = Cubic(0.2, 0, 0, 1);
+/// Кривая slide-индикатора (CSS cubic-bezier(0.2, 0, 0, 1) / easeOutCubic).
+const Curve _indicatorCurve = Curves.easeOutCubic;
+const Duration _indicatorDuration = Duration(milliseconds: 220);
 
 class Sidebar extends ConsumerStatefulWidget {
   final AppView activeView;
@@ -45,18 +46,89 @@ class _SidebarState extends ConsumerState<Sidebar> {
   final OverlayPortalController _toolsPortal = OverlayPortalController();
   final GlobalKey _railKey = GlobalKey();
 
+  final GlobalKey _desktopStackKey = GlobalKey();
+  final GlobalKey _mobileStackKey = GlobalKey();
+  final GlobalKey _mobileToolsStackKey = GlobalKey();
+
+  final Map<AppView, GlobalKey> _desktopItemKeys = <AppView, GlobalKey>{};
+  final Map<AppView, GlobalKey> _mobileItemKeys = <AppView, GlobalKey>{};
+  final Map<AppView, GlobalKey> _mobileToolsItemKeys = <AppView, GlobalKey>{};
+
+  Rect? _desktopIndicatorRect;
+  Rect? _mobileIndicatorRect;
+  Rect? _mobileToolsIndicatorRect;
+  Size? _lastDesktopSize;
+  Size? _lastMobileSize;
+  bool _measureScheduled = false;
+
+  GlobalKey _keyFor(Map<AppView, GlobalKey> map, AppView view) =>
+      map.putIfAbsent(view, GlobalKey.new);
+
   @override
   void initState() {
     super.initState();
     // Конфигурация вынесенных категорий лениво тянется при монтировании
     // сайдбара ($effect → loadNavigationCategories).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref
-            .read(navigationCategoriesProvider.notifier)
-            .loadNavigationCategories();
-      }
+      if (!mounted) return;
+      ref
+          .read(navigationCategoriesProvider.notifier)
+          .loadNavigationCategories();
+      _measureAllIndicators();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant Sidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeView != widget.activeView) {
+      _scheduleMeasure();
+    }
+  }
+
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (mounted) _measureAllIndicators();
+    });
+  }
+
+  Rect? _computeRect(GlobalKey stackKey, Map<AppView, GlobalKey> itemKeys) {
+    final itemKey = itemKeys[widget.activeView];
+    if (itemKey == null) return null;
+    final stackBox =
+        stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final itemBox = itemKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stackBox == null ||
+        !stackBox.hasSize ||
+        !stackBox.attached ||
+        itemBox == null ||
+        !itemBox.hasSize ||
+        !itemBox.attached) {
+      return null;
+    }
+    return itemBox.localToGlobal(Offset.zero, ancestor: stackBox) &
+        itemBox.size;
+  }
+
+  void _measureAllIndicators() {
+    final nextDesktop = _computeRect(_desktopStackKey, _desktopItemKeys);
+    final nextMobile = _computeRect(_mobileStackKey, _mobileItemKeys);
+    final nextTools = _toolsOpen
+        ? _computeRect(_mobileToolsStackKey, _mobileToolsItemKeys)
+        : null;
+
+    if (nextDesktop != _desktopIndicatorRect ||
+        nextMobile != _mobileIndicatorRect ||
+        nextTools != _mobileToolsIndicatorRect) {
+      setState(() {
+        _desktopIndicatorRect = nextDesktop;
+        _mobileIndicatorRect = nextMobile;
+        _mobileToolsIndicatorRect = nextTools;
+      });
+    }
   }
 
   void _navigate(AppView view) {
@@ -83,10 +155,14 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final promotedByParent = _promotedAfterBase();
 
     // ---------- Главная навигация (icons-only на мобайле, с лейблами на lg) ----------
-    List<Widget> mainNavChildren(bool desktop) {
+    List<Widget> mainNavChildren(
+      bool desktop,
+      Map<AppView, GlobalKey> itemKeys,
+    ) {
       final children = <Widget>[];
       void nav(AppView view, String label, IconData icon) {
         children.add(_NavItem(
+          itemKey: _keyFor(itemKeys, view),
           view: view,
           label: label,
           icon: icon,
@@ -102,6 +178,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
         for (final sub
             in promotedByParent[parent] ?? const <PromotedSubcategory>[]) {
           children.add(_NavItem(
+            itemKey: _keyFor(itemKeys, sub.id),
             view: sub.id,
             label: sub.label,
             icon: promotedIcon(sub.icon),
@@ -130,9 +207,15 @@ class _SidebarState extends ConsumerState<Sidebar> {
     }
 
     // ---------- Инструменты ----------
-    Widget toolsItem(AppView view, String label, IconData icon,
-        {double py = 8}) {
+    Widget toolsItem(
+      AppView view,
+      String label,
+      IconData icon, {
+      required Map<AppView, GlobalKey> itemKeys,
+      double py = 8,
+    }) {
       return _NavItem(
+        itemKey: _keyFor(itemKeys, view),
         view: view,
         label: label,
         icon: icon,
@@ -157,12 +240,19 @@ class _SidebarState extends ConsumerState<Sidebar> {
         th: th,
         onNavigate: (_) => widget.onCreate(),
       ),
-      toolsItem(AppViews.stats, t.navigation.stats, LucideIcons.barChart3),
-      toolsItem(AppViews.lists, t.navigation.lists, LucideIcons.list),
-      toolsItem(AppViews.history, t.navigation.history, LucideIcons.history),
-      toolsItem(AppViews.calendar, t.navigation.calendar, LucideIcons.calendarDays),
-      toolsItem(AppViews.goals, t.navigation.goals, LucideIcons.trophy),
-      toolsItem(AppViews.settings, t.navigation.settings, LucideIcons.settings),
+      toolsItem(AppViews.stats, t.navigation.stats, LucideIcons.barChart3,
+          itemKeys: _desktopItemKeys),
+      toolsItem(AppViews.lists, t.navigation.lists, LucideIcons.list,
+          itemKeys: _desktopItemKeys),
+      toolsItem(AppViews.history, t.navigation.history, LucideIcons.history,
+          itemKeys: _desktopItemKeys),
+      toolsItem(
+          AppViews.calendar, t.navigation.calendar, LucideIcons.calendarDays,
+          itemKeys: _desktopItemKeys),
+      toolsItem(AppViews.goals, t.navigation.goals, LucideIcons.trophy,
+          itemKeys: _desktopItemKeys),
+      toolsItem(AppViews.settings, t.navigation.settings, LucideIcons.settings,
+          itemKeys: _desktopItemKeys),
     ];
 
     final Widget toolsColumn = Column(
@@ -180,59 +270,96 @@ class _SidebarState extends ConsumerState<Sidebar> {
     );
 
     if (isDesktop) {
-      final navItems = mainNavChildren(true);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding:
-                const EdgeInsets.only(left: 12, right: 12, bottom: 24), // px-3 pb-7
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Tsundoku',
-                  style: TextStyle(
-                    fontSize: 14, // text-sm
-                    fontWeight: FontWeight.w700, // font-bold
-                    letterSpacing: -0.025 * 14, // tracking-tight
-                    color: th.textPrimary, // text-ink
-                  ),
+      final navItems = mainNavChildren(true, _desktopItemKeys);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (_lastDesktopSize != constraints.biggest) {
+            _lastDesktopSize = constraints.biggest;
+            _scheduleMeasure();
+          }
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Stack(
+                  key: _desktopStackKey,
+                  children: [
+                    if (_desktopIndicatorRect != null)
+                      AnimatedPositioned(
+                        duration: _indicatorDuration,
+                        curve: _indicatorCurve,
+                        left: _desktopIndicatorRect!.left,
+                        top: _desktopIndicatorRect!.top,
+                        width: _desktopIndicatorRect!.width,
+                        height: _desktopIndicatorRect!.height,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: th.accentBright.withAlpha(38), // bg-accent-bright/15
+                              borderRadius: BorderRadius.circular(6), // rounded-md
+                            ),
+                          ),
+                        ),
+                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(
+                              left: 12, right: 12, bottom: 24), // px-3 pb-7
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tsundoku',
+                                style: TextStyle(
+                                  fontSize: 14, // text-sm
+                                  fontWeight: FontWeight.w700, // font-bold
+                                  letterSpacing: -0.025 * 14, // tracking-tight
+                                  color: th.textPrimary, // text-ink
+                                ),
+                              ),
+                              const SizedBox(height: 4), // mt-1
+                              Text(
+                                t.navigation.brand.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.18 * 10, // tracking-[0.18em]
+                                  color: th.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        for (int i = 0; i < navItems.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 4),
+                          navItems[i],
+                        ],
+                        const Spacer(),
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: th.borderSubtle), // border-border
+                            ),
+                          ),
+                          padding: const EdgeInsets.only(top: 16), // pt-4
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              toolsLabel,
+                              toolsColumn,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4), // mt-1
-                Text(
-                  t.navigation.brand.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.18 * 10, // tracking-[0.18em]
-                    color: th.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (int i = 0; i < navItems.length; i++) ...[
-            if (i > 0) const SizedBox(height: 4),
-            navItems[i],
-          ],
-          const Spacer(),
-          Container(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: th.borderSubtle), // border-border
               ),
             ),
-            padding: const EdgeInsets.only(top: 16), // pt-4
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                toolsLabel,
-                toolsColumn,
-              ],
-            ),
-          ),
-        ],
+          );
+        },
       );
     }
 
@@ -267,84 +394,141 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
+                key: _mobileToolsStackKey,
                 children: [
-                  TsundokuSectionHeader(
-                    t.navigation.toolsLabel,
-                    padding: const EdgeInsets.only(left: 12, right: 12, top: 4, bottom: 4),
+                  if (_mobileToolsIndicatorRect != null)
+                    AnimatedPositioned(
+                      duration: _indicatorDuration,
+                      curve: _indicatorCurve,
+                      left: _mobileToolsIndicatorRect!.left,
+                      top: _mobileToolsIndicatorRect!.top,
+                      width: _mobileToolsIndicatorRect!.width,
+                      height: _mobileToolsIndicatorRect!.height,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: th.accentBright.withAlpha(38),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TsundokuSectionHeader(
+                        t.navigation.toolsLabel,
+                        padding: const EdgeInsets.only(left: 12, right: 12, top: 4, bottom: 4),
+                      ),
+                      // py-2.5 = 10px у мобильных tools-пунктов.
+                      _NavItem(
+                        view: '',
+                        label: t.navigation.create,
+                        icon: LucideIcons.plus,
+                        iconSize: 18,
+                        desktop: true,
+                        active: false,
+                        th: th,
+                        onNavigate: (_) {
+                          setState(() => _toolsOpen = false);
+                          if (_toolsPortal.isShowing) _toolsPortal.hide();
+                          widget.onCreate();
+                        },
+                        py: 10,
+                      ),
+                      toolsItem(AppViews.stats, t.navigation.stats,
+                          LucideIcons.barChart3,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                      toolsItem(AppViews.lists, t.navigation.lists,
+                          LucideIcons.list,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                      toolsItem(AppViews.history, t.navigation.history,
+                          LucideIcons.history,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                      toolsItem(AppViews.calendar, t.navigation.calendar,
+                          LucideIcons.calendarDays,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                      toolsItem(AppViews.goals, t.navigation.goals,
+                          LucideIcons.trophy,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                      toolsItem(AppViews.settings, t.navigation.settings,
+                          LucideIcons.settings,
+                          itemKeys: _mobileToolsItemKeys, py: 10),
+                    ],
                   ),
-                  // py-2.5 = 10px у мобильных tools-пунктов.
-                  _NavItem(
-                    view: '',
-                    label: t.navigation.create,
-                    icon: LucideIcons.plus,
-                    iconSize: 18,
-                    desktop: true,
-                    active: false,
-                    th: th,
-                    onNavigate: (_) {
-                      setState(() => _toolsOpen = false);
-                      if (_toolsPortal.isShowing) _toolsPortal.hide();
-                      widget.onCreate();
-                    },
-                    py: 10,
-                  ),
-                  toolsItem(AppViews.stats, t.navigation.stats,
-                      LucideIcons.barChart3,
-                      py: 10),
-                  toolsItem(AppViews.lists, t.navigation.lists,
-                      LucideIcons.list,
-                      py: 10),
-                  toolsItem(AppViews.history, t.navigation.history,
-                      LucideIcons.history,
-                      py: 10),
-                  toolsItem(AppViews.calendar, t.navigation.calendar,
-                      LucideIcons.calendarDays,
-                      py: 10),
-                  toolsItem(AppViews.goals, t.navigation.goals,
-                      LucideIcons.trophy,
-                      py: 10),
-                  toolsItem(AppViews.settings, t.navigation.settings,
-                      LucideIcons.settings,
-                      py: 10),
                 ],
               ),
             ),
           );
         },
-      child: Row(
-          key: _railKey,
-          mainAxisAlignment: MainAxisAlignment.spaceAround, // justify-around
-          children: mainNavChildren(false) + [_mobileToolsButton(th)],
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (_lastMobileSize != constraints.biggest) {
+            _lastMobileSize = constraints.biggest;
+            _scheduleMeasure();
+          }
+          return Stack(
+            key: _mobileStackKey,
+            children: [
+              if (_mobileIndicatorRect != null)
+                AnimatedPositioned(
+                  duration: _indicatorDuration,
+                  curve: _indicatorCurve,
+                  left: _mobileIndicatorRect!.left,
+                  top: _mobileIndicatorRect!.top,
+                  width: _mobileIndicatorRect!.width,
+                  height: _mobileIndicatorRect!.height,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: th.accentBright.withAlpha(38),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                ),
+              Row(
+                key: _railKey,
+                mainAxisAlignment: MainAxisAlignment.spaceAround, // justify-around
+                children: mainNavChildren(false, _mobileItemKeys) + [_mobileToolsButton(th)],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
   Widget _mobileToolsButton(TsundokuTheme th) {
-    return GestureDetector(
-      onTap: () {
-        setState(() => _toolsOpen = !_toolsOpen);
-        if (_toolsOpen) {
-          _toolsPortal.show();
-        } else if (_toolsPortal.isShowing) {
-          _toolsPortal.hide();
-        }
-      },
-      child: Semantics(
-        label: ref.watch(tProvider).navigation.toolsLabel,
-        button: true,
-        child: Container(
-          width: 40, // h-10 w-10
-          height: 40,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            color: Colors.transparent,
-          ),
-          child: Icon(
-            LucideIcons.menu, // Menu size={18}
-            size: 18,
-            color: th.textMuted,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          setState(() => _toolsOpen = !_toolsOpen);
+          if (_toolsOpen) {
+            _toolsPortal.show();
+            _scheduleMeasure();
+          } else if (_toolsPortal.isShowing) {
+            _toolsPortal.hide();
+          }
+        },
+        child: Semantics(
+          label: ref.watch(tProvider).navigation.toolsLabel,
+          button: true,
+          child: Container(
+            width: 40, // h-10 w-10
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              color: Colors.transparent,
+            ),
+            child: Icon(
+              LucideIcons.menu, // Menu size={18}
+              size: 18,
+              color: th.textMuted,
+            ),
           ),
         ),
       ),
@@ -356,6 +540,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
 /// text-[#a5b4fc] (text и иконка), неактивный — text-muted,
 /// hover:bg-card/60 + hover:text-ink.
 class _NavItem extends StatefulWidget {
+  final GlobalKey? itemKey;
   final AppView view;
   final String label;
   final IconData icon;
@@ -367,6 +552,7 @@ class _NavItem extends StatefulWidget {
   final double py;
 
   const _NavItem({
+    this.itemKey,
     required this.view,
     required this.label,
     required this.icon,
@@ -386,35 +572,44 @@ class _NavItemState extends State<_NavItem> {
   bool _hovered = false;
 
   @override
+  void didUpdateWidget(covariant _NavItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _hovered) {
+      _hovered = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final th = widget.th;
     final active = widget.active;
     final hovered = _hovered && !active;
 
-    // itemClass: активный — #a5b4fc (text + icon), неактивный — text-muted,
-    // hover — text-ink + bg-card/60.
+    // itemClass: активный — #a5b4fc (фон задаёт скользящий индикатор Stack'а),
+    // неактивный — text-muted, hover — bg-card/60 + text-ink строго через MouseRegion.
     final color = active
         ? const Color(0xFFA5B4FC) // text-[#a5b4fc]
         : hovered
             ? th.textPrimary // hover:text-ink
             : th.textMuted; // text-muted
-    final bg = active
-        ? th.accentBright.withAlpha(38) // bg-accent-bright/15
-        : hovered
-            ? th.bgCard.withAlpha(153) // hover:bg-card/60
-            : Colors.transparent;
+    final bg = hovered
+        ? th.bgCard.withAlpha(153) // hover:bg-card/60
+        : Colors.transparent;
 
     return Padding(
       padding: widget.desktop
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 4),
       child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => widget.onNavigate(widget.view),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            key: widget.itemKey,
+            duration: _indicatorDuration,
             curve: _indicatorCurve,
             height: 40, // h-10
             decoration: BoxDecoration(
@@ -425,25 +620,33 @@ class _NavItemState extends State<_NavItem> {
               horizontal: 12, // lg:px-3
               vertical: widget.py,
             ),
-            child: Row(
-              children: [
-                Icon(widget.icon, size: widget.iconSize, color: color),
-                if (widget.desktop) ...[
-                  const SizedBox(width: 12), // lg:gap-3
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis, // truncate
-                      style: TextStyle(
-                        fontSize: 14, // text-sm
-                        fontWeight: FontWeight.w500, // font-medium
-                        color: color,
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: color),
+              duration: _indicatorDuration,
+              curve: _indicatorCurve,
+              builder: (context, animColor, _) {
+                final fg = animColor ?? color;
+                return Row(
+                  children: [
+                    Icon(widget.icon, size: widget.iconSize, color: fg),
+                    if (widget.desktop) ...[
+                      const SizedBox(width: 12), // lg:gap-3
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis, // truncate
+                          style: TextStyle(
+                            fontSize: 14, // text-sm
+                            fontWeight: FontWeight.w500, // font-medium
+                            color: fg,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ],
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ),

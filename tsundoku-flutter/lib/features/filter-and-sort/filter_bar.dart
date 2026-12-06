@@ -23,7 +23,8 @@ import '../../shared/ui/badge.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/text_field.dart';
 import '../../shared/ui/total_badge.dart';
-import '../../views/category_model.dart' show LibrarySort;
+import '../../views/category_model.dart' show SortRule, defaultSortPriorities;
+import 'sort_priority_popover.dart';
 
 /// TS-union `GroupBy = "status" | "franchise" | "all"` — открытый строковый
 /// union (конвенция решения #2).
@@ -34,21 +35,6 @@ const String groupByFranchise = 'franchise';
 const String groupByAll = 'all';
 
 /// SORT_ICONS/GROUP_ICONS (script module) — 1-в-1.
-IconData sortIcon(String sort) {
-  switch (sort) {
-    case 'newest':
-      return LucideIcons.arrowDown;
-    case 'oldest':
-      return LucideIcons.arrowUp;
-    case 'rating':
-      return LucideIcons.star;
-    case 'title':
-      return LucideIcons.type;
-    default:
-      return LucideIcons.arrowDown;
-  }
-}
-
 IconData groupIcon(String group) {
   switch (group) {
     case groupByStatus:
@@ -64,7 +50,7 @@ IconData groupIcon(String group) {
 
 class FilterBar extends ConsumerStatefulWidget {
   final StatusFilter status;
-  final LibrarySort sort;
+  final List<SortRule> sortPriorities;
   final GroupBy groupBy;
   final String search;
   final Map<StatusFilter, int> counts;
@@ -77,21 +63,21 @@ class FilterBar extends ConsumerStatefulWidget {
   final int? shownCount;
 
   final void Function(StatusFilter status) onStatusChange;
-  final void Function(LibrarySort sort) onSortChange;
+  final void Function(List<SortRule> priorities) onSortPrioritiesChange;
   final void Function(GroupBy groupBy)? onGroupByChange;
   final void Function(String query) onSearchChange;
 
   const FilterBar({
     super.key,
     required this.status,
-    required this.sort,
+    this.sortPriorities = defaultSortPriorities,
     this.groupBy = groupByStatus,
     required this.search,
     this.counts = const {},
     this.totalCount,
     this.shownCount,
     required this.onStatusChange,
-    required this.onSortChange,
+    required this.onSortPrioritiesChange,
     this.onGroupByChange,
     required this.onSearchChange,
   });
@@ -127,7 +113,11 @@ class _FilterBarState extends ConsumerState<FilterBar> {
 
   void _debouncedSearch(String value) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+    if (value.trim().isEmpty) {
+      widget.onSearchChange(value);
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () {
       widget.onSearchChange(value);
     });
   }
@@ -154,13 +144,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
 
     final statusOptions = <PopoverOption<StatusFilter>>[
       for (final s in _statuses) PopoverOption(value: s, label: _labelForStatus(s, t)),
-    ];
-
-    final sortOptions = <PopoverOption<LibrarySort>>[
-      PopoverOption(value: 'newest', label: t.sort.newest, leading: sortIcon('newest')),
-      PopoverOption(value: 'oldest', label: t.sort.oldest, leading: sortIcon('oldest')),
-      PopoverOption(value: 'rating', label: t.sort.rating, leading: sortIcon('rating')),
-      PopoverOption(value: 'title', label: t.sort.title, leading: sortIcon('title')),
     ];
 
     final count = widget.counts[widget.status];
@@ -249,21 +232,9 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   ),
                 ),
                 const SizedBox(width: 8), // gap-2
-                TsundokuPopoverMenu<LibrarySort>(
-                  id: 'library-sort',
-                  options: sortOptions,
-                  selected: widget.sort,
-                  onSelect: (value) => widget.onSortChange(value),
-                  label: t.sort.label,
-                  placement: PopoverPlacement.bottomEnd,
-                  openOnHover: true,
-                  closeDelay: 220,
-                  trigger: (context, ctx) => _IconButtonTrigger(
-                    tooltip: t.sort.label,
-                    icon: sortIcon(widget.sort),
-                    th: th,
-                    showTooltip: !ctx.isOpen,
-                  ),
+                SortPriorityPopover(
+                  priorities: widget.sortPriorities,
+                  onChanged: widget.onSortPrioritiesChange,
                 ),
               ],
             ),
@@ -293,15 +264,20 @@ class _IconButtonTrigger extends StatelessWidget {
     // Кнопка — визуал: тап должен уходить в GestureDetector поповера —
     // IgnorePointer исключает кнопку из арены жестов (🐛 #6).
     final body = IgnorePointer(
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: th.bgElevated,
+          color: !showTooltip ? th.bgHover : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)), // white/10
+          border: Border.all(
+              color: !showTooltip
+                  ? th.accent.withAlpha(102)
+                  : Colors.white.withAlpha(26)), // white/10
         ),
-        child: Icon(icon, size: 16, color: th.textMuted),
+        child: Icon(icon, size: 16, color: !showTooltip ? th.textPrimary : th.textMuted),
       ),
     );
     if (showTooltip && tooltip.isNotEmpty) {
@@ -330,14 +306,18 @@ class _StatusTrigger extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final open = !showTooltip;
     final body = IgnorePointer(
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: th.bgElevated,
+          color: open ? th.bgHover : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)), // white/10
+          border: Border.all(
+              color: open ? th.accent.withAlpha(102) : Colors.white.withAlpha(26)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -362,10 +342,15 @@ class _StatusTrigger extends StatelessWidget {
               ),
             ],
             const SizedBox(width: 6),
-            Icon(
-              LucideIcons.chevronDown,
-              size: 14,
-              color: th.textMuted,
+            AnimatedRotation(
+              turns: open ? 0.5 : 0.0,
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                LucideIcons.chevronDown,
+                size: 14,
+                color: open ? th.textPrimary : th.textMuted,
+              ),
             ),
           ],
         ),
@@ -382,7 +367,7 @@ class _StatusTrigger extends StatelessWidget {
 }
 
 /// Поле поиска: bg-field border-white/10 rounded-lg h-10 pl-9, Search 18px
-/// внутри рамки слева, debounce 300ms снаружи.
+/// внутри рамки слева, кнопка мгновенной очистки при непустом вводе.
 class _SearchField extends StatefulWidget {
   final String initial;
   final String hint;
@@ -422,15 +407,38 @@ class _SearchFieldState extends State<_SearchField> {
   @override
   Widget build(BuildContext context) {
     final th = widget.th;
-    return TsundokuTextField(
-      controller: _controller,
-      height: 36,
-      onChanged: widget.onChanged,
-      placeholder: widget.hint,
-      prefixIcon: Icon(
-        LucideIcons.search,
-        size: 16,
-        color: th.textMuted,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _controller,
+      builder: (context, val, _) => TsundokuTextField(
+        controller: _controller,
+        height: 36,
+        onChanged: widget.onChanged,
+        placeholder: widget.hint,
+        prefixIcon: Icon(
+          LucideIcons.search,
+          size: 16,
+          color: th.textMuted,
+        ),
+        suffix: val.text.isEmpty
+            ? null
+            : MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _controller.clear();
+                    widget.onChanged('');
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      LucideIcons.x,
+                      size: 14,
+                      color: th.textMuted,
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

@@ -29,6 +29,8 @@ namespace MediaTracker.Server.Features.Settings.UnifiedConfig;
 [JsonSerializable(typeof(ReadingAndPaceSettings))]
 [JsonSerializable(typeof(MediaDetailSettings))]
 [JsonSerializable(typeof(LibraryViewSettings))]
+[JsonSerializable(typeof(SortPriorityRuleSetting))]
+[JsonSerializable(typeof(List<SortPriorityRuleSetting>))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(Dictionary<string, bool>))]
 [JsonSerializable(typeof(Dictionary<string, List<string>>))]

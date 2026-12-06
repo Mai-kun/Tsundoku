@@ -88,13 +88,16 @@ public static class ServiceCollectionExtensions
         // than the cover downloader because the response reaches the browser live.
         services.AddHttpClient("ExternalImageProxy", client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(10);
+            client.Timeout = TimeSpan.FromSeconds(25);
         })
         .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
         {
             // Превью внешнего поиска: та же доменная маршрутизация, что и у скачивания обложек.
             UseProxy = true,
             Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
+            MaxConnectionsPerServer = 32,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
         });
 
         services.AddScoped<IBackupService, BackupService>();

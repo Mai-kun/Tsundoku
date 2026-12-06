@@ -47,10 +47,26 @@ public static class SmartListEvaluator
         // Single allocation: one list built in one pass, then sorted in place.
         var filtered = new List<MediaItem>(allItems is ICollection<MediaItem> col ? col.Count : 128);
 
+        // Bitmasks turn O(k) category/status list scans per item into single integer bitwise tests.
+        bool hasCategoryFilter = query.Categories is { Count: > 0 };
+        int categoryMask = hasCategoryFilter ? BuildCategoryMask(query.Categories!) : 0;
+        if (hasCategoryFilter && categoryMask == 0)
+        {
+            return [];
+        }
+
+        bool hasStatusFilter = query.Statuses is { Count: > 0 };
+        int statusMask = 0;
+        if (hasStatusFilter)
+        {
+            foreach (var s in query.Statuses!) statusMask |= 1 << (int)s;
+        }
+
         // Pre-compute target genres once: each query value goes through the resolver, so the
         // filter matches titles by canonical slug ("comics", "fantasy") and by the typed name
         // ("Комиксы", "Фэнтези") alike — the raw needle stays in the set for legacy rows.
         HashSet<string>? targetGenres = null;
+        HashSet<string>.AlternateLookup<ReadOnlySpan<char>> targetGenresSpan = default;
         if (query.Genres is { Count: > 0 } genres)
         {
             targetGenres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -64,11 +80,13 @@ public static class SmartListEvaluator
                     targetGenres.Add(slug);
                 }
             }
+            targetGenresSpan = targetGenres.GetAlternateLookup<ReadOnlySpan<char>>();
         }
 
         // Caches the match verdict per raw item-genre string within this call so repeated
-        // genres are resolved once instead of once-per-item.
+        // genres are resolved once instead of once-per-item; span lookup avoids allocations on hits.
         Dictionary<string, bool>? genreNormCache = null;
+        Dictionary<string, bool>.AlternateLookup<ReadOnlySpan<char>> genreCacheSpan = default;
 
         // Resolve sort direction and key selector up front so the loop is branch-free.
         bool desc = !string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase);
@@ -89,16 +107,15 @@ public static class SmartListEvaluator
         foreach (var item in allItems)
         {
             // Categories
-            if (query.Categories is { Count: > 0 } cats && !MatchesCategory(item, cats)) continue;
+            if (hasCategoryFilter && (categoryMask & ItemCategoryBit(item)) == 0) continue;
 
             // Statuses
-            if (query.Statuses is { Count: > 0 } statuses && !statuses.Contains(item.Status)) continue;
+            if (hasStatusFilter && (statusMask & (1 << (int)item.Status)) == 0) continue;
 
             // Release status of the work itself (finished / ongoing / announced). Stored values vary
             // by provider — AniList writes FINISHED, offline imports write "Completed" — so both
-            // sides go through the alias map before comparing.
-            if (releaseStatus is { } wanted
-                && !string.Equals(NormalizeReleaseStatus(item.ReleaseStatus), wanted, StringComparison.Ordinal))
+            // sides go through the alias map without heap allocations per item.
+            if (releaseStatus is { } wanted && !ReleaseStatusEquals(item.ReleaseStatus, wanted))
             {
                 continue;
             }
@@ -117,30 +134,33 @@ public static class SmartListEvaluator
             // External rating
             if (minExt is { } minExtVal && (item.ExternalRating is null || item.ExternalRating < minExtVal)) continue;
 
-            // Genres — intersection against the pre-resolved target set. Inline scan over
-            // ','/';' segments avoids ExtractGenres' per-part string[] allocations; resolution
-            // results are cached so each unique genre string is resolved once per call.
+            // Genres — intersection against the pre-resolved target set using zero-alloc span lookup.
             if (targetGenres is not null)
             {
                 var itemGenres = item.Genres;
                 if (string.IsNullOrWhiteSpace(itemGenres)) continue;
                 bool genreMatch = false;
+                var span = itemGenres.AsSpan();
                 int start = 0;
-                for (int i = 0; i <= itemGenres.Length; i++)
+                for (int i = 0; i <= span.Length; i++)
                 {
-                    if (i == itemGenres.Length || itemGenres[i] is ',' or ';')
+                    if (i == span.Length || span[i] is ',' or ';')
                     {
-                        var segment = itemGenres.AsSpan(start, i - start).Trim();
+                        var segment = span[start..i].Trim();
                         if (!segment.IsEmpty)
                         {
-                            if (genreNormCache is null) genreNormCache = new();
-                            var raw = segment.ToString();
-                            if (!genreNormCache.TryGetValue(raw, out bool matches))
+                            if (genreNormCache is null)
                             {
-                                matches = targetGenres.Contains(raw);
+                                genreNormCache = new(StringComparer.Ordinal);
+                                genreCacheSpan = genreNormCache.GetAlternateLookup<ReadOnlySpan<char>>();
+                            }
+
+                            if (!genreCacheSpan.TryGetValue(segment, out bool matches))
+                            {
+                                matches = targetGenresSpan.Contains(segment);
                                 if (!matches)
                                 {
-                                    foreach (var slug in GenreResolver.ResolveForFilter(raw))
+                                    foreach (var slug in GenreResolver.ResolveForFilter(segment))
                                     {
                                         if (targetGenres.Contains(slug))
                                         {
@@ -149,7 +169,7 @@ public static class SmartListEvaluator
                                         }
                                     }
                                 }
-                                genreNormCache[raw] = matches;
+                                genreCacheSpan[segment] = matches;
                             }
                             if (matches)
                             {
@@ -225,14 +245,41 @@ public static class SmartListEvaluator
         return filtered;
     }
 
-    private static string? NormalizeReleaseStatus(string? raw) => raw?.Trim().ToUpperInvariant() switch
+    private static string? NormalizeReleaseStatus(string? raw)
     {
-        null or "" => null,
-        "FINISHED" or "COMPLETED" or "COMPLETE" => "FINISHED",
-        "RELEASING" or "ONGOING" => "RELEASING",
-        "NOT_YET_RELEASED" or "ANNOUNCED" or "UPCOMING" => "NOT_YET_RELEASED",
-        var other => other,
-    };
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var span = raw.AsSpan().Trim();
+        if (span.Equals("FINISHED", StringComparison.OrdinalIgnoreCase)
+            || span.Equals("COMPLETED", StringComparison.OrdinalIgnoreCase)
+            || span.Equals("COMPLETE", StringComparison.OrdinalIgnoreCase))
+            return "FINISHED";
+        if (span.Equals("RELEASING", StringComparison.OrdinalIgnoreCase)
+            || span.Equals("ONGOING", StringComparison.OrdinalIgnoreCase))
+            return "RELEASING";
+        if (span.Equals("NOT_YET_RELEASED", StringComparison.OrdinalIgnoreCase)
+            || span.Equals("ANNOUNCED", StringComparison.OrdinalIgnoreCase)
+            || span.Equals("UPCOMING", StringComparison.OrdinalIgnoreCase))
+            return "NOT_YET_RELEASED";
+        return span.ToString().ToUpperInvariant();
+    }
+
+    private static bool ReleaseStatusEquals(string? raw, string wanted)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var span = raw.AsSpan().Trim();
+        return wanted switch
+        {
+            "FINISHED" => span.Equals("FINISHED", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("COMPLETED", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("COMPLETE", StringComparison.OrdinalIgnoreCase),
+            "RELEASING" => span.Equals("RELEASING", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("ONGOING", StringComparison.OrdinalIgnoreCase),
+            "NOT_YET_RELEASED" => span.Equals("NOT_YET_RELEASED", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("ANNOUNCED", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("UPCOMING", StringComparison.OrdinalIgnoreCase),
+            _ => span.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+        };
+    }
 
     private static void Sort(List<MediaItem> filtered, string? sortBy, bool desc)
     {
@@ -250,24 +297,37 @@ public static class SmartListEvaluator
         filtered.Sort(cmp);
     }
 
-    private static bool MatchesCategory(MediaItem item, List<string> cats)
+    private const int CatAnime = 1 << 0;
+    private const int CatTvShow = 1 << 1;
+    private const int CatMovie = 1 << 2;
+    private const int CatGame = 1 << 3;
+    private const int CatManga = 1 << 4;
+    private const int CatBook = 1 << 5;
+
+    private static int BuildCategoryMask(List<string> cats)
     {
+        var mask = 0;
         foreach (var cat in cats)
         {
-            var matches = cat.ToLowerInvariant() switch
-            {
-                "anime" => item is TvShow { IsAnime: true } or Movie { IsAnime: true },
-                "tvshow" => item is TvShow { IsAnime: false },
-                "movie" => item is Movie { IsAnime: false },
-                "game" => item is VideoGame,
-                "manga" => item is Manga,
-                "book" => item is Book,
-                _ => false,
-            };
-            if (matches) return true;
+            if (cat.Equals("anime", StringComparison.OrdinalIgnoreCase)) mask |= CatAnime;
+            else if (cat.Equals("tvshow", StringComparison.OrdinalIgnoreCase)) mask |= CatTvShow;
+            else if (cat.Equals("movie", StringComparison.OrdinalIgnoreCase)) mask |= CatMovie;
+            else if (cat.Equals("game", StringComparison.OrdinalIgnoreCase)) mask |= CatGame;
+            else if (cat.Equals("manga", StringComparison.OrdinalIgnoreCase)) mask |= CatManga;
+            else if (cat.Equals("book", StringComparison.OrdinalIgnoreCase)) mask |= CatBook;
         }
-        return false;
+        return mask;
     }
+
+    private static int ItemCategoryBit(MediaItem item) => item switch
+    {
+        TvShow show => show.IsAnime ? CatAnime : CatTvShow,
+        Movie movie => movie.IsAnime ? CatAnime : CatMovie,
+        VideoGame => CatGame,
+        Manga => CatManga,
+        Book => CatBook,
+        _ => 0,
+    };
 
     private static bool ContainsCreator(MediaItem item, string needle)
     {

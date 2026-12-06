@@ -148,4 +148,64 @@ void main() {
     expect(bookIndex, greaterThan(0));
     expect(comicsIndex, greaterThan(bookIndex));
   });
+
+  testWidgets(
+      'десктоп: скользящий индикатор переезжает к нижним пунктам и при ресайзе, нет InkWell',
+      (tester) async {
+    String current = 'home';
+    late StateSetter outerSetState;
+
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              outerSetState = setState;
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 240,
+                  child: Sidebar(
+                    activeView: current,
+                    onNavigate: (v) => setState(() => current = v),
+                    onCreate: () {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // Никаких InkWell/Material-фокуса в пунктах сайдбара.
+    expect(find.byType(InkWell), findsNothing);
+
+    final initialPos =
+        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
+    final homeTop = initialPos.top!;
+
+    // Переключаемся на нижний пункт «Настройки».
+    outerSetState(() => current = 'settings');
+    await tester.pumpAndSettle();
+
+    final settingsPos =
+        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
+    expect(settingsPos.top!, greaterThan(homeTop));
+
+    // При изменении высоты окна (Spacer сжимается) плашка пересчитывает top.
+    tester.view.physicalSize = const Size(1440, 800);
+    await tester.pumpAndSettle();
+
+    final resizedPos =
+        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
+    expect(resizedPos.top!, lessThan(settingsPos.top!));
+  });
 }

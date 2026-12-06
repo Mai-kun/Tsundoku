@@ -348,162 +348,27 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
         ? u.changelogNewVersionTitle(version: versionBadge)
         : u.changelogCurrentVersionTitle(version: currentVer);
 
-    final historyItems = _buildHistoryEntries(t, update, targetVer);
+    final historyItems =
+        _buildHistoryEntries(t, update, targetVer).take(5).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: theme.bgSurface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.borderSubtle),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.fileText, size: 15, color: theme.accent),
-                      const SizedBox(width: 8),
-                      Text(
-                        u.changelogTitle,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: theme.accent.withAlpha(28),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: theme.accent.withAlpha(75)),
-                    ),
-                    child: Text(
-                      (releaseTitle != null && releaseTitle.isNotEmpty)
-                          ? releaseTitle
-                          : versionBadge,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: theme.accentSoft,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  if (publishedFormatted.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(10),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.white.withAlpha(20)),
-                      ),
-                      child: Text(
-                        u.changelogPublishedAt(date: publishedFormatted),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                sectionHeading,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (!hasRemoteNotes) ...[
-                const SizedBox(height: 4),
-                Text(
-                  u.changelogFallbackHint,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.textMuted,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.black.withAlpha(45),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white.withAlpha(15)),
-                ),
-                child: _ChangelogMarkdownView(
-                  markdown: effectiveNotes,
-                  theme: theme,
-                ),
-              ),
-              if (split.compareUrl != null) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.textSecondary,
-                      side: BorderSide(color: theme.borderSubtle),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    onPressed: () =>
-                        platformService.openExternalUrl(split.compareUrl!),
-                    icon: const Icon(LucideIcons.gitCompare, size: 13),
-                    label: Text(
-                      u.changelogCompareCommits,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (historyItems.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: theme.bgSurface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.borderSubtle),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.history, size: 15, color: theme.accent),
+                    Icon(LucideIcons.fileText, size: 15, color: theme.accent),
                     const SizedBox(width: 8),
                     Text(
-                      u.changelogHistoryTitle,
+                      u.changelogTitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -512,16 +377,134 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                for (var i = 0; i < historyItems.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  _ReleaseHistoryItemCard(
-                    entry: historyItems[i],
-                    theme: theme,
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: theme.accent.withAlpha(28),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: theme.accent.withAlpha(75)),
                   ),
-                ],
+                  child: Text(
+                    (releaseTitle != null && releaseTitle.isNotEmpty)
+                        ? releaseTitle
+                        : versionBadge,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.accentSoft,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                if (publishedFormatted.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(10),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.white.withAlpha(20)),
+                    ),
+                    child: Text(
+                      u.changelogPublishedAt(date: publishedFormatted),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
               ],
             ),
+            const SizedBox(height: 8),
+            Text(
+              sectionHeading,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: theme.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (!hasRemoteNotes) ...[
+              const SizedBox(height: 4),
+              Text(
+                u.changelogFallbackHint,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.textMuted,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black.withAlpha(45),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white.withAlpha(15)),
+              ),
+              child: _ChangelogMarkdownView(
+                markdown: effectiveNotes,
+                theme: theme,
+              ),
+            ),
+            if (split.compareUrl != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.textSecondary,
+                    side: BorderSide(color: theme.borderSubtle),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  onPressed: () =>
+                      platformService.openExternalUrl(split.compareUrl!),
+                  icon: const Icon(LucideIcons.gitCompare, size: 13),
+                  label: Text(
+                    u.changelogCompareCommits,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (historyItems.isNotEmpty) ...[
+          const Divider(color: Color(0x14FFFFFF), height: 32),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(LucideIcons.history, size: 15, color: theme.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    u.changelogHistoryTitle,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (var i = 0; i < historyItems.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _ReleaseHistoryItemCard(
+                  entry: historyItems[i],
+                  theme: theme,
+                ),
+              ],
+            ],
           ),
         ],
       ],
@@ -552,7 +535,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
           notes: body,
           url: rel.releaseUrl ?? split.compareUrl,
         ));
-        if (results.length >= 4) break;
+        if (results.length >= 5) break;
       }
       if (results.isNotEmpty) return results;
     }
@@ -568,6 +551,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       final notes = _knownVersionNotes(v, isRu: isRu);
       if (notes != null) {
         fallback.add((tag: 'v$v', date: null, notes: notes, url: null));
+        if (fallback.length >= 5) break;
       }
     }
     return fallback;
@@ -600,333 +584,325 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: theme.bgSurface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.borderSubtle),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: _isChecking && update == null
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      u.currentVersion(version: knownVersion),
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.textPrimary,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: _isChecking && update == null
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    u.currentVersion(version: knownVersion),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textPrimary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      u.checking,
-                                      style: TextStyle(fontSize: 12, color: theme.textMuted),
-                                    ),
-                                  ],
-                                )
-                              : update != null
-                                  ? Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          u.currentVersion(version: update.currentVersion),
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: theme.textPrimary,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        if (update.isUpdateAvailable && update.canSelfUpdate) ...[
-                                          Text(
-                                            u.updateAvailable(
-                                              current: update.currentVersion,
-                                              latest: update.latestVersion ?? '',
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF34D399),
-                                            ),
-                                          ),
-                                          if (update.assetSizeBytes != null &&
-                                              update.assetSizeBytes! > 0) ...[
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              u.assetSize(
-                                                size: formatLocalizedFileSize(
-                                                  t,
-                                                  update.assetSizeBytes!,
-                                                ),
-                                              ),
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: theme.textMuted,
-                                              ),
-                                            ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    u.checking,
+                                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                  ),
+                                ],
+                              )
+                            : update != null
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        u.currentVersion(version: update.currentVersion),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.textPrimary,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
                                           ],
-                                        ] else if (update.isUpdateAvailable) ...[
-                                          Text(
-                                            u.updateAvailable(
-                                              current: update.currentVersion,
-                                              latest: update.latestVersion ?? '',
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFFFBBF24),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _resolveUnavailableReason(
-                                              t,
-                                              update.selfUpdateUnavailableReason,
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFFF87171),
-                                            ),
-                                          ),
-                                        ] else
-                                          Text(
-                                            u.upToDate,
-                                            style: TextStyle(fontSize: 12, color: theme.textMuted),
-                                          ),
-                                      ],
-                                    )
-                                  : Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      if (update.isUpdateAvailable && update.canSelfUpdate) ...[
                                         Text(
-                                          u.currentVersion(version: knownVersion),
-                                          style: TextStyle(
-                                            fontSize: 14,
+                                          u.updateAvailable(
+                                            current: update.currentVersion,
+                                            latest: update.latestVersion ?? '',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: theme.textPrimary,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
+                                            color: Color(0xFF34D399),
+                                          ),
+                                        ),
+                                        if (update.assetSizeBytes != null &&
+                                            update.assetSizeBytes! > 0) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            u.assetSize(
+                                              size: formatLocalizedFileSize(
+                                                t,
+                                                update.assetSizeBytes!,
+                                              ),
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: theme.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ] else if (update.isUpdateAvailable) ...[
+                                        Text(
+                                          u.updateAvailable(
+                                            current: update.currentVersion,
+                                            latest: update.latestVersion ?? '',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFFFBBF24),
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          u.loadFailed,
-                                          style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                          _resolveUnavailableReason(
+                                            t,
+                                            update.selfUpdateUnavailableReason,
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFFF87171),
+                                          ),
                                         ),
-                                      ],
-                                    ),
+                                      ] else
+                                        Text(
+                                          u.upToDate,
+                                          style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                        ),
+                                    ],
+                                  )
+                                : Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        u.currentVersion(version: knownVersion),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.textPrimary,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        u.loadFailed,
+                                        style: TextStyle(fontSize: 13, color: theme.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                      ),
+                      const SizedBox(width: 16),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.textSecondary,
+                          side: BorderSide(color: theme.borderSubtle),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        const SizedBox(width: 16),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: theme.textSecondary,
-                            side: BorderSide(color: theme.borderSubtle),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        onPressed: (_isChecking || _isApplying) ? null : _handleCheckUpdate,
+                        icon: _isChecking
+                            ? const SizedBox(
+                                width: 13,
+                                height: 13,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(LucideIcons.refreshCw, size: 13),
+                        label: Text(u.checkButton, style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  if (update != null && update.isUpdateAvailable && update.canSelfUpdate) ...[
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: theme.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                          onPressed: (_isChecking || _isApplying) ? null : _handleCheckUpdate,
-                          icon: _isChecking
+                          onPressed: _isApplying ? null : _handleApplyUpdate,
+                          icon: _isApplying
                               ? const SizedBox(
-                                  width: 13,
-                                  height: 13,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                              : const Icon(LucideIcons.refreshCw, size: 13),
-                          label: Text(u.checkButton, style: const TextStyle(fontSize: 12)),
+                              : const Icon(LucideIcons.download, size: 14),
+                          label: Text(
+                            u.installButton,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
                         ),
-                      ],
-                    ),
-                    if (update != null && update.isUpdateAvailable && update.canSelfUpdate) ...[
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.accent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        if (update.releaseUrl != null && update.releaseUrl!.isNotEmpty)
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: theme.textSecondary,
+                              side: BorderSide(color: theme.borderSubtle),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                            onPressed: _isApplying ? null : _handleApplyUpdate,
-                            icon: _isApplying
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(LucideIcons.download, size: 14),
-                            label: Text(
-                              u.installButton,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                            ),
+                            onPressed: _isApplying
+                                ? null
+                                : () => platformService.openExternalUrl(update.releaseUrl!),
+                            icon: const Icon(LucideIcons.externalLink, size: 14),
+                            label: Text(u.openOnGithub, style: const TextStyle(fontSize: 13)),
                           ),
-                          if (update.releaseUrl != null && update.releaseUrl!.isNotEmpty)
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: theme.textSecondary,
-                                side: BorderSide(color: theme.borderSubtle),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              onPressed: _isApplying
-                                  ? null
-                                  : () => platformService.openExternalUrl(update.releaseUrl!),
-                              icon: const Icon(LucideIcons.externalLink, size: 14),
-                              label: Text(u.openOnGithub, style: const TextStyle(fontSize: 13)),
-                            ),
-                        ],
-                      ),
-                      if (_isApplying && progress != null) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(40),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: theme.borderSubtle),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      _resolveStageLabel(t, progress.stage),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    _formatProgressMetrics(t, progress),
+                      ],
+                    ),
+                    if (_isApplying && progress != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(40),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: theme.borderSubtle),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _resolveStageLabel(t, progress.stage),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: theme.textSecondary,
-                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                      color: theme.textPrimary,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: TweenAnimationBuilder<double>(
-                                  tween: Tween<double>(
-                                    end: progress.percent.clamp(0, 100) / 100.0,
-                                  ),
-                                  duration: const Duration(milliseconds: 180),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (context, value, _) => LinearProgressIndicator(
-                                    value: value,
-                                    minHeight: 6,
-                                    color: theme.accent,
-                                    backgroundColor: theme.bgElevated,
-                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (_applyError != null) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF87171).withAlpha(20),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFF87171).withAlpha(90)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                LucideIcons.circleAlert,
-                                size: 16,
-                                color: Color(0xFFF87171),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _applyError!,
-                                  style: const TextStyle(
+                                const SizedBox(width: 12),
+                                Text(
+                                  _formatProgressMetrics(t, progress),
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFFF87171),
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.textSecondary,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFF87171),
-                                  side: BorderSide(color: const Color(0xFFF87171).withAlpha(120)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  end: progress.percent.clamp(0, 100) / 100.0,
                                 ),
-                                onPressed: _isApplying ? null : _handleApplyUpdate,
-                                icon: const Icon(LucideIcons.rotateCcw, size: 13),
-                                label: Text(u.retryButton, style: const TextStyle(fontSize: 12)),
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, _) => LinearProgressIndicator(
+                                  value: value,
+                                  minHeight: 6,
+                                  color: theme.accent,
+                                  backgroundColor: theme.bgElevated,
+                                ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ] else if (update != null &&
-                        update.isUpdateAvailable &&
-                        update.releaseUrl != null &&
-                        update.releaseUrl!.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.accent,
-                          side: BorderSide(color: theme.accent.withAlpha(100)),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
-                        icon: const Icon(LucideIcons.externalLink, size: 14),
-                        label: Text(u.openOnGithub),
                       ),
                     ],
+                    if (_applyError != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF87171).withAlpha(20),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFF87171).withAlpha(90)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.circleAlert,
+                              size: 16,
+                              color: Color(0xFFF87171),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _applyError!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFFF87171),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFF87171),
+                                side: BorderSide(color: const Color(0xFFF87171).withAlpha(120)),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              onPressed: _isApplying ? null : _handleApplyUpdate,
+                              icon: const Icon(LucideIcons.rotateCcw, size: 13),
+                              label: Text(u.retryButton, style: const TextStyle(fontSize: 12)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ] else if (update != null &&
+                      update.isUpdateAvailable &&
+                      update.releaseUrl != null &&
+                      update.releaseUrl!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.accent,
+                        side: BorderSide(color: theme.accent.withAlpha(100)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
+                      icon: const Icon(LucideIcons.externalLink, size: 14),
+                      label: Text(u.openOnGithub),
+                    ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 16),
+              const Divider(color: Color(0x14FFFFFF), height: 32),
               _buildChangelogCard(t, theme, update, knownVersion),
             ],
           ),

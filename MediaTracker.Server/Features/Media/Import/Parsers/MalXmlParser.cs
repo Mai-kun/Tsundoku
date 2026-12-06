@@ -21,14 +21,22 @@ public static class MalXmlParser
             var progress = ParseInt(Get(manga ? "my_read_chapters" : "my_watched_episodes"));
             var total = ParseInt(Get(manga ? "chapters" : "episodes"));
             var type = manga ? "manga" : "anime";
-            return new ParsedMediaItemDto(Get("series_title") ?? "", type, status,
+            var title = Get("series_title") ?? "";
+            var extId = Get(manga ? "series_mangadb_id" : "series_animedb_id");
+            var rawSynonyms = Get("series_synonyms");
+            var altTitles = !string.IsNullOrWhiteSpace(rawSynonyms)
+                ? MediaTitleHelper.CollectAlternativeTitles(title, rawSynonyms.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                : null;
+            return new ParsedMediaItemDto(title, type, status,
                 score is > 0 ? score : null, progress, total, ReleaseYear: ParseInt(Get("start_date")) is null ? null : ParseYear(Get("start_date")),
-                ExternalId: Get(manga ? "series_mangadb_id" : "series_animedb_id"), ExternalSource: "mal",
+                ExternalId: extId, ExternalSource: "mal",
                 CurrentVolumes: manga ? ParseInt(Get("my_read_volumes")) : null,
                 TotalVolumes: manga ? ParseInt(Get("volumes")) : null,
                 SourceProvider: "mal",
                 SourceSiteName: "MyAnimeList",
-                SourceListName: MangalibParser.DefaultListNameForStatus(status, type));
+                SourceListName: MangalibParser.DefaultListNameForStatus(status, type),
+                AlternativeTitles: altTitles,
+                MalId: extId);
         }).Where(item => !string.IsNullOrWhiteSpace(item.Title)).ToArray();
     }
 

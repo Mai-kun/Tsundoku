@@ -210,6 +210,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
                     alignment: Alignment.centerLeft,
                     child: AnimatedFractionallySizedBox(
                       duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor: math
                           .min(_currentEpisode / season.totalEpisodes, 1)

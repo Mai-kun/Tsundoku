@@ -60,6 +60,23 @@ public static class MalJsonParser
             var title = isPublicLoadFormat
                 ? (Get(entry, isManga ? "manga_title" : "anime_title") ?? Get(entry, isManga ? "manga_title_eng" : "anime_title_eng") ?? "")
                 : (Get(node, "title") ?? Get(node, "title_english") ?? "");
+            var engTitle = isPublicLoadFormat
+                ? Get(entry, isManga ? "manga_title_eng" : "anime_title_eng")
+                : Get(node, "title_english");
+            var altCandidates = new List<string?> { engTitle };
+            if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty("alternative_titles", out var altObj) && altObj.ValueKind == JsonValueKind.Object)
+            {
+                altCandidates.Add(Get(altObj, "en"));
+                altCandidates.Add(Get(altObj, "ja"));
+                if (altObj.TryGetProperty("synonyms", out var synArr) && synArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var s in synArr.EnumerateArray())
+                    {
+                        if (s.ValueKind == JsonValueKind.String) altCandidates.Add(s.GetString());
+                    }
+                }
+            }
+            var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. altCandidates]);
             var progress = isPublicLoadFormat
                 ? Number(entry, isManga ? "num_read_chapters" : "num_watched_episodes")
                 : Number(list, isManga ? "num_chapters_read" : "num_episodes_watched");
@@ -85,11 +102,14 @@ public static class MalJsonParser
                 ExternalId: extId,
                 ExternalSource: "mal",
                 CoverUrl: cover,
+                RomajiTitle: engTitle,
                 CurrentVolumes: isManga ? Number(list, isPublicLoadFormat ? "num_read_volumes" : "num_volumes_read") : null,
                 TotalVolumes: isManga ? Number(node, isPublicLoadFormat ? "manga_num_volumes" : "num_volumes") : null,
                 SourceProvider: "mal",
                 SourceSiteName: "MyAnimeList",
-                SourceListName: MangalibParser.DefaultListNameForStatus(status, type));
+                SourceListName: MangalibParser.DefaultListNameForStatus(status, type),
+                AlternativeTitles: alternativeTitles,
+                MalId: extId);
         }).Where(item => !string.IsNullOrWhiteSpace(item.Title)).ToArray();
     }
 

@@ -18,6 +18,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../entities/media/model/media_labels.dart';
+import '../entities/media/model/progress_rules.dart' show writeCardProgress;
 import '../entities/media/model/stale_triage.dart';
 import '../entities/media/model/time_budget.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
@@ -143,6 +144,22 @@ class _HomeViewState extends ConsumerState<HomeView> {
   int _stuckReloadRevision = -1;
   String? _lastFetchEffectKey;
 
+  // Memoized derived display state for 5000+ item hover/nav rebuilds.
+  List<MediaItem>? _memoSourceInProgress;
+  List<MediaItem>? _memoSourceUpNext;
+  List<MediaItem>? _memoSourceCompleted;
+  String? _memoViewKey;
+  int _memoFilteredTotal = 0;
+  int _memoTotalFitting = 0;
+  int _memoTotalFinishable = 0;
+  int _memoStaleCount = 0;
+  List<MediaItem> _memoDisplayInProgress = const <MediaItem>[];
+  List<MediaItem> _memoDisplayUpNext = const <MediaItem>[];
+  List<MediaItem> _memoDisplayCompleted = const <MediaItem>[];
+  List<({String key, String label, List<MediaItem> items})> _memoTypeGroups =
+      const <({String key, String label, List<MediaItem> items})>[];
+  List<MediaItem> _memoUnifiedList = const <MediaItem>[];
+
   void _randomPickListener() => _pickRandomTitle();
 
   @override
@@ -205,51 +222,82 @@ class _HomeViewState extends ConsumerState<HomeView> {
         : 99;
   }
 
-  int _compareItems(MediaItem a, MediaItem b, String currentSort) {
-    int parse(String? value) =>
-        DateTime.tryParse(value ?? '')?.millisecondsSinceEpoch ?? 0;
-    if (currentSort == 'rating') {
-      return ((b.score ?? 0) - (a.score ?? 0)).round();
+  int _sortTimestamp(MediaItem item, String currentSort) {
+    if (currentSort == 'created' || currentSort == 'oldest') {
+      return DateTime.tryParse(item.createdAt)?.millisecondsSinceEpoch ?? 0;
     }
-    if (currentSort == 'title') {
-      return a.title.compareTo(b.title); // localeCompare ≈ lexicographic
-    }
-    if (currentSort == 'created') {
-      return parse(b.createdAt) - parse(a.createdAt);
-    }
-    if (currentSort == 'oldest') {
-      return parse(a.createdAt) - parse(b.createdAt);
-    }
-    // updated = «по недавней активности».
-    final aTime = parse(a.lastActivityAt ?? a.updatedAt ?? a.createdAt);
-    final bTime = parse(b.lastActivityAt ?? b.updatedAt ?? b.createdAt);
-    return bTime - aTime;
+    return DateTime.tryParse(
+                item.lastActivityAt ?? item.updatedAt ?? item.createdAt)
+            ?.millisecondsSinceEpoch ??
+        0;
   }
 
-  List<MediaItem> _sortItems(List<MediaItem> list, bool byType, String currentSort) {
+  List<MediaItem> _sortItems(
+      List<MediaItem> list, bool byType, String currentSort) {
+    if (list.length <= 1) return List<MediaItem>.of(list);
+    final useTime = currentSort != 'rating' && currentSort != 'title';
+    final timestamps = useTime ? <String, int>{} : null;
+    if (timestamps != null) {
+      for (final item in list) {
+        timestamps[item.id] = _sortTimestamp(item, currentSort);
+      }
+    }
+
     final sorted = [...list]..sort((a, b) {
         if (byType) {
           final typeA = _typeOrder(a.type.wire);
           final typeB = _typeOrder(b.type.wire);
           if (typeA != typeB) return typeA.compareTo(typeB);
         }
-        return _compareItems(a, b, currentSort);
+        if (currentSort == 'rating') {
+          return ((b.score ?? 0) - (a.score ?? 0)).round();
+        }
+        if (currentSort == 'title') {
+          return a.title.compareTo(b.title);
+        }
+        final ta = timestamps![a.id] ?? 0;
+        final tb = timestamps[b.id] ?? 0;
+        return currentSort == 'oldest' ? ta - tb : tb - ta;
       });
     return sorted;
   }
 
   List<MediaItem> _sortBudgetItems(
-      List<MediaItem> list, int budget, bool byType, String currentSort) {
+    List<MediaItem> list,
+    int budget,
+    bool byType,
+    String currentSort, [
+    Map<String, TimeFitResult>? fitCache,
+  ]) {
+    if (list.length <= 1) return List<MediaItem>.of(list);
+    final useTime = currentSort != 'rating' && currentSort != 'title';
+    final timestamps = useTime ? <String, int>{} : null;
+    if (timestamps != null) {
+      for (final item in list) {
+        timestamps[item.id] = _sortTimestamp(item, currentSort);
+      }
+    }
+
     final sorted = [...list]..sort((a, b) {
-        final finishA = _evaluateItem(a, budget).canFinishNow ? 1 : 0;
-        final finishB = _evaluateItem(b, budget).canFinishNow ? 1 : 0;
+        final fitA = fitCache?[a.id] ?? _evaluateItem(a, budget);
+        final fitB = fitCache?[b.id] ?? _evaluateItem(b, budget);
+        final finishA = fitA.canFinishNow ? 1 : 0;
+        final finishB = fitB.canFinishNow ? 1 : 0;
         if (finishA != finishB) return finishB - finishA;
         if (byType) {
           final typeA = _typeOrder(a.type.wire);
           final typeB = _typeOrder(b.type.wire);
           if (typeA != typeB) return typeA.compareTo(typeB);
         }
-        return _compareItems(a, b, currentSort);
+        if (currentSort == 'rating') {
+          return ((b.score ?? 0) - (a.score ?? 0)).round();
+        }
+        if (currentSort == 'title') {
+          return a.title.compareTo(b.title);
+        }
+        final ta = timestamps![a.id] ?? 0;
+        final tb = timestamps[b.id] ?? 0;
+        return currentSort == 'oldest' ? ta - tb : tb - ta;
       });
     return sorted;
   }
@@ -261,14 +309,16 @@ class _HomeViewState extends ConsumerState<HomeView> {
   int get _sectionRows => MediaQuery.sizeOf(context).width < 1024 ? 5 : 3;
   int get _sectionLimit => _sectionColumns * _sectionRows;
 
-  bool _matchesSearch(MediaItem item, String query) {
-    final needle = query.trim().toLowerCase();
+  bool _matchesSearch(MediaItem item, String query) =>
+      _matchesLowerNeedle(item, query.trim().toLowerCase());
+
+  bool _matchesLowerNeedle(MediaItem item, String needle) {
     if (needle.isEmpty) return true;
-    final romaji = item.romajiTitle ?? '';
-    final original =
-        (item is MediaDetail ? item.originalTitle : null) ?? '';
-    return [item.title, romaji, original]
-        .any((value) => value.toLowerCase().contains(needle));
+    if (item.title.toLowerCase().contains(needle)) return true;
+    final romaji = item.romajiTitle;
+    if (romaji != null && romaji.toLowerCase().contains(needle)) return true;
+    final original = item is MediaDetail ? item.originalTitle : null;
+    return original != null && original.toLowerCase().contains(needle);
   }
 
   bool _matchesCategory(MediaItem item) {
@@ -343,93 +393,136 @@ class _HomeViewState extends ConsumerState<HomeView> {
     _runFetchEffect();
     _runStuckReloadEffect();
 
-    List<MediaItem> filtered(List<MediaItem> list) => list
-        .where((item) =>
-            _matchesSearch(item, _debouncedSearch) &&
-            _matchesCategory(item))
-        .toList();
-
-    final filteredInProgress = filtered(_inProgress);
-    final filteredUpNext = filtered(_upNext);
-    final filteredRecentlyCompleted = filtered(_recentlyCompleted);
-    final filteredTotal = filteredInProgress.length +
-        filteredUpNext.length +
-        filteredRecentlyCompleted.length;
-
-    final hasActiveFilters = _debouncedSearch.trim().isNotEmpty ||
-        _selectedCategory != 'all' ||
-        _timeBudget != null;
-
-    final inProgressFitting = _timeBudget == null
-        ? const <MediaItem>[]
-        : filteredInProgress
-            .where((item) => _evaluateItem(item, _timeBudget!).fits)
-            .toList();
-    final upNextFitting = _timeBudget == null
-        ? const <MediaItem>[]
-        : filteredUpNext
-            .where((item) => _evaluateItem(item, _timeBudget!).fits)
-            .toList();
-    final totalFitting = inProgressFitting.length + upNextFitting.length;
-    var totalFinishable = 0;
-    if (_timeBudget != null) {
-      for (final item in inProgressFitting) {
-        if (_evaluateItem(item, _timeBudget!).canFinishNow) totalFinishable++;
-      }
-      for (final item in upNextFitting) {
-        if (_evaluateItem(item, _timeBudget!).canFinishNow) totalFinishable++;
-      }
-    }
-
+    final localeWire = ref.watch(i18nProvider).wire;
+    final readingRates = ref.watch(uiSettingsProvider
+        .select((s) => '${s.bookPageMinutes}|${s.mangaChapterMinutes}'));
+    final settings = '$readingRates|$localeWire';
+    final navCatIds = ref
+        .read(navigationCategoriesProvider)
+        .map((c) => '${c.id}:${c.label}')
+        .join(',');
+    final needle = _debouncedSearch.trim().toLowerCase();
+    final filterAllCats = _selectedCategory == 'all';
     final limit = _showAll ? 1 << 31 : _sectionLimit;
-    List<MediaItem> clamp(List<MediaItem> list) =>
-        list.length > limit ? list.sublist(0, limit) : list;
+    final viewKey =
+        '$needle|$_selectedCategory|$_timeBudget|$_groupByMode|$_sort|$_showAll|$limit|$settings|$navCatIds';
 
-    final displayInProgress = clamp(_timeBudget != null
-        ? _sortBudgetItems(inProgressFitting, _timeBudget!, false, _sort)
-        : _sortItems(filteredInProgress, false, _sort));
-    final displayUpNext = clamp(_timeBudget != null
-        ? _sortBudgetItems(upNextFitting, _timeBudget!, false, _sort)
-        : _sortItems(filteredUpNext, false, _sort));
-    final displayRecentlyCompleted = _timeBudget == null
-        ? clamp(_sortItems(filteredRecentlyCompleted, false, _sort))
-        : const <MediaItem>[];
+    if (!identical(_memoSourceInProgress, _inProgress) ||
+        !identical(_memoSourceUpNext, _upNext) ||
+        !identical(_memoSourceCompleted, _recentlyCompleted) ||
+        _memoViewKey != viewKey) {
+      _memoSourceInProgress = _inProgress;
+      _memoSourceUpNext = _upNext;
+      _memoSourceCompleted = _recentlyCompleted;
+      _memoViewKey = viewKey;
 
-    // "type" mode: одна секция на вид медиа.
-    final typeGroups = <({String key, String label, List<MediaItem> items})>[];
-    if (_groupByMode == homeGroupType) {
-      final pool = _timeBudget != null
-          ? [...inProgressFitting, ...upNextFitting]
-          : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
-      final buckets = <String, List<MediaItem>>{};
-      for (final item in _sortItems(pool, false, _sort)) {
-        buckets.putIfAbsent(_typeKey(item), () => <MediaItem>[]).add(item);
+      List<MediaItem> filtered(List<MediaItem> list) {
+        if (needle.isEmpty && filterAllCats) return list;
+        return list
+            .where((item) =>
+                _matchesLowerNeedle(item, needle) && _matchesCategory(item))
+            .toList();
       }
-      final entries = buckets.entries.toList()
-        ..sort((a, b) => _typeOrder(a.key).compareTo(_typeOrder(b.key)));
-      for (final entry in entries) {
-        final items = entry.value.length > limit
-            ? entry.value.sublist(0, limit)
-            : entry.value;
-        typeGroups.add((
-          key: entry.key,
-          label: _typeLabel(entry.key),
-          items: items,
-        ));
+
+      final filteredInProgress = filtered(_inProgress);
+      final filteredUpNext = filtered(_upNext);
+      final filteredRecentlyCompleted = filtered(_recentlyCompleted);
+      _memoFilteredTotal = filteredInProgress.length +
+          filteredUpNext.length +
+          filteredRecentlyCompleted.length;
+
+      var inProgressFitting = const <MediaItem>[];
+      var upNextFitting = const <MediaItem>[];
+      var totalFinishable = 0;
+      Map<String, TimeFitResult>? fitCache;
+      if (_timeBudget != null) {
+        final budget = _timeBudget!;
+        fitCache = <String, TimeFitResult>{};
+        inProgressFitting = <MediaItem>[];
+        upNextFitting = <MediaItem>[];
+        for (final item in filteredInProgress) {
+          final fit = _evaluateItem(item, budget);
+          fitCache[item.id] = fit;
+          if (fit.fits) {
+            inProgressFitting.add(item);
+            if (fit.canFinishNow) totalFinishable++;
+          }
+        }
+        for (final item in filteredUpNext) {
+          final fit = _evaluateItem(item, budget);
+          fitCache[item.id] = fit;
+          if (fit.fits) {
+            upNextFitting.add(item);
+            if (fit.canFinishNow) totalFinishable++;
+          }
+        }
       }
+      _memoTotalFitting = inProgressFitting.length + upNextFitting.length;
+      _memoTotalFinishable = totalFinishable;
+
+      List<MediaItem> clamp(List<MediaItem> list) =>
+          list.length > limit ? list.sublist(0, limit) : list;
+
+      _memoDisplayInProgress = clamp(_timeBudget != null
+          ? _sortBudgetItems(inProgressFitting, _timeBudget!, false, _sort, fitCache)
+          : _sortItems(filteredInProgress, false, _sort));
+      _memoDisplayUpNext = clamp(_timeBudget != null
+          ? _sortBudgetItems(upNextFitting, _timeBudget!, false, _sort, fitCache)
+          : _sortItems(filteredUpNext, false, _sort));
+      _memoDisplayCompleted = _timeBudget == null
+          ? clamp(_sortItems(filteredRecentlyCompleted, false, _sort))
+          : const <MediaItem>[];
+
+      final nextTypeGroups =
+          <({String key, String label, List<MediaItem> items})>[];
+      if (_groupByMode == homeGroupType) {
+        final pool = _timeBudget != null
+            ? [...inProgressFitting, ...upNextFitting]
+            : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
+        final buckets = <String, List<MediaItem>>{};
+        for (final item in _sortItems(pool, false, _sort)) {
+          buckets.putIfAbsent(_typeKey(item), () => <MediaItem>[]).add(item);
+        }
+        final entries = buckets.entries.toList()
+          ..sort((a, b) => _typeOrder(a.key).compareTo(_typeOrder(b.key)));
+        for (final entry in entries) {
+          final items = entry.value.length > limit
+              ? entry.value.sublist(0, limit)
+              : entry.value;
+          nextTypeGroups.add((
+            key: entry.key,
+            label: _typeLabel(entry.key),
+            items: items,
+          ));
+        }
+      }
+      _memoTypeGroups = nextTypeGroups;
+
+      if (_groupByMode == homeGroupNone) {
+        final pool = _timeBudget != null
+            ? [...inProgressFitting, ...upNextFitting]
+            : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
+        _memoUnifiedList = clamp(_sortItems(pool, false, _sort));
+      } else {
+        _memoUnifiedList = const <MediaItem>[];
+      }
+
+      _memoStaleCount =
+          _inProgress.where((item) => isStaleInProgress(item)).length;
     }
 
-    // "none" mode: единый поток без заголовков.
-    List<MediaItem> unifiedList = const <MediaItem>[];
-    if (_groupByMode == homeGroupNone) {
-      final pool = _timeBudget != null
-          ? [...inProgressFitting, ...upNextFitting]
-          : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
-      unifiedList = clamp(_sortItems(pool, false, _sort));
-    }
-
-    final staleCount =
-        _inProgress.where((item) => isStaleInProgress(item)).length;
+    final filteredTotal = _memoFilteredTotal;
+    final hasActiveFilters = needle.isNotEmpty ||
+        !filterAllCats ||
+        _timeBudget != null;
+    final totalFitting = _memoTotalFitting;
+    final totalFinishable = _memoTotalFinishable;
+    final displayInProgress = _memoDisplayInProgress;
+    final displayUpNext = _memoDisplayUpNext;
+    final displayRecentlyCompleted = _memoDisplayCompleted;
+    final typeGroups = _memoTypeGroups;
+    final unifiedList = _memoUnifiedList;
+    final staleCount = _memoStaleCount;
 
     return SliverMainAxisGroup(slivers: [
       // Панель управления.
@@ -890,7 +983,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _recentlyCompleted =
           _recentlyCompleted.where((x) => x.id != item.id).toList();
 
-      final updated = item.copyWithFields(status: newStatus);
+      var updated = item.copyWithFields(status: newStatus);
+      if (item.status == MediaStatus.completed &&
+          newStatus != MediaStatus.completed) {
+        updated = writeCardProgress(updated, 0);
+      }
       if (newStatus == MediaStatus.inProgress) {
         _inProgress = [updated, ..._inProgress];
       } else if (newStatus == MediaStatus.planned) {

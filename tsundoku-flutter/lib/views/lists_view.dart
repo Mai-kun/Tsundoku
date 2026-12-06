@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +19,13 @@ import '../shared/ui/confirm_dialog.dart';
 import '../shared/ui/media_cover_placeholder.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
+import '../shared/utils/swr_cache.dart';
 import '../widgets/media-grid/media_grid.dart';
+
+final _listsSummarySwrProvider =
+    Provider<SwrCache<List<CustomListSummary>>>((_) => SwrCache());
+final _listDetailSwrProvider =
+    Provider<SwrCache<CustomListDetail>>((_) => SwrCache());
 
 class _SmartQueryData {
   final List<String> categories;
@@ -63,6 +70,8 @@ class _SmartQueryData {
 }
 
 class ListsView extends ConsumerStatefulWidget {
+  final String? selectedListId;
+  final ValueChanged<String?>? onListSelected;
   final ValueChanged<MediaItem>? onOpen;
   final VoidCallback? onImportCompleted;
   final void Function(CustomListSummary? list)? onOpenCreateList;
@@ -82,6 +91,8 @@ class ListsView extends ConsumerStatefulWidget {
 
   const ListsView({
     super.key,
+    this.selectedListId,
+    this.onListSelected,
     this.onOpen,
     this.onImportCompleted,
     this.onOpenCreateList,
@@ -108,6 +119,19 @@ class ListsViewState extends ConsumerState<ListsView> {
   void initState() {
     super.initState();
     _loadLists();
+  }
+
+  @override
+  void didUpdateWidget(covariant ListsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedListId != oldWidget.selectedListId) {
+      final targetId = widget.selectedListId;
+      if (targetId == null) {
+        if (_selected != null) setState(() => _selected = null);
+      } else if (_selected?.id != targetId) {
+        unawaited(_openListById(targetId));
+      }
+    }
   }
 
   @override
@@ -181,8 +205,13 @@ class ListsViewState extends ConsumerState<ListsView> {
   }
 
   Future<void> _loadLists() async {
+    final listsCache = ref.read(_listsSummarySwrProvider);
+    final cachedLists = listsCache.peek('all');
+    if (cachedLists != null && _lists.isEmpty) {
+      _lists = cachedLists;
+    }
     setState(() {
-      _loading = true;
+      _loading = _lists.isEmpty;
       _error = '';
     });
 
@@ -191,13 +220,16 @@ class ListsViewState extends ConsumerState<ListsView> {
     try {
       final lists = await ref.read(apiClientProvider).getLists();
       if (!mounted) return;
+      listsCache.set('all', lists);
 
       CustomListDetail? selected = _selected;
-      if (selected != null) {
+      final requestedId = selected?.id ?? widget.selectedListId;
+      if (requestedId != null) {
         try {
           selected = await ref
               .read(apiClientProvider)
-              .getListDetail(selected.id);
+              .getListDetail(requestedId);
+          ref.read(_listDetailSwrProvider).set(requestedId, selected);
         } catch (_) {
           selected = null;
         }
@@ -219,22 +251,25 @@ class ListsViewState extends ConsumerState<ListsView> {
 
   Future<void> refreshLists() => _loadLists();
 
-  Future<void> openList(CustomListSummary list) async {
+  Future<void> _openListById(String id, {bool notify = false}) async {
+    final cachedDetail = ref.read(_listDetailSwrProvider).peek(id);
     setState(() {
-      _loading = true;
+      if (cachedDetail != null) _selected = cachedDetail;
+      _loading = cachedDetail == null;
       _error = '';
     });
 
     final locale = ref.read(i18nProvider);
 
     try {
-      final detail =
-          await ref.read(apiClientProvider).getListDetail(list.id);
+      final detail = await ref.read(apiClientProvider).getListDetail(id);
       if (!mounted) return;
+      ref.read(_listDetailSwrProvider).set(id, detail);
       setState(() {
         _selected = detail;
         _loading = false;
       });
+      if (notify) widget.onListSelected?.call(detail.id);
     } catch (caught) {
       if (!mounted) return;
       setState(() {
@@ -244,8 +279,12 @@ class ListsViewState extends ConsumerState<ListsView> {
     }
   }
 
+  Future<void> openList(CustomListSummary list) =>
+      _openListById(list.id, notify: true);
+
   void closeList() {
     setState(() => _selected = null);
+    widget.onListSelected?.call(null);
   }
 
   void openCreate([CustomListSummary? list]) {
@@ -328,13 +367,18 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     if (!confirmed) return;
 
+    final prevLists = _lists;
+    final prevSelected = _selected;
+    setState(() {
+      _lists = _lists.where((l) => l.id != list.id).toList();
+      if (_selected?.id == list.id) _selected = null;
+      ref.read(_listsSummarySwrProvider).set('all', _lists);
+      ref.read(_listDetailSwrProvider).invalidate(list.id);
+    });
+
     try {
       await ref.read(apiClientProvider).deleteList(list.id);
       if (!mounted) return;
-
-      if (_selected?.id == list.id) {
-        setState(() => _selected = null);
-      }
 
       showToast(
         ref,
@@ -347,6 +391,11 @@ class ListsViewState extends ConsumerState<ListsView> {
       await _loadLists();
     } catch (caught) {
       if (!mounted) return;
+      setState(() {
+        _lists = prevLists;
+        _selected = prevSelected;
+        ref.read(_listsSummarySwrProvider).set('all', prevLists);
+      });
       showToast(
         ref,
         ToastOptions(
@@ -365,19 +414,42 @@ class ListsViewState extends ConsumerState<ListsView> {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
 
-    // Optimistic remove
+    // Optimistic remove: patch both detail view and summary SWR cache immediately.
+    final nextItems = active.items.where((v) => v.id != item.id).toList();
+    final updatedDetail = CustomListDetail(
+      id: active.id,
+      name: active.name,
+      description: active.description,
+      icon: active.icon,
+      color: active.color,
+      createdAt: active.createdAt,
+      items: nextItems,
+      isSmart: active.isSmart,
+      smartQueryJson: active.smartQueryJson,
+    );
+    final updatedSummaries = [
+      for (final l in _lists)
+        if (l.id == active.id)
+          CustomListSummary(
+            id: l.id,
+            name: l.name,
+            description: l.description,
+            icon: l.icon,
+            color: l.color,
+            itemsCount: nextItems.length,
+            updatedAt: l.updatedAt,
+            previewCovers: nextItems.take(4).map((i) => i.coverUrl).toList(),
+            isSmart: l.isSmart,
+            smartQueryJson: l.smartQueryJson,
+          )
+        else
+          l,
+    ];
+    ref.read(_listDetailSwrProvider).set(active.id, updatedDetail);
+    ref.read(_listsSummarySwrProvider).set('all', updatedSummaries);
     setState(() {
-      _selected = CustomListDetail(
-        id: active.id,
-        name: active.name,
-        description: active.description,
-        icon: active.icon,
-        color: active.color,
-        createdAt: active.createdAt,
-        items: active.items.where((v) => v.id != item.id).toList(),
-        isSmart: active.isSmart,
-        smartQueryJson: active.smartQueryJson,
-      );
+      _selected = updatedDetail;
+      _lists = updatedSummaries;
     });
 
     try {
@@ -418,10 +490,7 @@ class ListsViewState extends ConsumerState<ListsView> {
   Future<void> showImportedList(String id) async {
     await _loadLists();
     if (!mounted) return;
-    try {
-      final detail = await ref.read(apiClientProvider).getListDetail(id);
-      if (mounted) setState(() => _selected = detail);
-    } catch (_) {}
+    await _openListById(id, notify: true);
   }
 
   @override
@@ -430,10 +499,22 @@ class ListsViewState extends ConsumerState<ListsView> {
     final locale = ref.watch(i18nProvider);
     final tokens = TsundokuTheme.of(context);
 
-    if (_selected != null) {
-      return _buildSelectedView(_selected!, t, locale, tokens);
-    }
-    return _buildListsView(t, locale, tokens);
+    final Widget child = _selected != null
+        ? KeyedSubtree(
+            key: ValueKey('list-detail-${_selected!.id}'),
+            child: _buildSelectedView(_selected!, t, locale, tokens),
+          )
+        : KeyedSubtree(
+            key: const ValueKey('lists-overview'),
+            child: _buildListsView(t, locale, tokens),
+          );
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 160),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: child,
+    );
   }
 
   // ── Selected List View ───────────────────────────────────────────────────
@@ -1256,6 +1337,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                       const SizedBox(width: 8),
                       AnimatedOpacity(
                         duration: const Duration(milliseconds: 150),
+                        curve: Curves.easeOutCubic,
                         opacity: isHovered ? 1.0 : 0.0,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

@@ -109,11 +109,13 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
   List<MenuItem> _lastItems = const <MenuItem>[];
   bool _wasOpen = false;
+  final FocusNode _panelFocusNode = FocusNode();
 
   @override
   void dispose() {
     _animController.dispose();
     _menuHold.dispose();
+    _panelFocusNode.dispose();
     super.dispose();
   }
 
@@ -208,7 +210,9 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
                     alignment: Alignment.topLeft,
                     child: ListenableBuilder(
                       listenable: _menuHold.changes,
+                      child: const SizedBox.shrink(),
                       builder: (context, _) => _MenuPanel(
+                        focusNode: _panelFocusNode,
                         items: state.items,
                         deletingLabel: t.holdToDelete.deleting,
                         hintLabel: t.holdToDelete.hint,
@@ -253,6 +257,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
 /// Панель меню (items/подменю/hold) — отдельный виджет.
 class _MenuPanel extends StatelessWidget {
+  final FocusNode focusNode;
   final List<MenuItem> items;
   final String deletingLabel;
   final String hintLabel;
@@ -270,6 +275,7 @@ class _MenuPanel extends StatelessWidget {
   final void Function() onHoldRelease;
 
   const _MenuPanel({
+    required this.focusNode,
     required this.items,
     required this.deletingLabel,
     required this.hintLabel,
@@ -290,7 +296,7 @@ class _MenuPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return KeyboardListener(
-      focusNode: FocusNode(),
+      focusNode: focusNode,
       onKeyEvent: (event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {

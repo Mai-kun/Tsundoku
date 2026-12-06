@@ -129,13 +129,25 @@ public static class AniListImportParser
         var endDate = ExtractDate(media, "endDate");
         var releaseStatus = Value(media, "status");
         var romajiTitle = TitlePart(media, "romaji");
+        var englishTitle = TitlePart(media, "english");
         var originalTitle = TitlePart(media, "native");
-        var author = isManga ? ExtractAuthor(media) : null;
-        var studio = !isManga ? ExtractStudio(media) : null;
+        var mainTitle = Title(media);
+        var synonyms = ExtractSynonyms(media);
+        var allAltCandidates = new List<string?> { englishTitle, romajiTitle, originalTitle };
+        if (synonyms is { Count: > 0 }) allAltCandidates.AddRange(synonyms);
+        var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(mainTitle, [.. allAltCandidates]);
+        var author = isManga || isNovel ? ExtractAuthor(media) : null;
+        var studio = !isManga && !isNovel ? ExtractStudio(media) : null;
         var avgScore = Number(media, "averageScore");
         double? rating = avgScore is > 0 ? Math.Round(avgScore.Value / 10.0, 1) : null;
         int? duration = Whole(media, "duration");
         int? releaseYear = ParseYear(releaseDate);
+        var externalId = Value(media, "id");
+        var malId = Value(media, "idMal");
+        var externalUrl = Value(media, "siteUrl")
+            ?? (!string.IsNullOrWhiteSpace(externalId)
+                ? $"https://anilist.co/{(isManga ? "manga" : "anime")}/{externalId}"
+                : null);
 
         var type = isNovel
             ? "book"
@@ -144,8 +156,19 @@ public static class AniListImportParser
             ? listName
             : MangalibParser.DefaultListNameForStatus(status, type);
 
+        var startedAt = ExtractFuzzyDateTime(entry, "startedAt");
+        var completedAt = ExtractFuzzyDateTime(entry, "completedAt");
+        var entryUpdatedAt = ExtractUnixOrDateTime(entry, "updatedAt");
+        var entryCreatedAt = ExtractUnixOrDateTime(entry, "createdAt");
+        // AniList users frequently mark a title COMPLETED without filling completedAt;
+        // fall back to updatedAt so real completion chronology is preserved.
+        if (status == MediaStatus.Completed && completedAt is null && entryUpdatedAt is not null)
+        {
+            completedAt = entryUpdatedAt;
+        }
+
         return new ParsedMediaItemDto(
-            Title: Title(media),
+            Title: mainTitle,
             Type: type,
             Status: status,
             Score: score,
@@ -153,7 +176,7 @@ public static class AniListImportParser
             TotalCount: isNovel ? null : Whole(media, isManga ? "chapters" : "episodes"),
             Author: author,
             ReleaseYear: releaseYear,
-            ExternalId: Value(media, "id"),
+            ExternalId: externalId,
             ExternalSource: "AniList",
             CoverUrl: coverUrl,
             Description: description,
@@ -170,7 +193,14 @@ public static class AniListImportParser
             TotalVolumes: isManga && !isNovel ? Whole(media, "volumes") : null,
             SourceProvider: "anilist",
             SourceSiteName: "AniList",
-            SourceListName: sourceListName);
+            SourceListName: sourceListName,
+            AlternativeTitles: alternativeTitles,
+            MalId: malId,
+            ExternalUrl: externalUrl,
+            StartedAt: startedAt,
+            CompletedAt: completedAt,
+            UpdatedAt: entryUpdatedAt,
+            CreatedAt: entryCreatedAt);
     }
 
     private static string Title(JsonElement media)
@@ -255,6 +285,62 @@ public static class AniListImportParser
         return null;
     }
 
+    private static DateTime? ExtractFuzzyDateTime(JsonElement node, string key)
+    {
+        if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(key, out var prop) || prop.ValueKind == JsonValueKind.Null)
+            return null;
+
+        if (prop.ValueKind == JsonValueKind.String)
+        {
+            return DateTime.TryParse(prop.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+                ? parsed
+                : null;
+        }
+
+        if (prop.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var year = Int(prop, "year");
+        if (year is null or <= 0 or > 9999)
+            return null;
+
+        var month = Int(prop, "month") is { } m and >= 1 and <= 12 ? m : 1;
+        var maxDay = DateTime.DaysInMonth(year.Value, month);
+        var day = Int(prop, "day") is { } d and >= 1 ? Math.Min(d, maxDay) : 1;
+
+        return new DateTime(year.Value, month, day, 0, 0, 0, DateTimeKind.Utc);
+    }
+
+    private static DateTime? ExtractUnixOrDateTime(JsonElement node, string key)
+    {
+        if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(key, out var prop) || prop.ValueKind == JsonValueKind.Null)
+            return null;
+
+        if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt64(out var unix) && unix > 0)
+        {
+            return unix > 100_000_000_000L
+                ? DateTimeOffset.FromUnixTimeMilliseconds(unix).UtcDateTime
+                : DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
+        }
+
+        if (prop.ValueKind == JsonValueKind.String)
+        {
+            var text = prop.GetString()?.Trim();
+            if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedUnix) && parsedUnix > 0)
+            {
+                return parsedUnix > 100_000_000_000L
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(parsedUnix).UtcDateTime
+                    : DateTimeOffset.FromUnixTimeSeconds(parsedUnix).UtcDateTime;
+            }
+            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedDate))
+            {
+                return parsedDate;
+            }
+        }
+
+        return null;
+    }
+
     private static string? ExtractDate(JsonElement node, string key)
     {
         if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(key, out var prop)) return null;
@@ -316,6 +402,28 @@ public static class AniListImportParser
         return String(media, "studio")?.Trim();
     }
 
+    private static List<string>? ExtractSynonyms(JsonElement media)
+    {
+        if (media.ValueKind != JsonValueKind.Object || !media.TryGetProperty("synonyms", out var syn))
+            return null;
+
+        if (syn.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<string>();
+            foreach (var item in syn.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String)
+                {
+                    var s = item.GetString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(s)) list.Add(s);
+                }
+            }
+            return list.Count > 0 ? list : null;
+        }
+
+        return null;
+    }
+
     private static string? ExtractAuthor(JsonElement media)
     {
         if (media.ValueKind != JsonValueKind.Object) return null;
@@ -323,6 +431,7 @@ public static class AniListImportParser
         {
             if (staff.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Array)
             {
+                var matchedCreators = new List<string>();
                 string? firstFound = null;
                 foreach (var edge in edges.EnumerateArray())
                 {
@@ -338,10 +447,14 @@ public static class AniListImportParser
                             role.Contains("Art", StringComparison.OrdinalIgnoreCase) ||
                             role.Contains("Original", StringComparison.OrdinalIgnoreCase))
                         {
-                            return fullName;
+                            if (!matchedCreators.Contains(fullName, StringComparer.OrdinalIgnoreCase))
+                            {
+                                matchedCreators.Add(fullName);
+                            }
                         }
                     }
                 }
+                if (matchedCreators.Count > 0) return string.Join(", ", matchedCreators.Take(3));
                 if (firstFound is not null) return firstFound;
             }
         }

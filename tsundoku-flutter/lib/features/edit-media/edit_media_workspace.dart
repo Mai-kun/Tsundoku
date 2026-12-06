@@ -1036,6 +1036,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         top: _layout.cover.y,
         width: kCoverSize.w,
         child: MouseRegion(
+          cursor: _draggingId == 'cover'
+              ? SystemMouseCursors.grabbing
+              : SystemMouseCursors.grab,
           onEnter: (_) => setState(() => _hoveredId = 'cover'),
           onExit: (_) {
             if (_draggingId != 'cover') setState(() => _hoveredId = null);
@@ -1046,7 +1049,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             onPanUpdate: _moveCoverDrag,
             onPanEnd: (_) => _finishCoverDrag(),
             onPanCancel: () => _finishCoverDrag(),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
               height: kCoverSize.w * 3 / 2, // aspect-[2/3]
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12), // rounded-xl

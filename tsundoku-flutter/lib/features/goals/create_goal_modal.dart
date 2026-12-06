@@ -308,9 +308,14 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
             const SizedBox(height: 16),
 
             // Tab Content
-            if (_tab == 'templates')
-              Column(
-                children: templates.map((tmpl) {
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: _tab == 'templates'
+                  ? Column(
+                      key: const ValueKey('templates-tab'),
+                      children: templates.map((tmpl) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
@@ -370,10 +375,10 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                   );
                 }).toList(),
               )
-            else
-              // Custom tab fields
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                  : Column(
+                      key: const ValueKey('custom-tab'),
+                      // Custom tab fields
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Title field
                   Text(
@@ -508,65 +513,82 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                   ),
                 ],
               ),
+            ),
 
             // Error display
-            if (_error.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFB7185).withAlpha(26), // rose-400/10
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                      color: const Color(0xFFFB7185).withAlpha(64)),
-                ),
-                child: Row(
-                  children: [
-                    const Text('!',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFFECDD3))),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _error,
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFFFECDD3)),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: _error.isNotEmpty
+                  ? Padding(
+                      key: ValueKey(_error),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFB7185).withAlpha(26), // rose-400/10
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: const Color(0xFFFB7185).withAlpha(64)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Text('!',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFFECDD3))),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error,
+                                style: const TextStyle(
+                                    fontSize: 12, color: Color(0xFFFECDD3)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                    )
+                  : const SizedBox.shrink(key: ValueKey('no-error')),
+            ),
 
             // Submit button for custom tab
-            if (_tab == 'custom') ...[
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton(
-                  onPressed: _busy ? null : _submitCustom,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5446CF),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(
-                          color: const Color(0xFF818CF8).withAlpha(102)),
-                    ),
-                  ),
-                  child: Text(
-                    t.goals.modal.create,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: _tab == 'custom'
+                  ? Padding(
+                      key: const ValueKey('submit-custom'),
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton(
+                          onPressed: _busy ? null : _submitCustom,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF5446CF),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              side: BorderSide(
+                                  color: const Color(0xFF818CF8).withAlpha(102)),
+                            ),
+                          ),
+                          child: Text(
+                            t.goals.modal.create,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('submit-none')),
+            ),
           ],
         ),
       ),

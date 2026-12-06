@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -42,6 +43,7 @@ import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
 import '../shared/ui/confirm_modal.dart';
 import '../shared/ui/context_menu_controller.dart';
+import '../shared/ui/lightbox.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/ui/toast.dart';
@@ -64,6 +66,7 @@ import '../widgets/layout/background_jobs_modal.dart';
 import '../widgets/layout/close_app_modal.dart';
 import '../widgets/layout/header.dart';
 import '../widgets/layout/sidebar.dart';
+import 'navigation_history.dart';
 
 /// Вью, которые уже портированы (все вью приложения).
 bool isPortedView(AppView view) => true;
@@ -128,6 +131,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   Category? _activeCategory; // switchView пишет; читается в категорийной ветке роутинга
   String? _selectedMediaId; // MediaDetailView — Фаза 4
   MediaItem? _selectedMediaItem;
+  String? _selectedListId;
   AppView _previousView = AppViews.home;
   int _mediaRevision = 0;
   bool _isExitModalOpen = false; // CloseAppModal ✓
@@ -146,6 +150,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
   bool _isSearchOpen = false; // SearchModal ✓
+  final GlobalKey<SearchModalState> _searchModalKey =
+      GlobalKey<SearchModalState>();
   String _initialSearchType = 'all';
   String _initialSearchQuery = '';
   String _initialSearchSource = '';
@@ -164,6 +170,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   void initState() {
     super.initState();
     configureTsundokuImageCache();
+    HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
     if (kIsWeb) {
       try {
         final params = Uri.base.queryParameters;
@@ -234,7 +241,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         if (!mounted) return;
         final saved = ref.read(uiSettingsProvider).lastView;
         if (_activeView == AppViews.home && list.any((c) => c.id == saved)) {
-          navigate(saved);
+          _replaceInitialView(saved);
         }
       });
       // Запуск фоновой очереди (SSE) — api прикреплён в apiClientProvider.
@@ -263,6 +270,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     _removeWindowCloseListener?.call();
     _removeWindowCloseListener = null;
     _removeWindowGeometryListener?.call();
@@ -337,50 +345,159 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     _renderedView = view;
   }
 
-  void navigate(AppView view) {
+  void _applyNavigationState(AppNavigationState target) {
     setState(() {
-      _activeView = view;
-      _selectedMediaId = null;
-      _selectedMediaItem = null;
-      switchView(view);
+      _activeView = target.view;
+      _selectedMediaId = target.mediaId;
+      _selectedMediaItem = target.mediaItem;
+      if (target.view == AppViews.settings && target.settingsTab != null) {
+        _settingsTabRequest = target.settingsTab!;
+      }
+      if (target.view == AppViews.lists) {
+        _selectedListId = target.listId;
+      }
+      _detailTabRequest = target.detailTab;
+      switchView(target.view);
     });
-    ref.read(uiSettingsProvider.notifier).setLastView(view);
+    if (target.view == AppViews.detail || target.view == AppViews.seasons) {
+      _resetDetailScroll();
+    } else {
+      ref.read(uiSettingsProvider.notifier).setLastView(target.view);
+    }
+  }
+
+  void _replaceInitialView(AppView view) {
+    final initial = AppNavigationState(
+      view: view,
+      settingsTab: view == AppViews.settings ? _settingsTabRequest : null,
+      listId: view == AppViews.lists ? _selectedListId : null,
+    );
+    ref.read(navigationHistoryProvider.notifier).replaceCurrent(initial);
+    _applyNavigationState(initial);
+  }
+
+  void navigate(AppView view, {String? listId}) {
+    final nextListId = view == AppViews.lists ? listId : null;
+    if (view == AppViews.lists) {
+      _selectedListId = nextListId;
+    }
+    final nextState = AppNavigationState(
+      view: view,
+      settingsTab: view == AppViews.settings ? _settingsTabRequest : null,
+      listId: nextListId,
+    );
+    ref.read(navigationHistoryProvider.notifier).push(nextState);
+    _applyNavigationState(nextState);
   }
 
   /// Every caller (card click, related tile, search result) lands here.
   void openDetail(MediaItem item) {
-    if (_activeView != 'detail') {
+    if (_activeView != AppViews.detail) {
       _previousView = _activeView;
     }
-    setState(() {
-      _activeView = 'detail';
-      _selectedMediaId = item.id;
-      _selectedMediaItem = item;
-      switchView('detail');
-    });
-    _resetDetailScroll();
+    final nextState = AppNavigationState(
+      view: AppViews.detail,
+      mediaId: item.id,
+      mediaItem: item,
+      detailTab: _detailTabRequest,
+    );
+    ref.read(navigationHistoryProvider.notifier).push(nextState);
+    _applyNavigationState(nextState);
   }
 
   void openDetailById(String id) {
-    if (_activeView != 'detail') {
+    if (_activeView != AppViews.detail) {
       _previousView = _activeView;
     }
-    setState(() {
-      _activeView = 'detail';
-      _selectedMediaId = id;
-      _selectedMediaItem = null;
-      switchView('detail');
-    });
-    _resetDetailScroll();
+    final nextState = AppNavigationState(
+      view: AppViews.detail,
+      mediaId: id,
+      detailTab: _detailTabRequest,
+    );
+    ref.read(navigationHistoryProvider.notifier).push(nextState);
+    _applyNavigationState(nextState);
   }
 
   void mediaChanged() {
     setState(() => _mediaRevision += 1);
   }
 
-  /// closeDetail (App.svelte): назад к previousView (позиция скролла сохранена в IndexedStack).
+  bool _hasBlockingModalOpen() {
+    final rootNav = Navigator.maybeOf(context, rootNavigator: true);
+    return (rootNav != null && rootNav.canPop()) ||
+        ref.read(lightboxProvider).isOpen ||
+        _isSearchOpen ||
+        _isCreateOpen ||
+        _isStaleBacklogOpen ||
+        ref.read(jobsClientProvider).isModalOpen ||
+        _isExitModalOpen;
+  }
+
+  /// Навигация «Назад»: сначала закрывает верхние модальные окна/диалоги,
+  /// иначе шагает назад по двунаправленной истории.
+  bool goBack({bool closeModals = true}) {
+    if (!mounted) return false;
+    if (closeModals) {
+      final rootNav = Navigator.maybeOf(context, rootNavigator: true);
+      if (rootNav != null && rootNav.canPop()) {
+        rootNav.pop();
+        return true;
+      }
+      if (ref.read(lightboxProvider).isOpen) {
+        ref.read(lightboxProvider.notifier).closeLightbox();
+        return true;
+      }
+      if (_isSearchOpen) {
+        if (_searchModalKey.currentState?.handleEscape() == true) {
+          return true;
+        }
+        setState(() => _isSearchOpen = false);
+        return true;
+      }
+      if (_isCreateOpen) {
+        setState(() {
+          _isCreateOpen = false;
+          _editingItem = null;
+        });
+        return true;
+      }
+      if (_isStaleBacklogOpen) {
+        setState(() => _isStaleBacklogOpen = false);
+        return true;
+      }
+      if (ref.read(jobsClientProvider).isModalOpen) {
+        ref.read(jobsClientProvider.notifier).closeModal();
+        return true;
+      }
+      if (_isExitModalOpen) {
+        setState(() {
+          _isExitModalOpen = false;
+          _exitModalForcePrompt = false;
+        });
+        return true;
+      }
+    }
+
+    final prev = ref.read(navigationHistoryProvider.notifier).goBack();
+    if (prev == null) return false;
+    _applyNavigationState(prev);
+    return true;
+  }
+
+  /// Навигация «Вперёд» по двунаправленной истории.
+  bool goForward() {
+    if (!mounted || _hasBlockingModalOpen()) return false;
+    final next = ref.read(navigationHistoryProvider.notifier).goForward();
+    if (next == null) return false;
+    _applyNavigationState(next);
+    return true;
+  }
+
+  /// closeDetail (App.svelte): шаг назад по истории с фолбэком на previousView.
   void _closeDetail() {
-    navigate(_previousView);
+    if (!goBack(closeModals: false)) {
+      navigate(_previousView);
+    }
   }
 
   /// deleteFromDetail (App.svelte): удалить тайтл и рефрешнуть грид.
@@ -475,28 +592,71 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   // Хоткеи + контекст-меню.
   // ------------------------------------------------------------------
 
-  KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if ((HardwareKeyboard.instance.isControlPressed ||
-            HardwareKeyboard.instance.isMetaPressed) &&
-        event.logicalKey == LogicalKeyboardKey.keyK) {
-      openSearch();
-      return KeyEventResult.handled;
+  bool _isEditingText() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if ((event.buttons & kBackMouseButton) != 0) {
+      goBack();
+    } else if ((event.buttons & kForwardMouseButton) != 0) {
+      goForward();
     }
+  }
+
+  bool _handleGlobalKeyEvent(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+
+    final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    // PhysicalKeyboardKey.keyK гарантирует срабатывание и в русской раскладке (Ctrl+Л).
+    final isKeyK = event.physicalKey == PhysicalKeyboardKey.keyK ||
+        event.logicalKey == LogicalKeyboardKey.keyK;
+
+    if (isControlOrMeta && isKeyK) {
+      if (_firstRunSetupRequired || _isExitModalOpen) return false;
+      if (_isSearchOpen) {
+        setState(() => _isSearchOpen = false);
+      } else {
+        openSearch();
+      }
+      return true;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.browserBack) {
+      return goBack();
+    }
+    if (event.logicalKey == LogicalKeyboardKey.browserForward) {
+      return goForward();
+    }
+
+    final isAltOnly = HardwareKeyboard.instance.isAltPressed &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isMetaPressed &&
+        !HardwareKeyboard.instance.isShiftPressed;
+    if (isAltOnly && !_isEditingText()) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+        return goBack();
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+        return goForward();
+      }
+    }
+
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_isCreateOpen) {
-        setState(() {
-          _isCreateOpen = false;
-          _editingItem = null;
-        });
-        return KeyEventResult.handled;
+      if (_isSearchOpen || _isCreateOpen) {
+        return goBack();
       }
-      if (_activeView == 'detail') {
-        navigate(_previousView);
-        return KeyEventResult.handled;
+      if (_activeView == AppViews.detail) {
+        _closeDetail();
+        return true;
       }
     }
-    return KeyEventResult.ignored;
+
+    return false;
   }
 
   void _showAppContextMenu(Offset position) {
@@ -624,7 +784,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
             sliver: CategoryView(
               key: ValueKey(viewKey),
               category: viewKey,
-              active: true,
+              active: _renderedView == viewKey,
               refreshKey: _mediaRevision,
               onOpen: openDetail,
               onMediaChanged: mediaChanged,
@@ -642,8 +802,21 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           child: SettingsView(
             key: const ValueKey('settings'),
             initialTab: SettingsTab.fromWire(_settingsTabRequest),
+            onTabChanged: (tab) {
+              _settingsTabRequest = tab.wire;
+              ref.read(navigationHistoryProvider.notifier).push(
+                    AppNavigationState(
+                      view: AppViews.settings,
+                      settingsTab: tab.wire,
+                    ),
+                  );
+            },
             onImportCompleted: mediaChanged,
-            onNavigateToList: (listId) => navigate(AppViews.lists),
+            onNavigateToList: (listId) => navigate(
+              AppViews.lists,
+              listId: listId.isEmpty ? null : listId,
+            ),
+            onNavigateToMedia: (mediaId) => openDetailById(mediaId),
             onTestSearch: (source, type) => openSearch(<String, dynamic>{
               'query': '',
               'source': source,
@@ -667,6 +840,16 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     } else if (viewKey == AppViews.lists) {
       inner = ListsView(
         key: const ValueKey('lists'),
+        selectedListId: _selectedListId,
+        onListSelected: (listId) {
+          setState(() => _selectedListId = listId);
+          ref.read(navigationHistoryProvider.notifier).push(
+                AppNavigationState(
+                  view: AppViews.lists,
+                  listId: listId,
+                ),
+              );
+        },
         onOpen: openDetail,
         onImportCompleted: mediaChanged,
         createListModalBuilder: (context, editing, onClose, onSaved) =>
@@ -683,6 +866,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           onClose: onClose,
           onImportCompleted: onImportCompleted,
           onNavigateToList: onNavigateToList,
+          onNavigateToMedia: (mediaId) => openDetailById(mediaId),
         ),
       );
     } else if (viewKey == AppViews.history) {
@@ -781,7 +965,14 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           child: IndexedStack(
             index: activeIndex >= 0 ? activeIndex : 0,
             children: [
-              for (final key in _cachedViewKeys) _buildCachedSection(key, th),
+              for (var i = 0; i < _cachedViewKeys.length; i++)
+                TickerMode(
+                  enabled: transientView == null &&
+                      (activeIndex >= 0 ? activeIndex : 0) == i,
+                  child: RepaintBoundary(
+                    child: _buildCachedSection(_cachedViewKeys[i], th),
+                  ),
+                ),
             ],
           ),
         ),
@@ -793,9 +984,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       color: Colors.transparent,
       child: Focus(
         autofocus: true,
-        onKeyEvent: _handleKeydown,
-        child: Stack(
-          children: [
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _handlePointerDown,
+          child: Stack(
+            children: [
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -856,6 +1049,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               ),
             if (_isSearchOpen)
               SearchModal(
+                key: _searchModalKey,
                 isOpen: _isSearchOpen,
                 initialType: _initialSearchType,
                 initialQuery: _initialSearchQuery,
@@ -884,6 +1078,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                 onSaved: () => setState(() => _firstRunSetupRequired = false),
               ),
           ],
+          ),
         ),
       ),
     );

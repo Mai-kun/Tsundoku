@@ -284,7 +284,10 @@ enum SettingsTab {
 enum SortBy {
   createdAt('createdAt'),
   score('score'),
-  title('title');
+  title('title'),
+  completedAt('completedAt'),
+  releaseYear('releaseYear'),
+  progress('progress');
 
   final String wire;
   const SortBy(this.wire);

@@ -256,11 +256,14 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
         button: true,
         label: widget.isRu ? 'Копировать ISBN' : 'Copy ISBN',
         child: MouseRegion(
+          cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
             onTap: widget.onTap,
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
               padding: const EdgeInsets.symmetric(
                   horizontal: 10, vertical: 4), // px-2.5 py-1
               decoration: BoxDecoration(

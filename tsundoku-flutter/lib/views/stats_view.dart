@@ -6,6 +6,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
+import 'package:tsundoku_flutter/shared/utils/swr_cache.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/widgets/stats/activity_heatmap.dart';
 import 'package:tsundoku_flutter/widgets/stats/backlog_health.dart';
@@ -24,6 +25,11 @@ import 'package:tsundoku_flutter/widgets/stats/top_genres_bar.dart';
 import 'package:tsundoku_flutter/widgets/stats/tracker_badges.dart';
 
 enum _StatsTab { summary, taste }
+
+final _statsSwrProvider =
+    Provider<SwrCache<AdvancedStats>>((_) => SwrCache());
+final _tasteProfileSwrProvider =
+    Provider<SwrCache<TasteProfile>>((_) => SwrCache());
 
 /// 1:1 порт `mediatracker-ui/src/views/StatsView.svelte`.
 ///
@@ -52,9 +58,15 @@ class StatsView extends ConsumerStatefulWidget {
 
 class _StatsViewState extends ConsumerState<StatsView> {
   _StatsTab _activeTab = _StatsTab.summary;
+  bool _tasteMounted = false;
+  final Map<String, AdvancedStats> _statsByScope = {};
+  final Map<String, TasteProfile> _profileByScope = {};
+  final Set<String> _loadedStatsKeys = <String>{};
+  final Set<String> _loadedProfileKeys = <String>{};
   AdvancedStats? _stats;
   TasteProfile? _profile;
-  bool _loading = true;
+  bool _loadingStats = true;
+  bool _loadingProfile = true;
   Object? _loadError;
   Object? _profileError;
   int _requestSequence = 0;
@@ -70,64 +82,90 @@ class _StatsViewState extends ConsumerState<StatsView> {
   void didUpdateWidget(covariant StatsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.refreshKey != oldWidget.refreshKey) {
+      _loadedStatsKeys.clear();
+      _loadedProfileKeys.clear();
       final scope = ref.read(uiSettingsProvider).statsScope;
-      _loadStats(++_requestSequence, scope);
+      _loadStats(++_requestSequence, scope, forceRefresh: true);
     }
   }
 
-  Future<void> _loadStats(int sequence, String scope) async {
+  Future<void> _loadStats(
+    int sequence,
+    String scope, {
+    bool forceRefresh = false,
+  }) async {
+    final statsCache = ref.read(_statsSwrProvider);
+    final profileCache = ref.read(_tasteProfileSwrProvider);
+    final cachedStats = _statsByScope[scope] ?? statsCache.peek(scope);
+    final cachedProfile = _profileByScope[scope] ?? profileCache.peek(scope);
+    final freshKey = '$scope|${widget.refreshKey}';
+    final skipStatsFetch = !forceRefresh &&
+        cachedStats != null &&
+        _loadedStatsKeys.contains(freshKey);
+    final skipProfileFetch = !forceRefresh &&
+        cachedProfile != null &&
+        _loadedProfileKeys.contains(freshKey);
+
     setState(() {
-      _loading = true;
+      if (cachedStats != null) _stats = cachedStats;
+      if (cachedProfile != null) _profile = cachedProfile;
+      _loadingStats = cachedStats == null && !skipStatsFetch;
+      _loadingProfile = cachedProfile == null && !skipProfileFetch;
       _loadError = null;
       _profileError = null;
     });
 
+    if (skipStatsFetch && skipProfileFetch) return;
+
     final api = ref.read(apiClientProvider);
 
-    try {
-      final results = await Future.wait([
-        api
-            .getAdvancedStats(scope: scope)
-            .then<Object?>((v) => v, onError: (e) => e),
-        api
-            .getTasteProfile(scope: scope)
-            .then<Object?>((v) => v, onError: (e) => e),
-      ]);
-
-      if (sequence != _requestSequence || !mounted) return;
-
-      final statsResult = results[0];
-      final profileResult = results[1];
-
-      setState(() {
-        if (statsResult is AdvancedStats) {
-          _stats = statsResult;
-        } else {
-          _stats = null;
-          _loadError = statsResult;
-        }
-
-        if (profileResult is TasteProfile) {
-          _profile = profileResult;
-        } else {
-          _profile = null;
-          _profileError = profileResult;
-        }
-
-        _loading = false;
-      });
-    } catch (e) {
-      if (sequence != _requestSequence || !mounted) return;
-      setState(() {
-        _loadError = e;
-        _loading = false;
-      });
+    final futures = <Future<void>>[];
+    if (!skipStatsFetch) {
+      futures.add(api.getAdvancedStats(scope: scope).then((v) {
+        if (sequence != _requestSequence || !mounted) return;
+        _statsByScope[scope] = v;
+        _loadedStatsKeys.add(freshKey);
+        statsCache.set(scope, v);
+        setState(() {
+          _stats = v;
+          _loadError = null;
+          _loadingStats = false;
+        });
+      }, onError: (Object e) {
+        if (sequence != _requestSequence || !mounted) return;
+        setState(() {
+          if (_stats == null) _loadError = e;
+          _loadingStats = false;
+        });
+      }));
     }
+
+    if (!skipProfileFetch) {
+      futures.add(api.getTasteProfile(scope: scope).then((v) {
+        if (sequence != _requestSequence || !mounted) return;
+        _profileByScope[scope] = v;
+        _loadedProfileKeys.add(freshKey);
+        profileCache.set(scope, v);
+        setState(() {
+          _profile = v;
+          _profileError = null;
+          _loadingProfile = false;
+        });
+      }, onError: (Object e) {
+        if (sequence != _requestSequence || !mounted) return;
+        setState(() {
+          if (_profile == null) _profileError = e;
+          _loadingProfile = false;
+        });
+      }));
+    }
+
+    await Future.wait(futures);
   }
 
   void _retry() {
     final scope = ref.read(uiSettingsProvider).statsScope;
-    _loadStats(++_requestSequence, scope);
+    _loadStats(++_requestSequence, scope, forceRefresh: true);
   }
 
   void _setScope(String scope) {
@@ -174,7 +212,10 @@ class _StatsViewState extends ConsumerState<StatsView> {
                         icon: LucideIcons.sparkles,
                       ),
                     ],
-                    onChanged: (val) => setState(() => _activeTab = val),
+                    onChanged: (val) => setState(() {
+                      _activeTab = val;
+                      if (val == _StatsTab.taste) _tasteMounted = true;
+                    }),
                   );
 
                   final scopeRadios = TsundokuSegmentedControl<String>(
@@ -218,182 +259,246 @@ class _StatsViewState extends ConsumerState<StatsView> {
                   }
                 },
               ),
-              const SizedBox(height: 24), // space-y-6
+              const SizedBox(height: 16), // space-y-6 (incl. 8px progress slot)
+              SizedBox(
+                height: 8,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: (_activeTab == _StatsTab.summary
+                          ? (_loadingStats && _stats != null)
+                          : (_loadingProfile && _profile != null))
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            minHeight: 2,
+                            color: theme.accent,
+                            backgroundColor: Colors.white.withAlpha(16),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
 
-              // Тело экрана: загрузка / ошибка / контент вкладки
-              if (_loading)
-                const _StatsSkeleton()
-              else if (_activeTab == _StatsTab.summary)
-                if (_loadError != null)
-                  _ErrorBox(
-                    errorText: errorMessage(_loadError!, locale),
-                    retryLabel: t.common.retry,
-                    accentColor: theme.accent,
-                    onRetry: _retry,
-                  )
-                else if (_stats != null) ...[
-                  StatsHeroBanner(stats: _stats!),
-                  const SizedBox(height: 24),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-12
-                      if (isLg) {
-                        final donutInnerWidth =
-                            (constraints.maxWidth - 24) * 7 / 12 - 40;
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: 7,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF151A26),
-                                    border: Border.all(
-                                      color: Colors.white.withAlpha(13),
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  padding: const EdgeInsets.all(20),
-                                  child: Center(
-                                    child: TimeDistributionDonut(
-                                      stats: _stats!,
-                                      isSmLayout: donutInnerWidth >= 480,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                flex: 5,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF151A26),
-                                    border: Border.all(
-                                      color: Colors.white.withAlpha(13),
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  padding: const EdgeInsets.all(20),
-                                  child: RatingPsychology(stats: _stats!),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      } else {
-                        return Column(
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF151A26),
-                                border: Border.all(
-                                  color: Colors.white.withAlpha(13),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              padding: const EdgeInsets.all(20),
-                              child: TimeDistributionDonut(stats: _stats!),
-                            ),
-                            const SizedBox(height: 24),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF151A26),
-                                border: Border.all(
-                                  color: Colors.white.withAlpha(13),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              padding: const EdgeInsets.all(20),
-                              child: RatingPsychology(stats: _stats!),
-                            ),
-                          ],
-                        );
-                      }
-                    },
+              // Тело экрана: ленивое монтирование «Профиля вкуса» при первом визите,
+              // затем Offstage+TickerMode+RepaintBoundary для мгновенного переключения.
+              TickerMode(
+                enabled: _activeTab == _StatsTab.summary,
+                child: Offstage(
+                  offstage: _activeTab != _StatsTab.summary,
+                  child: RepaintBoundary(
+                    child: _buildSummaryBody(t, locale, theme),
                   ),
-                  const SizedBox(height: 24),
-                  MonthlyActivityChart(completions: _stats!.monthlyCompletions),
-                  const SizedBox(height: 24),
-                  ActivityHeatmap(
-                    dailyActivity: _stats!.dailyActivity,
+                ),
+              ),
+              if (_tasteMounted || _activeTab == _StatsTab.taste)
+                TickerMode(
+                  enabled: _activeTab == _StatsTab.taste,
+                  child: Offstage(
+                    offstage: _activeTab != _StatsTab.taste,
+                    child: RepaintBoundary(
+                      child: _buildTasteBody(t, locale, theme),
+                    ),
                   ),
-                  const SizedBox(height: 24),
-                  TopGenresBar(
-                    genres: _stats!.topGenres,
-                    genresByType: _stats!.topGenresByType,
-                  ),
-                  const SizedBox(height: 24),
-                  BacklogHealth(
-                    stats: _stats!,
-                    onMediaChanged: () {
-                      final scope = ref.read(uiSettingsProvider).statsScope;
-                      _loadStats(++_requestSequence, scope);
-                    },
-                    onOpenStaleBacklog: widget.onOpenStaleBacklog,
-                  ),
-                  const SizedBox(height: 24),
-                  TrackerBadges(stats: _stats!),
-                ] else
-                  const SizedBox.shrink()
-              else if (_activeTab == _StatsTab.taste)
-                if (_profileError != null)
-                  _ErrorBox(
-                    errorText: errorMessage(_profileError!, locale),
-                    retryLabel: t.common.retry,
-                    accentColor: theme.accent,
-                    onRetry: _retry,
-                  )
-                else if (_profile != null) ...[
-                  TastePersonaCard(persona: _profile!.persona),
-                  const SizedBox(height: 24),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-2
-                      if (isLg) {
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: GenreRadarChart(axes: _profile!.genreRadar),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                child: EraAffinityCard(eras: _profile!.eraAffinity),
-                              ),
-                            ],
-                          ),
-                        );
-                      } else {
-                        return Column(
-                          children: [
-                            GenreRadarChart(axes: _profile!.genreRadar),
-                            const SizedBox(height: 24),
-                            EraAffinityCard(eras: _profile!.eraAffinity),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  SunkCostCard(sunkCost: _profile!.sunkCost),
-                  if (_profile!.dropAnalytics != null) ...[
-                    const SizedBox(height: 24),
-                    DropAnalyticsCard(analytics: _profile!.dropAnalytics!),
-                  ],
-                  const SizedBox(height: 24),
-                  CriticalDivergenceCard(
-                    divergence: _profile!.divergence,
-                    onOpenMedia: widget.onOpenMedia,
-                  ),
-                  const SizedBox(height: 24),
-                  GenreParadoxCard(paradox: _profile!.genreParadox),
-                ],
+                ),
             ],
           ),
         ),
       );
+  }
+
+  Widget _buildSummaryBody(
+      Translations t, Locale locale, TsundokuTheme theme) {
+    if (_loadingStats && _stats == null) {
+      return const _StatsSkeleton();
+    }
+    if (_loadError != null && _stats == null) {
+      return _ErrorBox(
+        errorText: errorMessage(_loadError!, locale),
+        retryLabel: t.common.retry,
+        accentColor: theme.accent,
+        onRetry: _retry,
+      );
+    }
+    if (_stats == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatsHeroBanner(stats: _stats!),
+        const SizedBox(height: 24),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-12
+            if (isLg) {
+              final donutInnerWidth =
+                  (constraints.maxWidth - 24) * 7 / 12 - 40;
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF151A26),
+                          border: Border.all(
+                            color: Colors.white.withAlpha(13),
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: Center(
+                          child: TimeDistributionDonut(
+                            stats: _stats!,
+                            isSmLayout: donutInnerWidth >= 480,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(
+                      flex: 5,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF151A26),
+                          border: Border.all(
+                            color: Colors.white.withAlpha(13),
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: RatingPsychology(stats: _stats!),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            } else {
+              return Column(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF151A26),
+                      border: Border.all(
+                        color: Colors.white.withAlpha(13),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: TimeDistributionDonut(stats: _stats!),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF151A26),
+                      border: Border.all(
+                        color: Colors.white.withAlpha(13),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: RatingPsychology(stats: _stats!),
+                  ),
+                ],
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 24),
+        RepaintBoundary(
+          child: MonthlyActivityChart(completions: _stats!.monthlyCompletions),
+        ),
+        const SizedBox(height: 24),
+        RepaintBoundary(
+          child: ActivityHeatmap(
+            dailyActivity: _stats!.dailyActivity,
+          ),
+        ),
+        const SizedBox(height: 24),
+        RepaintBoundary(
+          child: TopGenresBar(
+            genres: _stats!.topGenres,
+            genresByType: _stats!.topGenresByType,
+          ),
+        ),
+        const SizedBox(height: 24),
+        BacklogHealth(
+          stats: _stats!,
+          onMediaChanged: () {
+            final scope = ref.read(uiSettingsProvider).statsScope;
+            _loadStats(++_requestSequence, scope, forceRefresh: true);
+          },
+          onOpenStaleBacklog: widget.onOpenStaleBacklog,
+        ),
+        const SizedBox(height: 24),
+        TrackerBadges(stats: _stats!),
+      ],
+    );
+  }
+
+  Widget _buildTasteBody(Translations t, Locale locale, TsundokuTheme theme) {
+    if (_loadingProfile && _profile == null) {
+      return const _StatsSkeleton();
+    }
+    if (_profileError != null && _profile == null) {
+      return _ErrorBox(
+        errorText: errorMessage(_profileError!, locale),
+        retryLabel: t.common.retry,
+        accentColor: theme.accent,
+        onRetry: _retry,
+      );
+    }
+    if (_profile == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TastePersonaCard(persona: _profile!.persona),
+        const SizedBox(height: 24),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-2
+            if (isLg) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: GenreRadarChart(axes: _profile!.genreRadar),
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(
+                      child: EraAffinityCard(eras: _profile!.eraAffinity),
+                    ),
+                  ],
+                ),
+              );
+            } else {
+              return Column(
+                children: [
+                  GenreRadarChart(axes: _profile!.genreRadar),
+                  const SizedBox(height: 24),
+                  EraAffinityCard(eras: _profile!.eraAffinity),
+                ],
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 24),
+        SunkCostCard(sunkCost: _profile!.sunkCost),
+        if (_profile!.dropAnalytics != null) ...[
+          const SizedBox(height: 24),
+          DropAnalyticsCard(analytics: _profile!.dropAnalytics!),
+        ],
+        const SizedBox(height: 24),
+        CriticalDivergenceCard(
+          divergence: _profile!.divergence,
+          onOpenMedia: widget.onOpenMedia,
+        ),
+        const SizedBox(height: 24),
+        GenreParadoxCard(paradox: _profile!.genreParadox),
+      ],
+    );
   }
 }
 

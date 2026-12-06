@@ -8,6 +8,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
+using System.Runtime.CompilerServices;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -82,111 +83,92 @@ public sealed class GetMediaStatsHandler(
         return Result<MediaStatsDto>.Success(stats);
     }
 
+    private sealed class ScopeLocks
+    {
+        public readonly SemaphoreSlim Completed = new(1, 1);
+        public readonly SemaphoreSlim All = new(1, 1);
+    }
+
+    private static readonly ConditionalWeakTable<IMemoryCache, ScopeLocks> _locksByCache = new();
+
     public async Task<Result<AdvancedStatsDto>> HandleAdvancedAsync(string? scope = "completed", CancellationToken ct = default)
     {
         var onlyCompleted = !string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase);
-        var cacheKey = onlyCompleted ? AdvancedStatsCalculator.CacheKeyCompleted : AdvancedStatsCalculator.CacheKeyAll;
-
-        if (cache.TryGetValue(cacheKey, out AdvancedStatsDto? cached) && cached is not null)
-        {
-            return Result<AdvancedStatsDto>.Success(cached);
-        }
-
-        var items = await LoadAllMediaItemsAsync(db, ct);
-
-        var activityStart = DateTime.UtcNow.AddDays(-364);
-        var events = await LoadRecentEventsAsync(db, activityStart, ct);
-
-        var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
-
-        var stats = AdvancedStatsCalculator.Calculate(
-            items,
-            events: events,
-            bookPageMinutes: bookMinutes,
-            mangaChapterMinutes: mangaMinutes,
-            onlyCompleted: onlyCompleted);
-        cache.Set(cacheKey, stats, TimeSpan.FromMinutes(5));
-
+        var (stats, _) = await LoadOrComputeScopeAsync(onlyCompleted, needTasteProfile: false, ct);
         return Result<AdvancedStatsDto>.Success(stats);
     }
 
     public async Task<Result<TasteProfileDto>> HandleTasteProfileAsync(string? scope = "completed", CancellationToken ct = default)
     {
         var onlyCompleted = !string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase);
-        var cacheKey = onlyCompleted ? TasteProfileCalculator.CacheKeyCompleted : TasteProfileCalculator.CacheKeyAll;
-
-        if (cache.TryGetValue(cacheKey, out TasteProfileDto? cached) && cached is not null)
-        {
-            return Result<TasteProfileDto>.Success(cached);
-        }
-
-        var advancedStats = await HandleAdvancedAsync(scope, ct);
-        if (!advancedStats.IsSuccess)
-        {
-            return Result<TasteProfileDto>.Failure(advancedStats.Error!);
-        }
-
-        var items = await LoadAllMediaItemsAsync(db, ct);
-        var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
-
-        var profile = TasteProfileCalculator.Calculate(items, advancedStats.Value!, bookMinutes, mangaMinutes, onlyCompleted: onlyCompleted);
-        cache.Set(cacheKey, profile, TimeSpan.FromMinutes(5));
-
-        return Result<TasteProfileDto>.Success(profile);
+        var (_, profile) = await LoadOrComputeScopeAsync(onlyCompleted, needTasteProfile: true, ct);
+        return Result<TasteProfileDto>.Success(profile!);
     }
 
-    private static async Task<List<MediaItem>> LoadAllMediaItemsAsync(AppDbContext db, CancellationToken ct)
+    private async Task<(AdvancedStatsDto Stats, TasteProfileDto? Profile)> LoadOrComputeScopeAsync(
+        bool onlyCompleted,
+        bool needTasteProfile,
+        CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var advKey = onlyCompleted ? AdvancedStatsCalculator.CacheKeyCompleted : AdvancedStatsCalculator.CacheKeyAll;
+        var tpKey = onlyCompleted ? TasteProfileCalculator.CacheKeyCompleted : TasteProfileCalculator.CacheKeyAll;
 
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM MediaItems";
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var rows = new List<MediaItemRow>();
-        while (await reader.ReadAsync(ct))
+        if (cache.TryGetValue(advKey, out AdvancedStatsDto? cachedStats) && cachedStats is not null)
         {
-            rows.Add(AppDbContext.ReadMediaItemRow(reader));
+            if (!needTasteProfile) return (cachedStats, null);
+            if (cache.TryGetValue(tpKey, out TasteProfileDto? cachedProfile) && cachedProfile is not null)
+            {
+                return (cachedStats, cachedProfile);
+            }
         }
 
-        var items = new List<MediaItem>(rows.Count);
-        foreach (var row in rows)
+        var locks = _locksByCache.GetOrCreateValue(cache);
+        var scopeLock = onlyCompleted ? locks.Completed : locks.All;
+        await scopeLock.WaitAsync(ct);
+        try
         {
-            Franchise? franchise = null;
-            if (row.FranchiseId != null)
+            var hasStats = cache.TryGetValue(advKey, out cachedStats) && cachedStats is not null;
+            var hasProfile = cache.TryGetValue(tpKey, out TasteProfileDto? cachedProfile) && cachedProfile is not null;
+            if (hasStats && (!needTasteProfile || hasProfile))
             {
-                using var fcmd = conn.CreateCommand();
-                fcmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id";
-                fcmd.Parameters.Add(new SqliteParameter("@id", row.FranchiseId));
-                using var freader = await fcmd.ExecuteReaderAsync(ct);
-                if (await freader.ReadAsync(ct))
-                {
-                    franchise = new Franchise
-                    {
-                        Id = Guid.Parse(freader.GetString(freader.GetOrdinal("Id"))),
-                        Name = freader.GetString(freader.GetOrdinal("Name")),
-                        Description = freader.IsDBNull(freader.GetOrdinal("Description")) ? null : freader.GetString(freader.GetOrdinal("Description")),
-                        CoverUrl = freader.IsDBNull(freader.GetOrdinal("CoverUrl")) ? null : freader.GetString(freader.GetOrdinal("CoverUrl")),
-                    };
-                }
+                return (cachedStats!, needTasteProfile ? cachedProfile : null);
             }
 
-            List<TvSeason>? seasons = null;
-            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
+            // Compute both AdvancedStats and TasteProfile from a single 5000+ item DB load so
+            // simultaneous StatsView requests or tab switches never reload all MediaItems twice.
+            var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+            var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
+
+            if (!hasStats)
             {
-                seasons = await AppDbContext.LoadTvSeasons(conn, row.Id, ct);
+                var activityStart = DateTime.UtcNow.AddDays(-364);
+                var events = await LoadRecentEventsAsync(db, activityStart, ct);
+                cachedStats = AdvancedStatsCalculator.Calculate(
+                    items,
+                    events: events,
+                    bookPageMinutes: bookMinutes,
+                    mangaChapterMinutes: mangaMinutes,
+                    onlyCompleted: onlyCompleted);
+                cache.Set(advKey, cachedStats, TimeSpan.FromMinutes(5));
             }
 
-            List<MangaVolume>? volumes = null;
-            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.Manga)
+            if (!hasProfile)
             {
-                volumes = await AppDbContext.LoadMangaVolumes(conn, row.Id, ct);
+                cachedProfile = TasteProfileCalculator.Calculate(
+                    items,
+                    cachedStats!,
+                    bookMinutes,
+                    mangaMinutes,
+                    onlyCompleted: onlyCompleted);
+                cache.Set(tpKey, cachedProfile, TimeSpan.FromMinutes(5));
             }
 
-            items.Add(row.ToEntity(franchise, seasons, volumes));
+            return (cachedStats!, needTasteProfile ? cachedProfile : null);
         }
-
-        return items;
+        finally
+        {
+            scopeLock.Release();
+        }
     }
 
     private static async Task<List<MediaEvent>> LoadRecentEventsAsync(AppDbContext db, DateTime activityStart, CancellationToken ct)
@@ -195,20 +177,27 @@ public sealed class GetMediaStatsHandler(
         if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM Events WHERE CreatedAt >= @start";
+        cmd.CommandText = "SELECT Id, MediaId, Type, OldValue, NewValue, CreatedAt FROM Events WHERE CreatedAt >= @start";
         cmd.Parameters.Add(new SqliteParameter("@start", activityStart.ToString("o")));
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var mediaIdOrd = reader.GetOrdinal("MediaId");
+        var typeOrd = reader.GetOrdinal("Type");
+        var oldOrd = reader.GetOrdinal("OldValue");
+        var newOrd = reader.GetOrdinal("NewValue");
+        var createdOrd = reader.GetOrdinal("CreatedAt");
+
         var events = new List<MediaEvent>();
         while (await reader.ReadAsync(ct))
         {
             events.Add(new MediaEvent
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                MediaId = Guid.Parse(reader.GetString(reader.GetOrdinal("MediaId"))),
-                Type = (MediaEventType)reader.GetInt32(reader.GetOrdinal("Type")),
-                OldValue = reader.IsDBNull(reader.GetOrdinal("OldValue")) ? null : reader.GetString(reader.GetOrdinal("OldValue")),
-                NewValue = reader.IsDBNull(reader.GetOrdinal("NewValue")) ? null : reader.GetString(reader.GetOrdinal("NewValue")),
-                CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                MediaId = Guid.Parse(reader.GetString(mediaIdOrd)),
+                Type = (MediaEventType)reader.GetInt32(typeOrd),
+                OldValue = reader.IsDBNull(oldOrd) ? null : reader.GetString(oldOrd),
+                NewValue = reader.IsDBNull(newOrd) ? null : reader.GetString(newOrd),
+                CreatedAt = reader.GetDateTime(createdOrd),
             });
         }
         return events;
@@ -219,12 +208,21 @@ public sealed class GetMediaStatsHandler(
         var conn = db.Connection;
         if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
 
-        var bookVal = await conn.ExecuteScalarAsync<string?>(
-            "SELECT Value FROM Settings WHERE Key = @key",
-            new { key = GetReadingSettingsHandler.BookPageMinutesKey });
-        var mangaVal = await conn.ExecuteScalarAsync<string?>(
-            "SELECT Value FROM Settings WHERE Key = @key",
-            new { key = GetReadingSettingsHandler.MangaChapterMinutesKey });
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Key, Value FROM Settings WHERE Key IN (@bookKey, @mangaKey)";
+        cmd.Parameters.Add(new SqliteParameter("@bookKey", GetReadingSettingsHandler.BookPageMinutesKey));
+        cmd.Parameters.Add(new SqliteParameter("@mangaKey", GetReadingSettingsHandler.MangaChapterMinutesKey));
+
+        string? bookVal = null;
+        string? mangaVal = null;
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var key = reader.GetString(0);
+            var val = reader.IsDBNull(1) ? null : reader.GetString(1);
+            if (key == GetReadingSettingsHandler.BookPageMinutesKey) bookVal = val;
+            else if (key == GetReadingSettingsHandler.MangaChapterMinutesKey) mangaVal = val;
+        }
 
         var bookMinutes = double.TryParse(bookVal, CultureInfo.InvariantCulture, out var b) && b >= 0.2 && b <= 10.0
             ? b

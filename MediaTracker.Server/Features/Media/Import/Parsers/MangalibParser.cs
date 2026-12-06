@@ -53,6 +53,8 @@ public static class MangalibParser
         return ParseCsv(content, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder);
     }
 
+    private static readonly string[] WrapperKeys = ["data", "items", "list", "entries"];
+
     private static IReadOnlyList<ParsedMediaItemDto> ParseJson(
         string json,
         int? defaultSiteId,
@@ -65,7 +67,7 @@ public static class MangalibParser
 
         if (root.ValueKind == JsonValueKind.Object)
         {
-            foreach (var wrapper in new[] { "data", "items", "list", "entries" })
+            foreach (var wrapper in WrapperKeys)
             {
                 if (root.TryGetProperty(wrapper, out var nested) && nested.ValueKind == JsonValueKind.Array)
                 {
@@ -84,11 +86,16 @@ public static class MangalibParser
         if (root.ValueKind != JsonValueKind.Array)
             return [];
 
-        return root.EnumerateArray()
-            .Select(elem => MapJsonElement(elem, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder))
-            .Where(item => item is not null && !string.IsNullOrWhiteSpace(item.Title))
-            .Select(item => item!)
-            .ToArray();
+        var list = new List<ParsedMediaItemDto>(root.GetArrayLength());
+        foreach (var elem in root.EnumerateArray())
+        {
+            var item = MapJsonElement(elem, defaultSiteId, defaultStatusId, defaultFolderName, defaultIsCustomFolder);
+            if (item is not null && !string.IsNullOrWhiteSpace(item.Title))
+            {
+                list.Add(item);
+            }
+        }
+        return list;
     }
 
     private static ParsedMediaItemDto? MapJsonElement(
@@ -259,6 +266,28 @@ public static class MangalibParser
             ?? (hasMedia ? GetJsonString(media, "id") : null)
             ?? GetJsonString(elem, "media_id", "id");
 
+        var releaseDate = GetJsonString(elem, "releaseDate", "releaseDateString", "release_date", "aired_at")
+            ?? (hasMedia ? GetJsonString(media, "releaseDate", "releaseDateString", "release_date", "aired_at") : null);
+        var releaseYear = GetJsonInt(elem, "releaseYear", "release_year", "year")
+            ?? (hasMedia ? GetJsonInt(media, "releaseYear", "release_year", "year") : null)
+            ?? ParseYear(releaseDate);
+        var externalUrl = GetJsonString(elem, "url", "site_url", "external_url")
+            ?? (hasMedia ? GetJsonString(media, "url", "site_url") : null);
+
+        var rawAltNames = new List<string?> { rusName, altName, romaji };
+        AddJsonStringList(elem, rawAltNames, "otherNames", "other_names", "alternative_names", "synonyms", "alt_titles");
+        if (hasMedia)
+        {
+            rawAltNames.Add(GetJsonString(media, "name"));
+            AddJsonStringList(media, rawAltNames, "otherNames", "other_names", "alternative_names", "synonyms", "alt_titles");
+        }
+        var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. rawAltNames]);
+
+        var createdAt = ExtractJsonDateTime(elem, "created_at", "createdAt");
+        var updatedAt = ExtractJsonDateTime(elem, "updated_at", "updatedAt")
+            ?? (hasProgress ? ExtractJsonDateTime(progress, "updated_at", "updatedAt") : null);
+        var completedAt = ExtractJsonDateTime(elem, "completed_at", "completedAt", "finished_at", "finishedAt");
+
         return new ParsedMediaItemDto(
             Title: title,
             Type: type,
@@ -267,11 +296,13 @@ public static class MangalibParser
             CurrentProgress: currentProgress,
             TotalCount: total,
             Author: author,
+            ReleaseYear: releaseYear,
             ExternalSource: source,
             ExternalId: extId,
             CoverUrl: cover,
             Description: desc,
             Genres: genres,
+            ReleaseDate: releaseDate,
             RomajiTitle: romaji,
             CurrentVolumes: currentVol,
             TotalVolumes: totalVol,
@@ -279,7 +310,12 @@ public static class MangalibParser
             IsCustomFolder: isCustomFolder,
             SourceProvider: "mangalib",
             SourceSiteName: source,
-            SourceListName: sourceListName);
+            SourceListName: sourceListName,
+            AlternativeTitles: alternativeTitles,
+            ExternalUrl: externalUrl,
+            CompletedAt: completedAt,
+            UpdatedAt: updatedAt,
+            CreatedAt: createdAt);
     }
 
     private static IReadOnlyList<ParsedMediaItemDto> ParseCsv(
@@ -360,6 +396,19 @@ public static class MangalibParser
         var author = NullIfEmpty(Get(row, "author", "authors", "автор", "авторы", "artist"));
         var romaji = NullIfEmpty(Get(row, "eng_name", "target_title", "romaji", "romaji_name"));
         var extId = NullIfEmpty(Get(row, "slug_url", "target_id", "media_id", "id"));
+        var releaseYear = Number(row, "release_year", "year");
+        var externalUrl = NullIfEmpty(Get(row, "url", "site_url", "external_url"));
+        var altTitlesRaw = NullIfEmpty(Get(row, "other_names", "alternative_names", "synonyms", "alt_titles"));
+        var altCandidates = new List<string?> { rusName, altName, romaji };
+        if (altTitlesRaw is not null)
+        {
+            altCandidates.AddRange(altTitlesRaw.Split([';', '|', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+        var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. altCandidates]);
+
+        var createdAt = ParseDateTimeUtc(Get(row, "created_at", "createdAt"));
+        var updatedAt = ParseDateTimeUtc(Get(row, "updated_at", "updatedAt"));
+        var completedAt = ParseDateTimeUtc(Get(row, "completed_at", "completedAt", "finished_at", "finishedAt"));
 
         return new ParsedMediaItemDto(
             Title: title,
@@ -369,6 +418,7 @@ public static class MangalibParser
             CurrentProgress: progress ?? 0,
             TotalCount: total,
             Author: author,
+            ReleaseYear: releaseYear,
             ExternalSource: source,
             ExternalId: extId,
             CoverUrl: cover,
@@ -381,7 +431,12 @@ public static class MangalibParser
             IsCustomFolder: isCustomFolder,
             SourceProvider: "mangalib",
             SourceSiteName: source,
-            SourceListName: sourceListName);
+            SourceListName: sourceListName,
+            AlternativeTitles: alternativeTitles,
+            ExternalUrl: externalUrl,
+            CompletedAt: completedAt,
+            UpdatedAt: updatedAt,
+            CreatedAt: createdAt);
     }
 
     public static (string Type, string Source) DetermineTypeAndSource(int? siteId, string? rawType)
@@ -650,4 +705,78 @@ public static class MangalibParser
 
     private static int? Number(Dictionary<string, string> row, params string[] keys) =>
         int.TryParse(Get(row, keys), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    private static DateTime? ExtractJsonDateTime(JsonElement elem, params string[] propertyNames)
+    {
+        foreach (var propName in propertyNames)
+        {
+            if (!elem.TryGetProperty(propName, out var prop) || prop.ValueKind == JsonValueKind.Null) continue;
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt64(out var unix) && unix > 0)
+            {
+                return unix > 100_000_000_000L
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(unix).UtcDateTime
+                    : DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
+            }
+            if (prop.ValueKind == JsonValueKind.String)
+            {
+                var parsed = ParseDateTimeUtc(prop.GetString());
+                if (parsed is not null) return parsed;
+            }
+        }
+        return null;
+    }
+
+    private static DateTime? ParseDateTimeUtc(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var text = raw.Trim();
+        if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var unix) && unix > 0)
+        {
+            return unix > 100_000_000_000L
+                ? DateTimeOffset.FromUnixTimeMilliseconds(unix).UtcDateTime
+                : DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
+        }
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt))
+        {
+            return dt;
+        }
+        return null;
+    }
+
+    private static int? ParseYear(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return date.Year;
+        return Common.Utilities.SpanParserExtensions.ParseYearFromDateString(value.AsSpan().Trim());
+    }
+
+    private static void AddJsonStringList(JsonElement elem, List<string?> target, params string[] propertyNames)
+    {
+        foreach (var propName in propertyNames)
+        {
+            if (!elem.TryGetProperty(propName, out var prop)) continue;
+            if (prop.ValueKind == JsonValueKind.String)
+            {
+                var s = prop.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(s)) target.Add(s);
+            }
+            else if (prop.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in prop.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        var s = item.GetString()?.Trim();
+                        if (!string.IsNullOrWhiteSpace(s)) target.Add(s);
+                    }
+                    else if (item.ValueKind == JsonValueKind.Object)
+                    {
+                        var s = GetJsonString(item, "name", "title");
+                        if (!string.IsNullOrWhiteSpace(s)) target.Add(s);
+                    }
+                }
+            }
+        }
+    }
 }

@@ -1,47 +1,171 @@
+using System.Buffers;
 using System.Text;
 
 namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class CsvHelperMini
 {
+    private static readonly SearchValues<char> UnquotedStopChars = SearchValues.Create(",\r\n");
+    private static readonly string[] WrapperKeys = ["data", "items", "list", "entries"];
+
     public static IReadOnlyList<string[]> Parse(string text)
     {
         var rows = new List<string[]>();
         var row = new List<string>();
-        var field = new StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < text.Length; i++)
+        StringBuilder? quotedBuffer = null;
+        var span = text.AsSpan();
+        var i = 0;
+
+        while (i < span.Length)
         {
-            var c = text[i];
-            if (quoted)
+            if (span[i] == '"')
             {
-                if (c == '"' && i + 1 < text.Length && text[i + 1] == '"') { field.Append('"'); i++; }
-                else if (c == '"') quoted = false;
-                else field.Append(c);
+                i++;
+                var start = i;
+                while (i < span.Length)
+                {
+                    var nextQuote = span[i..].IndexOf('"');
+                    if (nextQuote < 0)
+                    {
+                        i = span.Length;
+                        break;
+                    }
+                    i += nextQuote;
+                    if (i + 1 < span.Length && span[i + 1] == '"')
+                    {
+                        quotedBuffer ??= new StringBuilder();
+                        quotedBuffer.Append(span[start..i]);
+                        quotedBuffer.Append('"');
+                        i += 2;
+                        start = i;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                string value;
+                if (quotedBuffer is not null && quotedBuffer.Length > 0)
+                {
+                    quotedBuffer.Append(span[start..i]);
+                    value = quotedBuffer.ToString();
+                    quotedBuffer.Clear();
+                }
+                else
+                {
+                    value = span[start..i].ToString();
+                }
+
+                if (i < span.Length && span[i] == '"') i++;
+
+                // Skip any trailing characters up to delimiter/newline (matches original behavior).
+                while (i < span.Length && span[i] != ',' && span[i] != '\r' && span[i] != '\n')
+                {
+                    i++;
+                }
+
+                row.Add(value);
+                if (i < span.Length && span[i] == ',')
+                {
+                    i++;
+                    if (i == span.Length) row.Add(string.Empty);
+                }
+                else if (i < span.Length && (span[i] == '\r' || span[i] == '\n'))
+                {
+                    if (span[i] == '\r' && i + 1 < span.Length && span[i + 1] == '\n') i++;
+                    i++;
+                    CommitRow(rows, row);
+                }
             }
-            else if (c == '"' && field.Length == 0) quoted = true;
-            else if (c == ',') { row.Add(field.ToString()); field.Clear(); }
-            else if (c is '\r' or '\n')
+            else
             {
-                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
-                row.Add(field.ToString()); field.Clear();
-                if (row.Any(value => value.Length > 0)) rows.Add(row.ToArray());
-                row.Clear();
+                var relIdx = span[i..].IndexOfAny(UnquotedStopChars);
+                if (relIdx < 0)
+                {
+                    row.Add(span[i..].ToString());
+                    i = span.Length;
+                }
+                else
+                {
+                    row.Add(span.Slice(i, relIdx).ToString());
+                    i += relIdx;
+                    if (span[i] == ',')
+                    {
+                        i++;
+                        if (i == span.Length) row.Add(string.Empty);
+                    }
+                    else
+                    {
+                        if (span[i] == '\r' && i + 1 < span.Length && span[i + 1] == '\n') i++;
+                        i++;
+                        CommitRow(rows, row);
+                    }
+                }
             }
-            else field.Append(c);
         }
-        if (field.Length > 0 || row.Count > 0) { row.Add(field.ToString()); rows.Add(row.ToArray()); }
+
+        if (row.Count > 0)
+        {
+            rows.Add(row.ToArray());
+        }
+
         return rows;
+    }
+
+    private static void CommitRow(List<string[]> rows, List<string> row)
+    {
+        var hasContent = false;
+        for (var j = 0; j < row.Count; j++)
+        {
+            if (row[j].Length > 0)
+            {
+                hasContent = true;
+                break;
+            }
+        }
+        if (hasContent) rows.Add(row.ToArray());
+        row.Clear();
     }
 
     public static IEnumerable<Dictionary<string, string>> ReadRecords(string text)
     {
         var rows = Parse(text);
-        if (rows.Count < 2) yield break;
-        var headers = rows[0].Select((value, index) => (value: value.Trim().TrimStart('\uFEFF'), index))
-            .ToDictionary(x => x.value, x => x.index, StringComparer.OrdinalIgnoreCase);
-        foreach (var row in rows.Skip(1))
-            yield return headers.ToDictionary(x => x.Key, x => x.Value < row.Length ? row[x.Value].Trim() : "", StringComparer.OrdinalIgnoreCase);
+        if (rows.Count < 2) return [];
+
+        var headerRow = rows[0];
+        var headerKeys = new List<string>(headerRow.Length);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var headerIndices = new List<int>(headerRow.Length);
+
+        for (var i = 0; i < headerRow.Length; i++)
+        {
+            var key = headerRow[i].Trim().TrimStart('\uFEFF');
+            if (seen.Add(key))
+            {
+                headerKeys.Add(key);
+                headerIndices.Add(i);
+            }
+            else
+            {
+                var existing = headerKeys.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+                headerIndices[existing] = i;
+            }
+        }
+
+        var result = new List<Dictionary<string, string>>(rows.Count - 1);
+        for (var r = 1; r < rows.Count; r++)
+        {
+            var row = rows[r];
+            var dict = new Dictionary<string, string>(headerKeys.Count, StringComparer.OrdinalIgnoreCase);
+            for (var h = 0; h < headerKeys.Count; h++)
+            {
+                var colIdx = headerIndices[h];
+                dict[headerKeys[h]] = colIdx < row.Length ? row[colIdx].Trim() : "";
+            }
+            result.Add(dict);
+        }
+        return result;
     }
 
     /// <summary>
@@ -54,7 +178,7 @@ public static class CsvHelperMini
         var trimmed = text.TrimStart();
         return trimmed.StartsWith('[') || trimmed.StartsWith('{')
             ? ReadJsonRecords(trimmed)
-            : ReadRecords(text).ToList();
+            : (IReadOnlyList<Dictionary<string, string>>)ReadRecords(text);
     }
 
     private static IReadOnlyList<Dictionary<string, string>> ReadJsonRecords(string text)
@@ -64,15 +188,27 @@ public static class CsvHelperMini
         if (root.ValueKind == global::System.Text.Json.JsonValueKind.Object)
         {
             // Common wrappers used by export scripts; an unwrapped single object becomes one row.
-            foreach (var wrapper in new[] { "data", "items", "list", "entries" })
+            foreach (var wrapper in WrapperKeys)
+            {
                 if (root.TryGetProperty(wrapper, out var nested) && nested.ValueKind == global::System.Text.Json.JsonValueKind.Array)
+                {
                     root = nested;
+                    break;
+                }
+            }
             if (root.ValueKind != global::System.Text.Json.JsonValueKind.Array)
                 return [Flatten(root)];
         }
         if (root.ValueKind != global::System.Text.Json.JsonValueKind.Array)
             throw new FormatException("JSON must contain an array of records.");
-        return [.. root.EnumerateArray().Where(item => item.ValueKind == global::System.Text.Json.JsonValueKind.Object).Select(Flatten)];
+
+        var list = new List<Dictionary<string, string>>(root.GetArrayLength());
+        foreach (var item in root.EnumerateArray())
+        {
+            if (item.ValueKind == global::System.Text.Json.JsonValueKind.Object)
+                list.Add(Flatten(item));
+        }
+        return list;
     }
 
     private static Dictionary<string, string> Flatten(global::System.Text.Json.JsonElement item)

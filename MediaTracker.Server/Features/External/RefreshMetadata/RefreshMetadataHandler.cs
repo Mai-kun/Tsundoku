@@ -72,10 +72,12 @@ public sealed class RefreshMetadataHandler(
                     var source = !string.IsNullOrWhiteSpace(primary?.Source)
                         ? primary.Source
                         : current.ExternalSource;
-                    var externalId = primary is not null
+                    var rawExternalId = primary is not null
                         ? primary.ExternalId
                         : current.ExternalId;
+                    var externalId = LinkedSourceCatalog.NormalizeExternalId(source, rawExternalId);
                     var altTitles = MediaMetadataApplier.DeserializeAltTitles(current.AltTitles);
+                    var lookupTitle = ResolveLookupTitle(current, altTitles, source);
 
                     ExternalMediaDto? external;
                     try
@@ -83,8 +85,8 @@ public sealed class RefreshMetadataHandler(
                         external = await ExternalApiRetry.RunAsync(
                             async retryToken => await metadataAggregator.GetDetailsAsync(
                                 AggregatorTypes.Resolve(current),
-                                externalId ?? string.Empty,
-                                current.Title,
+                                externalId,
+                                lookupTitle,
                                 retryToken,
                                 source,
                                 linkedSources,
@@ -105,6 +107,25 @@ public sealed class RefreshMetadataHandler(
                                     JobStatus.Running, DateTime.MinValue, null));
                                 return Task.CompletedTask;
                             });
+
+                        if (external is null && string.IsNullOrWhiteSpace(externalId))
+                        {
+                            foreach (var alt in BuildCandidateTitles(current, altTitles)
+                                .Where(t => !string.Equals(t, lookupTitle, StringComparison.OrdinalIgnoreCase))
+                                .Take(3))
+                            {
+                                external = await metadataAggregator.GetDetailsAsync(
+                                    AggregatorTypes.Resolve(current),
+                                    string.Empty,
+                                    alt,
+                                    token,
+                                    source,
+                                    linkedSources,
+                                    altTitles,
+                                    TimeSpan.FromSeconds(50));
+                                if (external is not null) break;
+                            }
+                        }
                     }
                     catch (SourceUnavailableException)
                     {
@@ -147,6 +168,14 @@ public sealed class RefreshMetadataHandler(
                         current.IsCustomEdited = false;
                     }
 
+                    // Full overwrite refreshes recalculate secondary contributions cleanly; fill-missing keeps existing ones.
+                    LinkedSourceCatalog.SyncPrimaryAfterRefresh(
+                        current,
+                        external.ExternalId,
+                        external.ExternalUrl,
+                        external.Title,
+                        resetSecondaryProvidedFields: !command.FillMissingOnly);
+
                     // A source that contributed data during this refresh auto-binds as a secondary
                     // source, same as it does on the first-add enrichment job.
                     if (external.SourceContributions is { Count: > 0 } contributions)
@@ -158,7 +187,8 @@ public sealed class RefreshMetadataHandler(
                                 contribution.Source,
                                 contribution.ExternalId,
                                 contribution.Title,
-                                [.. contribution.Fields]);
+                                [.. contribution.Fields],
+                                contribution.Url);
                         }
                     }
 
@@ -206,6 +236,49 @@ public sealed class RefreshMetadataHandler(
             initialStep: "В очереди на обновление...");
 
         return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+    }
+
+    private static IReadOnlyList<string> BuildCandidateTitles(MediaItem item, IReadOnlyList<string> altTitles)
+    {
+        var list = new List<string?> { item.OriginalTitle };
+        switch (item)
+        {
+            case Manga manga:
+                list.Add(manga.RomajiTitle);
+                break;
+            case TvShow show:
+                list.Add(show.RomajiTitle);
+                break;
+            case Movie movie:
+                list.Add(movie.RomajiTitle);
+                break;
+        }
+        list.AddRange(altTitles);
+        list.Add(item.Title);
+
+        return
+        [
+            .. list
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+        ];
+    }
+
+    private static string ResolveLookupTitle(MediaItem item, IReadOnlyList<string> altTitles, string? source)
+    {
+        var key = string.IsNullOrWhiteSpace(source) ? string.Empty : MediaMerger.NormalizeSourceKey(source);
+        if (key is "anilist" or "kitsu" or "mangaupdates" or "mal" or "myanimelist" or "jikan" or "mangadex")
+        {
+            var nonCyrillic = BuildCandidateTitles(item, altTitles)
+                .FirstOrDefault(t => !t.Any(c => c is >= '\u0400' and <= '\u04FF'));
+            if (!string.IsNullOrWhiteSpace(nonCyrillic))
+            {
+                return nonCyrillic;
+            }
+        }
+
+        return item.Title;
     }
 }
 

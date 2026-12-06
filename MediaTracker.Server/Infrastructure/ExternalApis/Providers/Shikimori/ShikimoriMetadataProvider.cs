@@ -279,7 +279,7 @@ public sealed class ShikimoriMetadataProvider(
 
     private static ExternalMediaDto MapItem(ShikimoriItem item, string type)
     {
-        var cover = item.Image?.Original ?? item.Image?.Preview;
+        var cover = ExternalImageUrlFilter.SanitizeCoverUrl(item.Image?.Original ?? item.Image?.Preview);
         if (!string.IsNullOrWhiteSpace(cover) && cover.StartsWith('/'))
         {
             // Relative image paths ride the LIVE mirror, not a baked-in domain: a cover link must

@@ -26,6 +26,12 @@ import '../shared/ui/media_cover_placeholder.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
+import '../shared/utils/swr_cache.dart';
+
+final _calendarDeadlinesSwrProvider =
+    Provider<SwrCache<List<BacklogDeadlineDto>>>((_) => SwrCache());
+final _calendarScheduleSwrProvider =
+    Provider<SwrCache<CalendarScheduleDto>>((_) => SwrCache());
 
 class CalendarView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenMedia;
@@ -77,21 +83,27 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     _loadSchedule();
   }
 
+  static final DateFormat _isoDateFormat = DateFormat('yyyy-MM-dd');
+
   String get _todayStr {
-    final now = _now;
-    return DateFormat('yyyy-MM-dd').format(now);
+    return _isoDateFormat.format(_now);
   }
 
   String get _tomorrowStr {
-    final tomorrow = _now.add(const Duration(days: 1));
-    return DateFormat('yyyy-MM-dd').format(tomorrow);
+    return _isoDateFormat.format(_now.add(const Duration(days: 1)));
   }
 
   // ── Network: Backlog Deadlines ──────────────────────────────────────────
   Future<void> _loadBacklogDeadlines() async {
+    final cache = ref.read(_calendarDeadlinesSwrProvider);
+    final cached = cache.peek('deadlines');
+    if (cached != null && _backlogItems.isEmpty && mounted) {
+      setState(() => _backlogItems = cached);
+    }
     try {
       final items = await ref.read(apiClientProvider).getBacklogDeadlines();
       if (!mounted) return;
+      cache.set('deadlines', items);
       setState(() => _backlogItems = items);
     } catch (_) {}
   }
@@ -99,19 +111,32 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   // ── Network: Schedule ───────────────────────────────────────────────────
   Future<void> _loadSchedule() async {
     final requestId = ++_fetchRequestId;
-    setState(() {
-      _isLoading = true;
-      _loadError = null;
-    });
-
     final from = _isoDate(_viewYear, _viewMonthIndex, 1);
     final lastDay = DateTime(_viewYear, _viewMonthIndex + 2, 0).day;
     final to = _isoDate(_viewYear, _viewMonthIndex, lastDay);
+
+    final cache = ref.read(_calendarScheduleSwrProvider);
+    final cacheKey = '$from:$to';
+    final cached = cache.peek(cacheKey);
+    if (cached != null) {
+      setState(() {
+        _schedule = cached;
+        _isLoading = false;
+        _loadError = null;
+      });
+      _autoSelectGridDay(cached, _viewYear, _viewMonthIndex);
+    } else {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
 
     try {
       final result =
           await ref.read(apiClientProvider).getCalendar(from: from, to: to);
       if (!mounted || _fetchRequestId != requestId) return;
+      cache.set(cacheKey, result);
 
       setState(() {
         _schedule = result;

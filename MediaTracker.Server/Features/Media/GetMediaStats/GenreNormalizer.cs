@@ -121,20 +121,152 @@ public static class GenreNormalizer
                 continue;
             }
 
-            foreach (var slug in GenreResolver.Resolve(raw))
-            {
-                seen ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (!seen.Add(slug))
-                {
-                    continue;
-                }
-
-                result ??= [];
-                result.Add(slug);
-            }
+            AddResolvedSlugs(GenreResolver.Resolve(raw), ref result, ref seen);
         }
 
         return result ?? [];
+    }
+
+    internal static List<string>? NormalizeSpanList(string genresRaw)
+    {
+        if (string.IsNullOrWhiteSpace(genresRaw))
+        {
+            return null;
+        }
+
+        List<string>? result = null;
+        HashSet<string>? seen = null;
+        var span = genresRaw.AsSpan().Trim();
+        if (span.IsEmpty)
+        {
+            return null;
+        }
+
+        if (span[0] == '[' && span[^1] == ']')
+        {
+            List<string>? parsed = null;
+            try
+            {
+                parsed = JsonSerializer.Deserialize(genresRaw, AppJsonSerializerContext.Default.ListString);
+            }
+            catch
+            {
+                // Fall back to delimiter scanning
+            }
+
+            if (parsed is { Count: > 0 })
+            {
+                foreach (var g in parsed)
+                {
+                    if (string.IsNullOrWhiteSpace(g)) continue;
+                    var trimmed = g.AsSpan().Trim().Trim(['"', '\'']);
+                    if (!trimmed.IsEmpty)
+                    {
+                        AddResolvedSlugs(GenreResolver.Resolve(trimmed), ref result, ref seen);
+                    }
+                }
+                return result;
+            }
+        }
+
+        var start = 0;
+        for (var i = 0; i <= span.Length; i++)
+        {
+            if (i == span.Length || span[i] is ',' or ';')
+            {
+                var part = span[start..i].Trim([' ', '[', ']', '"', '\'']);
+                if (!part.IsEmpty)
+                {
+                    AddResolvedSlugs(GenreResolver.Resolve(part), ref result, ref seen);
+                }
+                start = i + 1;
+            }
+        }
+        return result;
+    }
+
+    internal static IEnumerable<ReadOnlyMemory<char>> EnumerateGenreSpans(string genresRaw)
+    {
+        var span = genresRaw.AsSpan().Trim();
+        if (span.IsEmpty)
+        {
+            return [];
+        }
+
+        if (span[0] == '[' && span[^1] == ']')
+        {
+            try
+            {
+                var list = JsonSerializer.Deserialize(genresRaw, AppJsonSerializerContext.Default.ListString);
+                if (list is { Count: > 0 })
+                {
+                    var outList = new List<ReadOnlyMemory<char>>(list.Count);
+                    foreach (var g in list)
+                    {
+                        if (string.IsNullOrWhiteSpace(g)) continue;
+                        var trimmed = g.Trim().Trim('"', '\'');
+                        if (!string.IsNullOrWhiteSpace(trimmed)) outList.Add(trimmed.AsMemory());
+                    }
+                    return outList;
+                }
+            }
+            catch
+            {
+                // Fall back
+            }
+        }
+
+        return SplitMemorySegments(genresRaw);
+    }
+
+    private static List<ReadOnlyMemory<char>> SplitMemorySegments(string raw)
+    {
+        var list = new List<ReadOnlyMemory<char>>(6);
+        var mem = raw.AsMemory();
+        var span = mem.Span;
+        var start = 0;
+        for (var i = 0; i <= span.Length; i++)
+        {
+            if (i == span.Length || span[i] is ',' or ';')
+            {
+                var seg = mem[start..i];
+                var s = seg.Span;
+                var l = 0;
+                var r = s.Length - 1;
+                while (l <= r && (char.IsWhiteSpace(s[l]) || s[l] is '[' or ']' or '"' or '\'')) l++;
+                while (r >= l && (char.IsWhiteSpace(s[r]) || s[r] is '[' or ']' or '"' or '\'')) r--;
+                if (l <= r) list.Add(seg[l..(r + 1)]);
+                start = i + 1;
+            }
+        }
+        return list;
+    }
+
+    private static void AddResolvedSlugs(
+        global::System.Collections.Immutable.ImmutableArray<string> slugs,
+        ref List<string>? result,
+        ref HashSet<string>? seen)
+    {
+        if (slugs.IsEmpty) return;
+
+        foreach (var slug in slugs)
+        {
+            result ??= new List<string>(4);
+            if (seen is not null)
+            {
+                if (!seen.Add(slug)) continue;
+            }
+            else if (result.Contains(slug))
+            {
+                continue;
+            }
+            else if (result.Count >= 8)
+            {
+                seen = new HashSet<string>(result, StringComparer.OrdinalIgnoreCase) { slug };
+            }
+
+            result.Add(slug);
+        }
     }
 
     /// <summary>Splits, resolves, dedupes and re-joins a genre list; null when nothing remains.</summary>
@@ -151,6 +283,7 @@ public static class GenreNormalizer
             return null;
         }
 
-        return NormalizeToCommaString(ExtractGenres(rawCommaSeparated));
+        var genres = NormalizeSpanList(rawCommaSeparated);
+        return genres is { Count: > 0 } ? string.Join(", ", genres) : null;
     }
 }

@@ -230,39 +230,44 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                   ),
                 ),
                 const SizedBox(width: 8), // gap-2
-                GestureDetector(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _selectedDate.isNotEmpty
-                          ? DateTime.parse(_selectedDate)
-                          : DateTime.now(),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (picked != null) {
-                      setState(() {
-                        _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
-                      });
-                      _loadEvents(++_requestSequence);
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6), // px-3 py-1.5
+                MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _selectedDate.isNotEmpty
+                            ? DateTime.parse(_selectedDate)
+                            : DateTime.now(),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setState(() {
+                          _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
+                        });
+                        _loadEvents(++_requestSequence);
+                      }
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6), // px-3 py-1.5
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8), // rounded-lg
                       border: Border.all(
                           color: Colors.white.withAlpha(26)), // white/10
                       color: th.bgSurface, // bg-field
                     ),
-                    child: Text(
-                      _selectedDate.isEmpty
-                          ? '—'
-                          : _selectedDate,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        color: Colors.white,
+                      child: Text(
+                        _selectedDate.isEmpty
+                            ? '—'
+                            : _selectedDate,
+                        style: TextStyle(
+                          fontSize: 12, // text-xs
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

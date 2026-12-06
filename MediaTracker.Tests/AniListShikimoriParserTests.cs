@@ -224,6 +224,75 @@ public class AniListShikimoriParserTests
     }
 
     [Fact]
+    public void AniListGraphQL_ShouldParseReadingAndCompletionDates_WithCompletedFallbackToUpdatedAt()
+    {
+        var json = """
+            {
+              "data": {
+                "MediaListCollection": {
+                  "lists": [
+                    {
+                      "name": "Completed",
+                      "entries": [
+                        {
+                          "status": "COMPLETED",
+                          "score": 90,
+                          "progress": 100,
+                          "startedAt": { "year": 2024, "month": 1, "day": 15 },
+                          "completedAt": { "year": 2024, "month": 3, "day": 20 },
+                          "updatedAt": 1710950400,
+                          "createdAt": 1705276800,
+                          "media": { "id": 101, "type": "MANGA", "title": { "english": "Explicit Dates" } }
+                        },
+                        {
+                          "status": "COMPLETED",
+                          "score": 80,
+                          "progress": 50,
+                          "startedAt": { "year": 2023, "month": null, "day": null },
+                          "completedAt": { "year": null, "month": null, "day": null },
+                          "updatedAt": 1700000000,
+                          "createdAt": 1690000000,
+                          "media": { "id": 102, "type": "MANGA", "title": { "english": "Fallback Date" } }
+                        },
+                        {
+                          "status": "CURRENT",
+                          "progress": 12,
+                          "startedAt": { "year": 2025, "month": 2, "day": null },
+                          "completedAt": { "year": null, "month": null, "day": null },
+                          "updatedAt": 1740000000,
+                          "createdAt": 1739000000,
+                          "media": { "id": 103, "type": "MANGA", "title": { "english": "Currently Reading" } }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+            """;
+
+        var parsed = AniListImportParser.Parse(json, mangaFile: true);
+        parsed.Should().HaveCount(3);
+
+        // 1. Explicit startedAt & completedAt + updatedAt & createdAt
+        parsed[0].StartedAt.Should().Be(new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc));
+        parsed[0].CompletedAt.Should().Be(new DateTime(2024, 3, 20, 0, 0, 0, DateTimeKind.Utc));
+        parsed[0].UpdatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1710950400).UtcDateTime);
+        parsed[0].CreatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1705276800).UtcDateTime);
+
+        // 2. COMPLETED without completedAt.year falls back to updatedAt; year-only startedAt uses Jan 1
+        parsed[1].StartedAt.Should().Be(new DateTime(2023, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        parsed[1].CompletedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1700000000).UtcDateTime);
+        parsed[1].UpdatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1700000000).UtcDateTime);
+        parsed[1].CreatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1690000000).UtcDateTime);
+
+        // 3. CURRENT without completedAt leaves CompletedAt null while preserving UpdatedAt
+        parsed[2].StartedAt.Should().Be(new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+        parsed[2].CompletedAt.Should().BeNull();
+        parsed[2].UpdatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1740000000).UtcDateTime);
+    }
+
+    [Fact]
     public void Shikimori_ShouldThrow_ForNonArrayPayload()
     {
         var act = () => ShikimoriImportParser.Parse("""{"not":"an array"}""");

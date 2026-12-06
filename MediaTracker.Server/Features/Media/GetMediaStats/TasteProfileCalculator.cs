@@ -29,8 +29,7 @@ public static class TasteProfileCalculator
         double mangaChapterMinutes = 6.0,
         bool onlyCompleted = true)
     {
-        var genreItems = BuildGenreIndex(items, onlyCompleted);
-        var allTrackedGenreItems = BuildGenreIndex(items, onlyCompleted: false);
+        var (genreItems, allTrackedGenreItems) = BuildGenreIndices(items, onlyCompleted);
 
         return new TasteProfileDto
         {
@@ -44,38 +43,47 @@ public static class TasteProfileCalculator
         };
     }
 
-    private static Dictionary<string, List<MediaItem>> BuildGenreIndex(IReadOnlyCollection<MediaItem> items, bool onlyCompleted)
+    private static (Dictionary<string, List<MediaItem>> ScopeItems, Dictionary<string, List<MediaItem>> AllTrackedItems)
+        BuildGenreIndices(IReadOnlyCollection<MediaItem> items, bool onlyCompleted)
     {
-        var genreItems = new Dictionary<string, List<MediaItem>>(StringComparer.OrdinalIgnoreCase);
+        var allTracked = new Dictionary<string, List<MediaItem>>(StringComparer.OrdinalIgnoreCase);
+        var scopeOnly = onlyCompleted ? new Dictionary<string, List<MediaItem>>(StringComparer.OrdinalIgnoreCase) : allTracked;
+
         foreach (var item in items)
         {
-            var isEligible = onlyCompleted
-                ? item.Status == MediaStatus.Completed
-                : item.Status != MediaStatus.Planned;
-
-            if (!isEligible || string.IsNullOrWhiteSpace(item.Genres))
+            if (item.Status == MediaStatus.Planned || string.IsNullOrWhiteSpace(item.Genres))
             {
                 continue;
             }
 
-            foreach (var rawGenre in GenreNormalizer.ExtractGenres(item.Genres))
+            var isCompleted = item.Status == MediaStatus.Completed;
+            foreach (var rawGenre in GenreNormalizer.EnumerateGenreSpans(item.Genres))
             {
                 // Широкая статистика вкуса: поджанр засчитывается и своим слагом, и родителям
                 // (киберпанк подпитывает sci_fi, махо-сёдзё — fantasy).
-                foreach (var slug in GenreResolver.WithParents(GenreResolver.Resolve(rawGenre)))
+                foreach (var slug in GenreResolver.WithParents(GenreResolver.Resolve(rawGenre.Span)))
                 {
-                    if (!genreItems.TryGetValue(slug, out var tracked))
+                    if (!allTracked.TryGetValue(slug, out var trackedAll))
                     {
-                        tracked = [];
-                        genreItems[slug] = tracked;
+                        trackedAll = [];
+                        allTracked[slug] = trackedAll;
                     }
+                    trackedAll.Add(item);
 
-                    tracked.Add(item);
+                    if (onlyCompleted && isCompleted)
+                    {
+                        if (!scopeOnly.TryGetValue(slug, out var trackedCompleted))
+                        {
+                            trackedCompleted = [];
+                            scopeOnly[slug] = trackedCompleted;
+                        }
+                        trackedCompleted.Add(item);
+                    }
                 }
             }
         }
 
-        return genreItems;
+        return (scopeOnly, allTracked);
     }
 
     /// <summary>"Lost time syndrome": hours sunk into titles rated ≤5 or dropped outright.</summary>
@@ -86,33 +94,42 @@ public static class TasteProfileCalculator
         double mangaChapterMinutes,
         bool onlyCompleted)
     {
-        var lowScoreItems = items
-            .Where(item => onlyCompleted
-                ? item.Status == MediaStatus.Completed && item.Score.HasValue && item.Score.Value <= 5
-                : ((item.Score.HasValue && item.Score.Value <= 5 && item.Status != MediaStatus.Planned) || item.Status == MediaStatus.Dropped))
-            .ToList();
-
         var breakdown = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         double lowScoreHours = 0;
-        foreach (var item in lowScoreItems)
+        var lowScoreCount = 0;
+
+        foreach (var item in items)
         {
+            var isMatch = onlyCompleted
+                ? item.Status == MediaStatus.Completed && item.Score is <= 5
+                : ((item.Score is <= 5 && item.Status != MediaStatus.Planned) || item.Status == MediaStatus.Dropped);
+            if (!isMatch) continue;
+
+            lowScoreCount++;
             var hours = CalculateItemHours(item, bookPageMinutes, mangaChapterMinutes, onlyCompleted);
-            lowScoreHours += hours;
-            var type = AdvancedStatsCalculator.GetMediaTypeName(item);
-            breakdown[type] = breakdown.GetValueOrDefault(type) + hours;
+            if (hours > 0)
+            {
+                lowScoreHours += hours;
+                var type = AdvancedStatsCalculator.GetMediaTypeName(item);
+                breakdown[type] = breakdown.GetValueOrDefault(type) + hours;
+            }
         }
 
         var percentage = advancedStats.TotalHours > 0
             ? Math.Round(lowScoreHours / advancedStats.TotalHours * 100.0, 1, MidpointRounding.AwayFromZero)
             : 0.0;
 
+        var roundedBreakdown = new Dictionary<string, double>(breakdown.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in breakdown)
+        {
+            if (kv.Value > 0) roundedBreakdown[kv.Key] = Math.Round(kv.Value, 1, MidpointRounding.AwayFromZero);
+        }
+
         return new SunkCostDto(
             Math.Round(lowScoreHours, 1, MidpointRounding.AwayFromZero),
             percentage,
-            lowScoreItems.Count,
-            breakdown
-                .Where(kv => kv.Value > 0)
-                .ToDictionary(kv => kv.Key, kv => Math.Round(kv.Value, 1, MidpointRounding.AwayFromZero)));
+            lowScoreCount,
+            roundedBreakdown);
     }
 
     // Mirrors the AdvancedStatsCalculator hour formulas so the sunk cost share is consistent with
@@ -178,35 +195,46 @@ public static class TasteProfileCalculator
     /// <summary>"Me against the world": the biggest positive and negative gaps between the user's score and the world rating.</summary>
     private static CriticalDivergenceDto CalculateDivergence(IReadOnlyCollection<MediaItem> items, bool onlyCompleted)
     {
-        var scored = items
-            .Where(item => item.Score is >= 1 && item.ExternalRating is > 0 &&
-                           (onlyCompleted ? item.Status == MediaStatus.Completed : item.Status != MediaStatus.Planned))
-            .Select(item => new
+        MediaItem? bestGem = null;
+        double bestGemDelta = double.NegativeInfinity;
+        MediaItem? bestDisappointment = null;
+        double bestDisappointmentGap = double.NegativeInfinity;
+
+        foreach (var item in items)
+        {
+            if (item.Score is not >= 1 || item.ExternalRating is not > 0) continue;
+            if (onlyCompleted ? item.Status != MediaStatus.Completed : item.Status == MediaStatus.Planned) continue;
+
+            var userScore = (double)item.Score.Value;
+            var worldRating = item.ExternalRating.Value;
+            var delta = Math.Round(userScore - worldRating, 1, MidpointRounding.AwayFromZero);
+
+            // Hidden gem: my score is higher than the world's by a full point and mine deserved it (8+).
+            if (userScore >= 8 && delta >= 1.0 && delta > bestGemDelta)
             {
-                Item = item,
-                UserScore = (double)item.Score!.Value,
-                WorldRating = (double)item.ExternalRating!.Value,
-                Delta = Math.Round(item.Score.Value - item.ExternalRating.Value, 1, MidpointRounding.AwayFromZero),
-            })
-            .ToList();
+                bestGemDelta = delta;
+                bestGem = item;
+            }
 
-        // Hidden gem: my score is higher than the world's by a full point and mine deserved it (8+).
-        var gem = scored
-            .Where(x => x.UserScore >= 8 && x.Delta >= 1.0)
-            .OrderByDescending(x => x.Delta)
-            .Select(x => ToDivergenceItem(x.Item, x.UserScore, x.WorldRating, x.Delta))
-            .FirstOrDefault();
+            // Disappointment: the world loved it (7.5+), I couldn't stand it (5 or lower).
+            var gap = worldRating - userScore;
+            if (worldRating >= 7.5 && userScore <= 5 && gap > bestDisappointmentGap)
+            {
+                bestDisappointmentGap = gap;
+                bestDisappointment = item;
+            }
+        }
 
-        // Disappointment: the world loved it (7.5+), I couldn't stand it (5 or lower).
-        var disappointment = scored
-            .Where(x => x.WorldRating >= 7.5 && x.UserScore <= 5)
-            .OrderByDescending(x => x.WorldRating - x.UserScore)
-            .Select(x => ToDivergenceItem(
-                x.Item,
-                x.UserScore,
-                x.WorldRating,
-                Math.Round(x.UserScore - x.WorldRating, 1, MidpointRounding.AwayFromZero)))
-            .FirstOrDefault();
+        var gem = bestGem is not null
+            ? ToDivergenceItem(bestGem, bestGem.Score!.Value, bestGem.ExternalRating!.Value, bestGemDelta)
+            : null;
+        var disappointment = bestDisappointment is not null
+            ? ToDivergenceItem(
+                bestDisappointment,
+                bestDisappointment.Score!.Value,
+                bestDisappointment.ExternalRating!.Value,
+                Math.Round(bestDisappointment.Score.Value - bestDisappointment.ExternalRating.Value, 1, MidpointRounding.AwayFromZero))
+            : null;
 
         return new CriticalDivergenceDto(gem, disappointment);
     }
@@ -223,66 +251,82 @@ public static class TasteProfileCalculator
     /// <summary>"Genre paradox": where the user finishes nearly everything and where they abandon ship.</summary>
     private static List<GenreCompletionStatDto> BuildGenreParadox(Dictionary<string, List<MediaItem>> genreItems)
     {
-        var raw = genreItems
-            .Select(kv =>
+        var raw = new List<(string Genre, int TrackedCount, int Completed, int Dropped)>(genreItems.Count);
+        var multiCount = 0;
+
+        foreach (var kv in genreItems)
+        {
+            var trackedCount = 0;
+            var completed = 0;
+            var dropped = 0;
+            foreach (var item in kv.Value)
             {
-                var tracked = kv.Value.Where(item => item.Status != MediaStatus.Planned).ToList();
-                return new
-                {
-                    Genre = kv.Key,
-                    TrackedCount = tracked.Count,
-                    Completed = tracked.Count(item => item.Status == MediaStatus.Completed),
-                    Dropped = tracked.Count(item => item.Status == MediaStatus.Dropped),
-                };
-            })
-            .Where(x => x.TrackedCount >= 1)
-            .OrderByDescending(x => x.TrackedCount)
-            .ThenBy(x => x.Genre, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+                if (item.Status == MediaStatus.Planned) continue;
+                trackedCount++;
+                if (item.Status == MediaStatus.Completed) completed++;
+                else if (item.Status == MediaStatus.Dropped) dropped++;
+            }
+            if (trackedCount >= 1)
+            {
+                if (trackedCount >= 2) multiCount++;
+                raw.Add((kv.Key, trackedCount, completed, dropped));
+            }
+        }
 
-        var filtered = raw.Where(x => x.TrackedCount >= 2).ToList();
-        var candidates = filtered.Count >= 2 ? filtered : raw;
+        raw.Sort(static (a, b) =>
+        {
+            var cmp = b.TrackedCount.CompareTo(a.TrackedCount);
+            return cmp != 0 ? cmp : string.Compare(a.Genre, b.Genre, StringComparison.OrdinalIgnoreCase);
+        });
 
-        return candidates
-            .Take(6)
-            .Select(x => new GenreCompletionStatDto(
+        var requireMultiple = multiCount >= 2;
+        var result = new List<GenreCompletionStatDto>(6);
+        foreach (var x in raw)
+        {
+            if (requireMultiple && x.TrackedCount < 2) continue;
+            result.Add(new GenreCompletionStatDto(
                 x.Genre,
                 x.TrackedCount,
                 x.Completed,
                 x.Dropped,
                 Math.Round((double)x.Completed / x.TrackedCount * 100.0, 1, MidpointRounding.AwayFromZero),
-                Math.Round((double)x.Dropped / x.TrackedCount * 100.0, 1, MidpointRounding.AwayFromZero)))
-            .ToList();
+                Math.Round((double)x.Dropped / x.TrackedCount * 100.0, 1, MidpointRounding.AwayFromZero)));
+            if (result.Count == 6) break;
+        }
+        return result;
     }
 
     /// <summary>"Golden era": decades of the user's favorite titles (rated 8+ or completed).</summary>
     private static List<EraAffinityStatDto> BuildEraAffinity(IReadOnlyCollection<MediaItem> items, bool onlyCompleted)
     {
-        var favorites = items.Where(item => onlyCompleted
-            ? item.Status == MediaStatus.Completed
-            : (item.Status == MediaStatus.Completed || (item.Status != MediaStatus.Planned && item.Score >= 8)));
-
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var counts = new Dictionary<string, int>(6, StringComparer.OrdinalIgnoreCase);
         var total = 0;
-        foreach (var item in favorites)
+        foreach (var item in items)
         {
+            var isFav = onlyCompleted
+                ? item.Status == MediaStatus.Completed
+                : (item.Status == MediaStatus.Completed || (item.Status != MediaStatus.Planned && item.Score >= 8));
+            if (!isFav) continue;
+
             var era = GetEra(ExtractYear(item));
-            if (era is null)
-            {
-                continue;
-            }
+            if (era is null) continue;
 
             counts[era] = counts.GetValueOrDefault(era) + 1;
             total++;
         }
 
-        return EraKeys
-            .Where(counts.ContainsKey)
-            .Select(key => new EraAffinityStatDto(
-                key,
-                counts[key],
-                total > 0 ? Math.Round(counts[key] / (double)total * 100.0, 1, MidpointRounding.AwayFromZero) : 0.0))
-            .ToList();
+        var result = new List<EraAffinityStatDto>(EraKeys.Length);
+        foreach (var key in EraKeys)
+        {
+            if (counts.TryGetValue(key, out var count))
+            {
+                result.Add(new EraAffinityStatDto(
+                    key,
+                    count,
+                    total > 0 ? Math.Round(count / (double)total * 100.0, 1, MidpointRounding.AwayFromZero) : 0.0));
+            }
+        }
+        return result;
     }
 
     private static int? ExtractYear(MediaItem item)
@@ -324,27 +368,43 @@ public static class TasteProfileCalculator
     /// <summary>Taste radar: the six dominant genres with a normalized volume share and the average personal score.</summary>
     private static List<RadarAxisDto> BuildGenreRadar(Dictionary<string, List<MediaItem>> genreItems)
     {
-        var axes = genreItems
-            .Select(kv => new { Genre = kv.Key, Count = kv.Value.Count, Average = CalculateAverageScore(kv.Value) })
-            .OrderByDescending(x => x.Count)
-            .ThenBy(x => x.Genre, StringComparer.OrdinalIgnoreCase)
-            .Take(6)
-            .ToList();
+        if (genreItems.Count == 0) return [];
 
-        var maxCount = axes.Count > 0 ? axes.Max(x => x.Count) : 0;
-        return axes
-            .Select(x => new RadarAxisDto(
-                x.Genre,
-                maxCount > 0 ? Math.Round(x.Count / (double)maxCount * 100.0, 1, MidpointRounding.AwayFromZero) : 0.0,
-                x.Average))
-            .ToList();
+        var ranked = new List<KeyValuePair<string, List<MediaItem>>>(genreItems);
+        ranked.Sort(static (a, b) =>
+        {
+            var cmp = b.Value.Count.CompareTo(a.Value.Count);
+            return cmp != 0 ? cmp : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
+        });
+
+        var take = Math.Min(6, ranked.Count);
+        var maxCount = ranked[0].Value.Count;
+        var result = new List<RadarAxisDto>(take);
+        for (var i = 0; i < take; i++)
+        {
+            var kv = ranked[i];
+            result.Add(new RadarAxisDto(
+                kv.Key,
+                maxCount > 0 ? Math.Round(kv.Value.Count / (double)maxCount * 100.0, 1, MidpointRounding.AwayFromZero) : 0.0,
+                CalculateAverageScore(kv.Value)));
+        }
+        return result;
     }
 
     private static double CalculateAverageScore(List<MediaItem> items)
     {
-        var scores = items.Select(item => item.Score).Where(score => score is >= 1).ToList();
-        return scores.Count > 0
-            ? Math.Round(scores.Average(score => score!.Value), 1, MidpointRounding.AwayFromZero)
+        var sum = 0;
+        var count = 0;
+        foreach (var item in items)
+        {
+            if (item.Score is >= 1 and var score)
+            {
+                sum += score;
+                count++;
+            }
+        }
+        return count > 0
+            ? Math.Round((double)sum / count, 1, MidpointRounding.AwayFromZero)
             : 0.0;
     }
 
@@ -354,19 +414,45 @@ public static class TasteProfileCalculator
         Dictionary<string, List<MediaItem>> genreItems,
         bool onlyCompleted)
     {
-        var activeItems = items
-            .Where(item => onlyCompleted ? item.Status == MediaStatus.Completed : item.Status != MediaStatus.Planned)
-            .ToList();
+        var activeTypeSet = new HashSet<string>(6, StringComparer.OrdinalIgnoreCase);
+        var mangaCount = 0;
+        var animeCount = 0;
+        var bookCount = 0;
+        var movieCount = 0;
+        var seriesCount = 0;
 
-        var activeTypes = activeItems
-            .Select(AdvancedStatsCalculator.GetMediaTypeName)
-            .Where(type => type != "other")
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Count();
+        foreach (var item in items)
+        {
+            if (onlyCompleted ? item.Status != MediaStatus.Completed : item.Status == MediaStatus.Planned)
+                continue;
 
-        var scoredCount = advancedStats.ScoreDistribution?.Values.Sum() ?? 0;
+            var typeName = AdvancedStatsCalculator.GetMediaTypeName(item);
+            if (typeName != "other") activeTypeSet.Add(typeName);
+
+            switch (item)
+            {
+                case Manga: mangaCount++; break;
+                case Book: bookCount++; break;
+                case Movie m:
+                    if (m.IsAnime) animeCount++;
+                    else movieCount++;
+                    break;
+                case TvShow s:
+                    if (s.IsAnime) animeCount++;
+                    else seriesCount++;
+                    break;
+            }
+        }
+
+        var activeTypes = activeTypeSet.Count;
+        var scoredCount = 0;
+        if (advancedStats.ScoreDistribution is { } dist)
+        {
+            foreach (var v in dist.Values) scoredCount += v;
+        }
         var totalHours = advancedStats.TotalHours;
 
+        // Genre-agnostic type counts already computed in single pass above.
         // 1. Rating Extremes (Score psychology)
         if (scoredCount >= 10 && advancedStats.AverageScore <= 6.5)
         {
@@ -404,14 +490,6 @@ public static class TasteProfileCalculator
                 "tsundoku_master",
                 ["infinite_backlog", "treasure_hunter", "dreamer"]);
         }
-
-        // Media type counts
-        var mangaCount = activeItems.Count(x => x is Manga);
-        var animeCount = activeItems.Count(x => (x is Movie m && m.IsAnime) || (x is TvShow s && s.IsAnime));
-        var gameCount = activeItems.Count(x => x is VideoGame);
-        var bookCount = activeItems.Count(x => x is Book);
-        var movieCount = activeItems.Count(x => x is Movie m && !m.IsAnime);
-        var seriesCount = activeItems.Count(x => x is TvShow s && !s.IsAnime);
 
         // 3. Format Dominance (Specific media types)
         var isMangaDominant = (totalHours > 0 && advancedStats.MangaHours > totalHours * 0.4)
@@ -545,11 +623,30 @@ public static class TasteProfileCalculator
 
     private static DropAnalyticsDto CalculateDropAnalytics(IReadOnlyCollection<MediaItem> items)
     {
-        var droppedItems = items
-            .Where(item => item.Status == MediaStatus.Dropped)
-            .ToList();
+        var droppedCount = 0;
+        var earlyCount = 0;
+        var midCount = 0;
+        var lateCount = 0;
+        double progressSum = 0;
+        Dictionary<string, int>? reasonCounts = null;
 
-        if (droppedItems.Count == 0)
+        foreach (var item in items)
+        {
+            if (item.Status != MediaStatus.Dropped) continue;
+            droppedCount++;
+
+            var progress = CalculateItemProgressPercent(item);
+            progressSum += progress;
+            if (progress < 20.0) earlyCount++;
+            else if (progress <= 70.0) midCount++;
+            else lateCount++;
+
+            var reason = string.IsNullOrWhiteSpace(item.DropReason) ? "unspecified" : item.DropReason.Trim();
+            reasonCounts ??= new Dictionary<string, int>(StringComparer.Ordinal);
+            reasonCounts[reason] = reasonCounts.GetValueOrDefault(reason) + 1;
+        }
+
+        if (droppedCount == 0)
         {
             return new DropAnalyticsDto(
                 TotalDropped: 0,
@@ -560,46 +657,21 @@ public static class TasteProfileCalculator
                 TopReasons: []);
         }
 
-        int earlyCount = 0;
-        int midCount = 0;
-        int lateCount = 0;
-        double progressSum = 0;
-
-        foreach (var item in droppedItems)
+        var avgProgress = Math.Round(progressSum / droppedCount, 1, MidpointRounding.AwayFromZero);
+        var topReasons = new List<DropReasonStatDto>(reasonCounts!.Count);
+        foreach (var kv in reasonCounts)
         {
-            var progress = CalculateItemProgressPercent(item);
-            progressSum += progress;
-
-            if (progress < 20.0)
-            {
-                earlyCount++;
-            }
-            else if (progress <= 70.0)
-            {
-                midCount++;
-            }
-            else
-            {
-                lateCount++;
-            }
+            var percentage = Math.Round((double)kv.Value / droppedCount * 100.0, 1, MidpointRounding.AwayFromZero);
+            topReasons.Add(new DropReasonStatDto(kv.Key, kv.Value, percentage));
         }
-
-        var avgProgress = Math.Round(progressSum / droppedItems.Count, 1, MidpointRounding.AwayFromZero);
-
-        var topReasons = droppedItems
-            .GroupBy(item => string.IsNullOrWhiteSpace(item.DropReason) ? "unspecified" : item.DropReason.Trim())
-            .Select(g =>
-            {
-                var count = g.Count();
-                var percentage = Math.Round((double)count / droppedItems.Count * 100.0, 1, MidpointRounding.AwayFromZero);
-                return new DropReasonStatDto(g.Key, count, percentage);
-            })
-            .OrderByDescending(r => r.Count)
-            .ThenBy(r => r.Reason, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        topReasons.Sort(static (a, b) =>
+        {
+            var cmp = b.Count.CompareTo(a.Count);
+            return cmp != 0 ? cmp : string.Compare(a.Reason, b.Reason, StringComparison.OrdinalIgnoreCase);
+        });
 
         return new DropAnalyticsDto(
-            TotalDropped: droppedItems.Count,
+            TotalDropped: droppedCount,
             AverageDropProgressPercent: avgProgress,
             EarlyDropCount: earlyCount,
             MidDropCount: midCount,

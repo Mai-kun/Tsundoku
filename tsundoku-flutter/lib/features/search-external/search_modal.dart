@@ -21,6 +21,7 @@ import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/modal.dart';
+import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/text_field.dart';
 import '../../shared/ui/toast.dart';
@@ -38,7 +39,7 @@ const List<String> kSearchCategories = [
   'book',
 ];
 
-const int kSearchDebounceMs = 2000;
+const int kSearchDebounceMs = 450;
 const int kMinQueryLength = 3;
 const String kFallbackPlatform = 'PC';
 
@@ -167,11 +168,12 @@ class SearchModal extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SearchModal> createState() => _SearchModalState();
+  ConsumerState<SearchModal> createState() => SearchModalState();
 }
 
-class _SearchModalState extends ConsumerState<SearchModal> {
+class SearchModalState extends ConsumerState<SearchModal> {
   late final TextEditingController _queryController;
+  final FocusNode _searchFocusNode = FocusNode();
   late String _activeType;
   late String _selectedSource;
   String? _creatorFilter;
@@ -244,6 +246,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     _cancelToken?.cancel();
     _hoverTimer?.cancel();
     _hoverCancelToken?.cancel();
+    _searchFocusNode.dispose();
     _queryController.dispose();
     _groupedScrollController.dispose();
     _singleCategoryScrollController.dispose();
@@ -251,7 +254,22 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     super.dispose();
   }
 
+  /// Закрывает внутреннее окно предпросмотра по Escape; возвращает true, если
+  /// предпросмотр был открыт и закрыт.
+  bool handleEscape() {
+    if (_previewItem != null) {
+      setState(() => _previewItem = null);
+      return true;
+    }
+    return false;
+  }
+
   void _initModal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.isOpen) {
+        _searchFocusNode.requestFocus();
+      }
+    });
     final api = ref.read(apiClientProvider);
 
     // Load sources
@@ -1111,6 +1129,8 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                         Expanded(
                           child: TsundokuTextField(
                             controller: _queryController,
+                            focusNode: _searchFocusNode,
+                            autofocus: true,
                             prefixIcon: const Icon(
                               LucideIcons.search,
                               size: 16,
@@ -1185,114 +1205,51 @@ class _SearchModalState extends ConsumerState<SearchModal> {
                         const SizedBox(width: 8),
 
                         // Category selector dropdown
-                        SizedBox(
+                        TsundokuSelect<String>(
+                          id: 'search-modal-category',
                           width: 130,
                           height: 40,
-                          child: DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue: _activeType,
-                            dropdownColor: const Color(0xFF1E2230),
-                            style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                color: Colors.white),
-                            decoration: InputDecoration(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              filled: true,
-                              fillColor: const Color(0x0AFFFFFF),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: Color(0x1AFFFFFF)),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: Color(0x1AFFFFFF)),
-                              ),
-                            ),
-                            items: kSearchCategories.map((cat) {
-                              return DropdownMenuItem<String>(
-                                value: cat,
-                                child: Text(
-                                  _labelForCategory(cat, t),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _activeType = val;
-                                  if (_selectedSource.isNotEmpty &&
-                                      !_sourceSupports(
-                                          _selectedSource, val)) {
-                                    _selectedSource = '';
-                                  }
-                                });
-                                _triggerSearch(immediate: true);
+                          value: _activeType,
+                          options: kSearchCategories
+                              .map((cat) => PopoverOption<String>(
+                                    value: cat,
+                                    label: _labelForCategory(cat, t),
+                                  ))
+                              .toList(),
+                          onChange: (val) {
+                            setState(() {
+                              _activeType = val;
+                              if (_selectedSource.isNotEmpty &&
+                                  !_sourceSupports(_selectedSource, val)) {
+                                _selectedSource = '';
                               }
-                            },
-                          ),
+                            });
+                            _triggerSearch(immediate: true);
+                          },
                         ),
                         const SizedBox(width: 8),
 
                         // Source selector dropdown
-                        SizedBox(
+                        TsundokuSelect<String>(
+                          id: 'search-modal-source',
                           width: 220,
                           height: 40,
-                          child: DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue: _selectedSource,
-                            dropdownColor: const Color(0xFF1E2230),
-                            style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                color: Colors.white),
-                            decoration: InputDecoration(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              filled: true,
-                              fillColor: const Color(0x0AFFFFFF),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: Color(0x1AFFFFFF)),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: Color(0x1AFFFFFF)),
-                              ),
+                          value: _selectedSource,
+                          placeholder: t.searchModal.allSources,
+                          options: [
+                            PopoverOption<String>(
+                              value: '',
+                              label: t.searchModal.allSources,
                             ),
-                            items: [
-                              DropdownMenuItem<String>(
-                                value: '',
-                                child: Text(
-                                  t.searchModal.allSources,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ...enabledSources.map((s) {
-                                return DropdownMenuItem<String>(
+                            ...enabledSources.map((s) => PopoverOption<String>(
                                   value: s.id,
-                                  child: Text(
-                                    _formatSourceLabel(s),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }),
-                            ],
-                            onChanged: (val) {
-                              setState(() => _selectedSource = val ?? '');
-                              _triggerSearch(immediate: true);
-                            },
-                          ),
+                                  label: _formatSourceLabel(s),
+                                )),
+                          ],
+                          onChange: (val) {
+                            setState(() => _selectedSource = val);
+                            _triggerSearch(immediate: true);
+                          },
                         ),
                       ],
                     ),
@@ -1351,8 +1308,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
               // Content body
               Expanded(
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 6, 16),
                   child: _buildBody(t, locale, canSearch, disabledSources),
                 ),
               ),
@@ -1471,16 +1427,19 @@ class _SearchModalState extends ConsumerState<SearchModal> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0x1AF43F5E),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0x4DF43F5E)),
-            ),
-            child: Text(
-              _formatErrorMessage(_addError, locale),
-              style: const TextStyle(fontSize: 13, color: Color(0xFFFECDD3)),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0x1AF43F5E),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0x4DF43F5E)),
+              ),
+              child: Text(
+                _formatErrorMessage(_addError, locale),
+                style: const TextStyle(fontSize: 13, color: Color(0xFFFECDD3)),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1593,6 +1552,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
   Widget _buildSkeletons({bool shrinkWrap = false}) {
     return ListView.separated(
       controller: shrinkWrap ? null : _skeletonsScrollController,
+      padding: shrinkWrap ? EdgeInsets.zero : const EdgeInsets.only(right: 14),
       shrinkWrap: shrinkWrap,
       primary: shrinkWrap ? false : null,
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
@@ -1665,6 +1625,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     return ListView(
       key: const ValueKey('search-grouped'),
       controller: _groupedScrollController,
+      padding: const EdgeInsets.only(right: 14),
       children: [
         for (final cat in ordered) ...[
           Builder(builder: (context) {
@@ -1777,6 +1738,7 @@ class _SearchModalState extends ConsumerState<SearchModal> {
     return ListView.separated(
       key: ValueKey('search-cat-$_activeType'),
       controller: _singleCategoryScrollController,
+      padding: const EdgeInsets.only(right: 14),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {

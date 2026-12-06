@@ -164,11 +164,14 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     if (_quotes.isEmpty && !_isAdding) {
       // Пустая dashed-кнопка-приглашение.
       return MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hoveredQuote = true),
         onExit: (_) => setState(() => _hoveredQuote = false),
         child: GestureDetector(
           onTap: () => setState(() => _isAdding = true),
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
             constraints:
                 const BoxConstraints(minHeight: 140), // min-h-[140px]
             padding: const EdgeInsets.all(20), // p-5
@@ -189,6 +192,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
               children: [
                 AnimatedScale(
                   duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
                   scale: _hoveredQuote ? 1.05 : 1.0, // group-hover:scale-105
                   child: Container(
                     width: 40, // size-10

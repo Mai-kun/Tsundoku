@@ -106,4 +106,119 @@ void main() {
     expect(baseCategories,
         ['tvshow', 'movie', 'anime', 'manga', 'game', 'book']);
   });
+
+  group('multi-level cascade sort (SortCriterion / sortMediaItems)', () {
+    MediaItem media({
+      required String id,
+      required String title,
+      String type = 'manga',
+      int status = 2,
+      String? finishedAt,
+      String? lastActivityAt,
+      int? score,
+      int? releaseYear,
+      String createdAt = '2026-01-01T00:00:00Z',
+      int? currentChapter,
+      int? totalEpisodesWatched,
+    }) {
+      return MediaItem.fromJson({
+        'id': id,
+        'type': type,
+        'title': title,
+        'status': status,
+        'finishedAt': finishedAt,
+        'lastActivityAt': lastActivityAt,
+        'score': score,
+        'releaseYear': releaseYear,
+        'createdAt': createdAt,
+        'currentChapter': currentChapter,
+        'totalEpisodesWatched': totalEpisodesWatched,
+      });
+    }
+
+    test('defaultSortPriorities starts with completedAt desc then title asc', () {
+      expect(defaultSortPriorities[0].criterion, SortCriterion.completedAt);
+      expect(defaultSortPriorities[0].enabled, isTrue);
+      expect(defaultSortPriorities[0].direction, SortOrder.desc);
+
+      expect(defaultSortPriorities[1].criterion, SortCriterion.title);
+      expect(defaultSortPriorities[1].enabled, isTrue);
+      expect(defaultSortPriorities[1].direction, SortOrder.asc);
+
+      expect(defaultSortPriorities.skip(2).every((r) => !r.enabled), isTrue);
+    });
+
+    test('completedAt sorts dated items chronologically, uses lastActivityAt for active, and puts nulls last sorted by title', () {
+      final items = [
+        media(id: 'hl-z', title: 'Zeta HentaiLib', finishedAt: null, lastActivityAt: null),
+        media(id: 'al-old', title: 'Old Read', finishedAt: '2024-02-10T00:00:00Z'),
+        media(id: 'al-tie-b', title: 'Bravo Tie', finishedAt: '2025-05-01T00:00:00Z'),
+        media(id: 'al-tie-a', title: 'Alpha Tie', finishedAt: '2025-05-01T00:00:00Z'),
+        media(id: 'al-active', title: 'Reading Now', status: 1, finishedAt: null, lastActivityAt: '2025-06-01T00:00:00Z'),
+        media(id: 'hl-a', title: 'Alpha HentaiLib', finishedAt: null, lastActivityAt: null),
+      ];
+
+      final desc = sortMediaItems(items, defaultSortPriorities);
+      expect(desc.map((e) => e.id).toList(), [
+        'al-active',
+        'al-tie-a',
+        'al-tie-b',
+        'al-old',
+        'hl-a',
+        'hl-z',
+      ]);
+
+      final ascRules = [
+        defaultSortPriorities[0].copyWith(direction: SortOrder.asc),
+        defaultSortPriorities[1],
+      ];
+      final asc = sortMediaItems(items, ascRules);
+      expect(asc.map((e) => e.id).toList(), [
+        'al-old',
+        'al-tie-a',
+        'al-tie-b',
+        'al-active',
+        'hl-a',
+        'hl-z',
+      ]);
+    });
+
+    test('userRating and releaseYear keep nulls at bottom regardless of direction and cascade to next rule', () {
+      final items = [
+        media(id: '1', title: 'Charlie', score: null, releaseYear: 2020),
+        media(id: '2', title: 'Beta', score: 8, releaseYear: null),
+        media(id: '3', title: 'Alpha', score: 8, releaseYear: 2022),
+        media(id: '4', title: 'Delta', score: 10, releaseYear: 2019),
+        media(id: '5', title: 'Aaron', score: null, releaseYear: 2025),
+      ];
+
+      final byRatingAsc = sortMediaItems(items, const [
+        SortRule(criterion: SortCriterion.userRating, enabled: true, direction: SortOrder.asc),
+        SortRule(criterion: SortCriterion.releaseYear, enabled: true, direction: SortOrder.desc),
+        SortRule(criterion: SortCriterion.title, enabled: true, direction: SortOrder.asc),
+      ]);
+      expect(byRatingAsc.map((e) => e.id).toList(), ['3', '2', '4', '5', '1']);
+    });
+
+    test('progress and createdAt cascade sorting works across media types', () {
+      final items = [
+        media(id: 'a', title: 'Manga 50', type: 'manga', currentChapter: 50, createdAt: '2024-01-01T00:00:00Z'),
+        media(id: 'b', title: 'Anime 50', type: 'tvshow', totalEpisodesWatched: 50, createdAt: '2025-01-01T00:00:00Z'),
+        media(id: 'c', title: 'Manga 120', type: 'manga', currentChapter: 120, createdAt: '2023-01-01T00:00:00Z'),
+      ];
+
+      final sorted = sortMediaItems(items, const [
+        SortRule(criterion: SortCriterion.progress, enabled: true, direction: SortOrder.desc),
+        SortRule(criterion: SortCriterion.createdAt, enabled: true, direction: SortOrder.desc),
+      ]);
+      expect(sorted.map((e) => e.id).toList(), ['c', 'b', 'a']);
+    });
+
+    test('categoryFilters uses primary active sort priority for API query', () {
+      final f = categoryFilters('manga', '', 'newest', sortPriorities: defaultSortPriorities);
+      expect(f.type, MediaType.manga);
+      expect(f.sortBy, SortBy.completedAt);
+      expect(f.sortOrder, SortOrder.desc);
+    });
+  });
 }

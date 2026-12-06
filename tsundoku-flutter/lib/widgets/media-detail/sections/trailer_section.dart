@@ -110,6 +110,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                   // group-hover:bg-black/25 → /40.
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
                     color: Colors.black.withAlpha(_hovered ? 102 : 64),
                   ),
                   MouseRegion(
@@ -120,6 +121,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                       child: Center(
                         child: AnimatedScale(
                           duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
                           scale: _hovered ? 1.03 : 1.0,
                           child: Container(
                             width: 56, // size-14

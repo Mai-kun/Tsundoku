@@ -317,6 +317,7 @@ class _RememberRow extends StatelessWidget {
               // Квадрат 16px: checked → accent bg/border + белый Check.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 150), // duration-150
+                curve: Curves.easeOutCubic,
                 width: 16, // size-4
                 height: 16,
                 decoration: BoxDecoration(

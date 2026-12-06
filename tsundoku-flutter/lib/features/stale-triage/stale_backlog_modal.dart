@@ -498,17 +498,18 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     Locale locale,
     List<MediaItem> stale,
   ) {
+    final Widget child;
     if (_loading) {
-      return Center(
+      child = Center(
+        key: const ValueKey('loading'),
         child: Text(
           t.common.loading,
           style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
         ),
       );
-    }
-
-    if (stale.isEmpty) {
-      return Center(
+    } else if (stale.isEmpty) {
+      child = Center(
+        key: const ValueKey('empty'),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -553,26 +554,26 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
           ],
         ),
       );
-    }
+    } else {
+      child = ListView.separated(
+        key: const ValueKey('list'),
+        controller: _listScrollController,
+        itemCount: stale.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final item = stale[index];
+          final rawDate =
+              item.lastActivityAt ?? item.startedAt ?? item.createdAt;
+          final days = getDaysInactive(
+            lastActivityAt: item.lastActivityAt,
+            startedAt: item.startedAt,
+            createdAt: item.createdAt,
+          );
+          final progress = _formatProgress(item, t);
 
-    return ListView.separated(
-      controller: _listScrollController,
-      itemCount: stale.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final item = stale[index];
-        final rawDate =
-            item.lastActivityAt ?? item.startedAt ?? item.createdAt;
-        final days = getDaysInactive(
-          lastActivityAt: item.lastActivityAt,
-          startedAt: item.startedAt,
-          createdAt: item.createdAt,
-        );
-        final progress = _formatProgress(item, t);
-
-        return Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
             color: const Color(0x05FFFFFF),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0x0DFFFFFF)),
@@ -723,6 +724,13 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
           ),
         );
       },
+    );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: child,
     );
   }
 

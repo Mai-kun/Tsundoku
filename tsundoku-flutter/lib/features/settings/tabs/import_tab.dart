@@ -13,12 +13,14 @@ import '../../import-media/import_panel.dart';
 class ImportTab extends StatelessWidget {
   final VoidCallback? onImportCompleted;
   final ValueChanged<String>? onNavigateToList;
+  final ValueChanged<String>? onNavigateToMedia;
   final VoidCallback? onClose;
 
   const ImportTab({
     super.key,
     this.onImportCompleted,
     this.onNavigateToList,
+    this.onNavigateToMedia,
     this.onClose,
   });
 
@@ -35,6 +37,10 @@ class ImportTab extends StatelessWidget {
             onNavigateToList: (listId) {
               onClose?.call();
               onNavigateToList?.call(listId);
+            },
+            onNavigateToMedia: (mediaId) {
+              onClose?.call();
+              onNavigateToMedia?.call(mediaId);
             },
             showCloseButton: false,
           ),

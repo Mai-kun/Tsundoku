@@ -21,6 +21,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api.dart';
 import '../i18n/index.dart' as app_i18n;
+import '../types/enums.dart';
+import '../../views/category_model.dart';
 import 'jsonc.dart';
 import 'settings_jsonc_file.dart';
 import 'window_geometry.dart';
@@ -40,6 +42,7 @@ const String _voiceOptionMemoryKey = 'tsundoku_voice_option_memory';
 const String _importPresetsKey = 'tsundoku_import_presets';
 const String _paceByKindKey = 'tsundoku_pace_by_kind';
 const String _windowGeometryKey = 'tsundoku_window_geometry';
+const String _sortPrioritiesKey = 'tsundoku_sort_priorities';
 
 const double defaultBookPageMinutes = 1.5;
 const double defaultMangaChapterMinutes = 6.0;
@@ -312,6 +315,7 @@ class UiSettingsState {
   final String lastView;
   final bool groupByType;
   final String sortOption;
+  final List<SortRule> sortPriorities;
   final String statusFilter;
   final double bookPageMinutes;
   final double mangaChapterMinutes;
@@ -337,6 +341,7 @@ class UiSettingsState {
     this.lastView = 'home',
     this.groupByType = false,
     this.sortOption = 'newest',
+    this.sortPriorities = defaultSortPriorities,
     this.statusFilter = 'all',
     this.bookPageMinutes = defaultBookPageMinutes,
     this.mangaChapterMinutes = defaultMangaChapterMinutes,
@@ -357,6 +362,7 @@ class UiSettingsState {
     String? lastView,
     bool? groupByType,
     String? sortOption,
+    List<SortRule>? sortPriorities,
     String? statusFilter,
     double? bookPageMinutes,
     double? mangaChapterMinutes,
@@ -376,6 +382,7 @@ class UiSettingsState {
         lastView: lastView ?? this.lastView,
         groupByType: groupByType ?? this.groupByType,
         sortOption: sortOption ?? this.sortOption,
+        sortPriorities: sortPriorities ?? this.sortPriorities,
         statusFilter: statusFilter ?? this.statusFilter,
         bookPageMinutes: bookPageMinutes ?? this.bookPageMinutes,
         mangaChapterMinutes: mangaChapterMinutes ?? this.mangaChapterMinutes,
@@ -504,6 +511,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       lastView: _read<String>(prefs, 'last_view', 'home'),
       groupByType: _read<bool>(prefs, 'group_by_type', false),
       sortOption: _read<String>(prefs, 'sort_option', 'newest'),
+      sortPriorities: _readSortPriorities(prefs),
       statusFilter: _read<String>(prefs, 'status_filter', 'all'),
       bookPageMinutes:
           _readStoredNumber(prefs, _bookPageMinutesKey, defaultBookPageMinutes),
@@ -563,6 +571,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   /// Асинхронная инициализация из persisted-значений + сервера (аналог
   /// конструктора с read*/load()).
+  List<SortRule> _readSortPriorities(SharedPreferences prefs) {
+    try {
+      final raw = prefs.getString(_sortPrioritiesKey);
+      if (raw == null || raw.isEmpty) return defaultSortPriorities;
+      return deserializeSortPriorities(jsonDecode(raw));
+    } catch (_) {
+      return defaultSortPriorities;
+    }
+  }
+
   Future<void> loadPersisted() async {
     final prefs = await _prefs();
     state = _readStateFromPrefs(prefs, state);
@@ -600,6 +618,28 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     // Направление зашито в wire-значении: старые/алфавитные — по возрастанию.
     final descending = !const {'oldest', 'title'}.contains(sort);
     _writeUnifiedLibraryView(defaultSort: sort, sortDescending: descending);
+  }
+
+  Future<void> setSortPriorities(List<SortRule> priorities) async {
+    final normalized = normalizeSortPriorities(priorities);
+    state = state.copyWith(sortPriorities: normalized);
+    final prefs = await _prefs();
+    await prefs.setString(
+      _sortPrioritiesKey,
+      jsonEncode([for (final r in normalized) r.toJson()]),
+    );
+    SortRule? primary;
+    for (final rule in normalized) {
+      if (rule.enabled) {
+        primary = rule;
+        break;
+      }
+    }
+    _writeUnifiedLibraryView(
+      defaultSort: primary?.criterion.toSortBy().wire,
+      sortDescending: primary == null ? null : primary.direction == SortOrder.desc,
+      sortPriorities: [for (final r in normalized) r.toJson()],
+    );
   }
 
   Future<void> setStatusFilter(String filter) async {
@@ -963,6 +1003,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       importPresets: presets.isNotEmpty ? presets : state.importPresets,
       paceByKind: pace.isNotEmpty ? pace : state.paceByKind,
       sortOption: _mapServerSort('${library['defaultSort'] ?? ''}') ?? state.sortOption,
+      sortPriorities: library['sortPriorities'] is List
+          ? deserializeSortPriorities(library['sortPriorities'])
+          : state.sortPriorities,
       groupByType: library['defaultGroupBy'] == 'type'
           ? true
           : library['defaultGroupBy'] == 'status'
@@ -1085,7 +1128,12 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _scheduleSync();
   }
 
-  void _writeUnifiedLibraryView({String? defaultSort, bool? sortDescending, String? defaultGroupBy}) {
+  void _writeUnifiedLibraryView({
+    String? defaultSort,
+    bool? sortDescending,
+    String? defaultGroupBy,
+    List<Map<String, dynamic>>? sortPriorities,
+  }) {
     final section = _section('libraryView');
     void set(String key, Object? value) {
       if (value != null) section[key] = value;
@@ -1094,6 +1142,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     set('defaultSort', defaultSort);
     set('sortDescending', sortDescending);
     set('defaultGroupBy', defaultGroupBy);
+    if (sortPriorities != null) section['sortPriorities'] = sortPriorities;
     _unified['libraryView'] = section;
     _scheduleSync();
   }

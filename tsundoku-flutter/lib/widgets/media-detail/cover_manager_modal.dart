@@ -1069,6 +1069,7 @@ class _CoverTileState extends State<_CoverTile> {
             child: AnimatedScale(
               scale: _hovered ? 1.05 : 1.0,
               duration: const Duration(milliseconds: 200), // duration-200
+              curve: Curves.easeOutCubic,
               child: TsundokuImage(
                 imageUrl: widget.imageUrl,
                 fit: BoxFit.cover,
@@ -1136,6 +1137,7 @@ class _CoverTileState extends State<_CoverTile> {
                     child: AnimatedOpacity(
                       opacity: _hovered ? 1 : 0, // group-hover:opacity-100
                       duration: const Duration(milliseconds: 150),
+                      curve: Curves.easeOutCubic,
                       child: Container(
                         width: 32, // size-8
                         height: 32,
@@ -1186,6 +1188,7 @@ class _CoverTileState extends State<_CoverTile> {
                   child: AnimatedOpacity(
                     opacity: _hovered ? 1 : 0,
                     duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOutCubic,
                     child: Container(
                       width: 32,
                       height: 32,
@@ -1313,6 +1316,7 @@ class _CoverTileState extends State<_CoverTile> {
                 child: AnimatedOpacity(
                   opacity: _hovered ? 1 : 0,
                   duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOutCubic,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(12, 32, 12, 12), // p-3 pt-8
                     decoration: const BoxDecoration(

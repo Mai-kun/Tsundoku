@@ -52,6 +52,15 @@ String? buildSourceUrl(String source, String externalId,
         : 'https://shikimori.io/mangas/$id';
   }
   if (key.contains('mangadex')) return 'https://mangadex.org/title/$id';
+  if (key.contains('mangaupdates')) {
+    return RegExp(r'^\d+$').hasMatch(rawId)
+        ? 'https://www.mangaupdates.com/series.html?id=$id'
+        : 'https://www.mangaupdates.com/series/$id';
+  }
+  if (key == 'mal' || key.contains('myanimelist') || key == 'jikan') {
+    final kind = mediaType == 'anime' ? 'anime' : 'manga';
+    return 'https://myanimelist.net/$kind/$id';
+  }
   if (key.contains('steam')) return 'https://store.steampowered.com/app/$id';
   if (key.contains('tmdb') || key.contains('movie database')) {
     final kind = mediaType == 'tvshow' ? 'tv' : 'movie';
@@ -59,9 +68,17 @@ String? buildSourceUrl(String source, String externalId,
   }
   if (key.contains('kinopoisk')) return 'https://www.kinopoisk.ru/film/$id/';
   if (key.contains('rawg')) return 'https://rawg.io/games/$id';
+  if (key.contains('igdb')) return 'https://www.igdb.com/games/$id';
+  if (key.contains('vndb')) {
+    final vId = rawId.toLowerCase().startsWith('v') ? rawId : 'v$rawId';
+    return 'https://vndb.org/$vId';
+  }
   if (key.contains('imdb')) return 'https://www.imdb.com/title/$id/';
   if (key.contains('openlibrary')) {
     return 'https://openlibrary.org${rawId.startsWith('/') ? rawId : '/$rawId'}';
+  }
+  if (key.contains('googlebooks')) {
+    return 'https://books.google.com/books?id=$id';
   }
   if (key.contains('kitsu')) {
     // Kitsu keeps novels and manga in one /manga tree; only anime gets its

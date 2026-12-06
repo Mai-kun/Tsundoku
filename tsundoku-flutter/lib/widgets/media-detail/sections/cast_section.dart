@@ -557,9 +557,18 @@ class _PortraitCard extends StatelessWidget {
     required this.onReveal,
   });
 
+  Widget _portraitPlaceholder(TsundokuTheme th) => Container(
+        color: th.bgSurface.withAlpha(153),
+        child: Center(
+          child: Icon(LucideIcons.user, size: 20, color: th.textMuted),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final ref = ProviderScope.containerOf(context);
+    final hasPhoto = !isPlaceholderImageUrl(entry.photoUrl);
+    final hasVoicePhoto = !isPlaceholderImageUrl(entry.voicePhotoUrl);
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
@@ -579,7 +588,7 @@ class _PortraitCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (entry.photoUrl != null && entry.photoUrl!.isNotEmpty)
+                  if (hasPhoto)
                     GestureDetector(
                       onTap: () {
                         ref
@@ -590,27 +599,24 @@ class _PortraitCard extends StatelessWidget {
                         src: entry.photoUrl,
                         fit: BoxFit.cover,
                         alignment: Alignment.topCenter, // object-top
+                        errorWidget: _portraitPlaceholder(th),
                       ),
                     )
                   else
-                    Container(
-                      color: th.bgSurface.withAlpha(153), // bg-surface/60
-                      child: Center(
-                        child: Icon(LucideIcons.user,
-                            size: 20, color: th.textMuted),
-                      ),
-                    ),
-                  if (entry.voicePhotoUrl != null)
+                    _portraitPlaceholder(th),
+                  if (hasVoicePhoto)
                     // Radial reveal сэйю-фото (clip-circle из угла аватара).
                     AnimatedOpacity(
                       duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
                       opacity: revealed ? 1 : 0,
                       child: TsundokuImage(
                         src: entry.voicePhotoUrl,
                         fit: BoxFit.cover,
+                        errorWidget: _portraitPlaceholder(th),
                       ),
                     ),
-                  if (entry.voicePhotoUrl != null)
+                  if (hasVoicePhoto)
                     Positioned(
                       right: 8, // right-2
                       bottom: 8,
@@ -636,6 +642,7 @@ class _PortraitCard extends StatelessWidget {
                               child: TsundokuImage(
                                 src: entry.voicePhotoUrl,
                                 fit: BoxFit.cover,
+                                errorWidget: _portraitPlaceholder(th),
                               ),
                             ),
                           ),
@@ -716,17 +723,31 @@ class _RowEntry extends StatelessWidget {
     required this.isRu,
   });
 
+  Widget _rowPlaceholder(double width, double height, TsundokuTheme th) =>
+      Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white.withAlpha(26)),
+          color: th.bgSurface.withAlpha(153), // bg-surface/60
+        ),
+        child: Icon(LucideIcons.user, size: 15, color: th.textMuted),
+      );
+
   @override
   Widget build(BuildContext context) {
     final ref = ProviderScope.containerOf(context);
     final double photoH = large ? 96 : 52; // h-24 / size-13
     final double photoW = large ? 64 : 52; // w-20 / size-13
+    final hasPhoto = !isPlaceholderImageUrl(entry.photoUrl);
+    final hasVoicePhoto = !isPlaceholderImageUrl(entry.voicePhotoUrl);
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: large ? 6 : 4), // py-2.5 / py-2 без лишних зазоров
       child: Row(
         children: [
-          if (entry.photoUrl != null && entry.photoUrl!.isNotEmpty)
+          if (hasPhoto)
             GestureDetector(
               onTap: () {
                 ref
@@ -745,21 +766,13 @@ class _RowEntry extends StatelessWidget {
                   child: TsundokuImage(
                     src: entry.photoUrl,
                     fit: BoxFit.cover,
+                    errorWidget: _rowPlaceholder(photoW, photoH, th),
                   ),
                 ),
               ),
             )
           else
-            Container(
-              width: photoW,
-              height: photoH,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white.withAlpha(26)),
-                color: th.bgSurface.withAlpha(153), // bg-surface/60
-              ),
-              child: Icon(LucideIcons.user, size: 15, color: th.textMuted),
-            ),
+            _rowPlaceholder(photoW, photoH, th),
           const SizedBox(width: 12), // gap-3
           Expanded(
             child: Column(
@@ -816,7 +829,7 @@ class _RowEntry extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(width: 12), // gap-3
-                if (entry.voicePhotoUrl != null)
+                if (hasVoicePhoto)
                   GestureDetector(
                     onTap: () {
                       ref
@@ -835,23 +848,13 @@ class _RowEntry extends StatelessWidget {
                         child: TsundokuImage(
                           src: entry.voicePhotoUrl,
                           fit: BoxFit.cover,
+                          errorWidget: _rowPlaceholder(photoW, photoH, th),
                         ),
                       ),
                     ),
                   )
                 else
-                  Container(
-                    width: photoW,
-                    height: photoH,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border:
-                          Border.all(color: Colors.white.withAlpha(26)),
-                      color: th.bgSurface.withAlpha(153),
-                    ),
-                    child:
-                        Icon(LucideIcons.user, size: 15, color: th.textMuted),
-                  ),
+                  _rowPlaceholder(photoW, photoH, th),
               ],
             ),
         ],

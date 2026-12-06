@@ -1,19 +1,27 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
 using FluentAssertions;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -190,6 +198,348 @@ public class BatchImportEnrichmentTests : IDisposable
     }
 
     [Fact]
+    public async Task BatchImportEnrichmentJob_RespectsSafetyReserve5_SkipsRedundantAniListDetails_AndFlagsPostEnrichCollision()
+    {
+        await using var db = CreateDbContext();
+
+        var existingCard = new Manga
+        {
+            Title = "Для Дафны",
+            OriginalTitle = "다프네를 위하여",
+            Author = "Three legged Island",
+            ReleaseYear = 2025,
+            TotalChapters = 55,
+            Status = MediaStatus.Planned,
+            SyncStatus = SyncStatus.Ready,
+            ExternalSource = "MangaLib",
+            ExternalId = "181668--dapeuneleul-wihayeo",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                new LinkedSourceDto("MangaLib", "181668--dapeuneleul-wihayeo", null, true, "Для Дафны", null),
+                new LinkedSourceDto("MangaUpdates", "51373304408", null, false, "For the Goddesses: For Daphne", null),
+            ]),
+        };
+        var incomingItem = new Manga
+        {
+            Title = "For the Goddesses: For Daphne",
+            OriginalTitle = "다프네를 위하여",
+            Author = "Yu-Yeon Kim",
+            ReleaseYear = 2025,
+            TotalChapters = 46,
+            Status = MediaStatus.Planned,
+            SyncStatus = SyncStatus.Syncing,
+            ExternalSource = "AniList",
+            ExternalId = "999999",
+            ImportSource = "CustomCsv",
+        };
+        // Treat it as an imported MangaLib/CSV item that has no AniList or MangaUpdates link yet.
+        incomingItem.ExternalSource = "CustomCsv";
+        await db.InsertMediaItemAsync(existingCard);
+        await db.InsertMediaItemAsync(incomingItem);
+
+        var anilistSearchCalls = 0;
+        var anilist = new StubProvider(
+            "anilist",
+            "AniList",
+            onSearch: _ =>
+            {
+                Interlocked.Increment(ref anilistSearchCalls);
+                return
+                [
+                    new ExternalMediaDto
+                    {
+                        ExternalId = "201733",
+                        ExternalSource = "AniList",
+                        Type = "manga",
+                        Title = "For the Goddesses: For Daphne",
+                        OriginalTitle = "다프네를 위하여",
+                        Author = "Yu-Yeon Kim",
+                        Chapters = 46,
+                        ReleaseYear = 2025,
+                        Rating = 7.9,
+                        Genres = ["Romance", "Fantasy"],
+                    }
+                ];
+            },
+            onGetDetails: (_, _) => throw new InvalidOperationException("GetDetailsAsync should not be called when SearchReturnsFullDetails is true"),
+            searchReturnsFullDetails: true);
+
+        var mangaUpdates = new StubProvider(
+            "mangaupdates",
+            "MangaUpdates",
+            onSearch: _ =>
+            [
+                new ExternalMediaDto
+                {
+                    ExternalId = "51373304408",
+                    ExternalSource = "MangaUpdates",
+                    Type = "manga",
+                    Title = "For the Goddesses: For Daphne",
+                    ReleaseYear = 2025,
+                    Rating = 8.0,
+                    Description = "Webtoon about Daphne.",
+                }
+            ],
+            onGetDetails: (_, _) => null);
+
+        var services = BuildServiceProvider(db, ["anilist", "mangaupdates"], anilist, mangaUpdates);
+        var rateLimiter = services.GetRequiredService<RateLimitTracker>();
+        // Simulate AniList at the safety-reserve boundary (5/30) with reset in 1s -> must wait and NOT skip AniList.
+        rateLimiter.Update("anilist", "AniList", remaining: 5, limit: 30, resetSecondsRemaining: 1);
+
+        await BatchImportEnrichmentJob.RunAsync(
+            services,
+            [incomingItem.Id],
+            CancellationToken.None,
+            new Progress<JobProgressDto>());
+
+        // Wait restored quota above 5 before proceeding, and AniList search payload was used directly (no extra GetDetails call).
+        rateLimiter.GetStatus("anilist")!.Remaining.Should().BeGreaterThan(RateLimitTracker.DefaultSafetyReserve);
+        anilistSearchCalls.Should().BeGreaterThan(0);
+        anilist.DetailsCalls.Should().Be(0);
+
+        var pending = await new MediaTracker.Server.Features.Media.PendingMatches.GetPendingMatchesHandler(db)
+            .HandleAsync(CancellationToken.None);
+        var parked = pending.Should().ContainSingle(p => p.Id == incomingItem.Id).Subject;
+        parked.Duplicate.Should().NotBeNull();
+        parked.Duplicate!.ExistingMediaId.Should().Be(existingCard.Id);
+        parked.Duplicate.MatchPercentage.Should().Be(100);
+    }
+
+    [Fact]
+    public async Task ImportCommit_MergedDuplicate_EnqueuesBatchEnrichmentAndLoadsStaffAndCastFromNewSource()
+    {
+        await using var db = CreateDbContext();
+
+        var existing = new Manga
+        {
+            Title = "Для Дафны",
+            OriginalTitle = "다프네를 위하여",
+            Author = "Three legged Island",
+            ReleaseYear = 2025,
+            TotalChapters = 55,
+            CurrentChapter = 55,
+            CoverUrl = "/media-assets/local/cover.webp",
+            Description = "Existing Russian synopsis",
+            Genres = "romance",
+            ExternalSource = "MangaLib",
+            ExternalId = "181668--dapeuneleul-wihayeo",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                new LinkedSourceDto("MangaLib", "181668--dapeuneleul-wihayeo", null, true, "Для Дафны",
+                    ["Название", "Главы", "Синопсис", "Жанры"]),
+            ]),
+        };
+        existing.SetStatus(MediaStatus.Completed);
+        await db.InsertMediaItemAsync(existing);
+
+        var jobQueue = new CapturingJobManager();
+        var httpFactory = new StubHttpFactory(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        var handler = new ImportMediaHandler(
+            db,
+            httpFactory,
+            new ConfigurationBuilder().Build(),
+            Options.Create(new ExternalApiOptions()),
+            jobs: jobQueue);
+
+        var mergedDto = new ParsedMediaItemDto(
+            Title: "For the Goddesses: For Daphne",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            TotalCount: 46,
+            Author: "Yu-Yeon Kim",
+            ReleaseYear: 2025,
+            ExternalId: "201733",
+            ExternalSource: "AniList",
+            RomajiTitle: "Yeosindeureul Wihayeo: Daphne-reul Wihayeo",
+            OriginalTitle: "여신들을 위하여 : 다프네를 위하여",
+            SourceProvider: "anilist",
+            SourceSiteName: "AniList",
+            MatchedLibraryItemId: existing.Id,
+            ResolutionAction: DuplicateResolutionActions.Merge);
+
+        var commit = await handler.CommitAsync(
+            new ImportCommitRequest([mergedDto], SkipDuplicates: true),
+            CancellationToken.None);
+
+        commit.MergedCount.Should().Be(1);
+        jobQueue.Jobs.Should().ContainSingle();
+
+        var socialLib = new StubProvider(
+            "sociallib",
+            "SocialLib",
+            onSearch: _ => [],
+            onGetDetails: (_, _) => null);
+        var anilist = new StubProvider(
+            "anilist",
+            "AniList",
+            onSearch: _ => [],
+            onGetDetails: (id, _) => id == "201733"
+                ? new ExternalMediaDto
+                {
+                    ExternalId = "201733",
+                    ExternalSource = "AniList",
+                    Type = "manga",
+                    Title = "For the Goddesses: For Daphne",
+                    Chapters = 46,
+                    Rating = 7.9,
+                    Genres = ["Fantasy"],
+                    Staff = [new ExternalStaffMemberDto("Yu-Yeon Kim", "Story & Art", "https://s4.anilist.co/file/anilistcdn/staff/large/real.jpg")],
+                    Cast = [new CastMemberDto("Daphne", "Daphne", "https://s4.anilist.co/file/anilistcdn/character/large/daphne.jpg")],
+                }
+                : null,
+            searchReturnsFullDetails: true);
+
+        var services = BuildServiceProvider(db, ["sociallib", "anilist"], socialLib, anilist);
+        await jobQueue.Jobs[0].Work(services, CancellationToken.None, new Progress<JobProgressDto>());
+
+        var updated = (Manga)(await db.LoadMediaItemAsync(existing.Id, CancellationToken.None))!;
+        updated.SyncStatus.Should().Be(SyncStatus.Ready);
+        updated.Status.Should().Be(MediaStatus.Completed);
+        updated.CurrentChapter.Should().Be(55);
+        updated.TotalChapters.Should().Be(55);
+        updated.CoverUrl.Should().Be("/media-assets/local/cover.webp");
+        updated.Description.Should().Be("Existing Russian synopsis");
+
+        var staff = MediaJsonCache.Deserialize<ExternalStaffMemberDto>(updated.StaffJson);
+        staff.Should().ContainSingle(s => s.Name == "Yu-Yeon Kim");
+        var cast = MediaJsonCache.Deserialize<CastMemberDto>(updated.CastJson);
+        cast.Should().ContainSingle(c => c.Character == "Daphne");
+        var ratings = MediaMetadataApplier.ReadStoredRatings(updated.ExternalRatingsJson);
+        ratings.Should().Contain(r => r.Source == "AniList" && Math.Abs(r.Rating - 7.9) < 0.01);
+    }
+
+    [Fact]
+    public async Task AniListMetadataProvider_ReturnsNullImageUrlForDefaultJpgPlaceholders()
+    {
+        const string graphQlJson = """
+        {
+          "data": {
+            "Media": {
+              "id": 201733,
+              "type": "MANGA",
+              "format": "MANGA",
+              "title": { "romaji": "Daphne", "english": "For Daphne", "native": "다프네를 위하여" },
+              "chapters": 46,
+              "staff": {
+                "edges": [
+                  {
+                    "role": "Story",
+                    "node": {
+                      "name": { "full": "NoPhoto Author" },
+                      "image": { "large": "https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg" }
+                    }
+                  },
+                  {
+                    "role": "Art",
+                    "node": {
+                      "name": { "full": "Inko" },
+                      "image": { "large": "https://s4.anilist.co/file/anilistcdn/staff/large/n12345-abc.jpg" }
+                    }
+                  }
+                ]
+              },
+              "characters": {
+                "edges": [
+                  {
+                    "role": "MAIN",
+                    "node": {
+                      "name": { "full": "Placeholder Char" },
+                      "image": { "large": "https://s4.anilist.co/file/anilistcdn/character/large/default.jpg" }
+                    }
+                  },
+                  {
+                    "role": "SUPPORTING",
+                    "node": {
+                      "name": { "full": "Real Char" },
+                      "image": { "large": "https://s4.anilist.co/file/anilistcdn/character/large/b999-xyz.png" }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+        """;
+
+        var httpFactory = new StubHttpFactory(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(graphQlJson, Encoding.UTF8, "application/json")
+        });
+        var provider = new AniListMetadataProvider(httpFactory, "anilist:manga");
+
+        var details = await provider.GetDetailsAsync("201733", "For Daphne", CancellationToken.None);
+
+        details.Should().NotBeNull();
+        details!.Staff.Should().HaveCount(2);
+        details.Staff![0].ImageUrl.Should().BeNull();
+        details.Staff![1].ImageUrl.Should().Be("https://s4.anilist.co/file/anilistcdn/staff/large/n12345-abc.jpg");
+
+        details.Cast.Should().HaveCount(2);
+        details.Cast![0].PhotoUrl.Should().BeNull();
+        details.Cast![0].CharacterImageUrl.Should().BeNull();
+        details.Cast![1].PhotoUrl.Should().Be("https://s4.anilist.co/file/anilistcdn/character/large/b999-xyz.png");
+    }
+
+    [Fact]
+    public async Task MediaMetadataApplier_ApplyOverwrite_NeverShrinksTotalBelowProgressOrCompletedTotal()
+    {
+        var completedManga = new Manga
+        {
+            Title = "Для Дафны",
+            TotalChapters = 55,
+            CurrentChapter = 55,
+            TotalVolumes = 3,
+            CurrentVolume = 3,
+        };
+        completedManga.SetStatus(MediaStatus.Completed);
+
+        var anilistSmaller = new ExternalMediaDto
+        {
+            ExternalId = "201733",
+            ExternalSource = "AniList",
+            Type = "manga",
+            Title = "For Daphne",
+            Chapters = 46,
+            TotalCount = 46,
+            Volumes = 1,
+        };
+
+        await MediaMetadataApplier.ApplyOverwriteAsync(
+            completedManga,
+            anilistSmaller,
+            new StubImageStorage(),
+            CancellationToken.None);
+
+        completedManga.TotalChapters.Should().Be(55);
+        completedManga.TotalVolumes.Should().Be(3);
+
+        // InProgress item where user read 50/55 chapters must also never drop below 50 (stays 55).
+        var readingManga = new Manga
+        {
+            Title = "Для Дафны",
+            TotalChapters = 55,
+            CurrentChapter = 50,
+        };
+        readingManga.SetStatus(MediaStatus.InProgress);
+
+        await MediaMetadataApplier.ApplyOverwriteAsync(
+            readingManga,
+            anilistSmaller,
+            new StubImageStorage(),
+            CancellationToken.None);
+
+        readingManga.TotalChapters.Should().Be(55);
+
+        // When incoming chapters is larger (e.g. new chapters released 46 -> 60), total updates normally.
+        await MediaMetadataApplier.ApplyOverwriteAsync(
+            readingManga,
+            anilistSmaller with { Chapters = 60, TotalCount = 60 },
+            new StubImageStorage(),
+            CancellationToken.None);
+
+        readingManga.TotalChapters.Should().Be(60);
+    }
+
+    [Fact]
     public async Task EnrichItemAsync_SeedsPrimarySourceAndLinksSecondarySourcesConsistentlyWithHandler()
     {
         await using var db = CreateDbContext();
@@ -306,7 +656,8 @@ public class BatchImportEnrichmentTests : IDisposable
         string id,
         string name,
         Func<string, IReadOnlyList<ExternalMediaDto>> onSearch,
-        Func<string, string, ExternalMediaDto?> onGetDetails) : IMetadataProvider
+        Func<string, string, ExternalMediaDto?> onGetDetails,
+        bool searchReturnsFullDetails = false) : IMetadataProvider
     {
         public string Id => id;
         public string Name => name;
@@ -316,6 +667,7 @@ public class BatchImportEnrichmentTests : IDisposable
         public bool OptionalApiKey => false;
         public bool IsDefault => false;
         public bool IsScraper => false;
+        public bool SearchReturnsFullDetails => searchReturnsFullDetails;
         public ConcurrentQueue<string> SearchQueries { get; } = new();
         public int DetailsCalls;
 
@@ -375,5 +727,51 @@ public class BatchImportEnrichmentTests : IDisposable
         public void DeleteGalleryImage(Guid itemId, string imageId) { }
         public void DeleteCover(string? localCoverUrl) { }
         public void DeleteMediaFolder(Guid mediaId) { }
+    }
+
+    private sealed class StubHttpFactory(Func<HttpRequestMessage, HttpResponseMessage> handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new StubHttpHandler(handler))
+        {
+            BaseAddress = new Uri("https://graphql.anilist.co/")
+        };
+    }
+
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
+    }
+
+    private sealed class CapturingJobManager : IJobManager
+    {
+        private readonly System.Threading.Channels.Channel<QueuedJob> _channel =
+            System.Threading.Channels.Channel.CreateUnbounded<QueuedJob>();
+
+        public List<QueuedJob> Jobs { get; } = [];
+
+        public System.Threading.Channels.ChannelReader<QueuedJob> Reader => _channel.Reader;
+
+        public Guid Enqueue(
+            Guid? mediaId,
+            string title,
+            Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
+            bool highPriority = false,
+            string initialStep = "В очереди")
+        {
+            var id = Guid.NewGuid();
+            Jobs.Add(new QueuedJob(id, mediaId, title, DateTime.UtcNow, work));
+            return id;
+        }
+
+        public IReadOnlyList<JobProgressDto> GetSnapshot() => [];
+        public bool CancelJob(Guid jobId) => false;
+        public async IAsyncEnumerable<JobProgressDto> SubscribeAsync(CancellationToken ct)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+        public CancellationTokenSource CreateRunnerToken(Guid jobId, CancellationToken stoppingToken) =>
+            CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
     }
 }

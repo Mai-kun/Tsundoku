@@ -620,6 +620,7 @@ class _DeleteOverlayButtonState extends State<_DeleteOverlayButton> {
         onTap: widget.onTap,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
           opacity: (widget.cardHovered || _hovered || busy) ? 1.0 : 0.0, // group-hover
           child: Container(
             padding: const EdgeInsets.all(6), // p-1.5

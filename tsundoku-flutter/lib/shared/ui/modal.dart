@@ -6,6 +6,7 @@
 /// анимации 160/180/150ms через ScaleTransition/FadeTransition (решение #21).
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tsundoku_theme.dart';
@@ -139,9 +140,15 @@ class _TsundokuModalState extends State<TsundokuModal>
     final vp = MediaQuery.sizeOf(context);
     final geometry = ModalGeometry.of(widget.size, vp.width, vp.height);
 
-    return TsundokuScrollBarrier(
-      child: Stack(
-        children: [
+    return CallbackShortcuts(
+      bindings: widget.closable
+          ? <ShortcutActivator, VoidCallback>{
+              const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
+            }
+          : const <ShortcutActivator, VoidCallback>{},
+      child: TsundokuScrollBarrier(
+        child: Stack(
+          children: [
           // backdrop: bg-[#090b10]/80
           FadeTransition(
             opacity: _fadeAnim,
@@ -198,7 +205,14 @@ class _TsundokuModalState extends State<TsundokuModal>
               ),
             ),
           ),
+          // Fallback focus anchor inside CallbackShortcuts when child has no autofocus field.
+          const Focus(
+            autofocus: true,
+            skipTraversal: true,
+            child: SizedBox.shrink(),
+          ),
         ],
+      ),
       ),
     );
   }

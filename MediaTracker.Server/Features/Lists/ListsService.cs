@@ -47,41 +47,68 @@ public sealed class ListsService(AppDbContext db)
         if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
 
         var lists = await db.GetCustomListsAsync(ct);
+        if (lists.Count == 0) return [];
 
-        // Load all media once if any smart list exists
+        // Load all media once only when a smart list exists; manual lists load just their preview IDs.
         List<MediaItem>? allMedia = null;
+        Dictionary<Guid, MediaItem>? mediaById = null;
         if (lists.Any(list => list.SmartQueryJson != null))
         {
-            allMedia = (await db.LoadMediaItemsAsync(null, null, null, null, null, null, ct));
+            allMedia = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+            mediaById = new Dictionary<Guid, MediaItem>(allMedia.Count);
+            foreach (var m in allMedia) mediaById[m.Id] = m;
         }
 
-        var summaries = new List<CustomListSummaryDto>();
+        // First collect manual list items so preview cover IDs can be fetched in a single batch if needed.
+        var manualItemsByList = new Dictionary<Guid, List<CustomListItem>>();
+        HashSet<Guid>? neededPreviewIds = mediaById is null ? [] : null;
+        foreach (var list in lists)
+        {
+            if (list.SmartQueryJson is { } json && SmartListEvaluator.ParseQuery(json) is not null)
+            {
+                continue;
+            }
+            var items = await db.GetCustomListItemsAsync(list.Id, ct);
+            manualItemsByList[list.Id] = items;
+            if (neededPreviewIds is not null)
+            {
+                var previewCount = Math.Min(4, items.Count);
+                for (var i = 0; i < previewCount; i++) neededPreviewIds.Add(items[i].MediaItemId);
+            }
+        }
+
+        mediaById ??= neededPreviewIds is { Count: > 0 }
+            ? await db.LoadMediaItemsByIdsAsync(neededPreviewIds, ct)
+            : [];
+
+        var summaries = new List<CustomListSummaryDto>(lists.Count);
         foreach (var list in lists)
         {
             if (list.SmartQueryJson is { } json && SmartListEvaluator.ParseQuery(json) is { } query)
             {
                 var matched = SmartListEvaluator.Evaluate(allMedia!, query);
+                var previewCount = Math.Min(4, matched.Count);
+                var previews = new string?[previewCount];
+                for (var i = 0; i < previewCount; i++) previews[i] = matched[i].CoverUrl;
                 summaries.Add(new CustomListSummaryDto(
                     list.Id, list.Name, list.Description, list.Icon, list.Color,
                     matched.Count, list.UpdatedAt,
-                    matched.Take(4).Select(item => item.CoverUrl).ToArray(),
+                    previews,
                     IsSmart: true, SmartQueryJson: list.SmartQueryJson));
                 continue;
             }
 
-            var items = await db.GetCustomListItemsAsync(list.Id, ct);
-            if (items.Count > 0 && allMedia is null)
+            var items = manualItemsByList[list.Id];
+            var manualPreviewCount = Math.Min(4, items.Count);
+            var manualPreviews = new string?[manualPreviewCount];
+            for (var i = 0; i < manualPreviewCount; i++)
             {
-                allMedia = await db.LoadMediaItemsAsync(null, null, null, null, null, null, ct);
+                manualPreviews[i] = mediaById.TryGetValue(items[i].MediaItemId, out var media) ? media.CoverUrl : null;
             }
             summaries.Add(new CustomListSummaryDto(
                 list.Id, list.Name, list.Description, list.Icon, list.Color,
                 items.Count, list.UpdatedAt,
-                items.Take(4).Select(item =>
-                {
-                    var media = allMedia?.FirstOrDefault(m => m.Id == item.MediaItemId);
-                    return media?.CoverUrl;
-                }).ToArray(),
+                manualPreviews,
                 IsSmart: false, SmartQueryJson: null));
         }
         return summaries;
@@ -97,21 +124,30 @@ public sealed class ListsService(AppDbContext db)
 
         if (list.SmartQueryJson is { } json && SmartListEvaluator.ParseQuery(json) is { } query)
         {
-            var allMedia = await db.LoadMediaItemsAsync(null, null, null, null, null, null, ct);
+            var allMedia = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
             var matched = SmartListEvaluator.Evaluate(allMedia, query);
             return new CustomListDetailDto(
                 list.Id, list.Name, list.Description, list.Icon, list.Color,
                 list.CreatedAt, list.UpdatedAt,
-                matched.Select(item => MediaResponseMapper.ToListDto(item)).ToArray(),
+                matched.Select(static item => MediaResponseMapper.ToListDto(item)).ToArray(),
                 IsSmart: true, SmartQueryJson: list.SmartQueryJson);
         }
 
         var items = await db.GetCustomListItemsAsync(id, ct);
-        var allMedia2 = await db.LoadMediaItemsAsync(null, null, null, null, null, null, ct);
+        var ids = items.Select(static item => item.MediaItemId).ToArray();
+        var mediaById = await db.LoadMediaItemsByIdsAsync(ids, ct);
+        var dtos = new List<MediaListDto>(items.Count);
+        foreach (var item in items)
+        {
+            if (mediaById.TryGetValue(item.MediaItemId, out var media))
+            {
+                dtos.Add(MediaResponseMapper.ToListDto(media));
+            }
+        }
         return new CustomListDetailDto(
             list.Id, list.Name, list.Description, list.Icon, list.Color,
             list.CreatedAt, list.UpdatedAt,
-            items.Select(item => MediaResponseMapper.ToListDto(allMedia2.FirstOrDefault(m => m.Id == item.MediaItemId)!)).ToArray(),
+            dtos,
             IsSmart: false, SmartQueryJson: null);
     }
 

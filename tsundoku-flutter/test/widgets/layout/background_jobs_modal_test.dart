@@ -406,6 +406,9 @@ void main() {
             'existingMediaId': 'm9',
             'existingTitle': 'Фрирен (существующая)',
             'incomingTitle': 'Фрирен',
+            'matchPercentage': 68,
+            'existingAuthor': 'Yamada',
+            'incomingAuthor': 'Yamada',
           },
         }),
       ]);
@@ -415,7 +418,8 @@ void main() {
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('существующая'), findsOneWidget); // intro
+      expect(find.textContaining('существующая'), findsWidgets); // intro + comparison card
+      expect(find.textContaining('68%'), findsWidgets);
       // Merge → POST /api/media/m9/merge-duplicate/m1.
       handler = (options) {
         if (options.path.contains('/merge-duplicate/')) {

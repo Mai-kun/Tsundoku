@@ -434,43 +434,64 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     const SizedBox(height: 20),
 
                     // Smart List block (без внешней матрёшки-рамки)
-                    if (_listType == 'smart') ...[
-                      const Divider(color: Colors.white10, height: 1),
-                      const SizedBox(height: 16),
-                      widget.smartListBuilder != null
-                          ? widget.smartListBuilder!(
-                              context,
-                              query: _smartQuery,
-                              onQueryChange: (q) =>
-                                  setState(() => _smartQuery = q),
-                              onMatchesChange: (m) =>
-                                  setState(() => _matchedItems = m),
-                              allMedia: _allMedia,
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _listType == 'smart'
+                          ? Column(
+                              key: const ValueKey('smart-builder-open'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Divider(color: Colors.white10, height: 1),
+                                const SizedBox(height: 16),
+                                widget.smartListBuilder != null
+                                    ? widget.smartListBuilder!(
+                                        context,
+                                        query: _smartQuery,
+                                        onQueryChange: (q) =>
+                                            setState(() => _smartQuery = q),
+                                        onMatchesChange: (m) =>
+                                            setState(() => _matchedItems = m),
+                                        allMedia: _allMedia,
+                                      )
+                                    : SmartListBuilder(
+                                        query: _smartQuery,
+                                        onQueryChange: (q) =>
+                                            setState(() => _smartQuery = q),
+                                        onMatchesChange: (m) {
+                                          if (mounted) {
+                                            setState(() => _matchedItems = m);
+                                          }
+                                        },
+                                        allMedia: _allMedia,
+                                      ),
+                                const SizedBox(height: 16),
+                              ],
                             )
-                          : SmartListBuilder(
-                              query: _smartQuery,
-                              onQueryChange: (q) =>
-                                  setState(() => _smartQuery = q),
-                              onMatchesChange: (m) {
-                                if (mounted) {
-                                  setState(() => _matchedItems = m);
-                                }
-                              },
-                              allMedia: _allMedia,
+                          : const SizedBox.shrink(
+                              key: ValueKey('smart-builder-closed'),
                             ),
-                      const SizedBox(height: 16),
-                    ],
+                    ),
 
-                    if (_error != null) ...[
-                      Text(
-                        _error!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFFFDA4AF),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _error != null
+                          ? Padding(
+                              key: ValueKey(_error),
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFFFDA4AF),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(key: ValueKey('no-list-error')),
+                    ),
                   ],
                 ),
               ),

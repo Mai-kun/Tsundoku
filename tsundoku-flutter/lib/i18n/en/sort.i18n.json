@@ -6,5 +6,25 @@
   "oldest": "Oldest first",
   "rating": "Top rated",
   "title": "Alphabetical",
-  "updated": "Recently active"
+  "updated": "Recently active",
+  "priorityTitle": "Sort priority",
+  "reset": "Reset",
+  "descending": "Descending",
+  "ascending": "Ascending",
+  "criteria": {
+    "completedAt": "Completion time",
+    "title": "Title",
+    "userRating": "My rating",
+    "releaseYear": "Release year",
+    "createdAt": "Date added",
+    "progress": "Progress"
+  },
+  "shortCriteria": {
+    "completedAt": "Read time",
+    "title": "Title",
+    "userRating": "Rating",
+    "releaseYear": "Year",
+    "createdAt": "Added",
+    "progress": "Progress"
+  }
 }

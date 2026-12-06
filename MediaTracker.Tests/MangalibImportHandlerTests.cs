@@ -479,6 +479,62 @@ public class MangalibImportHandlerTests : IDisposable
         saved.OfType<MediaTracker.Server.Domain.Entities.TvShow>().Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task ImportMangaLib_WithoutCompletedDate_LeavesFinishedAtNull_AndParsesBookmarkDatesWhenPresent()
+    {
+        using var db = CreateDbContext();
+        var options = Options.Create(new ExternalApiOptions());
+        var handler = new ImportMediaHandler(
+            db,
+            new StubHttpClientFactory(_ => new HttpResponseMessage(HttpStatusCode.OK)),
+            new ConfigurationBuilder().Build(),
+            options);
+
+        var json = """
+        [
+          {
+            "rus_name": "Берсерк (HentaiLib)",
+            "slug_url": "101--no-dates",
+            "site_id": 4,
+            "status": 4,
+            "media": { "id": 101, "updated_at": "2025-12-01T00:00:00Z" }
+          },
+          {
+            "rus_name": "Клинок с датой закладки",
+            "slug_url": "102--with-dates",
+            "site_id": 1,
+            "status": 4,
+            "created_at": "2023-04-10T08:00:00Z",
+            "updated_at": "2024-06-15T14:30:00Z"
+          }
+        ]
+        """;
+
+        var parsed = MediaTracker.Server.Features.Media.Import.Parsers.MangalibParser.Parse(json);
+        parsed.Should().HaveCount(2);
+
+        parsed[0].CompletedAt.Should().BeNull("MangaLib/HentaiLib without completion date must not fabricate UtcNow");
+        parsed[0].UpdatedAt.Should().BeNull("catalog media.updated_at must not be mistaken for user bookmark activity");
+        parsed[0].CreatedAt.Should().BeNull();
+
+        parsed[1].CompletedAt.Should().BeNull("MangaLib bookmark without explicit completed_at leaves CompletedAt null");
+        parsed[1].CreatedAt.Should().Be(new DateTime(2023, 4, 10, 8, 0, 0, DateTimeKind.Utc));
+        parsed[1].UpdatedAt.Should().Be(new DateTime(2024, 6, 15, 14, 30, 0, DateTimeKind.Utc));
+
+        var commitResult = await handler.CommitAsync(new ImportCommitRequest([.. parsed], SkipDuplicates: true), CancellationToken.None);
+        commitResult.ImportedCount.Should().Be(2);
+
+        var all = await db.LoadAllMediaItemsAsync();
+        var noDates = all.Single(x => x.Title == "Берсерк (HentaiLib)");
+        noDates.FinishedAt.Should().BeNull();
+        noDates.LastActivityAt.Should().BeNull();
+
+        var withDates = all.Single(x => x.Title == "Клинок с датой закладки");
+        withDates.FinishedAt.Should().BeNull();
+        withDates.CreatedAt.Should().Be(new DateTime(2023, 4, 10, 8, 0, 0, DateTimeKind.Utc));
+        withDates.LastActivityAt.Should().Be(new DateTime(2024, 6, 15, 14, 30, 0, DateTimeKind.Utc));
+    }
+
     private sealed class StubPriorityService : ISourcePriorityService
     {
         public int Version => 1;

@@ -23,11 +23,20 @@ class MonthlyActivityChart extends ConsumerWidget {
 
   const MonthlyActivityChart({super.key, this.completions = const []});
 
-  String _formatMonth(String monthYear, Locale locale) {
+  static final Set<String> _initializedLocales = <String>{};
+  static final Map<String, DateFormat> _monthFormats = <String, DateFormat>{};
+
+  static String _formatMonth(String monthYear, Locale locale) {
     final date = DateTime.tryParse('$monthYear-01');
     if (date == null) return monthYear;
-    initializeDateFormatting(locale.wire, null);
-    return DateFormat('MMM', locale.wire).format(date);
+    final loc = locale.wire;
+    final fmt = _monthFormats.putIfAbsent(loc, () {
+      if (_initializedLocales.add(loc)) {
+        initializeDateFormatting(loc, null);
+      }
+      return DateFormat('MMM', loc);
+    });
+    return fmt.format(date);
   }
 
   @override

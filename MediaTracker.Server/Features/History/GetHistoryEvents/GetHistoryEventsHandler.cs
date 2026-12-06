@@ -65,17 +65,25 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
         cmd.CommandText = sb.ToString();
 
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var mediaIdOrd = reader.GetOrdinal("MediaId");
+        var typeOrd = reader.GetOrdinal("Type");
+        var oldOrd = reader.GetOrdinal("OldValue");
+        var newOrd = reader.GetOrdinal("NewValue");
+        var createdOrd = reader.GetOrdinal("CreatedAt");
+        var titleOrd = reader.GetOrdinal("Title");
+
         var events = new List<HistoryEventDto>();
         while (await reader.ReadAsync(ct))
         {
             events.Add(new HistoryEventDto(
-                Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                Guid.Parse(reader.GetString(reader.GetOrdinal("MediaId"))),
-                ((MediaEventType)reader.GetInt32(reader.GetOrdinal("Type"))).ToString(),
-                reader.IsDBNull(reader.GetOrdinal("OldValue")) ? null : reader.GetString(reader.GetOrdinal("OldValue")),
-                reader.IsDBNull(reader.GetOrdinal("NewValue")) ? null : reader.GetString(reader.GetOrdinal("NewValue")),
-                reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-                reader.IsDBNull(reader.GetOrdinal("Title")) ? null : reader.GetString(reader.GetOrdinal("Title"))));
+                Guid.Parse(reader.GetString(idOrd)),
+                Guid.Parse(reader.GetString(mediaIdOrd)),
+                ((MediaEventType)reader.GetInt32(typeOrd)).ToString(),
+                reader.IsDBNull(oldOrd) ? null : reader.GetString(oldOrd),
+                reader.IsDBNull(newOrd) ? null : reader.GetString(newOrd),
+                reader.GetDateTime(createdOrd),
+                reader.IsDBNull(titleOrd) ? null : reader.GetString(titleOrd)));
         }
 
         return Result<IReadOnlyList<HistoryEventDto>>.Success(events);

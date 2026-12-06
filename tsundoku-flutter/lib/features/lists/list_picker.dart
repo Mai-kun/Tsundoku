@@ -115,10 +115,30 @@ class ListPickerState extends ConsumerState<ListPicker> {
     final api = ref.read(apiClientProvider);
 
     final wasIncluded = _included.contains(list.id);
+    final prevLists = _lists;
     setState(() {
       _included = wasIncluded
           ? _included.where((id) => id != list.id).toList()
           : [..._included, list.id];
+      // Optimistically update the displayed item count badge for the toggled list.
+      _lists = [
+        for (final l in _lists)
+          if (l.id == list.id)
+            CustomListSummary(
+              id: l.id,
+              name: l.name,
+              description: l.description,
+              icon: l.icon,
+              color: l.color,
+              itemsCount: (l.itemsCount + (wasIncluded ? -1 : 1)).clamp(0, 1 << 30),
+              updatedAt: l.updatedAt,
+              previewCovers: l.previewCovers,
+              isSmart: l.isSmart,
+              smartQueryJson: l.smartQueryJson,
+            )
+          else
+            l,
+      ];
       _busyIds = [..._busyIds, list.id];
     });
     try {
@@ -140,6 +160,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
+        _lists = prevLists;
         _included = wasIncluded
             ? [..._included, list.id]
             : _included.where((id) => id != list.id).toList();

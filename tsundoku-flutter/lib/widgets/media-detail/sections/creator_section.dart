@@ -262,7 +262,9 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                             message: isRu
                                 ? 'Искать другие работы в базе'
                                 : 'Search other works',
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              curve: Curves.easeOutCubic,
                               width: 32, // size-8
                               height: 32,
                               decoration: BoxDecoration(
@@ -506,14 +508,36 @@ class _StaffCard extends StatelessWidget {
     required this.th,
   });
 
+  Widget _placeholder(double width, double height) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(large ? 12 : 8),
+        color: Colors.white.withAlpha(13),
+        border: Border.all(color: Colors.white.withAlpha(26)),
+      ),
+      child: Center(
+        child: Icon(
+          LucideIcons.user,
+          size: large ? 22 : 16,
+          color: th.textMuted,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ref = ProviderScope.containerOf(context);
+    final hasImage = !isPlaceholderImageUrl(person.imageUrl);
+    final double width = large ? 64 : 40;
+    final double height = large ? 80 : 40;
     return Row(
       crossAxisAlignment:
           large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-          if (person.imageUrl != null && person.imageUrl!.isNotEmpty)
+          if (hasImage)
             GestureDetector(
               onTap: () {
                 ref.read(lightboxProvider.notifier).openLightbox(person.imageUrl);
@@ -522,8 +546,8 @@ class _StaffCard extends StatelessWidget {
                 borderRadius:
                     BorderRadius.circular(large ? 12 : 8), // rounded-xl / lg
                 child: Container(
-                  width: large ? 64 : 40, // w-16 / size-10
-                  height: large ? 80 : 40, // h-20 / size-10
+                  width: width, // w-16 / size-10
+                  height: height, // h-20 / size-10
                   decoration: BoxDecoration(
                     border: Border.all(
                         color: Colors.white.withAlpha(26)), // ring-white/10
@@ -531,36 +555,13 @@ class _StaffCard extends StatelessWidget {
                   child: TsundokuImage(
                     src: person.imageUrl,
                     fit: BoxFit.cover,
+                    errorWidget: _placeholder(width, height),
                   ),
                 ),
               ),
             )
           else
-            Container(
-              width: large ? 64 : 40,
-              height: large ? 80 : 40,
-              decoration: BoxDecoration(
-                borderRadius:
-                    BorderRadius.circular(large ? 12 : 8), // rounded-xl / lg
-                color: Colors.white.withAlpha(13), // bg-white/5
-                border: Border.all(
-                    color: Colors.white.withAlpha(26)), // ring-white/10
-              ),
-              child: Center(
-                child: Text(
-                  person.name.isEmpty
-                      ? ''
-                      : person.name
-                          .substring(0, 1)
-                          .toUpperCase(), // первая буква имени
-                  style: TextStyle(
-                    fontSize: 11, // text-[11px]
-                    fontWeight: FontWeight.w700, // font-bold
-                    color: th.textMuted, // text-muted
-                  ),
-                ),
-              ),
-            ),
+            _placeholder(width, height),
           SizedBox(width: large ? 12 : 10), // gap-3 / gap-2.5
           Expanded(
             child: Column(

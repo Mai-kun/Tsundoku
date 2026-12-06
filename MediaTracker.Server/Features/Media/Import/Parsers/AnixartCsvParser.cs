@@ -86,11 +86,27 @@ public static class AnixartCsvParser
                 ? rawStatusLabel.Trim()
                 : MangalibParser.DefaultListNameForStatus(itemStatus, "anime");
 
+            var altCandidates = new List<string?> { ruTitle, CleanUnspecified(origTitle), romajiTitle, originalTitle };
+            if (!string.IsNullOrWhiteSpace(originalTitle))
+            {
+                altCandidates.AddRange(originalTitle.Split([';', '|', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+            var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. altCandidates]);
+            var releaseYear = ParseOptionalInt(Get(row, "Год выпуска"), Get(row, "Год"));
+            var totalEpisodes = ParseOptionalInt(Get(row, "Эпизоды"), Get(row, "Всего серий"), Get(row, "Серии"));
+            var currentEpisodes = ParseOptionalInt(Get(row, "Просмотрено серий"));
+            var externalId = CleanUnspecified(Get(row, "ID"));
+            var externalUrl = CleanUnspecified(Get(row, "Ссылка"));
+
             items.Add(new ParsedMediaItemDto(
                 Title: title,
                 Type: "anime",
                 Status: itemStatus,
                 Score: score,
+                CurrentProgress: currentEpisodes,
+                TotalCount: totalEpisodes,
+                ReleaseYear: releaseYear,
+                ExternalId: externalId,
                 ExternalSource: "Anixart",
                 RomajiTitle: romajiTitle,
                 OriginalTitle: originalTitle,
@@ -98,7 +114,9 @@ public static class AnixartCsvParser
                 IsCustomFolder: isCustomFolder,
                 SourceProvider: "anixart",
                 SourceSiteName: "Anixart",
-                SourceListName: sourceListName));
+                SourceListName: sourceListName,
+                AlternativeTitles: alternativeTitles,
+                ExternalUrl: externalUrl));
         }
 
         return items;
@@ -122,6 +140,21 @@ public static class AnixartCsvParser
             return null;
         }
         return trimmed;
+    }
+
+    private static int? ParseOptionalInt(params string[] rawValues)
+    {
+        foreach (var raw in rawValues)
+        {
+            var cleaned = CleanUnspecified(raw);
+            if (!string.IsNullOrWhiteSpace(cleaned) &&
+                int.TryParse(cleaned, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) &&
+                parsed > 0)
+            {
+                return parsed;
+            }
+        }
+        return null;
     }
 
     private static int? ParseScore(string? value, out bool explicit5Scale)

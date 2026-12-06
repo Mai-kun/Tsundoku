@@ -15,6 +15,7 @@ using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Options;
 
@@ -147,20 +148,24 @@ public sealed class ImportMediaHandler(
 
     public Task<ImportResultDto> CommitAsync(ImportCommitRequest request, CancellationToken ct)
     {
-        if (request.Items is null or { Count: 0 })
+        var hasItems = request.Items is { Count: > 0 };
+        var hasSkipped = request.SkippedItems is { Count: > 0 };
+        if (!hasItems && !hasSkipped)
         {
-            return Task.FromResult(new ImportResultDto(0, 0, 0, request.TargetListId, null, []));
+            return Task.FromResult(new ImportResultDto(request.TotalPreviewCount ?? 0, 0, 0, request.TargetListId, null, [], Items: []));
         }
 
         return ImportAsync(
-            request.Items,
+            request.Items ?? [],
             request.SkipDuplicates,
             request.TargetListId,
             request.NewListName,
             ct,
             request.CreateCustomLists,
             request.CustomFolderStatus,
-            request.CustomFolderConfigs);
+            request.CustomFolderConfigs,
+            request.TotalPreviewCount,
+            request.SkippedItems);
     }
 
     private static string NormalizeProvider(string? provider) =>
@@ -212,13 +217,15 @@ public sealed class ImportMediaHandler(
         string[]? selectedLists,
         CancellationToken ct)
     {
-        var (byExternalKey, bySocialLibExternalKey, byTitleKey) = await BuildLibraryLookupAsync(ct);
+        var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
+        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
 
         var occurrenceMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var enrichedItems = new List<ParsedMediaItemDto>(rawItems.Count);
         var countsByList = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var countsBySite = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var existingCount = 0;
+        var probableDuplicateCount = 0;
 
         foreach (var raw in rawItems)
         {
@@ -232,14 +239,17 @@ public sealed class ImportMediaHandler(
                     ? raw.FolderName
                     : MangalibParser.DefaultListNameForStatus(raw.Status, raw.Type));
 
-            var isExisting = FindExistingMatch(raw, byExternalKey, bySocialLibExternalKey, byTitleKey) is not null;
+            var detection = LibraryDuplicateDetector.FindMatch(raw, duplicateIndex);
+            var isExisting = detection.Status == DuplicateStatusNames.ExactMatch;
             if (isExisting) existingCount++;
+            else if (detection.Status == DuplicateStatusNames.ProbableDuplicate) probableDuplicateCount++;
 
             var baseIdentity = $"{sourceProvider}|{raw.Type}|{raw.ExternalId ?? ""}|{raw.Title.Trim()}|{sourceListName}";
             var occ = occurrenceMap.GetValueOrDefault(baseIdentity, 0) + 1;
             occurrenceMap[baseIdentity] = occ;
             var previewId = ComputePreviewId($"{baseIdentity}|{occ}");
 
+            var matched = detection.MatchedItem;
             enrichedItems.Add(raw with
             {
                 PreviewId = previewId,
@@ -247,6 +257,16 @@ public sealed class ImportMediaHandler(
                 SourceSiteName = sourceSiteName,
                 SourceListName = sourceListName,
                 IsExistingInLibrary = isExisting,
+                DuplicateStatus = detection.Status,
+                MatchedLibraryItemId = matched?.Id,
+                MatchedLibraryTitle = matched?.Title,
+                MatchedLibraryOriginalTitle = matched?.OriginalTitle,
+                MatchedLibraryAuthor = matched is not null ? LibraryDuplicateDetector.GetItemAuthor(matched) : null,
+                MatchedLibraryReleaseYear = matched?.ReleaseYear,
+                MatchedLibraryTotalCount = matched is not null ? LibraryDuplicateDetector.GetItemPrimaryCount(matched) : null,
+                MatchedLibraryScore = matched?.Score,
+                DuplicateMatchReason = detection.MatchReason,
+                DuplicateConfidence = detection.Confidence > 0 ? detection.Confidence : null,
             });
 
             countsByList[sourceListName] = countsByList.GetValueOrDefault(sourceListName, 0) + 1;
@@ -260,12 +280,13 @@ public sealed class ImportMediaHandler(
             Provider: provider,
             Items: enrichedItems,
             TotalCount: enrichedItems.Count,
-            NewCount: enrichedItems.Count - existingCount,
+            NewCount: enrichedItems.Count - existingCount - probableDuplicateCount,
             ExistingCount: existingCount,
             CountsByList: countsByList,
             CountsBySite: countsBySite,
             DumpUrl: dumpUrl,
-            DumpFileName: dumpFileName);
+            DumpFileName: dumpFileName,
+            ProbableDuplicateCount: probableDuplicateCount);
     }
 
     private static string ComputePreviewId(string seed)
@@ -719,7 +740,7 @@ public sealed class ImportMediaHandler(
         foreach (var type in new[] { "ANIME", "MANGA" })
         {
             var payload = JsonSerializer.Serialize(new AniListProfileGraphQlPayload(
-                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { name isCustomList entries { progress progressVolumes status score media { id type format title { romaji english native } description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes } } } } }",
+                    "query ($userName: String, $type: MediaType) { MediaListCollection(userName: $userName, type: $type) { lists { name isCustomList entries { progress progressVolumes status score startedAt { year month day } completedAt { year month day } updatedAt createdAt media { id idMal type format title { romaji english native } synonyms description coverImage { extraLarge large } startDate { year month day } endDate { year month day } status averageScore genres chapters volumes episodes duration siteUrl studios(isMain: true) { nodes { name } } staff(perPage: 10) { edges { role node { name { full } } } } } } } } }",
                     new AniListProfileVariables(username, type)), AppJsonSerializerContext.Default.AniListProfileGraphQlPayload);
             using var content = new StringContent(payload, global::System.Text.Encoding.UTF8, "application/json");
             using var response = await client.PostAsync("https://graphql.anilist.co", content, ct);
@@ -1471,86 +1492,6 @@ public sealed class ImportMediaHandler(
         return [];
     }
 
-    private async Task<(
-        Dictionary<string, MediaItem> ByExternalKey,
-        Dictionary<string, MediaItem> BySocialLibKey,
-        Dictionary<string, MediaItem> ByTitleKey)> BuildLibraryLookupAsync(CancellationToken ct)
-    {
-        var existing = await db.LoadAllMediaItemsAsync(ct);
-
-        var byExternalKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
-        var bySocialLibKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
-        var byTitleKey = new Dictionary<string, MediaItem>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in existing)
-        {
-            var type = GetType(item);
-            if (!string.IsNullOrWhiteSpace(item.ExternalId))
-            {
-                byExternalKey.TryAdd($"{type}\u001f{item.ExternalSource}\u001f{item.ExternalId}", item);
-                if (IsSocialLibSource(item.ExternalSource))
-                {
-                    bySocialLibKey.TryAdd($"{type}\u001f{item.ExternalId}", item);
-                }
-            }
-
-            byTitleKey.TryAdd($"{type}\u001f{item.Title.Trim()}", item);
-
-            string? romaji = item switch
-            {
-                Manga m => m.RomajiTitle,
-                Movie mov => mov.RomajiTitle,
-                TvShow tv => tv.RomajiTitle,
-                _ => null
-            };
-            if (!string.IsNullOrWhiteSpace(romaji))
-            {
-                byTitleKey.TryAdd($"{type}\u001f{romaji.Trim()}", item);
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.OriginalTitle))
-            {
-                byTitleKey.TryAdd($"{type}\u001f{item.OriginalTitle.Trim()}", item);
-            }
-        }
-
-        return (byExternalKey, bySocialLibKey, byTitleKey);
-    }
-
-    private static bool IsSocialLibSource(string? source) =>
-        !string.IsNullOrWhiteSpace(source)
-        && source.Trim().ToLowerInvariant() is "sociallib" or "mangalib" or "animelib" or "ranobelib" or "slashlib" or "hentailib";
-
-    private static MediaItem? FindExistingMatch(
-        ParsedMediaItemDto dto,
-        Dictionary<string, MediaItem> byExternalKey,
-        Dictionary<string, MediaItem> bySocialLibKey,
-        Dictionary<string, MediaItem> byTitleKey)
-    {
-        if (!string.IsNullOrWhiteSpace(dto.ExternalId))
-        {
-            if (byExternalKey.TryGetValue($"{dto.Type}\u001f{dto.ExternalSource}\u001f{dto.ExternalId}", out var extMatch))
-                return extMatch;
-
-            if (IsSocialLibSource(dto.ExternalSource) &&
-                bySocialLibKey.TryGetValue($"{dto.Type}\u001f{dto.ExternalId}", out var slMatch))
-                return slMatch;
-        }
-
-        if (byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.Title.Trim()}", out var titleMatch))
-            return titleMatch;
-
-        if (!string.IsNullOrWhiteSpace(dto.RomajiTitle) &&
-            byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.RomajiTitle.Trim()}", out var romajiMatch))
-            return romajiMatch;
-
-        if (!string.IsNullOrWhiteSpace(dto.OriginalTitle) &&
-            byTitleKey.TryGetValue($"{dto.Type}\u001f{dto.OriginalTitle.Trim()}", out var origMatch))
-            return origMatch;
-
-        return null;
-    }
-
     private async Task<ImportResultDto> ImportAsync(
         IReadOnlyList<ParsedMediaItemDto> parsed,
         bool skipDuplicates,
@@ -1559,7 +1500,9 @@ public sealed class ImportMediaHandler(
         CancellationToken ct,
         bool createCustomLists = false,
         MediaStatus? customFolderStatus = null,
-        string? customFolderConfigs = null)
+        string? customFolderConfigs = null,
+        int? totalPreviewCount = null,
+        IReadOnlyList<ParsedMediaItemDto>? preSkippedItems = null)
     {
         CustomList? list = null;
         if (!string.IsNullOrWhiteSpace(newListName))
@@ -1585,10 +1528,16 @@ public sealed class ImportMediaHandler(
             }
         }
 
-        var (byExternalKey, bySocialLibKey, byTitleKey) = await BuildLibraryLookupAsync(ct);
+        var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
+        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();
+        var mergedToEnrich = new List<MediaItem>();
+        var resultItems = new List<ImportResultItemDto>(parsed.Count);
+        var cleanImportedCount = 0;
         var duplicateCount = 0;
+        var mergedCount = 0;
+        var clarificationCount = 0;
         var skippedTitles = new List<string>();
         var customFolderAssignments = new List<(string FolderName, MediaItem Item)>();
 
@@ -1626,42 +1575,200 @@ public sealed class ImportMediaHandler(
                 ? folderSetting.CreateList
                 : createCustomLists;
 
-            var externalKey = string.IsNullOrWhiteSpace(dto.ExternalId) ? null : $"{dto.Type}\u001f{dto.ExternalSource}\u001f{dto.ExternalId}";
-            var titleKey = $"{dto.Type}\u001f{dto.Title.Trim()}";
-
-            var match = FindExistingMatch(dto, byExternalKey, bySocialLibKey, byTitleKey);
-
-            if (match is not null)
+            var action = dto.ResolutionAction?.Trim();
+            if (string.Equals(action, DuplicateResolutionActions.Skip, StringComparison.OrdinalIgnoreCase))
             {
-                HealExisting(match, dto);
-                healedMatches.Add(match);
-                if (folderSetting?.Status != null &&
-                    Enum.TryParse<MediaStatus>(folderSetting.Status, true, out var customMatchStatus))
+                var skipDetection = dto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
+                    ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
+                    : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+                if (skipDetection.MatchedItem is { } skipMatch)
                 {
-                    match.Status = customMatchStatus;
+                    if (EnsureLinkedSourceAttached(skipMatch, dto) | MergeAlternativeTitlesOnly(skipMatch, dto))
+                    {
+                        healedMatches.Add(skipMatch);
+                    }
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: skipMatch.Id,
+                        Title: dto.Title,
+                        Type: dto.Type,
+                        ResultKind: ImportResultKinds.SkippedDuplicate,
+                        CoverUrl: dto.CoverUrl ?? skipMatch.CoverUrl,
+                        Author: dto.Author ?? dto.Studio,
+                        SourceListName: dto.SourceListName,
+                        Status: (int)dto.Status,
+                        MatchedLibraryItemId: skipMatch.Id,
+                        MatchedLibraryTitle: skipMatch.Title,
+                        MatchPercentage: skipDetection.Confidence > 0 ? skipDetection.Confidence : (dto.DuplicateConfidence ?? 100)));
                 }
-                else if (customFolderStatus.HasValue && dto.IsCustomFolder == true)
+                else
                 {
-                    match.Status = customFolderStatus.Value;
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: dto.MatchedLibraryItemId,
+                        Title: dto.Title,
+                        Type: dto.Type,
+                        ResultKind: ImportResultKinds.SkippedDuplicate,
+                        CoverUrl: dto.CoverUrl,
+                        Author: dto.Author ?? dto.Studio,
+                        SourceListName: dto.SourceListName,
+                        Status: (int)dto.Status,
+                        MatchedLibraryItemId: dto.MatchedLibraryItemId,
+                        MatchedLibraryTitle: dto.MatchedLibraryTitle,
+                        MatchPercentage: dto.DuplicateConfidence));
                 }
 
-                if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
+                duplicateCount++;
+                skippedTitles.Add(dto.Title);
+                continue;
+            }
+
+            var forceCreateNew = string.Equals(action, DuplicateResolutionActions.CreateNew, StringComparison.OrdinalIgnoreCase);
+            var explicitMerge = string.Equals(action, DuplicateResolutionActions.Merge, StringComparison.OrdinalIgnoreCase);
+
+            DuplicateDetectionResult detection = DuplicateDetectionResult.None();
+            if (!forceCreateNew)
+            {
+                if (explicitMerge &&
+                    dto.MatchedLibraryItemId is { } explicitTargetId &&
+                    duplicateIndex.ByItemId.TryGetValue(explicitTargetId, out var explicitTarget))
                 {
-                    customFolderAssignments.Add((dto.FolderName.Trim(), match));
+                    detection = new DuplicateDetectionResult(
+                        DuplicateStatusNames.ExactMatch,
+                        explicitTarget.Item,
+                        100,
+                        "explicit_merge");
+                }
+                else
+                {
+                    detection = LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+                }
+            }
+
+            if (detection.MatchedItem is { } match)
+            {
+                var applyFolderList = () =>
+                {
+                    if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
+                    {
+                        customFolderAssignments.Add((dto.FolderName.Trim(), match));
+                    }
+                };
+
+                if (detection.Status == DuplicateStatusNames.ExactMatch)
+                {
+                    if (skipDuplicates && !explicitMerge)
+                    {
+                        // Heal missing metadata fields (cover, synopsis, genres, etc.) + attach link
+                        // without altering user rating, status, or progress.
+                        HealExisting(match, dto);
+                        EnsureLinkedSourceAttached(match, dto);
+                        MergeAlternativeTitlesOnly(match, dto);
+                        healedMatches.Add(match);
+                        applyFolderList();
+                        duplicateCount++;
+                        skippedTitles.Add(dto.Title);
+                        resultItems.Add(new ImportResultItemDto(
+                            MediaItemId: match.Id,
+                            Title: dto.Title,
+                            Type: dto.Type,
+                            ResultKind: ImportResultKinds.SkippedDuplicate,
+                            CoverUrl: dto.CoverUrl ?? match.CoverUrl,
+                            Author: dto.Author ?? dto.Studio,
+                            SourceListName: dto.SourceListName,
+                            Status: (int)dto.Status,
+                            MatchedLibraryItemId: match.Id,
+                            MatchedLibraryTitle: match.Title,
+                            MatchPercentage: detection.Confidence));
+                        continue;
+                    }
+
+                    SafeMerge(match, dto);
+                    ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
+                    healedMatches.Add(match);
+                    mergedToEnrich.Add(match);
+                    mergedCount++;
+                    applyFolderList();
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: match.Id,
+                        Title: dto.Title,
+                        Type: dto.Type,
+                        ResultKind: ImportResultKinds.MergedDuplicate,
+                        CoverUrl: dto.CoverUrl ?? match.CoverUrl,
+                        Author: dto.Author ?? dto.Studio,
+                        SourceListName: dto.SourceListName,
+                        Status: (int)match.Status,
+                        MatchedLibraryItemId: match.Id,
+                        MatchedLibraryTitle: match.Title,
+                        MatchPercentage: detection.Confidence));
+                    continue;
                 }
 
-                if (skipDuplicates)
+                if (detection.Status == DuplicateStatusNames.ProbableDuplicate)
                 {
-                    duplicateCount++;
-                    skippedTitles.Add(dto.Title);
+                    if (explicitMerge)
+                    {
+                        SafeMerge(match, dto);
+                        ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
+                        healedMatches.Add(match);
+                        mergedToEnrich.Add(match);
+                        mergedCount++;
+                        applyFolderList();
+                        resultItems.Add(new ImportResultItemDto(
+                            MediaItemId: match.Id,
+                            Title: dto.Title,
+                            Type: dto.Type,
+                            ResultKind: ImportResultKinds.MergedDuplicate,
+                            CoverUrl: dto.CoverUrl ?? match.CoverUrl,
+                            Author: dto.Author ?? dto.Studio,
+                            SourceListName: dto.SourceListName,
+                            Status: (int)match.Status,
+                            MatchedLibraryItemId: match.Id,
+                            MatchedLibraryTitle: match.Title,
+                            MatchPercentage: detection.Confidence));
+                        continue;
+                    }
+
+                    // Suspicious match (< 100% auto-merge): park in NeedsReview so the user
+                    // sees the exact match % and side-by-side comparison in "Уточнить".
+                    var conflictItem = CreateItem(dto);
+                    conflictItem.SyncStatus = SyncStatus.NeedsReview;
+                    conflictItem.PendingMatchesJson = JsonSerializer.Serialize(
+                        LibraryDuplicateDetector.CreateDuplicateConflict(match, dto, detection.Confidence, detection.MatchReason),
+                        AppJsonSerializerContext.Default.DuplicateConflictDto);
+                    toAdd.Add(conflictItem);
+                    clarificationCount++;
+                    if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
+                    {
+                        customFolderAssignments.Add((dto.FolderName.Trim(), conflictItem));
+                    }
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: conflictItem.Id,
+                        Title: conflictItem.Title,
+                        Type: dto.Type,
+                        ResultKind: ImportResultKinds.NeedsClarification,
+                        CoverUrl: conflictItem.CoverUrl,
+                        Author: dto.Author ?? dto.Studio,
+                        SourceListName: dto.SourceListName,
+                        Status: (int)conflictItem.Status,
+                        MatchedLibraryItemId: match.Id,
+                        MatchedLibraryTitle: match.Title,
+                        MatchPercentage: detection.Confidence));
                     continue;
                 }
             }
 
             var item = CreateItem(dto);
             toAdd.Add(item);
-            if (externalKey is not null) byExternalKey.TryAdd(externalKey, item);
-            byTitleKey.TryAdd(titleKey, item);
+            duplicateIndex.Add(item);
+            cleanImportedCount++;
+            resultItems.Add(new ImportResultItemDto(
+                MediaItemId: item.Id,
+                Title: item.Title,
+                Type: dto.Type,
+                ResultKind: ImportResultKinds.Imported,
+                CoverUrl: item.CoverUrl,
+                Author: dto.Author ?? dto.Studio,
+                SourceListName: dto.SourceListName,
+                Status: (int)item.Status));
 
             if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
             {
@@ -1669,9 +1776,82 @@ public sealed class ImportMediaHandler(
             }
         }
 
+        if (preSkippedItems is { Count: > 0 })
+        {
+            foreach (var skippedDto in preSkippedItems)
+            {
+                var skipDetection = skippedDto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
+                    ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, skippedDto.DuplicateConfidence ?? 100, skippedDto.DuplicateMatchReason)
+                    : LibraryDuplicateDetector.FindMatch(skippedDto, duplicateIndex);
+
+                if (skipDetection.MatchedItem is { } skipMatch)
+                {
+                    if (EnsureLinkedSourceAttached(skipMatch, skippedDto) | MergeAlternativeTitlesOnly(skipMatch, skippedDto))
+                    {
+                        healedMatches.Add(skipMatch);
+                    }
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: skipMatch.Id,
+                        Title: skippedDto.Title,
+                        Type: skippedDto.Type,
+                        ResultKind: ImportResultKinds.SkippedDuplicate,
+                        CoverUrl: skippedDto.CoverUrl ?? skipMatch.CoverUrl,
+                        Author: skippedDto.Author ?? skippedDto.Studio,
+                        SourceListName: skippedDto.SourceListName,
+                        Status: (int)skippedDto.Status,
+                        MatchedLibraryItemId: skipMatch.Id,
+                        MatchedLibraryTitle: skipMatch.Title,
+                        MatchPercentage: skipDetection.Confidence > 0 ? skipDetection.Confidence : (skippedDto.DuplicateConfidence ?? 100)));
+                }
+                else
+                {
+                    resultItems.Add(new ImportResultItemDto(
+                        MediaItemId: skippedDto.MatchedLibraryItemId,
+                        Title: skippedDto.Title,
+                        Type: skippedDto.Type,
+                        ResultKind: ImportResultKinds.SkippedDuplicate,
+                        CoverUrl: skippedDto.CoverUrl,
+                        Author: skippedDto.Author ?? skippedDto.Studio,
+                        SourceListName: skippedDto.SourceListName,
+                        Status: (int)skippedDto.Status,
+                        MatchedLibraryItemId: skippedDto.MatchedLibraryItemId,
+                        MatchedLibraryTitle: skippedDto.MatchedLibraryTitle,
+                        MatchPercentage: skippedDto.DuplicateConfidence));
+                }
+
+                duplicateCount++;
+                skippedTitles.Add(skippedDto.Title);
+            }
+        }
+
+        var importedToEnrich = jobs is not null
+            ? toAdd.Where(item => item.SyncStatus != SyncStatus.NeedsReview && NeedsEnrichment(item)).ToList()
+            : [];
+        var mergedIdsToEnrich = jobs is not null
+            ? mergedToEnrich.Where(item => item.SyncStatus != SyncStatus.NeedsReview).DistinctBy(item => item.Id).ToList()
+            : [];
+        foreach (var item in importedToEnrich)
+        {
+            item.SyncStatus = SyncStatus.Syncing;
+        }
+        foreach (var item in mergedIdsToEnrich)
+        {
+            item.SyncStatus = SyncStatus.Syncing;
+        }
+
         foreach (var item in toAdd) await db.InsertMediaItemAsync(item, ct);
-        // HealExisting mutates matched rows in place; without EF change tracking the writes are explicit.
-        foreach (var healed in healedMatches.DistinctBy(m => m.Id)) await db.UpdateMediaItemAsync(healed, ct);
+        // SafeMerge / HealExisting mutate matched rows in place; without EF change tracking the writes are explicit.
+        foreach (var healed in healedMatches.DistinctBy(m => m.Id))
+        {
+            if (healed is TvShow healedShow)
+            {
+                foreach (var season in healedShow.Seasons)
+                {
+                    await db.InsertTvSeasonAsync(season, ct);
+                }
+            }
+            await db.UpdateMediaItemAsync(healed, ct);
+        }
         if (list is not null)
         {
             var existingItems = await db.GetCustomListItemsAsync(list.Id, ct);
@@ -1729,20 +1909,195 @@ public sealed class ImportMediaHandler(
         // no poster, synopsis or genres. Mark those and hand the whole batch to one queued job: a
         // single throttled walk through the aggregator instead of N parallel providers calls. The
         // null check is just for the self-check harness, which builds the handler without the queue.
-        var itemsToEnrich = jobs is not null ? toAdd.Where(NeedsEnrichment).ToList() : [];
-        if (itemsToEnrich.Count > 0)
+        var totalEnrichCount = importedToEnrich.Count + mergedIdsToEnrich.Count;
+        if (totalEnrichCount > 0)
         {
-            foreach (var item in itemsToEnrich)
-            {
-                item.SyncStatus = SyncStatus.Syncing;
-            }
+            var importedIds = importedToEnrich.Select(item => item.Id).ToList();
+            var mergedIds = mergedIdsToEnrich.Select(item => item.Id).ToList();
             jobs!.Enqueue(
                 null,
-                $"Обогащение импорта ({itemsToEnrich.Count} тайтлов)",
-                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(sp, [.. itemsToEnrich.Select(item => item.Id)], token, progress));
+                $"Обогащение импорта ({totalEnrichCount} тайтлов)",
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(sp, importedIds, token, progress, mergedIds));
         }
 
-        return new ImportResultDto(parsed.Count, toAdd.Count, duplicateCount, list?.Id, list?.Name, skippedTitles);
+        var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
+        return new ImportResultDto(
+            totalFound,
+            cleanImportedCount,
+            duplicateCount,
+            list?.Id,
+            list?.Name,
+            skippedTitles,
+            MergedCount: mergedCount,
+            ClarificationCount: clarificationCount,
+            Items: resultItems);
+    }
+
+    private static void ApplyCustomFolderStatus(
+        MediaItem match,
+        ParsedMediaItemDto dto,
+        CustomFolderSetting? folderSetting,
+        MediaStatus? customFolderStatus)
+    {
+        if (folderSetting?.Status != null &&
+            Enum.TryParse<MediaStatus>(folderSetting.Status, true, out var customMatchStatus))
+        {
+            match.SetStatus(customMatchStatus);
+        }
+        else if (customFolderStatus.HasValue && dto.IsCustomFolder == true)
+        {
+            match.SetStatus(customFolderStatus.Value);
+        }
+    }
+
+    private static bool EnsureLinkedSourceAttached(MediaItem existing, ParsedMediaItemDto parsed)
+    {
+        var sourceName = !string.IsNullOrWhiteSpace(parsed.ExternalSource)
+            ? parsed.ExternalSource
+            : (!string.IsNullOrWhiteSpace(parsed.SourceSiteName) ? parsed.SourceSiteName : parsed.SourceProvider);
+        if (string.IsNullOrWhiteSpace(sourceName) || string.IsNullOrWhiteSpace(parsed.ExternalId))
+        {
+            return false;
+        }
+
+        var before = existing.LinkedSourcesJson;
+        var initial = LinkedSourceCatalog.GetFor(existing);
+        if (string.IsNullOrWhiteSpace(existing.LinkedSourcesJson) && initial.Count > 0)
+        {
+            LinkedSourceCatalog.SaveFor(existing, initial);
+        }
+
+        LinkedSourceCatalog.AppendFromExternal(
+            existing,
+            sourceName,
+            parsed.ExternalId,
+            parsed.Title,
+            providedFields: null,
+            url: parsed.ExternalUrl);
+
+        if (!string.Equals(before, existing.LinkedSourcesJson, StringComparison.Ordinal))
+        {
+            existing.MarkUpdated();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool MergeAlternativeTitlesOnly(MediaItem existing, ParsedMediaItemDto parsed)
+    {
+        var before = existing.AltTitles;
+        var candidates = new List<string?> { parsed.Title, parsed.RomajiTitle, parsed.OriginalTitle };
+        if (parsed.AlternativeTitles is { Count: > 0 })
+        {
+            candidates.AddRange(parsed.AlternativeTitles);
+        }
+        MediaMetadataApplier.UpdateAltTitles(existing, [.. candidates]);
+        if (!string.Equals(before, existing.AltTitles, StringComparison.Ordinal))
+        {
+            existing.MarkUpdated();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Lossless merge of an imported record into an existing library item:
+    /// preserves existing user rating, never downgrades Completed status, takes max progress,
+    /// attaches the incoming source to <c>LinkedSourcesJson</c>, unions <c>AltTitles</c>,
+    /// and fills only empty metadata fields.
+    /// </summary>
+    public static void SafeMerge(MediaItem existing, ParsedMediaItemDto parsed)
+    {
+        // 1. User rating: keep existing score; take incoming score only when library has none.
+        if (existing.Score is null or <= 0 && parsed.Score is >= 1 and <= 10)
+        {
+            existing.Score = parsed.Score;
+        }
+
+        // 2. CompletionStatus: never downgrade Completed (or any active/finished status to Planned).
+        if (existing.Status != MediaStatus.Completed)
+        {
+            if (parsed.Status == MediaStatus.Completed && existing.Status != MediaStatus.Dropped)
+            {
+                existing.SetStatus(MediaStatus.Completed);
+            }
+            else if (existing.Status == MediaStatus.Planned &&
+                     parsed.Status is MediaStatus.InProgress or MediaStatus.OnHold or MediaStatus.Dropped)
+            {
+                existing.SetStatus(parsed.Status);
+            }
+        }
+
+        // 3. Fill missing metadata fields first so totals are known before clamping progress.
+        HealExisting(existing, parsed);
+
+        // 4. Max progress across both records.
+        switch (existing)
+        {
+            case Manga manga:
+                if (parsed.CurrentProgress is > 0 && parsed.CurrentProgress.Value > manga.CurrentChapter)
+                {
+                    manga.CurrentChapter = manga.TotalChapters is > 0
+                        ? Math.Min(parsed.CurrentProgress.Value, manga.TotalChapters.Value)
+                        : parsed.CurrentProgress.Value;
+                }
+                if (parsed.CurrentVolumes is > 0 && parsed.CurrentVolumes.Value > manga.CurrentVolume)
+                {
+                    manga.CurrentVolume = parsed.CurrentVolumes.Value;
+                }
+                break;
+
+            case Book book:
+                if (book.Format is "light_novel" or "web_novel")
+                {
+                    if (parsed.CurrentProgress is > 0 && parsed.CurrentProgress.Value > (book.CurrentChapter ?? 0))
+                    {
+                        book.CurrentChapter = parsed.CurrentProgress.Value;
+                    }
+                    if (parsed.CurrentVolumes is > 0 && parsed.CurrentVolumes.Value > (book.CurrentVolume ?? 0))
+                    {
+                        book.CurrentVolume = parsed.CurrentVolumes.Value;
+                    }
+                }
+                else if (parsed.CurrentProgress is > 0 && parsed.CurrentProgress.Value > book.CurrentPage)
+                {
+                    book.CurrentPage = parsed.CurrentProgress.Value;
+                }
+                break;
+
+            case TvShow show when show.Seasons.Count > 0 && parsed.CurrentProgress is > 0:
+                var season = show.Seasons[0];
+                if (parsed.CurrentProgress.Value > season.CurrentEpisode)
+                {
+                    var clamped = TvSeason.Clamp(parsed.CurrentProgress.Value, season.TotalEpisodes);
+                    var nextSeasonStatus = existing.Status == MediaStatus.Completed
+                        ? MediaStatus.Completed
+                        : TvSeason.ResolveStatus(clamped, season.TotalEpisodes);
+                    season.ApplyProgress(nextSeasonStatus, clamped);
+                }
+                break;
+
+            case VideoGame game:
+                if (parsed.CurrentProgress is > 0 && parsed.CurrentProgress.Value > game.HoursPlayed)
+                {
+                    game.HoursPlayed = parsed.CurrentProgress.Value;
+                }
+                break;
+        }
+
+        // 5. LinkedSourcesJson & AltTitles union + reading/completion timestamps.
+        EnsureLinkedSourceAttached(existing, parsed);
+        MergeAlternativeTitlesOnly(existing, parsed);
+        MergeReadingDates(existing, parsed, allowMoreSpecificOverwrite: true);
+        if (parsed.UpdatedAt is { } incomingUpdated)
+        {
+            existing.MarkUpdated(incomingUpdated);
+        }
+        else
+        {
+            existing.MarkUpdated();
+        }
     }
 
     /// <summary>
@@ -1828,6 +2183,12 @@ public sealed class ImportMediaHandler(
         if (string.IsNullOrWhiteSpace(existing.ImportSource) && !string.IsNullOrWhiteSpace(parsed.ExternalSource))
         {
             existing.ImportSource = parsed.ExternalSource;
+            modified = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(existing.OriginalTitle) && !string.IsNullOrWhiteSpace(parsed.OriginalTitle))
+        {
+            existing.OriginalTitle = parsed.OriginalTitle;
             modified = true;
         }
 
@@ -1929,10 +2290,67 @@ public sealed class ImportMediaHandler(
                 break;
         }
 
+        if (MergeReadingDates(existing, parsed, allowMoreSpecificOverwrite: false))
+        {
+            modified = true;
+        }
+
         if (modified)
         {
             existing.MarkUpdated();
         }
+    }
+
+    private static bool MergeReadingDates(MediaItem existing, ParsedMediaItemDto parsed, bool allowMoreSpecificOverwrite)
+    {
+        var modified = false;
+
+        var incomingStarted = parsed.StartedAt ?? parsed.WatchedAt;
+        if (incomingStarted is { } start &&
+            (existing.StartedAt is null || (allowMoreSpecificOverwrite && IsMoreSpecificDate(start, existing.StartedAt.Value))))
+        {
+            existing.StartedAt = start;
+            modified = true;
+        }
+
+        var incomingCompleted = parsed.CompletedAt ?? parsed.WatchedAt;
+        if (incomingCompleted is { } completed &&
+            (existing.FinishedAt is null || (allowMoreSpecificOverwrite && IsMoreSpecificDate(completed, existing.FinishedAt.Value))))
+        {
+            existing.FinishedAt = completed;
+            modified = true;
+        }
+
+        if (parsed.UpdatedAt is { } updatedAt &&
+            (existing.LastActivityAt is null || updatedAt > existing.LastActivityAt.Value))
+        {
+            existing.LastActivityAt = updatedAt;
+            modified = true;
+        }
+
+        return modified;
+    }
+
+    private static bool IsMoreSpecificDate(DateTime candidate, DateTime current)
+    {
+        if (current.Year == candidate.Year && current.Month == 1 && current.Day == 1 && current.TimeOfDay == TimeSpan.Zero &&
+            (candidate.Month != 1 || candidate.Day != 1 || candidate.TimeOfDay != TimeSpan.Zero))
+        {
+            return true;
+        }
+
+        if (current.Year == candidate.Year && current.Month == candidate.Month && current.Day == 1 && current.TimeOfDay == TimeSpan.Zero &&
+            (candidate.Day != 1 || candidate.TimeOfDay != TimeSpan.Zero))
+        {
+            return true;
+        }
+
+        if (current.Date == candidate.Date && current.TimeOfDay == TimeSpan.Zero && candidate.TimeOfDay != TimeSpan.Zero)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private static MediaItem CreateItem(ParsedMediaItemDto dto)
@@ -1969,12 +2387,32 @@ public sealed class ImportMediaHandler(
         {
             item.ExternalRatingsJson = SerializeExternalRating(dto.ExternalSource, dto.Rating.Value, dto.RatingVotes);
         }
-        if (!string.IsNullOrWhiteSpace(dto.RomajiTitle))
+        var altTitleCandidates = new List<string?> { dto.RomajiTitle, dto.OriginalTitle };
+        if (dto.AlternativeTitles is { Count: > 0 })
         {
-            MediaMetadataApplier.UpdateAltTitles(item, dto.RomajiTitle);
+            altTitleCandidates.AddRange(dto.AlternativeTitles);
         }
+        MediaMetadataApplier.UpdateAltTitles(item, [.. altTitleCandidates]);
         item.SyncStatus = SyncStatus.Ready;
-        if (dto.WatchedAt is { } watched) { item.StartedAt = watched; item.FinishedAt = watched; }
+        if (dto.CreatedAt is { } createdAt)
+        {
+            item.CreatedAt = createdAt;
+        }
+        if (dto.UpdatedAt is { } updatedAt)
+        {
+            item.LastActivityAt = updatedAt;
+            item.UpdatedAt = updatedAt;
+        }
+        var startedAt = dto.StartedAt ?? dto.WatchedAt;
+        if (startedAt is { } started)
+        {
+            item.StartedAt = started;
+        }
+        var completedAt = dto.CompletedAt ?? dto.WatchedAt;
+        if (completedAt is { } completed)
+        {
+            item.FinishedAt = completed;
+        }
         if (item is Manga manga && dto.Status == MediaStatus.Completed && manga.TotalChapters is > 0) manga.CurrentChapter = manga.TotalChapters.Value;
         return item;
     }
@@ -2021,16 +2459,4 @@ public sealed class ImportMediaHandler(
             return date.Year;
         return SpanParserExtensions.ParseYearFromDateString(value.AsSpan().Trim());
     }
-
-    private static string GetType(MediaItem item) => item switch
-    {
-        Book => "book",
-        Manga => "manga",
-        VideoGame => "game",
-        Movie movie when movie.IsAnime => "anime",
-        TvShow show when show.IsAnime => "anime",
-        Movie => "movie",
-        TvShow => "tvshow",
-        _ => ""
-    };
 }

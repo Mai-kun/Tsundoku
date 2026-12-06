@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tsundoku_theme.dart';
@@ -237,6 +238,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
       trigger = KeyedSubtree(
         key: _triggerKey,
         child: MouseRegion(
+          cursor: SystemMouseCursors.click,
           onEnter: (_) {
             _cancelPendingClose();
             if (!_isOpen) _show();
@@ -252,10 +254,13 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     } else {
       trigger = KeyedSubtree(
         key: _triggerKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _toggle,
-          child: widget.trigger(context, triggerContext),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggle,
+            child: widget.trigger(context, triggerContext),
+          ),
         ),
       );
     }
@@ -328,34 +333,43 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           end: Offset.zero,
         ).animate(_fadeAnim);
 
-        return TapRegion(
-          groupId: widget.id,
-          onTapOutside: (_) => _hide(),
-          child: CustomSingleChildLayout(
-            delegate: _PopoverLayoutDelegate(
-              triggerRect: triggerRect,
-              placement: widget.placement,
-              matchTriggerWidth: widget.matchTriggerWidth,
-            ),
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: SlideTransition(
-                position: slideAnim,
-                child: ScaleTransition(
-                  scale: _scaleAnim,
-                  alignment: scaleAlignment,
-                  child: MouseRegion(
-                    onEnter: (_) {
-                      if (widget.openOnHover) _cancelPendingClose();
-                    },
-                    onExit: (_) {
-                      if (widget.openOnHover) _scheduleClose();
-                    },
-                    child: TsundokuScrollBarrier(child: menu),
+        return CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.escape): _hide,
+          },
+          child: Focus(
+            autofocus: !widget.openOnHover,
+            skipTraversal: true,
+            child: TapRegion(
+              groupId: widget.id,
+              onTapOutside: (_) => _hide(),
+            child: CustomSingleChildLayout(
+              delegate: _PopoverLayoutDelegate(
+                triggerRect: triggerRect,
+                placement: widget.placement,
+                matchTriggerWidth: widget.matchTriggerWidth,
+              ),
+              child: FadeTransition(
+                opacity: _fadeAnim,
+                child: SlideTransition(
+                  position: slideAnim,
+                  child: ScaleTransition(
+                    scale: _scaleAnim,
+                    alignment: scaleAlignment,
+                    child: MouseRegion(
+                      onEnter: (_) {
+                        if (widget.openOnHover) _cancelPendingClose();
+                      },
+                      onExit: (_) {
+                        if (widget.openOnHover) _scheduleClose();
+                      },
+                      child: TsundokuScrollBarrier(child: menu),
+                    ),
                   ),
                 ),
               ),
             ),
+          ),
           ),
         );
       },

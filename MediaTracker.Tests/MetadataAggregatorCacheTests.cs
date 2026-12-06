@@ -63,6 +63,7 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
         public bool OptionalApiKey => false;
         public bool IsDefault => false;
         public bool IsScraper => false;
+        public bool SearchReturnsFullDetails => false;
 
         public Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
         {

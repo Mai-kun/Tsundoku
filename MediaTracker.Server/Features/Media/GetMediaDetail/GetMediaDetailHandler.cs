@@ -22,7 +22,6 @@ public sealed class GetMediaDetailHandler(AppDbContext db) : IGetMediaDetailHand
     public async Task<Result<MediaDetailDto>> HandleAsync(GetMediaDetailQuery query, CancellationToken ct)
     {
         var item = await db.LoadMediaItemAsync(query.Id, ct);
-        Console.WriteLine($"DEBUG: LoadMediaItemAsync returned {(item == null ? "null" : item.GetType().Name + " Id=" + item.Id)}");
 
         if (item is null)
         {

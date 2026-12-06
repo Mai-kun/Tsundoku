@@ -114,6 +114,7 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                 child: rec.coverUrl != null && rec.coverUrl!.isNotEmpty
                     ? AnimatedScale(
                         duration: const Duration(milliseconds: 300), // duration-300
+                        curve: Curves.easeOutCubic,
                         scale: _hovered ? 1.05 : 1.0, // group-hover:scale-105
                         child: TsundokuImage(
                           imageUrl: rec.coverUrl,

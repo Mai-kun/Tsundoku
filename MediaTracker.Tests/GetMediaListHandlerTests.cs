@@ -99,4 +99,33 @@ public class GetMediaListHandlerTests
         var results = await db.LoadMediaItemsAsync(null, null, null, null, null, "desc", default);
         results.First().Title.Should().Be("Second");
     }
+
+    [Fact]
+    public async Task LoadMediaItems_ShouldSortByCompletedAt_WithNullsLastAndTitleTieBreak()
+    {
+        using var db = CreateContext();
+        var older = new Manga { Title = "Older Completed", FinishedAt = new DateTime(2024, 1, 10, 0, 0, 0, DateTimeKind.Utc) };
+        var newer = new Manga { Title = "Newer Completed", FinishedAt = new DateTime(2025, 3, 5, 0, 0, 0, DateTimeKind.Utc) };
+        var active = new Manga { Title = "Active Reading", LastActivityAt = new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc) };
+        var noDateZ = new Manga { Title = "Zeta No Date" };
+        var noDateA = new Manga { Title = "Alpha No Date" };
+        db.MediaItems.AddRange(noDateZ, older, active, noDateA, newer);
+        await db.SaveChangesAsync();
+
+        var desc = await db.LoadMediaItemsAsync(null, null, null, null, "completedAt", "desc", default);
+        desc.Select(i => i.Title).Should().Equal(
+            "Newer Completed",
+            "Active Reading",
+            "Older Completed",
+            "Alpha No Date",
+            "Zeta No Date");
+
+        var asc = await db.LoadMediaItemsAsync(null, null, null, null, "completedAt", "asc", default);
+        asc.Select(i => i.Title).Should().Equal(
+            "Older Completed",
+            "Active Reading",
+            "Newer Completed",
+            "Alpha No Date",
+            "Zeta No Date");
+    }
 }

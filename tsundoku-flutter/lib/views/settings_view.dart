@@ -50,8 +50,10 @@ enum SettingsTab {
 
 class SettingsView extends ConsumerStatefulWidget {
   final SettingsTab initialTab;
+  final ValueChanged<SettingsTab>? onTabChanged;
   final VoidCallback? onImportCompleted;
   final ValueChanged<String>? onNavigateToList;
+  final ValueChanged<String>? onNavigateToMedia;
   final void Function(String sourceId, String? type)? onTestSearch;
   final Widget Function(
     BuildContext context,
@@ -64,8 +66,10 @@ class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({
     super.key,
     this.initialTab = SettingsTab.sources,
+    this.onTabChanged,
     this.onImportCompleted,
     this.onNavigateToList,
+    this.onNavigateToMedia,
     this.onTestSearch,
     this.panelBuilder,
   });
@@ -76,12 +80,25 @@ class SettingsView extends ConsumerStatefulWidget {
 
 class SettingsViewState extends ConsumerState<SettingsView> {
   late SettingsTab _activeTab;
+  final Set<SettingsTab> _mountedTabs = <SettingsTab>{};
   final SmoothScrollController _sidebarScroll = createTsundokuScrollController();
+  final GlobalKey _sidebarStackKey = GlobalKey();
+  final Map<SettingsTab, GlobalKey> _tabKeys = <SettingsTab, GlobalKey>{};
+  Rect? _activeTabRect;
+  Size? _lastSidebarSize;
+  bool _measureScheduled = false;
+
+  GlobalKey _keyForTab(SettingsTab tab) =>
+      _tabKeys.putIfAbsent(tab, GlobalKey.new);
 
   @override
   void initState() {
     super.initState();
     _activeTab = widget.initialTab;
+    _mountedTabs.add(_activeTab);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measureActiveTab();
+    });
   }
 
   @override
@@ -95,13 +112,50 @@ class SettingsViewState extends ConsumerState<SettingsView> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != oldWidget.initialTab) {
       _activeTab = widget.initialTab;
+      _mountedTabs.add(_activeTab);
+      _scheduleMeasure();
+    }
+  }
+
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (mounted) _measureActiveTab();
+    });
+  }
+
+  void _measureActiveTab() {
+    final stackBox =
+        _sidebarStackKey.currentContext?.findRenderObject() as RenderBox?;
+    final itemBox = _tabKeys[_activeTab]?.currentContext?.findRenderObject()
+        as RenderBox?;
+    if (stackBox == null ||
+        !stackBox.hasSize ||
+        !stackBox.attached ||
+        itemBox == null ||
+        !itemBox.hasSize ||
+        !itemBox.attached) {
+      return;
+    }
+    final nextRect =
+        itemBox.localToGlobal(Offset.zero, ancestor: stackBox) & itemBox.size;
+    if (nextRect != _activeTabRect) {
+      setState(() => _activeTabRect = nextRect);
     }
   }
 
   SettingsTab get activeTab => _activeTab;
 
   void setTab(SettingsTab tab) {
-    setState(() => _activeTab = tab);
+    if (_activeTab == tab) return;
+    setState(() {
+      _activeTab = tab;
+      _mountedTabs.add(tab);
+    });
+    _scheduleMeasure();
+    widget.onTabChanged?.call(tab);
   }
 
   String _tabLabel(SettingsTab tab, Translations t) {
@@ -154,6 +208,32 @@ class SettingsViewState extends ConsumerState<SettingsView> {
     }
   }
 
+  /// Keep visited tabs mounted lazily behind Offstage+TickerMode so tab switches stay instant.
+  Widget _buildTabContentArea() {
+    final tabs = _mountedTabs.toList(growable: false);
+    final activeIdx = tabs.indexOf(_activeTab).clamp(0, tabs.length - 1);
+    return Container(
+      color: const Color(0x66151A26), // bg-[#151a26]/40
+      alignment: Alignment.topLeft,
+      child: IndexedStack(
+        index: activeIdx,
+        sizing: StackFit.expand,
+        children: [
+          for (final tab in tabs)
+            TickerMode(
+              enabled: tab == _activeTab,
+              child: RepaintBoundary(
+                child: TsundokuSmoothScrollScope(
+                  key: ValueKey(tab),
+                  child: _buildTabContent(tab),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTabContent(SettingsTab tab) {
     switch (tab) {
       case SettingsTab.sources:
@@ -166,6 +246,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
         return ImportTab(
           onImportCompleted: widget.onImportCompleted,
           onNavigateToList: widget.onNavigateToList,
+          onNavigateToMedia: widget.onNavigateToMedia,
         );
       case SettingsTab.reading:
         return const ReadingTab();
@@ -251,14 +332,7 @@ class SettingsViewState extends ConsumerState<SettingsView> {
 
               // Content area
               Expanded(
-                child: Container(
-                  color: const Color(0x66151A26), // bg-[#151a26]/40
-                  alignment: Alignment.topLeft,
-                  child: TsundokuSmoothScrollScope(
-                    key: ValueKey(_activeTab),
-                    child: _buildTabContent(_activeTab),
-                  ),
-                ),
+                child: _buildTabContentArea(),
               ),
             ],
           );
@@ -277,69 +351,158 @@ class SettingsViewState extends ConsumerState<SettingsView> {
                   right: BorderSide(color: Color(0x0DFFFFFF)), // border-white/5
                 ),
               ),
-              padding: const EdgeInsets.all(12), // p-3
-              child: TsundokuScrollContain(
-                child: ListView.separated(
-                  controller: _sidebarScroll,
-                  itemCount: visibleTabs.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 6), // space-y-1.5
-                itemBuilder: (context, index) {
-                  final tab = visibleTabs[index];
-                  final isActive = tab == _activeTab;
-
-                  return InkWell(
-                    onTap: () => setTab(tab),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), // px-3.5
-                      decoration: BoxDecoration(
-                        color: isActive ? tokens.accentBright.withAlpha(38) : Colors.transparent, // bg-accent-bright/15
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isActive ? tokens.accentBright.withAlpha(77) : Colors.transparent, // border-accent-bright/30
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _tabIcon(tab),
-                            size: 16,
-                            color: isActive ? tokens.accentSoft : tokens.textMuted,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              _tabLabel(tab, t),
-                              style: TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                                color: isActive ? tokens.accentSoft : tokens.textMuted,
+              child: TsundokuSmoothScrollView(
+                controller: _sidebarScroll,
+                padding: const EdgeInsets.all(12), // p-3
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (_lastSidebarSize != constraints.biggest) {
+                      _lastSidebarSize = constraints.biggest;
+                      _scheduleMeasure();
+                    }
+                    return Stack(
+                      key: _sidebarStackKey,
+                      children: [
+                        if (_activeTabRect != null)
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            left: _activeTabRect!.left,
+                            top: _activeTabRect!.top,
+                            width: _activeTabRect!.width,
+                            height: _activeTabRect!.height,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: tokens.accentBright.withAlpha(38), // bg-accent-bright/15
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: tokens.accentBright.withAlpha(77), // border-accent-bright/30
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < visibleTabs.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 6), // space-y-1.5
+                              _SettingsNavItem(
+                                itemKey: _keyForTab(visibleTabs[i]),
+                                label: _tabLabel(visibleTabs[i], t),
+                                icon: _tabIcon(visibleTabs[i]),
+                                active: visibleTabs[i] == _activeTab,
+                                tokens: tokens,
+                                onTap: () => setTab(visibleTabs[i]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
 
             // Right content area
             Expanded(
-              child: Container(
-                color: const Color(0x66151A26), // bg-[#151a26]/40
-                alignment: Alignment.topLeft,
-                child: TsundokuSmoothScrollScope(
-                  key: ValueKey(_activeTab),
-                  child: _buildTabContent(_activeTab),
-                ),
-              ),
+              child: _buildTabContentArea(),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _SettingsNavItem extends StatefulWidget {
+  final GlobalKey itemKey;
+  final String label;
+  final IconData icon;
+  final bool active;
+  final TsundokuTheme tokens;
+  final VoidCallback onTap;
+
+  const _SettingsNavItem({
+    required this.itemKey,
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  @override
+  State<_SettingsNavItem> createState() => _SettingsNavItemState();
+}
+
+class _SettingsNavItemState extends State<_SettingsNavItem> {
+  bool _hovered = false;
+
+  @override
+  void didUpdateWidget(covariant _SettingsNavItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _hovered) {
+      _hovered = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final active = widget.active;
+    final hovered = _hovered && !active;
+
+    final fgColor = active
+        ? tokens.accentSoft
+        : hovered
+            ? tokens.textPrimary
+            : tokens.textMuted;
+    final bgColor =
+        hovered ? tokens.bgCard.withAlpha(153) : Colors.transparent;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          key: widget.itemKey,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), // px-3.5
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: fgColor),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (context, animColor, _) {
+              final c = animColor ?? fgColor;
+              return Row(
+                children: [
+                  Icon(widget.icon, size: 16, color: c),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      widget.label,
+                      style: TextStyle(
+                        fontSize: 12, // text-xs
+                        fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+                        color: c,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

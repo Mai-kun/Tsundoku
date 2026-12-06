@@ -72,54 +72,72 @@ public static class ProxyExternalImageEndpoint
         string url)
     {
         using var timeout = new CancellationTokenSource(DownloadTimeout);
-        string? tempPath = null;
-        try
+        var client = httpClientFactory.CreateClient("ExternalImageProxy");
+
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            var client = httpClientFactory.CreateClient("ExternalImageProxy");
-            using var request = ImageStorageService.CreateImageRequest(url);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-            if (!response.IsSuccessStatusCode)
+            string? tempPath = null;
+            try
             {
-                // Error bodies are never cached: a 403/404/429 today says nothing about tomorrow.
-                return new ProxyImageDownload(false, (int)response.StatusCode, null);
-            }
+                using var request = ImageStorageService.CreateImageRequest(url);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var code = (int)response.StatusCode;
+                    // One quick retry on transient CDN throttling / 5xx before giving up.
+                    if (attempt == 0 && (code == 429 || code >= 500))
+                    {
+                        await Task.Delay(250, timeout.Token);
+                        continue;
+                    }
+                    // Error bodies are never cached: a 403/404/429 today says nothing about tomorrow.
+                    return new ProxyImageDownload(false, code, null);
+                }
 
-            await using var limited = new SizeLimitedStream(
-                await response.Content.ReadAsStreamAsync(timeout.Token), MaxImageSizeBytes);
-            await using var tempStream = searchCache.OpenImageTempWriteStream(url);
-            tempPath = tempStream.Name;
-            await limited.CopyToAsync(tempStream, timeout.Token);
-            await tempStream.FlushAsync(timeout.Token);
-            await tempStream.DisposeAsync();
+                await using var limited = new SizeLimitedStream(
+                    await response.Content.ReadAsStreamAsync(timeout.Token), MaxImageSizeBytes);
+                await using var tempStream = searchCache.OpenImageTempWriteStream(url);
+                tempPath = tempStream.Name;
+                await limited.CopyToAsync(tempStream, timeout.Token);
+                await tempStream.FlushAsync(timeout.Token);
+                await tempStream.DisposeAsync();
 
-            // An empty body is not a cacheable cover — the upstream answered 200 with nothing.
-            if (new FileInfo(tempPath).Length == 0)
-            {
-                searchCache.DiscardImageTemp(tempPath);
+                // An empty body is not a cacheable cover — the upstream answered 200 with nothing.
+                if (new FileInfo(tempPath).Length == 0)
+                {
+                    searchCache.DiscardImageTemp(tempPath);
+                    tempPath = null;
+                    return new ProxyImageDownload(false, (int)response.StatusCode, null);
+                }
+
+                var finalPath = searchCache.CommitImage(tempPath, url);
                 tempPath = null;
-                return new ProxyImageDownload(false, (int)response.StatusCode, null);
+                return new ProxyImageDownload(true, (int)response.StatusCode, finalPath);
             }
+            catch (OversizedCoverException)
+            {
+                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                return new ProxyImageDownload(false, 413, null);
+            }
+            catch (OperationCanceledException)
+            {
+                // Own timeout only: client cancellations never reach this shared task.
+                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                return new ProxyImageDownload(false, 504, null);
+            }
+            catch (Exception)
+            {
+                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                if (attempt == 0 && !timeout.IsCancellationRequested)
+                {
+                    await Task.Delay(250, timeout.Token);
+                    continue;
+                }
+                return new ProxyImageDownload(false, 502, null);
+            }
+        }
 
-            var finalPath = searchCache.CommitImage(tempPath, url);
-            tempPath = null;
-            return new ProxyImageDownload(true, (int)response.StatusCode, finalPath);
-        }
-        catch (OversizedCoverException)
-        {
-            if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-            return new ProxyImageDownload(false, 413, null);
-        }
-        catch (OperationCanceledException)
-        {
-            // Own timeout only: client cancellations never reach this shared task.
-            if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-            return new ProxyImageDownload(false, 504, null);
-        }
-        catch (Exception)
-        {
-            if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-            return new ProxyImageDownload(false, 502, null);
-        }
+        return new ProxyImageDownload(false, 502, null);
     }
 
     /// <summary>
@@ -197,17 +215,16 @@ public static class ProxyExternalImageEndpoint
                     () => DownloadAndCacheImageAsync(httpClientFactory, searchCache, trimmed),
                     LazyThreadSafetyMode.ExecutionAndPublication));
 
-            ProxyImageDownload download;
-            try
-            {
-                // Waiting respects this client's cancellation; the shared download itself does
-                // not depend on it.
-                download = await shared.Value.WaitAsync(ct);
-            }
-            finally
-            {
-                InFlightDownloads.TryRemove(trimmed, out _);
-            }
+            // Remove only when the shared download task itself completes (never on an individual client
+            // cancellation), so parallel callers keep coalescing onto the same download stream.
+            var downloadTask = shared.Value;
+            _ = downloadTask.ContinueWith(
+                _ => InFlightDownloads.TryRemove(new KeyValuePair<string, Lazy<Task<ProxyImageDownload>>>(trimmed, shared)),
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            var download = await downloadTask.WaitAsync(ct);
 
             if (!download.Success)
             {

@@ -246,4 +246,86 @@ void main() {
     expect(find.text('Middle Syncing'), findsOneWidget);
     expect(find.text('Синхронизация'), findsNothing);
   });
+
+  testWidgets('CategoryView сортирует по completedAt и сохраняет приоритеты при смене раздела',
+      (tester) async {
+    adapter = StubAdapter((options) {
+      if (options.path.contains('/api/media')) {
+        final type = options.queryParameters['type'];
+        final items = type == 'book'
+            ? [
+                {
+                  'id': 'b1',
+                  'title': 'Book No Date',
+                  'type': 'book',
+                  'status': 2,
+                  'createdAt': '2026-01-01T00:00:00Z',
+                },
+                {
+                  'id': 'b2',
+                  'title': 'Book Finished',
+                  'type': 'book',
+                  'status': 2,
+                  'finishedAt': '2025-11-01T00:00:00Z',
+                  'createdAt': '2026-01-01T00:00:00Z',
+                },
+              ]
+            : [
+                {
+                  'id': 'm1',
+                  'title': 'Zeta HentaiLib',
+                  'type': 'manga',
+                  'status': 2,
+                  'createdAt': '2026-01-01T00:00:00Z',
+                },
+                {
+                  'id': 'm2',
+                  'title': 'Alpha AniList',
+                  'type': 'manga',
+                  'status': 2,
+                  'finishedAt': '2025-10-01T00:00:00Z',
+                  'createdAt': '2024-01-01T00:00:00Z',
+                },
+              ];
+        return ResponseBody.fromString(jsonEncode(items), 200, headers: {
+          Headers.contentTypeHeader: ['application/json'],
+          'x-total-count': ['${items.length}'],
+        });
+      }
+      return jsonBody([]);
+    });
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = adapter;
+    final api = TsundokuApi(dio);
+    container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(api),
+    ]);
+    addTearDown(container.dispose);
+
+    categoryCache.clear();
+    await pumpView(tester, 'manga');
+    expect(find.text('Время прочтения · +1'), findsOneWidget);
+
+    // Alpha AniList (has finishedAt) appears before Zeta HentaiLib (null finishedAt)
+    final alphaPos = tester.getTopLeft(find.text('Alpha AniList'));
+    final zetaPos = tester.getTopLeft(find.text('Zeta HentaiLib'));
+    expect(
+      alphaPos.dy < zetaPos.dy ||
+          (alphaPos.dy == zetaPos.dy && alphaPos.dx < zetaPos.dx),
+      isTrue,
+      reason: 'Alpha AniList ($alphaPos) should appear before Zeta HentaiLib ($zetaPos)',
+    );
+
+    // Change sort direction via popover and switch category -> configuration persists
+    await tester.tap(find.text('Время прочтения · +1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('По убыванию').first);
+    await tester.pumpAndSettle();
+
+    await pumpView(tester, 'book');
+    expect(find.text('Время прочтения · +1'), findsOneWidget);
+    await tester.tap(find.text('Время прочтения · +1'));
+    await tester.pumpAndSettle();
+    expect(find.text('По возрастанию'), findsNWidgets(2));
+  });
 }

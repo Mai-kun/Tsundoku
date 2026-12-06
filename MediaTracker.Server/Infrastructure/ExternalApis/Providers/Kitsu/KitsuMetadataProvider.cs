@@ -494,7 +494,7 @@ public sealed class KitsuMetadataProvider(
         {
             if (image.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
             {
-                return NullIfEmpty(value.GetString());
+                return ExternalImageUrlFilter.SanitizePersonImageUrl(NullIfEmpty(value.GetString()));
             }
         }
 

@@ -157,7 +157,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
       _ => BorderSide.none,
     };
 
-    Widget label = DefaultTextStyle.merge(
+    final Widget label = DefaultTextStyle.merge(
       style: TextStyle(
           fontSize: geometry.fontSize,
           fontWeight: FontWeight.w500,
@@ -168,21 +168,27 @@ class _TsundokuButtonState extends State<TsundokuButton> {
       ),
     );
 
-    if (widget.loading) {
-      label = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-                strokeWidth: 2, color: effectiveText), // LoaderCircle size-4
-          ),
-          if (widget.size != ButtonSize.icon) SizedBox(width: geometry.gap),
-          if (widget.size != ButtonSize.icon) label,
-        ],
-      );
-    }
+    Widget content = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 140),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: widget.loading
+          ? Row(
+              key: const ValueKey('loading'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: effectiveText), // LoaderCircle size-4
+                ),
+                if (widget.size != ButtonSize.icon) SizedBox(width: geometry.gap),
+                if (widget.size != ButtonSize.icon) label,
+              ],
+            )
+          : KeyedSubtree(key: const ValueKey('idle'), child: label),
+    );
 
     final button = MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -196,6 +202,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           side: borderSide,
         ),
         child: InkWell(
+          canRequestFocus: false,
           onTap: enabled ? widget.onPressed : null,
           onTapDown: enabled ? (_) => _setPressed(true) : null,
           onTapUp: enabled ? (_) => _setPressed(false) : null,
@@ -203,6 +210,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           splashFactory: NoSplash.splashFactory,
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
+          focusColor: Colors.transparent,
           hoverColor: Colors.transparent,
           borderRadius: BorderRadius.circular(geometry.radius),
           child: Container(
@@ -219,14 +227,16 @@ class _TsundokuButtonState extends State<TsundokuButton> {
                   ? geometry.height
                   : 0,
             ),
-            child: Center(child: label),
+            child: Center(child: content),
           ),
         ),
       ),
     );
 
-    return Opacity(
+    return AnimatedOpacity(
       opacity: widget.disabled || widget.loading ? 0.5 : 1.0, // disabled:opacity-50
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
       child: AnimatedScale(
         scale: enabled && _pressed ? 0.97 : 1.0,
         duration: const Duration(milliseconds: 90),
@@ -239,7 +249,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
                 child: IgnorePointer(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(geometry.radius),
-                    child: FractionallySizedBox(
+                    child: AnimatedFractionallySizedBox(
+                      duration: const Duration(milliseconds: 60),
+                      curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft, // origin-left
                       widthFactor: widget.holdProgress!.clamp(0.0, 1.0),
                       child: Container(

@@ -16,6 +16,9 @@ import '../../shared/ui/badge.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/panel.dart';
 
+final RegExp _offlineRatingSourceRe =
+    RegExp(r'offline|офлайн', caseSensitive: false);
+
 /// 1317 → «1.3k»; бейджу не хватает ни цифр, ни слов.
 String formatVotes(num votes) {
   if (votes >= 1000) return '${(votes / 1000).toStringAsFixed(1)}k';
@@ -95,7 +98,7 @@ class DetailHeader extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
 
     final visibleRatings = ratings
-        .where((r) => !RegExp(r'offline|офлайн', caseSensitive: false).hasMatch(r.source))
+        .where((r) => !_offlineRatingSourceRe.hasMatch(r.source))
         .toList();
 
     final hasSynopsis = synopsisText != null && synopsisText!.isNotEmpty;
@@ -183,7 +186,7 @@ class DetailHeader extends ConsumerWidget {
                   if (hasSynopsis)
                     TsundokuButton(
                       variant: ButtonVariant.ghost,
-                      size: ButtonSize.xs,
+                      size: ButtonSize.sm,
                       loading: translatingSynopsis,
                       disabled: translatingSynopsis,
                       onPressed: onToggleTranslate,
@@ -191,15 +194,18 @@ class DetailHeader extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(LucideIcons.languages,
-                              size: 13, color: th.accentSoft),
-                          const SizedBox(width: 4),
+                              size: 15, color: th.accentSoft),
+                          const SizedBox(width: 6),
                           Text(
                             translatingSynopsis
                                 ? t.detail.translating
                                 : synopsisTranslated
                                     ? t.detail.showOriginal
                                     : t.detail.translate,
-                            style: TextStyle(color: th.accentSoft),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: th.accentSoft,
+                            ),
                           ),
                         ],
                       ),
@@ -262,7 +268,7 @@ class DetailHeader extends ConsumerWidget {
   }
 }
 
-/// Синопсис: clamp 4 строки (collapsed) + градиент-хвост, раскрытие через
+/// Синопсис: clamp 4 строки (collapsed), раскрытие через
 /// AnimatedSize (grid-rows 0fr→1fr из Svelte).
 class _SynopsisText extends StatelessWidget {
   final String text;
@@ -283,47 +289,17 @@ class _SynopsisText extends StatelessWidget {
       duration: const Duration(milliseconds: 200), // transition-[height] 200ms
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: Stack(
-        children: [
-          Text(
-            text,
-            maxLines: expandable && !expanded ? 4 : null, // COLLAPSED_LINES = 4
-            overflow: expandable && !expanded
-                ? TextOverflow.clip
-                : TextOverflow.visible,
-            style: TextStyle(
-              fontSize: 14, // text-sm
-              height: 1.625, // leading-relaxed
-              color: th.textSecondary, // text-[var(--color-ink-dim)]
-            ),
-          ),
-          // Хвост-градиент при свернутом состоянии (transition-opacity 180ms).
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 48, // h-12
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                opacity: expandable && !expanded ? 1.0 : 0.0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        th.bgSurface, // --color-panel-line → --bg-surface
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: Text(
+        text,
+        maxLines: expandable && !expanded ? 4 : null, // COLLAPSED_LINES = 4
+        overflow: expandable && !expanded
+            ? TextOverflow.ellipsis
+            : TextOverflow.visible,
+        style: TextStyle(
+          fontSize: 14, // text-sm
+          height: 1.625, // leading-relaxed
+          color: th.textSecondary, // text-[var(--color-ink-dim)]
+        ),
       ),
     );
   }
@@ -386,9 +362,11 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
               // Front face: source + score (уезжает вверх и тает при hover).
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
                 opacity: _hovered && hasVotes ? 0 : 1,
                 child: AnimatedSlide(
                   duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
                   offset: _hovered && hasVotes
                       ? const Offset(0, -1 / 6) // -translate-y-1.5 @ h-9
                       : Offset.zero,
@@ -442,9 +420,11 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                 Positioned.fill(
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
                     opacity: _hovered ? 1 : 0,
                     child: AnimatedSlide(
                       duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
                       offset: _hovered ? Offset.zero : const Offset(0, 1),
                       child: SizedBox(
                         height: 36,

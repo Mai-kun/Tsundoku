@@ -1,3 +1,4 @@
+using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
@@ -107,36 +108,51 @@ public static class LinkedSourcesEndpoints
             if (item is null) return Results.NotFound();
 
             var sources = LinkedSourceCatalog.GetFor(item);
-            var target = sources.FirstOrDefault(s => s.Source.Equals(source, StringComparison.OrdinalIgnoreCase));
+            var target = sources.FirstOrDefault(s => s.Source.Equals(source, StringComparison.OrdinalIgnoreCase))
+                ?? sources.FirstOrDefault(s => MediaMerger.NormalizeSourceKey(s.Source) == MediaMerger.NormalizeSourceKey(source));
             if (target is null) return Results.NotFound(new { error = $"Source '{source}' is not linked" });
 
+            var normalizedTargetId = LinkedSourceCatalog.NormalizeExternalId(target.Source, target.ExternalId);
             var result = new List<LinkedSourceDto>();
             foreach (var s in sources)
             {
-                result.Add(s with { IsPrimary = ReferenceEquals(s, target) || s.Source == target.Source });
+                var isTarget = ReferenceEquals(s, target) || s.Source == target.Source;
+                if (isTarget)
+                {
+                    var resolvedUrl = !string.IsNullOrWhiteSpace(s.Url)
+                        ? s.Url
+                        : LinkedSourceCatalog.BuildSourcePageUrl(s.Source, normalizedTargetId, item);
+                    result.Add(s with
+                    {
+                        ExternalId = normalizedTargetId,
+                        Url = resolvedUrl,
+                        IsPrimary = true,
+                    });
+                }
+                else
+                {
+                    result.Add(s with { IsPrimary = false });
+                }
             }
 
-            // The base record follows the crown: the promoted source becomes the source the title
-            // itself is bound to, so the next refresh and the aggregator query IT first.
+            // The base record follows the crown: atomically re-point source and normalized id
+            // (clearing any stale id from the previous source when the promoted link had none).
             item.ExternalSource = target.Source;
-            if (!string.IsNullOrWhiteSpace(target.ExternalId))
-            {
-                item.ExternalId = target.ExternalId;
-            }
+            item.ExternalId = normalizedTargetId;
 
             LinkedSourceCatalog.SaveFor(item, result);
             await db.UpdateMediaItemAsync(item, ct);
 
-            // The newly appointed source is authoritative: its poster, status and chapter counts
-            // must be in the card, not only in the binding table. The refresh runs as a job from
-            // the re-pointed source; the client re-fetches the card and picks the result up.
-            if (!string.IsNullOrWhiteSpace(item.ExternalId))
+            // Force overwrite from the newly promoted primary source (falling back to secondary
+            // sources for gaps). Runs even when normalizedTargetId was blank so title search can resolve it.
+            var refreshResult = await refreshHandler.HandleAsync(
+                new RefreshMetadataCommand(id, FillMissingOnly: false, UpdateMainCover: true), ct);
+            if (refreshResult.IsFailure)
             {
-                await refreshHandler.HandleAsync(
-                    new RefreshMetadataCommand(id, FillMissingOnly: false, UpdateMainCover: true), ct);
+                return refreshResult.ToHttpResult();
             }
 
-            return Results.Ok(result);
+            return Results.Ok(LinkedSourceCatalog.GetFor(item));
         }).WithTags("Медиа / Media").WithSummary("Назначить источник основным и синхронизировать данные");
 
         return app;

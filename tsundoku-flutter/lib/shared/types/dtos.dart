@@ -22,6 +22,19 @@ class DuplicateConflictDto {
   final String? incomingSource;
   final String? incomingExternalId;
   final String? incomingTitle;
+  final int? matchPercentage;
+  final String? matchReason;
+  final String? existingOriginalTitle;
+  final String? existingCoverUrl;
+  final String? existingAuthor;
+  final int? existingReleaseYear;
+  final int? existingTotalCount;
+  final int? existingScore;
+  final String? incomingOriginalTitle;
+  final String? incomingCoverUrl;
+  final String? incomingAuthor;
+  final int? incomingReleaseYear;
+  final int? incomingTotalCount;
 
   const DuplicateConflictDto({
     required this.conflictType,
@@ -30,6 +43,19 @@ class DuplicateConflictDto {
     required this.incomingSource,
     required this.incomingExternalId,
     required this.incomingTitle,
+    this.matchPercentage,
+    this.matchReason,
+    this.existingOriginalTitle,
+    this.existingCoverUrl,
+    this.existingAuthor,
+    this.existingReleaseYear,
+    this.existingTotalCount,
+    this.existingScore,
+    this.incomingOriginalTitle,
+    this.incomingCoverUrl,
+    this.incomingAuthor,
+    this.incomingReleaseYear,
+    this.incomingTotalCount,
   });
 
   factory DuplicateConflictDto.fromJson(Map<String, dynamic> json) =>
@@ -40,6 +66,19 @@ class DuplicateConflictDto {
         incomingSource: json['incomingSource'] as String?,
         incomingExternalId: json['incomingExternalId'] as String?,
         incomingTitle: json['incomingTitle'] as String?,
+        matchPercentage: _int(json['matchPercentage']),
+        matchReason: json['matchReason'] as String?,
+        existingOriginalTitle: json['existingOriginalTitle'] as String?,
+        existingCoverUrl: json['existingCoverUrl'] as String?,
+        existingAuthor: json['existingAuthor'] as String?,
+        existingReleaseYear: _int(json['existingReleaseYear']),
+        existingTotalCount: _int(json['existingTotalCount']),
+        existingScore: _int(json['existingScore']),
+        incomingOriginalTitle: json['incomingOriginalTitle'] as String?,
+        incomingCoverUrl: json['incomingCoverUrl'] as String?,
+        incomingAuthor: json['incomingAuthor'] as String?,
+        incomingReleaseYear: _int(json['incomingReleaseYear']),
+        incomingTotalCount: _int(json['incomingTotalCount']),
       );
 
   @override
@@ -50,11 +89,12 @@ class DuplicateConflictDto {
       other.existingTitle == existingTitle &&
       other.incomingSource == incomingSource &&
       other.incomingExternalId == incomingExternalId &&
-      other.incomingTitle == incomingTitle;
+      other.incomingTitle == incomingTitle &&
+      other.matchPercentage == matchPercentage;
 
   @override
   int get hashCode => Object.hash(conflictType, existingMediaId, existingTitle,
-      incomingSource, incomingExternalId, incomingTitle);
+      incomingSource, incomingExternalId, incomingTitle, matchPercentage);
 }
 
 /// One row of the "review ambiguous matches" screen
@@ -465,13 +505,59 @@ class SmartListQuery {
 // Import.
 // ---------------------------------------------------------------------------
 
+class ImportResultItemDto {
+  final String? mediaItemId;
+  final String title;
+  final String type;
+  final String resultKind;
+  final String? coverUrl;
+  final String? author;
+  final String? sourceListName;
+  final int status;
+  final String? matchedLibraryItemId;
+  final String? matchedLibraryTitle;
+  final int? matchPercentage;
+
+  const ImportResultItemDto({
+    this.mediaItemId,
+    required this.title,
+    required this.type,
+    required this.resultKind,
+    this.coverUrl,
+    this.author,
+    this.sourceListName,
+    this.status = 0,
+    this.matchedLibraryItemId,
+    this.matchedLibraryTitle,
+    this.matchPercentage,
+  });
+
+  factory ImportResultItemDto.fromJson(Map<String, dynamic> json) =>
+      ImportResultItemDto(
+        mediaItemId: json['mediaItemId'] as String?,
+        title: (json['title'] as String?) ?? '',
+        type: (json['type'] as String?) ?? 'manga',
+        resultKind: (json['resultKind'] as String?) ?? 'Imported',
+        coverUrl: json['coverUrl'] as String?,
+        author: json['author'] as String?,
+        sourceListName: json['sourceListName'] as String?,
+        status: (json['status'] as num?)?.toInt() ?? 0,
+        matchedLibraryItemId: json['matchedLibraryItemId'] as String?,
+        matchedLibraryTitle: json['matchedLibraryTitle'] as String?,
+        matchPercentage: (json['matchPercentage'] as num?)?.toInt(),
+      );
+}
+
 class ImportResultDto {
   final int totalFound;
   final int importedCount;
   final int skippedDuplicates;
+  final int mergedCount;
+  final int clarificationCount;
   final String? targetListId;
   final String? targetListName;
   final List<String>? skippedTitles;
+  final List<ImportResultItemDto>? items;
   final String? dumpUrl;
   final String? dumpFileName;
 
@@ -479,9 +565,12 @@ class ImportResultDto {
     required this.totalFound,
     required this.importedCount,
     required this.skippedDuplicates,
+    this.mergedCount = 0,
+    this.clarificationCount = 0,
     required this.targetListId,
     required this.targetListName,
     required this.skippedTitles,
+    this.items,
     required this.dumpUrl,
     required this.dumpFileName,
   });
@@ -491,10 +580,15 @@ class ImportResultDto {
         totalFound: (json['totalFound'] as num).toInt(),
         importedCount: (json['importedCount'] as num).toInt(),
         skippedDuplicates: (json['skippedDuplicates'] as num).toInt(),
+        mergedCount: (json['mergedCount'] as num?)?.toInt() ?? 0,
+        clarificationCount: (json['clarificationCount'] as num?)?.toInt() ?? 0,
         targetListId: json['targetListId'] as String?,
         targetListName: json['targetListName'] as String?,
         skippedTitles:
             (json['skippedTitles'] as List<Object?>?)?.cast<String>().toList(),
+        items: (json['items'] as List<Object?>?)
+            ?.map((e) => ImportResultItemDto.fromJson(e as Map<String, dynamic>))
+            .toList(),
         dumpUrl: json['dumpUrl'] as String?,
         dumpFileName: json['dumpFileName'] as String?,
       );
@@ -505,12 +599,14 @@ class ImportResultDto {
       other.totalFound == totalFound &&
       other.importedCount == importedCount &&
       other.skippedDuplicates == skippedDuplicates &&
+      other.mergedCount == mergedCount &&
+      other.clarificationCount == clarificationCount &&
       other.targetListId == targetListId &&
       other.dumpFileName == dumpFileName;
 
   @override
   int get hashCode => Object.hash(totalFound, importedCount, skippedDuplicates,
-      targetListId, dumpFileName);
+      mergedCount, clarificationCount, targetListId, dumpFileName);
 }
 
 /// Payload Steam-импорта.
@@ -669,6 +765,24 @@ class ParsedMediaItemDto {
   final String? sourceSiteName;
   final String sourceListName;
   final bool isExistingInLibrary;
+  final List<String>? alternativeTitles;
+  final String? malId;
+  final String? externalUrl;
+  final String duplicateStatus;
+  final String? matchedLibraryItemId;
+  final String? matchedLibraryTitle;
+  final String? matchedLibraryOriginalTitle;
+  final String? matchedLibraryAuthor;
+  final int? matchedLibraryReleaseYear;
+  final int? matchedLibraryTotalCount;
+  final int? matchedLibraryScore;
+  final String? duplicateMatchReason;
+  final int? duplicateConfidence;
+  final String? resolutionAction;
+  final String? startedAt;
+  final String? completedAt;
+  final String? updatedAt;
+  final String? createdAt;
 
   const ParsedMediaItemDto({
     required this.title,
@@ -706,7 +820,81 @@ class ParsedMediaItemDto {
     this.sourceSiteName,
     this.sourceListName = '',
     this.isExistingInLibrary = false,
+    this.alternativeTitles,
+    this.malId,
+    this.externalUrl,
+    this.duplicateStatus = 'NoMatch',
+    this.matchedLibraryItemId,
+    this.matchedLibraryTitle,
+    this.matchedLibraryOriginalTitle,
+    this.matchedLibraryAuthor,
+    this.matchedLibraryReleaseYear,
+    this.matchedLibraryTotalCount,
+    this.matchedLibraryScore,
+    this.duplicateMatchReason,
+    this.duplicateConfidence,
+    this.resolutionAction,
+    this.startedAt,
+    this.completedAt,
+    this.updatedAt,
+    this.createdAt,
   });
+
+  ParsedMediaItemDto copyWith({String? resolutionAction}) => ParsedMediaItemDto(
+        title: title,
+        type: type,
+        status: status,
+        score: score,
+        currentProgress: currentProgress,
+        totalCount: totalCount,
+        author: author,
+        releaseYear: releaseYear,
+        watchedAt: watchedAt,
+        externalId: externalId,
+        externalSource: externalSource,
+        coverUrl: coverUrl,
+        description: description,
+        genres: genres,
+        releaseDate: releaseDate,
+        endDate: endDate,
+        releaseStatus: releaseStatus,
+        romajiTitle: romajiTitle,
+        originalTitle: originalTitle,
+        rating: rating,
+        ratingVotes: ratingVotes,
+        studio: studio,
+        director: director,
+        durationMinutes: durationMinutes,
+        platform: platform,
+        currentVolumes: currentVolumes,
+        totalVolumes: totalVolumes,
+        folderName: folderName,
+        isCustomFolder: isCustomFolder,
+        notes: notes,
+        previewId: previewId,
+        sourceProvider: sourceProvider,
+        sourceSiteName: sourceSiteName,
+        sourceListName: sourceListName,
+        isExistingInLibrary: isExistingInLibrary,
+        alternativeTitles: alternativeTitles,
+        malId: malId,
+        externalUrl: externalUrl,
+        duplicateStatus: duplicateStatus,
+        matchedLibraryItemId: matchedLibraryItemId,
+        matchedLibraryTitle: matchedLibraryTitle,
+        matchedLibraryOriginalTitle: matchedLibraryOriginalTitle,
+        matchedLibraryAuthor: matchedLibraryAuthor,
+        matchedLibraryReleaseYear: matchedLibraryReleaseYear,
+        matchedLibraryTotalCount: matchedLibraryTotalCount,
+        matchedLibraryScore: matchedLibraryScore,
+        duplicateMatchReason: duplicateMatchReason,
+        duplicateConfidence: duplicateConfidence,
+        resolutionAction: resolutionAction ?? this.resolutionAction,
+        startedAt: startedAt,
+        completedAt: completedAt,
+        updatedAt: updatedAt,
+        createdAt: createdAt,
+      );
 
   static int _parseStatus(Object? raw) {
     if (raw is int) return raw;
@@ -769,6 +957,32 @@ class ParsedMediaItemDto {
         sourceSiteName: json['sourceSiteName'] as String?,
         sourceListName: (json['sourceListName'] as String?) ?? '',
         isExistingInLibrary: (json['isExistingInLibrary'] as bool?) ?? false,
+        alternativeTitles: (json['alternativeTitles'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList(),
+        malId: json['malId'] as String?,
+        externalUrl: json['externalUrl'] as String?,
+        duplicateStatus: (json['duplicateStatus'] as String?) ??
+            (((json['isExistingInLibrary'] as bool?) ?? false)
+                ? 'ExactMatch'
+                : 'NoMatch'),
+        matchedLibraryItemId: json['matchedLibraryItemId'] as String?,
+        matchedLibraryTitle: json['matchedLibraryTitle'] as String?,
+        matchedLibraryOriginalTitle:
+            json['matchedLibraryOriginalTitle'] as String?,
+        matchedLibraryAuthor: json['matchedLibraryAuthor'] as String?,
+        matchedLibraryReleaseYear:
+            (json['matchedLibraryReleaseYear'] as num?)?.toInt(),
+        matchedLibraryTotalCount:
+            (json['matchedLibraryTotalCount'] as num?)?.toInt(),
+        matchedLibraryScore: (json['matchedLibraryScore'] as num?)?.toInt(),
+        duplicateMatchReason: json['duplicateMatchReason'] as String?,
+        duplicateConfidence: (json['duplicateConfidence'] as num?)?.toInt(),
+        resolutionAction: json['resolutionAction'] as String?,
+        startedAt: json['startedAt'] as String?,
+        completedAt: json['completedAt'] as String?,
+        updatedAt: json['updatedAt'] as String?,
+        createdAt: json['createdAt'] as String?,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -807,6 +1021,33 @@ class ParsedMediaItemDto {
         if (sourceSiteName != null) 'sourceSiteName': sourceSiteName,
         'sourceListName': sourceListName,
         'isExistingInLibrary': isExistingInLibrary,
+        if (alternativeTitles != null) 'alternativeTitles': alternativeTitles,
+        if (malId != null) 'malId': malId,
+        if (externalUrl != null) 'externalUrl': externalUrl,
+        'duplicateStatus': duplicateStatus,
+        if (matchedLibraryItemId != null)
+          'matchedLibraryItemId': matchedLibraryItemId,
+        if (matchedLibraryTitle != null)
+          'matchedLibraryTitle': matchedLibraryTitle,
+        if (matchedLibraryOriginalTitle != null)
+          'matchedLibraryOriginalTitle': matchedLibraryOriginalTitle,
+        if (matchedLibraryAuthor != null)
+          'matchedLibraryAuthor': matchedLibraryAuthor,
+        if (matchedLibraryReleaseYear != null)
+          'matchedLibraryReleaseYear': matchedLibraryReleaseYear,
+        if (matchedLibraryTotalCount != null)
+          'matchedLibraryTotalCount': matchedLibraryTotalCount,
+        if (matchedLibraryScore != null)
+          'matchedLibraryScore': matchedLibraryScore,
+        if (duplicateMatchReason != null)
+          'duplicateMatchReason': duplicateMatchReason,
+        if (duplicateConfidence != null)
+          'duplicateConfidence': duplicateConfidence,
+        if (resolutionAction != null) 'resolutionAction': resolutionAction,
+        if (startedAt != null) 'startedAt': startedAt,
+        if (completedAt != null) 'completedAt': completedAt,
+        if (updatedAt != null) 'updatedAt': updatedAt,
+        if (createdAt != null) 'createdAt': createdAt,
       };
 }
 
@@ -885,6 +1126,7 @@ class ImportPreviewResponseDto {
   final int totalCount;
   final int newCount;
   final int existingCount;
+  final int probableDuplicateCount;
   final Map<String, int> countsByList;
   final Map<String, int> countsBySite;
   final String? dumpUrl;
@@ -896,6 +1138,7 @@ class ImportPreviewResponseDto {
     required this.totalCount,
     required this.newCount,
     required this.existingCount,
+    this.probableDuplicateCount = 0,
     this.countsByList = const <String, int>{},
     this.countsBySite = const <String, int>{},
     this.dumpUrl,
@@ -916,14 +1159,20 @@ class ImportPreviewResponseDto {
         .toList();
     final existing = (json['existingCount'] as num?)?.toInt() ??
         itemsList.where((i) => i.isExistingInLibrary).length;
+    final probable = (json['probableDuplicateCount'] as num?)?.toInt() ??
+        itemsList
+            .where((i) => i.duplicateStatus == 'ProbableDuplicate')
+            .length;
     final total = (json['totalCount'] as num?)?.toInt() ?? itemsList.length;
-    final newCount = (json['newCount'] as num?)?.toInt() ?? (total - existing);
+    final newCount = (json['newCount'] as num?)?.toInt() ??
+        (total - existing - probable).clamp(0, total);
     return ImportPreviewResponseDto(
       provider: (json['provider'] as String?) ?? '',
       items: itemsList,
       totalCount: total,
       newCount: newCount,
       existingCount: existing,
+      probableDuplicateCount: probable,
       countsByList: _parseIntMap(json['countsByList']),
       countsBySite: _parseIntMap(json['countsBySite']),
       dumpUrl: json['dumpUrl'] as String?,
@@ -941,6 +1190,8 @@ class ImportCommitRequest {
   final bool createCustomLists;
   final int? customFolderStatus;
   final String? customFolderConfigs;
+  final int? totalPreviewCount;
+  final List<ParsedMediaItemDto>? skippedItems;
 
   const ImportCommitRequest({
     required this.items,
@@ -950,6 +1201,8 @@ class ImportCommitRequest {
     this.createCustomLists = false,
     this.customFolderStatus,
     this.customFolderConfigs,
+    this.totalPreviewCount,
+    this.skippedItems,
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -962,6 +1215,9 @@ class ImportCommitRequest {
           'customFolderStatus': customFolderStatus,
         if (customFolderConfigs != null)
           'customFolderConfigs': customFolderConfigs,
+        if (totalPreviewCount != null) 'totalPreviewCount': totalPreviewCount,
+        if (skippedItems != null && skippedItems!.isNotEmpty)
+          'skippedItems': skippedItems!.map((i) => i.toJson()).toList(),
       };
 }
 

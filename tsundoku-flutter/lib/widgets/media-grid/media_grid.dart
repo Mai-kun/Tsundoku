@@ -274,9 +274,7 @@ class MediaGrid extends ConsumerWidget {
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final columnsCount = columnsForWidth(viewportWidth);
 
-    final indexById = <String, int>{
-      for (var i = 0; i < items.length; i++) items[i].id: i,
-    };
+    Map<String, int>? indexById;
 
     slivers.add(SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -290,9 +288,14 @@ class MediaGrid extends ConsumerWidget {
         childCount: items.length,
         addAutomaticKeepAlives: false,
         addRepaintBoundaries: true,
-        // Ключи карточек 1-в-1 с {#each items (item.id)} — keyed each.
-        findChildIndexCallback: (key) =>
-            key is ValueKey<String> ? indexById[key.value] : null,
+        // Build ID->index map lazily on reconciliation so large 5000+ grids skip O(N) allocs per build.
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          indexById ??= <String, int>{
+            for (var i = 0; i < items.length; i++) items[i].id: i,
+          };
+          return indexById![key.value];
+        },
       ),
     ));
 

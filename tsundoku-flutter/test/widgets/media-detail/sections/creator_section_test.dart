@@ -223,7 +223,10 @@ void main() {
       staff: [
         const StaffMember(
             name: 'Hayao Miyazaki', role: 'Director', imageUrl: null),
-        const StaffMember(name: 'Isao Takahata', role: 'Producer', imageUrl: null),
+        const StaffMember(
+            name: 'Isao Takahata',
+            role: 'Producer',
+            imageUrl: 'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg'),
       ],
     );
 
@@ -232,8 +235,8 @@ void main() {
     expect(find.text('Hayao Miyazaki'), findsOneWidget);
     expect(find.text('Director'), findsOneWidget);
     expect(find.text('Isao Takahata'), findsOneWidget);
-    // Первый символ в плейсхолдере.
-    expect(find.text('H'), findsOneWidget);
+    // И для null, и для /default.jpg сразу рисуется иконка user без сетевого запроса.
+    expect(find.byIcon(LucideIcons.user), findsNWidgets(2));
     // staff-карточки присутствуют в стейте ( размер по категории).
     expect(container.read(uiSettingsProvider).staffSizeByCategory, isEmpty);
   });

@@ -89,12 +89,18 @@ public static class LinkedSourceCatalog
             for (var i = 0; i < list.Count; i++)
             {
                 var isPrimary = i == primaryIndex;
+                var normalizedId = NormalizeExternalId(list[i].Source, list[i].ExternalId);
+                var resolvedUrl = ShouldRebuildPageUrl(list[i].Source)
+                    ? BuildSourcePageUrl(list[i].Source, normalizedId, item) ?? list[i].Url
+                    : (!string.IsNullOrWhiteSpace(list[i].Url)
+                        ? list[i].Url
+                        : BuildSourcePageUrl(list[i].Source, normalizedId, item));
+
                 list[i] = list[i] with
                 {
+                    ExternalId = normalizedId,
                     IsPrimary = isPrimary,
-                    // The Shikimori page link is rebuilt on every read: the site's domain moves, so a
-                    // stored URL would rot with the mirror that was live when the row was written.
-                    Url = BuildSourcePageUrl(list[i].Source, list[i].ExternalId, item) ?? list[i].Url,
+                    Url = resolvedUrl,
                     ProvidedFields = isPrimary ? CollectItemFields(item) : list[i].ProvidedFields,
                 };
             }
@@ -158,49 +164,231 @@ public static class LinkedSourceCatalog
     private static string NormalizeSourceKey(string? source) =>
         string.IsNullOrWhiteSpace(source) ? string.Empty : MediaMerger.NormalizeSourceKey(source);
 
+    private static bool ShouldRebuildPageUrl(string? source)
+    {
+        var key = NormalizeSourceKey(source);
+        return key.Contains("shikimori", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("animelib", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string NormalizeExternalId(string? source, string? externalId)
+    {
+        var trimmed = externalId?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0 || string.IsNullOrWhiteSpace(source))
+        {
+            return trimmed;
+        }
+
+        var key = MediaMerger.NormalizeSourceKey(source);
+        if (key == "anilist"
+            && Infrastructure.ExternalApis.Providers.AniList.AniListMetadataProvider.TryParseAniListId(trimmed, out var aniId))
+        {
+            return aniId.ToString();
+        }
+
+        if (key == "mangaupdates")
+        {
+            return Infrastructure.ExternalApis.Providers.MangaUpdates.MangaUpdatesMetadataProvider.NormalizeSeriesId(trimmed);
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            return trimmed;
+        }
+
+        var segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return trimmed;
+        }
+
+        if (key is "mangalib" or "ranobelib" or "animelib" or "slashlib" or "hentailib" or "sociallib"
+            || source.Contains("lib", StringComparison.OrdinalIgnoreCase))
+        {
+            var idx = Array.FindIndex(segments, s =>
+                !s.Equals("ru", StringComparison.OrdinalIgnoreCase)
+                && !s.Equals("manga", StringComparison.OrdinalIgnoreCase)
+                && !s.Equals("anime", StringComparison.OrdinalIgnoreCase)
+                && !s.Equals("ranobe", StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0) return segments[idx];
+        }
+
+        if (key is "shikimori" or "mal" or "kitsu" or "tmdb" or "mangadex" or "imdb" or "kinopoisk" or "rawg" or "igdb" or "livelib")
+        {
+            return segments.LastOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? trimmed;
+        }
+
+        if (key == "steam")
+        {
+            var appIdx = Array.FindIndex(segments, s => s.Equals("app", StringComparison.OrdinalIgnoreCase));
+            if (appIdx >= 0 && appIdx + 1 < segments.Length) return segments[appIdx + 1];
+        }
+
+        return trimmed;
+    }
+
     /// <summary>
-    /// The web page of a bound LiveLib, Shikimori or AnimeLib record, rebuilt on every read:
-    /// Shikimori's domain moves between mirrors, and AnimeLib's canonical shape is the versioned
-    /// host with mandatory /ru/anime/ prefixes. Every other source's page link is built
-    /// client-side, so null leaves the stored URL untouched.
+    /// Resolves the canonical web page URL for a bound source record. Dynamic mirror hosts
+    /// (Shikimori, AnimeLib) are rebuilt on read; every other source falls back here when no stored
+    /// URL exists so legacy rows still show external links.
     /// </summary>
-    private static string? BuildSourcePageUrl(string? source, string? externalId, MediaItem item)
+    public static string? BuildSourcePageUrl(string? source, string? externalId, MediaItem item)
     {
         if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(externalId))
         {
             return null;
         }
 
+        var cleanId = NormalizeExternalId(source, externalId);
+        if (string.IsNullOrWhiteSpace(cleanId))
+        {
+            return null;
+        }
+
         var key = MediaMerger.NormalizeSourceKey(source);
-        if (key.Contains("livelib", StringComparison.OrdinalIgnoreCase))
+        var rawSource = source.Trim().ToLowerInvariant();
+        var isAnime = item is TvShow { IsAnime: true } or Movie { IsAnime: true };
+        var encodedId = Uri.EscapeDataString(cleanId);
+
+        if (rawSource.Contains("livelib", StringComparison.Ordinal) || key == "livelib")
         {
             // The numeric book id resolves to the full slug on the site itself.
-            return $"https://www.livelib.ru/book/{Uri.EscapeDataString(externalId.Trim())}";
+            return $"https://www.livelib.ru/book/{encodedId}";
         }
 
-        if (key.Contains("shikimori", StringComparison.OrdinalIgnoreCase))
+        if (rawSource.Contains("shikimori", StringComparison.Ordinal) || key == "shikimori")
         {
-            var section = item is TvShow { IsAnime: true } or Movie { IsAnime: true } ? "animes" : "mangas";
-            return $"https://{ShikimoriMirrors.ActiveDomain}/{section}/{Uri.EscapeDataString(externalId.Trim())}";
+            var section = isAnime ? "animes" : "mangas";
+            return $"https://{ShikimoriMirrors.ActiveDomain}/{section}/{encodedId}";
         }
 
-        if (key.Contains("animelib", StringComparison.OrdinalIgnoreCase))
+        if (rawSource.Contains("animelib", StringComparison.Ordinal))
         {
-            var slug = externalId.Trim();
-            // A slug may arrive with the site's own prefixes already on ("ru/anime/8231--x");
-            // both are stripped so the canonical shape is never doubled.
-            foreach (var prefix in (string[])["ru/", "anime/"])
-            {
-                if (slug.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    slug = slug[prefix.Length..];
-                }
-            }
+            return BuildAnimelibUrl(cleanId);
+        }
 
-            return $"https://v5.animelib.org/ru/anime/{Uri.EscapeDataString(slug)}";
+        if (rawSource.Contains("mangalib", StringComparison.Ordinal))
+        {
+            return $"https://mangalib.me/ru/manga/{encodedId}";
+        }
+
+        if (rawSource.Contains("ranobelib", StringComparison.Ordinal))
+        {
+            return $"https://ranobelib.me/ru/{encodedId}";
+        }
+
+        if (rawSource.Contains("slashlib", StringComparison.Ordinal))
+        {
+            return $"https://slashlib.me/ru/{encodedId}";
+        }
+
+        if (rawSource.Contains("hentailib", StringComparison.Ordinal))
+        {
+            return $"https://hentailib.me/ru/{encodedId}";
+        }
+
+        if (key == "sociallib")
+        {
+            if (isAnime) return BuildAnimelibUrl(cleanId);
+            if (item is Book) return $"https://ranobelib.me/ru/{encodedId}";
+            return $"https://mangalib.me/ru/manga/{encodedId}";
+        }
+
+        if (key == "mangaupdates")
+        {
+            return long.TryParse(cleanId, out _)
+                ? $"https://www.mangaupdates.com/series.html?id={encodedId}"
+                : $"https://www.mangaupdates.com/series/{encodedId}";
+        }
+
+        if (key == "anilist")
+        {
+            if (!int.TryParse(cleanId, out _)) return null;
+            return $"https://anilist.co/{(isAnime ? "anime" : "manga")}/{encodedId}";
+        }
+
+        if (key is "mal" or "myanimelist" or "jikan")
+        {
+            return $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{encodedId}";
+        }
+
+        if (key == "mangadex")
+        {
+            return $"https://mangadex.org/title/{encodedId}";
+        }
+
+        if (key == "kitsu")
+        {
+            return $"https://kitsu.io/{(isAnime ? "anime" : "manga")}/{encodedId}";
+        }
+
+        if (key == "steam")
+        {
+            return $"https://store.steampowered.com/app/{encodedId}";
+        }
+
+        if (key is "tmdb")
+        {
+            return $"https://www.themoviedb.org/{(item is TvShow ? "tv" : "movie")}/{encodedId}";
+        }
+
+        if (key == "kinopoisk")
+        {
+            return $"https://www.kinopoisk.ru/film/{encodedId}/";
+        }
+
+        if (key == "rawg")
+        {
+            return $"https://rawg.io/games/{encodedId}";
+        }
+
+        if (key == "imdb")
+        {
+            return $"https://www.imdb.com/title/{encodedId}/";
+        }
+
+        if (key == "openlibrary")
+        {
+            return $"https://openlibrary.org{(cleanId.StartsWith('/') ? cleanId : $"/{cleanId}")}";
+        }
+
+        if (key == "googlebooks")
+        {
+            return $"https://books.google.com/books?id={encodedId}";
+        }
+
+        if (key == "vndb")
+        {
+            return $"https://vndb.org/{(cleanId.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? cleanId : $"v{cleanId}")}";
+        }
+
+        if (key == "igdb")
+        {
+            return $"https://www.igdb.com/games/{encodedId}";
+        }
+
+        if (key == "simkl")
+        {
+            return $"https://simkl.com/{encodedId}";
         }
 
         return null;
+    }
+
+    private static string BuildAnimelibUrl(string externalId)
+    {
+        var slug = externalId.Trim();
+        // A slug may arrive with the site's own prefixes already on ("ru/anime/8231--x");
+        // both are stripped so the canonical shape is never doubled.
+        foreach (var prefix in (string[])["ru/", "anime/"])
+        {
+            if (slug.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                slug = slug[prefix.Length..];
+            }
+        }
+
+        return $"https://v5.animelib.org/ru/anime/{Uri.EscapeDataString(slug)}";
     }
 
     /// <summary>Writes the list back; a single primary source is enforced when any is flagged.</summary>
@@ -249,7 +437,8 @@ public static class LinkedSourceCatalog
         string? source,
         string? externalId,
         string? title,
-        List<string>? providedFields = null)
+        List<string>? providedFields = null,
+        string? url = null)
     {
         if (string.IsNullOrWhiteSpace(source)
             || source.Equals("offline", StringComparison.OrdinalIgnoreCase)
@@ -266,15 +455,18 @@ public static class LinkedSourceCatalog
             return;
         }
 
-        var normalizedId = externalId?.Trim() ?? string.Empty;
+        var normalizedId = NormalizeExternalId(source, externalId);
         var list = Parse(item.LinkedSourcesJson);
         var existing = list.FirstOrDefault(s => NormalizeKey(s.Source) == NormalizeKey(source));
         if (existing is not null)
         {
             var mergedFields = MergeFields(existing.ProvidedFields, providedFields);
             // A provider that answers without an id must not erase the id already bound.
-            var nextId = string.IsNullOrWhiteSpace(normalizedId) ? existing.ExternalId : normalizedId;
+            var nextId = string.IsNullOrWhiteSpace(normalizedId) ? NormalizeExternalId(existing.Source, existing.ExternalId) : normalizedId;
+            var resolvedUrl = !string.IsNullOrWhiteSpace(url) ? url.Trim() : BuildSourcePageUrl(existing.Source, nextId, item);
+            var nextUrl = string.IsNullOrWhiteSpace(existing.Url) ? resolvedUrl : existing.Url;
             if (existing.ExternalId == nextId
+                && existing.Url == nextUrl
                 && (mergedFields ?? []).SequenceEqual(existing.ProvidedFields ?? [], StringComparer.Ordinal))
             {
                 return;
@@ -283,6 +475,7 @@ public static class LinkedSourceCatalog
             var updated = existing with
             {
                 ExternalId = nextId,
+                Url = nextUrl,
                 Title = string.IsNullOrWhiteSpace(existing.Title) ? title : existing.Title,
                 ProvidedFields = mergedFields,
             };
@@ -290,7 +483,53 @@ public static class LinkedSourceCatalog
         }
         else
         {
-            list.Add(new LinkedSourceDto(source, normalizedId, null, false, title, providedFields));
+            var resolvedUrl = !string.IsNullOrWhiteSpace(url) ? url.Trim() : BuildSourcePageUrl(source, normalizedId, item);
+            list.Add(new LinkedSourceDto(source, normalizedId, resolvedUrl, false, title, providedFields));
+        }
+
+        item.LinkedSourcesJson = Serialize(list);
+    }
+
+    /// <summary>
+    /// Updates the primary linked-source row with a freshly resolved external ID/URL and optionally
+    /// clears stale secondary field lists so a full overwrite refresh can recalculate them honestly.
+    /// </summary>
+    public static void SyncPrimaryAfterRefresh(
+        MediaItem item,
+        string? externalId,
+        string? externalUrl,
+        string? title,
+        bool resetSecondaryProvidedFields)
+    {
+        var list = Parse(item.LinkedSourcesJson);
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        var primaryIdx = list.FindIndex(s => s.IsPrimary);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var entry = list[i];
+            if (i == primaryIdx)
+            {
+                var nextId = !string.IsNullOrWhiteSpace(externalId)
+                    ? NormalizeExternalId(entry.Source, externalId)
+                    : NormalizeExternalId(entry.Source, entry.ExternalId);
+                var nextUrl = !string.IsNullOrWhiteSpace(externalUrl)
+                    ? externalUrl.Trim()
+                    : (!string.IsNullOrWhiteSpace(entry.Url) ? entry.Url : BuildSourcePageUrl(entry.Source, nextId, item));
+                list[i] = entry with
+                {
+                    ExternalId = nextId,
+                    Url = nextUrl,
+                    Title = !string.IsNullOrWhiteSpace(title) ? title.Trim() : entry.Title,
+                };
+            }
+            else if (resetSecondaryProvidedFields)
+            {
+                list[i] = entry with { ProvidedFields = null };
+            }
         }
 
         item.LinkedSourcesJson = Serialize(list);
@@ -317,7 +556,8 @@ public static class LinkedSourceCatalog
                     contribution.Source,
                     contribution.ExternalId,
                     contribution.Title,
-                    [.. contribution.Fields]);
+                    [.. contribution.Fields],
+                    contribution.Url);
             }
         }
 

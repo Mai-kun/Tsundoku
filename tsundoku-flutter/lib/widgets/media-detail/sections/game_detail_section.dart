@@ -375,11 +375,16 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
           ? (widget.isRu ? 'Снять отметки со всех достижений' : 'Clear all achievements')
           : (widget.isRu ? 'Отметить все достижения' : 'Mark all achievements'),
       child: MouseRegion(
+        cursor: widget.disabled
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           onTap: widget.disabled ? null : widget.onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
             padding:
                 const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // px-2.5 py-1
             decoration: BoxDecoration(
@@ -818,11 +823,14 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
           width: 36, // w-9
           height: 36,
           alignment: Alignment.center,

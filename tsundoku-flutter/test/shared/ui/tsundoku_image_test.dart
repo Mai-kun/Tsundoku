@@ -125,6 +125,28 @@ void main() {
       expect(resolveTsundokuImageUrl('   ', baseUrl), '');
     });
 
+    test('placeholder URLs like default.jpg and missing_original return empty string', () {
+      expect(
+        resolveTsundokuImageUrl(
+          'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg',
+          baseUrl,
+        ),
+        '',
+      );
+      expect(
+        resolveTsundokuImageUrl(
+          'https://shikimori.one/assets/globals/missing_original.jpg',
+          baseUrl,
+        ),
+        '',
+      );
+      expect(isPlaceholderImageUrl('https://example.com/no-image.png'), isTrue);
+      expect(
+        isPlaceholderImageUrl('https://s4.anilist.co/file/anilistcdn/staff/large/n123.jpg'),
+        isFalse,
+      );
+    });
+
     test('relative /media-assets path is prefixed with baseUrl', () {
       final resolved = resolveTsundokuImageUrl('/media-assets/item1/cover/thumb.webp', baseUrl);
       expect(resolved, 'http://127.0.0.1:5000/media-assets/item1/cover/thumb.webp');

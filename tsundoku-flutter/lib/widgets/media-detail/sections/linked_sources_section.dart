@@ -275,12 +275,16 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
 
   Future<void> _add() async {
     final raw = _addId.trim();
-    if (raw.isEmpty || _addSource.isEmpty || _busy.isNotEmpty) return;
+    final options = _availableOptions;
+    final activeSource = options.any((o) => o.value == _addSource)
+        ? _addSource
+        : (options.firstOrNull?.value ?? '');
+    if (raw.isEmpty || activeSource.isEmpty || _busy.isNotEmpty) return;
 
     // Вставленная ссылка → голый id, источник — по сайту ссылки (если
     // добавляем), иначе вся ссылка легла бы в externalId.
     var externalId = raw;
-    var sourceKey = _addSource;
+    var sourceKey = activeSource;
     final parsed = RegExp('^https?://', caseSensitive: false).hasMatch(raw)
         ? parseMediaUrl(raw)
         : null;
@@ -412,7 +416,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
               idController: _addIdController,
               onIdChanged: (value) => setState(() => _addId = value),
               canSubmit: _addId.trim().isNotEmpty &&
-                  _addSource.isNotEmpty &&
+                  addable.isNotEmpty &&
                   _busy != 'add',
               onSubmit: _add,
             ),
@@ -694,8 +698,9 @@ class _LinkedSourceRow extends StatelessWidget {
     final caption = item.title ?? (item.externalId.isNotEmpty ? item.externalId : item.source);
     final hasFields = item.providedFields != null &&
         item.providedFields!.isNotEmpty;
-    final String? siteUrl = item.url ??
-        buildSourceUrl(item.source, item.externalId, mediaType: mediaType);
+    final String? siteUrl = (item.url != null && item.url!.isNotEmpty)
+        ? item.url
+        : buildSourceUrl(item.source, item.externalId, mediaType: mediaType);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6), // space-y-1.5

@@ -1054,6 +1054,7 @@ class _SeasonBar extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: AnimatedFractionallySizedBox(
                     duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
                     alignment: Alignment.centerLeft,
                     widthFactor: (season.currentEpisode / season.totalEpisodes)
                         .clamp(0.0, 1.0)
@@ -1461,7 +1462,9 @@ class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
         margin: const EdgeInsets.only(bottom: 6), // space-y-1.5
         padding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2

@@ -2656,6 +2656,39 @@ class Translations$importModal$en {
 	/// en: 'Duplicates skipped'
 	String get skipped => 'Duplicates skipped';
 
+	/// en: 'Need review'
+	String get clarificationCard => 'Need review';
+
+	/// en: 'Open card'
+	String get openCard => 'Open card';
+
+	/// en: 'Review'
+	String get openClarify => 'Review';
+
+	/// en: 'No titles in this category.'
+	String get emptyCategoryList => 'No titles in this category.';
+
+	/// en: 'already in library as «{title: String}» ({percent: num}%)'
+	String alreadyInLibraryPercent({required String title, required num percent}) => 'already in library as «${title}» (${percent}%)';
+
+	/// en: 'already in library as «{title: String}»'
+	String alreadyInLibrarySimple({required String title}) => 'already in library as «${title}»';
+
+	/// en: 'similar to «{title: String}» ({percent: num}%)'
+	String similarToPercent({required String title, required num percent}) => 'similar to «${title}» (${percent}%)';
+
+	/// en: 'Imported'
+	String get badgeImported => 'Imported';
+
+	/// en: 'Skipped'
+	String get badgeSkipped => 'Skipped';
+
+	/// en: 'Merged'
+	String get badgeMerged => 'Merged';
+
+	/// en: 'Needs review'
+	String get badgeClarification => 'Needs review';
+
 	/// Result banner line showing how many duplicate entries were skipped ({count})
 	///
 	/// en: '(one) {1 duplicate skipped} (other) {Duplicates skipped: {count: num}} (zero) {Duplicates skipped: 0}'
@@ -3274,6 +3307,21 @@ class Translations$sort$en {
 
 	/// en: 'Recently active'
 	String get updated => 'Recently active';
+
+	/// en: 'Sort priority'
+	String get priorityTitle => 'Sort priority';
+
+	/// en: 'Reset'
+	String get reset => 'Reset';
+
+	/// en: 'Descending'
+	String get descending => 'Descending';
+
+	/// en: 'Ascending'
+	String get ascending => 'Ascending';
+
+	late final Translations$sort$criteria$en criteria = Translations$sort$criteria$en.internal(_root);
+	late final Translations$sort$shortCriteria$en shortCriteria = Translations$sort$shortCriteria$en.internal(_root);
 }
 
 // Path: staleTriage
@@ -5212,6 +5260,45 @@ class Translations$importModal$preview$en {
 	/// en: 'Already in library'
 	String get alreadyInLibrary => 'Already in library';
 
+	/// en: 'Already in library: «{title: String}»'
+	String alreadyInLibraryNamed({required String title}) => 'Already in library: «${title}»';
+
+	/// en: 'New ({count: num})'
+	String newFilterChip({required num count}) => 'New (${count})';
+
+	/// en: 'Already in library ({count: num})'
+	String existingFilterChip({required num count}) => 'Already in library (${count})';
+
+	/// en: 'Need review ({count: num})'
+	String clarifyFilterChip({required num count}) => 'Need review (${count})';
+
+	/// en: 'Possible duplicate'
+	String get probableDuplicateBadge => 'Possible duplicate';
+
+	/// en: 'Import:'
+	String get importSideLabel => 'Import:';
+
+	/// en: 'In library:'
+	String get librarySideLabel => 'In library:';
+
+	/// en: 'Merge'
+	String get actionMerge => 'Merge';
+
+	/// en: 'Send to review'
+	String get actionClarify => 'Send to review';
+
+	/// en: 'Add separately'
+	String get actionCreateNew => 'Add separately';
+
+	/// en: 'Skip'
+	String get actionSkip => 'Skip';
+
+	/// en: '{percent: num}% match'
+	String matchPercentBadge({required num percent}) => '${percent}% match';
+
+	/// en: 'Score: {score: num}'
+	String ratingLabel({required num score}) => 'Score: ${score}';
+
 	/// en: 'No titles match the current filters'
 	String get emptyFilter => 'No titles match the current filters';
 
@@ -6206,6 +6293,60 @@ class Translations$settingsModal$update$en {
 
 	/// en: 'Update available: {current: String} → {latest: String}'
 	String updateAvailable({required String current, required String latest}) => 'Update available: ${current} → ${latest}';
+}
+
+// Path: sort.criteria
+class Translations$sort$criteria$en {
+	Translations$sort$criteria$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Completion time'
+	String get completedAt => 'Completion time';
+
+	/// en: 'Title'
+	String get title => 'Title';
+
+	/// en: 'My rating'
+	String get userRating => 'My rating';
+
+	/// en: 'Release year'
+	String get releaseYear => 'Release year';
+
+	/// en: 'Date added'
+	String get createdAt => 'Date added';
+
+	/// en: 'Progress'
+	String get progress => 'Progress';
+}
+
+// Path: sort.shortCriteria
+class Translations$sort$shortCriteria$en {
+	Translations$sort$shortCriteria$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Read time'
+	String get completedAt => 'Read time';
+
+	/// en: 'Title'
+	String get title => 'Title';
+
+	/// en: 'Rating'
+	String get userRating => 'Rating';
+
+	/// en: 'Year'
+	String get releaseYear => 'Year';
+
+	/// en: 'Added'
+	String get createdAt => 'Added';
+
+	/// en: 'Progress'
+	String get progress => 'Progress';
 }
 
 // Path: stats.badges
@@ -8402,6 +8543,17 @@ extension on Translations {
 			'importModal.showTemplate' => 'Show template example',
 			'importModal.skipDuplicates' => 'Skip titles already in my library',
 			'importModal.skipped' => 'Duplicates skipped',
+			'importModal.clarificationCard' => 'Need review',
+			'importModal.openCard' => 'Open card',
+			'importModal.openClarify' => 'Review',
+			'importModal.emptyCategoryList' => 'No titles in this category.',
+			'importModal.alreadyInLibraryPercent' => ({required String title, required num percent}) => 'already in library as «${title}» (${percent}%)',
+			'importModal.alreadyInLibrarySimple' => ({required String title}) => 'already in library as «${title}»',
+			'importModal.similarToPercent' => ({required String title, required num percent}) => 'similar to «${title}» (${percent}%)',
+			'importModal.badgeImported' => 'Imported',
+			'importModal.badgeSkipped' => 'Skipped',
+			'importModal.badgeMerged' => 'Merged',
+			'importModal.badgeClarification' => 'Needs review',
 			'importModal.skippedDuplicatesWithCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '1 duplicate skipped', other: 'Duplicates skipped: ${count}', zero: 'Duplicates skipped: 0', ), 
 			'importModal.slashLibSub' => 'Slash',
 			'importModal.socialLibLoading' => 'Loading SocialLib bookmarks...',
@@ -8456,6 +8608,19 @@ extension on Translations {
 			'importModal.preview.deselectAllVisible' => 'Deselect all visible',
 			'importModal.preview.uncheckExisting' => 'Uncheck existing library items',
 			'importModal.preview.alreadyInLibrary' => 'Already in library',
+			'importModal.preview.alreadyInLibraryNamed' => ({required String title}) => 'Already in library: «${title}»',
+			'importModal.preview.newFilterChip' => ({required num count}) => 'New (${count})',
+			'importModal.preview.existingFilterChip' => ({required num count}) => 'Already in library (${count})',
+			'importModal.preview.clarifyFilterChip' => ({required num count}) => 'Need review (${count})',
+			'importModal.preview.probableDuplicateBadge' => 'Possible duplicate',
+			'importModal.preview.importSideLabel' => 'Import:',
+			'importModal.preview.librarySideLabel' => 'In library:',
+			'importModal.preview.actionMerge' => 'Merge',
+			'importModal.preview.actionClarify' => 'Send to review',
+			'importModal.preview.actionCreateNew' => 'Add separately',
+			'importModal.preview.actionSkip' => 'Skip',
+			'importModal.preview.matchPercentBadge' => ({required num percent}) => '${percent}% match',
+			'importModal.preview.ratingLabel' => ({required num score}) => 'Score: ${score}',
 			'importModal.preview.emptyFilter' => 'No titles match the current filters',
 			'importModal.preview.cancel' => 'Cancel',
 			'importModal.preview.commitButton' => ({required num count}) => 'Import selected (${count})',
@@ -8476,6 +8641,8 @@ extension on Translations {
 			'navigation.history' => 'History',
 			'navigation.home' => 'Home',
 			'navigation.lists' => 'Lists',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.mainLabel' => 'Main navigation',
 			'navigation.manga' => 'Manga',
 			'navigation.movie' => 'Movies',
@@ -8500,8 +8667,6 @@ extension on Translations {
 			'progress.readVerb' => 'Read',
 			'progress.remainPlayVerb' => 'To finish',
 			'progress.remainReadVerb' => 'Left to read',
-			_ => null,
-		} ?? switch (path) {
 			'progress.remainWatchVerb' => 'Left to watch',
 			'progress.remainingOf' => ({required num remaining, required num total}) => '${remaining} of ${total} left',
 			'progress.remainingTimeLabel' => 'Remaining',
@@ -8927,6 +9092,22 @@ extension on Translations {
 			'sort.rating' => 'Top rated',
 			'sort.title' => 'Alphabetical',
 			'sort.updated' => 'Recently active',
+			'sort.priorityTitle' => 'Sort priority',
+			'sort.reset' => 'Reset',
+			'sort.descending' => 'Descending',
+			'sort.ascending' => 'Ascending',
+			'sort.criteria.completedAt' => 'Completion time',
+			'sort.criteria.title' => 'Title',
+			'sort.criteria.userRating' => 'My rating',
+			'sort.criteria.releaseYear' => 'Release year',
+			'sort.criteria.createdAt' => 'Date added',
+			'sort.criteria.progress' => 'Progress',
+			'sort.shortCriteria.completedAt' => 'Read time',
+			'sort.shortCriteria.title' => 'Title',
+			'sort.shortCriteria.userRating' => 'Rating',
+			'sort.shortCriteria.releaseYear' => 'Year',
+			'sort.shortCriteria.createdAt' => 'Added',
+			'sort.shortCriteria.progress' => 'Progress',
 			'staleTriage.actionDrop' => 'Drop',
 			'staleTriage.actionFocus' => 'Focus',
 			'staleTriage.actionOnHold' => 'Pause',
@@ -8974,6 +9155,8 @@ extension on Translations {
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
 			'stats.completed' => 'Completed',
+			_ => null,
+		} ?? switch (path) {
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',
@@ -9014,8 +9197,6 @@ extension on Translations {
 			'stats.months.jun' => 'Jun',
 			'stats.months.mar' => 'Mar',
 			'stats.months.may' => 'May',
-			_ => null,
-		} ?? switch (path) {
 			'stats.months.nov' => 'Nov',
 			'stats.months.oct' => 'Oct',
 			'stats.months.sep' => 'Sep',

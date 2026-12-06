@@ -83,6 +83,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
   TextEditingController? _internalController;
   FocusNode? _internalFocusNode;
   bool _isFocused = false;
+  bool _isHovered = false;
   bool _isEmpty = true;
 
   TextEditingController get _effectiveController =>
@@ -167,6 +168,8 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       borderColor = const Color(0x0DFFFFFF);
     } else if (_isFocused) {
       borderColor = widget.focusedBorderColor ?? th.accent;
+    } else if (_isHovered) {
+      borderColor = widget.borderColor ?? th.borderStrong;
     } else {
       borderColor = widget.borderColor ?? th.borderSubtle;
     }
@@ -262,17 +265,20 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
     final Widget alignedField = Stack(
       alignment: fieldAlignment,
       children: [
-        if (widget.placeholder != null &&
-            widget.placeholder!.isNotEmpty &&
-            _isEmpty)
+        if (widget.placeholder != null && widget.placeholder!.isNotEmpty)
           IgnorePointer(
-            child: Text(
-              widget.placeholder!,
-              maxLines: widget.multiline ? null : 1,
-              overflow: widget.multiline ? null : TextOverflow.ellipsis,
-              textAlign: widget.textAlign,
-              style: hintStyle,
-              strutStyle: effectiveStrutStyle,
+            child: AnimatedOpacity(
+              opacity: _isEmpty ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOutCubic,
+              child: Text(
+                widget.placeholder!,
+                maxLines: widget.multiline ? null : 1,
+                overflow: widget.multiline ? null : TextOverflow.ellipsis,
+                textAlign: widget.textAlign,
+                style: hintStyle,
+                strutStyle: effectiveStrutStyle,
+              ),
             ),
           ),
         Align(
@@ -312,6 +318,12 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       cursor: widget.enabled
           ? SystemMouseCursors.text
           : SystemMouseCursors.basic,
+      onEnter: (_) {
+        if (mounted && !_isHovered) setState(() => _isHovered = true);
+      },
+      onExit: (_) {
+        if (mounted && _isHovered) setState(() => _isHovered = false);
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: widget.enabled && !widget.readOnly
@@ -321,7 +333,9 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
                 }
               }
             : null,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
           width: widget.width,
           height: effectiveHeight,
           alignment: widget.multiline ? Alignment.topLeft : Alignment.center,

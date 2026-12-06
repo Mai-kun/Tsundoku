@@ -46,6 +46,16 @@ void main() {
     expect(buildSourceUrl('IMDb', 'tt0111161'), 'https://www.imdb.com/title/tt0111161/');
     expect(buildSourceUrl('steam', '367520'), 'https://store.steampowered.com/app/367520');
     expect(buildSourceUrl('MangaDex', 'uuid-1'), 'https://mangadex.org/title/uuid-1');
+    expect(buildSourceUrl('MangaUpdates', '47228290987'),
+        'https://www.mangaupdates.com/series.html?id=47228290987');
+    expect(buildSourceUrl('MangaUpdates', 'abc123'),
+        'https://www.mangaupdates.com/series/abc123');
+    expect(buildSourceUrl('mal', '21', mediaType: 'anime'),
+        'https://myanimelist.net/anime/21');
+    expect(buildSourceUrl('IGDB', 'elden-ring'), 'https://www.igdb.com/games/elden-ring');
+    expect(buildSourceUrl('VNDB', '17'), 'https://vndb.org/v17');
+    expect(buildSourceUrl('GoogleBooks', 'xyz123'),
+        'https://books.google.com/books?id=xyz123');
     expect(buildSourceUrl('Simkl', '42'), 'https://simkl.com/42');
     expect(buildSourceUrl('OpenLibrary', '/works/OL1'), 'https://openlibrary.org/works/OL1');
     expect(buildSourceUrl('OpenLibrary', 'works/OL1'), 'https://openlibrary.org/works/OL1');

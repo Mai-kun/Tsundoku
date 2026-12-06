@@ -86,9 +86,14 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
         _localEpisodesWatched = next < 0 ? 0 : next;
       });
       ref.read(seriesProgressControllerProvider).stepSeriesEpisodes(
-            item,
+            item.copyWithFields(totalEpisodesWatched: _localEpisodesWatched - delta),
             delta,
             onCommitted: (id) => props.onProgressCommitted?.call(),
+            onStatusChange: props.onStatusChange,
+            onReverted: (reverted) {
+              if (!mounted) return;
+              setState(() => _localEpisodesWatched = reverted);
+            },
           );
       // Absolute value, not a delta: the controller has already applied the
       // step to item, so a parent that added delta again would double-count.

@@ -113,18 +113,25 @@ public static class ImportMatchScorer
 
         int best = 0;
 
-        // Materialize the candidate's names once: CandidateTitles runs a regex per name, and the
-        // nested loop below would otherwise re-run it for every stored title of the item.
-        var candidateTitles = CandidateTitles(candidate).ToList();
+        // Materialize titles once so HasDirectQueryMatch avoids rerunning title extraction and stripping.
+        var candidateTitles = new List<string>(4);
+        foreach (var candName in CandidateTitles(candidate))
+        {
+            if (!string.IsNullOrWhiteSpace(candName)) candidateTitles.Add(candName);
+        }
+
+        var itemTitles = new List<string>(4);
+        foreach (var itemName in ItemTitles(item))
+        {
+            if (!string.IsNullOrWhiteSpace(itemName)) itemTitles.Add(itemName);
+        }
 
         // Every stored name against every source name, so a romaji row can match an English hit and
         // vice versa; the title heuristics take the single best pair rather than stacking.
-        foreach (var itemName in ItemTitles(item))
+        foreach (var itemName in itemTitles)
         {
-            if (string.IsNullOrWhiteSpace(itemName)) continue;
             foreach (var candName in candidateTitles)
             {
-                if (string.IsNullOrWhiteSpace(candName)) continue;
                 var score = TitlePairScore(itemName, candName);
                 if (score > best)
                 {
@@ -134,7 +141,7 @@ public static class ImportMatchScorer
         }
 
         // Direct search result base score >= 40% (eliminates false 0% for API matches with shared query tokens)
-        if (best == 0 && HasDirectQueryMatch(item, candidate))
+        if (best == 0 && HasDirectQueryMatch(itemTitles, candidateTitles))
         {
             best = SimilarTitleBonus;
         }
@@ -255,35 +262,40 @@ public static class ImportMatchScorer
         var rankBySource = sourcePriorities is { Count: > 0 } ? BuildSourceRank(sourcePriorities) : null;
         var topSource = sourcePriorities is { Count: > 0 } ? sourcePriorities[0] : null;
 
-        var scored = candidates
-            .Select(candidate =>
+        var scored = new List<ScoredCandidate>(candidates.Count);
+        ScoredCandidate? primary = null;
+        foreach (var candidate in candidates)
+        {
+            var score = ScoreCandidate(item, candidate, out var hasContradiction);
+            var s = new ScoredCandidate(candidate, score, hasContradiction);
+            scored.Add(s);
+
+            if (topSource is not null
+                && string.Equals(candidate.ExternalSource, topSource, StringComparison.OrdinalIgnoreCase)
+                && (primary is null || score > primary.Score))
             {
-                var score = ScoreCandidate(item, candidate, out var hasContradiction);
-                return new ScoredCandidate(candidate, score, hasContradiction);
-            })
-            .ToList();
+                primary = s;
+            }
+        }
 
         // Победа приоритетного источника при автовыборе: кандидат из первого источника в
         // настройках (например, AniList) с надёжным баллом (>= 60) автоматически побеждает любого
         // кандидата из более низких источников (например, Shikimori), если удовлетворяет защитному барьеру.
-        if (topSource is not null)
+        if (primary is not null && primary.Score >= ConfidentAloneScore && CanAutoMatch(item, primary) && !HasHomonymConflict(primary, scored))
         {
-            var primary = scored
-                .Where(scored => string.Equals(scored.Candidate.ExternalSource, topSource, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(scored => scored.Score)
-                .FirstOrDefault();
-            if (primary is not null && primary.Score >= ConfidentAloneScore && CanAutoMatch(item, primary) && !HasHomonymConflict(primary, scored))
-            {
-                return MatchVerdict.Confident(primary.Candidate);
-            }
+            return MatchVerdict.Confident(primary.Candidate);
         }
 
         // Строгая сортировка кандидатов: 1) индекс источника в sourcePriorities,
         // 2) внутри одного источника — по баллу совпадения.
-        var ranked = scored
-            .OrderBy(scored => rankBySource is not null && scored.Candidate.ExternalSource is not null && rankBySource.TryGetValue(scored.Candidate.ExternalSource, out var rank) ? rank : int.MaxValue)
-            .ThenByDescending(scored => scored.Score)
-            .ToList();
+        var ranked = new List<ScoredCandidate>(scored);
+        ranked.Sort((a, b) =>
+        {
+            var aRank = rankBySource is not null && a.Candidate.ExternalSource is not null && rankBySource.TryGetValue(a.Candidate.ExternalSource, out var ra) ? ra : int.MaxValue;
+            var bRank = rankBySource is not null && b.Candidate.ExternalSource is not null && rankBySource.TryGetValue(b.Candidate.ExternalSource, out var rb) ? rb : int.MaxValue;
+            var rankCmp = aRank.CompareTo(bRank);
+            return rankCmp != 0 ? rankCmp : b.Score.CompareTo(a.Score);
+        });
 
         var best = ranked[0];
         var runnerUp = ranked.Count > 1 ? ranked[1].Score : 0;
@@ -297,7 +309,7 @@ public static class ImportMatchScorer
         if (beatenByPeers)
         {
             var tieBroken = ranked.Count > 1
-                ? BreakCrossSourceTie(ranked[0], ranked[1], sourcePriorities)
+                ? BreakCrossSourceTie(ranked[0], ranked[1], rankBySource)
                 : null;
             if (tieBroken is not null)
             {
@@ -308,7 +320,7 @@ public static class ImportMatchScorer
                 }
             }
 
-            return MatchVerdict.Ambiguous([.. ranked.Take(12).Select(scored => scored.Candidate)]);
+            return MatchVerdict.Ambiguous(TakeTopCandidates(ranked, 12));
         }
 
         var aloneButStrong = best.Score >= ConfidentAloneScore && best.Score - runnerUp >= NearMissGap;
@@ -317,12 +329,23 @@ public static class ImportMatchScorer
             return MatchVerdict.Confident(best.Candidate);
         }
 
-        return MatchVerdict.Ambiguous([.. ranked.Take(12).Select(scored => scored.Candidate)]);
+        return MatchVerdict.Ambiguous(TakeTopCandidates(ranked, 12));
+    }
+
+    private static ExternalMediaDto[] TakeTopCandidates(List<ScoredCandidate> ranked, int maxCount)
+    {
+        var take = Math.Min(maxCount, ranked.Count);
+        var arr = new ExternalMediaDto[take];
+        for (var i = 0; i < take; i++)
+        {
+            arr[i] = ranked[i].Candidate;
+        }
+        return arr;
     }
 
     private static Dictionary<string, int> BuildSourceRank(IReadOnlyList<string> sourcePriorities)
     {
-        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var rank = new Dictionary<string, int>(sourcePriorities.Count, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < sourcePriorities.Count; i++)
         {
             rank.TryAdd(sourcePriorities[i], i);
@@ -339,7 +362,7 @@ public static class ImportMatchScorer
     private static ExternalMediaDto? BreakCrossSourceTie(
         ScoredCandidate first,
         ScoredCandidate second,
-        IReadOnlyList<string>? sourcePriorities)
+        Dictionary<string, int>? rankBySource)
     {
         if (first.Score < ConfidentAloneScore || second.Score < ConfidentAloneScore)
         {
@@ -351,19 +374,13 @@ public static class ImportMatchScorer
             return null;
         }
 
-        if (sourcePriorities is null || sourcePriorities.Count == 0)
+        if (rankBySource is null || rankBySource.Count == 0)
         {
             return null;
         }
 
-        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < sourcePriorities.Count; i++)
-        {
-            rank.TryAdd(sourcePriorities[i], i);
-        }
-
-        var firstRank = first.Candidate.ExternalSource is null || !rank.TryGetValue(first.Candidate.ExternalSource, out var a) ? int.MaxValue : a;
-        var secondRank = second.Candidate.ExternalSource is null || !rank.TryGetValue(second.Candidate.ExternalSource, out var b) ? int.MaxValue : b;
+        var firstRank = first.Candidate.ExternalSource is null || !rankBySource.TryGetValue(first.Candidate.ExternalSource, out var a) ? int.MaxValue : a;
+        var secondRank = second.Candidate.ExternalSource is null || !rankBySource.TryGetValue(second.Candidate.ExternalSource, out var b) ? int.MaxValue : b;
 
         return firstRank == secondRank ? null : firstRank < secondRank ? first.Candidate : second.Candidate;
     }
@@ -473,18 +490,15 @@ public static class ImportMatchScorer
         return list;
     }
 
-    private static bool HasDirectQueryMatch(MediaItem item, ExternalMediaDto candidate)
+    private static bool HasDirectQueryMatch(List<string> itemTitles, List<string> candidateTitles)
     {
-        foreach (var itemName in ItemTitles(item))
+        foreach (var itemName in itemTitles)
         {
-            if (string.IsNullOrWhiteSpace(itemName)) continue;
             var itemTokens = Tokens(itemName);
             if (itemTokens.Count == 0) continue;
 
-            foreach (var candName in CandidateTitles(candidate))
+            foreach (var candName in candidateTitles)
             {
-                if (string.IsNullOrWhiteSpace(candName)) continue;
-
                 // Subtitle split: if candidate has a colon/dash/slash, check base title
                 var splitIdx = candName.IndexOfAny([':', '—', '–', '/']);
                 if (splitIdx > 0)
@@ -501,9 +515,15 @@ public static class ImportMatchScorer
                 var candTokens = Tokens(candName);
                 if (candTokens.Count == 0) continue;
 
-                var maxTokens = Math.Max(itemTokens.Count, candTokens.Count);
-                var sharedCount = itemTokens.Count(t =>
-                    t.Length >= 3 && candTokens.Contains(t, StringComparer.OrdinalIgnoreCase));
+                var sharedCount = 0;
+                for (var i = 0; i < itemTokens.Count; i++)
+                {
+                    var t = itemTokens[i];
+                    if (t.Length >= 3 && candTokens.Contains(t, StringComparer.OrdinalIgnoreCase))
+                    {
+                        sharedCount++;
+                    }
+                }
                 if (sharedCount >= 2 && (sharedCount / (double)itemTokens.Count) >= 0.8)
                 {
                     if (splitIdx < 0 && (candTokens.Count - sharedCount) > 1)

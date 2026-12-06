@@ -38,6 +38,29 @@ public static class CustomImportParser
         var originalTitle = NullIfEmpty(Get(row, "originaltitle", "original_title", "native_title", "нативное"));
         var externalId = NullIfEmpty(Get(row, "externalid", "external_id", "id_источника"));
         var externalSource = NullIfEmpty(Get(row, "externalsource", "external_source", "источник"));
+        var externalUrl = NullIfEmpty(Get(row, "externalurl", "external_url", "url", "ссылка"));
+        var altRaw = NullIfEmpty(Get(row, "alternativetitles", "alternative_titles", "alttitles", "alt_titles", "synonyms", "альтернативные_названия"));
+        var altList = new List<string?> { romaji, originalTitle };
+        if (altRaw is not null)
+        {
+            if (altRaw.StartsWith('['))
+            {
+                try
+                {
+                    var parsedAlts = global::System.Text.Json.JsonSerializer.Deserialize(altRaw, Common.Json.AppJsonSerializerContext.Default.ListString);
+                    if (parsedAlts is not null) altList.AddRange(parsedAlts);
+                }
+                catch
+                {
+                    altList.AddRange(altRaw.Split([';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                }
+            }
+            else
+            {
+                altList.AddRange(altRaw.Split([';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+        }
+        var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. altList]);
 
         var rating = Double(row, "rating", "external_rating", "externalrating", "рейтинг");
         var score = Number(row, "score", "оценка");
@@ -77,7 +100,9 @@ public static class CustomImportParser
             FolderName: folderName,
             SourceProvider: "custom",
             SourceSiteName: externalSource ?? "Custom",
-            SourceListName: folderName ?? MangalibParser.DefaultListNameForStatus(status, type));
+            SourceListName: folderName ?? MangalibParser.DefaultListNameForStatus(status, type),
+            AlternativeTitles: alternativeTitles,
+            ExternalUrl: externalUrl);
     }
 
     private static string? Type(string value) => value.Trim().ToLowerInvariant() switch

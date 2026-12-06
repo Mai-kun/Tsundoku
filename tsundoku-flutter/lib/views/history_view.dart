@@ -24,6 +24,12 @@ import '../shared/ui/segmented_control.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/history_formatters.dart';
+import '../shared/utils/swr_cache.dart';
+
+final _historyChronicleSwrProvider =
+    Provider<SwrCache<List<MediaItem>>>((_) => SwrCache());
+final _historyEventsSwrProvider =
+    Provider<SwrCache<List<HistoryEvent>>>((_) => SwrCache());
 
 class HistoryView extends ConsumerStatefulWidget {
   final int refreshKey;
@@ -51,6 +57,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   bool _clearing = false;
   String? _deletingId;
   int _eventsSequence = 0;
+  final Set<String> _loadedEventsKeys = <String>{};
 
   // ── Chronicle tab state ────────────────────────────────────────────────
   TimelineScale _scale = 'months'; // 'months' | 'years'
@@ -61,9 +68,17 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   bool _loadingItems = true;
   Object? _loadItemsError;
   int _itemsSequence = 0;
+  ChronicleResult? _memoChronicle;
+  List<MediaItem>? _memoChronicleItems;
+  TimelineCategoryFilter? _memoChronicleCategory;
+  bool? _memoChronicleInProgress;
 
   bool _undatedExpanded = false;
+  bool _showAllEvents = false;
   final Map<int, GlobalKey> _yearKeys = {};
+  final Set<int> _expandedYears = <int>{};
+  final Set<int> _expandedMonthYears = <int>{};
+  int? _autoExpandedLatestYear;
 
   @override
   void initState() {
@@ -75,24 +90,31 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   void didUpdateWidget(covariant HistoryView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshKey != widget.refreshKey) {
+      _loadedEventsKeys.clear();
       if (_activeTab == 'chronicle') {
         _loadAllItems(++_itemsSequence);
       } else {
-        _loadEvents(++_eventsSequence);
+        _loadEvents(++_eventsSequence, forceRefresh: true);
       }
     }
   }
 
   // ── Network: Chronicle items ───────────────────────────────────────────
   Future<void> _loadAllItems(int sequence) async {
+    final chronicleCache = ref.read(_historyChronicleSwrProvider);
+    final cached = chronicleCache.peek('all');
+    if (cached != null && _allItems.isEmpty) {
+      _allItems = cached;
+    }
     setState(() {
-      _loadingItems = true;
+      _loadingItems = _allItems.isEmpty;
       _loadItemsError = null;
     });
 
     try {
       final data = await ref.read(apiClientProvider).getMedia();
       if (!mounted) return;
+      chronicleCache.set('all', data);
       if (sequence == _itemsSequence) {
         setState(() {
           _allItems = data;
@@ -115,17 +137,30 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   // ── Network: Activity events ───────────────────────────────────────────
-  Future<void> _loadEvents(int sequence) async {
+  Future<void> _loadEvents(int sequence, {bool forceRefresh = false}) async {
+    final eventsCache = ref.read(_historyEventsSwrProvider);
+    final cacheKey = _selectedDate;
+    final freshKey = '$cacheKey|${widget.refreshKey}';
+    final cached = eventsCache.peek(cacheKey);
+    final isFresh = !forceRefresh &&
+        cached != null &&
+        _loadedEventsKeys.contains(freshKey);
+    if (cached != null) {
+      _events = cached;
+    }
     setState(() {
-      _loadingEvents = true;
+      _loadingEvents = cached == null && _events.isEmpty;
       _loadEventsError = null;
     });
+    if (isFresh) return;
 
     try {
       final nextEvents = await ref.read(apiClientProvider).getHistoryEvents(
             date: _selectedDate.isNotEmpty ? _selectedDate : null,
           );
       if (!mounted) return;
+      eventsCache.set(cacheKey, nextEvents);
+      _loadedEventsKeys.add(freshKey);
       if (sequence == _eventsSequence) {
         setState(() {
           _events = nextEvents;
@@ -144,12 +179,14 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   void _retryEvents() {
-    _loadEvents(++_eventsSequence);
+    _loadEvents(++_eventsSequence, forceRefresh: true);
   }
 
   void _switchTab(String tab) {
     if (_activeTab == tab) return;
-    setState(() => _activeTab = tab);
+    setState(() {
+      _activeTab = tab;
+    });
     if (tab == 'activity') {
       _loadEvents(++_eventsSequence);
     }
@@ -247,43 +284,59 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   void _scrollToYear(int year) {
-    final key = _yearKeys[year];
-    if (key?.currentContext != null) {
-      Scrollable.ensureVisible(
-        key!.currentContext!,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-        alignment: 0.0,
+    setState(() => _expandedYears.add(year));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final key = _yearKeys[year];
+      if (key?.currentContext != null) {
+        Scrollable.ensureVisible(
+          key!.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignment: 0.0,
+        );
+      }
+    });
+  }
+
+  // Cached per-locale formatters so row/month rendering avoids repeated intl setup.
+  static final Set<String> _initializedLocales = <String>{};
+  static final Map<String, ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})>
+      _localeFormats = <String, ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})>{};
+
+  static ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD}) _formatsFor(Locale locale) {
+    final loc = locale.wire;
+    return _localeFormats.putIfAbsent(loc, () {
+      if (_initializedLocales.add(loc)) {
+        initializeDateFormatting(loc, null);
+      }
+      return (
+        yMMMd: DateFormat.yMMMd(loc),
+        hm: DateFormat.Hm(loc),
+        mmmm: DateFormat.MMMM(loc),
+        mmmD: DateFormat.MMMd(loc),
       );
-    }
+    });
   }
 
   // ── Formatters ─────────────────────────────────────────────────────────
   String _formatDate(String value, Locale locale) {
     try {
-      initializeDateFormatting(locale.wire, null);
+      final fmt = _formatsFor(locale);
       final dt = DateTime.parse(value).toLocal();
-      final loc = locale.wire;
-      final dateStr = DateFormat.yMMMd(loc).format(dt);
-      final timeStr = DateFormat.Hm(loc).format(dt);
-      return '$dateStr, $timeStr';
+      return '${fmt.yMMMd.format(dt)}, ${fmt.hm.format(dt)}';
     } catch (_) {
       return value;
     }
   }
 
   String _monthName(int month, Locale locale) {
-    initializeDateFormatting(locale.wire, null);
-    final loc = locale.wire;
-    final raw = DateFormat.MMMM(loc).format(DateTime(2000, month + 1, 1));
+    final raw = _formatsFor(locale).mmmm.format(DateTime(2000, month + 1, 1));
     if (raw.isEmpty) return raw;
     return raw[0].toUpperCase() + raw.substring(1);
   }
 
   String _shortDate(DateTime date, Locale locale) {
-    initializeDateFormatting(locale.wire, null);
-    final loc = locale.wire;
-    return DateFormat.MMMd(loc).format(date);
+    return _formatsFor(locale).mmmD.format(date);
   }
 
   String _typeLabel(MediaItem item, Translations t) {
@@ -295,17 +348,30 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     return t['types.${item.type.wire}'] as String;
   }
 
+  ChronicleResult _chronicleForBuild() {
+    if (_memoChronicle == null ||
+        !identical(_memoChronicleItems, _allItems) ||
+        _memoChronicleCategory != _categoryFilter ||
+        _memoChronicleInProgress != _includeInProgress) {
+      _memoChronicleItems = _allItems;
+      _memoChronicleCategory = _categoryFilter;
+      _memoChronicleInProgress = _includeInProgress;
+      _memoChronicle = buildChronicle(
+        _allItems,
+        category: _categoryFilter,
+        includeInProgress: _includeInProgress,
+      );
+    }
+    return _memoChronicle!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final tokens = Theme.of(context).extension<TsundokuTheme>()!;
 
-    final chronicle = buildChronicle(
-      _allItems,
-      category: _categoryFilter,
-      includeInProgress: _includeInProgress,
-    );
+    final chronicle = _activeTab == 'chronicle' ? _chronicleForBuild() : null;
 
     return Align(
       alignment: Alignment.topCenter,
@@ -318,11 +384,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               _buildTopBar(context, t, tokens),
               const SizedBox(height: 20),
 
-              // ── Tab content ─────────────────────────────────────────────
-              if (_activeTab == 'chronicle')
-                _buildChronicleTab(t, locale, tokens, chronicle)
-              else
-                _buildActivityTab(t, locale, tokens),
+              // ── Tab content (memoized _memoChronicle + cached events prevent 5000-item relayout) ──
+              RepaintBoundary(
+                child: _activeTab == 'chronicle' && chronicle != null
+                    ? _buildChronicleTab(t, locale, tokens, chronicle)
+                    : _buildActivityTab(t, locale, tokens),
+              ),
             ],
           ),
         ),
@@ -386,7 +453,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               setState(() {
                 _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
               });
-              _loadEvents(++_eventsSequence);
+              _loadEvents(++_eventsSequence, forceRefresh: true);
             }
           },
           borderRadius: BorderRadius.circular(8),
@@ -423,7 +490,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           InkWell(
             onTap: () {
               setState(() => _selectedDate = '');
-              _loadEvents(++_eventsSequence);
+              _loadEvents(++_eventsSequence, forceRefresh: true);
             },
             borderRadius: BorderRadius.circular(8),
             child: Container(
@@ -754,8 +821,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final yg in chronicle.years) ...[
-                  _buildYearSection(yg, t, locale, tokens),
+                for (var idx = 0; idx < chronicle.years.length; idx++) ...[
+                  _buildYearSection(
+                    chronicle.years[idx],
+                    t,
+                    locale,
+                    tokens,
+                    isFirstYear: idx == 0,
+                    lazyCollapseOlderYears: _allItems.length > 120,
+                  ),
                   const SizedBox(height: 40),
                 ],
 
@@ -774,9 +848,17 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     ChronicleYearGroup yg,
     Translations t,
     Locale locale,
-    TsundokuTheme tokens,
-  ) {
+    TsundokuTheme tokens, {
+    bool isFirstYear = false,
+    bool lazyCollapseOlderYears = false,
+  }) {
     final key = _yearKeys.putIfAbsent(yg.year, () => GlobalKey());
+    if (isFirstYear && _autoExpandedLatestYear != yg.year) {
+      _autoExpandedLatestYear = yg.year;
+      _expandedYears.add(yg.year);
+    }
+    final isExpanded =
+        !lazyCollapseOlderYears || _expandedYears.contains(yg.year);
 
     return Container(
       key: key,
@@ -896,71 +978,88 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       ),
       const SizedBox(height: 16),
 
-      if (_scale == 'months')
-        // By-month view
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: yg.months.map((mg) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Month label + count
-                  Stack(
-                    clipBehavior: Clip.none,
+      if (!isExpanded)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _HistoryExpandChip(
+            label: t.views.yearSummaryCount(count: yg.totalCount),
+            icon: LucideIcons.chevronDown,
+            tokens: tokens,
+            onTap: () => setState(() => _expandedYears.add(yg.year)),
+          ),
+        )
+      else if (_scale == 'months') ...[
+        Builder(builder: (context) {
+          final showMonthLimit = lazyCollapseOlderYears &&
+                  yg.months.length > 3 &&
+                  !_expandedMonthYears.contains(yg.year)
+              ? 3
+              : yg.months.length;
+          final visibleMonths = yg.months.take(showMonthLimit).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final mg in visibleMonths)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Positioned(
-                        left: -25,
-                        top: 4,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: tokens.accent.withAlpha(150),
-                            border:
-                                Border.all(color: tokens.bgCanvas, width: 2),
-                          ),
-                        ),
-                      ),
-                      Row(
+                      // Month label + count
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Text(
-                            _monthName(mg.month, locale),
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: tokens.textPrimary.withAlpha(204),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: tokens.bgSurface,
-                              borderRadius: BorderRadius.circular(999),
-                              border:
-                                  Border.all(color: Colors.white.withAlpha(26)),
-                            ),
-                            child: Text(
-                              mg.entries.length.toString(),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.textMuted,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
+                          Positioned(
+                            left: -25,
+                            top: 4,
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: tokens.accent.withAlpha(150),
+                                border: Border.all(
+                                    color: tokens.bgCanvas, width: 2),
                               ),
                             ),
                           ),
+                          Row(
+                            children: [
+                              Text(
+                                _monthName(mg.month, locale),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: tokens.textPrimary.withAlpha(204),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: tokens.bgSurface,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                      color: Colors.white.withAlpha(26)),
+                                ),
+                                child: Text(
+                                  mg.entries.length.toString(),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: tokens.textMuted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                      const SizedBox(height: 12),
 
                       // Month cards grid
                       LayoutBuilder(
@@ -1001,10 +1100,21 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                       ),
                     ],
                   ),
-                );
-              }).toList(),
-            )
-          else
+                ),
+              if (showMonthLimit < yg.months.length)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _HistoryExpandChip(
+                    label: '+${yg.months.length - showMonthLimit}',
+                    tokens: tokens,
+                    onTap: () =>
+                        setState(() => _expandedMonthYears.add(yg.year)),
+                  ),
+                ),
+            ],
+          );
+        }),
+      ] else
             // By-year mosaic view
             LayoutBuilder(
               builder: (context, constraints) {
@@ -1227,36 +1337,57 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tokens.borderSubtle),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: _events.length,
-        separatorBuilder: (context, index) => Divider(
-          height: 1,
-          thickness: 1,
-          color: Colors.white.withAlpha(13), // white/5
+    final visibleCount = _showAllEvents || _events.length <= 50
+        ? _events.length
+        : 50;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: tokens.bgSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: tokens.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visibleCount,
+            separatorBuilder: (context, index) => Divider(
+              height: 1,
+              thickness: 1,
+              color: Colors.white.withAlpha(13), // white/5
+            ),
+            itemBuilder: (context, index) {
+              final event = _events[index];
+              return _ActivityLogRow(
+                event: event,
+                eventLabel: formatHistoryEventLabel(event, t),
+                dateLabel: _formatDate(event.createdAt, locale),
+                isDeleting: _deletingId == event.id,
+                disableDelete: _deletingId != null,
+                onOpenMedia: widget.onOpenMedia,
+                onDelete: () => _handleDeleteEvent(event),
+                tokens: tokens,
+              );
+            },
+          ),
         ),
-        itemBuilder: (context, index) {
-          final event = _events[index];
-          return _ActivityLogRow(
-            event: event,
-            eventLabel: formatHistoryEventLabel(event, t),
-            dateLabel: _formatDate(event.createdAt, locale),
-            isDeleting: _deletingId == event.id,
-            disableDelete: _deletingId != null,
-            onOpenMedia: widget.onOpenMedia,
-            onDelete: () => _handleDeleteEvent(event),
-            tokens: tokens,
-          );
-        },
-      ),
+        if (!_showAllEvents && _events.length > 50)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Align(
+              alignment: Alignment.center,
+              child: _HistoryExpandChip(
+                label: '+${_events.length - 50}',
+                tokens: tokens,
+                onTap: () => setState(() => _showAllEvents = true),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1621,6 +1752,72 @@ class _MiniCard extends StatelessWidget {
         style: TextStyle(
           fontSize: 8,
           color: tokens.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryExpandChip extends StatefulWidget {
+  final String label;
+  final IconData? icon;
+  final TsundokuTheme tokens;
+  final VoidCallback onTap;
+
+  const _HistoryExpandChip({
+    required this.label,
+    required this.tokens,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  State<_HistoryExpandChip> createState() => _HistoryExpandChipState();
+}
+
+class _HistoryExpandChipState extends State<_HistoryExpandChip> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tokens;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: _hovered ? t.bgHover : t.bgSurface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: _hovered
+                  ? t.accent.withAlpha(102)
+                  : Colors.white.withAlpha(26),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: 14, color: t.accentSoft),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: widget.icon != null ? t.textPrimary : t.accentSoft,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

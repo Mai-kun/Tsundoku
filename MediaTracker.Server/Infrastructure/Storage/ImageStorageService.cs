@@ -144,6 +144,7 @@ public sealed class ImageStorageService(
     public static HttpRequestMessage CreateImageRequest(string url)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
             var host = uri.Host;
@@ -173,6 +174,10 @@ public sealed class ImageStorageService(
                 // sees exactly one plain app agent (a doubled UA can still look browser-ish).
                 request.Headers.Remove("User-Agent");
                 request.Headers.TryAddWithoutValidation("User-Agent", "Tsundoku/1.0");
+            }
+            else
+            {
+                request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Tsundoku/1.0");
             }
         }
         return request;

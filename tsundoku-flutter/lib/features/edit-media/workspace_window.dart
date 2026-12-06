@@ -280,6 +280,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                   Expanded(
                     child: AnimatedOpacity(
                       duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
                       opacity: collapsed ? 0 : 1,
                       child: IgnorePointer(
                         ignoring: collapsed, // inert={collapsed}

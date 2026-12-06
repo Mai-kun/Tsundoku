@@ -1,8 +1,9 @@
-using MediaTracker.Server.Domain.Entities;
+using System.Data;
+using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
-using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Persistence.Franchises;
+using Microsoft.Data.Sqlite;
 
 namespace MediaTracker.Server.Features.Media.FindDuplicates;
 
@@ -52,100 +53,191 @@ public sealed class FindDuplicatesHandler(AppDbContext db, IFranchiseService fra
             return [];
         }
 
-        var queryNames = new List<string>();
-        foreach (var name in new[] { query.Title, query.RomajiTitle, query.OriginalTitle })
-        {
-            if (!string.IsNullOrWhiteSpace(name)) queryNames.Add(name.Trim());
-        }
+        var queryNames = new List<string>(3 + (query.Synonyms?.Count ?? 0));
+        AddTrimmed(queryNames, query.Title);
+        AddTrimmed(queryNames, query.RomajiTitle);
+        AddTrimmed(queryNames, query.OriginalTitle);
         if (query.Synonyms is { Count: > 0 })
         {
-            queryNames.AddRange(query.Synonyms.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+            foreach (var s in query.Synonyms) AddTrimmed(queryNames, s);
         }
-        var queryNameSet = queryNames
-            .Select(FranchiseService.NormalizeKey)
-            .Where(n => n.Length > 0)
-            .ToHashSet(StringComparer.Ordinal);
-        var queryRoots = queryNames
-            .Select(name => franchiseService.ExtractBaseTitle(name))
-            .Where(r => r is { Length: > 4 })
-            .Select(r => r!)
-            .ToHashSet(StringComparer.Ordinal);
 
-        var items = await db.LoadMediaItemsAsync(null, null, null, null, null, null, ct);
-        var candidates = new List<DuplicateCandidateDto>();
-
-        foreach (var item in items)
+        var queryNameSet = new HashSet<string>(queryNames.Count, StringComparer.Ordinal);
+        var queryRoots = new HashSet<string>(queryNames.Count, StringComparer.Ordinal);
+        foreach (var name in queryNames)
         {
-            var reason = MatchReason(item, query, queryNameSet, queryRoots);
+            var normalized = FranchiseService.NormalizeKey(name);
+            if (normalized.Length > 0) queryNameSet.Add(normalized);
+            var root = franchiseService.ExtractBaseTitle(name);
+            if (root is { Length: > 4 }) queryRoots.Add(root);
+        }
+
+        var conn = db.Connection;
+        if (conn.State != ConnectionState.Open) await conn.OpenAsync(ct);
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id, Title, MediaType, TvShow_IsAnime, Movie_IsAnime,
+                   ExternalSource, ExternalId, ReleaseYear, CoverUrl,
+                   OriginalTitle, AltTitles, Movie_RomajiTitle, TvShow_RomajiTitle, Manga_RomajiTitle
+            FROM MediaItems
+            WHERE NOT (SyncStatus = @needsReview AND substr(COALESCE(PendingMatchesJson, ''), 1, 1) = '{')
+            """;
+        cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
+
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var titleOrd = reader.GetOrdinal("Title");
+        var typeOrd = reader.GetOrdinal("MediaType");
+        var tvAnimeOrd = reader.GetOrdinal("TvShow_IsAnime");
+        var movieAnimeOrd = reader.GetOrdinal("Movie_IsAnime");
+        var extSourceOrd = reader.GetOrdinal("ExternalSource");
+        var extIdOrd = reader.GetOrdinal("ExternalId");
+        var yearOrd = reader.GetOrdinal("ReleaseYear");
+        var coverOrd = reader.GetOrdinal("CoverUrl");
+        var origTitleOrd = reader.GetOrdinal("OriginalTitle");
+        var altTitlesOrd = reader.GetOrdinal("AltTitles");
+        var movieRomajiOrd = reader.GetOrdinal("Movie_RomajiTitle");
+        var tvRomajiOrd = reader.GetOrdinal("TvShow_RomajiTitle");
+        var mangaRomajiOrd = reader.GetOrdinal("Manga_RomajiTitle");
+
+        var candidates = new List<DuplicateCandidateDto>();
+        var itemNames = new List<string>(8);
+        var queryExtId = query.ExternalId?.Trim();
+        var queryExtSource = query.ExternalSource?.Trim();
+        var hasQueryExternal = !string.IsNullOrEmpty(queryExtId) && !string.IsNullOrEmpty(queryExtSource);
+
+        while (await reader.ReadAsync(ct))
+        {
+            var extSource = reader.IsDBNull(extSourceOrd) ? null : reader.GetString(extSourceOrd);
+            var extId = reader.IsDBNull(extIdOrd) ? null : reader.GetString(extIdOrd);
+            var title = reader.GetString(titleOrd);
+            var rawType = reader.GetString(typeOrd);
+            var releaseYear = reader.IsDBNull(yearOrd) ? (int?)null : reader.GetInt32(yearOrd);
+            var romaji = ResolveRomaji(rawType, reader, mangaRomajiOrd, movieRomajiOrd, tvRomajiOrd);
+            var originalTitle = reader.IsDBNull(origTitleOrd) ? null : reader.GetString(origTitleOrd);
+            var altTitles = reader.IsDBNull(altTitlesOrd) ? null : reader.GetString(altTitlesOrd);
+
+            var reason = MatchReason(
+                title,
+                originalTitle,
+                romaji,
+                altTitles,
+                extSource,
+                extId,
+                releaseYear,
+                hasQueryExternal,
+                queryExtSource,
+                queryExtId,
+                query.ReleaseYear,
+                queryNameSet,
+                queryRoots,
+                itemNames);
             if (reason is null) continue;
 
+            var apiType = MapApiType(rawType);
+            var isAnime = (apiType == "tvshow" && !reader.IsDBNull(tvAnimeOrd) && reader.GetBoolean(tvAnimeOrd))
+                || (apiType == "movie" && !reader.IsDBNull(movieAnimeOrd) && reader.GetBoolean(movieAnimeOrd));
+
             candidates.Add(new DuplicateCandidateDto(
-                item.Id,
-                item.Title,
-                MediaResponseMapper.GetType(item),
-                item is TvShow { IsAnime: true } or Movie { IsAnime: true },
-                item.ExternalSource,
-                item.ExternalId,
-                item.ReleaseYear,
-                item.CoverUrl,
+                Guid.Parse(reader.GetString(idOrd)),
+                title,
+                apiType,
+                isAnime,
+                extSource,
+                extId,
+                releaseYear,
+                reader.IsDBNull(coverOrd) ? null : reader.GetString(coverOrd),
                 reason));
         }
 
         return candidates;
     }
 
-    private string? MatchReason(
-        MediaItem item,
-        FindDuplicatesQuery query,
-        HashSet<string> queryNameSet,
-        HashSet<string> queryRoots)
+    private static void AddTrimmed(List<string> list, string? value)
     {
-        // Same provider record — the definition of a duplicate.
-        if (!string.IsNullOrWhiteSpace(item.ExternalId)
-            && !string.IsNullOrWhiteSpace(item.ExternalSource)
-            && !string.IsNullOrWhiteSpace(query.ExternalId)
-            && !string.IsNullOrWhiteSpace(query.ExternalSource)
-            && string.Equals(item.ExternalId.Trim(), query.ExternalId.Trim(), StringComparison.OrdinalIgnoreCase)
-            && string.Equals(item.ExternalSource.Trim(), query.ExternalSource.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(value)) list.Add(value.Trim());
+    }
+
+    private static string? ResolveRomaji(
+        string mediaType,
+        global::System.Data.Common.DbDataReader reader,
+        int mangaOrd,
+        int movieOrd,
+        int tvOrd)
+    {
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Manga, StringComparison.OrdinalIgnoreCase))
+            return reader.IsDBNull(mangaOrd) ? null : reader.GetString(mangaOrd);
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Movie, StringComparison.OrdinalIgnoreCase))
+            return reader.IsDBNull(movieOrd) ? null : reader.GetString(movieOrd);
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.TvShow, StringComparison.OrdinalIgnoreCase))
+            return reader.IsDBNull(tvOrd) ? null : reader.GetString(tvOrd);
+        return null;
+    }
+
+    private static string MapApiType(string mediaType)
+    {
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Game, StringComparison.OrdinalIgnoreCase)) return "game";
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Book, StringComparison.OrdinalIgnoreCase)) return "book";
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Manga, StringComparison.OrdinalIgnoreCase)) return "manga";
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.Movie, StringComparison.OrdinalIgnoreCase)) return "movie";
+        if (mediaType.Equals(SqliteSchemaInitializer.MediaTypes.TvShow, StringComparison.OrdinalIgnoreCase)) return "tvshow";
+        return mediaType.ToLowerInvariant();
+    }
+
+    private string? MatchReason(
+        string title,
+        string? originalTitle,
+        string? romajiTitle,
+        string? altTitles,
+        string? extSource,
+        string? extId,
+        int? releaseYear,
+        bool hasQueryExternal,
+        string? queryExtSource,
+        string? queryExtId,
+        int? queryReleaseYear,
+        HashSet<string> queryNameSet,
+        HashSet<string> queryRoots,
+        List<string> itemNames)
+    {
+        if (hasQueryExternal
+            && !string.IsNullOrWhiteSpace(extId)
+            && !string.IsNullOrWhiteSpace(extSource)
+            && string.Equals(extId.Trim(), queryExtId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(extSource.Trim(), queryExtSource, StringComparison.OrdinalIgnoreCase))
         {
             return "same_source_record";
         }
 
-        var romaji = item switch
+        itemNames.Clear();
+        AddTrimmed(itemNames, title);
+        AddTrimmed(itemNames, romajiTitle);
+        AddTrimmed(itemNames, originalTitle);
+        if (!string.IsNullOrWhiteSpace(altTitles))
         {
-            Manga m => m.RomajiTitle,
-            Movie mv => mv.RomajiTitle,
-            TvShow tv => tv.RomajiTitle,
-            _ => null,
-        };
-        var itemNames = new List<string>();
-        foreach (var name in new[] { item.Title, romaji, item.OriginalTitle })
-        {
-            if (!string.IsNullOrWhiteSpace(name)) itemNames.Add(name.Trim());
-        }
-        itemNames.AddRange(MediaMetadataApplier.DeserializeAltTitles(item.AltTitles));
-        var itemNameSet = itemNames
-            .Select(FranchiseService.NormalizeKey)
-            .Where(n => n.Length > 0)
-            .ToHashSet(StringComparer.Ordinal);
-
-        // Full-name hit in any language: "Бездомный бог" is stored as an alt title of the AniList row.
-        if (itemNameSet.Overlaps(queryNameSet))
-        {
-            return "exact_name";
+            itemNames.AddRange(MediaMetadataApplier.DeserializeAltTitles(altTitles));
         }
 
-        // Same stripped base ("Noragami: Stray God" roots to "noragami"). Deliberately no prefix
-        // bridge: "Noragami" and "Noragami Aragoto" are different titles, not duplicates. A base
-        // hit with a different release year is a sequel season, not the same record, so the years
-        // must agree (or one side must be unknown) before it counts.
-        var itemRoots = itemNames
-            .Select(name => franchiseService.ExtractBaseTitle(name))
-            .Where(r => r is { Length: > 4 })
-            .Select(r => r!);
-        if (itemRoots.Any(queryRoots.Contains) && YearsCompatible(item.ReleaseYear, query.ReleaseYear))
+        foreach (var name in itemNames)
         {
-            return "base_title";
+            var normalized = FranchiseService.NormalizeKey(name);
+            if (normalized.Length > 0 && queryNameSet.Contains(normalized))
+            {
+                return "exact_name";
+            }
+        }
+
+        if (YearsCompatible(releaseYear, queryReleaseYear))
+        {
+            foreach (var name in itemNames)
+            {
+                var root = franchiseService.ExtractBaseTitle(name);
+                if (root is { Length: > 4 } && queryRoots.Contains(root))
+                {
+                    return "base_title";
+                }
+            }
         }
 
         return null;

@@ -562,13 +562,13 @@ public sealed class SocialLibMetadataProvider(
     {
         var value = url?.Trim();
         if (string.IsNullOrWhiteSpace(value)) return null;
-        if (value.StartsWith("//", StringComparison.Ordinal)) return $"https:{value}";
+        if (value.StartsWith("//", StringComparison.Ordinal)) return ExternalImageUrlFilter.SanitizeCoverUrl($"https:{value}");
         if (value.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase) || value.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
         {
-            return $"https://cover.cdnlibs.org/{value.TrimStart('/')}";
+            return ExternalImageUrlFilter.SanitizeCoverUrl($"https://cover.cdnlibs.org/{value.TrimStart('/')}");
         }
 
-        return value;
+        return ExternalImageUrlFilter.SanitizeCoverUrl(value);
     }
 
     private static (double? Score, int? Votes) ExtractRating(JsonElement elem)

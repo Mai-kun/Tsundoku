@@ -1858,6 +1858,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         opacity: disabled ? 0.5 : 1.0,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
           width: 44,
           height: 24,
           padding: const EdgeInsets.all(2),

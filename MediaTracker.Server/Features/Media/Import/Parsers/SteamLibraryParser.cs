@@ -65,7 +65,8 @@ public static class SteamLibraryParser
                     IsCustomFolder: !string.IsNullOrWhiteSpace(collectionName) ? true : null,
                     SourceProvider: "steam",
                     SourceSiteName: "Steam",
-                    SourceListName: sourceListName));
+                    SourceListName: sourceListName,
+                    ExternalUrl: !string.IsNullOrWhiteSpace(appId) ? $"https://store.steampowered.com/app/{appId}" : null));
             })
             .Where(entry => !string.IsNullOrWhiteSpace(entry.item.Title))
             // Random launches and refund-bait: below the threshold they are only noise in the list.

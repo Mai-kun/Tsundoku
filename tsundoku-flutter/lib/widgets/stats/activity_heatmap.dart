@@ -44,12 +44,21 @@ class ActivityHeatmap extends ConsumerWidget {
   static const double _gap = 4; // gap-1
   static const double _minGridWidth = 760; // min-w-[760px]
 
+  static final Set<String> _initializedLocales = <String>{};
+  static final Map<String, DateFormat> _tooltipFormats = <String, DateFormat>{};
+
+  static String _isoDay(DateTime date) {
+    final m = date.month < 10 ? '0${date.month}' : '${date.month}';
+    final d = date.day < 10 ? '0${date.day}' : '${date.day}';
+    return '${date.year}-$m-$d';
+  }
+
   List<_Cell> _cells(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final days = <_Cell>[];
     for (var i = 0; i < 365; i++) {
       final date = today.subtract(Duration(days: 364 - i));
-      final iso = DateFormat('yyyy-MM-dd').format(date);
+      final iso = _isoDay(date);
       days.add(_Cell(date, iso, dailyActivity[iso] ?? 0));
     }
     // JS getDay(): 0=воскресенье; смещение до понедельника.
@@ -61,10 +70,14 @@ class ActivityHeatmap extends ConsumerWidget {
   }
 
   String _formatDate(DateTime date, Locale locale) {
-    initializeDateFormatting(locale.wire, null);
-    // Intl.DateTimeFormat(locale, { day:'numeric', month:'short',
-    // year:'numeric' }).
-    return DateFormat('d MMM y', locale.wire).format(date);
+    final loc = locale.wire;
+    final fmt = _tooltipFormats.putIfAbsent(loc, () {
+      if (_initializedLocales.add(loc)) {
+        initializeDateFormatting(loc, null);
+      }
+      return DateFormat('d MMM y', loc);
+    });
+    return fmt.format(date);
   }
 
   @override
@@ -119,48 +132,50 @@ class ActivityHeatmap extends ConsumerWidget {
                 ? _minGridWidth
                 : available;
             final cellSize = (gridWidth - 52 * _gap) / 53;
-            final grid = Row(
-              children: [
-                for (var w = 0; w < 53; w++)
-                  Padding(
-                    padding: EdgeInsets.only(left: w == 0 ? 0 : _gap),
-                    child: Column(
-                      children: [
-                        for (var d = 0; d < 7; d++)
-                          Builder(builder: (context) {
-                            if (w * 7 + d >= cells.length) {
-                              return SizedBox(
-                                width: cellSize,
-                                height: cellSize,
-                              );
-                            }
-                            final cell = cells[w * 7 + d];
-                            if (cell.date == null) {
-                              return SizedBox(
-                                width: cellSize,
-                                height: cellSize,
-                              );
-                            }
-                            return Tooltip(
-                              message: t.stats.heatmapTooltip(date: _formatDate(cell.date!, locale), count: cell.count.round()),
-                              child: Container(
-                                margin:
-                                    const EdgeInsets.all(2), // m-0.5
-                                width: cellSize - 4,
-                                height: cellSize - 4,
-                                decoration: BoxDecoration(
-                                  borderRadius:
-                                      BorderRadius.circular(2),
-                                  color: _intensity(
-                                      cell.count, th.accentBright),
+            final grid = RepaintBoundary(
+              child: Row(
+                children: [
+                  for (var w = 0; w < 53; w++)
+                    Padding(
+                      padding: EdgeInsets.only(left: w == 0 ? 0 : _gap),
+                      child: Column(
+                        children: [
+                          for (var d = 0; d < 7; d++)
+                            Builder(builder: (context) {
+                              if (w * 7 + d >= cells.length) {
+                                return SizedBox(
+                                  width: cellSize,
+                                  height: cellSize,
+                                );
+                              }
+                              final cell = cells[w * 7 + d];
+                              if (cell.date == null) {
+                                return SizedBox(
+                                  width: cellSize,
+                                  height: cellSize,
+                                );
+                              }
+                              return Tooltip(
+                                message: t.stats.heatmapTooltip(date: _formatDate(cell.date!, locale), count: cell.count.round()),
+                                child: Container(
+                                  margin:
+                                      const EdgeInsets.all(2), // m-0.5
+                                  width: cellSize - 4,
+                                  height: cellSize - 4,
+                                  decoration: BoxDecoration(
+                                    borderRadius:
+                                        BorderRadius.circular(2),
+                                    color: _intensity(
+                                        cell.count, th.accentBright),
+                                  ),
                                 ),
-                              ),
-                            );
-                          }),
-                      ],
+                              );
+                            }),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
             if (available < _minGridWidth) {
               // overflow-x-auto.

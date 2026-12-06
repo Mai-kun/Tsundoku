@@ -1525,6 +1525,17 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get showTemplate => 'Показать пример шаблона';
 	@override String get skipDuplicates => 'Пропускать уже существующие тайтлы';
 	@override String get skipped => 'Пропущено дубликатов';
+	@override String get clarificationCard => 'Требуют уточнения';
+	@override String get openCard => 'Открыть карточку';
+	@override String get openClarify => 'В «Уточнить»';
+	@override String get emptyCategoryList => 'Нет тайтлов в этой категории.';
+	@override String alreadyInLibraryPercent({required String title, required num percent}) => 'уже в библиотеке как «${title}» (${percent}%)';
+	@override String alreadyInLibrarySimple({required String title}) => 'уже в библиотеке как «${title}»';
+	@override String similarToPercent({required String title, required num percent}) => 'похож на «${title}» (${percent}%)';
+	@override String get badgeImported => 'Импортирован';
+	@override String get badgeSkipped => 'Пропущен';
+	@override String get badgeMerged => 'Объединён';
+	@override String get badgeClarification => 'На уточнении';
 
 	/// Result banner line showing how many duplicate entries were skipped ({count})
 	@override String skippedDuplicatesWithCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
@@ -1830,6 +1841,12 @@ class _Translations$sort$ru extends Translations$sort$en {
 	@override String get rating => 'По рейтингу';
 	@override String get title => 'По алфавиту';
 	@override String get updated => 'По активности';
+	@override String get priorityTitle => 'Приоритет сортировки';
+	@override String get reset => 'Сбросить';
+	@override String get descending => 'По убыванию';
+	@override String get ascending => 'По возрастанию';
+	@override late final _Translations$sort$criteria$ru criteria = _Translations$sort$criteria$ru._(_root);
+	@override late final _Translations$sort$shortCriteria$ru shortCriteria = _Translations$sort$shortCriteria$ru._(_root);
 }
 
 // Path: staleTriage
@@ -2862,6 +2879,19 @@ class _Translations$importModal$preview$ru extends Translations$importModal$prev
 	@override String get deselectAllVisible => 'Снять выбор с видимых';
 	@override String get uncheckExisting => 'Снять галочки с уже существующих в медиатеке';
 	@override String get alreadyInLibrary => 'Уже в медиатеке';
+	@override String alreadyInLibraryNamed({required String title}) => 'Уже в библиотеке: «${title}»';
+	@override String newFilterChip({required num count}) => 'Новые (${count})';
+	@override String existingFilterChip({required num count}) => 'Уже в библиотеке (${count})';
+	@override String clarifyFilterChip({required num count}) => 'Требуют уточнения (${count})';
+	@override String get probableDuplicateBadge => 'Возможный дубликат';
+	@override String get importSideLabel => 'Импорт:';
+	@override String get librarySideLabel => 'В библиотеке:';
+	@override String get actionMerge => 'Объединить';
+	@override String get actionClarify => 'В «Уточнить»';
+	@override String get actionCreateNew => 'Добавить отдельно';
+	@override String get actionSkip => 'Пропустить';
+	@override String matchPercentBadge({required num percent}) => '${percent}% совпадение';
+	@override String ratingLabel({required num score}) => 'Оценка: ${score}';
 	@override String get emptyFilter => 'По текущим фильтрам тайтлов не найдено';
 	@override String get cancel => 'Отмена';
 	@override String commitButton({required num count}) => 'Импортировать выбранные (${count})';
@@ -3346,6 +3376,36 @@ class _Translations$settingsModal$update$ru extends Translations$settingsModal$u
 	@override late final _Translations$settingsModal$update$unavailableReasons$ru unavailableReasons = _Translations$settingsModal$update$unavailableReasons$ru._(_root);
 	@override String get upToDate => 'Установлена актуальная версия.';
 	@override String updateAvailable({required String current, required String latest}) => 'Доступна версия: ${current} → ${latest}';
+}
+
+// Path: sort.criteria
+class _Translations$sort$criteria$ru extends Translations$sort$criteria$en {
+	_Translations$sort$criteria$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get completedAt => 'Время завершения';
+	@override String get title => 'Название';
+	@override String get userRating => 'Моя оценка';
+	@override String get releaseYear => 'Год выхода';
+	@override String get createdAt => 'Дата добавления';
+	@override String get progress => 'Прогресс';
+}
+
+// Path: sort.shortCriteria
+class _Translations$sort$shortCriteria$ru extends Translations$sort$shortCriteria$en {
+	_Translations$sort$shortCriteria$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get completedAt => 'Время прочтения';
+	@override String get title => 'Название';
+	@override String get userRating => 'Оценка';
+	@override String get releaseYear => 'Год';
+	@override String get createdAt => 'Добавлено';
+	@override String get progress => 'Прогресс';
 }
 
 // Path: stats.badges
@@ -5037,6 +5097,17 @@ extension on TranslationsRu {
 			'importModal.showTemplate' => 'Показать пример шаблона',
 			'importModal.skipDuplicates' => 'Пропускать уже существующие тайтлы',
 			'importModal.skipped' => 'Пропущено дубликатов',
+			'importModal.clarificationCard' => 'Требуют уточнения',
+			'importModal.openCard' => 'Открыть карточку',
+			'importModal.openClarify' => 'В «Уточнить»',
+			'importModal.emptyCategoryList' => 'Нет тайтлов в этой категории.',
+			'importModal.alreadyInLibraryPercent' => ({required String title, required num percent}) => 'уже в библиотеке как «${title}» (${percent}%)',
+			'importModal.alreadyInLibrarySimple' => ({required String title}) => 'уже в библиотеке как «${title}»',
+			'importModal.similarToPercent' => ({required String title, required num percent}) => 'похож на «${title}» (${percent}%)',
+			'importModal.badgeImported' => 'Импортирован',
+			'importModal.badgeSkipped' => 'Пропущен',
+			'importModal.badgeMerged' => 'Объединён',
+			'importModal.badgeClarification' => 'На уточнении',
 			'importModal.skippedDuplicatesWithCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Пропущено ${count} дубликата', many: 'Пропущено ${count} дубликатов', one: 'Пропущен ${count} дубликат', other: 'Пропущено ${count} дубликата', zero: 'Пропущено дубликатов: ${count}', ), 
 			'importModal.slashLibSub' => 'Слэш',
 			'importModal.socialLibLoading' => 'Загрузка закладок SocialLib...',
@@ -5091,6 +5162,19 @@ extension on TranslationsRu {
 			'importModal.preview.deselectAllVisible' => 'Снять выбор с видимых',
 			'importModal.preview.uncheckExisting' => 'Снять галочки с уже существующих в медиатеке',
 			'importModal.preview.alreadyInLibrary' => 'Уже в медиатеке',
+			'importModal.preview.alreadyInLibraryNamed' => ({required String title}) => 'Уже в библиотеке: «${title}»',
+			'importModal.preview.newFilterChip' => ({required num count}) => 'Новые (${count})',
+			'importModal.preview.existingFilterChip' => ({required num count}) => 'Уже в библиотеке (${count})',
+			'importModal.preview.clarifyFilterChip' => ({required num count}) => 'Требуют уточнения (${count})',
+			'importModal.preview.probableDuplicateBadge' => 'Возможный дубликат',
+			'importModal.preview.importSideLabel' => 'Импорт:',
+			'importModal.preview.librarySideLabel' => 'В библиотеке:',
+			'importModal.preview.actionMerge' => 'Объединить',
+			'importModal.preview.actionClarify' => 'В «Уточнить»',
+			'importModal.preview.actionCreateNew' => 'Добавить отдельно',
+			'importModal.preview.actionSkip' => 'Пропустить',
+			'importModal.preview.matchPercentBadge' => ({required num percent}) => '${percent}% совпадение',
+			'importModal.preview.ratingLabel' => ({required num score}) => 'Оценка: ${score}',
 			'importModal.preview.emptyFilter' => 'По текущим фильтрам тайтлов не найдено',
 			'importModal.preview.cancel' => 'Отмена',
 			'importModal.preview.commitButton' => ({required num count}) => 'Импортировать выбранные (${count})',
@@ -5111,6 +5195,8 @@ extension on TranslationsRu {
 			'navigation.history' => 'История',
 			'navigation.home' => 'Главная',
 			'navigation.lists' => 'Списки',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.mainLabel' => 'Основная навигация',
 			'navigation.manga' => 'Манга',
 			'navigation.movie' => 'Фильмы',
@@ -5135,8 +5221,6 @@ extension on TranslationsRu {
 			'progress.readVerb' => 'Прочитано',
 			'progress.remainPlayVerb' => 'До финала',
 			'progress.remainReadVerb' => 'Осталось читать',
-			_ => null,
-		} ?? switch (path) {
 			'progress.remainWatchVerb' => 'Осталось смотреть',
 			'progress.remainingOf' => ({required num remaining, required num total}) => 'Осталось ${remaining} из ${total}',
 			'progress.remainingTimeLabel' => 'Осталось',
@@ -5562,6 +5646,22 @@ extension on TranslationsRu {
 			'sort.rating' => 'По рейтингу',
 			'sort.title' => 'По алфавиту',
 			'sort.updated' => 'По активности',
+			'sort.priorityTitle' => 'Приоритет сортировки',
+			'sort.reset' => 'Сбросить',
+			'sort.descending' => 'По убыванию',
+			'sort.ascending' => 'По возрастанию',
+			'sort.criteria.completedAt' => 'Время завершения',
+			'sort.criteria.title' => 'Название',
+			'sort.criteria.userRating' => 'Моя оценка',
+			'sort.criteria.releaseYear' => 'Год выхода',
+			'sort.criteria.createdAt' => 'Дата добавления',
+			'sort.criteria.progress' => 'Прогресс',
+			'sort.shortCriteria.completedAt' => 'Время прочтения',
+			'sort.shortCriteria.title' => 'Название',
+			'sort.shortCriteria.userRating' => 'Оценка',
+			'sort.shortCriteria.releaseYear' => 'Год',
+			'sort.shortCriteria.createdAt' => 'Добавлено',
+			'sort.shortCriteria.progress' => 'Прогресс',
 			'staleTriage.actionDrop' => 'Бросить',
 			'staleTriage.actionFocus' => 'В фокус',
 			'staleTriage.actionOnHold' => 'На паузу',
@@ -5609,6 +5709,8 @@ extension on TranslationsRu {
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} гл.',
 			'stats.chaptersShort' => 'гл.',
 			'stats.completed' => 'Завершено',
+			_ => null,
+		} ?? switch (path) {
 			'stats.completedInYear' => ({required num count}) => '${count} за год',
 			'stats.completedItems' => 'Завершено',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',
@@ -5649,8 +5751,6 @@ extension on TranslationsRu {
 			'stats.months.jun' => 'Июн',
 			'stats.months.mar' => 'Мар',
 			'stats.months.may' => 'Май',
-			_ => null,
-		} ?? switch (path) {
 			'stats.months.nov' => 'Ноя',
 			'stats.months.oct' => 'Окт',
 			'stats.months.sep' => 'Сен',

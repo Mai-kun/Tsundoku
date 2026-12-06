@@ -15,6 +15,9 @@ public interface IMetadataProvider
     /// <summary>True when the source scrapes a site without a public API (Mihon-style extension).</summary>
     bool IsScraper { get; }
 
+    /// <summary>True when <see cref="SearchAsync"/> returns the full metadata payload (same fields as <see cref="GetDetailsAsync"/>).</summary>
+    bool SearchReturnsFullDetails { get; }
+
     Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct);
     Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct);
 

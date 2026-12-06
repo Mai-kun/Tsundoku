@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,8 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   // bar exactly where it is and delays the dismissal by the same amount.
 
   final Map<String, _TimerState> _timers = <String, _TimerState>{};
-  final Map<String, double> _progress = <String, double>{};
+  final Map<String, ValueNotifier<double>> _progressNotifiers =
+      <String, ValueNotifier<double>>{};
   Timer? _clock;
 
   bool _hasButtons(ToastItem toast) =>
@@ -59,14 +61,15 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
 
   void _startTimer(ToastItem toast) {
     if (toast.durationMs <= 0) return;
-    _timers.putIfAbsent(
-        toast.id, () => _TimerState());
+    _timers.putIfAbsent(toast.id, () => _TimerState());
+    _progressNotifiers.putIfAbsent(toast.id, () => ValueNotifier<double>(1.0));
     _ensureClock();
   }
 
   void _stopTimer(String id) {
     _timers.remove(id);
-    _progress.remove(id);
+    final notifier = _progressNotifiers.remove(id);
+    notifier?.dispose();
   }
 
   bool _isPaused(String id) => _hovered.contains(id) || _expanded.contains(id);
@@ -99,7 +102,10 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
       final remaining = (1 - timer.elapsed / toast.durationMs)
           .clamp(0.0, 1.0)
           .toDouble();
-      _progress[toast.id] = remaining;
+      final notifier = _progressNotifiers[toast.id];
+      if (notifier != null && notifier.value != remaining) {
+        notifier.value = remaining;
+      }
       if (remaining <= 0) {
         // Auto-expiry: dismiss without onClose, which stays reserved for X.
         ref.read(toastStoreProvider.notifier).dismiss(toast.id);
@@ -112,7 +118,7 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
     for (final id in _timers.keys.toList()) {
       if (!toasts.any((t) => t.id == id)) _stopTimer(id);
     }
-    if (mounted) setState(() {}); // перерисовка полос countdown
+    // Zero whole-tree setState: only the 2px progress bar ValueListenableBuilder repaints.
     // Клок гасим, когда активных тостов не осталось (rAF: rafId = active ? …
     // : 0) — cancel ДО зануления, иначе таймер утекает.
     if (!active) {
@@ -128,17 +134,25 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   @override
   void dispose() {
     _clock?.cancel();
+    for (final n in _progressNotifiers.values) {
+      n.dispose();
+    }
+    _progressNotifiers.clear();
     super.dispose();
   }
 
   void _enterCard(ToastItem toast) {
-    _hovered.add(toast.id);
+    setState(() {
+      _hovered.add(toast.id);
+    });
     final timer = _timers[toast.id];
     if (timer != null) timer.grace = null; // return cancels pending resume
   }
 
   void _leaveCard(ToastItem toast) {
-    _hovered.remove(toast.id);
+    setState(() {
+      _hovered.remove(toast.id);
+    });
     final timer = _timers[toast.id];
     // While expanded the clock stays frozen; otherwise hold exactly 1s.
     if (timer != null && !_expanded.contains(toast.id)) {
@@ -206,7 +220,7 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
                   t: t,
                   isExpanded: _expanded.contains(toast.id),
                   isHovered: _hovered.contains(toast.id),
-                  progress: _progress[toast.id] ?? 1,
+                  progressListenable: _progressNotifiers[toast.id],
                   hasButtons: _hasButtons(toast),
                   onEnter: () => _enterCard(toast),
                   onLeave: () => _leaveCard(toast),
@@ -315,7 +329,7 @@ class _ToastCard extends StatelessWidget {
   final Translations t;
   final bool isExpanded;
   final bool isHovered;
-  final double progress;
+  final ValueListenable<double>? progressListenable;
   final bool hasButtons;
   final VoidCallback onEnter;
   final VoidCallback onLeave;
@@ -329,7 +343,7 @@ class _ToastCard extends StatelessWidget {
     required this.t,
     required this.isExpanded,
     required this.isHovered,
-    required this.progress,
+    required this.progressListenable,
     required this.hasButtons,
     required this.onEnter,
     required this.onLeave,
@@ -424,10 +438,13 @@ class _ToastCard extends StatelessWidget {
                       )
                     : const SizedBox(width: double.infinity),
               ),
-              if (toast.durationMs > 0)
-                PositionedFillBar(
-                  fraction: progress,
-                  color: style.bar,
+              if (toast.durationMs > 0 && progressListenable != null)
+                ValueListenableBuilder<double>(
+                  valueListenable: progressListenable!,
+                  builder: (context, fraction, _) => PositionedFillBar(
+                    fraction: fraction,
+                    color: style.bar,
+                  ),
                 ),
             ],
           ),
@@ -465,9 +482,11 @@ class _IconSlot extends StatelessWidget {
           // Type badge (scale-75/opacity-0 при chevron).
           AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
             opacity: showChevron ? 0 : 1,
             child: AnimatedScale(
               duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
               scale: showChevron ? 0.75 : 1,
               child: Container(
                 width: 32,
@@ -484,9 +503,11 @@ class _IconSlot extends StatelessWidget {
           // Chevron button (hover:text-white, title expand/collapse).
           AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
             opacity: showChevron ? 1 : 0,
             child: AnimatedScale(
               duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
               scale: showChevron ? 1 : 0.75,
               child: GestureDetector(
                 onTap: onToggle,

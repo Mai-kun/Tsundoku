@@ -26,6 +26,8 @@ public sealed partial class AniListMetadataProvider(
         ? "book"
         : (serviceKey?.Contains("manga", StringComparison.OrdinalIgnoreCase) is true ? "manga" : "anime");
 
+    public override bool SearchReturnsFullDetails => true;
+
     public override async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient(Id);
@@ -130,9 +132,30 @@ public sealed partial class AniListMetadataProvider(
         return matched.Count > 0 ? matched : results;
     }
 
+    internal static bool TryParseAniListId(string? externalId, out int id)
+    {
+        id = 0;
+        if (string.IsNullOrWhiteSpace(externalId))
+        {
+            return false;
+        }
+
+        var trimmed = externalId.Trim();
+        if (int.TryParse(trimmed, out id) && id > 0)
+        {
+            return true;
+        }
+
+        var match = AniListIdRegex().Match(trimmed);
+        return match.Success && int.TryParse(match.Groups[1].Value, out id) && id > 0;
+    }
+
+    [GeneratedRegex(@"(?:anilist\.co/(?:anime|manga)/|^(?:anilist:|anime/|manga/))(\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex AniListIdRegex();
+
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
     {
-        if (int.TryParse(externalId, out var id))
+        if (TryParseAniListId(externalId, out var id))
         {
             var client = httpClientFactory.CreateClient(Id);
             var payload = new AniListGraphQlPayload(
@@ -162,7 +185,7 @@ public sealed partial class AniListMetadataProvider(
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(externalId) && !string.IsNullOrWhiteSpace(title))
+        if (!string.IsNullOrWhiteSpace(title))
         {
             var searchResults = await SearchAsync(title, ct);
             return searchResults.Count > 0 ? searchResults[0] : null;
@@ -400,6 +423,7 @@ public sealed partial class AniListMetadataProvider(
         {
             ExternalId = item.Id.ToString(),
             ExternalSource = "AniList",
+            ExternalUrl = $"https://anilist.co/{(itemType == "anime" ? "anime" : "manga")}/{item.Id}",
             Title = item.Title?.English ?? item.Title?.Romaji ?? item.Title?.Native ?? string.Empty,
             OriginalTitle = item.Title?.Native ?? item.Title?.Romaji,
             RomajiTitle = item.Title?.Romaji ?? item.Title?.English,
@@ -463,7 +487,7 @@ public sealed partial class AniListMetadataProvider(
 
                 roles = [];
                 names[name] = roles;
-                grouped.Add((name, edge!.Node!.Image?.Best, roles));
+                grouped.Add((name, ExternalImageUrlFilter.SanitizePersonImageUrl(edge!.Node!.Image?.Best), roles));
             }
 
             if (!string.IsNullOrWhiteSpace(edge!.Role))
@@ -507,7 +531,7 @@ public sealed partial class AniListMetadataProvider(
                     var character = edge!.Node!;
                     // The Where filter above keeps only edges with a full character name.
                     var charName = character.Name!.Full!;
-                    var charImg = character.Image?.Best;
+                    var charImg = ExternalImageUrlFilter.SanitizePersonImageUrl(character.Image?.Best);
                     if (type != "anime")
                     {
                         return new CastMemberDto(charName, charName, charImg)
@@ -519,7 +543,7 @@ public sealed partial class AniListMetadataProvider(
 
                     var va = edge.VoiceActors?.FirstOrDefault(actor => !string.IsNullOrWhiteSpace(actor.Name?.Full));
                     var vaName = va?.Name?.Full;
-                    var vaImg = va?.Image?.Best;
+                    var vaImg = ExternalImageUrlFilter.SanitizePersonImageUrl(va?.Image?.Best);
                     return new CastMemberDto(vaName ?? charName, charName, vaImg ?? charImg)
                     {
                         CharacterImageUrl = charImg,

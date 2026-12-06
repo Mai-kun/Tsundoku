@@ -289,62 +289,52 @@ public sealed record TvSeasonDto
 
 public static class MediaResponseMapper
 {
-    public static MediaListDto ToListDto(MediaItem item)
+    public static MediaListDto ToListDto(MediaItem item) => item switch
     {
-        var dto = CreateBaseDto(item, GetType(item));
-
-        return item switch
-        {
-            VideoGame game => dto with
-            {
-                Platform = game.Platform,
-                HoursPlayed = game.HoursPlayed,
-                Studio = game.Studio,
-            },
-            Book book => dto with
-            {
-                Author = book.Author,
-                Studio = book.Publisher,
-                CurrentPage = book.CurrentPage,
-                TotalPages = book.TotalPages,
-                Format = book.Format,
-                CurrentChapter = book.CurrentChapter,
-                TotalChapters = book.TotalChapters,
-                CurrentVolume = book.CurrentVolume,
-                TotalVolumes = book.TotalVolumes,
-            },
-            Manga manga => dto with
-            {
-                Author = manga.Author,
-                RomajiTitle = manga.RomajiTitle,
-                MangaFormat = manga.Format,
-                CurrentVolume = manga.CurrentVolume,
-                TotalVolumes = manga.TotalVolumes,
-                CurrentChapter = manga.CurrentChapter,
-                TotalChapters = manga.TotalChapters,
-            },
-            Movie movie => dto with
-            {
-                DurationMinutes = movie.DurationMinutes,
-                Director = movie.Director,
-                IsAnime = movie.IsAnime,
-                Studio = movie.Studio,
-                RomajiTitle = movie.RomajiTitle,
-            },
-            TvShow show => dto with
-            {
-                DurationMinutes = show.EpisodeDurationMinutes,
-                IsAnime = show.IsAnime,
-                Studio = show.Studio,
-                RomajiTitle = show.RomajiTitle,
-                Network = show.Network,
-                TotalEpisodesCount = show.TotalEpisodesCount,
-                TotalEpisodesWatched = show.TotalEpisodesWatched,
-                SeasonsCount = show.Seasons?.Count ?? 0,
-            },
-            _ => throw new InvalidOperationException($"Unsupported media item '{item.GetType().Name}'."),
-        };
-    }
+        VideoGame game => BuildListDto(
+            item, "game",
+            platform: game.Platform,
+            hoursPlayed: game.HoursPlayed,
+            studio: game.Studio),
+        Book book => BuildListDto(
+            item, "book",
+            author: book.Author,
+            studio: book.Publisher,
+            currentPage: book.CurrentPage,
+            totalPages: book.TotalPages,
+            format: book.Format,
+            currentChapter: book.CurrentChapter,
+            totalChapters: book.TotalChapters,
+            currentVolume: book.CurrentVolume,
+            totalVolumes: book.TotalVolumes),
+        Manga manga => BuildListDto(
+            item, "manga",
+            author: manga.Author,
+            romajiTitle: manga.RomajiTitle,
+            mangaFormat: manga.Format,
+            currentVolume: manga.CurrentVolume,
+            totalVolumes: manga.TotalVolumes,
+            currentChapter: manga.CurrentChapter,
+            totalChapters: manga.TotalChapters),
+        Movie movie => BuildListDto(
+            item, "movie",
+            durationMinutes: movie.DurationMinutes,
+            director: movie.Director,
+            isAnime: movie.IsAnime,
+            studio: movie.Studio,
+            romajiTitle: movie.RomajiTitle),
+        TvShow show => BuildListDto(
+            item, "tvshow",
+            durationMinutes: show.EpisodeDurationMinutes,
+            isAnime: show.IsAnime,
+            studio: show.Studio,
+            romajiTitle: show.RomajiTitle,
+            network: show.Network,
+            totalEpisodesCount: show.TotalEpisodesCount,
+            totalEpisodesWatched: show.TotalEpisodesWatched,
+            seasonsCount: show.Seasons?.Count ?? 0),
+        _ => throw new InvalidOperationException($"Unsupported media item '{item.GetType().Name}'."),
+    };
     public static MediaDetailDto ToDetailDto(MediaItem item)
     {
         var detail = CreateDetailDto(item);
@@ -471,7 +461,29 @@ public static class MediaResponseMapper
         MangaId = volume.MangaId,
     };
 
-    private static MediaListDto CreateBaseDto(MediaItem item, string type) => new()
+    private static MediaListDto BuildListDto(
+        MediaItem item,
+        string type,
+        string? author = null,
+        string? studio = null,
+        string? director = null,
+        string? network = null,
+        string? platform = null,
+        string? format = null,
+        string? mangaFormat = null,
+        string? romajiTitle = null,
+        int? hoursPlayed = null,
+        int? currentPage = null,
+        int? totalPages = null,
+        int? currentChapter = null,
+        int? totalChapters = null,
+        int? currentVolume = null,
+        int? totalVolumes = null,
+        int? durationMinutes = null,
+        int? totalEpisodesCount = null,
+        int? totalEpisodesWatched = null,
+        int? seasonsCount = null,
+        bool? isAnime = null) => new()
     {
         Id = item.Id,
         Type = type,
@@ -510,6 +522,26 @@ public static class MediaResponseMapper
         NextAutoRefreshAt = item.NextAutoRefreshAt,
         AutoRefreshIntervalDays = item.AutoRefreshIntervalDays,
         LastAutoRefreshedAt = item.LastAutoRefreshedAt,
+        Author = author,
+        Studio = studio,
+        Director = director,
+        Network = network,
+        Platform = platform,
+        Format = format,
+        MangaFormat = mangaFormat,
+        RomajiTitle = romajiTitle,
+        HoursPlayed = hoursPlayed,
+        CurrentPage = currentPage,
+        TotalPages = totalPages,
+        CurrentChapter = currentChapter,
+        TotalChapters = totalChapters,
+        CurrentVolume = currentVolume,
+        TotalVolumes = totalVolumes,
+        DurationMinutes = durationMinutes,
+        TotalEpisodesCount = totalEpisodesCount,
+        TotalEpisodesWatched = totalEpisodesWatched,
+        SeasonsCount = seasonsCount,
+        IsAnime = isAnime,
     };
 
     public static IReadOnlyList<string> ParseGenres(string? genres)
@@ -519,36 +551,7 @@ public static class MediaResponseMapper
             return [];
         }
 
-        var span = genres.AsSpan().Trim();
-        if (span.IsEmpty)
-        {
-            return [];
-        }
-
-        if (span.StartsWith("["))
-        {
-            try
-            {
-                var parsed = JsonSerializer.Deserialize(genres, AppJsonSerializerContext.Default.ListString);
-                if (parsed is { Count: > 0 })
-                {
-                    return GenreNormalizer.NormalizeList(parsed);
-                }
-            }
-            catch
-            {
-                // Fall back to comma-separated
-            }
-        }
-
-        if (!span.Contains(','))
-        {
-            var single = GenreNormalizer.Normalize(span.ToString());
-            return string.IsNullOrWhiteSpace(single) ? [] : [single];
-        }
-
-        var parts = genres.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return parts.Length == 0 ? [] : GenreNormalizer.NormalizeList(parts);
+        return GenreNormalizer.NormalizeSpanList(genres) ?? (IReadOnlyList<string>)[];
     }
 
     public static string GetType(MediaItem item) => item switch

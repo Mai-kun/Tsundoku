@@ -22,6 +22,7 @@ class ImportModal extends ConsumerWidget {
   final VoidCallback onClose;
   final VoidCallback onImportCompleted;
   final ValueChanged<String>? onNavigateToList;
+  final ValueChanged<String>? onNavigateToMedia;
   final ImportPanelBuilder? panelBuilder;
 
   const ImportModal({
@@ -30,6 +31,7 @@ class ImportModal extends ConsumerWidget {
     required this.onClose,
     required this.onImportCompleted,
     this.onNavigateToList,
+    this.onNavigateToMedia,
     this.panelBuilder,
   });
 
@@ -56,6 +58,7 @@ class ImportModal extends ConsumerWidget {
             onImportCompleted: onImportCompleted,
             onClose: onClose,
             onNavigateToList: onNavigateToList,
+            onNavigateToMedia: onNavigateToMedia,
             showCloseButton: true,
           );
 
@@ -73,6 +76,7 @@ class ImportModal extends ConsumerWidget {
           child: AnimatedOpacity(
             opacity: 1.0,
             duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
             child: panelWidget,
           ),
         ),

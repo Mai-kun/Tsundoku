@@ -59,6 +59,49 @@ public sealed record CastMemberDto(string Name, string? Character, string? Photo
 public sealed record ExternalStaffMemberDto(string Name, string? Role, string? ImageUrl);
 
 /// <summary>
+/// Filters out known external provider placeholder avatar/cover URLs (such as AniList's
+/// <c>/default.jpg</c> or Shikimori's <c>missing_original.jpg</c>) so the proxy never wastes
+/// requests on static "NO IMAGE" images.
+/// </summary>
+public static class ExternalImageUrlFilter
+{
+    public static string? SanitizePersonImageUrl(string? url) => Sanitize(url, rejectDefaultFileName: true);
+
+    public static string? SanitizeCoverUrl(string? url) => Sanitize(url, rejectDefaultFileName: false);
+
+    private static string? Sanitize(string? url, bool rejectDefaultFileName)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        var trimmed = url.Trim();
+        var pathEnd = trimmed.IndexOfAny(['?', '#']);
+        var pathOnly = pathEnd >= 0 ? trimmed[..pathEnd] : trimmed;
+
+        if (rejectDefaultFileName
+            && (pathOnly.EndsWith("/default.jpg", StringComparison.OrdinalIgnoreCase)
+                || pathOnly.EndsWith("/default.png", StringComparison.OrdinalIgnoreCase)
+                || pathOnly.EndsWith("/default.webp", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        if (pathOnly.Contains("missing_original", StringComparison.OrdinalIgnoreCase)
+            || pathOnly.Contains("/missing.", StringComparison.OrdinalIgnoreCase)
+            || pathOnly.Contains("no_image", StringComparison.OrdinalIgnoreCase)
+            || pathOnly.Contains("no-image", StringComparison.OrdinalIgnoreCase)
+            || pathOnly.Contains("placeholder", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return trimmed;
+    }
+}
+
+/// <summary>
 /// What one enrichment source actually added to the merged payload. Built by diffing the merge
 /// input and output per source, so the linked-sources panel can register the contributor with an
 /// honest list of the fields it supplied instead of a static label.
@@ -67,7 +110,8 @@ public sealed record SourceContributionDto(
     string Source,
     string? ExternalId,
     string? Title,
-    IReadOnlyList<string> Fields);
+    IReadOnlyList<string> Fields,
+    string? Url = null);
 
 /// <summary>
 /// A related title plus the relationship that produced it. The media payload reuses
@@ -153,6 +197,8 @@ public sealed record ExternalMediaDto
     public string? Platform { get; init; }
 
     public string? ExternalSource { get; init; }
+
+    public string? ExternalUrl { get; init; }
 
     public double? Rating { get; init; }
 

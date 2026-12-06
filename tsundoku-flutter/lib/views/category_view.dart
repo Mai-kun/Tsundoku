@@ -39,13 +39,11 @@ final SwrCache<List<MediaItem>> categoryCache = SwrCache<List<MediaItem>>();
 
 class SavedCategoryState {
   final StatusFilter status;
-  final LibrarySort sort;
   final GroupBy groupBy;
   final String search;
 
   const SavedCategoryState({
     required this.status,
-    required this.sort,
     required this.groupBy,
     required this.search,
   });
@@ -102,7 +100,6 @@ class CategoryView extends ConsumerStatefulWidget {
 
 class _CategoryViewState extends ConsumerState<CategoryView> {
   StatusFilter _status = const StatusFilter.all();
-  LibrarySort _sort = 'newest';
   GroupBy _groupBy = groupByStatus;
   String _search = '';
   List<MediaItem> _allItems = const <MediaItem>[];
@@ -119,6 +116,18 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   /// таймер 500ms-дебаунса поиска ($effect cleanup).
   Timer? _loadDebounce;
   Timer? _stuckReloadTimer;
+
+  // Memoized derived state so hover/scroll/resize rebuilds skip sorting & counting.
+  List<MediaItem>? _memoItems;
+  StatusFilter? _memoStatus;
+  List<SortRule>? _memoPriorities;
+  List<MediaItem> _memoFilteredItems = const <MediaItem>[];
+  Map<StatusFilter, int>? _memoStatusCounts;
+  List<MediaItem>? _memoCountsSource;
+  List<MediaItem>? _memoGroupsSource;
+  String? _memoGroupsKey;
+  List<StatusGroup> _memoStatusGroups = const <StatusGroup>[];
+  List<FranchiseGroup> _memoFranchiseGroups = const <FranchiseGroup>[];
 
   @override
   void initState() {
@@ -149,7 +158,6 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
           (parsedStatus == null
               ? const StatusFilter.all()
               : StatusFilter.status(parsedStatus));
-      _sort = saved?.sort ?? settings.sortOption;
       _groupBy = saved?.groupBy ?? groupByStatus;
       _search = saved?.search ?? '';
       final cached = categoryCache.peek(widget.category);
@@ -197,6 +205,8 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
           _stuckReloadTimer = null;
         }
         categoryCache.clear();
+        _lastFetchEffectKey = null;
+        if (!widget.active) return;
         ref.read(mediaDetailCacheProvider).clear();
         PaintingBinding.instance.imageCache.clear();
         _refresh();
@@ -205,28 +215,47 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
 
     if (!widget.active) return const SliverToBoxAdapter(child: SizedBox.shrink());
 
-    // $effect (fetch): смена категории/refreshKey → invalidate; search/sort
+    final sortPriorities =
+        ref.watch(uiSettingsProvider.select((s) => s.sortPriorities));
+
+    // $effect (fetch): смена категории/refreshKey → invalidate; search/primary sort
     // пересобирают; promotedCategories() — пересборка при смене снимка.
     ref.listen(navigationCategoriesProvider, (_, _) {});
-    _runFetchEffect();
+    _runFetchEffect(sortPriorities);
     _runStuckReloadEffect();
 
-    final filteredItems = filterByStatus(
-        _allItems, _status.isAll ? 'all' : '${_status.status}');
+    if (!identical(_memoItems, _allItems) ||
+        _memoStatus != _status ||
+        !_sameSortPriorities(_memoPriorities, sortPriorities)) {
+      _memoItems = _allItems;
+      _memoStatus = _status;
+      _memoPriorities = List<SortRule>.of(sortPriorities);
+      _memoFilteredItems = sortMediaItems(
+        filterByStatus(_allItems, _status.isAll ? 'all' : '${_status.status}'),
+        sortPriorities,
+      );
+    }
+    final filteredItems = _memoFilteredItems;
+
+    if (!identical(_memoCountsSource, _allItems)) {
+      _memoCountsSource = _allItems;
+      _memoStatusCounts = _countStatuses(_allItems);
+    }
+    final counts = _memoStatusCounts!;
 
     return SliverMainAxisGroup(slivers: [
       if (widget.active) ...[
         SliverToBoxAdapter(
           child: FilterBar(
             status: _status,
-            sort: _sort,
+            sortPriorities: sortPriorities,
             groupBy: _groupBy,
             search: _search,
-            counts: _countStatuses(_allItems),
+            counts: counts,
             totalCount: _totalCount,
             shownCount: filteredItems.length,
             onStatusChange: _updateStatus,
-            onSortChange: _updateSort,
+            onSortPrioritiesChange: _updateSortPriorities,
             onGroupByChange: _updateGroupBy,
             onSearchChange: _updateSearch,
           ),
@@ -267,9 +296,15 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
       return [mediaGridSliver(filteredItems)];
     }
     if (_groupBy == groupByStatus) {
-      final sections = _CategoryViewSections(t).build();
-      final statusGroups =
-          buildStatusGroups(filteredItems, _statusKey(), sections);
+      final cacheKey = 'status|${_statusKey()}|${t.$meta.locale.languageCode}';
+      if (!identical(_memoGroupsSource, filteredItems) || _memoGroupsKey != cacheKey) {
+        _memoGroupsSource = filteredItems;
+        _memoGroupsKey = cacheKey;
+        final sections = _CategoryViewSections(t).build();
+        _memoStatusGroups =
+            buildStatusGroups(filteredItems, _statusKey(), sections);
+      }
+      final statusGroups = _memoStatusGroups;
       if (statusGroups.isEmpty && !_loading) {
         return [mediaGridSliver(const <MediaItem>[])];
       }
@@ -293,7 +328,13 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
       ];
     }
     if (_groupBy == groupByFranchise) {
-      final franchiseGroups = _franchiseGroups(filteredItems);
+      final cacheKey = 'franchise|${t.$meta.locale.languageCode}';
+      if (!identical(_memoGroupsSource, filteredItems) || _memoGroupsKey != cacheKey) {
+        _memoGroupsSource = filteredItems;
+        _memoGroupsKey = cacheKey;
+        _memoFranchiseGroups = _franchiseGroups(filteredItems);
+      }
+      final franchiseGroups = _memoFranchiseGroups;
       if (franchiseGroups.isEmpty && !_loading) {
         return [mediaGridSliver(const <MediaItem>[])];
       }
@@ -326,10 +367,19 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   /// rebuild — иначе sequence растёт и ответы отбрасываются).
   String? _lastFetchEffectKey;
 
+  String _primarySortKey(List<SortRule> priorities) {
+    for (final rule in priorities) {
+      if (rule.enabled) {
+        return '${rule.criterion.wire}:${rule.direction.wire}';
+      }
+    }
+    return 'default';
+  }
+
   /// $effect: загрузка/инвалидация кэша.
-  void _runFetchEffect() {
+  void _runFetchEffect(List<SortRule> sortPriorities) {
     final promoted = ref.read(navigationCategoriesProvider);
-    final key = '${widget.category}|${widget.refreshKey}|$_search|$_sort|'
+    final key = '${widget.category}|${widget.refreshKey}|$_search|${_primarySortKey(sortPriorities)}|'
         '${promoted.map((p) => p.id).join(',')}';
     if (key == _lastFetchEffectKey) return;
     _lastFetchEffectKey = key;
@@ -342,8 +392,8 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     }
     final sequence = ++_requestSequence;
     _loadDebounce?.cancel();
-    final delay = _search.trim().isEmpty ? Duration.zero : const Duration(milliseconds: 500);
-    _loadDebounce = Timer(delay, () => unawaited(_loadItems(sequence)));
+    // FilterBar already debounces search input; avoid double-debouncing here.
+    unawaited(_loadItems(sequence, sortPriorities));
   }
 
   /// Страховка: «Синхронизация» без активных задач → тихий контрольный рефетч через 2 секунды.
@@ -390,7 +440,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     return true;
   }
 
-  Future<void> _loadItems(int sequence) async {
+  Future<void> _loadItems(int sequence, [List<SortRule>? sortPriorities]) async {
     setState(() {
       if (_allItems.isEmpty) {
         _loading = true;
@@ -401,10 +451,13 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     });
 
     try {
+      final effectivePriorities =
+          sortPriorities ?? ref.read(uiSettingsProvider).sortPriorities;
       final filters = categoryFilters(
         widget.category,
         _search,
-        _sort,
+        'newest',
+        sortPriorities: effectivePriorities,
         promoted: ref.read(navigationCategoriesProvider),
       ).copyWithFields(limit: 500);
       final page = await ref.read(apiClientProvider).getMediaWithCount(filters);
@@ -466,27 +519,56 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     await ref.read(apiClientProvider).setProgress(id, currentProgress);
   }
 
-  Map<StatusFilter, int> _countStatuses(List<MediaItem> list) {
-    final counts = <StatusFilter, int>{
-      const StatusFilter.all(): list.length,
-    };
-    for (final value in const [
-      MediaStatus.planned,
-      MediaStatus.inProgress,
-      MediaStatus.completed,
-      MediaStatus.onHold,
-      MediaStatus.dropped,
-    ]) {
-      counts[StatusFilter.status(value.value)] =
-          list.where((item) => item.status == value).length;
+  bool _sameSortPriorities(List<SortRule>? a, List<SortRule> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].criterion != b[i].criterion ||
+          a[i].direction != b[i].direction ||
+          a[i].enabled != b[i].enabled) {
+        return false;
+      }
     }
-    return counts;
+    return true;
+  }
+
+  static final RegExp _franchiseSeparatorRe = RegExp(r'[:\-\/]');
+
+  Map<StatusFilter, int> _countStatuses(List<MediaItem> list) {
+    var planned = 0;
+    var inProgress = 0;
+    var completed = 0;
+    var onHold = 0;
+    var dropped = 0;
+    for (final item in list) {
+      switch (item.status) {
+        case MediaStatus.planned:
+          planned++;
+        case MediaStatus.inProgress:
+          inProgress++;
+        case MediaStatus.completed:
+          completed++;
+        case MediaStatus.onHold:
+          onHold++;
+        case MediaStatus.dropped:
+          dropped++;
+      }
+    }
+    return <StatusFilter, int>{
+      const StatusFilter.all(): list.length,
+      StatusFilter.status(MediaStatus.planned.value): planned,
+      StatusFilter.status(MediaStatus.inProgress.value): inProgress,
+      StatusFilter.status(MediaStatus.completed.value): completed,
+      StatusFilter.status(MediaStatus.onHold.value): onHold,
+      StatusFilter.status(MediaStatus.dropped.value): dropped,
+    };
   }
 
   Future<void> _removeItem(MediaItem item) async {
     final prevItems = _allItems;
+    final prevTotal = _totalCount;
     setState(() {
       _allItems = _allItems.where((i) => i.id != item.id).toList();
+      if (_totalCount > 0) _totalCount--;
       categoryCache.set(widget.category, _allItems);
     });
     final t = ref.read(tProvider);
@@ -496,6 +578,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     } catch (_) {
       setState(() {
         _allItems = prevItems;
+        _totalCount = prevTotal;
         categoryCache.set(widget.category, prevItems);
       });
       showToast(
@@ -513,27 +596,23 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     setState(() {
       _status = value;
       savedCategoryState[widget.category] = SavedCategoryState(
-          status: value, sort: _sort, groupBy: _groupBy, search: _search);
+          status: value, groupBy: _groupBy, search: _search);
     });
     // uiSettings.setStatusFilter — persist (fire-and-forget).
     unawaited(
         ref.read(uiSettingsProvider.notifier).setStatusFilter(_statusKey()));
   }
 
-  void _updateSort(LibrarySort value) {
-    setState(() {
-      _sort = value;
-      savedCategoryState[widget.category] = SavedCategoryState(
-          status: _status, sort: value, groupBy: _groupBy, search: _search);
-    });
-    unawaited(ref.read(uiSettingsProvider.notifier).setSortOption(value));
+  void _updateSortPriorities(List<SortRule> priorities) {
+    unawaited(
+        ref.read(uiSettingsProvider.notifier).setSortPriorities(priorities));
   }
 
   void _updateGroupBy(GroupBy value) {
     setState(() {
       _groupBy = value;
       savedCategoryState[widget.category] = SavedCategoryState(
-          status: _status, sort: _sort, groupBy: value, search: _search);
+          status: _status, groupBy: value, search: _search);
     });
   }
 
@@ -541,7 +620,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     setState(() {
       _search = value;
       savedCategoryState[widget.category] = SavedCategoryState(
-          status: _status, sort: _sort, groupBy: _groupBy, search: value);
+          status: _status, groupBy: _groupBy, search: value);
     });
   }
 
@@ -563,7 +642,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     });
   }
 
-  /// Франшизная группировка: franchiseName → префикс по :\-/ → noFranchise.
+  /// Франшизная группировка: franchiseName → префикс по :\-/ → noFranchise (O(N)).
   List<FranchiseGroup> _franchiseGroups(List<MediaItem> filteredItems) {
     if (_groupBy != groupByFranchise) return const <FranchiseGroup>[];
 
@@ -571,35 +650,40 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     final noFranchise = <MediaItem>[];
     final t = ref.read(tProvider);
 
-    bool hasPrefixSibling(MediaItem item, String prefix) => filteredItems.any(
-        (other) =>
-            other.id != item.id &&
-            other.title
-                .trim()
-                .toLowerCase()
-                .startsWith(prefix.toLowerCase()));
+    // Pre-index prefix frequencies in O(N) so sibling lookup is O(1) instead of O(N).
+    final lowerTitles = List<String>.filled(filteredItems.length, '');
+    final prefixCounts = <String, int>{};
+    for (var i = 0; i < filteredItems.length; i++) {
+      final rawTitle = filteredItems[i].title.trim();
+      final lower = rawTitle.toLowerCase();
+      lowerTitles[i] = lower;
+      final sepIdx = lower.indexOf(_franchiseSeparatorRe);
+      if (sepIdx > 2) {
+        final p = lower.substring(0, sepIdx).trim();
+        if (p.length >= 3) {
+          prefixCounts[p] = (prefixCounts[p] ?? 0) + 1;
+        }
+      }
+      if (lower.length >= 3) {
+        prefixCounts[lower] = (prefixCounts[lower] ?? 0) + 1;
+      }
+    }
 
-    for (final item in filteredItems) {
+    for (var i = 0; i < filteredItems.length; i++) {
+      final item = filteredItems[i];
       String? name = item.franchiseName?.trim();
       if (name == null || name.isEmpty) {
         final title = item.title.trim();
-        final colonIdx = title.indexOf(RegExp(r'[:\-\/]'));
+        final lower = lowerTitles[i];
+        final colonIdx = title.indexOf(_franchiseSeparatorRe);
         if (colonIdx > 2) {
           final prefix = title.substring(0, colonIdx).trim();
-          if (prefix.length >= 3 &&
-              filteredItems.any((other) =>
-                  other.id != item.id &&
-                  other.title
-                      .trim()
-                      .toLowerCase()
-                      .startsWith(prefix.toLowerCase()))) {
+          final lowerPrefix = prefix.toLowerCase();
+          if (prefix.length >= 3 && (prefixCounts[lowerPrefix] ?? 0) > 1) {
             name = prefix;
           }
-        } else if (title.length >= 3) {
-          final hasSibling = hasPrefixSibling(item, '$title:');
-          if (hasSibling) {
-            name = title;
-          }
+        } else if (title.length >= 3 && (prefixCounts[lower] ?? 0) > 1) {
+          name = title;
         }
       }
 

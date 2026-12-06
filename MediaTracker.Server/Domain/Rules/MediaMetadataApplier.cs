@@ -758,22 +758,28 @@ public static class MediaMetadataApplier
                 }
                 if (book.Format is "light_novel" or "web_novel")
                 {
-                    if (external.Chapters is > 0) book.TotalChapters = external.Chapters.Value;
-                    else if (external.TotalCount is > 0) book.TotalChapters = external.TotalCount.Value;
-                    if (external.Volumes is > 0) book.TotalVolumes = external.Volumes.Value;
+                    if (external.Chapters is > 0)
+                        book.TotalChapters = PreserveAtLeast(external.Chapters.Value, book.TotalChapters, book.CurrentChapter ?? 0, book.Status);
+                    else if (external.TotalCount is > 0)
+                        book.TotalChapters = PreserveAtLeast(external.TotalCount.Value, book.TotalChapters, book.CurrentChapter ?? 0, book.Status);
+                    if (external.Volumes is > 0)
+                        book.TotalVolumes = PreserveAtLeast(external.Volumes.Value, book.TotalVolumes, book.CurrentVolume ?? 0, book.Status);
                 }
                 else if (external.TotalCount is > 0)
                 {
-                    book.TotalPages = external.TotalCount.Value;
+                    book.TotalPages = PreserveAtLeast(external.TotalCount.Value, book.TotalPages, book.CurrentPage, book.Status);
                 }
                 if (!string.IsNullOrWhiteSpace(external.Author)) book.Author = external.Author;
                 if (!string.IsNullOrWhiteSpace(external.Isbn)) book.Isbn = external.Isbn;
                 if (!string.IsNullOrWhiteSpace(external.Studio)) book.Publisher = external.Studio;
                 break;
             case Manga manga:
-                if (external.TotalCount is > 0) manga.RecordTotalChapters(external.TotalCount.Value);
-                if (external.Chapters is > 0) manga.RecordTotalChapters(external.Chapters.Value);
-                if (external.Volumes is > 0) manga.RecordTotalVolumes(external.Volumes.Value);
+                if (external.TotalCount is > 0)
+                    manga.RecordTotalChapters(PreserveAtLeast(external.TotalCount.Value, manga.TotalChapters, manga.CurrentChapter, manga.Status));
+                if (external.Chapters is > 0)
+                    manga.RecordTotalChapters(PreserveAtLeast(external.Chapters.Value, manga.TotalChapters, manga.CurrentChapter, manga.Status));
+                if (external.Volumes is > 0)
+                    manga.RecordTotalVolumes(PreserveAtLeast(external.Volumes.Value, manga.TotalVolumes, manga.CurrentVolume, manga.Status));
                 if (!string.IsNullOrWhiteSpace(external.Author)) manga.Author = external.Author;
                 if (!string.IsNullOrWhiteSpace(external.RomajiTitle)) manga.RomajiTitle = external.RomajiTitle;
                 if (!string.IsNullOrWhiteSpace(external.MangaFormat)) manga.RecordFormat(external.MangaFormat);
@@ -834,7 +840,12 @@ public static class MediaMetadataApplier
             return;
         }
 
-        firstSeason.ApplyEpisodeData(totalEpisodes, episodesJson);
+        var safeTotal = PreserveAtLeast(
+            totalEpisodes,
+            firstSeason.TotalEpisodes,
+            firstSeason.CurrentEpisode,
+            show.Status == MediaStatus.Completed ? MediaStatus.Completed : firstSeason.Status);
+        firstSeason.ApplyEpisodeData(safeTotal, episodesJson);
     }
 
     /// <summary>
@@ -863,8 +874,29 @@ public static class MediaMetadataApplier
                 continue;
             }
 
-            existing.ApplyEpisodeData(external.TotalEpisodes, episodesJson ?? existing.EpisodesData);
+            var safeEpisodes = PreserveAtLeast(
+                external.TotalEpisodes,
+                existing.TotalEpisodes,
+                existing.CurrentEpisode,
+                show.Status == MediaStatus.Completed ? MediaStatus.Completed : existing.Status);
+            existing.ApplyEpisodeData(safeEpisodes, episodesJson ?? existing.EpisodesData);
         }
+    }
+
+    /// <summary>
+    /// Prevents external metadata from reducing an already-known total below the user's progress
+    /// or below the existing total of a Completed title (e.g. MangaLib 55/55 vs AniList 46).
+    /// </summary>
+    internal static int PreserveAtLeast(int incoming, int? existingTotal, int currentProgress, MediaStatus status)
+    {
+        var next = Math.Max(incoming, 0);
+        if (existingTotal is > 0 && next < existingTotal.Value
+            && (status == MediaStatus.Completed || (existingTotal.Value >= currentProgress && currentProgress > next)))
+        {
+            return existingTotal.Value;
+        }
+
+        return next;
     }
 
     private static DateTime? ParseDate(string? value) =>

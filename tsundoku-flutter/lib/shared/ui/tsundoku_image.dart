@@ -82,14 +82,33 @@ void evictTsundokuImageCache(
 ///    direct TLS connections to external CDNs are prevented, eliminating `HandshakeException`
 ///    and CDN 403/429 blocks.
 /// 3. Local/proxied URLs already pointing to [baseUrl] or localhost are not double-wrapped.
+/// True when [url] is blank or matches a known external provider placeholder
+/// (such as AniList's `/default.jpg` or Shikimori's `missing_original.jpg`).
+bool isPlaceholderImageUrl(String? url) {
+  if (url == null) return true;
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return true;
+
+  final qIdx = trimmed.indexOfAny(<String>['?', '#']);
+  final pathOnly = (qIdx >= 0 ? trimmed.substring(0, qIdx) : trimmed).toLowerCase();
+
+  return pathOnly.endsWith('/default.jpg') ||
+      pathOnly.endsWith('/default.png') ||
+      pathOnly.endsWith('/default.webp') ||
+      pathOnly.contains('missing_original') ||
+      pathOnly.contains('/missing.') ||
+      pathOnly.contains('no_image') ||
+      pathOnly.contains('no-image') ||
+      pathOnly.contains('placeholder');
+}
+
 String resolveTsundokuImageUrl(
   String? url,
   String baseUrl, {
   bool forceRefresh = false,
 }) {
-  if (url == null) return '';
-  final trimmed = url.trim();
-  if (trimmed.isEmpty) return '';
+  if (isPlaceholderImageUrl(url)) return '';
+  final trimmed = url!.trim();
 
   final cleanBase = baseUrl.endsWith('/')
       ? baseUrl.substring(0, baseUrl.length - 1)
@@ -258,8 +277,8 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
       if (!mounted) return;
-      evictTsundokuImageCache(resolvedUrl, cacheWidth: cw);
-      evictTsundokuImageCache(requestUrl, cacheWidth: cw);
+      evictTsundokuImageCache(resolvedUrl, cacheWidth: cw, headers: _lastHeaders);
+      evictTsundokuImageCache(requestUrl, cacheWidth: cw, headers: _lastHeaders);
       setState(() {
         _retryAttempt += 1;
         _hasError = false;
@@ -340,6 +359,20 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
+      frameBuilder: (ctx, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedOpacity(
+          opacity: frame == null ? 0.0 : 1.0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: child,
+        );
+      },
+      loadingBuilder: (ctx, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        if (widget.placeholder != null) return widget.placeholder!;
+        return _TsundokuImageSkeleton(width: widget.width, height: widget.height);
+      },
       errorBuilder: (ctx, err, st) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
@@ -352,5 +385,42 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
         return _defaultFallback(ctx);
       },
     );
+  }
+}
+
+class _TsundokuImageSkeleton extends StatelessWidget {
+  final double? width;
+  final double? height;
+
+  const _TsundokuImageSkeleton({this.width, this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.4, end: 1.0),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOut,
+      builder: (context, value, _) {
+        final alpha = (18 + (value * 16)).round();
+        return Container(
+          width: width,
+          height: height,
+          color: Color.fromARGB(255, 21 + (alpha ~/ 3), 24 + (alpha ~/ 3), 33 + alpha),
+        );
+      },
+    );
+  }
+}
+
+extension on String {
+  int indexOfAny(List<String> patterns) {
+    var minIndex = -1;
+    for (final pattern in patterns) {
+      final idx = indexOf(pattern);
+      if (idx >= 0 && (minIndex < 0 || idx < minIndex)) {
+        minIndex = idx;
+      }
+    }
+    return minIndex;
   }
 }

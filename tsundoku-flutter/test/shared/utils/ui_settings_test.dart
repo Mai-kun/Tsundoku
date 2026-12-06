@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/views/category_model.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -155,6 +157,45 @@ void main() {
     expect(container2.read(uiSettingsProvider).onCloseAction,
         OnCloseActionPref.exit);
     expect(container2.read(uiSettingsProvider).appIcon, 'alt');
+  });
+
+  test('setSortPriorities persists priority order, enabled flags, and directions',
+      () async {
+    final custom = [
+      const SortRule(
+          criterion: SortCriterion.userRating,
+          enabled: true,
+          direction: SortOrder.desc),
+      const SortRule(
+          criterion: SortCriterion.releaseYear,
+          enabled: true,
+          direction: SortOrder.asc),
+      const SortRule(
+          criterion: SortCriterion.completedAt,
+          enabled: false,
+          direction: SortOrder.desc),
+      const SortRule(
+          criterion: SortCriterion.title,
+          enabled: true,
+          direction: SortOrder.asc),
+    ];
+    await ctrl.setSortPriorities(custom);
+
+    final container2 = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(api),
+    ]);
+    addTearDown(container2.dispose);
+    final ctrl2 = container2.read(uiSettingsProvider.notifier);
+    await ctrl2.loadPersisted();
+
+    final restored = container2.read(uiSettingsProvider).sortPriorities;
+    expect(restored[0].criterion, SortCriterion.userRating);
+    expect(restored[0].enabled, isTrue);
+    expect(restored[1].criterion, SortCriterion.releaseYear);
+    expect(restored[1].direction, SortOrder.asc);
+    expect(restored[2].criterion, SortCriterion.completedAt);
+    expect(restored[2].enabled, isFalse);
+    expect(restored, hasLength(SortCriterion.values.length));
   });
 
   test('cast/staff size: get/set с дефолтом large и сохранением в SharedPreferences', () async {

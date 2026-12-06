@@ -377,28 +377,45 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         return row.ToEntity(franchise, seasons, volumes);
     }
 
+    private const string ListMediaItemColumns = """
+        m.Id, m.Title, m.Status, m.Score, m.StartedAt, m.FinishedAt, m.LastActivityAt,
+        m.DropReason, m.DropNotes, m.CoverUrl, m.SyncStatus, m.CreatedAt, m.UpdatedAt,
+        m.FranchiseId, m.FranchiseOrder, m.ExternalId, m.ExternalSource, m.ImportSource,
+        m.ExternalRating, m.ExternalRatingVotes, m.NextAutoRefreshAt, m.AutoRefreshIntervalDays, m.LastAutoRefreshedAt,
+        m.ReleaseDate, m.ReleaseYear, m.EndDate, m.WatchedOn, m.ReleaseStatus, m.OriginalLanguage,
+        m.CountryOfOrigin, m.OriginalTitle, m.Book_Format, m.TranslationLanguage, m.Genres, m.Tags,
+        m.UserPlatform, m.PendingMatchesJson, m.RelatedSource, m.RecommendationsUpdatedAt, m.IsCustomEdited,
+        m.MediaType, m.Manga_Author, m.Manga_RomajiTitle, m.Manga_Format, m.CurrentVolume, m.Manga_TotalVolumes,
+        m.Author, m.CurrentPage, m.TotalPages, m.CurrentChapter, m.TotalChapters, m.DurationMinutes, m.Director,
+        m.Movie_IsAnime, m.Movie_Studio, m.Movie_RomajiTitle, m.Network, m.TvShow_IsAnime, m.TvShow_Studio,
+        m.TvShow_RomajiTitle, m.TvShow_EpisodeDurationMinutes, m.Platform, m.HoursPlayed, m.Studio
+        """;
+
+    private static int OptionalOrdinal(DbDataReader reader, string name, bool include) =>
+        include ? reader.GetOrdinal(name) : -1;
+
     /// <summary>Pre-cached column ordinals for MediaItems rows.</summary>
-    internal readonly struct MediaItemOrdinals(DbDataReader reader)
+    internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true)
     {
         public readonly int Id = reader.GetOrdinal("Id");
         public readonly int Title = reader.GetOrdinal("Title");
         public readonly int Status = reader.GetOrdinal("Status");
         public readonly int Score = reader.GetOrdinal("Score");
-        public readonly int DetailedScoreJson = reader.GetOrdinal("DetailedScoreJson");
+        public readonly int DetailedScoreJson = OptionalOrdinal(reader, "DetailedScoreJson", includeDetailBlobs);
         public readonly int StartedAt = reader.GetOrdinal("StartedAt");
         public readonly int FinishedAt = reader.GetOrdinal("FinishedAt");
         public readonly int LastActivityAt = reader.GetOrdinal("LastActivityAt");
-        public readonly int Notes = reader.GetOrdinal("Notes");
+        public readonly int Notes = OptionalOrdinal(reader, "Notes", includeDetailBlobs);
         public readonly int DropReason = reader.GetOrdinal("DropReason");
         public readonly int DropNotes = reader.GetOrdinal("DropNotes");
-        public readonly int QuotesJson = reader.GetOrdinal("QuotesJson");
-        public readonly int Description = reader.GetOrdinal("Description");
-        public readonly int TrailerVideoId = reader.GetOrdinal("TrailerVideoId");
+        public readonly int QuotesJson = OptionalOrdinal(reader, "QuotesJson", includeDetailBlobs);
+        public readonly int Description = OptionalOrdinal(reader, "Description", includeDetailBlobs);
+        public readonly int TrailerVideoId = OptionalOrdinal(reader, "TrailerVideoId", includeDetailBlobs);
         public readonly int CoverUrl = reader.GetOrdinal("CoverUrl");
-        public readonly int CoversJson = reader.GetOrdinal("CoversJson");
-        public readonly int AttachmentsJson = reader.GetOrdinal("AttachmentsJson");
-        public readonly int GalleryJson = reader.GetOrdinal("GalleryJson");
-        public readonly int CreatorImageUrl = reader.GetOrdinal("CreatorImageUrl");
+        public readonly int CoversJson = OptionalOrdinal(reader, "CoversJson", includeDetailBlobs);
+        public readonly int AttachmentsJson = OptionalOrdinal(reader, "AttachmentsJson", includeDetailBlobs);
+        public readonly int GalleryJson = OptionalOrdinal(reader, "GalleryJson", includeDetailBlobs);
+        public readonly int CreatorImageUrl = OptionalOrdinal(reader, "CreatorImageUrl", includeDetailBlobs);
         public readonly int SyncStatus = reader.GetOrdinal("SyncStatus");
         public readonly int CreatedAt = reader.GetOrdinal("CreatedAt");
         public readonly int UpdatedAt = reader.GetOrdinal("UpdatedAt");
@@ -409,7 +426,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int ImportSource = reader.GetOrdinal("ImportSource");
         public readonly int ExternalRating = reader.GetOrdinal("ExternalRating");
         public readonly int ExternalRatingVotes = reader.GetOrdinal("ExternalRatingVotes");
-        public readonly int ExternalRatingsJson = reader.GetOrdinal("ExternalRatingsJson");
+        public readonly int ExternalRatingsJson = OptionalOrdinal(reader, "ExternalRatingsJson", includeDetailBlobs);
         public readonly int NextAutoRefreshAt = reader.GetOrdinal("NextAutoRefreshAt");
         public readonly int AutoRefreshIntervalDays = reader.GetOrdinal("AutoRefreshIntervalDays");
         public readonly int LastAutoRefreshedAt = reader.GetOrdinal("LastAutoRefreshedAt");
@@ -421,23 +438,23 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int OriginalLanguage = reader.GetOrdinal("OriginalLanguage");
         public readonly int CountryOfOrigin = reader.GetOrdinal("CountryOfOrigin");
         public readonly int OriginalTitle = reader.GetOrdinal("OriginalTitle");
-        public readonly int AltTitles = reader.GetOrdinal("AltTitles");
+        public readonly int AltTitles = OptionalOrdinal(reader, "AltTitles", includeDetailBlobs);
         public readonly int Book_Format = reader.GetOrdinal("Book_Format");
-        public readonly int Isbn = reader.GetOrdinal("Isbn");
-        public readonly int CastJson = reader.GetOrdinal("CastJson");
-        public readonly int StaffJson = reader.GetOrdinal("StaffJson");
-        public readonly int TranslatedSynopsis = reader.GetOrdinal("TranslatedSynopsis");
+        public readonly int Isbn = OptionalOrdinal(reader, "Isbn", includeDetailBlobs);
+        public readonly int CastJson = OptionalOrdinal(reader, "CastJson", includeDetailBlobs);
+        public readonly int StaffJson = OptionalOrdinal(reader, "StaffJson", includeDetailBlobs);
+        public readonly int TranslatedSynopsis = OptionalOrdinal(reader, "TranslatedSynopsis", includeDetailBlobs);
         public readonly int TranslationLanguage = reader.GetOrdinal("TranslationLanguage");
         public readonly int Genres = reader.GetOrdinal("Genres");
         public readonly int Tags = reader.GetOrdinal("Tags");
-        public readonly int UnlockedAchievements = reader.GetOrdinal("UnlockedAchievements");
+        public readonly int UnlockedAchievements = OptionalOrdinal(reader, "UnlockedAchievements", includeDetailBlobs);
         public readonly int UserPlatform = reader.GetOrdinal("UserPlatform");
-        public readonly int RelatedMediaJson = reader.GetOrdinal("RelatedMediaJson");
-        public readonly int LinkedSourcesJson = reader.GetOrdinal("LinkedSourcesJson");
+        public readonly int RelatedMediaJson = OptionalOrdinal(reader, "RelatedMediaJson", includeDetailBlobs);
+        public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs);
         public readonly int PendingMatchesJson = reader.GetOrdinal("PendingMatchesJson");
         public readonly int RelatedSource = reader.GetOrdinal("RelatedSource");
-        public readonly int AchievementsJson = reader.GetOrdinal("AchievementsJson");
-        public readonly int RecommendationsJson = reader.GetOrdinal("RecommendationsJson");
+        public readonly int AchievementsJson = OptionalOrdinal(reader, "AchievementsJson", includeDetailBlobs);
+        public readonly int RecommendationsJson = OptionalOrdinal(reader, "RecommendationsJson", includeDetailBlobs);
         public readonly int RecommendationsUpdatedAt = reader.GetOrdinal("RecommendationsUpdatedAt");
         public readonly int IsCustomEdited = reader.GetOrdinal("IsCustomEdited");
         public readonly int MediaType = reader.GetOrdinal("MediaType");
@@ -466,6 +483,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int Studio = reader.GetOrdinal("Studio");
     }
 
+    private static string? ReadOptionalString(DbDataReader reader, int ordinal) =>
+        ordinal < 0 || reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
     internal static MediaItemRow ReadMediaItemRow(DbDataReader reader)
     {
         return ReadMediaItemRow(reader, new MediaItemOrdinals(reader));
@@ -473,27 +493,31 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     internal static MediaItemRow ReadMediaItemRow(DbDataReader reader, in MediaItemOrdinals ordinals)
     {
+        var mediaType = NormalizeMediaType(reader.GetString(ordinals.MediaType));
+        var author = reader.IsDBNull(ordinals.Author) ? null : reader.GetString(ordinals.Author);
+        var mangaAuthor = reader.IsDBNull(ordinals.Manga_Author) ? null : reader.GetString(ordinals.Manga_Author);
+
         return new MediaItemRow
         {
             Id = reader.GetString(ordinals.Id),
             Title = reader.GetString(ordinals.Title),
             Status = reader.GetInt32(ordinals.Status),
             Score = reader.IsDBNull(ordinals.Score) ? null : reader.GetInt32(ordinals.Score),
-            DetailedScoreJson = reader.IsDBNull(ordinals.DetailedScoreJson) ? null : reader.GetString(ordinals.DetailedScoreJson),
+            DetailedScoreJson = ReadOptionalString(reader, ordinals.DetailedScoreJson),
             StartedAt = ReadNullableDateTime(reader, ordinals.StartedAt),
             FinishedAt = ReadNullableDateTime(reader, ordinals.FinishedAt),
             LastActivityAt = ReadNullableDateTime(reader, ordinals.LastActivityAt),
-            Notes = reader.IsDBNull(ordinals.Notes) ? null : reader.GetString(ordinals.Notes),
+            Notes = ReadOptionalString(reader, ordinals.Notes),
             DropReason = reader.IsDBNull(ordinals.DropReason) ? null : reader.GetString(ordinals.DropReason),
             DropNotes = reader.IsDBNull(ordinals.DropNotes) ? null : reader.GetString(ordinals.DropNotes),
-            QuotesJson = reader.IsDBNull(ordinals.QuotesJson) ? null : reader.GetString(ordinals.QuotesJson),
-            Description = reader.IsDBNull(ordinals.Description) ? null : reader.GetString(ordinals.Description),
-            TrailerVideoId = reader.IsDBNull(ordinals.TrailerVideoId) ? null : reader.GetString(ordinals.TrailerVideoId),
+            QuotesJson = ReadOptionalString(reader, ordinals.QuotesJson),
+            Description = ReadOptionalString(reader, ordinals.Description),
+            TrailerVideoId = ReadOptionalString(reader, ordinals.TrailerVideoId),
             CoverUrl = reader.IsDBNull(ordinals.CoverUrl) ? null : reader.GetString(ordinals.CoverUrl),
-            CoversJson = reader.IsDBNull(ordinals.CoversJson) ? null : reader.GetString(ordinals.CoversJson),
-            AttachmentsJson = reader.IsDBNull(ordinals.AttachmentsJson) ? null : reader.GetString(ordinals.AttachmentsJson),
-            GalleryJson = reader.IsDBNull(ordinals.GalleryJson) ? null : reader.GetString(ordinals.GalleryJson),
-            CreatorImageUrl = reader.IsDBNull(ordinals.CreatorImageUrl) ? null : reader.GetString(ordinals.CreatorImageUrl),
+            CoversJson = ReadOptionalString(reader, ordinals.CoversJson),
+            AttachmentsJson = ReadOptionalString(reader, ordinals.AttachmentsJson),
+            GalleryJson = ReadOptionalString(reader, ordinals.GalleryJson),
+            CreatorImageUrl = ReadOptionalString(reader, ordinals.CreatorImageUrl),
             SyncStatus = (SyncStatus)reader.GetInt32(ordinals.SyncStatus),
             CreatedAt = reader.GetDateTime(ordinals.CreatedAt),
             UpdatedAt = reader.GetDateTime(ordinals.UpdatedAt),
@@ -504,7 +528,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             ImportSource = reader.IsDBNull(ordinals.ImportSource) ? null : reader.GetString(ordinals.ImportSource),
             ExternalRating = reader.IsDBNull(ordinals.ExternalRating) ? null : reader.GetDouble(ordinals.ExternalRating),
             ExternalRatingVotes = reader.IsDBNull(ordinals.ExternalRatingVotes) ? null : reader.GetInt32(ordinals.ExternalRatingVotes),
-            ExternalRatingsJson = reader.IsDBNull(ordinals.ExternalRatingsJson) ? null : reader.GetString(ordinals.ExternalRatingsJson),
+            ExternalRatingsJson = ReadOptionalString(reader, ordinals.ExternalRatingsJson),
             NextAutoRefreshAt = ReadNullableDateTime(reader, ordinals.NextAutoRefreshAt),
             AutoRefreshIntervalDays = reader.GetInt32(ordinals.AutoRefreshIntervalDays),
             LastAutoRefreshedAt = ReadNullableDateTime(reader, ordinals.LastAutoRefreshedAt),
@@ -516,36 +540,32 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             OriginalLanguage = reader.IsDBNull(ordinals.OriginalLanguage) ? null : reader.GetString(ordinals.OriginalLanguage),
             CountryOfOrigin = reader.IsDBNull(ordinals.CountryOfOrigin) ? null : reader.GetString(ordinals.CountryOfOrigin),
             OriginalTitle = reader.IsDBNull(ordinals.OriginalTitle) ? null : reader.GetString(ordinals.OriginalTitle),
-            AltTitles = reader.IsDBNull(ordinals.AltTitles) ? null : reader.GetString(ordinals.AltTitles),
+            AltTitles = ReadOptionalString(reader, ordinals.AltTitles),
             Book_Format = reader.IsDBNull(ordinals.Book_Format) ? null : reader.GetString(ordinals.Book_Format),
-            Isbn = reader.IsDBNull(ordinals.Isbn) ? null : reader.GetString(ordinals.Isbn),
-            CastJson = reader.IsDBNull(ordinals.CastJson) ? null : reader.GetString(ordinals.CastJson),
-            StaffJson = reader.IsDBNull(ordinals.StaffJson) ? null : reader.GetString(ordinals.StaffJson),
-            TranslatedSynopsis = reader.IsDBNull(ordinals.TranslatedSynopsis) ? null : reader.GetString(ordinals.TranslatedSynopsis),
+            Isbn = ReadOptionalString(reader, ordinals.Isbn),
+            CastJson = ReadOptionalString(reader, ordinals.CastJson),
+            StaffJson = ReadOptionalString(reader, ordinals.StaffJson),
+            TranslatedSynopsis = ReadOptionalString(reader, ordinals.TranslatedSynopsis),
             TranslationLanguage = reader.IsDBNull(ordinals.TranslationLanguage) ? null : reader.GetString(ordinals.TranslationLanguage),
             Genres = reader.IsDBNull(ordinals.Genres) ? null : reader.GetString(ordinals.Genres),
             Tags = reader.IsDBNull(ordinals.Tags) ? null : reader.GetString(ordinals.Tags),
-            UnlockedAchievements = reader.IsDBNull(ordinals.UnlockedAchievements) ? null : reader.GetString(ordinals.UnlockedAchievements),
+            UnlockedAchievements = ReadOptionalString(reader, ordinals.UnlockedAchievements),
             UserPlatform = reader.IsDBNull(ordinals.UserPlatform) ? null : reader.GetString(ordinals.UserPlatform),
-            RelatedMediaJson = reader.IsDBNull(ordinals.RelatedMediaJson) ? null : reader.GetString(ordinals.RelatedMediaJson),
-            LinkedSourcesJson = reader.IsDBNull(ordinals.LinkedSourcesJson) ? null : reader.GetString(ordinals.LinkedSourcesJson),
+            RelatedMediaJson = ReadOptionalString(reader, ordinals.RelatedMediaJson),
+            LinkedSourcesJson = ReadOptionalString(reader, ordinals.LinkedSourcesJson),
             PendingMatchesJson = reader.IsDBNull(ordinals.PendingMatchesJson) ? null : reader.GetString(ordinals.PendingMatchesJson),
             RelatedSource = reader.IsDBNull(ordinals.RelatedSource) ? null : reader.GetString(ordinals.RelatedSource),
-            AchievementsJson = reader.IsDBNull(ordinals.AchievementsJson) ? null : reader.GetString(ordinals.AchievementsJson),
-            RecommendationsJson = reader.IsDBNull(ordinals.RecommendationsJson) ? null : reader.GetString(ordinals.RecommendationsJson),
+            AchievementsJson = ReadOptionalString(reader, ordinals.AchievementsJson),
+            RecommendationsJson = ReadOptionalString(reader, ordinals.RecommendationsJson),
             RecommendationsUpdatedAt = ReadNullableDateTime(reader, ordinals.RecommendationsUpdatedAt),
             IsCustomEdited = reader.GetBoolean(ordinals.IsCustomEdited),
-            MediaType = NormalizeMediaType(reader.GetString(ordinals.MediaType)),
-            Author = NormalizeMediaType(reader.GetString(ordinals.MediaType)) == SqliteSchemaInitializer.MediaTypes.Manga
-                ? (reader.IsDBNull(ordinals.Manga_Author)
-                    ? (reader.IsDBNull(ordinals.Author) ? null : reader.GetString(ordinals.Author))
-                    : reader.GetString(ordinals.Manga_Author))
-                : (reader.IsDBNull(ordinals.Author) ? null : reader.GetString(ordinals.Author)),
+            MediaType = mediaType,
+            Author = mediaType == SqliteSchemaInitializer.MediaTypes.Manga ? (mangaAuthor ?? author) : author,
             CurrentPage = reader.IsDBNull(ordinals.CurrentPage) ? null : reader.GetInt32(ordinals.CurrentPage),
             TotalPages = reader.IsDBNull(ordinals.TotalPages) ? null : reader.GetInt32(ordinals.TotalPages),
             CurrentChapter = reader.IsDBNull(ordinals.CurrentChapter) ? null : reader.GetInt32(ordinals.CurrentChapter),
             TotalChapters = reader.IsDBNull(ordinals.TotalChapters) ? null : reader.GetInt32(ordinals.TotalChapters),
-            Manga_Author = reader.IsDBNull(ordinals.Manga_Author) ? null : reader.GetString(ordinals.Manga_Author),
+            Manga_Author = mangaAuthor,
             Manga_RomajiTitle = reader.IsDBNull(ordinals.Manga_RomajiTitle) ? null : reader.GetString(ordinals.Manga_RomajiTitle),
             Manga_Format = reader.IsDBNull(ordinals.Manga_Format) ? null : reader.GetString(ordinals.Manga_Format),
             CurrentVolume = reader.IsDBNull(ordinals.CurrentVolume) ? null : reader.GetInt32(ordinals.CurrentVolume),
@@ -577,16 +597,17 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     // Older rows / imports can carry "manga", "MOVIE", etc. The rest of the code switches on the
-    // canonical spelling, so normalise once at the read boundary.
-    private static string NormalizeMediaType(string value) => value.Trim().ToLowerInvariant() switch
+    // canonical spelling, so normalise once at the read boundary without allocating substrings.
+    private static string NormalizeMediaType(string value)
     {
-        "game" => SqliteSchemaInitializer.MediaTypes.Game,
-        "book" => SqliteSchemaInitializer.MediaTypes.Book,
-        "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
-        "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
-        "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
-        _ => value,
-    };
+        var span = value.AsSpan().Trim();
+        if (span.Equals("game", StringComparison.OrdinalIgnoreCase)) return SqliteSchemaInitializer.MediaTypes.Game;
+        if (span.Equals("book", StringComparison.OrdinalIgnoreCase)) return SqliteSchemaInitializer.MediaTypes.Book;
+        if (span.Equals("manga", StringComparison.OrdinalIgnoreCase)) return SqliteSchemaInitializer.MediaTypes.Manga;
+        if (span.Equals("movie", StringComparison.OrdinalIgnoreCase)) return SqliteSchemaInitializer.MediaTypes.Movie;
+        if (span.Equals("tvshow", StringComparison.OrdinalIgnoreCase)) return SqliteSchemaInitializer.MediaTypes.TvShow;
+        return value;
+    }
 
     internal static async Task<List<TvSeason>> LoadTvSeasons(DbConnection conn, string tvShowId, CancellationToken ct)
     {
@@ -594,23 +615,36 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = "SELECT * FROM TvSeasons WHERE TvShowId = @id ORDER BY SeasonNumber;";
         cmd.Parameters.Add(new SqliteParameter("@id", tvShowId));
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var seasonNumberOrd = reader.GetOrdinal("SeasonNumber");
+        var titleOrd = reader.GetOrdinal("Title");
+        var coverOrd = reader.GetOrdinal("CoverUrl");
+        var currentEpOrd = reader.GetOrdinal("CurrentEpisode");
+        var totalEpOrd = reader.GetOrdinal("TotalEpisodes");
+        var statusOrd = reader.GetOrdinal("Status");
+        var scoreOrd = reader.GetOrdinal("Score");
+        var notesOrd = reader.GetOrdinal("Notes");
+        var airDateOrd = reader.GetOrdinal("AirDate");
+        var episodesDataOrd = reader.GetOrdinal("EpisodesData");
+        var tvShowIdOrd = reader.GetOrdinal("TvShowId");
+
         var list = new List<TvSeason>();
         while (await reader.ReadAsync(ct))
         {
             list.Add(new TvSeason
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                SeasonNumber = reader.GetInt32(reader.GetOrdinal("SeasonNumber")),
-                Title = reader.GetString(reader.GetOrdinal("Title")),
-                CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-                CurrentEpisode = reader.GetInt32(reader.GetOrdinal("CurrentEpisode")),
-                TotalEpisodes = reader.GetInt32(reader.GetOrdinal("TotalEpisodes")),
-                Status = (MediaStatus)reader.GetInt32(reader.GetOrdinal("Status")),
-                Score = reader.IsDBNull(reader.GetOrdinal("Score")) ? null : reader.GetInt32(reader.GetOrdinal("Score")),
-                Notes = reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
-                AirDate = ReadNullableDateTime(reader, "AirDate"),
-                EpisodesData = reader.IsDBNull(reader.GetOrdinal("EpisodesData")) ? null : reader.GetString(reader.GetOrdinal("EpisodesData")),
-                TvShowId = Guid.Parse(reader.GetString(reader.GetOrdinal("TvShowId"))),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                SeasonNumber = reader.GetInt32(seasonNumberOrd),
+                Title = reader.GetString(titleOrd),
+                CoverUrl = reader.IsDBNull(coverOrd) ? null : reader.GetString(coverOrd),
+                CurrentEpisode = reader.GetInt32(currentEpOrd),
+                TotalEpisodes = reader.GetInt32(totalEpOrd),
+                Status = (MediaStatus)reader.GetInt32(statusOrd),
+                Score = reader.IsDBNull(scoreOrd) ? null : reader.GetInt32(scoreOrd),
+                Notes = reader.IsDBNull(notesOrd) ? null : reader.GetString(notesOrd),
+                AirDate = ReadNullableDateTime(reader, airDateOrd),
+                EpisodesData = reader.IsDBNull(episodesDataOrd) ? null : reader.GetString(episodesDataOrd),
+                TvShowId = Guid.Parse(reader.GetString(tvShowIdOrd)),
             });
         }
         return list;
@@ -622,49 +656,47 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = "SELECT * FROM MangaVolumes WHERE MangaId = @id ORDER BY VolumeNumber;";
         cmd.Parameters.Add(new SqliteParameter("@id", mangaId));
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var volumeNumberOrd = reader.GetOrdinal("VolumeNumber");
+        var titleOrd = reader.GetOrdinal("Title");
+        var coverOrd = reader.GetOrdinal("CoverUrl");
+        var currentPageOrd = reader.GetOrdinal("CurrentPage");
+        var totalPagesOrd = reader.GetOrdinal("TotalPages");
+        var currentChapterOrd = reader.GetOrdinal("CurrentChapter");
+        var totalChaptersOrd = reader.GetOrdinal("TotalChapters");
+        var statusOrd = reader.GetOrdinal("Status");
+        var scoreOrd = reader.GetOrdinal("Score");
+        var notesOrd = reader.GetOrdinal("Notes");
+        var releaseDateOrd = reader.GetOrdinal("ReleaseDate");
+        var mangaIdOrd = reader.GetOrdinal("MangaId");
+
         var list = new List<MangaVolume>();
         while (await reader.ReadAsync(ct))
         {
             list.Add(new MangaVolume
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                VolumeNumber = reader.GetInt32(reader.GetOrdinal("VolumeNumber")),
-                Title = reader.GetString(reader.GetOrdinal("Title")),
-                CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-                CurrentPage = reader.GetInt32(reader.GetOrdinal("CurrentPage")),
-                TotalPages = reader.GetInt32(reader.GetOrdinal("TotalPages")),
-                CurrentChapter = reader.GetInt32(reader.GetOrdinal("CurrentChapter")),
-                TotalChapters = reader.GetInt32(reader.GetOrdinal("TotalChapters")),
-                Status = (MediaStatus)reader.GetInt32(reader.GetOrdinal("Status")),
-                Score = reader.IsDBNull(reader.GetOrdinal("Score")) ? null : reader.GetInt32(reader.GetOrdinal("Score")),
-                Notes = reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
-                ReleaseDate = ReadNullableDateTime(reader, "ReleaseDate"),
-                MangaId = Guid.Parse(reader.GetString(reader.GetOrdinal("MangaId"))),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                VolumeNumber = reader.GetInt32(volumeNumberOrd),
+                Title = reader.GetString(titleOrd),
+                CoverUrl = reader.IsDBNull(coverOrd) ? null : reader.GetString(coverOrd),
+                CurrentPage = reader.GetInt32(currentPageOrd),
+                TotalPages = reader.GetInt32(totalPagesOrd),
+                CurrentChapter = reader.GetInt32(currentChapterOrd),
+                TotalChapters = reader.GetInt32(totalChaptersOrd),
+                Status = (MediaStatus)reader.GetInt32(statusOrd),
+                Score = reader.IsDBNull(scoreOrd) ? null : reader.GetInt32(scoreOrd),
+                Notes = reader.IsDBNull(notesOrd) ? null : reader.GetString(notesOrd),
+                ReleaseDate = ReadNullableDateTime(reader, releaseDateOrd),
+                MangaId = Guid.Parse(reader.GetString(mangaIdOrd)),
             });
         }
         return list;
     }
 
     /// <summary>Loads media items with filtering, sorting and franchise included.</summary>
-    /// <summary>
-    /// Pages through the whole MediaItems table. The single-call loader silently caps at 2000 rows
-    /// (and defaults to 500 without an explicit limit), which truncated import dedupe and library
-    /// export on real libraries — both must see every row, not just the first page.
-    /// </summary>
-    public async Task<List<MediaItem>> LoadAllMediaItemsAsync(CancellationToken ct = default)
-    {
-        var all = new List<MediaItem>();
-        const int pageSize = 2000;
-        while (true)
-        {
-            var page = await LoadMediaItemsAsync(null, null, null, null, null, null, ct, pageSize, all.Count);
-            all.AddRange(page);
-            if (page.Count < pageSize)
-            {
-                return all;
-            }
-        }
-    }
+    /// <summary>Loads every row from MediaItems in a single pass without page truncation or OFFSET re-scans.</summary>
+    public Task<List<MediaItem>> LoadAllMediaItemsAsync(CancellationToken ct = default, bool includeDetailBlobs = true)
+        => LoadMediaItemsAsync(null, null, null, null, null, null, ct, limit: null, offset: null, includeDetailBlobs: includeDetailBlobs, unbounded: true);
 
     public async Task<List<MediaItem>> LoadMediaItemsAsync(
         string? mediaType,
@@ -677,7 +709,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         int? limit = null,
         int? offset = null,
         PromotedSubcategory? includeSubcategory = null,
-        IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null)
+        IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
+        bool includeDetailBlobs = true,
+        bool unbounded = false)
     {
         // Server-side safety default: cap payloads so a missing client limit can never
         // serialize a multi-hundred-megabyte JSON string that blows past V8's string limit.
@@ -698,17 +732,37 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         await EnsureSchemaAsync(ct);
 
         var cmd = conn.CreateCommand();
-        var sb = new System.Text.StringBuilder(@"
-            SELECT m.*, f.Id as FranchiseId, f.Name as FranchiseName, f.Description as FranchiseDescription, f.CoverUrl as FranchiseCoverUrl
+        var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns;
+        var sb = new System.Text.StringBuilder($"""
+            SELECT {selectCols}, f.Name as FranchiseName, f.Description as FranchiseDescription, f.CoverUrl as FranchiseCoverUrl
             FROM MediaItems m
             LEFT JOIN Franchises f ON m.FranchiseId = f.Id
-            WHERE 1=1");
+            WHERE 1=1
+            """);
         var paramIndex = 0;
 
         if (!string.IsNullOrEmpty(mediaType))
         {
-            sb.Append(" AND LOWER(m.MediaType) = LOWER(@p").Append(paramIndex).Append(')');
-            cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", mediaType));
+            var canonicalType = mediaType.Trim().ToLowerInvariant() switch
+            {
+                "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
+                "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
+                "game" => SqliteSchemaInitializer.MediaTypes.Game,
+                "book" => SqliteSchemaInitializer.MediaTypes.Book,
+                "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
+                _ => null,
+            };
+            if (canonicalType is not null)
+            {
+                // Exact equality lets SQLite use IX_MediaItems_MediaType / composite indexes.
+                sb.Append(" AND m.MediaType = @p").Append(paramIndex);
+                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", canonicalType));
+            }
+            else
+            {
+                sb.Append(" AND LOWER(m.MediaType) = LOWER(@p").Append(paramIndex).Append(')');
+                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", mediaType));
+            }
             paramIndex++;
         }
 
@@ -769,48 +823,56 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
         cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
 
-        var orderBy = sortBy?.Trim()?.ToLowerInvariant() switch
-        {
-            "score" => "CASE WHEN m.Score IS NULL THEN 1 ELSE 0 END, m.Score",
-            "title" => "m.Title",
-            _ => "m.CreatedAt"
-        };
         var orderDir = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
-        sb.Append(" ORDER BY ").Append(orderBy).Append(' ').Append(orderDir);
-        sb.Append(" LIMIT @limit OFFSET @offset;");
-        cmd.Parameters.Add(new SqliteParameter("@limit", effectiveLimit));
-        cmd.Parameters.Add(new SqliteParameter("@offset", effectiveOffset));
+        var orderClause = sortBy?.Trim()?.ToLowerInvariant() switch
+        {
+            "completedat" or "finishedat" =>
+                $"CASE WHEN COALESCE(m.FinishedAt, m.LastActivityAt) IS NULL THEN 1 ELSE 0 END ASC, COALESCE(m.FinishedAt, m.LastActivityAt) {orderDir}, m.Title ASC",
+            "score" or "userrating" =>
+                $"CASE WHEN m.Score IS NULL THEN 1 ELSE 0 END ASC, m.Score {orderDir}, m.Title ASC",
+            "releaseyear" =>
+                $"CASE WHEN m.ReleaseYear IS NULL OR m.ReleaseYear <= 0 THEN 1 ELSE 0 END ASC, m.ReleaseYear {orderDir}, m.Title ASC",
+            "progress" =>
+                $"COALESCE(m.CurrentChapter, m.CurrentPage, m.HoursPlayed, 0) {orderDir}, m.Title ASC",
+            "title" => $"m.Title {orderDir}",
+            _ => $"m.CreatedAt {orderDir}"
+        };
+        sb.Append(" ORDER BY ").Append(orderClause);
+        if (!unbounded)
+        {
+            sb.Append(" LIMIT @limit OFFSET @offset");
+            cmd.Parameters.Add(new SqliteParameter("@limit", effectiveLimit));
+            cmd.Parameters.Add(new SqliteParameter("@offset", effectiveOffset));
+        }
+        sb.Append(';');
 
         cmd.CommandText = sb.ToString();
         using var reader = await cmd.ExecuteReaderAsync(ct);
 
         var rows = new List<MediaItemRow>();
-        var ordinals = new MediaItemOrdinals(reader);
+        var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
+        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs);
+        var franNameOrd = reader.GetOrdinal("FranchiseName");
+        var franDescOrd = reader.GetOrdinal("FranchiseDescription");
+        var franCoverOrd = reader.GetOrdinal("FranchiseCoverUrl");
+
         while (await reader.ReadAsync(ct))
         {
-            rows.Add(ReadMediaItemRow(reader, in ordinals));
-        }
+            var row = ReadMediaItemRow(reader, in ordinals);
+            rows.Add(row);
 
-        // Collect distinct franchise IDs and load in one batch.
-        var franchiseIds = rows.Where(r => r.FranchiseId != null).Select(r => r.FranchiseId!.ToUpperInvariant()).Distinct().ToList();
-        var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
-        if (franchiseIds.Count > 0)
-        {
-            var franCmd = conn.CreateCommand();
-            franCmd.CommandText = $"SELECT * FROM Franchises WHERE Id IN ({string.Join(",", franchiseIds.Select((_, i) => $"@fid{i}"))})";
-            for (var i = 0; i < franchiseIds.Count; i++)
-                franCmd.Parameters.Add(new SqliteParameter($"@fid{i}", franchiseIds[i]));
-            using var franReader = await franCmd.ExecuteReaderAsync(ct);
-            while (await franReader.ReadAsync(ct))
+            if (row.FranchiseId is { } franIdStr
+                && !reader.IsDBNull(franNameOrd)
+                && !franchises.ContainsKey(franIdStr)
+                && Guid.TryParse(franIdStr, out var franGuid))
             {
-                var f = new Franchise
+                franchises[franIdStr] = new Franchise
                 {
-                    Id = Guid.Parse(franReader.GetString(franReader.GetOrdinal("Id"))),
-                    Name = franReader.GetString(franReader.GetOrdinal("Name")),
-                    Description = franReader.IsDBNull(franReader.GetOrdinal("Description")) ? null : franReader.GetString(franReader.GetOrdinal("Description")),
-                    CoverUrl = franReader.IsDBNull(franReader.GetOrdinal("CoverUrl")) ? null : franReader.GetString(franReader.GetOrdinal("CoverUrl")),
+                    Id = franGuid,
+                    Name = reader.GetString(franNameOrd),
+                    Description = reader.IsDBNull(franDescOrd) ? null : reader.GetString(franDescOrd),
+                    CoverUrl = reader.IsDBNull(franCoverOrd) ? null : reader.GetString(franCoverOrd),
                 };
-                franchises[f.Id.ToString().ToUpperInvariant()] = f;
             }
         }
 
@@ -820,9 +882,16 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         // are COMPUTED from the Seasons list, not stored flat, so load all TV-show seasons in ONE
         // batched query instead of per-show round-trips.
         var seasonMap = new Dictionary<string, List<TvSeason>>(StringComparer.OrdinalIgnoreCase);
-        var showIds = rows.Where(r => r.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
-            .Select(r => r.Id.ToUpperInvariant()).Distinct().ToList();
-        if (showIds.Count > 0)
+        List<string>? showIds = null;
+        foreach (var row in rows)
+        {
+            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
+            {
+                showIds ??= [];
+                showIds.Add(row.Id.ToUpperInvariant());
+            }
+        }
+        if (showIds is { Count: > 0 })
         {
             seasonMap = await LoadTvSeasonsBatch(conn, showIds, ct);
         }
@@ -830,10 +899,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var items = new List<MediaItem>(rows.Count);
         foreach (var row in rows)
         {
-            var franchise = row.FranchiseId != null && franchises.TryGetValue(row.FranchiseId.ToUpperInvariant(), out var f) ? f : null;
+            Franchise? franchise = row.FranchiseId != null && franchises.TryGetValue(row.FranchiseId, out var f) ? f : null;
             List<TvSeason>? seasons = null;
             if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow &&
-                seasonMap.TryGetValue(row.Id.ToUpperInvariant(), out var found))
+                seasonMap.TryGetValue(row.Id, out var found))
             {
                 seasons = found;
             }
@@ -841,6 +910,93 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         }
 
         return items;
+    }
+
+    /// <summary>Loads media items by explicit ids (projected for lists) without scanning the table.</summary>
+    public async Task<Dictionary<Guid, MediaItem>> LoadMediaItemsByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default)
+    {
+        var map = new Dictionary<Guid, MediaItem>(ids.Count);
+        if (ids.Count == 0) return map;
+
+        var conn = Connection;
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        await EnsureSchemaAsync(ct);
+
+        var rows = new List<MediaItemRow>(ids.Count);
+        var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
+        var idStrings = new HashSet<string>(ids.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in ids) idStrings.Add(id.ToString().ToUpperInvariant());
+
+        foreach (var chunk in idStrings.Chunk(500))
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT {ListMediaItemColumns}, f.Name as FranchiseName, f.Description as FranchiseDescription, f.CoverUrl as FranchiseCoverUrl
+                FROM MediaItems m
+                LEFT JOIN Franchises f ON m.FranchiseId = f.Id
+                WHERE m.Id IN ({string.Join(",", chunk.Select((_, i) => $"@id{i}"))})
+                """;
+            for (var i = 0; i < chunk.Length; i++)
+            {
+                cmd.Parameters.Add(new SqliteParameter($"@id{i}", chunk[i]));
+            }
+
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs: false);
+            var franNameOrd = reader.GetOrdinal("FranchiseName");
+            var franDescOrd = reader.GetOrdinal("FranchiseDescription");
+            var franCoverOrd = reader.GetOrdinal("FranchiseCoverUrl");
+
+            while (await reader.ReadAsync(ct))
+            {
+                var row = ReadMediaItemRow(reader, in ordinals);
+                rows.Add(row);
+
+                if (row.FranchiseId is { } franIdStr
+                    && !reader.IsDBNull(franNameOrd)
+                    && !franchises.ContainsKey(franIdStr)
+                    && Guid.TryParse(franIdStr, out var franGuid))
+                {
+                    franchises[franIdStr] = new Franchise
+                    {
+                        Id = franGuid,
+                        Name = reader.GetString(franNameOrd),
+                        Description = reader.IsDBNull(franDescOrd) ? null : reader.GetString(franDescOrd),
+                        CoverUrl = reader.IsDBNull(franCoverOrd) ? null : reader.GetString(franCoverOrd),
+                    };
+                }
+            }
+        }
+
+        List<string>? showIds = null;
+        foreach (var row in rows)
+        {
+            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
+            {
+                showIds ??= [];
+                showIds.Add(row.Id.ToUpperInvariant());
+            }
+        }
+        var seasonMap = showIds is { Count: > 0 }
+            ? await LoadTvSeasonsBatch(conn, showIds, ct)
+            : new Dictionary<string, List<TvSeason>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var row in rows)
+        {
+            Franchise? franchise = row.FranchiseId != null && franchises.TryGetValue(row.FranchiseId, out var f) ? f : null;
+            List<TvSeason>? seasons = null;
+            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow &&
+                seasonMap.TryGetValue(row.Id, out var found))
+            {
+                seasons = found;
+            }
+            var entity = row.ToEntity(franchise, seasons, null);
+            map[entity.Id] = entity;
+        }
+
+        return map;
     }
 
     /// <summary>
@@ -948,22 +1104,35 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             for (var i = 0; i < chunk.Length; i++)
                 cmd.Parameters.Add(new SqliteParameter($"@sid{i}", chunk[i]));
             using var reader = await cmd.ExecuteReaderAsync(ct);
+            var idOrd = reader.GetOrdinal("Id");
+            var seasonNumberOrd = reader.GetOrdinal("SeasonNumber");
+            var titleOrd = reader.GetOrdinal("Title");
+            var coverOrd = reader.GetOrdinal("CoverUrl");
+            var currentEpOrd = reader.GetOrdinal("CurrentEpisode");
+            var totalEpOrd = reader.GetOrdinal("TotalEpisodes");
+            var statusOrd = reader.GetOrdinal("Status");
+            var scoreOrd = reader.GetOrdinal("Score");
+            var notesOrd = reader.GetOrdinal("Notes");
+            var airDateOrd = reader.GetOrdinal("AirDate");
+            var episodesDataOrd = reader.GetOrdinal("EpisodesData");
+            var tvShowIdOrd = reader.GetOrdinal("TvShowId");
+
             while (await reader.ReadAsync(ct))
             {
                 var season = new TvSeason
                 {
-                    Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                    SeasonNumber = reader.GetInt32(reader.GetOrdinal("SeasonNumber")),
-                    Title = reader.GetString(reader.GetOrdinal("Title")),
-                    CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-                    CurrentEpisode = reader.GetInt32(reader.GetOrdinal("CurrentEpisode")),
-                    TotalEpisodes = reader.GetInt32(reader.GetOrdinal("TotalEpisodes")),
-                    Status = (MediaStatus)reader.GetInt32(reader.GetOrdinal("Status")),
-                    Score = reader.IsDBNull(reader.GetOrdinal("Score")) ? null : reader.GetInt32(reader.GetOrdinal("Score")),
-                    Notes = reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
-                    AirDate = ReadNullableDateTime(reader, "AirDate"),
-                    EpisodesData = reader.IsDBNull(reader.GetOrdinal("EpisodesData")) ? null : reader.GetString(reader.GetOrdinal("EpisodesData")),
-                    TvShowId = Guid.Parse(reader.GetString(reader.GetOrdinal("TvShowId"))),
+                    Id = Guid.Parse(reader.GetString(idOrd)),
+                    SeasonNumber = reader.GetInt32(seasonNumberOrd),
+                    Title = reader.GetString(titleOrd),
+                    CoverUrl = reader.IsDBNull(coverOrd) ? null : reader.GetString(coverOrd),
+                    CurrentEpisode = reader.GetInt32(currentEpOrd),
+                    TotalEpisodes = reader.GetInt32(totalEpOrd),
+                    Status = (MediaStatus)reader.GetInt32(statusOrd),
+                    Score = reader.IsDBNull(scoreOrd) ? null : reader.GetInt32(scoreOrd),
+                    Notes = reader.IsDBNull(notesOrd) ? null : reader.GetString(notesOrd),
+                    AirDate = ReadNullableDateTime(reader, airDateOrd),
+                    EpisodesData = reader.IsDBNull(episodesDataOrd) ? null : reader.GetString(episodesDataOrd),
+                    TvShowId = Guid.Parse(reader.GetString(tvShowIdOrd)),
                 };
                 var key = season.TvShowId.ToString().ToUpperInvariant();
                 if (!result.TryGetValue(key, out var list))
@@ -1477,19 +1646,28 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM CustomLists ORDER BY UpdatedAt DESC;";
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var nameOrd = reader.GetOrdinal("Name");
+        var descOrd = reader.GetOrdinal("Description");
+        var iconOrd = reader.GetOrdinal("Icon");
+        var colorOrd = reader.GetOrdinal("Color");
+        var createdOrd = reader.GetOrdinal("CreatedAt");
+        var updatedOrd = reader.GetOrdinal("UpdatedAt");
+        var smartOrd = reader.GetOrdinal("SmartQueryJson");
+
         var lists = new List<CustomList>();
         while (await reader.ReadAsync(ct))
         {
             lists.Add(new CustomList
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                Name = reader.GetString(reader.GetOrdinal("Name")),
-                Description = reader.IsDBNull(reader.GetOrdinal("Description")) ? null : reader.GetString(reader.GetOrdinal("Description")),
-                Icon = reader.IsDBNull(reader.GetOrdinal("Icon")) ? "list" : reader.GetString(reader.GetOrdinal("Icon")),
-                Color = reader.IsDBNull(reader.GetOrdinal("Color")) ? null : reader.GetString(reader.GetOrdinal("Color")),
-                CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-                UpdatedAt = reader.GetDateTime(reader.GetOrdinal("UpdatedAt")),
-                SmartQueryJson = reader.IsDBNull(reader.GetOrdinal("SmartQueryJson")) ? null : reader.GetString(reader.GetOrdinal("SmartQueryJson")),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                Name = reader.GetString(nameOrd),
+                Description = reader.IsDBNull(descOrd) ? null : reader.GetString(descOrd),
+                Icon = reader.IsDBNull(iconOrd) ? "list" : reader.GetString(iconOrd),
+                Color = reader.IsDBNull(colorOrd) ? null : reader.GetString(colorOrd),
+                CreatedAt = reader.GetDateTime(createdOrd),
+                UpdatedAt = reader.GetDateTime(updatedOrd),
+                SmartQueryJson = reader.IsDBNull(smartOrd) ? null : reader.GetString(smartOrd),
                 Items = [],
             });
         }
@@ -1534,16 +1712,22 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = "SELECT * FROM CustomListItems WHERE ListId = @listId ORDER BY [Order], AddedAt;";
         cmd.Parameters.Add(new SqliteParameter("@listId", listId.ToString().ToUpperInvariant()));
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var listIdOrd = reader.GetOrdinal("ListId");
+        var mediaItemIdOrd = reader.GetOrdinal("MediaItemId");
+        var orderOrd = reader.GetOrdinal("Order");
+        var addedAtOrd = reader.GetOrdinal("AddedAt");
+
         var list = new List<CustomListItem>();
         while (await reader.ReadAsync(ct))
         {
             list.Add(new CustomListItem
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                ListId = Guid.Parse(reader.GetString(reader.GetOrdinal("ListId"))),
-                MediaItemId = Guid.Parse(reader.GetString(reader.GetOrdinal("MediaItemId"))),
-                Order = reader.GetInt32(reader.GetOrdinal("Order")),
-                AddedAt = reader.GetDateTime(reader.GetOrdinal("AddedAt")),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                ListId = Guid.Parse(reader.GetString(listIdOrd)),
+                MediaItemId = Guid.Parse(reader.GetString(mediaItemIdOrd)),
+                Order = reader.GetInt32(orderOrd),
+                AddedAt = reader.GetDateTime(addedAtOrd),
             });
         }
         return list;
@@ -1640,48 +1824,48 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
 
-        // Check list exists
-        var listExists = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM CustomLists WHERE Id = @listId;",
-            new { listId = listId.ToString().ToUpperInvariant() }) > 0;
+        var listIdStr = listId.ToString().ToUpperInvariant();
+        var mediaIdStr = mediaId.ToString().ToUpperInvariant();
+
+        using var checkCmd = conn.CreateCommand();
+        checkCmd.CommandText = """
+            SELECT
+                EXISTS(SELECT 1 FROM CustomLists WHERE Id = @listId),
+                EXISTS(SELECT 1 FROM MediaItems WHERE Id = @mediaId),
+                EXISTS(SELECT 1 FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId),
+                (SELECT COALESCE(MAX([Order]), -1) FROM CustomListItems WHERE ListId = @listId);
+            """;
+        checkCmd.Parameters.Add(new SqliteParameter("@listId", listIdStr));
+        checkCmd.Parameters.Add(new SqliteParameter("@mediaId", mediaIdStr));
+        using var reader = await checkCmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return false;
+
+        var listExists = reader.GetInt32(0) > 0;
         if (!listExists) return false;
 
-        // Check media exists
-        var mediaExists = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM MediaItems WHERE Id = @mediaId;",
-            new { mediaId = mediaId.ToString().ToUpperInvariant() }) > 0;
+        var mediaExists = reader.GetInt32(1) > 0;
         if (!mediaExists) return false;
 
-        // Check already present
-        var alreadyPresent = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId;",
-            new { listId = listId.ToString().ToUpperInvariant(), mediaId = mediaId.ToString().ToUpperInvariant() }) > 0;
+        var alreadyPresent = reader.GetInt32(2) > 0;
         if (alreadyPresent) return true;
 
-        // Get next order
-        var orderResult = await conn.ExecuteScalarAsync(
-            "SELECT COALESCE(MAX([Order]), -1) FROM CustomListItems WHERE ListId = @listId;",
-            new { listId = listId.ToString().ToUpperInvariant() });
-        var order = orderResult is null or DBNull ? 0 : Convert.ToInt32(orderResult) + 1;
+        var order = (reader.IsDBNull(3) ? -1 : reader.GetInt32(3)) + 1;
+        var nowStr = DateTime.UtcNow.ToString("o");
 
         await conn.ExecuteAsync(
             """
             INSERT INTO CustomListItems (Id, ListId, MediaItemId, [Order], AddedAt)
             VALUES (@Id, @ListId, @MediaItemId, @Order, @AddedAt);
+            UPDATE CustomLists SET UpdatedAt = @AddedAt WHERE Id = @ListId;
             """,
             new
             {
                 Id = Guid.NewGuid().ToString().ToUpperInvariant(),
-                ListId = listId.ToString().ToUpperInvariant(),
-                MediaItemId = mediaId.ToString().ToUpperInvariant(),
+                ListId = listIdStr,
+                MediaItemId = mediaIdStr,
                 Order = order,
-                AddedAt = DateTime.UtcNow.ToString("o"),
+                AddedAt = nowStr,
             });
-
-        // Update list UpdatedAt
-        await conn.ExecuteAsync(
-            "UPDATE CustomLists SET UpdatedAt = @updatedAt WHERE Id = @listId;",
-            new { updatedAt = DateTime.UtcNow.ToString("o"), listId = listId.ToString().ToUpperInvariant() });
 
         return true;
     }
@@ -1772,17 +1956,24 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = sb.ToString();
 
         using var reader = await cmd.ExecuteReaderAsync(ct);
+        var idOrd = reader.GetOrdinal("Id");
+        var mediaIdOrd = reader.GetOrdinal("MediaId");
+        var typeOrd = reader.GetOrdinal("Type");
+        var oldOrd = reader.GetOrdinal("OldValue");
+        var newOrd = reader.GetOrdinal("NewValue");
+        var createdOrd = reader.GetOrdinal("CreatedAt");
+
         var events = new List<MediaEvent>();
         while (await reader.ReadAsync(ct))
         {
             events.Add(new MediaEvent
             {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                MediaId = Guid.Parse(reader.GetString(reader.GetOrdinal("MediaId"))),
-                Type = (MediaEventType)reader.GetInt32(reader.GetOrdinal("Type")),
-                OldValue = reader.IsDBNull(reader.GetOrdinal("OldValue")) ? null : reader.GetString(reader.GetOrdinal("OldValue")),
-                NewValue = reader.IsDBNull(reader.GetOrdinal("NewValue")) ? null : reader.GetString(reader.GetOrdinal("NewValue")),
-                CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
+                Id = Guid.Parse(reader.GetString(idOrd)),
+                MediaId = Guid.Parse(reader.GetString(mediaIdOrd)),
+                Type = (MediaEventType)reader.GetInt32(typeOrd),
+                OldValue = reader.IsDBNull(oldOrd) ? null : reader.GetString(oldOrd),
+                NewValue = reader.IsDBNull(newOrd) ? null : reader.GetString(newOrd),
+                CreatedAt = reader.GetDateTime(createdOrd),
             });
         }
         return events;

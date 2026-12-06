@@ -92,11 +92,14 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
     }
 
     return MouseRegion(
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onEdit,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
           constraints: const BoxConstraints(minHeight: 140), // min-h-[140px]
           padding: const EdgeInsets.all(20), // p-5
           decoration: BoxDecoration(
@@ -171,11 +174,14 @@ class _EditNotesButtonState extends State<_EditNotesButton> {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     return MouseRegion(
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(
               horizontal: 10, vertical: 6), // px-2.5 py-1.5
           decoration: BoxDecoration(

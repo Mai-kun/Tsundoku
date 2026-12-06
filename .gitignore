@@ -536,3 +536,4 @@ tsundoku-chromium-profile/
 .agent/
 .zcode/
 Databases
+.legacy-ref/

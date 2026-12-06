@@ -471,14 +471,18 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           },
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
               clipBehavior: Clip.antiAlias, // overflow-hidden
               decoration: BoxDecoration(
                 color: th.bgCanvas, // bg-canvas
                 borderRadius: borderRadius, // rounded-xl
                 border: Border.all(
-                  // border-white/5
-                  color: Colors.white.withAlpha(13),
+                  // border-white/5 idle, white/15 hover
+                  color: _hovered
+                      ? Colors.white.withAlpha(36)
+                      : Colors.white.withAlpha(13),
                 ),
                 boxShadow: [
                   if (_focused)
@@ -608,19 +612,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                             fontSize: 12, // text-xs
                             height: 16 / 12, // leading-4
                             color: Color(0xFFFECDD3), // text-rose-200
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (_hovered)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: borderRadius,
-                            border: Border.all(
-                              color: Colors.white.withAlpha(26),
-                            ),
                           ),
                         ),
                       ),

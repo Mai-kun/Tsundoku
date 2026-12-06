@@ -6,5 +6,25 @@
   "oldest": "Сначала старые",
   "rating": "По рейтингу",
   "title": "По алфавиту",
-  "updated": "По активности"
+  "updated": "По активности",
+  "priorityTitle": "Приоритет сортировки",
+  "reset": "Сбросить",
+  "descending": "По убыванию",
+  "ascending": "По возрастанию",
+  "criteria": {
+    "completedAt": "Время завершения",
+    "title": "Название",
+    "userRating": "Моя оценка",
+    "releaseYear": "Год выхода",
+    "createdAt": "Дата добавления",
+    "progress": "Прогресс"
+  },
+  "shortCriteria": {
+    "completedAt": "Время прочтения",
+    "title": "Название",
+    "userRating": "Оценка",
+    "releaseYear": "Год",
+    "createdAt": "Добавлено",
+    "progress": "Прогресс"
+  }
 }

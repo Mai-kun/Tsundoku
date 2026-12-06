@@ -91,6 +91,16 @@ public static class ShikimoriImportParser
         var description = CleanDescription(String(target, "description") ?? String(target, "description_html"));
 
         var type = isManga ? "manga" : "anime";
+        var externalId = String(target, "id");
+        var rawUrl = String(target, "url");
+        var externalUrl = !string.IsNullOrWhiteSpace(rawUrl)
+            ? (rawUrl.StartsWith('/') ? $"https://shikimori.one{rawUrl}" : rawUrl)
+            : (!string.IsNullOrWhiteSpace(externalId) ? $"https://shikimori.one/{(isManga ? "mangas" : "animes")}/{externalId}" : null);
+        var altList = new List<string?> { rusName, romajiName, origName, String(target, "name") };
+        AddStringArray(target, "english", altList);
+        AddStringArray(target, "synonyms", altList);
+        var alternativeTitles = MediaTitleHelper.CollectAlternativeTitles(title, [.. altList]);
+
         return new ParsedMediaItemDto(
             Title: title,
             Type: type,
@@ -99,7 +109,7 @@ public static class ShikimoriImportParser
             CurrentProgress: progress,
             TotalCount: total,
             ReleaseYear: ParseYear(releaseDate),
-            ExternalId: String(target, "id"),
+            ExternalId: externalId,
             ExternalSource: "shikimori",
             CoverUrl: cover,
             Description: description,
@@ -114,7 +124,10 @@ public static class ShikimoriImportParser
             TotalVolumes: totalVolumes,
             SourceProvider: "shikimori",
             SourceSiteName: "Shikimori",
-            SourceListName: MangalibParser.DefaultListNameForStatus(status, type));
+            SourceListName: MangalibParser.DefaultListNameForStatus(status, type),
+            AlternativeTitles: alternativeTitles,
+            MalId: externalId,
+            ExternalUrl: externalUrl);
     }
 
     private static string? ExtractCover(JsonElement target)
@@ -186,4 +199,18 @@ public static class ShikimoriImportParser
 
     private static int? Number(JsonElement el, string key) =>
         int.TryParse(String(el, key), CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    private static void AddStringArray(JsonElement el, string key, List<string?> target)
+    {
+        if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty(key, out var arr) || arr.ValueKind != JsonValueKind.Array)
+            return;
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                var s = item.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(s)) target.Add(s);
+            }
+        }
+    }
 }

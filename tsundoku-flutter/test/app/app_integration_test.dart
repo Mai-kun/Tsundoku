@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -18,6 +19,7 @@ import 'package:tsundoku_flutter/views/goals_view.dart';
 import 'package:tsundoku_flutter/views/history_view.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/lists_view.dart';
+import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
@@ -31,14 +33,52 @@ class _StubAdapter implements HttpClientAdapter {
     final path = options.path;
 
     if (path.contains('/api/settings/storage')) {
+      if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    return ResponseBody.fromString(
         jsonEncode({'isFirstRunSetupRequired': false}),
         200,
         headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
     if (path.contains('/api/stats')) {
+      if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    return ResponseBody.fromString(
         jsonEncode({
           'totalItems': 0,
           'completedItems': 0,
@@ -65,27 +105,103 @@ class _StubAdapter implements HttpClientAdapter {
       );
     }
     if (path.contains('/api/lists')) {
+      if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    return ResponseBody.fromString(
         jsonEncode(<dynamic>[]),
         200,
         headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
     if (path.contains('/api/goals')) {
+      if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    return ResponseBody.fromString(
         jsonEncode(<dynamic>[]),
         200,
         headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
     if (path.contains('/api/history')) {
+      if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    return ResponseBody.fromString(
         jsonEncode(<dynamic>[]),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
           'x-total-count': ['0'],
         },
+      );
+    }
+
+    if (path.contains('/api/media/media-nav-1')) {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'media-nav-1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Frieren Test',
+          'status': 1,
+          'currentEpisode': 3,
+          'totalEpisodes': 28,
+          'createdAt': '2025-01-01T00:00:00Z',
+          'updatedAt': '2025-01-01T00:00:00Z',
+          'lastActivityAt': '2025-01-02T00:00:00Z',
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
 
@@ -392,4 +508,284 @@ void main() {
     expect(find.text('Запомнить мой выбор'), findsOneWidget);
     expect(fakePlatform.closeWindowCalls, 0);
   });
+
+  testWidgets(
+      'Ctrl+K (EN и RU раскладка) открывает SearchModal с автофокусом, повторный Ctrl+K и Esc закрывают',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final fakePlatform = _FakeClosePlatformService();
+    final prevPlatform = platformService;
+    platformService = fakePlatform;
+    addTearDown(() => platformService = prevPlatform);
+
+    final api = buildStubApi();
+
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(api),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Переходим в Настройки, чтобы проверить глобальность хоткея.
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.byType(SearchModal), findsNothing);
+
+    // 1. Ctrl + K (EN) открывает SearchModal и ставит фокус в поле ввода.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchModal), findsOneWidget);
+    final editable = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byType(SearchModal),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(editable.focusNode.hasFocus, isTrue);
+
+    // 2. Повторный Ctrl + K закрывает SearchModal.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsNothing);
+
+    // 3. Русская раскладка (PhysicalKeyboardKey.keyK + кириллическая 'л') открывает SearchModal.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyK,
+        logicalKey: LogicalKeyboardKey(0x0000043b),
+        timeStamp: Duration(milliseconds: 10),
+      ),
+    );
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyUpEvent(
+        physicalKey: PhysicalKeyboardKey.keyK,
+        logicalKey: LogicalKeyboardKey(0x0000043b),
+        timeStamp: Duration(milliseconds: 20),
+      ),
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsOneWidget);
+
+    // 4. Escape закрывает SearchModal.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsNothing);
+  });
+
+  testWidgets(
+      'Боковые кнопки мыши и клавиатура Back/Forward работают между разделами и карточкой медиа',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final fakePlatform = _FakeClosePlatformService();
+    final prevPlatform = platformService;
+    platformService = fakePlatform;
+    addTearDown(() => platformService = prevPlatform);
+
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = _DetailFlowAdapter();
+    final api = TsundokuApi(dio);
+
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(api),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Библиотека -> карточка медиа -> Mouse Back -> возврат -> Mouse Forward -> снова карточка.
+    expect(find.byType(HomeView), findsOneWidget);
+    await tester.tap(find.text('Frieren Test').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsOneWidget);
+
+    await tester.sendEventToBinding(
+      const PointerDownEvent(
+        position: Offset(400, 300),
+        buttons: kBackMouseButton,
+      ),
+    );
+    await tester.sendEventToBinding(
+      const PointerUpEvent(position: Offset(400, 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsNothing);
+    expect(find.byType(HomeView), findsOneWidget);
+
+    await tester.sendEventToBinding(
+      const PointerDownEvent(
+        position: Offset(400, 300),
+        buttons: kForwardMouseButton,
+      ),
+    );
+    await tester.sendEventToBinding(
+      const PointerUpEvent(position: Offset(400, 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsOneWidget);
+
+    // 2. Переходы: Назад (Библиотека) -> Статистика -> Настройки -> Back (Статистика) -> Back (Библиотека) -> Forward (Статистика).
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.browserBack,
+        logicalKey: LogicalKeyboardKey.browserBack,
+        timeStamp: Duration(milliseconds: 30),
+      ),
+    );
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyUpEvent(
+        physicalKey: PhysicalKeyboardKey.browserBack,
+        logicalKey: LogicalKeyboardKey.browserBack,
+        timeStamp: Duration(milliseconds: 40),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+
+    await tester.tap(find.text('Статистика'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StatsView), findsOneWidget);
+
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
+
+    // Alt + ArrowLeft -> Статистика
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(StatsView), findsOneWidget);
+
+    // Mouse Back -> Библиотека
+    await tester.sendEventToBinding(
+      const PointerDownEvent(
+        position: Offset(400, 300),
+        buttons: kBackMouseButton,
+      ),
+    );
+    await tester.sendEventToBinding(
+      const PointerUpEvent(position: Offset(400, 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+
+    // Alt + ArrowRight -> Статистика
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(StatsView), findsOneWidget);
+
+    // browserForward -> Настройки
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.browserForward,
+        logicalKey: LogicalKeyboardKey.browserForward,
+        timeStamp: Duration(milliseconds: 50),
+      ),
+    );
+    HardwareKeyboard.instance.handleKeyEvent(
+      const KeyUpEvent(
+        physicalKey: PhysicalKeyboardKey.browserForward,
+        logicalKey: LogicalKeyboardKey.browserForward,
+        timeStamp: Duration(milliseconds: 60),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
+
+    // При фокусе внутри EditableText (SearchModal) Alt + ArrowLeft не сбрасывает экран, а Mouse Back закрывает модалку.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsOneWidget);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsOneWidget);
+
+    await tester.sendEventToBinding(
+      const PointerDownEvent(
+        position: Offset(400, 300),
+        buttons: kBackMouseButton,
+      ),
+    );
+    await tester.sendEventToBinding(
+      const PointerUpEvent(position: Offset(400, 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsNothing);
+    expect(find.byType(SettingsView), findsOneWidget);
+  });
+}
+
+class _DetailFlowAdapter extends _StubAdapter {
+  @override
+  Future<ResponseBody> fetch(
+      RequestOptions options,
+      Stream<Uint8List>? requestStream,
+      Future<void>? cancelFuture) async {
+    final path = options.path;
+    if ((path == '/api/media' || path.startsWith('/api/media?')) &&
+        options.queryParameters['status']?.toString() == '1') {
+      return ResponseBody.fromString(
+        jsonEncode([
+          {
+            'id': 'media-nav-1',
+            'type': 'tvshow',
+            'isAnime': true,
+            'title': 'Frieren Test',
+            'status': 1,
+            'currentEpisode': 3,
+            'totalEpisodes': 28,
+            'createdAt': '2025-01-01T00:00:00Z',
+            'updatedAt': '2025-01-01T00:00:00Z',
+            'lastActivityAt': '2025-01-02T00:00:00Z',
+          }
+        ]),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+          'x-total-count': ['1'],
+        },
+      );
+    }
+    return super.fetch(options, requestStream, cancelFuture);
+  }
 }

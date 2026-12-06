@@ -37,7 +37,25 @@ public sealed record ParsedMediaItemDto(
     string SourceProvider = "",
     string? SourceSiteName = null,
     string SourceListName = "",
-    bool IsExistingInLibrary = false);
+    bool IsExistingInLibrary = false,
+    IReadOnlyList<string>? AlternativeTitles = null,
+    string? MalId = null,
+    string? ExternalUrl = null,
+    string DuplicateStatus = "NoMatch",
+    Guid? MatchedLibraryItemId = null,
+    string? MatchedLibraryTitle = null,
+    string? MatchedLibraryOriginalTitle = null,
+    string? MatchedLibraryAuthor = null,
+    int? MatchedLibraryReleaseYear = null,
+    int? MatchedLibraryTotalCount = null,
+    int? MatchedLibraryScore = null,
+    string? DuplicateMatchReason = null,
+    int? DuplicateConfidence = null,
+    string? ResolutionAction = null,
+    DateTime? StartedAt = null,
+    DateTime? CompletedAt = null,
+    DateTime? UpdatedAt = null,
+    DateTime? CreatedAt = null);
 
 public sealed record ImportPreviewRequest(
     string Provider,
@@ -68,7 +86,8 @@ public sealed record ImportPreviewResponseDto(
     Dictionary<string, int> CountsByList,
     Dictionary<string, int> CountsBySite,
     string? DumpUrl = null,
-    string? DumpFileName = null);
+    string? DumpFileName = null,
+    int ProbableDuplicateCount = 0);
 
 public sealed record ImportCommitRequest(
     List<ParsedMediaItemDto> Items,
@@ -77,7 +96,30 @@ public sealed record ImportCommitRequest(
     string? NewListName = null,
     bool CreateCustomLists = false,
     MediaStatus? CustomFolderStatus = null,
-    string? CustomFolderConfigs = null);
+    string? CustomFolderConfigs = null,
+    int? TotalPreviewCount = null,
+    List<ParsedMediaItemDto>? SkippedItems = null);
+
+public static class ImportResultKinds
+{
+    public const string Imported = "Imported";
+    public const string SkippedDuplicate = "SkippedDuplicate";
+    public const string MergedDuplicate = "MergedDuplicate";
+    public const string NeedsClarification = "NeedsClarification";
+}
+
+public sealed record ImportResultItemDto(
+    Guid? MediaItemId,
+    string Title,
+    string Type,
+    string ResultKind,
+    string? CoverUrl = null,
+    string? Author = null,
+    string? SourceListName = null,
+    int Status = 0,
+    Guid? MatchedLibraryItemId = null,
+    string? MatchedLibraryTitle = null,
+    int? MatchPercentage = null);
 
 public sealed record ImportResultDto(
     int TotalFound,
@@ -87,7 +129,10 @@ public sealed record ImportResultDto(
     string? TargetListName,
     IReadOnlyList<string>? SkippedTitles = null,
     string? DumpUrl = null,
-    string? DumpFileName = null);
+    string? DumpFileName = null,
+    int MergedCount = 0,
+    int ClarificationCount = 0,
+    IReadOnlyList<ImportResultItemDto>? Items = null);
 
 public sealed record SteamImportRequest(
     string? SteamId = null,

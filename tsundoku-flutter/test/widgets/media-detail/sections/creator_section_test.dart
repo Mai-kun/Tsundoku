@@ -275,6 +275,59 @@ void main() {
     expect(find.text('РАЗРАБОТЧИК'), findsOneWidget);
     expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
   });
+
+  testWidgets('одиночный staff-автор прижат строго к левому краю',
+      (tester) async {
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = StubAdapter((options) => jsonBody(null));
+    final container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Material(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: CreatorSection(
+                  creatorName: 'Kentaro Miura',
+                  role: CreatorRole.author,
+                  mediaType: 'manga',
+                  currentMediaId: 'm1',
+                  category: 'manga',
+                  staff: const [
+                    StaffMember(
+                      name: 'Kentaro Miura',
+                      role: 'Story & Art',
+                      imageUrl: null,
+                    ),
+                  ],
+                  onOpenMedia: _noopOpen,
+                  onSearch: _noopSearch,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    final sectionRect = tester.getRect(find.byType(CreatorSection));
+    final staffNameRect = tester.getRect(find.text('Story & Art'));
+    // Карточка находится в левой половине блока, не центрируется.
+    expect(staffNameRect.left, lessThan(sectionRect.left + 120));
+    expect(staffNameRect.right, lessThan(sectionRect.center.dx));
+  });
 }
 
 void _noopOpen(MediaItem _) {}

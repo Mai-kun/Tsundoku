@@ -549,7 +549,7 @@ void main() {
 
       // Groups on the left and site dropdown in the toolbar appear inside preview modal
       expect(find.text('Прочитано'), findsWidgets);
-      expect(find.text('Читаю'), findsOneWidget);
+      expect(find.text('Читаю'), findsWidgets);
       expect(find.text('Все сайты (3)'), findsOneWidget);
 
       // Filter by AnimeLib via site dropdown shows only Steins;Gate
@@ -1085,7 +1085,7 @@ void main() {
       // Apply bulk "Пропустить" to all visible clarification items
       await tester.tap(find.text('Быстрые действия'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Пропустить').last);
+      await tester.tap(find.text('Пропустить').first);
       await tester.pumpAndSettle();
       expect(find.text('Импортировать (0)'), findsOneWidget);
     },
@@ -1123,4 +1123,121 @@ void main() {
     );
     expect(find.byType(ImportPreviewModal), findsOneWidget);
   });
+
+  testWidgets(
+    'Steam preview displays accurate hours without double division and game-specific status labels',
+    (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'title': 'It Takes Two Friend\'s Pass',
+            'type': 'game',
+            'status': 2,
+            'currentProgress': 14,
+            'playtimeMinutes': 818,
+            'previewId': 'steam-1',
+            'sourceProvider': 'steam',
+            'sourceSiteName': 'Steam',
+            'sourceListName': 'Пройдено',
+            'isExistingInLibrary': false,
+          },
+          {
+            'title': 'Dead by Daylight',
+            'type': 'game',
+            'status': 1,
+            'currentProgress': 1440,
+            'playtimeMinutes': 86400,
+            'previewId': 'steam-2',
+            'sourceProvider': 'steam',
+            'sourceSiteName': 'Steam',
+            'sourceListName': 'Играл',
+            'isExistingInLibrary': false,
+          },
+          {
+            'title': 'Short Demo',
+            'type': 'game',
+            'status': 0,
+            'currentProgress': 0,
+            'playtimeMinutes': 6,
+            'previewId': 'steam-3',
+            'sourceProvider': 'steam',
+            'sourceSiteName': 'Steam',
+            'sourceListName': 'Не запускались (0 ч.)',
+            'isExistingInLibrary': false,
+          },
+        ];
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.tap(find.text('Steam'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        '76561198000000001',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ImportPreviewModal), findsOneWidget);
+
+      // Game-specific preset button & hint (never book-centric "Только прочитанное").
+      expect(find.text('Только пройденное'), findsOneWidget);
+      expect(
+        find.text(
+          'По умолчанию отмечено «Пройдено». Остальное добавьте вручную.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Только прочитанное'), findsNothing);
+      expect(find.text('Читаю / Смотрю'), findsNothing);
+      expect(find.text('Отложено / Жду'), findsNothing);
+
+      // Game-specific group & row status labels: "Пройдено", "Играю", "В планах".
+      expect(find.text('Пройдено'), findsWidgets);
+      expect(find.text('Играю'), findsWidgets);
+      expect(find.text('В планах'), findsWidgets);
+
+      // Playtime formatted once from minutes -> hours (no double / 60).
+      expect(find.text('14 ч.'), findsOneWidget);
+      expect(find.text('1440 ч.'), findsOneWidget);
+      expect(find.text('0.1 ч.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Mixed AniList preview shows per-row status labels according to each item mediaType',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'Mai-kun',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ImportPreviewModal), findsOneWidget);
+      // Mixed source shows "Только завершённое" preset, while rows show "Прочитано" (manga) and "Просмотрено" (tvshow).
+      expect(find.text('Только завершённое'), findsOneWidget);
+      expect(find.text('Прочитано'), findsWidgets);
+      expect(find.text('Просмотрено'), findsWidgets);
+    },
+  );
 }

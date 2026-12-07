@@ -29,6 +29,7 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/button.dart';
+import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/hold_to_delete.dart';
 import '../../shared/ui/lightbox.dart';
 import '../../shared/ui/media_cover_placeholder.dart';
@@ -2656,37 +2657,40 @@ class _SpecValue extends ConsumerWidget {
     if (row.href != null) {
       return Align(
         alignment: Alignment.centerRight,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: () =>
-                unawaited(platformService.openExternalUrl(row.href!)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (row.importSource != null)
-                  Text(
-                    '${row.importSource} · ',
-                    style: const TextStyle(
-                        fontSize: 12, color: _kZinc400), // text-zinc-400
-                  ),
-                Flexible(
-                  child: Text(
-                    row.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: _kAccentSoft, // text-accent-soft
+        child: LinkContextArea(
+          url: row.href,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () =>
+                  unawaited(platformService.openExternalUrl(row.href!)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (row.importSource != null)
+                    Text(
+                      '${row.importSource} · ',
+                      style: const TextStyle(
+                          fontSize: 12, color: _kZinc400), // text-zinc-400
+                    ),
+                  Flexible(
+                    child: Text(
+                      row.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: _kAccentSoft, // text-accent-soft
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4), // gap-1
-                Icon(LucideIcons.externalLink,
-                    size: 11, color: _kAccentSoft),
-              ],
+                  const SizedBox(width: 4), // gap-1
+                  Icon(LucideIcons.externalLink,
+                      size: 11, color: _kAccentSoft),
+                ],
+              ),
             ),
           ),
         ),

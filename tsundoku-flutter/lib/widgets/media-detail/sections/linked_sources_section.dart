@@ -15,6 +15,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
@@ -924,19 +925,22 @@ class _SourceLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: url != null
-          ? () =>
-              platformService.openExternalUrl(url!)
-          : null,
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: small ? 12 : 12, // text-xs
-          fontWeight: FontWeight.w500, // font-medium
-          color: th.accentSoft, // text-accent-soft
+    return LinkContextArea(
+      url: url,
+      child: GestureDetector(
+        onTap: url != null
+            ? () =>
+                platformService.openExternalUrl(url!)
+            : null,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: small ? 12 : 12, // text-xs
+            fontWeight: FontWeight.w500, // font-medium
+            color: th.accentSoft, // text-accent-soft
+          ),
         ),
       ),
     );
@@ -1044,23 +1048,26 @@ class _IconLinkButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: _SourceActionHover(
-          builder: (context, hovered) => GestureDetector(
-            onTap: () => platformService.openExternalUrl(url),
-            child: SizedBox(
-              width: 28, // h-7 w-7
-              height: 28,
-              child: Icon(
-                icon,
-                size: 14,
-                color: hovered
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.55),
+    return LinkContextArea(
+      url: url,
+      child: Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: _SourceActionHover(
+            builder: (context, hovered) => GestureDetector(
+              onTap: () => platformService.openExternalUrl(url),
+              child: SizedBox(
+                width: 28, // h-7 w-7
+                height: 28,
+                child: Icon(
+                  icon,
+                  size: 14,
+                  color: hovered
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.55),
+                ),
               ),
             ),
           ),

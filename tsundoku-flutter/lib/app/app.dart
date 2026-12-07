@@ -19,7 +19,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide ContextMenuController;
 
 import '../features/create-media/create_modal.dart';
 import '../features/drop-reason/drop_reason_modal.dart';
@@ -146,6 +146,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   final SmoothScrollController _detailScroll = createTsundokuScrollController();
   final List<String> _cachedViewKeys = <String>[AppViews.home];
   late final AppExit _appExit;
+  late final ContextMenuController _contextMenuController;
 
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
@@ -171,6 +172,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     super.initState();
     configureTsundokuImageCache();
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
+    _contextMenuController = ref.read(contextMenuStoreProvider.notifier);
+    _contextMenuController.setAppMenuItemsBuilder(_buildAppContextMenuItems);
     if (kIsWeb) {
       try {
         final params = Uri.base.queryParameters;
@@ -270,6 +273,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   @override
   void dispose() {
+    _contextMenuController.setAppMenuItemsBuilder(null);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     _removeWindowCloseListener?.call();
     _removeWindowCloseListener = null;
@@ -659,10 +663,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     return false;
   }
 
-  void _showAppContextMenu(Offset position) {
+  List<MenuItem> _buildAppContextMenuItems() {
     final t = ref.read(tProvider);
     final api = ref.read(apiClientProvider);
-    openContextMenu(ref, position.dx, position.dy, <MenuItem>[
+    return <MenuItem>[
       MenuItem(
         id: 'search',
         label: t.header.searchButton,
@@ -713,7 +717,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         kind: 'danger',
         action: () => unawaited(handleExitClick(forcePrompt: true)),
       ),
-    ]);
+    ];
+  }
+
+  void _showAppContextMenu(Offset position) {
+    openAppContextMenu(ref, position);
   }
 
   // ------------------------------------------------------------------

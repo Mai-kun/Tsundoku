@@ -38,17 +38,67 @@ const Color _cWarn = Color(0xFFFBBF24);
 const Color _cBad = Color(0xFFFB7185);
 const Color _cInfo = Color(0xFF38BDF8);
 
-enum TargetStatus {
-  reading(1, 'Читаю / Смотрю', _cInfo),
-  postponed(3, 'Отложено / Жду', _cWarn),
-  planned(0, 'В планах', _cAc2),
-  completed(2, 'Прочитано', _cOk),
-  dropped(4, 'Брошено', _cBad);
+enum PreviewMediaKind {
+  game,
+  video,
+  reading,
+  mixed;
 
-  const TargetStatus(this.statusValue, this.label, this.color);
+  static PreviewMediaKind fromItemType(String type) {
+    switch (type.trim().toLowerCase()) {
+      case 'game':
+        return PreviewMediaKind.game;
+      case 'anime':
+      case 'movie':
+      case 'tvshow':
+      case 'tv':
+        return PreviewMediaKind.video;
+      case 'manga':
+      case 'book':
+      case 'light_novel':
+      case 'lightnovel':
+      default:
+        return PreviewMediaKind.reading;
+    }
+  }
+}
+
+enum TargetStatus {
+  reading(1, _cInfo),
+  postponed(3, _cWarn),
+  planned(0, _cAc2),
+  completed(2, _cOk),
+  dropped(4, _cBad);
+
+  const TargetStatus(this.statusValue, this.color);
   final int statusValue;
-  final String label;
   final Color color;
+
+  String labelFor(PreviewMediaKind kind, Translations t) {
+    final s = t.importModal.preview.statuses;
+    return switch ((kind, this)) {
+      (PreviewMediaKind.game, TargetStatus.reading) => s.game.inProgress,
+      (PreviewMediaKind.game, TargetStatus.completed) => s.game.completed,
+      (PreviewMediaKind.game, TargetStatus.planned) => s.game.planned,
+      (PreviewMediaKind.game, TargetStatus.postponed) => s.game.onHold,
+      (PreviewMediaKind.game, TargetStatus.dropped) => s.game.dropped,
+      (PreviewMediaKind.video, TargetStatus.reading) => s.video.inProgress,
+      (PreviewMediaKind.video, TargetStatus.completed) => s.video.completed,
+      (PreviewMediaKind.video, TargetStatus.planned) => s.video.planned,
+      (PreviewMediaKind.video, TargetStatus.postponed) => s.video.onHold,
+      (PreviewMediaKind.video, TargetStatus.dropped) => s.video.dropped,
+      (PreviewMediaKind.reading, TargetStatus.reading) => s.reading.inProgress,
+      (PreviewMediaKind.reading, TargetStatus.completed) => s.reading.completed,
+      (PreviewMediaKind.reading, TargetStatus.planned) => s.reading.planned,
+      (PreviewMediaKind.reading, TargetStatus.postponed) => s.reading.onHold,
+      (PreviewMediaKind.reading, TargetStatus.dropped) => s.reading.dropped,
+      (PreviewMediaKind.mixed, TargetStatus.reading) => s.mixed.inProgress,
+      (PreviewMediaKind.mixed, TargetStatus.completed) => s.mixed.completed,
+      (PreviewMediaKind.mixed, TargetStatus.planned) => s.mixed.planned,
+      (PreviewMediaKind.mixed, TargetStatus.postponed) => s.mixed.onHold,
+      (PreviewMediaKind.mixed, TargetStatus.dropped) => s.mixed.dropped,
+    };
+  }
 
   static TargetStatus fromStatusValue(int value) {
     return switch (value) {
@@ -115,17 +165,22 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
 
 class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   static const Map<String, TargetStatus> _defaultGroupMapping = {
-    'Читаю': TargetStatus.reading,
-    'Смотрю': TargetStatus.reading,
-    'Жду': TargetStatus.postponed,
-    'Отложено': TargetStatus.postponed,
-    'В планах': TargetStatus.planned,
-    'Запланировано': TargetStatus.planned,
-    'Удалено': TargetStatus.dropped,
-    'Прочитано': TargetStatus.completed,
-    'Просмотрено': TargetStatus.completed,
-    'Пройдено': TargetStatus.completed,
-    'Брошено': TargetStatus.dropped,
+    'читаю': TargetStatus.reading,
+    'смотрю': TargetStatus.reading,
+    'играю': TargetStatus.reading,
+    'играл': TargetStatus.reading,
+    'недавно запускались': TargetStatus.reading,
+    'жду': TargetStatus.postponed,
+    'отложено': TargetStatus.postponed,
+    'в планах': TargetStatus.planned,
+    'запланировано': TargetStatus.planned,
+    'не запускались (0 ч.)': TargetStatus.planned,
+    'пройти dlc': TargetStatus.planned,
+    'удалено': TargetStatus.dropped,
+    'прочитано': TargetStatus.completed,
+    'просмотрено': TargetStatus.completed,
+    'пройдено': TargetStatus.completed,
+    'брошено': TargetStatus.dropped,
   };
 
   static const Set<String> _warnGroups = {'Удалено'};
@@ -147,7 +202,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   List<String> _groupNames = const <String>[];
   final Map<String, int> _groupCounts = <String, int>{};
   final Map<String, TargetStatus> _mapping = <String, TargetStatus>{};
+  final Map<String, PreviewMediaKind> _groupKinds =
+      <String, PreviewMediaKind>{};
   final List<MapEntry<String, int>> _siteCounts = <MapEntry<String, int>>[];
+  PreviewMediaKind _previewMediaKind = PreviewMediaKind.reading;
 
   final Set<String> _selectedKeys = <String>{};
   final Map<String, String> _resolutionActions = <String, String>{};
@@ -240,12 +298,14 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     _resolutionActions.clear();
     _groupCounts.clear();
     _mapping.clear();
+    _groupKinds.clear();
     _siteCounts.clear();
 
     if (preview == null) {
       _entries = const <_PreviewEntry>[];
       _groupNames = const <String>[];
       _hasStandardReadGroup = false;
+      _previewMediaKind = PreviewMediaKind.reading;
       return;
     }
 
@@ -291,9 +351,17 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     _entries = nextEntries;
     _groupNames = byGroup.keys.toList();
     _hasStandardReadGroup = _groupNames.any(_isReadGroupName);
+    _previewMediaKind = _resolveMediaKind(
+      _entries,
+      providerFallback: preview.provider,
+    );
 
     for (final g in _groupNames) {
-      final preset = _defaultGroupMapping[g];
+      _groupKinds[g] = _resolveMediaKind(
+        byGroup[g]!,
+        providerFallback: preview.provider,
+      );
+      final preset = _defaultGroupMapping[g.trim().toLowerCase()];
       if (preset != null) {
         _mapping[g] = preset;
       } else {
@@ -319,6 +387,28 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     }
 
     _applyPreset(_ImportPreset.read, notify: false);
+  }
+
+  static PreviewMediaKind _resolveMediaKind(
+    Iterable<_PreviewEntry> entries, {
+    String? providerFallback,
+  }) {
+    final kinds = <PreviewMediaKind>{};
+    for (final e in entries) {
+      kinds.add(PreviewMediaKind.fromItemType(e.item.type));
+      if (kinds.length > 1) return PreviewMediaKind.mixed;
+    }
+    if (kinds.length == 1) return kinds.first;
+
+    switch ((providerFallback ?? '').trim().toLowerCase()) {
+      case 'steam':
+        return PreviewMediaKind.game;
+      case 'anixart':
+      case 'letterboxd':
+        return PreviewMediaKind.video;
+      default:
+        return PreviewMediaKind.reading;
+    }
   }
 
   bool _matchesDefaultRead(_PreviewEntry entry) {
@@ -608,10 +698,14 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final total = item.totalCount;
     final t = item.type.toLowerCase();
     if (t == 'game') {
-      if (progress != null && progress > 0) {
+      final playtimeMinutes = item.playtimeMinutes;
+      if (playtimeMinutes != null && playtimeMinutes > 0) {
+        final hours = playtimeMinutes / 60.0;
         parts.add(
-          '${(progress / 60).toStringAsFixed(progress >= 60 ? 0 : 1)} ч.',
+          '${hours.toStringAsFixed(playtimeMinutes >= 600 || playtimeMinutes % 60 == 0 ? 0 : 1)} ч.',
         );
+      } else if (progress != null && progress > 0) {
+        parts.add('$progress ч.');
       } else if (item.status == 0 || item.status == 4) {
         parts.add('Не начато');
       }
@@ -720,7 +814,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                           ? Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                SizedBox(width: 340, child: _buildSidePanel()),
+                                SizedBox(width: 340, child: _buildSidePanel(t)),
                                 const VerticalDivider(
                                   width: 1,
                                   thickness: 1,
@@ -730,6 +824,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                                   child: _buildMainPanel(
                                     visible: visible,
                                     wide: true,
+                                    translations: t,
                                     previewTranslations: p,
                                     baseUrl: baseUrl,
                                     imageHeaders: imageHeaders,
@@ -748,7 +843,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                                         bodyConstraints.maxHeight * 0.42,
                                       ),
                                     ),
-                                    child: _buildSidePanel(),
+                                    child: _buildSidePanel(t),
                                   ),
                                   const Divider(
                                     height: 1,
@@ -759,6 +854,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                                     child: _buildMainPanel(
                                       visible: visible,
                                       wide: false,
+                                      translations: t,
                                       previewTranslations: p,
                                       baseUrl: baseUrl,
                                       imageHeaders: imageHeaders,
@@ -784,7 +880,21 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     );
   }
 
-  Widget _buildSidePanel() {
+  Widget _buildSidePanel(Translations t) {
+    final p = t.importModal.preview;
+    final onlyCompletedLabel = switch (_previewMediaKind) {
+      PreviewMediaKind.game => p.presetOnlyCompletedGame,
+      PreviewMediaKind.video => p.presetOnlyCompletedVideo,
+      PreviewMediaKind.reading => p.presetOnlyCompletedReading,
+      PreviewMediaKind.mixed => p.presetOnlyCompletedMixed,
+    };
+    final onlyCompletedHint = switch (_previewMediaKind) {
+      PreviewMediaKind.game => p.hintOnlyCompletedGame,
+      PreviewMediaKind.video => p.hintOnlyCompletedVideo,
+      PreviewMediaKind.reading => p.hintOnlyCompletedReading,
+      PreviewMediaKind.mixed => p.hintOnlyCompletedMixed,
+    };
+
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thickness: const WidgetStatePropertyAll(
@@ -804,24 +914,24 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
               runSpacing: 6,
               children: [
                 _PresetButton(
-                  label: 'Выбрать всё',
+                  label: p.presetAll,
                   onTap: () => _applyPreset(_ImportPreset.all),
                 ),
                 _PresetButton(
-                  label: 'Только прочитанное',
+                  label: onlyCompletedLabel,
                   onTap: () => _applyPreset(_ImportPreset.read),
                 ),
                 _PresetButton(
-                  label: 'Ничего',
+                  label: p.presetNone,
                   onTap: () => _applyPreset(_ImportPreset.none),
                 ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
-                'По умолчанию отмечено «Прочитано». Остальное добавьте вручную.',
-                style: TextStyle(fontSize: 13, color: _cTx2),
+                onlyCompletedHint,
+                style: const TextStyle(fontSize: 13, color: _cTx2),
               ),
             ),
             for (final g in _groupNames)
@@ -834,6 +944,8 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                 ),
                 active: _selectedGroup == g,
                 targetStatus: _mapping[g] ?? TargetStatus.planned,
+                mediaKind: _groupKinds[g] ?? _previewMediaKind,
+                translations: t,
                 showWarn: _warnGroups.contains(g),
                 onTapCard: () => setState(
                   () => _selectedGroup = _selectedGroup == g ? null : g,
@@ -854,6 +966,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   Widget _buildMainPanel({
     required List<_PreviewEntry> visible,
     required bool wide,
+    required Translations translations,
     required dynamic previewTranslations,
     required String baseUrl,
     required Map<String, String>? imageHeaders,
@@ -1075,6 +1188,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                           imageHeaders: imageHeaders,
                           fallbackIcon: _iconForType(entry.item.type),
                           resolutionAction: _resolutionActions[entry.key],
+                          translations: translations,
                           previewTranslations: previewTranslations,
                           onToggle: () => _toggleEntry(entry.key),
                           onPreviewCover: resolvedCover.isNotEmpty
@@ -1410,6 +1524,8 @@ class _GroupCard extends StatelessWidget {
   final bool? checkboxState;
   final bool active;
   final TargetStatus targetStatus;
+  final PreviewMediaKind mediaKind;
+  final Translations translations;
   final bool showWarn;
   final VoidCallback onTapCard;
   final VoidCallback onToggleCheck;
@@ -1422,6 +1538,8 @@ class _GroupCard extends StatelessWidget {
     required this.checkboxState,
     required this.active,
     required this.targetStatus,
+    required this.mediaKind,
+    required this.translations,
     required this.showWarn,
     required this.onTapCard,
     required this.onToggleCheck,
@@ -1495,7 +1613,10 @@ class _GroupCard extends StatelessWidget {
                         isExpanded: true,
                         options: [
                           for (final s in TargetStatus.values)
-                            PopoverOption(value: s, label: s.label),
+                            PopoverOption(
+                              value: s,
+                              label: s.labelFor(mediaKind, translations),
+                            ),
                         ],
                         onChanged: onMappingChanged,
                       ),
@@ -1507,7 +1628,7 @@ class _GroupCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 4),
                   child: Text(
-                    '⚠ Удалённые будут добавлены как «${targetStatus.label}»',
+                    '⚠ Удалённые будут добавлены как «${targetStatus.labelFor(mediaKind, translations)}»',
                     style: const TextStyle(fontSize: 12.5, color: _cWarn),
                   ),
                 ),
@@ -1565,6 +1686,7 @@ class _ItemRow extends StatelessWidget {
   final Map<String, String>? imageHeaders;
   final IconData fallbackIcon;
   final String? resolutionAction;
+  final Translations translations;
   final dynamic previewTranslations;
   final VoidCallback onToggle;
   final VoidCallback? onPreviewCover;
@@ -1579,6 +1701,7 @@ class _ItemRow extends StatelessWidget {
     required this.imageHeaders,
     required this.fallbackIcon,
     required this.resolutionAction,
+    required this.translations,
     required this.previewTranslations,
     required this.onToggle,
     required this.onPreviewCover,
@@ -1770,7 +1893,10 @@ class _ItemRow extends StatelessWidget {
                           border: Border.all(color: target.color),
                         ),
                         child: Text(
-                          target.label,
+                          target.labelFor(
+                            PreviewMediaKind.fromItemType(item.type),
+                            translations,
+                          ),
                           style: TextStyle(fontSize: 13, color: target.color),
                         ),
                       ),

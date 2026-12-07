@@ -4,8 +4,15 @@
 /// и ListPicker-модал (activeListPickerMediaId) — та же семантика.
 library;
 
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../i18n/index.dart';
+import '../platform/platform.dart';
+import 'toast.dart';
 
 /// Context menu item. For separator `kind: 'separator'` label and action are
 /// optional.
@@ -54,9 +61,20 @@ class ContextMenuState {
   });
 }
 
+typedef AppMenuItemsBuilder = List<MenuItem> Function();
+
 class ContextMenuController extends Notifier<ContextMenuState> {
+  AppMenuItemsBuilder? _appMenuItemsBuilder;
+
   @override
   ContextMenuState build() => const ContextMenuState();
+
+  void setAppMenuItemsBuilder(AppMenuItemsBuilder? builder) {
+    _appMenuItemsBuilder = builder;
+  }
+
+  List<MenuItem> buildAppMenuItems() =>
+      _appMenuItemsBuilder?.call() ?? const <MenuItem>[];
 
   void open(double x, double y, List<MenuItem> items) {
     state = ContextMenuState(isOpen: true, x: x, y: y, items: items);
@@ -78,6 +96,75 @@ final contextMenuStoreProvider =
 /// внутри — только ref.read.
 void openContextMenu(WidgetRef ref, double x, double y, List<MenuItem> items) {
   ref.read(contextMenuStoreProvider.notifier).open(x, y, items);
+}
+
+/// Opens the global app context menu, prepending link actions when
+/// [targetUrl] is provided.
+void openAppContextMenu(
+  WidgetRef ref,
+  Offset position, {
+  String? targetUrl,
+}) {
+  final controller = ref.read(contextMenuStoreProvider.notifier);
+  final appItems = controller.buildAppMenuItems();
+  final trimmedUrl = targetUrl?.trim();
+  if (trimmedUrl == null || trimmedUrl.isEmpty) {
+    if (appItems.isEmpty) return;
+    controller.open(position.dx, position.dy, appItems);
+    return;
+  }
+
+  final t = ref.read(tProvider);
+  controller.open(position.dx, position.dy, <MenuItem>[
+    MenuItem(
+      id: 'copy-link',
+      label: t.contextMenu.copyLink,
+      icon: 'copy',
+      action: () {
+        unawaited(Clipboard.setData(ClipboardData(text: trimmedUrl)));
+        showToast(
+          ref,
+          ToastOptions(
+            title: t.contextMenu.linkCopied,
+            description: t.toast.descCopied,
+          ),
+        );
+      },
+    ),
+    MenuItem(
+      id: 'open-link-in-browser',
+      label: t.contextMenu.openLinkInBrowser,
+      icon: 'browser',
+      action: () => unawaited(platformService.openExternalUrl(trimmedUrl)),
+    ),
+    if (appItems.isNotEmpty) const MenuItem.separator(),
+    ...appItems,
+  ]);
+}
+
+/// Wraps a link widget so secondary-clicking it opens the app context menu
+/// with "Copy link" and "Open link in browser" at the top.
+class LinkContextArea extends ConsumerWidget {
+  final String? url;
+  final Widget child;
+
+  const LinkContextArea({
+    super.key,
+    required this.url,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trimmed = url?.trim();
+    if (trimmed == null || trimmed.isEmpty) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapUp: (details) =>
+          openAppContextMenu(ref, details.globalPosition, targetUrl: trimmed),
+      child: child,
+    );
+  }
 }
 
 /// Close context menu.

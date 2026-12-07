@@ -17,6 +17,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/platform/trailer_player.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 
 /// Секция трейлера (1-в-1 с TrailerSection.svelte).
@@ -151,25 +152,28 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                   Positioned(
                     top: 10,
                     right: 10,
-                    child: Tooltip(
-                      message: 'Открыть в браузере',
-                      child: Material(
-                        color: Colors.black.withAlpha(140),
-                        borderRadius: BorderRadius.circular(8),
-                        child: InkWell(
-                          onTap: () => _openExternal(videoId),
+                    child: LinkContextArea(
+                      url: 'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',
+                      child: Tooltip(
+                        message: 'Открыть в браузере',
+                        child: Material(
+                          color: Colors.black.withAlpha(140),
                           borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white.withAlpha(38)),
-                            ),
-                            child: const Icon(
-                              LucideIcons.arrowUpRight,
-                              size: 15,
-                              color: Colors.white,
+                          child: InkWell(
+                            onTap: () => _openExternal(videoId),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white.withAlpha(38)),
+                              ),
+                              child: const Icon(
+                                LucideIcons.arrowUpRight,
+                                size: 15,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),

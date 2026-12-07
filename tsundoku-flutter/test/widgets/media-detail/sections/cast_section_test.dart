@@ -124,4 +124,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Support Char'), findsOneWidget);
   });
+
+  testWidgets('манга в колонке 420px: персонажи отображаются в 2 столбца',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: CastSection(
+                  media: media('manga', [
+                    {'name': 'A', 'character': 'Guts', 'characterRole': 'MAIN'},
+                    {'name': 'B', 'character': 'Casca', 'characterRole': 'MAIN'},
+                    {
+                      'name': 'C',
+                      'character': 'Griffith',
+                      'characterRole': 'SUPPORTING'
+                    },
+                    {
+                      'name': 'D',
+                      'character': 'Puck',
+                      'characterRole': 'SUPPORTING'
+                    },
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    final gutsPos = tester.getTopLeft(find.text('Guts'));
+    final cascaPos = tester.getTopLeft(find.text('Casca'));
+    expect(cascaPos.dy, closeTo(gutsPos.dy, 2.0));
+    expect(cascaPos.dx, greaterThan(gutsPos.dx + 100));
+
+    final griffithPos = tester.getTopLeft(find.text('Griffith'));
+    final puckPos = tester.getTopLeft(find.text('Puck'));
+    expect(puckPos.dy, closeTo(griffithPos.dy, 2.0));
+    expect(puckPos.dx, greaterThan(griffithPos.dx + 100));
+  });
 }

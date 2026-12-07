@@ -501,7 +501,7 @@ public interface IDismissMatchHandler
     Task<bool> HandleAsync(DismissMatchCommand command, CancellationToken ct);
 }
 
-public sealed class DismissMatchHandler(AppDbContext db) : IDismissMatchHandler
+public sealed class DismissMatchHandler(AppDbContext db, IJobManager? jobs = null) : IDismissMatchHandler
 {
     public async Task<bool> HandleAsync(DismissMatchCommand command, CancellationToken ct)
     {
@@ -518,6 +518,29 @@ public sealed class DismissMatchHandler(AppDbContext db) : IDismissMatchHandler
         }
 
         var mediaItem = itemRow.ToEntity();
+        var wasDuplicateConflict = mediaItem.PendingMatchesJson?.TrimStart().StartsWith('{') is true;
+        if (wasDuplicateConflict && jobs is not null)
+        {
+            mediaItem.PendingMatchesJson = null;
+            mediaItem.SyncStatus = SyncStatus.Syncing;
+            mediaItem.MarkUpdated();
+            await db.UpdateMediaItemAsync(mediaItem, ct);
+            MediaListCache.Invalidate();
+
+            var mediaId = mediaItem.Id;
+            jobs.Enqueue(
+                mediaId,
+                mediaItem.Title,
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                    sp,
+                    [mediaId],
+                    token,
+                    progress,
+                    skipCollisionCheck: true),
+                highPriority: true);
+            return true;
+        }
+
         PendingMatchApplier.Dismiss(mediaItem);
         await db.UpdateMediaItemAsync(mediaItem, ct);
         MediaListCache.Invalidate();
@@ -541,7 +564,7 @@ public interface IMergeDuplicateHandler
 public sealed class MergeDuplicateHandler(
     AppDbContext db,
     IDeleteMediaHandler deleteMedia,
-    IJobManager jobs) : IMergeDuplicateHandler
+    IJobManager? jobs = null) : IMergeDuplicateHandler
 {
     public async Task<Result<MediaDetailDto>> HandleAsync(MergeDuplicateCommand command, CancellationToken ct)
     {
@@ -594,108 +617,33 @@ public sealed class MergeDuplicateHandler(
         // The duplicate row (and its covers) leaves the library entirely.
         await deleteMedia.HandleAsync(new DeleteMediaCommand(command.DuplicateMediaId), ct);
 
-        // Binding the source alone does not move its data over: fill the kept row's gaps from the
-        // newly bound provider in the background (studio, rating, cast...), the same promise the
-        // "Внешние источники" panel makes when a source is linked by hand.
-        if (!string.IsNullOrWhiteSpace(duplicate.ExternalSource)
-            && !string.IsNullOrWhiteSpace(duplicate.ExternalId))
+        // Binding the source alone does not move its data over: enqueue BatchImportEnrichmentJob
+        // to pull full details for newly linked sources, cross-enrich remaining gaps, and download covers.
+        var hasNewExternalSource = !string.IsNullOrWhiteSpace(duplicate.ExternalSource)
+            && !string.IsNullOrWhiteSpace(duplicate.ExternalId);
+        if (jobs is not null && hasNewExternalSource)
         {
             existing.SyncStatus = SyncStatus.Syncing;
             existing.MarkUpdated();
             await db.UpdateMediaItemAsync(existing, ct);
             MediaListCache.Invalidate();
 
+            var existingId = existing.Id;
             jobs.Enqueue(
-                existing.Id,
+                existingId,
                 existing.Title,
-                CreateEnrichmentWork(existing.Id, duplicate.ExternalSource, duplicate.ExternalId),
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                    sp,
+                    [],
+                    token,
+                    progress,
+                    mergedIds: [existingId],
+                    skipCollisionCheck: true),
                 highPriority: true);
         }
 
         return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(existing));
     }
-
-    /// <summary>
-    /// Fetches the duplicate's record from ITS provider (the duplicate's own external id, not the
-    /// kept row's) and gap-fills the kept row. Best effort: a provider failure leaves the merged
-    /// row as it is, Ready and fully usable.
-    /// </summary>
-    private static Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> CreateEnrichmentWork(
-        Guid mediaId,
-        string source,
-        string externalId) =>
-        async (sp, token, progress) =>
-        {
-            var scopedDb = sp.GetRequiredService<AppDbContext>();
-            var aggregator = sp.GetRequiredService<MetadataAggregatorService>();
-            var cache = sp.GetRequiredService<IMemoryCache>();
-
-            var current = await scopedDb.LoadMediaItemAsync(mediaId, token);
-            if (current is null) return;
-
-            try
-            {
-                progress.Report(new JobProgressDto(
-                    Guid.Empty, null, string.Empty, 20, "Загрузка данных нового источника", JobStatus.Running, DateTime.MinValue, null));
-
-                ExternalMediaDto? details;
-                try
-                {
-                    details = await aggregator.GetDetailsAsync(
-                        AggregatorTypes.Resolve(current),
-                        externalId,
-                        current.Title,
-                        token,
-                        source);
-                }
-                catch (SourceUnavailableException)
-                {
-                    // The new source is unreachable: the merged row stays as it is, no failure.
-                    details = null;
-                }
-
-                progress.Report(new JobProgressDto(
-                    Guid.Empty, null, string.Empty, 60, "Дополнение данных", JobStatus.Running, DateTime.MinValue, null));
-
-                if (details is not null && MediaMetadataApplier.ApplyIfMissing(current, details, _ => { }))
-                {
-                    if (current is TvShow show)
-                    {
-                        foreach (var season in show.Seasons)
-                        {
-                            await scopedDb.InsertTvSeasonAsync(season, token);
-                        }
-                    }
-
-                    current.SyncStatus = SyncStatus.Ready;
-                    current.MarkUpdated();
-                    await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                    MediaListCache.Invalidate();
-                    AdvancedStatsCalculator.InvalidateCache(cache);
-                    TasteProfileCalculator.InvalidateCache(cache);
-                }
-                else
-                {
-                    current.SyncStatus = SyncStatus.Ready;
-                    current.MarkUpdated();
-                    await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                    MediaListCache.Invalidate();
-                }
-            }
-            catch
-            {
-                try
-                {
-                    current.SyncStatus = SyncStatus.Ready;
-                    current.MarkUpdated();
-                    await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                    MediaListCache.Invalidate();
-                }
-                catch
-                {
-                }
-            }
-        };
 
     /// <summary>
     /// Every external binding the duplicate carried joins the kept row. The primary flag never
@@ -717,7 +665,9 @@ public sealed class MergeDuplicateHandler(
                 continue;
             }
 
-            sources.Add(source with { IsPrimary = false });
+            // Clear ProvidedFields on newly attached sources so BatchImportEnrichmentJob.EnrichMergedAsync
+            // fetches full details from the newly linked provider instead of assuming it already contributed.
+            sources.Add(source with { IsPrimary = false, ProvidedFields = null });
         }
 
         LinkedSourceCatalog.SaveFor(existing, sources);
@@ -842,7 +792,7 @@ public interface IDismissAllMatchesHandler
 /// "Skip all": every NeedsReview row the user does not want to walk through right now goes back to
 /// a calm Ready with its candidates wiped. Returns how many rows were reset for the toast.
 /// </summary>
-public sealed class DismissAllMatchesHandler(AppDbContext db) : IDismissAllMatchesHandler
+public sealed class DismissAllMatchesHandler(AppDbContext db, IJobManager? jobs = null) : IDismissAllMatchesHandler
 {
     public async Task<int> HandleAsync(CancellationToken ct)
     {
@@ -862,13 +812,40 @@ public sealed class DismissAllMatchesHandler(AppDbContext db) : IDismissAllMatch
             pending.Add(AppDbContext.ReadMediaItemRow(reader).ToEntity());
         }
 
+        var idsToEnrich = new List<Guid>();
         foreach (var item in pending)
         {
-            PendingMatchApplier.Dismiss(item);
-            await db.UpdateMediaItemAsync(item, ct);
+            var wasDuplicateConflict = item.PendingMatchesJson?.TrimStart().StartsWith('{') is true;
+            if (wasDuplicateConflict && jobs is not null)
+            {
+                item.PendingMatchesJson = null;
+                item.SyncStatus = SyncStatus.Syncing;
+                item.MarkUpdated();
+                await db.UpdateMediaItemAsync(item, ct);
+                idsToEnrich.Add(item.Id);
+            }
+            else
+            {
+                PendingMatchApplier.Dismiss(item);
+                await db.UpdateMediaItemAsync(item, ct);
+            }
         }
 
         MediaListCache.Invalidate();
+
+        if (idsToEnrich.Count > 0 && jobs is not null)
+        {
+            jobs.Enqueue(
+                null,
+                $"Обогащение уточнённых тайтлов ({idsToEnrich.Count})",
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                    sp,
+                    idsToEnrich,
+                    token,
+                    progress,
+                    skipCollisionCheck: true));
+        }
+
         return pending.Count;
     }
 }

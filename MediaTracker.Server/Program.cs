@@ -684,11 +684,21 @@ static async Task InitializeDatabaseAsync(WebApplication app)
 
     // Self-heal at startup: rows parked in Syncing by a cancelled or crashed session (an in-memory
     // job queue does not survive a restart) would show a forever-spinning "синхронизация" badge.
+    // Rows awaiting user clarification keep NeedsReview; everything else returns to Ready.
     var conn = db.Connection;
     if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync();
     await conn.ExecuteAsync(
-        "UPDATE MediaItems SET SyncStatus = @ready, UpdatedAt = @now WHERE SyncStatus = @syncing;",
-        new { ready = (int)SyncStatus.Ready, syncing = (int)SyncStatus.Syncing, now = DateTime.UtcNow });
+        """
+        UPDATE MediaItems
+        SET SyncStatus = @needsReview, UpdatedAt = @now
+        WHERE SyncStatus = @syncing
+          AND PendingMatchesJson IS NOT NULL
+          AND trim(PendingMatchesJson) != '';
+        UPDATE MediaItems
+        SET SyncStatus = @ready, UpdatedAt = @now
+        WHERE SyncStatus = @syncing;
+        """,
+        new { ready = (int)SyncStatus.Ready, needsReview = (int)SyncStatus.NeedsReview, syncing = (int)SyncStatus.Syncing, now = DateTime.UtcNow });
 
     // External cover URLs are kept as the fallback until ImageStorageService successfully downloads
     // and saves a local WebP variant. Nullifying them on startup would wipe covers that can never be

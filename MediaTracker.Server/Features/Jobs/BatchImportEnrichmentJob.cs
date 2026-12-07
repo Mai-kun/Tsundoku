@@ -37,7 +37,8 @@ public static class BatchImportEnrichmentJob
         IReadOnlyList<Guid> mediaIds,
         CancellationToken ct,
         IProgress<JobProgressDto> progress,
-        IReadOnlyList<Guid>? mergedIds = null)
+        IReadOnlyList<Guid>? mergedIds = null,
+        bool skipCollisionCheck = false)
     {
         var mergedSet = mergedIds is { Count: > 0 } ? new HashSet<Guid>(mergedIds) : [];
         var allIds = new List<Guid>(mediaIds.Count + mergedSet.Count);
@@ -60,12 +61,13 @@ public static class BatchImportEnrichmentJob
         var aggregator = services.GetRequiredService<MetadataAggregatorService>();
         var imageStorage = services.GetRequiredService<IImageStorageService>();
         var rateLimiter = services.GetService<RateLimitTracker>();
-        var libraryIndex = LibraryDuplicateDetector.BuildIndex(await db.LoadAllMediaItemsAsync(ct));
 
         int processed = 0, autoCount = 0, reviewCount = 0;
 
         try
         {
+            var libraryIndex = LibraryDuplicateDetector.BuildIndex(await db.LoadAllMediaItemsAsync(ct));
+
             foreach (var mediaId in allIds)
             {
                 ct.ThrowIfCancellationRequested();
@@ -109,7 +111,7 @@ public static class BatchImportEnrichmentJob
                         {
                             verdict = isMerged
                                 ? await EnrichMergedAsync(services, db, aggregator, imageStorage, rateLimiter, item, ct)
-                                : await EnrichOneAsync(services, db, aggregator, imageStorage, rateLimiter, libraryIndex, item, ct);
+                                : await EnrichOneAsync(services, db, aggregator, imageStorage, rateLimiter, libraryIndex, item, skipCollisionCheck, ct);
                             break;
                         }
                         catch (Exception ex) when (Is429Error(ex, services))
@@ -153,56 +155,63 @@ public static class BatchImportEnrichmentJob
                 catch (Exception error)
                 {
                     // One broken title must not sink the batch: mark it and keep draining.
-                    item.SyncStatus = SyncStatus.Failed;
-                    item.MarkUpdated();
-                    await db.UpdateMediaItemAsync(item, CancellationToken.None);
+                    try
+                    {
+                        item.SyncStatus = SyncStatus.Failed;
+                        item.MarkUpdated();
+                        await db.UpdateMediaItemAsync(item, CancellationToken.None);
+                    }
+                    catch
+                    {
+                    }
                     services.GetRequiredService<ILoggerFactory>()
                         .CreateLogger("BatchImportEnrichmentJob")
                         .LogWarning(error, "[BatchImportEnrichment] '{Title}' failed: {Message}", item.Title, error.Message);
                 }
             }
+
+            progress.Report(new JobProgressDto(
+                Guid.Empty,
+                null,
+                string.Empty,
+                100,
+                $"Готово (авто: {autoCount}, спорных: {reviewCount})",
+                JobStatus.Running,
+                DateTime.MinValue,
+                null));
         }
-        catch (OperationCanceledException)
+        finally
         {
-            // The queue cancelled us (user or shutdown). Anything still parked in Syncing would spin
-            // forever otherwise, so every not-yet-processed row goes back to a calm Ready.
-            try
+            // Guarantee that no item from this batch ever remains stuck in Syncing after finish, error, or cancellation.
+            await ResetStuckSyncingAsync(services, allIds);
+            EvictStatsCaches(services);
+            MediaListCache.Invalidate();
+        }
+    }
+
+    private static async Task ResetStuckSyncingAsync(IServiceProvider services, IReadOnlyList<Guid> mediaIds)
+    {
+        try
+        {
+            using var cleanupScope = services.CreateScope();
+            var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var mediaId in mediaIds)
             {
-                using var cleanupScope = services.CreateScope();
-                var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<AppDbContext>();
-                foreach (var mediaId in allIds)
+                var item = await cleanupDb.LoadMediaItemAsync(mediaId, CancellationToken.None);
+                if (item is not null && item.SyncStatus == SyncStatus.Syncing)
                 {
-                    var item = await cleanupDb.LoadMediaItemAsync(mediaId, CancellationToken.None);
-                    if (item is not null && item.SyncStatus == SyncStatus.Syncing)
-                    {
-                        item.SyncStatus = SyncStatus.Ready;
-                        item.MarkUpdated();
-                        await cleanupDb.UpdateMediaItemAsync(item, CancellationToken.None);
-                    }
+                    item.SyncStatus = SyncStatus.Ready;
+                    item.MarkUpdated();
+                    await cleanupDb.UpdateMediaItemAsync(item, CancellationToken.None);
                 }
             }
-            catch (Exception cleanupError)
-            {
-                services.GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("BatchImportEnrichmentJob")
-                    .LogWarning(cleanupError, "Не удалось сбросить SyncStatus при отмене задачи");
-            }
-            MediaListCache.Invalidate();
-            throw;
         }
-
-        progress.Report(new JobProgressDto(
-            Guid.Empty,
-            null,
-            string.Empty,
-            100,
-            $"Готово (авто: {autoCount}, спорных: {reviewCount})",
-            JobStatus.Running,
-            DateTime.MinValue,
-            null));
-
-        EvictStatsCaches(services);
-        MediaListCache.Invalidate();
+        catch (Exception cleanupError)
+        {
+            services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("BatchImportEnrichmentJob")
+                .LogWarning(cleanupError, "Не удалось сбросить SyncStatus после завершения пакетного обогащения");
+        }
     }
 
     private static async Task WaitForConstrainedProvidersAsync(
@@ -320,7 +329,7 @@ public static class BatchImportEnrichmentJob
         }
 
         // Fill any remaining gaps (ratings, staff, cast, genres) across unlinked priority sources.
-        await aggregator.EnrichItemAsync(
+        var enriched = await aggregator.EnrichItemAsync(
             item,
             null,
             ct,
@@ -328,14 +337,7 @@ public static class BatchImportEnrichmentJob
             respectSafetyReserve: true,
             skipAlreadyLinkedSources: true);
 
-        if (MediaMetadataApplier.IsExternalUrl(item.CoverUrl))
-        {
-            var localCover = await imageStorage.SaveCoverAsync(item.CoverUrl!, item.Id, ct);
-            if (!string.IsNullOrWhiteSpace(localCover))
-            {
-                item.CoverUrl = localCover;
-            }
-        }
+        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, imageStorage, ct);
 
         if (item is TvShow show)
         {
@@ -374,6 +376,7 @@ public static class BatchImportEnrichmentJob
         RateLimitTracker? rateLimiter,
         LibraryDuplicateIndex libraryIndex,
         MediaItem item,
+        bool skipCollisionCheck,
         CancellationToken ct)
     {
         var type = AggregatorTypes.Resolve(item);
@@ -404,7 +407,7 @@ public static class BatchImportEnrichmentJob
                         && await PendingMatchApplier.ApplyAsync(db, item, directDetails, imageStorage, ct, _ => { }))
                     {
                         // Phase 2: cross-provider enrichment using the newly populated titles, author, and year.
-                        await aggregator.EnrichItemAsync(
+                        var enriched = await aggregator.EnrichItemAsync(
                             item,
                             directDetails,
                             ct,
@@ -412,11 +415,14 @@ public static class BatchImportEnrichmentJob
                             respectSafetyReserve: true,
                             skipAlreadyLinkedSources: true);
 
-                        if (await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
+                        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, imageStorage, ct);
+
+                        if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                         {
                             return MatchVerdictKind.Ambiguous;
                         }
 
+                        item.SyncStatus = SyncStatus.Ready;
                         await db.UpdateMediaItemAsync(item, ct);
                         libraryIndex.Add(item);
                         return MatchVerdictKind.Confident;
@@ -445,7 +451,7 @@ public static class BatchImportEnrichmentJob
         {
             case MatchVerdictKind.Confident when await ApplyWinnerAsync(services, db, aggregator, imageStorage, item, verdict.Winner!, type, ct):
                 await CollectStrictCandidateCoversAsync(item, candidates, verdict.Winner!, imageStorage, db, ct);
-                if (await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
+                if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                 {
                     return MatchVerdictKind.Ambiguous;
                 }
@@ -497,6 +503,26 @@ public static class BatchImportEnrichmentJob
 
         await db.UpdateMediaItemAsync(item, ct);
         return verdict is { Kind: MatchVerdictKind.Ambiguous } ? MatchVerdictKind.Ambiguous : MatchVerdictKind.NoMatch;
+    }
+
+    private static async Task EnsureLocalCoverAsync(
+        MediaItem item,
+        string? fallbackExternalCoverUrl,
+        IImageStorageService imageStorage,
+        CancellationToken ct)
+    {
+        var remoteUrl = MediaMetadataApplier.IsExternalUrl(item.CoverUrl)
+            ? item.CoverUrl
+            : (string.IsNullOrWhiteSpace(item.CoverUrl) && MediaMetadataApplier.IsExternalUrl(fallbackExternalCoverUrl)
+                ? fallbackExternalCoverUrl
+                : null);
+        if (remoteUrl is null) return;
+
+        var localCover = await imageStorage.SaveCoverAsync(remoteUrl, item.Id, ct);
+        if (!string.IsNullOrWhiteSpace(localCover))
+        {
+            item.CoverUrl = localCover;
+        }
     }
 
     private static async Task<bool> MarkCollisionIfDetectedAsync(

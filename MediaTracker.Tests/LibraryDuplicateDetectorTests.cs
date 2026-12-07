@@ -515,7 +515,7 @@ public class LibraryDuplicateDetectorTests : IDisposable
         var match = LibraryDuplicateDetector.FindMatch(incoming, index);
         match.Status.Should().Be(DuplicateStatusNames.ProbableDuplicate);
         match.MatchedItem!.Id.Should().Be(existing.Id);
-        match.Confidence.Should().BeInRange(38, 95);
+        match.Confidence.Should().BeInRange(60, 95);
 
         // Committing without explicit Merge/CreateNew must park in NeedsReview ("Уточнить"), not silently create a ready card.
         var handler = CreateHandler(db);
@@ -678,7 +678,7 @@ public class LibraryDuplicateDetectorTests : IDisposable
             i.ResultKind == ImportResultKinds.NeedsClarification &&
             i.Title == "For the Goddesses: For Daphne" &&
             i.MatchedLibraryTitle == "Для Дафны" &&
-            i.MatchPercentage >= 38);
+            i.MatchPercentage >= 60);
     }
 
     [Fact]
@@ -734,9 +734,161 @@ public class LibraryDuplicateDetectorTests : IDisposable
                 AlternativeTitles: MediaMetadataApplier.DeserializeAltTitles(ani.AltTitles));
 
             var detection = LibraryDuplicateDetector.FindMatch(dto, index);
-            detection.Status.Should().NotBe(DuplicateStatusNames.NoMatch,
-                $"'{ani.Title}' should be detected against existing MangaLib library");
-            detection.Confidence.Should().BeGreaterThanOrEqualTo(38);
+            if (ani.ExternalId is "179017" or "133038")
+            {
+                // In data-dev/tracker.db, these two rows already have a matching MangaLib card holding a
+                // DIFFERENT AniList ID in LinkedSourcesJson (145538 != 179017, 154905 != 133038).
+                // With the Same-Source ID Conflict guard, conflicting AniList IDs must return NoMatch (0%).
+                detection.Status.Should().Be(DuplicateStatusNames.NoMatch);
+                detection.Confidence.Should().Be(0);
+            }
+            else
+            {
+                detection.Status.Should().NotBe(DuplicateStatusNames.NoMatch,
+                    $"'{ani.Title}' should be detected against existing MangaLib library");
+                detection.Confidence.Should().BeGreaterThanOrEqualTo(60);
+            }
         }
+    }
+
+    [Fact]
+    public void LexicalGate_RejectsUnrelatedTitlesFromScreenshots_WithZeroScore()
+    {
+        var waterGodBride = new Manga
+        {
+            Title = "Невеста бога воды",
+            ReleaseYear = 2006,
+            TotalChapters = 46,
+            ExternalSource = "sociallib",
+            ExternalId = "1001--bride-of-the-water-god",
+        };
+        var villainessWife = new Manga
+        {
+            Title = "Выжить в качестве жены героя",
+            ReleaseYear = 2019,
+            TotalChapters = 118,
+            ExternalSource = "sociallib",
+            ExternalId = "1002--survive-as-the-heros-wife",
+        };
+        var killMyLove = new Manga
+        {
+            Title = "Убей мою любовь",
+            ReleaseYear = 2021,
+            TotalChapters = 60,
+            ExternalSource = "sociallib",
+            ExternalId = "1003--kill-my-love",
+        };
+        var becameRival = new Manga
+        {
+            Title = "Я стала соперницей главных героев",
+            ReleaseYear = 2021,
+            TotalChapters = 80,
+            ExternalSource = "sociallib",
+            ExternalId = "1004--i-became-the-male-leads-rival",
+        };
+
+        var index = LibraryDuplicateDetector.BuildIndex([waterGodBride, villainessWife, killMyLove, becameRival]);
+
+        var giselle = new ParsedMediaItemDto(
+            Title: "Кровь мадам Жизель",
+            Type: "manga",
+            Status: MediaStatus.Completed,
+            TotalCount: 61,
+            ReleaseYear: 2019,
+            RomajiTitle: "The Blood Of Madam Giselle",
+            AlternativeTitles: ["The Blood Of Madam Giselle"]);
+
+        var promise = new ParsedMediaItemDto(
+            Title: "Это не моё обещание",
+            Type: "manga",
+            Status: MediaStatus.InProgress,
+            TotalCount: 75,
+            ReleaseYear: 2020,
+            RomajiTitle: "The Promise Isn't Mine",
+            AlternativeTitles: ["The Promise Isn't Mine"]);
+
+        var killHero = new ParsedMediaItemDto(
+            Title: "Убить героя",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            ReleaseYear: 2021,
+            TotalCount: 60);
+
+        var tyrant = new ParsedMediaItemDto(
+            Title: "Ох, я не бросала этого тирана",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            ReleaseYear: 2021,
+            TotalCount: 80);
+
+        var roseMansion = new ParsedMediaItemDto(
+            Title: "Добро пожаловать в особняк роз",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            ReleaseYear: 2021,
+            TotalCount: 80);
+
+        foreach (var candidate in new[] { giselle, promise, killHero, tyrant, roseMansion })
+        {
+            var res = LibraryDuplicateDetector.FindMatch(candidate, index);
+            res.Status.Should().Be(DuplicateStatusNames.NoMatch, $"'{candidate.Title}' must not false-positive");
+            res.Confidence.Should().Be(0);
+        }
+    }
+
+    [Fact]
+    public void SameSourceIdConflict_ReturnsZeroNoMatch_EvenWhenTitlesOverlap()
+    {
+        var existing = new Manga
+        {
+            Title = "Title Alpha",
+            ReleaseYear = 2022,
+            TotalChapters = 50,
+            ExternalSource = "sociallib",
+            ExternalId = "101--title-a",
+        };
+
+        var index = LibraryDuplicateDetector.BuildIndex([existing]);
+
+        var candidate = new ParsedMediaItemDto(
+            Title: "Title Alpha",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            TotalCount: 50,
+            ReleaseYear: 2022,
+            ExternalId: "202--title-b",
+            ExternalSource: "sociallib",
+            SourceProvider: "mangalib");
+
+        var res = LibraryDuplicateDetector.FindMatch(candidate, index);
+        res.Status.Should().Be(DuplicateStatusNames.NoMatch);
+        res.Confidence.Should().Be(0);
+    }
+
+    [Fact]
+    public void CrossSourceDaphneSubtitle_FromDifferentSources_DetectedAsMatch()
+    {
+        var existing = new Manga
+        {
+            Title = "Для Дафны",
+            ExternalSource = "sociallib",
+            ExternalId = "181668--dapeuneleul-wihayeo",
+        };
+        MediaMetadataApplier.UpdateAltTitles(existing, "For Daphne");
+
+        var index = LibraryDuplicateDetector.BuildIndex([existing]);
+
+        var incoming = new ParsedMediaItemDto(
+            Title: "For the Goddesses: For Daphne",
+            Type: "manga",
+            Status: MediaStatus.Planned,
+            ExternalId: "201733",
+            ExternalSource: "anilist",
+            SourceProvider: "anilist");
+
+        var res = LibraryDuplicateDetector.FindMatch(incoming, index);
+        res.Status.Should().Be(DuplicateStatusNames.ProbableDuplicate);
+        res.MatchedItem!.Id.Should().Be(existing.Id);
+        res.Confidence.Should().BeGreaterThanOrEqualTo(60);
     }
 }

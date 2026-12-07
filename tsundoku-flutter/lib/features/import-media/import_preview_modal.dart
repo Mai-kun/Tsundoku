@@ -1,18 +1,20 @@
-/// Интерактивное модальное окно предпросмотра импорта для всех 9 провайдеров.
+/// Интерактивное модальное окно предпросмотра импорта для всех провайдеров.
 library;
 
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
-import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
-import 'package:tsundoku_flutter/shared/ui/badge.dart';
-import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
-import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
@@ -22,16 +24,75 @@ typedef PreviewCommitCallback = Future<void> Function(
   List<ParsedMediaItemDto>? skippedItems,
 });
 
+// Палитра макета предпросмотра импорта.
+const Color _cBg = Color(0xFF0B0D14);
+const Color _cPanel = Color(0xFF121624);
+const Color _cPanel2 = Color(0xFF171C2E);
+const Color _cLine = Color(0xFF262D45);
+const Color _cTx = Color(0xFFEEF0F8);
+const Color _cTx2 = Color(0xFFAAB1C8);
+const Color _cAc = Color(0xFF6D5EFC);
+const Color _cAc2 = Color(0xFF8B7FFF);
+const Color _cOk = Color(0xFF4ADE9B);
+const Color _cWarn = Color(0xFFFBBF24);
+const Color _cBad = Color(0xFFFB7185);
+const Color _cInfo = Color(0xFF38BDF8);
+
+enum TargetStatus {
+  reading(1, 'Читаю / Смотрю', _cInfo),
+  postponed(3, 'Отложено / Жду', _cWarn),
+  planned(0, 'В планах', _cAc2),
+  completed(2, 'Прочитано', _cOk),
+  dropped(4, 'Брошено', _cBad);
+
+  const TargetStatus(this.statusValue, this.label, this.color);
+  final int statusValue;
+  final String label;
+  final Color color;
+
+  static TargetStatus fromStatusValue(int value) {
+    return switch (value) {
+      1 => TargetStatus.reading,
+      2 => TargetStatus.completed,
+      3 => TargetStatus.postponed,
+      4 => TargetStatus.dropped,
+      _ => TargetStatus.planned,
+    };
+  }
+}
+
+enum _NewFilter { all, onlyNew, inLibrary, needsClarification }
+
+enum _ImportPreset { all, read, none }
+
+enum _ImportSort { byDefault, byTitle, bySite }
+
 class _PreviewEntry {
   final String key;
   final ParsedMediaItemDto item;
+  final String groupName;
+  final double hue;
+  final String subtitle;
+  final Color gradStart;
+  final Color gradEnd;
 
-  const _PreviewEntry({required this.key, required this.item});
+  const _PreviewEntry({
+    required this.key,
+    required this.item,
+    required this.groupName,
+    required this.hue,
+    required this.subtitle,
+    required this.gradStart,
+    required this.gradEnd,
+  });
+
+  bool get isExisting =>
+      item.isExistingInLibrary || item.duplicateStatus == 'ExactMatch';
 }
 
-/// Модальное окно «Предпросмотр импорта» (`ModalSize.xl`, Obsidian Dark).
-/// Поддерживает фильтрацию по исходным спискам/папкам (`SourceListName`),
-/// сайтам (`SourceSiteName`), поиск, массовое выделение и виртуализированный список.
+/// Модальное окно «Предпросмотр импорта» (`ModalSize.xl`).
+/// Двухколоночный макет: слева пресеты и группы со сменой целевого статуса,
+/// справа панель массового выбора, активные фильтры, сортировка и список тайтлов.
 class ImportPreviewModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final ImportPreviewResponseDto? preview;
@@ -52,43 +113,73 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
   ConsumerState<ImportPreviewModal> createState() => _ImportPreviewModalState();
 }
 
-class _PreviewGroup {
-  final String name;
-  final List<_PreviewEntry> entries;
-  final int dominantStatus;
-
-  const _PreviewGroup({
-    required this.name,
-    required this.entries,
-    required this.dominantStatus,
-  });
-}
-
 class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
+  static const Map<String, TargetStatus> _defaultGroupMapping = {
+    'Читаю': TargetStatus.reading,
+    'Смотрю': TargetStatus.reading,
+    'Жду': TargetStatus.postponed,
+    'Отложено': TargetStatus.postponed,
+    'В планах': TargetStatus.planned,
+    'Запланировано': TargetStatus.planned,
+    'Удалено': TargetStatus.dropped,
+    'Прочитано': TargetStatus.completed,
+    'Просмотрено': TargetStatus.completed,
+    'Пройдено': TargetStatus.completed,
+    'Брошено': TargetStatus.dropped,
+  };
+
+  static const Set<String> _warnGroups = {'Удалено'};
+  static const Set<String> _readGroupNamesLower = {
+    'прочитано',
+    'просмотрено',
+    'пройдено',
+    'completed',
+  };
+
   final TextEditingController _searchController = TextEditingController();
-  final TsundokuSmoothScrollController _scrollController =
+  final TsundokuSmoothScrollController _sideScrollController =
       TsundokuSmoothScrollController();
+  final TsundokuSmoothScrollController _listScrollController =
+      TsundokuSmoothScrollController();
+  final OverlayPortalController _lightboxPortal = OverlayPortalController();
 
   List<_PreviewEntry> _entries = const <_PreviewEntry>[];
+  List<String> _groupNames = const <String>[];
+  final Map<String, int> _groupCounts = <String, int>{};
+  final Map<String, TargetStatus> _mapping = <String, TargetStatus>{};
+  final List<MapEntry<String, int>> _siteCounts = <MapEntry<String, int>>[];
+
   final Set<String> _selectedKeys = <String>{};
   final Map<String, String> _resolutionActions = <String, String>{};
-  final Set<String> _expandedGroups = <String>{};
-  String? _selectedList;
-  String? _selectedSite;
-  String? _selectedDuplicateFilter;
+
   String _searchQuery = '';
+  String? _selectedSite;
+  String? _selectedGroup;
+  _NewFilter _newFilter = _NewFilter.all;
+  _ImportSort _sort = _ImportSort.byDefault;
+  bool _hasStandardReadGroup = false;
+
+  String? _lightboxUrl;
+  String? _lightboxTitle;
+
   bool _committing = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    configureTsundokuImageCache();
     _syncFromPreview();
   }
 
   @override
   void didUpdateWidget(covariant ImportPreviewModal oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.isOpen && _lightboxPortal.isShowing) {
+      _lightboxPortal.hide();
+      _lightboxUrl = null;
+      _lightboxTitle = null;
+    }
     if (!identical(oldWidget.preview, widget.preview) ||
         (!oldWidget.isOpen && widget.isOpen)) {
       _syncFromPreview();
@@ -97,32 +188,72 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   @override
   void dispose() {
+    if (_lightboxPortal.isShowing) {
+      _lightboxPortal.hide();
+    }
     _searchController.dispose();
-    _scrollController.dispose();
+    _sideScrollController.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
+  void _openCoverLightbox(String url, String title) {
+    if (url.trim().isEmpty) return;
+    setState(() {
+      _lightboxUrl = url;
+      _lightboxTitle = title;
+    });
+    if (!_lightboxPortal.isShowing) {
+      _lightboxPortal.show();
+    }
+  }
+
+  void _closeCoverLightbox() {
+    if (_lightboxPortal.isShowing) {
+      _lightboxPortal.hide();
+    }
+    setState(() {
+      _lightboxUrl = null;
+      _lightboxTitle = null;
+    });
+  }
+
+  static String _groupNameFor(ParsedMediaItemDto item) {
+    final name = item.sourceListName.trim();
+    return name.isNotEmpty ? name : 'Список';
+  }
+
+  static bool _isReadGroupName(String groupName) =>
+      _readGroupNamesLower.contains(groupName.trim().toLowerCase());
+
   void _syncFromPreview() {
     final preview = widget.preview;
-    _selectedList = null;
-    _selectedSite = null;
-    _selectedDuplicateFilter = null;
     _searchQuery = '';
     _searchController.clear();
+    _selectedSite = null;
+    _selectedGroup = null;
+    _newFilter = _NewFilter.all;
+    _sort = _ImportSort.byDefault;
     _committing = false;
     _error = null;
     _selectedKeys.clear();
     _resolutionActions.clear();
-    _expandedGroups.clear();
+    _groupCounts.clear();
+    _mapping.clear();
+    _siteCounts.clear();
 
     if (preview == null) {
       _entries = const <_PreviewEntry>[];
+      _groupNames = const <String>[];
+      _hasStandardReadGroup = false;
       return;
     }
 
     final usedKeys = <String>{};
     final nextEntries = <_PreviewEntry>[];
-    final groupNames = <String>{};
+    final byGroup = <String, List<_PreviewEntry>>{};
+    final bySite = <String, int>{};
+
     for (var i = 0; i < preview.items.length; i++) {
       final item = preview.items[i];
       var key = item.previewId.isNotEmpty
@@ -132,185 +263,204 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         key = '${key}_$i';
         usedKeys.add(key);
       }
-      nextEntries.add(_PreviewEntry(key: key, item: item));
-      groupNames.add(_groupNameFor(item));
-      if (item.duplicateStatus == 'ProbableDuplicate') {
-        final action = item.resolutionAction ?? 'Clarify';
-        _resolutionActions[key] = action;
-        if (action != 'Skip') {
-          _selectedKeys.add(key);
-        }
-      } else if (!widget.initialSkipDuplicates || !item.isExistingInLibrary) {
-        _selectedKeys.add(key);
-      }
-    }
-    _entries = nextEntries;
-    if (groupNames.length == 1) {
-      _expandedGroups.add(groupNames.first);
-    }
-  }
-
-  static String _groupNameFor(ParsedMediaItemDto item) {
-    final name = item.sourceListName.trim();
-    return name.isNotEmpty ? name : 'Список';
-  }
-
-  List<_PreviewGroup> _buildGroups(List<_PreviewEntry> visible) {
-    final map = <String, List<_PreviewEntry>>{};
-    for (final entry in visible) {
-      final name = _groupNameFor(entry.item);
-      map.putIfAbsent(name, () => <_PreviewEntry>[]).add(entry);
-    }
-    return map.entries.map((e) {
-      final statusCounts = <int, int>{};
-      for (final entry in e.value) {
-        statusCounts[entry.item.status] =
-            (statusCounts[entry.item.status] ?? 0) + 1;
-      }
-      final dominant = statusCounts.entries
-          .reduce((a, b) => a.value >= b.value ? a : b)
-          .key;
-      return _PreviewGroup(
-        name: e.key,
-        entries: e.value,
-        dominantStatus: dominant,
+      final groupName = _groupNameFor(item);
+      final hue = ((i * 47) % 360).toDouble();
+      final entry = _PreviewEntry(
+        key: key,
+        item: item,
+        groupName: groupName,
+        hue: hue,
+        subtitle: _buildSubtitle(item),
+        gradStart: HSLColor.fromAHSL(1, hue, .55, .42).toColor(),
+        gradEnd: HSLColor.fromAHSL(1, (hue + 40) % 360, .5, .28).toColor(),
       );
-    }).toList();
+      nextEntries.add(entry);
+      byGroup.putIfAbsent(groupName, () => <_PreviewEntry>[]).add(entry);
+      _groupCounts[groupName] = (_groupCounts[groupName] ?? 0) + 1;
+
+      final site = (item.sourceSiteName ?? '').trim();
+      if (site.isNotEmpty) {
+        bySite[site] = (bySite[site] ?? 0) + 1;
+      }
+
+      if (item.duplicateStatus == 'ProbableDuplicate') {
+        _resolutionActions[key] = item.resolutionAction ?? 'Clarify';
+      }
+    }
+
+    _entries = nextEntries;
+    _groupNames = byGroup.keys.toList();
+    _hasStandardReadGroup = _groupNames.any(_isReadGroupName);
+
+    for (final g in _groupNames) {
+      final preset = _defaultGroupMapping[g];
+      if (preset != null) {
+        _mapping[g] = preset;
+      } else {
+        final statusCounts = <int, int>{};
+        for (final e in byGroup[g]!) {
+          statusCounts[e.item.status] = (statusCounts[e.item.status] ?? 0) + 1;
+        }
+        final dominant = statusCounts.entries
+            .reduce((a, b) => a.value >= b.value ? a : b)
+            .key;
+        _mapping[g] = TargetStatus.fromStatusValue(dominant);
+      }
+    }
+
+    if (preview.countsBySite.isNotEmpty) {
+      for (final e in preview.countsBySite.entries) {
+        if (e.key.trim().isNotEmpty) _siteCounts.add(e);
+      }
+    } else {
+      final sortedSites = bySite.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+      _siteCounts.addAll(sortedSites);
+    }
+
+    _applyPreset(_ImportPreset.read, notify: false);
   }
 
-  void _toggleGroupSelection(_PreviewGroup group) {
-    final allSelected =
-        group.entries.every((e) => _selectedKeys.contains(e.key));
-    setState(() {
-      if (allSelected) {
-        for (final e in group.entries) {
-          _selectedKeys.remove(e.key);
+  bool _matchesDefaultRead(_PreviewEntry entry) {
+    if (_hasStandardReadGroup) {
+      return _isReadGroupName(entry.groupName);
+    }
+    return entry.item.status == TargetStatus.completed.statusValue;
+  }
+
+  void _applyPreset(_ImportPreset preset, {bool notify = true}) {
+    void update() {
+      _selectedKeys.clear();
+      for (final e in _entries) {
+        if (widget.initialSkipDuplicates && e.isExisting) continue;
+        if (e.item.duplicateStatus == 'ProbableDuplicate' &&
+            _resolutionActions[e.key] == 'Skip') {
+          continue;
         }
-      } else {
-        for (final e in group.entries) {
+        if (preset == _ImportPreset.all ||
+            (preset == _ImportPreset.read && _matchesDefaultRead(e))) {
           _selectedKeys.add(e.key);
         }
       }
-    });
-  }
-
-  void _toggleGroupExpanded(String groupName) {
-    setState(() {
-      if (_expandedGroups.contains(groupName)) {
-        _expandedGroups.remove(groupName);
-      } else {
-        _expandedGroups.add(groupName);
-      }
-    });
-  }
-
-  static ({String label, Color color, Color bg, Color border}) _statusBadge(
-    int status,
-    Translations t,
-  ) {
-    return switch (status) {
-      1 => (
-          label: t.importModal.readingWatching,
-          color: const Color(0xFF38BDF8),
-          bg: const Color(0x1A0EA5E9),
-          border: const Color(0x4038BDF8),
-        ),
-      2 => (
-          label: t.importModal.completed,
-          color: const Color(0xFF6EE7B7),
-          bg: const Color(0x1A10B981),
-          border: const Color(0x4034D399),
-        ),
-      3 => (
-          label: t.importModal.onHoldWaiting,
-          color: const Color(0xFFFCD34D),
-          bg: const Color(0x1AF59E0B),
-          border: const Color(0x40FBBF24),
-        ),
-      4 => (
-          label: t.importModal.dropped,
-          color: const Color(0xFFFB7185),
-          bg: const Color(0x1AF43F5E),
-          border: const Color(0x40FB7185),
-        ),
-      _ => (
-          label: t.importModal.planned,
-          color: const Color(0xFFA78BFA),
-          bg: const Color(0x1A8B5CF6),
-          border: const Color(0x40A78BFA),
-        ),
-    };
-  }
-
-  List<MapEntry<String, int>> _buildListCounts(ImportPreviewResponseDto preview) {
-    if (preview.countsByList.isNotEmpty) {
-      return preview.countsByList.entries
-          .where((e) => e.key.trim().isNotEmpty)
-          .toList();
     }
-    final counts = <String, int>{};
-    for (final entry in _entries) {
-      final list = entry.item.sourceListName.trim();
-      if (list.isNotEmpty) {
-        counts[list] = (counts[list] ?? 0) + 1;
-      }
-    }
-    return counts.entries.toList();
-  }
 
-  List<MapEntry<String, int>> _buildSiteCounts(ImportPreviewResponseDto preview) {
-    if (preview.countsBySite.isNotEmpty) {
-      return preview.countsBySite.entries
-          .where((e) => e.key.trim().isNotEmpty)
-          .toList();
+    if (notify) {
+      setState(update);
+    } else {
+      update();
     }
-    final counts = <String, int>{};
-    for (final entry in _entries) {
-      final site = (entry.item.sourceSiteName ?? '').trim();
-      if (site.isNotEmpty) {
-        counts[site] = (counts[site] ?? 0) + 1;
-      }
-    }
-    return counts.entries.toList();
   }
 
   List<_PreviewEntry> _filteredEntries() {
     final query = _searchQuery.trim().toLowerCase();
-    return _entries.where((entry) {
+    final v = _entries.where((entry) {
       final item = entry.item;
-      if (_selectedList != null && item.sourceListName != _selectedList) {
+      if (_selectedGroup != null && entry.groupName != _selectedGroup) {
         return false;
       }
-      if (_selectedSite != null && item.sourceSiteName != _selectedSite) {
+      if (_selectedSite != null &&
+          (item.sourceSiteName ?? '').trim() != _selectedSite) {
         return false;
       }
-      if (_selectedDuplicateFilter != null) {
-        final isExact =
-            item.duplicateStatus == 'ExactMatch' || item.isExistingInLibrary;
-        final isProbable = item.duplicateStatus == 'ProbableDuplicate';
-        if (_selectedDuplicateFilter == 'ExactMatch' && !isExact) return false;
-        if (_selectedDuplicateFilter == 'ProbableDuplicate' && !isProbable) {
-          return false;
-        }
-        if (_selectedDuplicateFilter == 'NoMatch' && (isExact || isProbable)) {
-          return false;
-        }
+      if (_newFilter == _NewFilter.onlyNew &&
+          (entry.isExisting || item.duplicateStatus == 'ProbableDuplicate')) {
+        return false;
+      }
+      if (_newFilter == _NewFilter.inLibrary && !entry.isExisting) return false;
+      if (_newFilter == _NewFilter.needsClarification &&
+          item.duplicateStatus != 'ProbableDuplicate') {
+        return false;
       }
       if (query.isNotEmpty) {
         final inTitle = item.title.toLowerCase().contains(query);
-        final inOrig =
-            (item.originalTitle ?? '').toLowerCase().contains(query);
-        final inRomaji =
-            (item.romajiTitle ?? '').toLowerCase().contains(query);
+        final inOrig = (item.originalTitle ?? '').toLowerCase().contains(query);
+        final inRomaji = (item.romajiTitle ?? '').toLowerCase().contains(query);
         final inAuthor = (item.author ?? '').toLowerCase().contains(query);
-        final inMatched =
-            (item.matchedLibraryTitle ?? '').toLowerCase().contains(query);
+        final inMatched = (item.matchedLibraryTitle ?? '')
+            .toLowerCase()
+            .contains(query);
         if (!inTitle && !inOrig && !inRomaji && !inAuthor && !inMatched) {
           return false;
         }
       }
       return true;
     }).toList();
+
+    switch (_sort) {
+      case _ImportSort.byTitle:
+        v.sort(
+          (a, b) =>
+              a.item.title.toLowerCase().compareTo(b.item.title.toLowerCase()),
+        );
+      case _ImportSort.bySite:
+        v.sort(
+          (a, b) => (a.item.sourceSiteName ?? '').compareTo(
+            b.item.sourceSiteName ?? '',
+          ),
+        );
+      case _ImportSort.byDefault:
+        break;
+    }
+    return v;
+  }
+
+  bool? _stateOf(Iterable<_PreviewEntry> list) {
+    if (list.isEmpty) return false;
+    var selectedCount = 0;
+    var total = 0;
+    for (final e in list) {
+      total++;
+      if (_selectedKeys.contains(e.key)) selectedCount++;
+    }
+    if (selectedCount == 0) return false;
+    return selectedCount == total ? true : null;
+  }
+
+  int _groupSelectedCount(String groupName) => _entries
+      .where((e) => e.groupName == groupName && _selectedKeys.contains(e.key))
+      .length;
+
+  void _toggleGroupSelection(String groupName) {
+    final groupEntries = _entries.where((e) => e.groupName == groupName);
+    final select = _stateOf(groupEntries) != true;
+    setState(() {
+      for (final e in groupEntries) {
+        if (select) {
+          _selectedKeys.add(e.key);
+          if (e.item.duplicateStatus == 'ProbableDuplicate' &&
+              (_resolutionActions[e.key] == null ||
+                  _resolutionActions[e.key] == 'Skip')) {
+            _resolutionActions[e.key] = 'Clarify';
+          }
+        } else {
+          _selectedKeys.remove(e.key);
+          if (e.item.duplicateStatus == 'ProbableDuplicate') {
+            _resolutionActions[e.key] = 'Skip';
+          }
+        }
+      }
+    });
+  }
+
+  void _toggleVisible(List<_PreviewEntry> visible) {
+    final select = _stateOf(visible) != true;
+    setState(() {
+      for (final e in visible) {
+        if (select) {
+          _selectedKeys.add(e.key);
+          if (e.item.duplicateStatus == 'ProbableDuplicate' &&
+              (_resolutionActions[e.key] == null ||
+                  _resolutionActions[e.key] == 'Skip')) {
+            _resolutionActions[e.key] = 'Clarify';
+          }
+        } else {
+          _selectedKeys.remove(e.key);
+          if (e.item.duplicateStatus == 'ProbableDuplicate') {
+            _resolutionActions[e.key] = 'Skip';
+          }
+        }
+      }
+    });
   }
 
   void _toggleEntry(String key) {
@@ -343,55 +493,71 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     });
   }
 
-  void _selectAllVisible(List<_PreviewEntry> visible) {
+  void _applyBulkResolutionAction(List<_PreviewEntry> visible, String action) {
     setState(() {
-      for (final entry in visible) {
-        _selectedKeys.add(entry.key);
-      }
-    });
-  }
-
-  void _deselectAllVisible(List<_PreviewEntry> visible) {
-    setState(() {
-      for (final entry in visible) {
-        _selectedKeys.remove(entry.key);
-      }
-    });
-  }
-
-  void _uncheckExisting() {
-    setState(() {
-      for (final entry in _entries) {
-        if (entry.item.isExistingInLibrary) {
-          _selectedKeys.remove(entry.key);
+      for (final e in visible) {
+        if (e.item.duplicateStatus != 'ProbableDuplicate') continue;
+        _resolutionActions[e.key] = action;
+        if (action == 'Skip') {
+          _selectedKeys.remove(e.key);
+        } else {
+          _selectedKeys.add(e.key);
         }
       }
     });
   }
 
+  void _resetFilters() {
+    setState(() {
+      _searchQuery = '';
+      _searchController.clear();
+      _selectedSite = null;
+      _selectedGroup = null;
+      _newFilter = _NewFilter.all;
+    });
+  }
+
+  Map<String, int> get _selectedBySite {
+    final map = <String, int>{};
+    for (final e in _entries) {
+      if (!_selectedKeys.contains(e.key)) continue;
+      final site = (e.item.sourceSiteName ?? '').trim();
+      final label = site.isNotEmpty ? site : e.item.sourceProvider;
+      if (label.isNotEmpty) {
+        map[label] = (map[label] ?? 0) + 1;
+      }
+    }
+    return map;
+  }
+
   Future<void> _handleCommit() async {
-    if (_committing) return;
-    final selected = _entries
-        .where((e) => _selectedKeys.contains(e.key))
-        .map((e) {
-          final action = _resolutionActions[e.key];
-          return action != null ? e.item.copyWith(resolutionAction: action) : e.item;
-        })
-        .toList();
+    if (_committing || _selectedKeys.isEmpty) return;
+
+    final selected = _entries.where((e) => _selectedKeys.contains(e.key)).map((
+      e,
+    ) {
+      final target = _mapping[e.groupName];
+      final action = _resolutionActions[e.key];
+      return e.item.copyWith(
+        status: target?.statusValue ?? e.item.status,
+        resolutionAction: action,
+      );
+    }).toList();
+
     final skipped = _entries
-        .where((e) =>
-            !_selectedKeys.contains(e.key) &&
-            (e.item.isExistingInLibrary ||
-                e.item.duplicateStatus == 'ExactMatch' ||
-                e.item.duplicateStatus == 'ProbableDuplicate'))
+        .where(
+          (e) =>
+              !_selectedKeys.contains(e.key) &&
+              (e.isExisting || e.item.duplicateStatus == 'ProbableDuplicate'),
+        )
         .map((e) => e.item.copyWith(resolutionAction: 'Skip'))
         .toList();
-    if (selected.isEmpty && skipped.isEmpty) return;
 
     setState(() {
       _committing = true;
       _error = null;
     });
+
     try {
       await widget.onConfirmCommit(
         selected,
@@ -427,46 +593,44 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     }
   }
 
-  static String? _buildSubtitle(ParsedMediaItemDto item) {
+  static String _buildSubtitle(ParsedMediaItemDto item) {
     final parts = <String>[];
     final alt = (item.originalTitle ?? item.romajiTitle)?.trim();
     if (alt != null &&
         alt.isNotEmpty &&
         alt.toLowerCase() != item.title.trim().toLowerCase()) {
       parts.add(alt);
-    }
-    if (item.author != null && item.author!.trim().isNotEmpty) {
+    } else if (item.author != null && item.author!.trim().isNotEmpty) {
       parts.add(item.author!.trim());
     }
-    if (item.releaseYear != null && item.releaseYear! > 0) {
-      parts.add('${item.releaseYear}');
-    }
-    if (parts.isEmpty) return null;
-    return parts.join(' · ');
-  }
 
-  static String? _buildMetricsLabel(ParsedMediaItemDto item) {
-    final parts = <String>[];
     final progress = item.currentProgress;
     final total = item.totalCount;
-    if ((progress != null && progress > 0) || (total != null && total > 0)) {
-      final t = item.type.toLowerCase();
-      final p = progress ?? 0;
-      if (t == 'game') {
-        if (p > 0) parts.add('${(p / 60).toStringAsFixed(p >= 60 ? 0 : 1)} ч.');
-      } else {
-        final unit = (t == 'manga' || t == 'book') ? 'гл.' : 'эп.';
-        if (total != null && total > 0) {
-          parts.add('$p/$total $unit');
-        } else {
-          parts.add('$p $unit');
-        }
+    final t = item.type.toLowerCase();
+    if (t == 'game') {
+      if (progress != null && progress > 0) {
+        parts.add(
+          '${(progress / 60).toStringAsFixed(progress >= 60 ? 0 : 1)} ч.',
+        );
+      } else if (item.status == 0 || item.status == 4) {
+        parts.add('Не начато');
+      }
+    } else {
+      final unit = (t == 'manga' || t == 'book') ? 'Гл.' : 'Эп.';
+      if (total != null && total > 0 && progress != null && progress > 0) {
+        parts.add('$unit $progress из $total');
+      } else if (progress != null && progress > 0) {
+        parts.add('$unit $progress');
+      } else if (total != null && total > 0) {
+        parts.add('$unit 0 из $total');
+      } else if (item.status == 0 || item.status == 4) {
+        parts.add('Не начато');
       }
     }
+
     if (item.score != null && item.score! > 0) {
       parts.add('★ ${item.score}');
     }
-    if (parts.isEmpty) return null;
     return parts.join(' · ');
   }
 
@@ -475,534 +639,950 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final preview = widget.preview;
     final t = ref.watch(tProvider);
     final p = t.importModal.preview;
-    final theme = TsundokuTheme.of(context);
+    final vp = MediaQuery.sizeOf(context);
+    final wide = vp.width >= 760;
+    final modalHeight = math.max(280.0, math.min(820.0, vp.height * 0.86 - 32));
 
-    final listCounts =
-        preview != null ? _buildListCounts(preview) : const <MapEntry<String, int>>[];
-    final siteCounts =
-        preview != null ? _buildSiteCounts(preview) : const <MapEntry<String, int>>[];
-    final visible =
-        preview != null ? _filteredEntries() : const <_PreviewEntry>[];
-    final groups = _buildGroups(visible);
-    final selectedCount = _selectedKeys.length;
-    final existingCount = preview?.existingCount ??
-        _entries.where((e) => e.item.isExistingInLibrary).length;
-    final probableCount = preview?.probableDuplicateCount ??
+    final visible = preview != null
+        ? _filteredEntries()
+        : const <_PreviewEntry>[];
+    final existingCount =
+        preview?.existingCount ?? _entries.where((e) => e.isExisting).length;
+    final probableCount =
+        preview?.probableDuplicateCount ??
         _entries
             .where((e) => e.item.duplicateStatus == 'ProbableDuplicate')
             .length;
-    final newCount = preview?.newCount ??
-        (_entries.length - existingCount - probableCount).clamp(0, _entries.length);
-    final selectedExistingCount = _entries
-        .where((e) => e.item.isExistingInLibrary && _selectedKeys.contains(e.key))
-        .length;
+    final baseUrl = ref.watch(apiBaseUrlProvider);
+    final apiToken = ref.watch(apiTokenProvider);
+    final authHeaders = TsundokuApi.authHeadersForToken(apiToken);
+    final imageHeaders = authHeaders.isEmpty ? null : authHeaders;
 
-    return TsundokuModal(
-      isOpen: widget.isOpen && preview != null,
-      size: ModalSize.xl,
-      closable: !_committing,
-      onClose: widget.onClose,
-      contentPadding: const EdgeInsets.all(20),
-      child: preview == null
-          ? const SizedBox.shrink()
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return OverlayPortal(
+      controller: _lightboxPortal,
+      overlayChildBuilder: (_) => _CoverLightboxOverlay(
+        url: _lightboxUrl,
+        title: _lightboxTitle,
+        onClose: _closeCoverLightbox,
+      ),
+      child: TsundokuModal(
+        isOpen: widget.isOpen && preview != null,
+        size: ModalSize.xl,
+        closable: !_committing,
+        onClose: widget.onClose,
+        contentPadding: EdgeInsets.zero,
+        child: preview == null
+            ? const SizedBox.shrink()
+            : Container(
+                constraints: BoxConstraints(
+                  maxWidth: 1180,
+                  maxHeight: modalHeight,
+                ),
+                height: modalHeight,
+                decoration: BoxDecoration(
+                  color: _cPanel,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _cLine),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.title,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            p.subtitle,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _Header(
+                      foundCount: preview.totalCount,
+                      selectedCount: _selectedKeys.length,
+                      existingCount: existingCount,
+                      committing: _committing,
+                      onClose: widget.onClose,
                     ),
-                    const SizedBox(width: 12),
-                    TsundokuButton(
-                      variant: ButtonVariant.ghost,
-                      size: ButtonSize.sm,
-                      iconOnly: true,
-                      onPressed: _committing ? null : widget.onClose,
-                      child: const Icon(LucideIcons.x, size: 18),
+                    _Toolbar(
+                      searchController: _searchController,
+                      searchQuery: _searchQuery,
+                      totalCount: _entries.length,
+                      probableCount: probableCount,
+                      siteCounts: _siteCounts,
+                      selectedSite: _selectedSite,
+                      newFilter: _newFilter,
+                      onSearchChanged: (val) =>
+                          setState(() => _searchQuery = val),
+                      onClearSearch: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                      onSiteChanged: (val) =>
+                          setState(() => _selectedSite = val),
+                      onNewFilterChanged: (val) =>
+                          setState(() => _newFilter = val),
+                    ),
+                    const Divider(height: 1, thickness: 1, color: _cLine),
+                    Expanded(
+                      child: wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(width: 340, child: _buildSidePanel()),
+                                const VerticalDivider(
+                                  width: 1,
+                                  thickness: 1,
+                                  color: _cLine,
+                                ),
+                                Expanded(
+                                  child: _buildMainPanel(
+                                    visible: visible,
+                                    wide: true,
+                                    previewTranslations: p,
+                                    baseUrl: baseUrl,
+                                    imageHeaders: imageHeaders,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : LayoutBuilder(
+                              builder: (context, bodyConstraints) => Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: math.min(
+                                        vp.height * 0.34,
+                                        bodyConstraints.maxHeight * 0.42,
+                                      ),
+                                    ),
+                                    child: _buildSidePanel(),
+                                  ),
+                                  const Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: _cLine,
+                                  ),
+                                  Expanded(
+                                    child: _buildMainPanel(
+                                      visible: visible,
+                                      wide: false,
+                                      previewTranslations: p,
+                                      baseUrl: baseUrl,
+                                      imageHeaders: imageHeaders,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    const Divider(height: 1, thickness: 1, color: _cLine),
+                    _Footer(
+                      selectedCount: _selectedKeys.length,
+                      selectedBySite: _selectedBySite,
+                      committing: _committing,
+                      error: _error,
+                      onCancel: widget.onClose,
+                      onImport: _handleCommit,
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+              ),
+      ),
+    );
+  }
 
-                // Summary bar + quick actions
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0x99181E2C),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withAlpha(20)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildSidePanel() {
+    return ScrollbarTheme(
+      data: ScrollbarTheme.of(context).copyWith(
+        thickness: const WidgetStatePropertyAll(
+          TsundokuPalette.scrollbarWidth / 2,
+        ),
+        radius: const Radius.circular(999),
+      ),
+      child: Scrollbar(
+        controller: _sideScrollController,
+        thumbVisibility: true,
+        child: ListView(
+          controller: _sideScrollController,
+          padding: const EdgeInsets.all(12),
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _PresetButton(
+                  label: 'Выбрать всё',
+                  onTap: () => _applyPreset(_ImportPreset.all),
+                ),
+                _PresetButton(
+                  label: 'Только прочитанное',
+                  onTap: () => _applyPreset(_ImportPreset.read),
+                ),
+                _PresetButton(
+                  label: 'Ничего',
+                  onTap: () => _applyPreset(_ImportPreset.none),
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'По умолчанию отмечено «Прочитано». Остальное добавьте вручную.',
+                style: TextStyle(fontSize: 13, color: _cTx2),
+              ),
+            ),
+            for (final g in _groupNames)
+              _GroupCard(
+                name: g,
+                selectedCount: _groupSelectedCount(g),
+                totalCount: _groupCounts[g] ?? 0,
+                checkboxState: _stateOf(
+                  _entries.where((e) => e.groupName == g),
+                ),
+                active: _selectedGroup == g,
+                targetStatus: _mapping[g] ?? TargetStatus.planned,
+                showWarn: _warnGroups.contains(g),
+                onTapCard: () => setState(
+                  () => _selectedGroup = _selectedGroup == g ? null : g,
+                ),
+                onToggleCheck: () => _toggleGroupSelection(g),
+                onMappingChanged: (val) {
+                  if (val != null) {
+                    setState(() => _mapping[g] = val);
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainPanel({
+    required List<_PreviewEntry> visible,
+    required bool wide,
+    required dynamic previewTranslations,
+    required String baseUrl,
+    required Map<String, String>? imageHeaders,
+  }) {
+    final visibleSelectedCount = visible
+        .where((e) => _selectedKeys.contains(e.key))
+        .length;
+    final visibleState = _stateOf(visible);
+    final hasClarifyItems = visible.any(
+      (e) => e.item.duplicateStatus == 'ProbableDuplicate',
+    );
+    final hasComparisonBoxes = visible.any(
+      (e) =>
+          e.item.duplicateStatus == 'ProbableDuplicate' &&
+          (e.item.matchedLibraryTitle?.trim().isNotEmpty ?? false),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Заголовок списка (.lh)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: _cLine)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final selectAllControl = InkWell(
+                onTap: visible.isEmpty ? null : () => _toggleVisible(visible),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _SummaryPill(
-                            label: p.foundLabel(count: preview.totalCount),
-                            color: theme.textPrimary,
-                            bg: Colors.white.withValues(alpha: 0.06),
-                            border: Colors.white.withValues(alpha: 0.12),
-                          ),
-                          _SummaryPill(
-                            label: p.selectedLabel(count: selectedCount),
-                            color: const Color(0xFF6EE7B7),
-                            bg: const Color(0x1A10B981),
-                            border: const Color(0x4034D399),
-                          ),
-                          _SummaryPill(
-                            label: p.existingLabel(count: existingCount),
-                            color: const Color(0xFF6EE7B7),
-                            bg: const Color(0x1A10B981),
-                            border: const Color(0x4034D399),
-                          ),
-                          if (probableCount > 0)
-                            _SummaryPill(
-                              label: p.clarifyFilterChip(count: probableCount),
-                              color: const Color(0xFFFCD34D),
-                              bg: const Color(0x1AF59E0B),
-                              border: const Color(0x40FBBF24),
-                            ),
-                        ],
+                      _CompactCheckbox(
+                        tristate: true,
+                        value: visibleState,
+                        onChanged: visible.isEmpty
+                            ? null
+                            : (_) => _toggleVisible(visible),
                       ),
-                      const SizedBox(height: 10),
-                      // Quick duplicate-status filters: Новые (X) · Уже в библиотеке (Y) · Требуют уточнения (Z)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _FilterChipButton(
-                            label: p.newFilterChip(count: newCount),
-                            active: _selectedDuplicateFilter == 'NoMatch',
-                            accent: const Color(0xFF6EE7B7),
-                            onTap: () => setState(() {
-                              _selectedDuplicateFilter =
-                                  _selectedDuplicateFilter == 'NoMatch'
-                                      ? null
-                                      : 'NoMatch';
-                            }),
-                          ),
-                          _FilterChipButton(
-                            label: p.existingFilterChip(count: existingCount),
-                            active: _selectedDuplicateFilter == 'ExactMatch',
-                            accent: const Color(0xFF38BDF8),
-                            onTap: () => setState(() {
-                              _selectedDuplicateFilter =
-                                  _selectedDuplicateFilter == 'ExactMatch'
-                                      ? null
-                                      : 'ExactMatch';
-                            }),
-                          ),
-                          if (probableCount > 0)
-                            _FilterChipButton(
-                              label: p.clarifyFilterChip(count: probableCount),
-                              active: _selectedDuplicateFilter ==
-                                  'ProbableDuplicate',
-                              accent: const Color(0xFFF59E0B),
-                              onTap: () => setState(() {
-                                _selectedDuplicateFilter =
-                                    _selectedDuplicateFilter ==
-                                            'ProbableDuplicate'
-                                        ? null
-                                        : 'ProbableDuplicate';
-                              }),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      // Search + quick action buttons
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 300,
-                            child: TsundokuTextField(
-                              controller: _searchController,
-                              placeholder: p.searchPlaceholder,
-                              prefixIcon: const Icon(LucideIcons.search, size: 14),
-                              suffix: _searchQuery.isNotEmpty
-                                  ? InkWell(
-                                      onTap: () {
-                                        _searchController.clear();
-                                        setState(() => _searchQuery = '');
-                                      },
-                                      child: const Icon(LucideIcons.x, size: 14),
-                                    )
-                                  : null,
-                              onChanged: (val) =>
-                                  setState(() => _searchQuery = val),
-                            ),
-                          ),
-                          TsundokuButton(
-                            variant: ButtonVariant.secondary,
-                            size: ButtonSize.sm,
-                            onPressed: visible.isEmpty
-                                ? null
-                                : () => _selectAllVisible(visible),
-                            child: Text(p.selectAllVisible),
-                          ),
-                          TsundokuButton(
-                            variant: ButtonVariant.ghost,
-                            size: ButtonSize.sm,
-                            onPressed: visible.isEmpty
-                                ? null
-                                : () => _deselectAllVisible(visible),
-                            child: Text(p.deselectAllVisible),
-                          ),
-                          if (existingCount > 0)
-                            TsundokuButton(
-                              variant: ButtonVariant.outline,
-                              size: ButtonSize.sm,
-                              onPressed: selectedExistingCount > 0
-                                  ? _uncheckExisting
-                                  : null,
-                              child: Text(p.uncheckExisting),
-                            ),
-                        ],
-                      ),
-
-                      // Filter chips by SourceListName
-                      if (listCounts.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _FilterChipButton(
-                                label: p.allChip(count: preview.totalCount),
-                                active: _selectedList == null,
-                                accent: theme.accent,
-                                onTap: () =>
-                                    setState(() => _selectedList = null),
-                              ),
-                              for (final entry in listCounts) ...[
-                                const SizedBox(width: 6),
-                                _FilterChipButton(
-                                  label: '${entry.key} (${entry.value})',
-                                  active: _selectedList == entry.key,
-                                  accent: theme.accent,
-                                  onTap: () => setState(() {
-                                    _selectedList = _selectedList == entry.key
-                                        ? null
-                                        : entry.key;
-                                  }),
-                                ),
-                              ],
-                            ],
+                      const SizedBox(width: 8),
+                      const Flexible(
+                        child: Text(
+                          'Выбрать все видимые',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: _cTx,
                           ),
                         ),
-                      ],
-
-                      // Filter chips by SourceSiteName (if > 1 site)
-                      if (siteCounts.length > 1) ...[
-                        const SizedBox(height: 8),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _FilterChipButton(
-                                label: p.allSitesChip,
-                                active: _selectedSite == null,
-                                accent: const Color(0xFF38BDF8),
-                                onTap: () =>
-                                    setState(() => _selectedSite = null),
-                              ),
-                              for (final entry in siteCounts) ...[
-                                const SizedBox(width: 6),
-                                _FilterChipButton(
-                                  label: '${entry.key} (${entry.value})',
-                                  active: _selectedSite == entry.key,
-                                  accent: const Color(0xFF38BDF8),
-                                  onTap: () => setState(() {
-                                    _selectedSite = _selectedSite == entry.key
-                                        ? null
-                                        : entry.key;
-                                  }),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+              );
 
-                // Virtualized candidate list
-                Flexible(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F1219),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withAlpha(20)),
-                    ),
-                    child: visible.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(32),
-                              child: Text(
-                                p.emptyFilter,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: theme.textMuted,
-                                ),
-                              ),
-                            ),
-                          )
-                        : Scrollbar(
-                            controller: _scrollController,
-                            thumbVisibility: true,
-                            child: ListView.separated(
-                              controller: _scrollController,
-                              padding: const EdgeInsets.all(8),
-                              itemCount: groups.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, index) {
-                                final group = groups[index];
-                                final expanded =
-                                    groups.length == 1 ||
-                                    _expandedGroups.contains(group.name) ||
-                                        _searchQuery.trim().isNotEmpty ||
-                                        _selectedList != null ||
-                                        _selectedDuplicateFilter != null;
-                                final selectedInGroup = group.entries
-                                    .where((e) => _selectedKeys.contains(e.key))
-                                    .length;
-                                final statusInfo =
-                                    _statusBadge(group.dominantStatus, t);
-                                return _PreviewGroupAccordion(
-                                  group: group,
-                                  expanded: expanded,
-                                  selectedInGroup: selectedInGroup,
-                                  statusLabel: statusInfo.label,
-                                  statusColor: statusInfo.color,
-                                  statusBg: statusInfo.bg,
-                                  statusBorder: statusInfo.border,
-                                  accent: theme.accent,
-                                  accentSoft: theme.accentSoft,
-                                  textMuted: theme.textMuted,
-                                  previewTranslations: p,
-                                  selectedKeys: _selectedKeys,
-                                  resolutionActions: _resolutionActions,
-                                  onToggleGroupSelection: () =>
-                                      _toggleGroupSelection(group),
-                                  onToggleExpanded: () =>
-                                      _toggleGroupExpanded(group.name),
-                                  onToggleEntry: _toggleEntry,
-                                  onSetResolutionAction: _setResolutionAction,
-                                  buildSubtitle: _buildSubtitle,
-                                  buildMetrics: _buildMetricsLabel,
-                                  iconForType: _iconForType,
-                                );
-                              },
-                            ),
-                          ),
+              final countText = Text(
+                '${visible.length} в списке · $visibleSelectedCount выбрано',
+                style: const TextStyle(fontSize: 13, color: _cTx2),
+              );
+
+              final chips = <Widget>[
+                if (_selectedGroup != null)
+                  _FilterChip(
+                    label: 'Статус: $_selectedGroup',
+                    onRemove: () => setState(() => _selectedGroup = null),
                   ),
-                ),
+                if (_selectedSite != null)
+                  _FilterChip(
+                    label: 'Сайт: $_selectedSite',
+                    onRemove: () => setState(() => _selectedSite = null),
+                  ),
+                if (_searchQuery.trim().isNotEmpty)
+                  _FilterChip(
+                    label: '«${_searchQuery.trim()}»',
+                    onRemove: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  ),
+              ];
 
-                // Error banner
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1AF43F5E),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0x40F43F5E)),
+              final quickClarifyBtn =
+                  _newFilter == _NewFilter.needsClarification && hasClarifyItems
+                  ? _QuickClarifyActionsButton(
+                      previewTranslations: previewTranslations,
+                      onSelectAction: (action) =>
+                          _applyBulkResolutionAction(visible, action),
+                    )
+                  : null;
+
+              final sortDropdown = _CustomSelect<_ImportSort>(
+                id: 'import-preview-sort',
+                value: _sort,
+                height: 36,
+                options: const [
+                  PopoverOption(
+                    value: _ImportSort.byDefault,
+                    label: 'По умолчанию',
+                  ),
+                  PopoverOption(
+                    value: _ImportSort.byTitle,
+                    label: 'По названию А–Я',
+                  ),
+                  PopoverOption(value: _ImportSort.bySite, label: 'По сайту'),
+                ],
+                onChanged: (val) => setState(() => _sort = val),
+              );
+
+              if (constraints.maxWidth >= 500) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          selectAllControl,
+                          countText,
+                          ...chips,
+                          ?quickClarifyBtn,
+                        ],
+                      ),
                     ),
-                    child: Row(
+                    const SizedBox(width: 10),
+                    sortDropdown,
+                  ],
+                );
+              }
+
+              return Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  selectAllControl,
+                  countText,
+                  ...chips,
+                  ?quickClarifyBtn,
+                  sortDropdown,
+                ],
+              );
+            },
+          ),
+        ),
+        // Список тайтлов (.list)
+        Expanded(
+          child: visible.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 40,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.alertCircle,
-                            size: 16, color: Color(0xFFFB7185)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                                fontSize: 12, color: Color(0xFFFECDD3)),
+                        const Text(
+                          'Ничего не найдено.',
+                          style: TextStyle(fontSize: 15, color: _cTx2),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _cAc,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                            ),
                           ),
+                          onPressed: _resetFilters,
+                          child: const Text('Сбросить фильтры'),
                         ),
                       ],
                     ),
                   ),
-                ],
-
-                const SizedBox(height: 14),
-
-                // Footer
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TsundokuButton(
-                      variant: ButtonVariant.ghost,
-                      size: ButtonSize.md,
-                      onPressed: _committing ? null : widget.onClose,
-                      child: Text(p.cancel),
+                )
+              : ScrollbarTheme(
+                  data: ScrollbarTheme.of(context).copyWith(
+                    thickness: const WidgetStatePropertyAll(
+                      TsundokuPalette.scrollbarWidth / 2,
                     ),
-                    const SizedBox(width: 10),
-                    TsundokuButton(
-                      variant: ButtonVariant.primary,
-                      size: ButtonSize.md,
-                      loading: _committing,
-                      onPressed: (_committing ||
-                              (selectedCount == 0 &&
-                                  !_entries.any((e) =>
-                                      e.item.isExistingInLibrary ||
-                                      e.item.duplicateStatus == 'ExactMatch')))
-                          ? null
-                          : _handleCommit,
-                      child: Text(
-                        _committing
-                            ? p.committing
-                            : p.commitButton(count: selectedCount),
-                        style: const TextStyle(
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
+                    radius: const Radius.circular(999),
+                  ),
+                  child: Scrollbar(
+                    controller: _listScrollController,
+                    thumbVisibility: true,
+                    child: ListView.builder(
+                      controller: _listScrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
+                      itemExtent: hasComparisonBoxes ? null : 84.0,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                      addAutomaticKeepAlives: false,
+                      itemCount: visible.length,
+                      itemBuilder: (_, index) {
+                        final entry = visible[index];
+                        final target =
+                            _mapping[entry.groupName] ?? TargetStatus.planned;
+                        final rawCover = entry.item.coverUrl?.trim() ?? '';
+                        final resolvedCover = rawCover.isEmpty
+                            ? ''
+                            : resolveTsundokuImageUrl(rawCover, baseUrl);
+                        return _ItemRow(
+                          entry: entry,
+                          checked: _selectedKeys.contains(entry.key),
+                          target: target,
+                          wide: wide,
+                          resolvedCoverUrl: resolvedCover,
+                          imageHeaders: imageHeaders,
+                          fallbackIcon: _iconForType(entry.item.type),
+                          resolutionAction: _resolutionActions[entry.key],
+                          previewTranslations: previewTranslations,
+                          onToggle: () => _toggleEntry(entry.key),
+                          onPreviewCover: resolvedCover.isNotEmpty
+                              ? () => _openCoverLightbox(
+                                  rawCover,
+                                  entry.item.title,
+                                )
+                              : null,
+                          onSelectAction: (action) =>
+                              _setResolutionAction(entry.key, action),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── Шапка ─────────────────────────
+
+class _Header extends StatelessWidget {
+  final int foundCount;
+  final int selectedCount;
+  final int existingCount;
+  final bool committing;
+  final VoidCallback onClose;
+
+  const _Header({
+    required this.foundCount,
+    required this.selectedCount,
+    required this.existingCount,
+    required this.committing,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Предпросмотр импорта',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: _cTx,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Выберите, что перенести в медиатеку. Статусы можно поменять до импорта.',
+                  style: TextStyle(fontSize: 14, color: _cTx2),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 18,
+                  runSpacing: 4,
+                  children: [
+                    _StatLabel(
+                      label: 'Найдено',
+                      value: foundCount,
+                      valueColor: _cTx,
+                    ),
+                    _StatLabel(
+                      label: 'Выбрано',
+                      value: selectedCount,
+                      valueColor: _cOk,
+                    ),
+                    _StatLabel(
+                      label: 'Уже в медиатеке',
+                      value: existingCount,
+                      valueColor: _cTx,
                     ),
                   ],
                 ),
               ],
             ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            tooltip: 'Закрыть',
+            onPressed: committing ? null : onClose,
+            icon: const Icon(Icons.close, size: 20, color: _cTx2),
+            style: IconButton.styleFrom(
+              fixedSize: const Size(32, 32),
+              minimumSize: const Size(32, 32),
+              padding: EdgeInsets.zero,
+              hoverColor: _cPanel2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _SummaryPill extends StatelessWidget {
+class _StatLabel extends StatelessWidget {
   final String label;
-  final Color color;
-  final Color bg;
-  final Color border;
+  final int value;
+  final Color valueColor;
 
-  const _SummaryPill({
+  const _StatLabel({
     required this.label,
-    required this.color,
-    required this.bg,
-    required this.border,
+    required this.value,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: const TextStyle(fontSize: 14, color: _cTx2),
+          ),
+          TextSpan(
+            text: '$value',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Верхняя панель фильтров (.bar) ─────────────────────────
+
+class _Toolbar extends StatelessWidget {
+  final TextEditingController searchController;
+  final String searchQuery;
+  final int totalCount;
+  final int probableCount;
+  final List<MapEntry<String, int>> siteCounts;
+  final String? selectedSite;
+  final _NewFilter newFilter;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClearSearch;
+  final ValueChanged<String?> onSiteChanged;
+  final ValueChanged<_NewFilter> onNewFilterChanged;
+
+  const _Toolbar({
+    required this.searchController,
+    required this.searchQuery,
+    required this.totalCount,
+    required this.probableCount,
+    required this.siteCounts,
+    required this.selectedSite,
+    required this.newFilter,
+    required this.onSearchChanged,
+    required this.onClearSearch,
+    required this.onSiteChanged,
+    required this.onNewFilterChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final searchBox = Container(
+            height: 38,
+            decoration: BoxDecoration(
+              color: _cBg,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: _cLine),
+            ),
+            alignment: Alignment.center,
+            child: TextField(
+              controller: searchController,
+              onChanged: onSearchChanged,
+              style: const TextStyle(fontSize: 14, color: _cTx),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: 'Поиск по названию или оригиналу',
+                hintStyle: const TextStyle(fontSize: 14, color: _cTx2),
+                prefixIcon: const Icon(Icons.search, size: 18, color: _cTx2),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 34,
+                  minHeight: 36,
+                ),
+                suffixIcon: searchQuery.isNotEmpty
+                    ? IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: const Icon(Icons.close, size: 15, color: _cTx2),
+                        onPressed: onClearSearch,
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+              ),
+            ),
+          );
+
+          final siteDropdown = _CustomSelect<String>(
+            id: 'import-preview-site',
+            value: selectedSite ?? '',
+            height: 38,
+            options: [
+              PopoverOption(value: '', label: 'Все сайты ($totalCount)'),
+              for (final s in siteCounts)
+                PopoverOption(value: s.key, label: '${s.key} (${s.value})'),
+            ],
+            onChanged: (val) => onSiteChanged(val.isEmpty ? null : val),
+          );
+
+          final filterDropdown = _CustomSelect<_NewFilter>(
+            id: 'import-preview-filter',
+            value: newFilter,
+            height: 38,
+            triggerBadge: probableCount > 0
+                ? const _ExclamationBadge(size: 15)
+                : null,
+            options: const [
+              PopoverOption(value: _NewFilter.all, label: 'Все'),
+              PopoverOption(value: _NewFilter.onlyNew, label: 'Только новые'),
+              PopoverOption(
+                value: _NewFilter.inLibrary,
+                label: 'Уже в медиатеке',
+              ),
+              PopoverOption(
+                value: _NewFilter.needsClarification,
+                label: 'Требует уточнения',
+              ),
+            ],
+            optionTrailingBuilder: (option) =>
+                option.value == _NewFilter.needsClarification &&
+                    probableCount > 0
+                ? const _ExclamationBadge(size: 15)
+                : null,
+            onChanged: onNewFilterChanged,
+          );
+
+          if (constraints.maxWidth >= 700) {
+            return Row(
+              children: [
+                Expanded(child: searchBox),
+                const SizedBox(width: 8),
+                siteDropdown,
+                const SizedBox(width: 8),
+                filterDropdown,
+              ],
+            );
+          }
+
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(width: constraints.maxWidth, child: searchBox),
+              siteDropdown,
+              filterDropdown,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Левая панель: пресеты и группы ─────────────────────────
+
+class _PresetButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _PresetButton({required this.label, required this.onTap});
+
+  @override
+  State<_PresetButton> createState() => _PresetButtonState();
+}
+
+class _PresetButtonState extends State<_PresetButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: _cPanel2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _hovered ? _cAc : _cLine),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.label,
+            style: TextStyle(fontSize: 13, color: _hovered ? _cTx : _cTx2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupCard extends StatelessWidget {
+  final String name;
+  final int selectedCount;
+  final int totalCount;
+  final bool? checkboxState;
+  final bool active;
+  final TargetStatus targetStatus;
+  final bool showWarn;
+  final VoidCallback onTapCard;
+  final VoidCallback onToggleCheck;
+  final ValueChanged<TargetStatus?> onMappingChanged;
+
+  const _GroupCard({
+    required this.name,
+    required this.selectedCount,
+    required this.totalCount,
+    required this.checkboxState,
+    required this.active,
+    required this.targetStatus,
+    required this.showWarn,
+    required this.onTapCard,
+    required this.onToggleCheck,
+    required this.onMappingChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
+        color: active ? _cPanel2 : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: active ? _cAc : Colors.transparent),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: color,
+      child: InkWell(
+        onTap: onTapCard,
+        hoverColor: _cPanel2,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _CompactCheckbox(
+                    tristate: true,
+                    value: checkboxState,
+                    onChanged: (_) => onToggleCheck(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: _cTx,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$selectedCount / $totalCount',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: _cTx2,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 28, top: 6),
+                child: Row(
+                  children: [
+                    const Text(
+                      '→ ',
+                      style: TextStyle(fontSize: 13, color: _cTx2),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _CustomSelect<TargetStatus>(
+                        id: 'import-preview-group-$name',
+                        value: targetStatus,
+                        height: 30,
+                        fontSize: 13,
+                        isExpanded: true,
+                        options: [
+                          for (final s in TargetStatus.values)
+                            PopoverOption(value: s, label: s.label),
+                        ],
+                        onChanged: onMappingChanged,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (showWarn)
+                Padding(
+                  padding: const EdgeInsets.only(left: 28, top: 4),
+                  child: Text(
+                    '⚠ Удалённые будут добавлены как «${targetStatus.label}»',
+                    style: const TextStyle(fontSize: 12.5, color: _cWarn),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FilterChipButton extends StatelessWidget {
-  final String label;
-  final bool active;
-  final Color accent;
-  final VoidCallback onTap;
+// ───────────────────────── Правая панель: чипы и строки ─────────────────────────
 
-  const _FilterChipButton({
-    required this.label,
-    required this.active,
-    required this.accent,
-    required this.onTap,
-  });
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+
+  const _FilterChip({required this.label, required this.onRemove});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: active
-              ? accent.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: active
-                ? accent.withValues(alpha: 0.65)
-                : Colors.white.withValues(alpha: 0.10),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+      decoration: BoxDecoration(
+        color: _cPanel2,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _cLine),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12.5, color: _cTx)),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(999),
+            child: const SizedBox(
+              width: 22,
+              height: 22,
+              child: Icon(Icons.close, size: 13, color: _cTx2),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? Colors.white : const Color(0xFF94A3B8),
-          ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _PreviewRow extends StatelessWidget {
-  final ParsedMediaItemDto item;
+class _ItemRow extends StatelessWidget {
+  final _PreviewEntry entry;
   final bool checked;
-  final dynamic previewTranslations;
-  final String? resolutionAction;
-  final Color accent;
-  final Color accentSoft;
-  final Color textMuted;
-  final String? subtitle;
-  final String? metrics;
+  final TargetStatus target;
+  final bool wide;
+  final String resolvedCoverUrl;
+  final Map<String, String>? imageHeaders;
   final IconData fallbackIcon;
+  final String? resolutionAction;
+  final dynamic previewTranslations;
   final VoidCallback onToggle;
-  final ValueChanged<String>? onSelectAction;
+  final VoidCallback? onPreviewCover;
+  final ValueChanged<String> onSelectAction;
 
-  const _PreviewRow({
-    required this.item,
+  const _ItemRow({
+    required this.entry,
     required this.checked,
-    required this.previewTranslations,
-    required this.resolutionAction,
-    required this.accent,
-    required this.accentSoft,
-    required this.textMuted,
-    required this.subtitle,
-    required this.metrics,
+    required this.target,
+    required this.wide,
+    required this.resolvedCoverUrl,
+    required this.imageHeaders,
     required this.fallbackIcon,
+    required this.resolutionAction,
+    required this.previewTranslations,
     required this.onToggle,
-    this.onSelectAction,
+    required this.onPreviewCover,
+    required this.onSelectAction,
   });
 
   static String _formatSideDetails({
@@ -1033,247 +1613,262 @@ class _PreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverUrl = item.coverUrl?.trim() ?? '';
-    final isExact =
-        item.duplicateStatus == 'ExactMatch' || item.isExistingInLibrary;
+    final item = entry.item;
+    final subtitle = entry.subtitle;
+    final isExact = entry.isExisting;
     final isProbable = item.duplicateStatus == 'ProbableDuplicate';
     final matchedTitle = item.matchedLibraryTitle?.trim() ?? '';
-    final showNamedMatch = isExact &&
+    final showNamedMatch =
+        isExact &&
         matchedTitle.isNotEmpty &&
         matchedTitle.toLowerCase() != item.title.trim().toLowerCase();
 
-    final placeholder = Container(
-      width: 40,
-      height: 54,
-      decoration: BoxDecoration(
-        color: const Color(0xFF181E2C),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withAlpha(20)),
-      ),
+    final gradientPlaceholder = Container(
+      width: 44,
+      height: 60,
       alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: 18, color: textMuted),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(7),
+        gradient: LinearGradient(
+          colors: [entry.gradStart, entry.gradEnd],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: item.title.isNotEmpty
+          ? Text(
+              item.title[0],
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+              ),
+            )
+          : Icon(fallbackIcon, size: 19, color: Colors.white),
     );
 
-    return InkWell(
-      onTap: onToggle,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: checked
-              ? Colors.white.withValues(alpha: 0.05)
-              : const Color(0xFF131824),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isProbable
-                ? const Color(0x66F59E0B)
-                : checked
-                    ? accent.withValues(alpha: 0.35)
-                    : Colors.white.withAlpha(15),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: checked
-                        ? accent.withValues(alpha: 0.25)
-                        : Colors.black26,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: checked
-                          ? accent.withValues(alpha: 0.70)
-                          : Colors.white24,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: checked
-                      ? Icon(LucideIcons.check, size: 13, color: accentSoft)
-                      : null,
+    final Widget coverWidget = resolvedCoverUrl.isNotEmpty
+        ? MouseRegion(
+            cursor: SystemMouseCursors.zoomIn,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onPreviewCover,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: _FastCoverThumbnail(
+                  url: resolvedCoverUrl,
+                  headers: imageHeaders,
+                  placeholder: gradientPlaceholder,
                 ),
-                const SizedBox(width: 12),
-                if (coverUrl.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: TsundokuImage(
-                      imageUrl: coverUrl,
-                      width: 40,
-                      height: 54,
-                      fit: BoxFit.cover,
-                      cacheWidth: 96,
-                      placeholder: placeholder,
-                      errorWidget: placeholder,
+              ),
+            ),
+          )
+        : gradientPlaceholder;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onToggle,
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(10, 10, isProbable ? 28 : 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _CompactCheckbox(
+                      value: checked,
+                      onChanged: (_) => onToggle(),
                     ),
-                  )
-                else
-                  placeholder,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: textMuted),
-                        ),
-                      ],
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                    const SizedBox(width: 14),
+                    coverWidget,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (item.sourceListName.trim().isNotEmpty)
-                            TsundokuBadge(
-                              tone: BadgeTone.accent,
-                              size: BadgeSize.xs,
-                              child: Text(item.sourceListName),
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: _cTx,
                             ),
-                          if (item.sourceSiteName != null &&
-                              item.sourceSiteName!.trim().isNotEmpty)
-                            TsundokuBadge(
-                              tone: BadgeTone.info,
-                              size: BadgeSize.xs,
-                              child: Text(item.sourceSiteName!),
+                          ),
+                          if (subtitle.isNotEmpty)
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: _cTx2,
+                              ),
                             ),
                           if (isExact)
-                            TsundokuBadge(
-                              tone: BadgeTone.success,
-                              size: BadgeSize.xs,
-                              child: Text(
-                                showNamedMatch
-                                    ? previewTranslations.alreadyInLibraryNamed(
-                                        title: matchedTitle,
-                                      ) as String
-                                    : previewTranslations.alreadyInLibrary
+                            Text(
+                              showNamedMatch
+                                  ? previewTranslations.alreadyInLibraryNamed(
+                                      title: matchedTitle,
+                                    ) as String
+                                  : previewTranslations.alreadyInLibrary
                                         as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: _cOk,
                               ),
                             ),
                           if (isProbable)
-                            TsundokuBadge(
-                              tone: BadgeTone.warning,
-                              size: BadgeSize.xs,
-                              child: Text(
-                                item.duplicateConfidence != null
-                                    ? '${previewTranslations.probableDuplicateBadge as String} (${previewTranslations.matchPercentBadge(percent: item.duplicateConfidence!) as String})'
-                                    : previewTranslations.probableDuplicateBadge
-                                        as String,
-                              ),
-                            ),
-                          if (metrics != null)
                             Text(
-                              metrics!,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: textMuted,
+                              item.duplicateConfidence != null
+                                  ? '${previewTranslations.probableDuplicateBadge as String} (${previewTranslations.matchPercentBadge(percent: item.duplicateConfidence!) as String})'
+                                  : previewTranslations.probableDuplicateBadge
+                                        as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: _cWarn,
                               ),
                             ),
                         ],
                       ),
+                    ),
+                    if (item.sourceSiteName != null &&
+                        item.sourceSiteName!.trim().isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: _cLine),
+                        ),
+                        child: Text(
+                          item.sourceSiteName!,
+                          style: const TextStyle(fontSize: 13, color: _cTx2),
+                        ),
+                      ),
                     ],
-                  ),
-                ),
-              ],
-            ),
-            if (isProbable && matchedTitle.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0x1AF59E0B),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0x40FBBF24)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ComparisonLine(
-                      label: previewTranslations.importSideLabel as String,
-                      title: item.title,
-                      details: _formatSideDetails(
-                        author: item.author ?? item.studio,
-                        year: item.releaseYear,
-                        count: item.totalCount,
-                        type: item.type,
+                    if (wide) ...[
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: target.color),
+                        ),
+                        child: Text(
+                          target.label,
+                          style: TextStyle(fontSize: 13, color: target.color),
+                        ),
                       ),
-                      titleColor: Colors.white,
-                      mutedColor: textMuted,
+                    ],
+                  ],
+                ),
+                if (isProbable && matchedTitle.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(left: 34),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0x1AF59E0B),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0x40FBBF24)),
                     ),
-                    const SizedBox(height: 4),
-                    _ComparisonLine(
-                      label: previewTranslations.librarySideLabel as String,
-                      title: matchedTitle,
-                      details: _formatSideDetails(
-                        author: item.matchedLibraryAuthor,
-                        year: item.matchedLibraryReleaseYear,
-                        count: item.matchedLibraryTotalCount,
-                        type: item.type,
-                        score: item.matchedLibraryScore,
-                        ratingLabel: ({required num count}) =>
-                            previewTranslations.ratingLabel(score: count)
-                                as String,
-                      ),
-                      titleColor: const Color(0xFF6EE7B7),
-                      mutedColor: textMuted,
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _ResolutionActionChip(
-                          label: previewTranslations.actionClarify as String,
-                          active: (resolutionAction ?? 'Clarify') == 'Clarify',
-                          activeColor: const Color(0xFFF59E0B),
-                          onTap: () => onSelectAction?.call('Clarify'),
+                        _ComparisonLine(
+                          label: previewTranslations.importSideLabel as String,
+                          title: item.title,
+                          details: _formatSideDetails(
+                            author: item.author ?? item.studio,
+                            year: item.releaseYear,
+                            count: item.totalCount,
+                            type: item.type,
+                          ),
+                          titleColor: _cTx,
                         ),
-                        _ResolutionActionChip(
-                          label: previewTranslations.actionMerge as String,
-                          active: resolutionAction == 'Merge',
-                          activeColor: const Color(0xFF10B981),
-                          onTap: () => onSelectAction?.call('Merge'),
+                        const SizedBox(height: 4),
+                        _ComparisonLine(
+                          label: previewTranslations.librarySideLabel as String,
+                          title: matchedTitle,
+                          details: _formatSideDetails(
+                            author: item.matchedLibraryAuthor,
+                            year: item.matchedLibraryReleaseYear,
+                            count: item.matchedLibraryTotalCount,
+                            type: item.type,
+                            score: item.matchedLibraryScore,
+                            ratingLabel: ({required num count}) =>
+                                previewTranslations.ratingLabel(score: count)
+                                    as String,
+                          ),
+                          titleColor: _cOk,
                         ),
-                        _ResolutionActionChip(
-                          label: previewTranslations.actionCreateNew as String,
-                          active: resolutionAction == 'CreateNew',
-                          activeColor: const Color(0xFF38BDF8),
-                          onTap: () => onSelectAction?.call('CreateNew'),
-                        ),
-                        _ResolutionActionChip(
-                          label: previewTranslations.actionSkip as String,
-                          active: resolutionAction == 'Skip',
-                          activeColor: const Color(0xFFF43F5E),
-                          onTap: () => onSelectAction?.call('Skip'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _ResolutionActionChip(
+                              label:
+                                  previewTranslations.actionClarify as String,
+                              active:
+                                  (resolutionAction ?? 'Clarify') == 'Clarify',
+                              activeColor: _cWarn,
+                              onTap: () => onSelectAction('Clarify'),
+                            ),
+                            _ResolutionActionChip(
+                              label: previewTranslations.actionMerge as String,
+                              active: resolutionAction == 'Merge',
+                              activeColor: _cOk,
+                              onTap: () => onSelectAction('Merge'),
+                            ),
+                            _ResolutionActionChip(
+                              label:
+                                  previewTranslations.actionCreateNew as String,
+                              active: resolutionAction == 'CreateNew',
+                              activeColor: _cInfo,
+                              onTap: () => onSelectAction('CreateNew'),
+                            ),
+                            _ResolutionActionChip(
+                              label: previewTranslations.actionSkip as String,
+                              active: resolutionAction == 'Skip',
+                              activeColor: _cBad,
+                              onTap: () => onSelectAction('Skip'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (isProbable)
+            const Positioned(
+              top: 6,
+              right: 6,
+              child: Tooltip(
+                message: 'Требует уточнения',
+                child: _ExclamationBadge(size: 16),
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -1284,14 +1879,12 @@ class _ComparisonLine extends StatelessWidget {
   final String title;
   final String details;
   final Color titleColor;
-  final Color mutedColor;
 
   const _ComparisonLine({
     required this.label,
     required this.title,
     required this.details,
     required this.titleColor,
-    required this.mutedColor,
   });
 
   @override
@@ -1301,10 +1894,10 @@ class _ComparisonLine extends StatelessWidget {
       children: [
         Text(
           '$label ',
-          style: TextStyle(
-            fontSize: 11,
+          style: const TextStyle(
+            fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: mutedColor,
+            color: _cTx2,
           ),
         ),
         Expanded(
@@ -1314,7 +1907,7 @@ class _ComparisonLine extends StatelessWidget {
                 TextSpan(
                   text: title,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: titleColor,
                   ),
@@ -1322,7 +1915,7 @@ class _ComparisonLine extends StatelessWidget {
                 if (details.isNotEmpty)
                   TextSpan(
                     text: ' ($details)',
-                    style: TextStyle(fontSize: 11, color: mutedColor),
+                    style: const TextStyle(fontSize: 11.5, color: _cTx2),
                   ),
               ],
             ),
@@ -1367,9 +1960,9 @@ class _ResolutionActionChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 11.5,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? Colors.white : const Color(0xFF94A3B8),
+            color: active ? Colors.white : _cTx2,
           ),
         ),
       ),
@@ -1377,192 +1970,605 @@ class _ResolutionActionChip extends StatelessWidget {
   }
 }
 
-class _PreviewGroupAccordion extends StatelessWidget {
-  final _PreviewGroup group;
-  final bool expanded;
-  final int selectedInGroup;
-  final String statusLabel;
-  final Color statusColor;
-  final Color statusBg;
-  final Color statusBorder;
-  final Color accent;
-  final Color accentSoft;
-  final Color textMuted;
-  final dynamic previewTranslations;
-  final Set<String> selectedKeys;
-  final Map<String, String> resolutionActions;
-  final VoidCallback onToggleGroupSelection;
-  final VoidCallback onToggleExpanded;
-  final ValueChanged<String> onToggleEntry;
-  final void Function(String key, String action) onSetResolutionAction;
-  final String? Function(ParsedMediaItemDto) buildSubtitle;
-  final String? Function(ParsedMediaItemDto) buildMetrics;
-  final IconData Function(String) iconForType;
+// ───────────────────────── Футер ─────────────────────────
 
-  const _PreviewGroupAccordion({
-    required this.group,
-    required this.expanded,
-    required this.selectedInGroup,
-    required this.statusLabel,
-    required this.statusColor,
-    required this.statusBg,
-    required this.statusBorder,
-    required this.accent,
-    required this.accentSoft,
-    required this.textMuted,
-    required this.previewTranslations,
-    required this.selectedKeys,
-    required this.resolutionActions,
-    required this.onToggleGroupSelection,
-    required this.onToggleExpanded,
-    required this.onToggleEntry,
-    required this.onSetResolutionAction,
-    required this.buildSubtitle,
-    required this.buildMetrics,
-    required this.iconForType,
+class _Footer extends StatelessWidget {
+  final int selectedCount;
+  final Map<String, int> selectedBySite;
+  final bool committing;
+  final String? error;
+  final VoidCallback onCancel;
+  final VoidCallback onImport;
+
+  const _Footer({
+    required this.selectedCount,
+    required this.selectedBySite,
+    required this.committing,
+    required this.error,
+    required this.onCancel,
+    required this.onImport,
   });
 
   @override
   Widget build(BuildContext context) {
-    final total = group.entries.length;
-    final allSelected = selectedInGroup == total && total > 0;
-    final someSelected = selectedInGroup > 0 && selectedInGroup < total;
+    final breakdown = selectedBySite.entries
+        .map((e) => '${e.key} ${e.value}')
+        .join(', ');
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xCC141925),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: selectedInGroup > 0
-              ? accent.withValues(alpha: 0.25)
-              : Colors.white.withAlpha(18),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: onToggleExpanded,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: onToggleGroupSelection,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: (allSelected || someSelected)
-                              ? accent.withValues(alpha: 0.25)
-                              : Colors.black26,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: (allSelected || someSelected)
-                                ? accent.withValues(alpha: 0.75)
-                                : Colors.white24,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: allSelected
-                            ? Icon(LucideIcons.check, size: 12, color: accentSoft)
-                            : someSelected
-                                ? Icon(LucideIcons.minus,
-                                    size: 12, color: accentSoft)
-                                : null,
-                      ),
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: committing
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Импортируем… $selectedCount тайтлов',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: _cTx,
                   ),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            group.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '($selectedInGroup/$total)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: const LinearProgressIndicator(
+                    minHeight: 8,
+                    backgroundColor: _cPanel2,
+                    color: _cAc,
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusBg,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: statusBorder),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
+                ),
+              ],
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final summary = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      selectedCount == 0
+                          ? 'Ничего не выбрано'
+                          : 'Будет добавлено $selectedCount тайтлов',
+                      style: const TextStyle(
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: statusColor,
+                        color: _cTx,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    expanded
-                        ? LucideIcons.chevronDown
-                        : LucideIcons.chevronRight,
-                    size: 16,
-                    color: textMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (expanded) ...[
-            Divider(color: Colors.white.withAlpha(14), height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-              child: Column(
-                children: [
-                  for (var i = 0; i < group.entries.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 6),
-                    _PreviewRow(
-                      item: group.entries[i].item,
-                      checked: selectedKeys.contains(group.entries[i].key),
-                      previewTranslations: previewTranslations,
-                      resolutionAction: resolutionActions[group.entries[i].key],
-                      accent: accent,
-                      accentSoft: accentSoft,
-                      textMuted: textMuted,
-                      subtitle: buildSubtitle(group.entries[i].item),
-                      metrics: buildMetrics(group.entries[i].item),
-                      fallbackIcon: iconForType(group.entries[i].item.type),
-                      onToggle: () => onToggleEntry(group.entries[i].key),
-                      onSelectAction: (action) =>
-                          onSetResolutionAction(group.entries[i].key, action),
+                    const SizedBox(height: 2),
+                    Text(
+                      error ??
+                          (breakdown.isEmpty
+                              ? 'Отметьте группы слева или тайтлы справа'
+                              : breakdown),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: error != null ? _cBad : _cTx2,
+                      ),
                     ),
                   ],
-                ],
+                );
+
+                final cancelBtn = OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    foregroundColor: _cTx,
+                    side: const BorderSide(color: _cLine),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: onCancel,
+                  child: const Text('Отмена'),
+                );
+
+                final importBtn = FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(170, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    backgroundColor: _cAc,
+                    disabledBackgroundColor: _cAc.withValues(alpha: 0.4),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white.withValues(
+                      alpha: 0.55,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: selectedCount == 0 ? null : onImport,
+                  child: Text(
+                    'Импортировать ($selectedCount)',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                );
+
+                if (constraints.maxWidth >= 560) {
+                  return Row(
+                    children: [
+                      Expanded(child: summary),
+                      const SizedBox(width: 12),
+                      cancelBtn,
+                      const SizedBox(width: 12),
+                      importBtn,
+                    ],
+                  );
+                }
+
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(width: constraints.maxWidth, child: summary),
+                    cancelBtn,
+                    importBtn,
+                  ],
+                );
+              },
+            ),
+    );
+  }
+}
+
+// ───────────────────────── Вспомогательные контролы ─────────────────────────
+
+class _ExclamationBadge extends StatelessWidget {
+  final double size;
+
+  const _ExclamationBadge({this.size = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(color: _cWarn, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Text(
+        '!',
+        style: TextStyle(
+          color: _cBg,
+          fontSize: size * 0.72,
+          fontWeight: FontWeight.w800,
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomSelect<T> extends StatelessWidget {
+  final String id;
+  final T value;
+  final List<PopoverOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final double height;
+  final double fontSize;
+  final bool isExpanded;
+  final Widget? triggerBadge;
+  final Widget? Function(PopoverOption<T> option)? optionTrailingBuilder;
+
+  const _CustomSelect({
+    required this.id,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.height = 38,
+    this.fontSize = 14,
+    this.isExpanded = false,
+    this.triggerBadge,
+    this.optionTrailingBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedLabel =
+        options
+            .where((o) => o.value == value)
+            .map((o) => o.label)
+            .firstOrNull ??
+        '';
+
+    return TsundokuPopoverMenu<T>(
+      id: id,
+      options: options,
+      selected: value,
+      onSelect: onChanged,
+      label: selectedLabel,
+      placement: PopoverPlacement.bottomStart,
+      matchTriggerWidth: isExpanded,
+      optionBuilder: (context, ctx) {
+        final trailing = optionTrailingBuilder?.call(ctx.option);
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                ctx.option.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: ctx.selected ? FontWeight.w600 : FontWeight.w400,
+                  color: ctx.selected ? _cAc2 : _cTx,
+                ),
               ),
             ),
+            if (trailing != null) ...[const SizedBox(width: 6), trailing],
+            if (ctx.selected) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.check, size: 14, color: _cAc2),
+            ],
           ],
-        ],
+        );
+      },
+      trigger: (context, ctx) => Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: _cBg,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: ctx.isOpen ? _cAc : _cLine),
+        ),
+        child: Row(
+          mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (isExpanded)
+              Expanded(
+                child: Text(
+                  selectedLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: fontSize, color: _cTx),
+                ),
+              )
+            else
+              Text(
+                selectedLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: fontSize, color: _cTx),
+              ),
+            if (triggerBadge != null) ...[
+              const SizedBox(width: 6),
+              triggerBadge!,
+            ],
+            const SizedBox(width: 6),
+            Icon(
+              ctx.isOpen ? Icons.expand_less : Icons.expand_more,
+              size: 16,
+              color: _cTx2,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactCheckbox extends StatelessWidget {
+  final bool? value;
+  final bool tristate;
+  final ValueChanged<bool?>? onChanged;
+
+  const _CompactCheckbox({
+    required this.value,
+    this.tristate = false,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 20,
+      height: 20,
+      child: Checkbox(
+        tristate: tristate,
+        value: value,
+        onChanged: onChanged,
+        activeColor: _cAc,
+        checkColor: Colors.white,
+        side: const BorderSide(color: _cTx2, width: 1.5),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+}
+
+class _FastCoverThumbnail extends StatefulWidget {
+  final String url;
+  final Map<String, String>? headers;
+  final Widget placeholder;
+
+  const _FastCoverThumbnail({
+    required this.url,
+    required this.headers,
+    required this.placeholder,
+  });
+
+  @override
+  State<_FastCoverThumbnail> createState() => _FastCoverThumbnailState();
+}
+
+class _FastCoverThumbnailState extends State<_FastCoverThumbnail> {
+  static const List<Duration> _retryDelays = [
+    Duration(milliseconds: 1200),
+    Duration(milliseconds: 2500),
+  ];
+
+  Timer? _retryTimer;
+  int _retryAttempt = 0;
+
+  @override
+  void didUpdateWidget(covariant _FastCoverThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      _retryAttempt = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleRetry(String requestUrl) {
+    if (!isRetryableTsundokuImageUrl(widget.url) ||
+        _retryAttempt >= _retryDelays.length ||
+        _retryTimer != null) {
+      return;
+    }
+    _retryTimer = Timer(_retryDelays[_retryAttempt], () {
+      _retryTimer = null;
+      if (!mounted) return;
+      evictTsundokuImageCache(
+        widget.url,
+        cacheWidth: 88,
+        headers: widget.headers,
+      );
+      evictTsundokuImageCache(
+        requestUrl,
+        cacheWidth: 88,
+        headers: widget.headers,
+      );
+      setState(() => _retryAttempt++);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requestUrl = buildCacheBustedImageUrl(
+      widget.url,
+      retryAttempt: _retryAttempt,
+    );
+    return Image.network(
+      requestUrl,
+      headers: widget.headers,
+      width: 44,
+      height: 60,
+      cacheWidth: 88,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      frameBuilder: (_, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return widget.placeholder;
+      },
+      errorBuilder: (_, _, _) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scheduleRetry(requestUrl);
+        });
+        return widget.placeholder;
+      },
+    );
+  }
+}
+
+class _QuickClarifyActionsButton extends StatelessWidget {
+  final dynamic previewTranslations;
+  final ValueChanged<String> onSelectAction;
+
+  const _QuickClarifyActionsButton({
+    required this.previewTranslations,
+    required this.onSelectAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final options = <PopoverOption<String>>[
+      PopoverOption(
+        value: 'Clarify',
+        label: previewTranslations.actionClarify as String,
+      ),
+      PopoverOption(
+        value: 'Merge',
+        label: previewTranslations.actionMerge as String,
+      ),
+      PopoverOption(
+        value: 'CreateNew',
+        label: previewTranslations.actionCreateNew as String,
+      ),
+      PopoverOption(
+        value: 'Skip',
+        label: previewTranslations.actionSkip as String,
+      ),
+    ];
+
+    return TsundokuPopoverMenu<String>(
+      id: 'import-preview-quick-clarify',
+      options: options,
+      selected: '',
+      onSelect: onSelectAction,
+      label: 'Быстрые действия',
+      placement: PopoverPlacement.bottomStart,
+      trigger: (_, ctx) => Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0x1AF59E0B),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: ctx.isOpen ? _cWarn : const Color(0x66FBBF24),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _ExclamationBadge(size: 14),
+            const SizedBox(width: 6),
+            const Text(
+              'Быстрые действия',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _cTx,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              ctx.isOpen ? Icons.expand_less : Icons.expand_more,
+              size: 15,
+              color: _cWarn,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CoverLightboxOverlay extends StatelessWidget {
+  final String? url;
+  final String? title;
+  final VoidCallback onClose;
+
+  const _CoverLightboxOverlay({
+    required this.url,
+    required this.title,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final targetUrl = url;
+    if (targetUrl == null || targetUrl.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final vp = MediaQuery.sizeOf(context);
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): onClose,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Material(
+          color: const Color(0xD9000000),
+          child: GestureDetector(
+            onTap: onClose,
+            behavior: HitTestBehavior.opaque,
+            child: Stack(
+              children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: vp.height * 0.85,
+                        maxWidth: vp.width * 0.85,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: Colors.white.withAlpha(51),
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x80000000),
+                                    blurRadius: 48,
+                                    offset: Offset(0, 20),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: TsundokuImage(
+                                  imageUrl: targetUrl,
+                                  fit: BoxFit.contain,
+                                  fullSize: true,
+                                  errorWidget: const SizedBox(
+                                    width: 220,
+                                    height: 300,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.broken_image_outlined,
+                                        color: _cTx2,
+                                        size: 40,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (title != null && title!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                title!,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: _cTx,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 20,
+                  right: 20,
+                  child: IconButton(
+                    tooltip: 'Закрыть',
+                    onPressed: onClose,
+                    icon: const Icon(
+                      Icons.close,
+                      size: 22,
+                      color: Colors.white,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0x26FFFFFF),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

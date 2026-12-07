@@ -93,8 +93,15 @@ class DuplicateConflictDto {
       other.matchPercentage == matchPercentage;
 
   @override
-  int get hashCode => Object.hash(conflictType, existingMediaId, existingTitle,
-      incomingSource, incomingExternalId, incomingTitle, matchPercentage);
+  int get hashCode => Object.hash(
+    conflictType,
+    existingMediaId,
+    existingTitle,
+    incomingSource,
+    incomingExternalId,
+    incomingTitle,
+    matchPercentage,
+  );
 }
 
 /// One row of the "review ambiguous matches" screen
@@ -115,6 +122,7 @@ class PendingMatchItemDto {
   final String? countryOfOrigin;
   final String? mangaFormat;
   final List<ExternalMedia> candidates;
+
   /// Set when the row is a duplicate-conflict verdict instead of a candidate list.
   final DuplicateConflictDto? duplicate;
 
@@ -142,8 +150,9 @@ class PendingMatchItemDto {
         title: json['title'] as String,
         romajiTitle: json['romajiTitle'] as String?,
         originalTitle: json['originalTitle'] as String?,
-        altTitles:
-            (json['altTitles'] as List<Object?>?)?.cast<String>().toList(),
+        altTitles: (json['altTitles'] as List<Object?>?)
+            ?.cast<String>()
+            .toList(),
         type: json['type'] as String,
         isAnime: json['isAnime'] as bool?,
         releaseYear: _int(json['releaseYear']),
@@ -158,7 +167,8 @@ class PendingMatchItemDto {
         duplicate: json['duplicate'] == null
             ? null
             : DuplicateConflictDto.fromJson(
-                json['duplicate'] as Map<String, dynamic>),
+                json['duplicate'] as Map<String, dynamic>,
+              ),
       );
 
   @override
@@ -178,11 +188,15 @@ int? _int(Object? v) => v == null ? null : (v as num).toInt();
 /// Normalizes dates to full ISO8601 YYYY-MM-DD for backend DateTime? deserialization.
 String? normalizeIsoDate(String? raw, [int? fallbackYear]) {
   if (raw == null) {
-    return (fallbackYear != null && fallbackYear > 0) ? '$fallbackYear-01-01' : null;
+    return (fallbackYear != null && fallbackYear > 0)
+        ? '$fallbackYear-01-01'
+        : null;
   }
   final s = raw.trim();
   if (s.isEmpty) {
-    return (fallbackYear != null && fallbackYear > 0) ? '$fallbackYear-01-01' : null;
+    return (fallbackYear != null && fallbackYear > 0)
+        ? '$fallbackYear-01-01'
+        : null;
   }
   final fullMatch = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(s);
   if (fullMatch != null) {
@@ -258,8 +272,9 @@ class CustomListSummary {
         color: json['color'] as String?,
         itemsCount: (json['itemsCount'] as num).toInt(),
         updatedAt: json['updatedAt'] as String,
-        previewCovers:
-            (json['previewCovers'] as List<Object?>? ?? const []).cast<String?>().toList(),
+        previewCovers: (json['previewCovers'] as List<Object?>? ?? const [])
+            .cast<String?>()
+            .toList(),
         isSmart: json['isSmart'] as bool,
         smartQueryJson: json['smartQueryJson'] as String?,
       );
@@ -346,12 +361,12 @@ class CreateListPayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'description': description,
-        'icon': icon,
-        'color': color,
-        'smartQueryJson': smartQueryJson,
-      };
+    'name': name,
+    'description': description,
+    'icon': icon,
+    'color': color,
+    'smartQueryJson': smartQueryJson,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -380,6 +395,7 @@ class SmartListQuery {
   final int? maxPages;
   final int? maxChapters;
   final String? creatorContains;
+
   /// Release status of the work itself: "FINISHED" | "RELEASING" | "NOT_YET_RELEASED".
   final String? releaseStatus;
   final String? sortBy;
@@ -408,28 +424,27 @@ class SmartListQuery {
   });
 
   factory SmartListQuery.fromJson(Map<String, dynamic> json) => SmartListQuery(
-        categories:
-            (json['categories'] as List<dynamic>?)?.cast<String>().toList(),
-        statuses: (json['statuses'] as List<dynamic>?)
-            ?.map((e) => (e as num).toInt())
-            .toList(),
-        minScore: (json['minScore'] as num?)?.toInt(),
-        maxScore: (json['maxScore'] as num?)?.toInt(),
-        onlyUnrated: json['onlyUnrated'] as bool?,
-        minExternalRating: (json['minExternalRating'] as num?)?.toDouble(),
-        genres: (json['genres'] as List<dynamic>?)?.cast<String>().toList(),
-        releaseYearFrom: (json['releaseYearFrom'] as num?)?.toInt(),
-        releaseYearTo: (json['releaseYearTo'] as num?)?.toInt(),
-        maxDurationMinutes: (json['maxDurationMinutes'] as num?)?.toInt(),
-        maxEpisodes: (json['maxEpisodes'] as num?)?.toInt(),
-        maxPages: (json['maxPages'] as num?)?.toInt(),
-        maxChapters: (json['maxChapters'] as num?)?.toInt(),
-        creatorContains: json['creatorContains'] as String?,
-        releaseStatus: json['releaseStatus'] as String?,
-        sortBy: json['sortBy'] as String?,
-        sortOrder: json['sortOrder'] as String?,
-        limit: (json['limit'] as num?)?.toInt(),
-      );
+    categories: (json['categories'] as List<dynamic>?)?.cast<String>().toList(),
+    statuses: (json['statuses'] as List<dynamic>?)
+        ?.map((e) => (e as num).toInt())
+        .toList(),
+    minScore: (json['minScore'] as num?)?.toInt(),
+    maxScore: (json['maxScore'] as num?)?.toInt(),
+    onlyUnrated: json['onlyUnrated'] as bool?,
+    minExternalRating: (json['minExternalRating'] as num?)?.toDouble(),
+    genres: (json['genres'] as List<dynamic>?)?.cast<String>().toList(),
+    releaseYearFrom: (json['releaseYearFrom'] as num?)?.toInt(),
+    releaseYearTo: (json['releaseYearTo'] as num?)?.toInt(),
+    maxDurationMinutes: (json['maxDurationMinutes'] as num?)?.toInt(),
+    maxEpisodes: (json['maxEpisodes'] as num?)?.toInt(),
+    maxPages: (json['maxPages'] as num?)?.toInt(),
+    maxChapters: (json['maxChapters'] as num?)?.toInt(),
+    creatorContains: json['creatorContains'] as String?,
+    releaseStatus: json['releaseStatus'] as String?,
+    sortBy: json['sortBy'] as String?,
+    sortOrder: json['sortOrder'] as String?,
+    limit: (json['limit'] as num?)?.toInt(),
+  );
 
   SmartListQuery copyWith({
     List<String>? categories,
@@ -450,48 +465,47 @@ class SmartListQuery {
     String? sortBy,
     String? sortOrder,
     int? limit,
-  }) =>
-      SmartListQuery(
-        categories: categories ?? this.categories,
-        statuses: statuses ?? this.statuses,
-        minScore: minScore ?? this.minScore,
-        maxScore: maxScore ?? this.maxScore,
-        onlyUnrated: onlyUnrated ?? this.onlyUnrated,
-        minExternalRating: minExternalRating ?? this.minExternalRating,
-        genres: genres ?? this.genres,
-        releaseYearFrom: releaseYearFrom ?? this.releaseYearFrom,
-        releaseYearTo: releaseYearTo ?? this.releaseYearTo,
-        maxDurationMinutes: maxDurationMinutes ?? this.maxDurationMinutes,
-        maxEpisodes: maxEpisodes ?? this.maxEpisodes,
-        maxPages: maxPages ?? this.maxPages,
-        maxChapters: maxChapters ?? this.maxChapters,
-        creatorContains: creatorContains ?? this.creatorContains,
-        releaseStatus: releaseStatus ?? this.releaseStatus,
-        sortBy: sortBy ?? this.sortBy,
-        sortOrder: sortOrder ?? this.sortOrder,
-        limit: limit ?? this.limit,
-      );
+  }) => SmartListQuery(
+    categories: categories ?? this.categories,
+    statuses: statuses ?? this.statuses,
+    minScore: minScore ?? this.minScore,
+    maxScore: maxScore ?? this.maxScore,
+    onlyUnrated: onlyUnrated ?? this.onlyUnrated,
+    minExternalRating: minExternalRating ?? this.minExternalRating,
+    genres: genres ?? this.genres,
+    releaseYearFrom: releaseYearFrom ?? this.releaseYearFrom,
+    releaseYearTo: releaseYearTo ?? this.releaseYearTo,
+    maxDurationMinutes: maxDurationMinutes ?? this.maxDurationMinutes,
+    maxEpisodes: maxEpisodes ?? this.maxEpisodes,
+    maxPages: maxPages ?? this.maxPages,
+    maxChapters: maxChapters ?? this.maxChapters,
+    creatorContains: creatorContains ?? this.creatorContains,
+    releaseStatus: releaseStatus ?? this.releaseStatus,
+    sortBy: sortBy ?? this.sortBy,
+    sortOrder: sortOrder ?? this.sortOrder,
+    limit: limit ?? this.limit,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'categories': categories,
-        'statuses': statuses,
-        'minScore': minScore,
-        'maxScore': maxScore,
-        'onlyUnrated': onlyUnrated,
-        'minExternalRating': minExternalRating,
-        'genres': genres,
-        'releaseYearFrom': releaseYearFrom,
-        'releaseYearTo': releaseYearTo,
-        'maxDurationMinutes': maxDurationMinutes,
-        'maxEpisodes': maxEpisodes,
-        'maxPages': maxPages,
-        'maxChapters': maxChapters,
-        'creatorContains': creatorContains,
-        'releaseStatus': releaseStatus,
-        'sortBy': sortBy,
-        'sortOrder': sortOrder,
-        'limit': limit,
-      };
+    'categories': categories,
+    'statuses': statuses,
+    'minScore': minScore,
+    'maxScore': maxScore,
+    'onlyUnrated': onlyUnrated,
+    'minExternalRating': minExternalRating,
+    'genres': genres,
+    'releaseYearFrom': releaseYearFrom,
+    'releaseYearTo': releaseYearTo,
+    'maxDurationMinutes': maxDurationMinutes,
+    'maxEpisodes': maxEpisodes,
+    'maxPages': maxPages,
+    'maxChapters': maxChapters,
+    'creatorContains': creatorContains,
+    'releaseStatus': releaseStatus,
+    'sortBy': sortBy,
+    'sortOrder': sortOrder,
+    'limit': limit,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -584,10 +598,13 @@ class ImportResultDto {
         clarificationCount: (json['clarificationCount'] as num?)?.toInt() ?? 0,
         targetListId: json['targetListId'] as String?,
         targetListName: json['targetListName'] as String?,
-        skippedTitles:
-            (json['skippedTitles'] as List<Object?>?)?.cast<String>().toList(),
+        skippedTitles: (json['skippedTitles'] as List<Object?>?)
+            ?.cast<String>()
+            .toList(),
         items: (json['items'] as List<Object?>?)
-            ?.map((e) => ImportResultItemDto.fromJson(e as Map<String, dynamic>))
+            ?.map(
+              (e) => ImportResultItemDto.fromJson(e as Map<String, dynamic>),
+            )
             .toList(),
         dumpUrl: json['dumpUrl'] as String?,
         dumpFileName: json['dumpFileName'] as String?,
@@ -605,8 +622,15 @@ class ImportResultDto {
       other.dumpFileName == dumpFileName;
 
   @override
-  int get hashCode => Object.hash(totalFound, importedCount, skippedDuplicates,
-      mergedCount, clarificationCount, targetListId, dumpFileName);
+  int get hashCode => Object.hash(
+    totalFound,
+    importedCount,
+    skippedDuplicates,
+    mergedCount,
+    clarificationCount,
+    targetListId,
+    dumpFileName,
+  );
 }
 
 /// Payload Steam-импорта.
@@ -617,8 +641,10 @@ class SteamImportPayload {
   final bool skipDuplicates;
   final String? targetListId;
   final String? newListName;
+
   /// Drop games under this many played minutes (random launches, refund-bait).
   final int? minPlaytimeMinutes;
+
   /// Pull the player's unlocked achievements per game (needs the Steam Web API key).
   final bool? syncAchievements;
 
@@ -634,15 +660,15 @@ class SteamImportPayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'steamId': steamId,
-        'profileUrl': profileUrl,
-        'steamApiKey': steamApiKey,
-        'skipDuplicates': skipDuplicates,
-        'targetListId': targetListId,
-        'newListName': newListName,
-        'minPlaytimeMinutes': minPlaytimeMinutes,
-        'syncAchievements': syncAchievements,
-      };
+    'steamId': steamId,
+    'profileUrl': profileUrl,
+    'steamApiKey': steamApiKey,
+    'skipDuplicates': skipDuplicates,
+    'targetListId': targetListId,
+    'newListName': newListName,
+    'minPlaytimeMinutes': minPlaytimeMinutes,
+    'syncAchievements': syncAchievements,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -669,12 +695,12 @@ class AniListProfilePayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'username': username,
-        'createList': createList,
-        'targetListId': targetListId,
-        'newListName': newListName,
-        'skipDuplicates': skipDuplicates,
-      };
+    'username': username,
+    'createList': createList,
+    'targetListId': targetListId,
+    'newListName': newListName,
+    'skipDuplicates': skipDuplicates,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -689,8 +715,10 @@ class MangaLibProfilePayload {
   final String profileUrlOrId;
   final List<int>? siteIds;
   final String? bearerToken;
+
   /// Standard SocialLib folder ids (1..6) to import; omitted means all.
   final List<int>? statusIds;
+
   /// Include the user's custom folder ids returned by bookmarks/folder/{userId}.
   final bool? includeCustomFolders;
   final bool? skipDuplicates;
@@ -709,15 +737,15 @@ class MangaLibProfilePayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'profileUrlOrId': profileUrlOrId,
-        'siteIds': siteIds,
-        'bearerToken': bearerToken,
-        'statusIds': statusIds,
-        'includeCustomFolders': includeCustomFolders,
-        'skipDuplicates': skipDuplicates,
-        'targetListId': targetListId,
-        'newListName': newListName,
-      };
+    'profileUrlOrId': profileUrlOrId,
+    'siteIds': siteIds,
+    'bearerToken': bearerToken,
+    'statusIds': statusIds,
+    'includeCustomFolders': includeCustomFolders,
+    'skipDuplicates': skipDuplicates,
+    'targetListId': targetListId,
+    'newListName': newListName,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -840,10 +868,11 @@ class ParsedMediaItemDto {
     this.createdAt,
   });
 
-  ParsedMediaItemDto copyWith({String? resolutionAction}) => ParsedMediaItemDto(
+  ParsedMediaItemDto copyWith({String? resolutionAction, int? status}) =>
+      ParsedMediaItemDto(
         title: title,
         type: type,
-        status: status,
+        status: status ?? this.status,
         score: score,
         currentProgress: currentProgress,
         totalCount: totalCount,
@@ -962,7 +991,8 @@ class ParsedMediaItemDto {
             .toList(),
         malId: json['malId'] as String?,
         externalUrl: json['externalUrl'] as String?,
-        duplicateStatus: (json['duplicateStatus'] as String?) ??
+        duplicateStatus:
+            (json['duplicateStatus'] as String?) ??
             (((json['isExistingInLibrary'] as bool?) ?? false)
                 ? 'ExactMatch'
                 : 'NoMatch'),
@@ -971,10 +1001,10 @@ class ParsedMediaItemDto {
         matchedLibraryOriginalTitle:
             json['matchedLibraryOriginalTitle'] as String?,
         matchedLibraryAuthor: json['matchedLibraryAuthor'] as String?,
-        matchedLibraryReleaseYear:
-            (json['matchedLibraryReleaseYear'] as num?)?.toInt(),
-        matchedLibraryTotalCount:
-            (json['matchedLibraryTotalCount'] as num?)?.toInt(),
+        matchedLibraryReleaseYear: (json['matchedLibraryReleaseYear'] as num?)
+            ?.toInt(),
+        matchedLibraryTotalCount: (json['matchedLibraryTotalCount'] as num?)
+            ?.toInt(),
         matchedLibraryScore: (json['matchedLibraryScore'] as num?)?.toInt(),
         duplicateMatchReason: json['duplicateMatchReason'] as String?,
         duplicateConfidence: (json['duplicateConfidence'] as num?)?.toInt(),
@@ -986,69 +1016,66 @@ class ParsedMediaItemDto {
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'title': title,
-        'type': type,
-        'status': status,
-        if (score != null) 'score': score,
-        if (currentProgress != null) 'currentProgress': currentProgress,
-        if (totalCount != null) 'totalCount': totalCount,
-        if (author != null) 'author': author,
-        if (releaseYear != null) 'releaseYear': releaseYear,
-        if (watchedAt != null) 'watchedAt': watchedAt,
-        if (externalId != null) 'externalId': externalId,
-        if (externalSource != null) 'externalSource': externalSource,
-        if (coverUrl != null) 'coverUrl': coverUrl,
-        if (description != null) 'description': description,
-        if (genres != null) 'genres': genres,
-        if (releaseDate != null) 'releaseDate': releaseDate,
-        if (endDate != null) 'endDate': endDate,
-        if (releaseStatus != null) 'releaseStatus': releaseStatus,
-        if (romajiTitle != null) 'romajiTitle': romajiTitle,
-        if (originalTitle != null) 'originalTitle': originalTitle,
-        if (rating != null) 'rating': rating,
-        if (ratingVotes != null) 'ratingVotes': ratingVotes,
-        if (studio != null) 'studio': studio,
-        if (director != null) 'director': director,
-        if (durationMinutes != null) 'durationMinutes': durationMinutes,
-        if (platform != null) 'platform': platform,
-        if (currentVolumes != null) 'currentVolumes': currentVolumes,
-        if (totalVolumes != null) 'totalVolumes': totalVolumes,
-        if (folderName != null) 'folderName': folderName,
-        if (isCustomFolder != null) 'isCustomFolder': isCustomFolder,
-        if (notes != null) 'notes': notes,
-        'previewId': previewId,
-        'sourceProvider': sourceProvider,
-        if (sourceSiteName != null) 'sourceSiteName': sourceSiteName,
-        'sourceListName': sourceListName,
-        'isExistingInLibrary': isExistingInLibrary,
-        if (alternativeTitles != null) 'alternativeTitles': alternativeTitles,
-        if (malId != null) 'malId': malId,
-        if (externalUrl != null) 'externalUrl': externalUrl,
-        'duplicateStatus': duplicateStatus,
-        if (matchedLibraryItemId != null)
-          'matchedLibraryItemId': matchedLibraryItemId,
-        if (matchedLibraryTitle != null)
-          'matchedLibraryTitle': matchedLibraryTitle,
-        if (matchedLibraryOriginalTitle != null)
-          'matchedLibraryOriginalTitle': matchedLibraryOriginalTitle,
-        if (matchedLibraryAuthor != null)
-          'matchedLibraryAuthor': matchedLibraryAuthor,
-        if (matchedLibraryReleaseYear != null)
-          'matchedLibraryReleaseYear': matchedLibraryReleaseYear,
-        if (matchedLibraryTotalCount != null)
-          'matchedLibraryTotalCount': matchedLibraryTotalCount,
-        if (matchedLibraryScore != null)
-          'matchedLibraryScore': matchedLibraryScore,
-        if (duplicateMatchReason != null)
-          'duplicateMatchReason': duplicateMatchReason,
-        if (duplicateConfidence != null)
-          'duplicateConfidence': duplicateConfidence,
-        if (resolutionAction != null) 'resolutionAction': resolutionAction,
-        if (startedAt != null) 'startedAt': startedAt,
-        if (completedAt != null) 'completedAt': completedAt,
-        if (updatedAt != null) 'updatedAt': updatedAt,
-        if (createdAt != null) 'createdAt': createdAt,
-      };
+    'title': title,
+    'type': type,
+    'status': status,
+    if (score != null) 'score': score,
+    if (currentProgress != null) 'currentProgress': currentProgress,
+    if (totalCount != null) 'totalCount': totalCount,
+    if (author != null) 'author': author,
+    if (releaseYear != null) 'releaseYear': releaseYear,
+    if (watchedAt != null) 'watchedAt': watchedAt,
+    if (externalId != null) 'externalId': externalId,
+    if (externalSource != null) 'externalSource': externalSource,
+    if (coverUrl != null) 'coverUrl': coverUrl,
+    if (description != null) 'description': description,
+    if (genres != null) 'genres': genres,
+    if (releaseDate != null) 'releaseDate': releaseDate,
+    if (endDate != null) 'endDate': endDate,
+    if (releaseStatus != null) 'releaseStatus': releaseStatus,
+    if (romajiTitle != null) 'romajiTitle': romajiTitle,
+    if (originalTitle != null) 'originalTitle': originalTitle,
+    if (rating != null) 'rating': rating,
+    if (ratingVotes != null) 'ratingVotes': ratingVotes,
+    if (studio != null) 'studio': studio,
+    if (director != null) 'director': director,
+    if (durationMinutes != null) 'durationMinutes': durationMinutes,
+    if (platform != null) 'platform': platform,
+    if (currentVolumes != null) 'currentVolumes': currentVolumes,
+    if (totalVolumes != null) 'totalVolumes': totalVolumes,
+    if (folderName != null) 'folderName': folderName,
+    if (isCustomFolder != null) 'isCustomFolder': isCustomFolder,
+    if (notes != null) 'notes': notes,
+    'previewId': previewId,
+    'sourceProvider': sourceProvider,
+    if (sourceSiteName != null) 'sourceSiteName': sourceSiteName,
+    'sourceListName': sourceListName,
+    'isExistingInLibrary': isExistingInLibrary,
+    if (alternativeTitles != null) 'alternativeTitles': alternativeTitles,
+    if (malId != null) 'malId': malId,
+    if (externalUrl != null) 'externalUrl': externalUrl,
+    'duplicateStatus': duplicateStatus,
+    if (matchedLibraryItemId != null)
+      'matchedLibraryItemId': matchedLibraryItemId,
+    if (matchedLibraryTitle != null) 'matchedLibraryTitle': matchedLibraryTitle,
+    if (matchedLibraryOriginalTitle != null)
+      'matchedLibraryOriginalTitle': matchedLibraryOriginalTitle,
+    if (matchedLibraryAuthor != null)
+      'matchedLibraryAuthor': matchedLibraryAuthor,
+    if (matchedLibraryReleaseYear != null)
+      'matchedLibraryReleaseYear': matchedLibraryReleaseYear,
+    if (matchedLibraryTotalCount != null)
+      'matchedLibraryTotalCount': matchedLibraryTotalCount,
+    if (matchedLibraryScore != null) 'matchedLibraryScore': matchedLibraryScore,
+    if (duplicateMatchReason != null)
+      'duplicateMatchReason': duplicateMatchReason,
+    if (duplicateConfidence != null) 'duplicateConfidence': duplicateConfidence,
+    if (resolutionAction != null) 'resolutionAction': resolutionAction,
+    if (startedAt != null) 'startedAt': startedAt,
+    if (completedAt != null) 'completedAt': completedAt,
+    if (updatedAt != null) 'updatedAt': updatedAt,
+    if (createdAt != null) 'createdAt': createdAt,
+  };
 }
 
 /// Запрос предпросмотра импорта профиля (`POST /api/media/import/preview`).
@@ -1094,29 +1121,26 @@ class ImportPreviewRequest {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'provider': provider,
-        if (username != null) 'username': username,
-        if (profileUrlOrId != null) 'profileUrlOrId': profileUrlOrId,
-        if (siteIds != null) 'siteIds': siteIds,
-        if (statusIds != null) 'statusIds': statusIds,
-        if (selectedLists != null) 'selectedLists': selectedLists,
-        if (bearerToken != null) 'bearerToken': bearerToken,
-        if (includeCustomFolders != null)
-          'includeCustomFolders': includeCustomFolders,
-        if (category != null) 'category': category,
-        if (steamId != null) 'steamId': steamId,
-        if (profileUrl != null) 'profileUrl': profileUrl,
-        if (steamApiKey != null) 'steamApiKey': steamApiKey,
-        if (minPlaytimeMinutes != null)
-          'minPlaytimeMinutes': minPlaytimeMinutes,
-        if (createCustomLists != null) 'createCustomLists': createCustomLists,
-        if (customFolderStatus != null)
-          'customFolderStatus': customFolderStatus,
-        if (customFolderConfigs != null)
-          'customFolderConfigs': customFolderConfigs,
-        if (content != null) 'content': content,
-        if (fileName != null) 'fileName': fileName,
-      };
+    'provider': provider,
+    if (username != null) 'username': username,
+    if (profileUrlOrId != null) 'profileUrlOrId': profileUrlOrId,
+    if (siteIds != null) 'siteIds': siteIds,
+    if (statusIds != null) 'statusIds': statusIds,
+    if (selectedLists != null) 'selectedLists': selectedLists,
+    if (bearerToken != null) 'bearerToken': bearerToken,
+    if (includeCustomFolders != null)
+      'includeCustomFolders': includeCustomFolders,
+    if (category != null) 'category': category,
+    if (steamId != null) 'steamId': steamId,
+    if (profileUrl != null) 'profileUrl': profileUrl,
+    if (steamApiKey != null) 'steamApiKey': steamApiKey,
+    if (minPlaytimeMinutes != null) 'minPlaytimeMinutes': minPlaytimeMinutes,
+    if (createCustomLists != null) 'createCustomLists': createCustomLists,
+    if (customFolderStatus != null) 'customFolderStatus': customFolderStatus,
+    if (customFolderConfigs != null) 'customFolderConfigs': customFolderConfigs,
+    if (content != null) 'content': content,
+    if (fileName != null) 'fileName': fileName,
+  };
 }
 
 /// Ответ предпросмотра импорта (`POST /api/media/import/preview`).
@@ -1157,14 +1181,15 @@ class ImportPreviewResponseDto {
     final itemsList = (json['items'] as List<dynamic>? ?? const [])
         .map((e) => ParsedMediaItemDto.fromJson(e as Map<String, dynamic>))
         .toList();
-    final existing = (json['existingCount'] as num?)?.toInt() ??
+    final existing =
+        (json['existingCount'] as num?)?.toInt() ??
         itemsList.where((i) => i.isExistingInLibrary).length;
-    final probable = (json['probableDuplicateCount'] as num?)?.toInt() ??
-        itemsList
-            .where((i) => i.duplicateStatus == 'ProbableDuplicate')
-            .length;
+    final probable =
+        (json['probableDuplicateCount'] as num?)?.toInt() ??
+        itemsList.where((i) => i.duplicateStatus == 'ProbableDuplicate').length;
     final total = (json['totalCount'] as num?)?.toInt() ?? itemsList.length;
-    final newCount = (json['newCount'] as num?)?.toInt() ??
+    final newCount =
+        (json['newCount'] as num?)?.toInt() ??
         (total - existing - probable).clamp(0, total);
     return ImportPreviewResponseDto(
       provider: (json['provider'] as String?) ?? '',
@@ -1206,19 +1231,17 @@ class ImportCommitRequest {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'items': items.map((i) => i.toJson()).toList(),
-        'skipDuplicates': skipDuplicates,
-        if (targetListId != null) 'targetListId': targetListId,
-        if (newListName != null) 'newListName': newListName,
-        'createCustomLists': createCustomLists,
-        if (customFolderStatus != null)
-          'customFolderStatus': customFolderStatus,
-        if (customFolderConfigs != null)
-          'customFolderConfigs': customFolderConfigs,
-        if (totalPreviewCount != null) 'totalPreviewCount': totalPreviewCount,
-        if (skippedItems != null && skippedItems!.isNotEmpty)
-          'skippedItems': skippedItems!.map((i) => i.toJson()).toList(),
-      };
+    'items': items.map((i) => i.toJson()).toList(),
+    'skipDuplicates': skipDuplicates,
+    if (targetListId != null) 'targetListId': targetListId,
+    if (newListName != null) 'newListName': newListName,
+    'createCustomLists': createCustomLists,
+    if (customFolderStatus != null) 'customFolderStatus': customFolderStatus,
+    if (customFolderConfigs != null) 'customFolderConfigs': customFolderConfigs,
+    if (totalPreviewCount != null) 'totalPreviewCount': totalPreviewCount,
+    if (skippedItems != null && skippedItems!.isNotEmpty)
+      'skippedItems': skippedItems!.map((i) => i.toJson()).toList(),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1307,32 +1330,34 @@ class CreateMediaBase {
   static int? _cleanNonNegative(int? v) => (v != null && v >= 0) ? v : null;
 
   Map<String, dynamic> baseToJson() => <String, dynamic>{
-        'type': type,
-        'title': title,
-        'status': status.value,
-        'altTitles': altTitles,
-        'score': _cleanScore(score),
-        'coverUrl': _cleanStr(coverUrl),
-        'notes': _cleanStr(notes),
-        'description': _cleanStr(description),
-        'trailerVideoId': _cleanStr(trailerVideoId),
-        'franchiseId': _cleanGuid(franchiseId),
-        'franchiseName': _cleanStr(franchiseName),
-        'franchiseOrder': franchiseOrder,
-        'externalId': _cleanStr(externalId),
-        'externalSource': _cleanStr(externalSource),
-        'importSource': _cleanStr(importSource),
-        'externalRating': externalRating,
-        'externalRatingVotes': externalRatingVotes,
-        'externalRatingsJson': _cleanStr(externalRatingsJson),
-        'releaseDate': normalizeIsoDate(releaseDate),
-        'endDate': normalizeIsoDate(endDate),
-        'releaseStatus': _cleanStr(releaseStatus),
-        'genres': (genres != null && genres!.isNotEmpty) ? genres!.join(', ') : null,
-        'tags': (tags != null && tags!.isNotEmpty) ? tags!.join(', ') : null,
-        'unlockedAchievements': _cleanStr(unlockedAchievements),
-        'userPlatform': _cleanStr(userPlatform),
-      };
+    'type': type,
+    'title': title,
+    'status': status.value,
+    'altTitles': altTitles,
+    'score': _cleanScore(score),
+    'coverUrl': _cleanStr(coverUrl),
+    'notes': _cleanStr(notes),
+    'description': _cleanStr(description),
+    'trailerVideoId': _cleanStr(trailerVideoId),
+    'franchiseId': _cleanGuid(franchiseId),
+    'franchiseName': _cleanStr(franchiseName),
+    'franchiseOrder': franchiseOrder,
+    'externalId': _cleanStr(externalId),
+    'externalSource': _cleanStr(externalSource),
+    'importSource': _cleanStr(importSource),
+    'externalRating': externalRating,
+    'externalRatingVotes': externalRatingVotes,
+    'externalRatingsJson': _cleanStr(externalRatingsJson),
+    'releaseDate': normalizeIsoDate(releaseDate),
+    'endDate': normalizeIsoDate(endDate),
+    'releaseStatus': _cleanStr(releaseStatus),
+    'genres': (genres != null && genres!.isNotEmpty)
+        ? genres!.join(', ')
+        : null,
+    'tags': (tags != null && tags!.isNotEmpty) ? tags!.join(', ') : null,
+    'unlockedAchievements': _cleanStr(unlockedAchievements),
+    'userPlatform': _cleanStr(userPlatform),
+  };
 }
 
 class CreateGamePayload extends CreateMediaBase {
@@ -1370,10 +1395,10 @@ class CreateGamePayload extends CreateMediaBase {
 
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...baseToJson(),
-        'platform': platform.trim().isNotEmpty ? platform.trim() : 'PC',
-        'hoursPlayed': CreateMediaBase._cleanNonNegative(hoursPlayed),
-      };
+    ...baseToJson(),
+    'platform': platform.trim().isNotEmpty ? platform.trim() : 'PC',
+    'hoursPlayed': CreateMediaBase._cleanNonNegative(hoursPlayed),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1432,17 +1457,17 @@ class CreateBookPayload extends CreateMediaBase {
 
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...baseToJson(),
-        'author': author.trim().isNotEmpty ? author.trim() : 'Unknown Author',
-        'studio': CreateMediaBase._cleanStr(studio),
-        'isbn': CreateMediaBase._cleanStr(isbn),
-        'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
-        'format': CreateMediaBase._cleanStr(format),
-        'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
-        'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
-        'currentVolume': CreateMediaBase._cleanNonNegative(currentVolume),
-        'totalVolumes': CreateMediaBase._cleanNonNegative(totalVolumes),
-      };
+    ...baseToJson(),
+    'author': author.trim().isNotEmpty ? author.trim() : 'Unknown Author',
+    'studio': CreateMediaBase._cleanStr(studio),
+    'isbn': CreateMediaBase._cleanStr(isbn),
+    'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
+    'format': CreateMediaBase._cleanStr(format),
+    'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
+    'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
+    'currentVolume': CreateMediaBase._cleanNonNegative(currentVolume),
+    'totalVolumes': CreateMediaBase._cleanNonNegative(totalVolumes),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1481,18 +1506,18 @@ class CreateVolumePayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'volumeNumber': volumeNumber >= 1 ? volumeNumber : 1,
-        'title': (title.trim().isNotEmpty) ? title.trim() : 'Volume 1',
-        'coverUrl': CreateMediaBase._cleanStr(coverUrl),
-        'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
-        'currentPage': CreateMediaBase._cleanNonNegative(currentPage),
-        'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
-        'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
-        'status': status?.value ?? MediaStatus.planned.value,
-        'score': CreateMediaBase._cleanScore(score),
-        'notes': CreateMediaBase._cleanStr(notes),
-        'releaseDate': normalizeIsoDate(releaseDate),
-      };
+    'volumeNumber': volumeNumber >= 1 ? volumeNumber : 1,
+    'title': (title.trim().isNotEmpty) ? title.trim() : 'Volume 1',
+    'coverUrl': CreateMediaBase._cleanStr(coverUrl),
+    'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
+    'currentPage': CreateMediaBase._cleanNonNegative(currentPage),
+    'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
+    'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
+    'status': status?.value ?? MediaStatus.planned.value,
+    'score': CreateMediaBase._cleanScore(score),
+    'notes': CreateMediaBase._cleanStr(notes),
+    'releaseDate': normalizeIsoDate(releaseDate),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1527,16 +1552,16 @@ class UpdateVolumePayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'title': CreateMediaBase._cleanStr(title),
-        'coverUrl': CreateMediaBase._cleanStr(coverUrl),
-        'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
-        'currentPage': CreateMediaBase._cleanNonNegative(currentPage),
-        'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
-        'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
-        'status': status?.value,
-        'score': CreateMediaBase._cleanScore(score),
-        'notes': CreateMediaBase._cleanStr(notes),
-      };
+    'title': CreateMediaBase._cleanStr(title),
+    'coverUrl': CreateMediaBase._cleanStr(coverUrl),
+    'totalPages': CreateMediaBase._cleanNonNegative(totalPages),
+    'currentPage': CreateMediaBase._cleanNonNegative(currentPage),
+    'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
+    'currentChapter': CreateMediaBase._cleanNonNegative(currentChapter),
+    'status': status?.value,
+    'score': CreateMediaBase._cleanScore(score),
+    'notes': CreateMediaBase._cleanStr(notes),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1591,15 +1616,15 @@ class CreateMangaPayload extends CreateMediaBase {
 
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...baseToJson(),
-        'author': CreateMediaBase._cleanStr(author),
-        'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
-        'format': CreateMediaBase._cleanStr(format),
-        'totalVolumes': CreateMediaBase._cleanNonNegative(totalVolumes),
-        'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
-        'currentVolume': CreateMediaBase._cleanNonNegative(currentVolume),
-        'volumes': volumes?.map((v) => v.toJson()).toList(),
-      };
+    ...baseToJson(),
+    'author': CreateMediaBase._cleanStr(author),
+    'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
+    'format': CreateMediaBase._cleanStr(format),
+    'totalVolumes': CreateMediaBase._cleanNonNegative(totalVolumes),
+    'totalChapters': CreateMediaBase._cleanNonNegative(totalChapters),
+    'currentVolume': CreateMediaBase._cleanNonNegative(currentVolume),
+    'volumes': volumes?.map((v) => v.toJson()).toList(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1650,13 +1675,13 @@ class CreateMoviePayload extends CreateMediaBase {
 
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...baseToJson(),
-        'durationMinutes': CreateMediaBase._cleanNonNegative(durationMinutes),
-        'director': CreateMediaBase._cleanStr(director),
-        'isAnime': isAnime,
-        'studio': CreateMediaBase._cleanStr(studio),
-        'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
-      };
+    ...baseToJson(),
+    'durationMinutes': CreateMediaBase._cleanNonNegative(durationMinutes),
+    'director': CreateMediaBase._cleanStr(director),
+    'isAnime': isAnime,
+    'studio': CreateMediaBase._cleanStr(studio),
+    'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1691,16 +1716,16 @@ class CreateSeasonPayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'seasonNumber': seasonNumber >= 1 ? seasonNumber : 1,
-        'title': (title.trim().isNotEmpty) ? title.trim() : 'Season 1',
-        'coverUrl': CreateMediaBase._cleanStr(coverUrl),
-        'totalEpisodes': CreateMediaBase._cleanNonNegative(totalEpisodes) ?? 0,
-        'status': status?.value ?? MediaStatus.planned.value,
-        'score': CreateMediaBase._cleanScore(score),
-        'notes': CreateMediaBase._cleanStr(notes),
-        'airDate': normalizeIsoDate(airDate),
-        'episodesData': CreateMediaBase._cleanStr(episodesData),
-      };
+    'seasonNumber': seasonNumber >= 1 ? seasonNumber : 1,
+    'title': (title.trim().isNotEmpty) ? title.trim() : 'Season 1',
+    'coverUrl': CreateMediaBase._cleanStr(coverUrl),
+    'totalEpisodes': CreateMediaBase._cleanNonNegative(totalEpisodes) ?? 0,
+    'status': status?.value ?? MediaStatus.planned.value,
+    'score': CreateMediaBase._cleanScore(score),
+    'notes': CreateMediaBase._cleanStr(notes),
+    'airDate': normalizeIsoDate(airDate),
+    'episodesData': CreateMediaBase._cleanStr(episodesData),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1755,15 +1780,17 @@ class CreateTvShowPayload extends CreateMediaBase {
 
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...baseToJson(),
-        'isAnime': isAnime,
-        'studio': CreateMediaBase._cleanStr(studio),
-        'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
-        'network': CreateMediaBase._cleanStr(network),
-        'durationMinutes': CreateMediaBase._cleanNonNegative(durationMinutes),
-        'episodeDurationMinutes': CreateMediaBase._cleanNonNegative(episodeDurationMinutes),
-        'seasons': seasons?.map((s) => s.toJson()).toList(),
-      };
+    ...baseToJson(),
+    'isAnime': isAnime,
+    'studio': CreateMediaBase._cleanStr(studio),
+    'romajiTitle': CreateMediaBase._cleanStr(romajiTitle),
+    'network': CreateMediaBase._cleanStr(network),
+    'durationMinutes': CreateMediaBase._cleanNonNegative(durationMinutes),
+    'episodeDurationMinutes': CreateMediaBase._cleanNonNegative(
+      episodeDurationMinutes,
+    ),
+    'seasons': seasons?.map((s) => s.toJson()).toList(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1809,6 +1836,7 @@ class UpdateMediaPayload {
   final String? translationLanguage;
   final String? platform;
   final String? userPlatform;
+
   /// Explicit null means "not supplied"; these flags are what actually clear the value.
   final bool? clearUserPlatform;
   final bool? clearWatchedOn;
@@ -1820,11 +1848,13 @@ class UpdateMediaPayload {
   final String? genres;
   final String? tags;
   final String? unlockedAchievements;
+
   /// Cached Related-tab payload plus the source it came from; written after a successful load.
   final String? relatedMediaJson;
   final String? relatedSource;
   final String? achievementsJson;
   final String? recommendationsJson;
+
   /// Set once the user edits a field by hand; drives the refresh overwrite prompt.
   final bool? isCustomEdited;
 
@@ -1877,52 +1907,52 @@ class UpdateMediaPayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'title': title,
-        'altTitles': altTitles,
-        'score': score,
-        'clearScore': clearScore,
-        'detailedScoreJson': detailedScoreJson,
-        'clearDetailedScore': clearDetailedScore,
-        'status': status?.value,
-        'notes': notes,
-        'quotesJson': quotesJson,
-        'coverUrl': coverUrl,
-        'startedAt': startedAt,
-        'finishedAt': finishedAt,
-        'lastActivityAt': lastActivityAt,
-        'franchiseId': franchiseId,
-        'franchiseName': franchiseName,
-        'franchiseOrder': franchiseOrder,
-        'author': author,
-        'isbn': isbn,
-        'format': format,
-        'romajiTitle': romajiTitle,
-        'totalVolumes': totalVolumes,
-        'currentVolume': currentVolume,
-        'totalChapters': totalChapters,
-        'currentChapter': currentChapter,
-        'totalPages': totalPages,
-        'currentPage': currentPage,
-        'translatedSynopsis': translatedSynopsis,
-        'translationLanguage': translationLanguage,
-        'platform': platform,
-        'userPlatform': userPlatform,
-        'clearUserPlatform': clearUserPlatform,
-        'clearWatchedOn': clearWatchedOn,
-        'clearDropReason': clearDropReason,
-        'dropReason': dropReason,
-        'dropNotes': dropNotes,
-        'watchedOn': watchedOn,
-        'releaseYear': releaseYear,
-        'genres': genres,
-        'tags': tags,
-        'unlockedAchievements': unlockedAchievements,
-        'relatedMediaJson': relatedMediaJson,
-        'relatedSource': relatedSource,
-        'achievementsJson': achievementsJson,
-        'recommendationsJson': recommendationsJson,
-        'isCustomEdited': isCustomEdited,
-      };
+    'title': title,
+    'altTitles': altTitles,
+    'score': score,
+    'clearScore': clearScore,
+    'detailedScoreJson': detailedScoreJson,
+    'clearDetailedScore': clearDetailedScore,
+    'status': status?.value,
+    'notes': notes,
+    'quotesJson': quotesJson,
+    'coverUrl': coverUrl,
+    'startedAt': startedAt,
+    'finishedAt': finishedAt,
+    'lastActivityAt': lastActivityAt,
+    'franchiseId': franchiseId,
+    'franchiseName': franchiseName,
+    'franchiseOrder': franchiseOrder,
+    'author': author,
+    'isbn': isbn,
+    'format': format,
+    'romajiTitle': romajiTitle,
+    'totalVolumes': totalVolumes,
+    'currentVolume': currentVolume,
+    'totalChapters': totalChapters,
+    'currentChapter': currentChapter,
+    'totalPages': totalPages,
+    'currentPage': currentPage,
+    'translatedSynopsis': translatedSynopsis,
+    'translationLanguage': translationLanguage,
+    'platform': platform,
+    'userPlatform': userPlatform,
+    'clearUserPlatform': clearUserPlatform,
+    'clearWatchedOn': clearWatchedOn,
+    'clearDropReason': clearDropReason,
+    'dropReason': dropReason,
+    'dropNotes': dropNotes,
+    'watchedOn': watchedOn,
+    'releaseYear': releaseYear,
+    'genres': genres,
+    'tags': tags,
+    'unlockedAchievements': unlockedAchievements,
+    'relatedMediaJson': relatedMediaJson,
+    'relatedSource': relatedSource,
+    'achievementsJson': achievementsJson,
+    'recommendationsJson': recommendationsJson,
+    'isCustomEdited': isCustomEdited,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1942,14 +1972,17 @@ class SourceInfo {
   final String description;
   final List<String> mediaTypes;
   final bool requiresApiKey;
+
   /// True when the source works without a key but can still use one (Steam).
   final bool optionalApiKey;
   final bool isConfigured;
   final bool hasKey;
   final String? maskedKey;
   final bool isEnabled;
+
   /// True for site scrapers (no public API) — the settings list splits on this flag.
   final bool isScraper;
+
   /// Источник отмечен в ProxiedSources — его запросы идут через настроенный прокси.
   final bool? isProxied;
   final bool hasSession;
@@ -1977,23 +2010,24 @@ class SourceInfo {
   factory SourceInfo.fromJson(Map<String, dynamic> json) {
     final rawUserId = (json['userId'] as num?)?.toInt();
     return SourceInfo(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        description: json['description'] as String,
-        mediaTypes:
-            (json['mediaTypes'] as List<Object?>? ?? const []).cast<String>().toList(),
-        requiresApiKey: json['requiresApiKey'] as bool,
-        optionalApiKey: json['optionalApiKey'] as bool,
-        isConfigured: json['isConfigured'] as bool,
-        hasKey: json['hasKey'] as bool,
-        maskedKey: json['maskedKey'] as String?,
-        isEnabled: json['isEnabled'] as bool,
-        isScraper: json['isScraper'] as bool,
-        isProxied: json['isProxied'] as bool?,
-        hasSession: json['hasSession'] as bool? ?? false,
-        maskedSession: json['maskedSession'] as String?,
-        userId: rawUserId != null && rawUserId > 0 ? rawUserId : null,
-      );
+      id: json['id'] as String,
+      name: json['name'] as String,
+      description: json['description'] as String,
+      mediaTypes: (json['mediaTypes'] as List<Object?>? ?? const [])
+          .cast<String>()
+          .toList(),
+      requiresApiKey: json['requiresApiKey'] as bool,
+      optionalApiKey: json['optionalApiKey'] as bool,
+      isConfigured: json['isConfigured'] as bool,
+      hasKey: json['hasKey'] as bool,
+      maskedKey: json['maskedKey'] as String?,
+      isEnabled: json['isEnabled'] as bool,
+      isScraper: json['isScraper'] as bool,
+      isProxied: json['isProxied'] as bool?,
+      hasSession: json['hasSession'] as bool? ?? false,
+      maskedSession: json['maskedSession'] as String?,
+      userId: rawUserId != null && rawUserId > 0 ? rawUserId : null,
+    );
   }
 
   SourceInfo copyWith({
@@ -2012,24 +2046,23 @@ class SourceInfo {
     bool? hasSession,
     String? maskedSession,
     int? userId,
-  }) =>
-      SourceInfo(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        description: description ?? this.description,
-        mediaTypes: mediaTypes ?? this.mediaTypes,
-        requiresApiKey: requiresApiKey ?? this.requiresApiKey,
-        optionalApiKey: optionalApiKey ?? this.optionalApiKey,
-        isConfigured: isConfigured ?? this.isConfigured,
-        hasKey: hasKey ?? this.hasKey,
-        maskedKey: maskedKey ?? this.maskedKey,
-        isEnabled: isEnabled ?? this.isEnabled,
-        isScraper: isScraper ?? this.isScraper,
-        isProxied: isProxied ?? this.isProxied,
-        hasSession: hasSession ?? this.hasSession,
-        maskedSession: maskedSession ?? this.maskedSession,
-        userId: userId ?? this.userId,
-      );
+  }) => SourceInfo(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    mediaTypes: mediaTypes ?? this.mediaTypes,
+    requiresApiKey: requiresApiKey ?? this.requiresApiKey,
+    optionalApiKey: optionalApiKey ?? this.optionalApiKey,
+    isConfigured: isConfigured ?? this.isConfigured,
+    hasKey: hasKey ?? this.hasKey,
+    maskedKey: maskedKey ?? this.maskedKey,
+    isEnabled: isEnabled ?? this.isEnabled,
+    isScraper: isScraper ?? this.isScraper,
+    isProxied: isProxied ?? this.isProxied,
+    hasSession: hasSession ?? this.hasSession,
+    maskedSession: maskedSession ?? this.maskedSession,
+    userId: userId ?? this.userId,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2139,7 +2172,8 @@ class ApiTokenSummary {
         canWrite: json['canWrite'] as bool? ?? true,
         canDelete: json['canDelete'] as bool? ?? true,
         endpointRuleMode: json['endpointRuleMode'] as String? ?? 'all',
-        endpointScopes: (json['endpointScopes'] as List<dynamic>?)
+        endpointScopes:
+            (json['endpointScopes'] as List<dynamic>?)
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
@@ -2167,15 +2201,15 @@ class ApiTokenSummary {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        tokenPrefix,
-        canRead,
-        canWrite,
-        canDelete,
-        endpointRuleMode,
-        Object.hashAll(endpointScopes),
-      );
+    id,
+    name,
+    tokenPrefix,
+    canRead,
+    canWrite,
+    canDelete,
+    endpointRuleMode,
+    Object.hashAll(endpointScopes),
+  );
 }
 
 class ApiTokensResponse {
@@ -2230,7 +2264,8 @@ class CreateApiTokenResponse {
         canWrite: json['canWrite'] as bool? ?? true,
         canDelete: json['canDelete'] as bool? ?? true,
         endpointRuleMode: json['endpointRuleMode'] as String? ?? 'all',
-        endpointScopes: (json['endpointScopes'] as List<dynamic>?)
+        endpointScopes:
+            (json['endpointScopes'] as List<dynamic>?)
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
@@ -2265,7 +2300,11 @@ enum CalendarEventKind {
 
   static CalendarEventKind fromWire(String wire) =>
       tryFromWire(wire) ??
-      (throw ArgumentError.value(wire, 'CalendarEventKind', 'unknown wire value'));
+      (throw ArgumentError.value(
+        wire,
+        'CalendarEventKind',
+        'unknown wire value',
+      ));
 }
 
 class CalendarItemDto {
@@ -2330,11 +2369,11 @@ class CalendarDayDto {
   const CalendarDayDto({required this.date, required this.items});
 
   factory CalendarDayDto.fromJson(Map<String, dynamic> json) => CalendarDayDto(
-        date: json['date'] as String,
-        items: (json['items'] as List<Object?>? ?? const [])
-            .map((e) => CalendarItemDto.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    date: json['date'] as String,
+    items: (json['items'] as List<Object?>? ?? const [])
+        .map((e) => CalendarItemDto.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2382,15 +2421,19 @@ class BacklogDeadlineDto {
   final String title;
   final String type;
   final String? coverUrl;
+
   /// "air_date" — behind on an ongoing; "release" — franchise sequel with an unfinished previous part.
   final CalendarEventKind kind;
+
   /// "YYYY-MM-DD"
   final String deadlineDate;
   final int daysLeft;
   final int? episodeNumber;
   final int? seasonNumber;
+
   /// Episodes/chapters left to catch up; null for franchise sequels.
   final int? behindCount;
+
   /// The previous franchise part to finish first; null for ongoing catch-ups.
   final String? blockerTitle;
   final int? blockerProgress;
@@ -2446,15 +2489,18 @@ class GoalDto {
   final String id;
   final String title;
   final String? description;
+
   /// Emoji or icon key shown on the card.
   final String icon;
   final int year;
   final int targetCount;
   final int currentCount;
   final bool isCompleted;
+
   /// "all" | "book" | "movie" | "anime" | "manga" | "game" | "tvshow".
   final String? category;
   final String? smartQueryJson;
+
   /// Up to 6 most recent completed titles counting toward the goal (cover strip).
   final List<MediaItem> completedItems;
 
@@ -2473,20 +2519,20 @@ class GoalDto {
   });
 
   factory GoalDto.fromJson(Map<String, dynamic> json) => GoalDto(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        description: json['description'] as String?,
-        icon: json['icon'] as String,
-        year: (json['year'] as num).toInt(),
-        targetCount: (json['targetCount'] as num).toInt(),
-        currentCount: (json['currentCount'] as num).toInt(),
-        isCompleted: json['isCompleted'] as bool,
-        category: json['category'] as String?,
-        smartQueryJson: json['smartQueryJson'] as String?,
-        completedItems: (json['completedItems'] as List<Object?>? ?? const [])
-            .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    id: json['id'] as String,
+    title: json['title'] as String,
+    description: json['description'] as String?,
+    icon: json['icon'] as String,
+    year: (json['year'] as num).toInt(),
+    targetCount: (json['targetCount'] as num).toInt(),
+    currentCount: (json['currentCount'] as num).toInt(),
+    isCompleted: json['isCompleted'] as bool,
+    category: json['category'] as String?,
+    smartQueryJson: json['smartQueryJson'] as String?,
+    completedItems: (json['completedItems'] as List<Object?>? ?? const [])
+        .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2521,14 +2567,14 @@ class CreateGoalPayload {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'title': title,
-        'description': description,
-        'icon': icon,
-        'year': year,
-        'targetCount': targetCount,
-        'category': category,
-        'smartQueryJson': smartQueryJson,
-      };
+    'title': title,
+    'description': description,
+    'icon': icon,
+    'year': year,
+    'targetCount': targetCount,
+    'category': category,
+    'smartQueryJson': smartQueryJson,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -2571,6 +2617,6 @@ class ApiRateLimitStatus {
       other.resetSecondsRemaining == resetSecondsRemaining;
 
   @override
-  int get hashCode => Object.hash(provider, remaining, limit,
-      resetSecondsRemaining);
+  int get hashCode =>
+      Object.hash(provider, remaining, limit, resetSecondsRemaining);
 }

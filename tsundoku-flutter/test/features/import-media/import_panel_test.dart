@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
 import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
@@ -24,29 +25,34 @@ class _CapturingAdapter implements HttpClientAdapter {
   List<Map<String, dynamic>>? previewItemsOverride;
   Map<String, dynamic>? commitResponseOverride;
 
-  RequestOptions? get lastPreviewRequest =>
-      requests.where((r) => r.path.contains('/api/media/import/preview')).lastOrNull;
+  RequestOptions? get lastPreviewRequest => requests
+      .where((r) => r.path.contains('/api/media/import/preview'))
+      .lastOrNull;
 
   Object? get lastPreviewBody {
-    final idx =
-        requests.lastIndexWhere((r) => r.path.contains('/api/media/import/preview'));
+    final idx = requests.lastIndexWhere(
+      (r) => r.path.contains('/api/media/import/preview'),
+    );
     return idx != -1 ? bodies[idx] : null;
   }
 
-  RequestOptions? get lastCommitRequest =>
-      requests.where((r) => r.path.contains('/api/media/import/commit')).lastOrNull;
+  RequestOptions? get lastCommitRequest => requests
+      .where((r) => r.path.contains('/api/media/import/commit'))
+      .lastOrNull;
 
   Object? get lastCommitBody {
-    final idx =
-        requests.lastIndexWhere((r) => r.path.contains('/api/media/import/commit'));
+    final idx = requests.lastIndexWhere(
+      (r) => r.path.contains('/api/media/import/commit'),
+    );
     return idx != -1 ? bodies[idx] : null;
   }
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     requests.add(options);
     bodies.add(options.data);
 
@@ -58,7 +64,9 @@ class _CapturingAdapter implements HttpClientAdapter {
           {'id': 'l2', 'name': 'Очередь', 'itemCount': 10},
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path.contains('/api/settings/sources/mangalib/key')) {
@@ -70,17 +78,22 @@ class _CapturingAdapter implements HttpClientAdapter {
           'userId': mangalibUserId,
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
-    if (path.contains('/api/sources') || path.contains('/api/settings/sources')) {
+    if (path.contains('/api/sources') ||
+        path.contains('/api/settings/sources')) {
       return ResponseBody.fromString(
         jsonEncode([
           {'id': 'steam', 'name': 'Steam', 'hasKey': true},
           {'id': 'mangalib', 'name': 'MangaLib', 'hasKey': mangalibConnected},
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path.contains('/api/media/import/preview')) {
@@ -90,7 +103,8 @@ class _CapturingAdapter implements HttpClientAdapter {
       final provider = (options.data is Map)
           ? (options.data['provider']?.toString() ?? 'anilist')
           : 'anilist';
-      final items = previewItemsOverride ??
+      final items =
+          previewItemsOverride ??
           [
             {
               'title': 'Berserk',
@@ -104,8 +118,7 @@ class _CapturingAdapter implements HttpClientAdapter {
               'releaseYear': 1989,
               'previewId': '$provider-1',
               'sourceProvider': provider,
-              'sourceSiteName':
-                  provider == 'mangalib' ? 'MangaLib' : 'AniList',
+              'sourceSiteName': provider == 'mangalib' ? 'MangaLib' : 'AniList',
               'sourceListName': 'Прочитано',
               'isExistingInLibrary': false,
             },
@@ -119,8 +132,7 @@ class _CapturingAdapter implements HttpClientAdapter {
               'releaseYear': 2011,
               'previewId': '$provider-2',
               'sourceProvider': provider,
-              'sourceSiteName':
-                  provider == 'mangalib' ? 'AnimeLib' : 'AniList',
+              'sourceSiteName': provider == 'mangalib' ? 'AnimeLib' : 'AniList',
               'sourceListName': 'Прочитано',
               'isExistingInLibrary': false,
             },
@@ -131,14 +143,16 @@ class _CapturingAdapter implements HttpClientAdapter {
               'currentProgress': 12,
               'previewId': '$provider-3',
               'sourceProvider': provider,
-              'sourceSiteName':
-                  provider == 'mangalib' ? 'RanobeLib' : 'AniList',
+              'sourceSiteName': provider == 'mangalib'
+                  ? 'RanobeLib'
+                  : 'AniList',
               'sourceListName': 'Читаю',
               'isExistingInLibrary': true,
             },
           ];
-      final existingCount =
-          items.where((i) => i['isExistingInLibrary'] == true).length;
+      final existingCount = items
+          .where((i) => i['isExistingInLibrary'] == true)
+          .length;
       final probableCount = items
           .where((i) => i['duplicateStatus'] == 'ProbableDuplicate')
           .length;
@@ -166,7 +180,9 @@ class _CapturingAdapter implements HttpClientAdapter {
           'countsBySite': countsBySite,
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path.contains('/api/media/import/commit')) {
@@ -174,7 +190,9 @@ class _CapturingAdapter implements HttpClientAdapter {
         return ResponseBody.fromString(
           jsonEncode(commitResponseOverride),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       final count = options.data is Map && options.data['items'] is List
@@ -190,14 +208,18 @@ class _CapturingAdapter implements HttpClientAdapter {
           'skippedTitles': <String>[],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     return ResponseBody.fromString(
       jsonEncode(<String, dynamic>{}),
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -214,9 +236,7 @@ Widget _buildSubject({
 }) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
@@ -248,33 +268,39 @@ Future<void> _pumpSubject(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(_buildSubject(
-    onImportCompleted: onImportCompleted,
-    onNavigateToList: onNavigateToList,
-    onClose: onClose,
-    showCloseButton: showCloseButton,
-    adapter: adapter,
-  ));
+  await tester.pumpWidget(
+    _buildSubject(
+      onImportCompleted: onImportCompleted,
+      onNavigateToList: onNavigateToList,
+      onClose: onClose,
+      showCloseButton: showCloseButton,
+      adapter: adapter,
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('renders 5 active providers in selector and hides deferred ones', (tester) async {
-    await _pumpSubject(tester);
+  testWidgets(
+    'renders 5 active providers in selector and hides deferred ones',
+    (tester) async {
+      await _pumpSubject(tester);
 
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('MangaLib'), findsOneWidget);
-    expect(find.text('MyAnimeList'), findsNothing);
-    expect(find.text('Shikimori'), findsNothing);
-    expect(find.text('Letterboxd'), findsNothing);
-    expect(find.text('Goodreads'), findsNothing);
-    expect(find.text('Steam'), findsOneWidget);
-    expect(find.text('Anixart'), findsOneWidget);
-    expect(find.text('Свой файл'), findsOneWidget);
-  });
+      expect(find.text('AniList'), findsOneWidget);
+      expect(find.text('MangaLib'), findsOneWidget);
+      expect(find.text('MyAnimeList'), findsNothing);
+      expect(find.text('Shikimori'), findsNothing);
+      expect(find.text('Letterboxd'), findsNothing);
+      expect(find.text('Goodreads'), findsNothing);
+      expect(find.text('Steam'), findsOneWidget);
+      expect(find.text('Anixart'), findsOneWidget);
+      expect(find.text('Свой файл'), findsOneWidget);
+    },
+  );
 
-  testWidgets('switches to Steam provider and shows Steam inputs',
-      (tester) async {
+  testWidgets('switches to Steam provider and shows Steam inputs', (
+    tester,
+  ) async {
     await _pumpSubject(tester);
 
     await tester.tap(find.text('Steam'));
@@ -287,81 +313,94 @@ void main() {
   });
 
   testWidgets(
-      'AniList preview opens ImportPreviewModal and commits only selected items',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    var importCompleted = false;
+    'AniList preview opens ImportPreviewModal and commits only selected items',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      var importCompleted = false;
 
-    await _pumpSubject(
-      tester,
-      onImportCompleted: () => importCompleted = true,
-      adapter: adapter,
-    );
+      await _pumpSubject(
+        tester,
+        onImportCompleted: () => importCompleted = true,
+        adapter: adapter,
+      );
 
-    // Click import with empty username
-    await tester.ensureVisible(find.text('Начать импорт'));
-    await tester.tap(find.text('Начать импорт'));
-    await tester.pumpAndSettle();
+      // Click import with empty username
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Введите никнейм пользователя AniList.'), findsOneWidget);
+      expect(
+        find.text('Введите никнейм пользователя AniList.'),
+        findsOneWidget,
+      );
 
-    // Enter username
-    await tester.enterText(
-        find.descendant(
-          of: find.byType(TsundokuTextField),
-          matching: find.byType(TextField),
-        ).first,
-        'Mai-kun');
-    await tester.pumpAndSettle();
+      // Enter username
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'Mai-kun',
+      );
+      await tester.pumpAndSettle();
 
-    // Start preview
-    await tester.ensureVisible(find.text('Начать импорт'));
-    await tester.tap(find.text('Начать импорт'));
-    await tester.pumpAndSettle();
+      // Start preview
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
 
-    expect(adapter.lastPreviewRequest?.path,
-        contains('/api/media/import/preview'));
-    expect(
-        adapter.lastPreviewRequest?.receiveTimeout, const Duration(minutes: 5));
-    expect((adapter.lastPreviewBody as Map)['provider'], 'anilist');
-    expect((adapter.lastPreviewBody as Map)['username'], 'Mai-kun');
-    expect(importCompleted, isFalse);
+      expect(
+        adapter.lastPreviewRequest?.path,
+        contains('/api/media/import/preview'),
+      );
+      expect(
+        adapter.lastPreviewRequest?.receiveTimeout,
+        const Duration(minutes: 5),
+      );
+      expect((adapter.lastPreviewBody as Map)['provider'], 'anilist');
+      expect((adapter.lastPreviewBody as Map)['username'], 'Mai-kun');
+      expect(importCompleted, isFalse);
 
-    // ImportPreviewModal is open with summary & 2 new items checked (3rd is existing).
-    expect(find.byType(ImportPreviewModal), findsOneWidget);
-    expect(find.text('Предпросмотр импорта'), findsOneWidget);
-    expect(find.text('Найдено: 3'), findsOneWidget);
-    expect(find.text('Выбрано к импорту: 2'), findsOneWidget);
-    expect(find.text('Уже в медиатеке: 1'), findsOneWidget);
+      // ImportPreviewModal is open with summary & 2 'Прочитано' items checked (3rd is existing).
+      expect(find.byType(ImportPreviewModal), findsOneWidget);
+      expect(find.text('Предпросмотр импорта'), findsOneWidget);
+      expect(find.text('Найдено 3', findRichText: true), findsOneWidget);
+      expect(find.text('Выбрано 2', findRichText: true), findsOneWidget);
+      expect(
+        find.text('Уже в медиатеке 1', findRichText: true),
+        findsOneWidget,
+      );
 
-    // Expand groups in accordion to inspect and toggle individual items
-    await tester.tap(find.text('Прочитано').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Читаю').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Berserk'), findsOneWidget);
-    expect(find.text('Steins;Gate'), findsOneWidget);
-    expect(find.text('Уже в медиатеке'), findsOneWidget);
+      // Both groups and all items are immediately visible in the two-column layout
+      expect(find.text('Berserk'), findsOneWidget);
+      expect(find.text('Steins;Gate'), findsOneWidget);
+      expect(find.text('Already Added Title'), findsOneWidget);
+      expect(find.text('Уже в медиатеке'), findsWidgets);
 
-    // Uncheck Steins;Gate so only Berserk (1 item) gets committed
-    await tester.tap(find.text('Steins;Gate'));
-    await tester.pumpAndSettle();
-    expect(find.text('Импортировать выбранные (1)'), findsOneWidget);
+      // Uncheck Steins;Gate so only Berserk (1 item) gets committed
+      await tester.tap(find.text('Steins;Gate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Импортировать (1)'), findsOneWidget);
 
-    await tester.tap(find.text('Импортировать выбранные (1)'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Импортировать (1)'));
+      await tester.pumpAndSettle();
 
-    expect(adapter.lastCommitRequest?.path,
-        contains('/api/media/import/commit'));
-    final committedItems =
-        (adapter.lastCommitBody as Map)['items'] as List<dynamic>;
-    expect(committedItems.length, 1);
-    expect((committedItems.first as Map)['title'], 'Berserk');
-    expect(importCompleted, isTrue);
+      expect(
+        adapter.lastCommitRequest?.path,
+        contains('/api/media/import/commit'),
+      );
+      final committedItems =
+          (adapter.lastCommitBody as Map)['items'] as List<dynamic>;
+      expect(committedItems.length, 1);
+      expect((committedItems.first as Map)['title'], 'Berserk');
+      expect(importCompleted, isTrue);
 
-    expect(find.text('Импорт завершён'), findsOneWidget);
-    expect(find.text('1'), findsWidgets);
-  });
+      expect(find.text('Импорт завершён'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+    },
+  );
 
   testWidgets('Steam profile sends correct preview payload', (tester) async {
     final adapter = _CapturingAdapter();
@@ -372,11 +411,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-        find.descendant(
-          of: find.byType(TsundokuTextField),
-          matching: find.byType(TextField),
-        ).first,
-        '76561198000000001');
+      find
+          .descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byType(TextField),
+          )
+          .first,
+      '76561198000000001',
+    );
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Начать импорт'));
@@ -384,7 +426,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        adapter.lastPreviewRequest?.path, contains('/api/media/import/preview'));
+      adapter.lastPreviewRequest?.path,
+      contains('/api/media/import/preview'),
+    );
     expect(adapter.lastPreviewBody, {
       'provider': 'steam',
       'steamId': '76561198000000001',
@@ -393,8 +437,9 @@ void main() {
     expect(find.text('Предпросмотр импорта'), findsOneWidget);
   });
 
-  testWidgets('toggles addToList and shows new list text field',
-      (tester) async {
+  testWidgets('toggles addToList and shows new list text field', (
+    tester,
+  ) async {
     await _pumpSubject(tester);
 
     expect(find.text('Название нового списка'), findsNothing);
@@ -405,8 +450,9 @@ void main() {
     expect(find.text('Название нового списка'), findsOneWidget);
   });
 
-  testWidgets('switches across all active providers and modes without errors',
-      (tester) async {
+  testWidgets('switches across all active providers and modes without errors', (
+    tester,
+  ) async {
     await _pumpSubject(tester);
 
     expect(find.text('По никнейму профиля'), findsOneWidget);
@@ -429,10 +475,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    for (final label in [
-      'Anixart',
-      'Свой файл',
-    ]) {
+    for (final label in ['Anixart', 'Свой файл']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -440,350 +483,644 @@ void main() {
   });
 
   testWidgets(
-      'MangaLib connected state always shows profile ID input prefilled with userId and previews SocialLib',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      userIdKey: '0',
-    });
-    final adapter = _CapturingAdapter()
-      ..mangalibConnected = true
-      ..mangalibUserId = 987654
-      ..mangalibMaskedKey = 'eyJ0••••••••abcd';
+    'MangaLib connected state always shows profile ID input prefilled with userId and previews SocialLib',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{userIdKey: '0'});
+      final adapter = _CapturingAdapter()
+        ..mangalibConnected = true
+        ..mangalibUserId = 987654
+        ..mangalibMaskedKey = 'eyJ0••••••••abcd';
 
-    await _pumpSubject(tester, adapter: adapter);
+      await _pumpSubject(tester, adapter: adapter);
 
-    await tester.tap(find.text('MangaLib'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('MangaLib'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
-    expect(find.text('· ID: 987654'), findsOneWidget);
-    expect(find.text('ID: 0'), findsNothing);
-    expect(find.byIcon(LucideIcons.sparkles), findsNothing);
-    expect(find.text('Обновить сессию'), findsOneWidget);
-    expect(find.text('Ввести другой ID / ссылку'), findsNothing);
+      expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+      expect(find.text('· ID: 987654'), findsOneWidget);
+      expect(find.text('ID: 0'), findsNothing);
+      expect(find.byIcon(LucideIcons.sparkles), findsNothing);
+      expect(find.text('Обновить сессию'), findsOneWidget);
+      expect(find.text('Ввести другой ID / ссылку'), findsNothing);
 
-    // Profile input MUST always be visible immediately without clicking any reveal button
-    expect(find.byType(TsundokuTextField), findsOneWidget);
-    expect(find.text('ID пользователя или ссылка на профиль MangaLib'),
-        findsOneWidget);
-    final fieldWidget = tester.widget<TextField>(find.descendant(
-      of: find.byType(TsundokuTextField),
-      matching: find.byType(TextField),
-    ));
-    expect(fieldWidget.controller?.text, '987654');
+      // Profile input MUST always be visible immediately without clicking any reveal button
+      expect(find.byType(TsundokuTextField), findsOneWidget);
+      expect(
+        find.text('ID пользователя или ссылка на профиль MangaLib'),
+        findsOneWidget,
+      );
+      final fieldWidget = tester.widget<TextField>(
+        find.descendant(
+          of: find.byType(TsundokuTextField),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(fieldWidget.controller?.text, '987654');
 
-    // Logical block order: mode -> session/ID input -> sites
-    final modeY = tester.getTopLeft(find.text('Мгновенный сборщик закладок')).dy;
-    final sessionY = tester.getTopLeft(find.text('Сессия SocialLib активна')).dy;
-    final inputY = tester
-        .getTopLeft(find.text('ID пользователя или ссылка на профиль MangaLib'))
-        .dy;
-    final sitesY = tester.getTopLeft(find.text('Сайты экосистемы SocialLib')).dy;
-    expect(modeY, lessThan(sessionY));
-    expect(sessionY, lessThan(inputY));
-    expect(inputY, lessThan(sitesY));
+      // Logical block order: mode -> session/ID input -> sites
+      final modeY = tester
+          .getTopLeft(find.text('Мгновенный сборщик закладок'))
+          .dy;
+      final sessionY = tester
+          .getTopLeft(find.text('Сессия SocialLib активна'))
+          .dy;
+      final inputY = tester
+          .getTopLeft(
+            find.text('ID пользователя или ссылка на профиль MangaLib'),
+          )
+          .dy;
+      final sitesY = tester
+          .getTopLeft(find.text('Сайты экосистемы SocialLib'))
+          .dy;
+      expect(modeY, lessThan(sessionY));
+      expect(sessionY, lessThan(inputY));
+      expect(inputY, lessThan(sitesY));
 
-    // Start preview -> opens modal with multi-site SocialLib chips
-    await tester.ensureVisible(find.text('Начать импорт'));
-    await tester.tap(find.text('Начать импорт'));
-    await tester.pumpAndSettle();
-    expect(
-      adapter.lastPreviewRequest?.path,
-      contains('/api/media/import/preview'),
-    );
-    expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
-    expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
+      // Start preview -> opens modal with multi-site SocialLib chips
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.lastPreviewRequest?.path,
+        contains('/api/media/import/preview'),
+      );
+      expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
+      expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
 
-    // Filter chips by list and site appear inside preview modal
-    expect(find.text('Прочитано (2)'), findsOneWidget);
-    expect(find.text('Читаю (1)'), findsOneWidget);
-    expect(find.text('MangaLib (1)'), findsOneWidget);
-    expect(find.text('AnimeLib (1)'), findsOneWidget);
+      // Groups on the left and site dropdown in the toolbar appear inside preview modal
+      expect(find.text('Прочитано'), findsWidgets);
+      expect(find.text('Читаю'), findsOneWidget);
+      expect(find.text('Все сайты (3)'), findsOneWidget);
 
-    // Filter by AnimeLib site shows only Steins;Gate
-    await tester.tap(find.text('AnimeLib (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Steins;Gate'), findsOneWidget);
-    expect(find.text('Berserk'), findsNothing);
+      // Filter by AnimeLib via site dropdown shows only Steins;Gate
+      await tester.tap(find.text('Все сайты (3)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AnimeLib (1)').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Steins;Gate'), findsOneWidget);
+      expect(find.text('Berserk'), findsNothing);
+      expect(find.text('Сайт: AnimeLib'), findsOneWidget);
 
-    // Search filters within preview modal
-    await tester.tap(find.text('Все сайты'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
+      // Clear site filter via chip and search within preview modal
+      await tester.tap(
+        find.descendant(
+          of: find
+              .ancestor(
+                of: find.text('Сайт: AnimeLib'),
+                matching: find.byType(Container),
+              )
+              .first,
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
         find.descendant(
           of: find.byType(ImportPreviewModal),
           matching: find.byType(TextField),
         ),
-        'Berserk');
+        'Berserk',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ListView).last,
+          matching: find.text('Berserk'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Steins;Gate'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'MangaLib import timeout renders localized error without raw DioException',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final adapter = _CapturingAdapter()
+        ..mangalibConnected = true
+        ..mangalibMaskedKey = 'eyJ0••••••••abcd'
+        ..importError = (opts) => DioException(
+          requestOptions: opts,
+          type: DioExceptionType.receiveTimeout,
+          message: 'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
+        );
+
+      await _pumpSubject(tester, adapter: adapter);
+
+      await tester.tap(find.text('MangaLib'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+      expect(find.text('· eyJ0••••••••abcd'), findsOneWidget);
+      expect(find.textContaining('ID: 0'), findsNothing);
+      expect(find.byType(TsundokuTextField), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Сервер не успел завершить операцию'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('DioException'), findsNothing);
+      expect(
+        find.textContaining('RequestOptions.receiveTimeout'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'MangaLib active session with null userId keeps ID field visible and previews without blocking',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final adapter = _CapturingAdapter()
+        ..mangalibConnected = true
+        ..mangalibUserId = null
+        ..mangalibMaskedKey = 'eyJ0••••••••hbGc';
+
+      await _pumpSubject(tester, adapter: adapter);
+
+      await tester.tap(find.text('MangaLib'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Сессия SocialLib активна'), findsOneWidget);
+      expect(find.text('· eyJ0••••••••hbGc'), findsOneWidget);
+      expect(find.byType(TsundokuTextField), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Укажите'), findsNothing);
+      expect(
+        adapter.lastPreviewRequest?.path,
+        contains('/api/media/import/preview'),
+      );
+      expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '');
+      expect(find.text('Предпросмотр импорта'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ImportPreviewModal renders ExactMatch named badge and ProbableDuplicate comparison with actions',
+    (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'title': 'Bastard',
+            'type': 'manga',
+            'status': 0,
+            'author': 'Carnby Kim',
+            'releaseYear': 2014,
+            'totalCount': 94,
+            'previewId': 'dup-exact',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'В планах',
+            'isExistingInLibrary': true,
+            'duplicateStatus': 'ExactMatch',
+            'matchedLibraryItemId': 'id-1',
+            'matchedLibraryTitle': 'Сволочь',
+          },
+          {
+            'title': 'Monster',
+            'type': 'manga',
+            'status': 2,
+            'author': 'Naoki Urasawa',
+            'releaseYear': 1994,
+            'totalCount': 162,
+            'previewId': 'dup-prob',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'Прочитано',
+            'isExistingInLibrary': false,
+            'duplicateStatus': 'ProbableDuplicate',
+            'matchedLibraryItemId': 'id-2',
+            'matchedLibraryTitle': 'Монстр',
+            'matchedLibraryAuthor': 'Урасава Наоки',
+            'matchedLibraryReleaseYear': 1994,
+            'matchedLibraryTotalCount': 162,
+            'matchedLibraryScore': 10,
+            'duplicateConfidence': 68,
+          },
+        ];
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'testuser',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      // Yellow exclamation mark is shown on the Monster card and filter dropdown trigger
+      expect(find.text('!'), findsWidgets);
+
+      // Filter dropdown: Все / Только новые / Уже в медиатеке / Требует уточнения
+      await tester.tap(find.text('Все'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Уже в медиатеке').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Уже в библиотеке: «Сволочь»'), findsOneWidget);
+      expect(find.text('Monster'), findsNothing);
+
+      // Open filter dropdown and pick "Требует уточнения" -> shows Monster with comparison block
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ImportPreviewModal),
+              matching: find.text('Уже в медиатеке'),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Требует уточнения'), findsOneWidget);
+      await tester.tap(find.text('Требует уточнения'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Возможный дубликат (68% совпадение)'), findsOneWidget);
+      expect(find.text('В «Уточнить»'), findsOneWidget);
+      expect(find.text('Объединить'), findsOneWidget);
+      expect(find.text('Добавить отдельно'), findsOneWidget);
+      expect(find.text('Пропустить'), findsOneWidget);
+
+      // Choose "Добавить отдельно" and commit
+      await tester.tap(find.text('Добавить отдельно'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Импортировать (1)'));
+      await tester.pumpAndSettle();
+
+      final committed =
+          (adapter.lastCommitBody as Map)['items'] as List<dynamic>;
+      expect(committed, hasLength(1));
+      expect((committed.first as Map)['resolutionAction'], 'CreateNew');
+      final skipped =
+          (adapter.lastCommitBody as Map)['skippedItems'] as List<dynamic>;
+      expect(skipped, hasLength(1));
+      expect((skipped.first as Map)['title'], 'Bastard');
+    },
+  );
+
+  testWidgets(
+    'Result metric cards toggle interactive item lists for imported, skipped, clarification, and total',
+    (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'title': 'Bastard',
+            'type': 'manga',
+            'status': 2,
+            'previewId': 'dup-1',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'Completed',
+            'isExistingInLibrary': true,
+            'duplicateStatus': 'ExactMatch',
+            'matchedLibraryItemId': 'lib-1',
+            'matchedLibraryTitle': 'Сволочь',
+            'duplicateConfidence': 100,
+          },
+          {
+            'title': 'New Work',
+            'type': 'manga',
+            'status': 1,
+            'author': 'Author A',
+            'previewId': 'new-1',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'Reading',
+            'isExistingInLibrary': false,
+          },
+        ]
+        ..commitResponseOverride = {
+          'totalFound': 2,
+          'importedCount': 1,
+          'skippedDuplicates': 1,
+          'clarificationCount': 0,
+          'targetListId': null,
+          'targetListName': null,
+          'skippedTitles': ['Bastard'],
+          'items': [
+            {
+              'mediaItemId': 'new-id-1',
+              'title': 'New Work',
+              'type': 'manga',
+              'resultKind': 'Imported',
+              'author': 'Author A',
+              'sourceListName': 'Reading',
+              'status': 1,
+            },
+            {
+              'mediaItemId': 'lib-1',
+              'title': 'Bastard',
+              'type': 'manga',
+              'resultKind': 'SkippedDuplicate',
+              'sourceListName': 'Completed',
+              'status': 2,
+              'matchedLibraryItemId': 'lib-1',
+              'matchedLibraryTitle': 'Сволочь',
+              'matchPercentage': 100,
+            },
+          ],
+        };
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'testuser',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      // Default preset is "Только прочитанное", so "New Work" (Reading) is unselected until "Выбрать всё" is tapped.
+      expect(find.text('Импортировать (0)'), findsOneWidget);
+      await tester.tap(find.text('Выбрать всё'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Импортировать (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Импорт завершён'), findsOneWidget);
+
+      // Click "Пропущено дубликатов" card -> reveals Bastard -> Сволочь (100%)
+      await tester.tap(find.text('Пропущено дубликатов'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bastard'), findsOneWidget);
+      expect(find.textContaining('Сволочь'), findsOneWidget);
+      expect(find.textContaining('100%'), findsOneWidget);
+
+      // Click "Успешно импортировано" card -> reveals New Work
+      await tester.tap(find.text('Успешно импортировано'));
+      await tester.pumpAndSettle();
+      expect(find.text('New Work'), findsOneWidget);
+      expect(find.text('Author A'), findsOneWidget);
+
+      // Click "Всего найдено" card -> shows both
+      await tester.tap(find.text('Всего найдено'));
+      await tester.pumpAndSettle();
+      expect(find.text('New Work'), findsOneWidget);
+      expect(find.text('Bastard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ImportPreviewModal presets, group mapping, Удалено warning, and empty reset work',
+    (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'title': 'Deleted Manga',
+            'originalTitle': 'Deleted Orig',
+            'type': 'manga',
+            'status': 4,
+            'previewId': 'del-1',
+            'sourceProvider': 'mangalib',
+            'sourceSiteName': 'MangaLib',
+            'sourceListName': 'Удалено',
+            'isExistingInLibrary': false,
+          },
+          {
+            'title': 'Read Manga',
+            'originalTitle': 'Read Orig',
+            'type': 'manga',
+            'status': 2,
+            'currentProgress': 20,
+            'totalCount': 20,
+            'previewId': 'read-1',
+            'sourceProvider': 'mangalib',
+            'sourceSiteName': 'MangaLib',
+            'sourceListName': 'Прочитано',
+            'isExistingInLibrary': false,
+          },
+        ];
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'testuser',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('⚠ Удалённые будут добавлены как «Брошено»'),
+        findsOneWidget,
+      );
+      expect(find.text('Импортировать (1)'), findsOneWidget);
+
+      // Preset "Ничего" unchecks all; "Выбрать всё" selects both
+      await tester.tap(find.text('Ничего'));
+      await tester.pumpAndSettle();
+      expect(find.text('Импортировать (0)'), findsOneWidget);
+      expect(find.text('Ничего не выбрано'), findsOneWidget);
+
+      await tester.tap(find.text('Выбрать всё'));
+      await tester.pumpAndSettle();
+      expect(find.text('Импортировать (2)'), findsOneWidget);
+
+      // Empty search -> shows reset button, tapping resets filters
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(ImportPreviewModal),
+          matching: find.byType(TextField),
+        ),
+        'nonexistent-query',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ничего не найдено.'), findsOneWidget);
+      await tester.tap(find.text('Сбросить фильтры'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted Manga'), findsOneWidget);
+
+      // Change target status mapping for "Удалено" from "Брошено" to "В планах" (0)
+      await tester.tap(find.text('Брошено').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('В планах').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('⚠ Удалённые будут добавлены как «В планах»'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Импортировать (2)'));
+      await tester.pumpAndSettle();
+      final committed =
+          (adapter.lastCommitBody as Map)['items'] as List<dynamic>;
+      final deletedItem = committed.firstWhere(
+        (e) => e['title'] == 'Deleted Manga',
+      );
+      expect(deletedItem['status'], 0);
+    },
+  );
+
+  testWidgets('ImportPreviewModal adapts cleanly to narrow (<760px) viewport', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+
+    tester.view.physicalSize = const Size(520, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byType(ListView),
-        matching: find.text('Berserk'),
-      ),
-      findsOneWidget,
+
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(TsundokuTextField),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Mai-kun',
     );
-    expect(find.text('Steins;Gate'), findsNothing);
-  });
-
-  testWidgets(
-      'MangaLib import timeout renders localized error without raw DioException',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final adapter = _CapturingAdapter()
-      ..mangalibConnected = true
-      ..mangalibMaskedKey = 'eyJ0••••••••abcd'
-      ..importError = (opts) => DioException(
-            requestOptions: opts,
-            type: DioExceptionType.receiveTimeout,
-            message:
-                'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
-          );
-
-    await _pumpSubject(tester, adapter: adapter);
-
-    await tester.tap(find.text('MangaLib'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
-    expect(find.text('· eyJ0••••••••abcd'), findsOneWidget);
-    expect(find.textContaining('ID: 0'), findsNothing);
-    expect(find.byType(TsundokuTextField), findsOneWidget);
 
     await tester.ensureVisible(find.text('Начать импорт'));
     await tester.tap(find.text('Начать импорт'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Сервер не успел завершить операцию'),
-        findsOneWidget);
-    expect(find.textContaining('DioException'), findsNothing);
-    expect(find.textContaining('RequestOptions.receiveTimeout'), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Предпросмотр импорта'), findsOneWidget);
+    expect(find.text('Berserk'), findsOneWidget);
   });
 
   testWidgets(
-      'MangaLib active session with null userId keeps ID field visible and previews without blocking',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final adapter = _CapturingAdapter()
-      ..mangalibConnected = true
-      ..mangalibUserId = null
-      ..mangalibMaskedKey = 'eyJ0••••••••hbGc';
+    'Quick clarify actions apply to all visible ProbableDuplicate items and cover tap opens lightbox without toggling',
+    (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewItemsOverride = [
+          {
+            'title': 'Monster',
+            'type': 'manga',
+            'status': 2,
+            'coverUrl': '/media-assets/m1/cover.jpg',
+            'previewId': 'dup-1',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'Прочитано',
+            'isExistingInLibrary': false,
+            'duplicateStatus': 'ProbableDuplicate',
+            'matchedLibraryItemId': 'id-1',
+            'matchedLibraryTitle': 'Монстр',
+            'duplicateConfidence': 70,
+          },
+          {
+            'title': 'Pluto',
+            'type': 'manga',
+            'status': 2,
+            'previewId': 'dup-2',
+            'sourceProvider': 'anilist',
+            'sourceSiteName': 'AniList',
+            'sourceListName': 'Прочитано',
+            'isExistingInLibrary': false,
+            'duplicateStatus': 'ProbableDuplicate',
+            'matchedLibraryItemId': 'id-2',
+            'matchedLibraryTitle': 'Плутон',
+            'duplicateConfidence': 65,
+          },
+        ];
+
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TsundokuTextField),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'testuser',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+
+      // Switch filter to "Требует уточнения" -> "Быстрые действия" appears
+      expect(find.text('Быстрые действия'), findsNothing);
+      await tester.tap(find.text('Все'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Требует уточнения'));
+      await tester.pumpAndSettle();
+      expect(find.text('Быстрые действия'), findsOneWidget);
+
+      // Tapping cover image opens lightbox and keeps 2 selected
+      await tester.tap(find.byType(Image).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Импортировать (2)'), findsOneWidget);
+
+      // Close lightbox via backdrop tap
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Apply bulk "Пропустить" to all visible clarification items
+      await tester.tap(find.text('Быстрые действия'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Пропустить').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Импортировать (0)'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Anixart accepts .csv file and opens preview', (tester) async {
+    final adapter = _CapturingAdapter();
 
     await _pumpSubject(tester, adapter: adapter);
-
-    await tester.tap(find.text('MangaLib'));
+    await tester.tap(find.text('Anixart'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Сессия SocialLib активна'), findsOneWidget);
-    expect(find.text('· eyJ0••••••••hbGc'), findsOneWidget);
-    expect(find.byType(TsundokuTextField), findsOneWidget);
+    expect(find.text('Поддерживаемые форматы: .csv'), findsOneWidget);
+
+    final dropZone = tester.widget<PlatformDropZone>(
+      find.byType(PlatformDropZone),
+    );
+    dropZone.onFilesDropped([
+      (
+        name: 'Anixart_Bookmarks_04.12.2026.csv',
+        bytes: Uint8List.fromList(utf8.encode('1,Title')),
+        path: null,
+      ),
+    ]);
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Начать импорт'));
     await tester.tap(find.text('Начать импорт'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Укажите'), findsNothing);
+    expect(find.textContaining('Неподдерживаемый формат'), findsNothing);
     expect(
       adapter.lastPreviewRequest?.path,
       contains('/api/media/import/preview'),
     );
-    expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '');
-    expect(find.text('Предпросмотр импорта'), findsOneWidget);
-  });
-
-  testWidgets(
-      'ImportPreviewModal renders ExactMatch named badge and ProbableDuplicate comparison with actions',
-      (tester) async {
-    final adapter = _CapturingAdapter()
-      ..previewItemsOverride = [
-        {
-          'title': 'Bastard',
-          'type': 'manga',
-          'status': 0,
-          'author': 'Carnby Kim',
-          'releaseYear': 2014,
-          'totalCount': 94,
-          'previewId': 'dup-exact',
-          'sourceProvider': 'anilist',
-          'sourceSiteName': 'AniList',
-          'sourceListName': 'В планах',
-          'isExistingInLibrary': true,
-          'duplicateStatus': 'ExactMatch',
-          'matchedLibraryItemId': 'id-1',
-          'matchedLibraryTitle': 'Сволочь',
-        },
-        {
-          'title': 'Monster',
-          'type': 'manga',
-          'status': 2,
-          'author': 'Naoki Urasawa',
-          'releaseYear': 1994,
-          'totalCount': 162,
-          'previewId': 'dup-prob',
-          'sourceProvider': 'anilist',
-          'sourceSiteName': 'AniList',
-          'sourceListName': 'Прочитано',
-          'isExistingInLibrary': false,
-          'duplicateStatus': 'ProbableDuplicate',
-          'matchedLibraryItemId': 'id-2',
-          'matchedLibraryTitle': 'Монстр',
-          'matchedLibraryAuthor': 'Урасава Наоки',
-          'matchedLibraryReleaseYear': 1994,
-          'matchedLibraryTotalCount': 162,
-          'matchedLibraryScore': 10,
-          'duplicateConfidence': 68,
-        },
-      ];
-
-    await _pumpSubject(tester, adapter: adapter);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(TsundokuTextField),
-        matching: find.byType(TextField),
-      ).first,
-      'testuser',
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Начать импорт'));
-    await tester.tap(find.text('Начать импорт'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Новые (0)'), findsOneWidget);
-    expect(find.text('Уже в библиотеке (1)'), findsOneWidget);
-    expect(find.text('Требуют уточнения (1)'), findsWidgets);
-
-    // Filter to ExactMatch -> auto-expands group and shows named badge
-    await tester.tap(find.text('Уже в библиотеке (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Уже в библиотеке: «Сволочь»'), findsOneWidget);
-
-    // Filter directly to ProbableDuplicate -> auto-expands group and shows comparison block
-    await tester.tap(find.text('Требуют уточнения (1)').last);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Возможный дубликат (68% совпадение)'), findsOneWidget);
-    expect(find.text('В «Уточнить»'), findsOneWidget);
-    expect(find.text('Объединить'), findsOneWidget);
-    expect(find.text('Добавить отдельно'), findsOneWidget);
-    expect(find.text('Пропустить'), findsOneWidget);
-
-    // Choose "Добавить отдельно" and commit
-    await tester.tap(find.text('Добавить отдельно'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Импортировать выбранные (1)'));
-    await tester.pumpAndSettle();
-
-    final committed =
-        (adapter.lastCommitBody as Map)['items'] as List<dynamic>;
-    expect(committed, hasLength(1));
-    expect((committed.first as Map)['resolutionAction'], 'CreateNew');
-    final skipped =
-        (adapter.lastCommitBody as Map)['skippedItems'] as List<dynamic>;
-    expect(skipped, hasLength(1));
-    expect((skipped.first as Map)['title'], 'Bastard');
-  });
-
-  testWidgets(
-      'Result metric cards toggle interactive item lists for imported, skipped, clarification, and total',
-      (tester) async {
-    final adapter = _CapturingAdapter()
-      ..previewItemsOverride = [
-        {
-          'title': 'Bastard',
-          'type': 'manga',
-          'status': 2,
-          'previewId': 'dup-1',
-          'sourceProvider': 'anilist',
-          'sourceSiteName': 'AniList',
-          'sourceListName': 'Completed',
-          'isExistingInLibrary': true,
-          'duplicateStatus': 'ExactMatch',
-          'matchedLibraryItemId': 'lib-1',
-          'matchedLibraryTitle': 'Сволочь',
-          'duplicateConfidence': 100,
-        },
-        {
-          'title': 'New Work',
-          'type': 'manga',
-          'status': 1,
-          'author': 'Author A',
-          'previewId': 'new-1',
-          'sourceProvider': 'anilist',
-          'sourceSiteName': 'AniList',
-          'sourceListName': 'Reading',
-          'isExistingInLibrary': false,
-        },
-      ]
-      ..commitResponseOverride = {
-        'totalFound': 2,
-        'importedCount': 1,
-        'skippedDuplicates': 1,
-        'clarificationCount': 0,
-        'targetListId': null,
-        'targetListName': null,
-        'skippedTitles': ['Bastard'],
-        'items': [
-          {
-            'mediaItemId': 'new-id-1',
-            'title': 'New Work',
-            'type': 'manga',
-            'resultKind': 'Imported',
-            'author': 'Author A',
-            'sourceListName': 'Reading',
-            'status': 1,
-          },
-          {
-            'mediaItemId': 'lib-1',
-            'title': 'Bastard',
-            'type': 'manga',
-            'resultKind': 'SkippedDuplicate',
-            'sourceListName': 'Completed',
-            'status': 2,
-            'matchedLibraryItemId': 'lib-1',
-            'matchedLibraryTitle': 'Сволочь',
-            'matchPercentage': 100,
-          },
-        ],
-      };
-
-    await _pumpSubject(tester, adapter: adapter);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(TsundokuTextField),
-        matching: find.byType(TextField),
-      ).first,
-      'testuser',
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Начать импорт'));
-    await tester.tap(find.text('Начать импорт'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Импортировать выбранные (1)'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Импорт завершён'), findsOneWidget);
-
-    // Click "Пропущено дубликатов" card -> reveals Bastard -> Сволочь (100%)
-    await tester.tap(find.text('Пропущено дубликатов'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bastard'), findsOneWidget);
-    expect(find.textContaining('Сволочь'), findsOneWidget);
-    expect(find.textContaining('100%'), findsOneWidget);
-
-    // Click "Успешно импортировано" card -> reveals New Work
-    await tester.tap(find.text('Успешно импортировано'));
-    await tester.pumpAndSettle();
-    expect(find.text('New Work'), findsOneWidget);
-    expect(find.text('Author A'), findsOneWidget);
-
-    // Click "Всего найдено" card -> shows both
-    await tester.tap(find.text('Всего найдено'));
-    await tester.pumpAndSettle();
-    expect(find.text('New Work'), findsOneWidget);
-    expect(find.text('Bastard'), findsOneWidget);
+    expect(find.byType(ImportPreviewModal), findsOneWidget);
   });
 }

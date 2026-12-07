@@ -79,6 +79,7 @@ public static class ServiceCollectionExtensions
             // Скачивание обложек: непривязанный клиент — источник определяется по домену CDN
             // (uploads.mangadex.org → mangadex, image.tmdb.org → tmdb, imglib.info → sociallib).
             // Прокси применяется только если источник отмечен в ProxiedSources.
+            ConnectTimeout = TimeSpan.FromSeconds(4),
             UseProxy = true,
             Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
         })
@@ -93,9 +94,10 @@ public static class ServiceCollectionExtensions
         .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
         {
             // Превью внешнего поиска: та же доменная маршрутизация, что и у скачивания обложек.
+            ConnectTimeout = TimeSpan.FromSeconds(4),
             UseProxy = true,
             Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
-            MaxConnectionsPerServer = 32,
+            MaxConnectionsPerServer = 8,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             AutomaticDecompression = System.Net.DecompressionMethods.All,
         });

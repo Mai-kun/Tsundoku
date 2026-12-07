@@ -89,8 +89,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   // Steam
   String _steamMode = 'profile'; // 'profile' | 'file'
-  final TextEditingController _steamProfileController =
-      TextEditingController();
+  final TextEditingController _steamProfileController = TextEditingController();
   final TextEditingController _steamApiKeyController = TextEditingController();
   bool _steamKeyConfigured = false;
   bool _steamSkipShortSessions = true;
@@ -242,7 +241,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           clearLastUsername: _anilistUsernameController.text.trim().isEmpty,
         );
       case ImportProvider.mangalib:
-        final mangalibInput = _sanitizeProfileInput(_mangalibProfileController.text);
+        final mangalibInput = _sanitizeProfileInput(
+          _mangalibProfileController.text,
+        );
         next = existing.copyWith(
           mode: _mangalibMode == 'collector' ? 'collector' : 'file',
           lastUsername: mangalibInput,
@@ -324,7 +325,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               .whereType<int>()
               .where((id) => _socialLibSites.any((site) => site.id == id))
               .toSet();
-          if (sites.isNotEmpty) _mangalibSites..clear()..addAll(sites);
+          if (sites.isNotEmpty)
+            _mangalibSites
+              ..clear()
+              ..addAll(sites);
         }
         if (statuses.isNotEmpty) {
           _selectedStatuses
@@ -374,10 +378,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   Future<void> _loadListsAndSources() async {
     try {
       final api = ref.read(apiClientProvider);
-      final results = await Future.wait([
-        api.getLists(),
-        api.getSources(),
-      ]);
+      final results = await Future.wait([api.getLists(), api.getSources()]);
       if (mounted) {
         setState(() {
           _lists = results[0] as List<CustomListSummary>;
@@ -401,9 +402,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         return const ['json', 'csv'];
       case ImportProvider.letterboxd:
       case ImportProvider.goodreads:
-        return const ['csv'];
       case ImportProvider.anixart:
-        return const ['zip'];
+        return const ['csv'];
       default:
         return const ['json', 'csv'];
     }
@@ -484,8 +484,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       _error = null;
     });
     try {
-      final res =
-          await ref.read(apiClientProvider).detectMangalibBrowserSession();
+      final res = await ref
+          .read(apiClientProvider)
+          .detectMangalibBrowserSession();
       if (res != null && res.success && mounted) {
         await ref
             .read(mangalibAuthProvider.notifier)
@@ -554,7 +555,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     } else if (mangalibCollector) {
       final auth = ref.read(mangalibAuthProvider);
-      final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
+      final manualInput = _sanitizeProfileInput(
+        _mangalibProfileController.text,
+      );
       final authId = normalizePositiveUserId(auth.userId);
       final idOrUrl = manualInput ?? authId ?? '';
       if (!auth.hasActiveSession && idOrUrl.isEmpty) {
@@ -595,42 +598,47 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       final api = ref.read(apiClientProvider);
       ImportPreviewResponseDto preview;
       if (anilistProfile) {
-        preview = await api.previewImportProfile(ImportPreviewRequest(
-          provider: 'anilist',
-          username: _anilistUsernameController.text.trim(),
-        ));
+        preview = await api.previewImportProfile(
+          ImportPreviewRequest(
+            provider: 'anilist',
+            username: _anilistUsernameController.text.trim(),
+          ),
+        );
       } else if (steamProfile) {
         final val = _steamProfileController.text.trim();
         final isNumeric = RegExp(r'^\d+$').hasMatch(val);
         final apiKey = _steamApiKeyController.text.trim();
-        preview = await api.previewImportProfile(ImportPreviewRequest(
-          provider: 'steam',
-          steamId: isNumeric ? val : null,
-          profileUrl: isNumeric ? null : val,
-          steamApiKey: apiKey.isNotEmpty ? apiKey : null,
-          minPlaytimeMinutes: _steamSkipShortSessions ? 120 : null,
-        ));
+        preview = await api.previewImportProfile(
+          ImportPreviewRequest(
+            provider: 'steam',
+            steamId: isNumeric ? val : null,
+            profileUrl: isNumeric ? null : val,
+            steamApiKey: apiKey.isNotEmpty ? apiKey : null,
+            minPlaytimeMinutes: _steamSkipShortSessions ? 120 : null,
+          ),
+        );
 
         if (_saveSteamKey && apiKey.isNotEmpty) {
           await api.saveSourceKey('steam', apiKey);
         }
       } else if (mangalibCollector) {
         final auth = ref.read(mangalibAuthProvider);
-        final manualInput = _sanitizeProfileInput(_mangalibProfileController.text);
+        final manualInput = _sanitizeProfileInput(
+          _mangalibProfileController.text,
+        );
         final authId = normalizePositiveUserId(auth.userId);
         final idOrUrl = manualInput ?? authId ?? '';
-        preview = await api.previewImportProfile(ImportPreviewRequest(
-          provider: 'mangalib',
-          profileUrlOrId: idOrUrl,
-          siteIds: _mangalibSites,
-          includeCustomFolders: _mangalibIncludeCustomFolders,
-        ));
+        preview = await api.previewImportProfile(
+          ImportPreviewRequest(
+            provider: 'mangalib',
+            profileUrlOrId: idOrUrl,
+            siteIds: _mangalibSites,
+            includeCustomFolders: _mangalibIncludeCustomFolders,
+          ),
+        );
       } else {
         final formData = FormData.fromMap(<String, dynamic>{
-          'file': MultipartFile.fromBytes(
-            _file!.bytes,
-            filename: _file!.name,
-          ),
+          'file': MultipartFile.fromBytes(_file!.bytes, filename: _file!.name),
           'provider': _provider.id,
         });
         preview = await api.previewImportFile(formData);
@@ -661,20 +669,23 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     List<ParsedMediaItemDto>? skippedItems,
   }) async {
     final api = ref.read(apiClientProvider);
-    final targetListId =
-        _addToList && _listMode == 'existing' ? _targetListId : null;
+    final targetListId = _addToList && _listMode == 'existing'
+        ? _targetListId
+        : null;
     final newListName = _addToList && _listMode == 'new'
         ? _newListNameController.text.trim()
         : null;
 
-    final res = await api.commitImport(ImportCommitRequest(
-      items: selectedItems,
-      skipDuplicates: _skipDuplicates,
-      targetListId: targetListId,
-      newListName: newListName,
-      totalPreviewCount: totalPreviewCount,
-      skippedItems: skippedItems,
-    ));
+    final res = await api.commitImport(
+      ImportCommitRequest(
+        items: selectedItems,
+        skipDuplicates: _skipDuplicates,
+        targetListId: targetListId,
+        newListName: newListName,
+        totalPreviewCount: totalPreviewCount,
+        skippedItems: skippedItems,
+      ),
+    );
 
     if (mounted) {
       setState(() {
@@ -733,10 +744,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       const SizedBox(height: 4), // mt-1 = 4
                       Text(
                         t.importModal.description,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: theme.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 13, color: theme.textMuted),
                       ),
                     ],
                   ),
@@ -754,11 +762,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               ],
             ),
             const SizedBox(height: 24), // space-y-6 = 24px
-
             // Success result banner
-            if (_result != null) ...[
-              _buildResultBanner(t, theme),
-            ],
+            if (_result != null) ...[_buildResultBanner(t, theme)],
 
             if (_result == null) ...[
               // Block 1: Provider Selection Rail
@@ -783,7 +788,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     color: const Color(0x1AF43F5E), // rose-500/10
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                        color: const Color(0x40F43F5E)), // rose-400/25
+                      color: const Color(0x40F43F5E),
+                    ), // rose-400/25
                   ),
                   child: Row(
                     children: [
@@ -897,8 +903,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   bgColor: const Color(0x99181E2C), // card/60
                   borderColor: Colors.white.withAlpha(25), // white/10
                   active: _activeResultTab == 'all',
-                  onTap: () => setState(() => _activeResultTab =
-                      _activeResultTab == 'all' ? null : 'all'),
+                  onTap: () => setState(
+                    () => _activeResultTab = _activeResultTab == 'all'
+                        ? null
+                        : 'all',
+                  ),
                 ),
               ),
               const SizedBox(width: 12), // gap-3 = 12
@@ -910,8 +919,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   bgColor: const Color(0x0D10B981), // emerald-400/5
                   borderColor: const Color(0x3334D399), // emerald-400/20
                   active: _activeResultTab == 'imported',
-                  onTap: () => setState(() => _activeResultTab =
-                      _activeResultTab == 'imported' ? null : 'imported'),
+                  onTap: () => setState(
+                    () => _activeResultTab = _activeResultTab == 'imported'
+                        ? null
+                        : 'imported',
+                  ),
                 ),
               ),
               const SizedBox(width: 12), // gap-3 = 12
@@ -923,8 +935,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   bgColor: const Color(0x99181E2C), // card/60
                   borderColor: Colors.white.withAlpha(25), // white/10
                   active: _activeResultTab == 'skipped',
-                  onTap: () => setState(() => _activeResultTab =
-                      _activeResultTab == 'skipped' ? null : 'skipped'),
+                  onTap: () => setState(
+                    () => _activeResultTab = _activeResultTab == 'skipped'
+                        ? null
+                        : 'skipped',
+                  ),
                 ),
               ),
               if (res.clarificationCount > 0) ...[
@@ -937,10 +952,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     bgColor: const Color(0x1AF59E0B),
                     borderColor: const Color(0x4DFBBF24),
                     active: _activeResultTab == 'clarification',
-                    onTap: () => setState(() => _activeResultTab =
-                        _activeResultTab == 'clarification'
-                            ? null
-                            : 'clarification'),
+                    onTap: () => setState(
+                      () =>
+                          _activeResultTab = _activeResultTab == 'clarification'
+                          ? null
+                          : 'clarification',
+                    ),
                   ),
                 ),
               ],
@@ -949,7 +966,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           if (_activeResultTab != null) ...[
             const SizedBox(height: 12),
             _buildResultDetailList(res, _activeResultTab!, t, theme),
-          ] else if (res.skippedTitles != null && res.skippedTitles!.isNotEmpty) ...[
+          ] else if (res.skippedTitles != null &&
+              res.skippedTitles!.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -965,10 +983,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   children: [
                     Text(
                       t.importModal.skippedDuplicatesWithCount(
-                          count: res.skippedTitles!.length),
+                        count: res.skippedTitles!.length,
+                      ),
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
-                    Icon(LucideIcons.chevronDown, size: 14, color: theme.textMuted),
+                    Icon(
+                      LucideIcons.chevronDown,
+                      size: 14,
+                      color: theme.textMuted,
+                    ),
                   ],
                 ),
               ),
@@ -1028,22 +1051,27 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       filtered = switch (tab) {
         'imported' =>
           allItems.where((i) => i.resultKind == 'Imported').toList(),
-        'skipped' => allItems
-            .where((i) =>
-                i.resultKind == 'SkippedDuplicate' ||
-                i.resultKind == 'MergedDuplicate')
-            .toList(),
+        'skipped' =>
+          allItems
+              .where(
+                (i) =>
+                    i.resultKind == 'SkippedDuplicate' ||
+                    i.resultKind == 'MergedDuplicate',
+              )
+              .toList(),
         'clarification' =>
           allItems.where((i) => i.resultKind == 'NeedsClarification').toList(),
         _ => allItems,
       };
     } else if (tab == 'skipped' && res.skippedTitles != null) {
       filtered = res.skippedTitles!
-          .map((title) => ImportResultItemDto(
-                title: title,
-                type: 'manga',
-                resultKind: 'SkippedDuplicate',
-              ))
+          .map(
+            (title) => ImportResultItemDto(
+              title: title,
+              type: 'manga',
+              resultKind: 'SkippedDuplicate',
+            ),
+          )
           .toList();
     } else {
       filtered = const <ImportResultItemDto>[];
@@ -1093,15 +1121,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final badgeTone = isClarify
         ? BadgeTone.warning
         : (isSkipped || isMerged)
-            ? BadgeTone.info
-            : BadgeTone.success;
+        ? BadgeTone.info
+        : BadgeTone.success;
     final badgeLabel = isClarify
         ? t.importModal.badgeClarification
         : isMerged
-            ? t.importModal.badgeMerged
-            : isSkipped
-                ? t.importModal.badgeSkipped
-                : t.importModal.badgeImported;
+        ? t.importModal.badgeMerged
+        : isSkipped
+        ? t.importModal.badgeSkipped
+        : t.importModal.badgeImported;
 
     String? relationText;
     if ((isSkipped || isMerged) &&
@@ -1154,7 +1182,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 borderRadius: BorderRadius.circular(4),
               ),
               alignment: Alignment.center,
-              child: Icon(LucideIcons.bookOpen, size: 14, color: theme.textMuted),
+              child: Icon(
+                LucideIcons.bookOpen,
+                size: 14,
+                color: theme.textMuted,
+              ),
             ),
           const SizedBox(width: 10),
           Expanded(
@@ -1276,7 +1308,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF94A3B8),
+                    ),
                   ),
                 ),
                 if (onTap != null)
@@ -1291,7 +1326,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             Text(
               value,
               style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.bold, color: valueColor), // text-xl = 20
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: valueColor,
+              ), // text-xl = 20
             ),
           ],
         ),
@@ -1378,92 +1416,103 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                         _applyPresetToFields(p);
                       },
                       splashFactory: NoSplash.splashFactory,
-                      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                      overlayColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? pTheme.accent.withValues(alpha: 0.08)
                               : hovered
-                                  ? const Color(0xE61E2638)
-                                  : const Color(0xCC181E2C),
+                              ? const Color(0xE61E2638)
+                              : const Color(0xCC181E2C),
                           borderRadius: BorderRadius.circular(12), // rounded-xl
                           border: Border.all(
                             color: isSelected
                                 ? pTheme.accent.withValues(alpha: 0.40)
                                 : hovered
-                                    ? Colors.white.withAlpha(56)
-                                    : Colors.white.withAlpha(25),
+                                ? Colors.white.withAlpha(56)
+                                : Colors.white.withAlpha(25),
                             width: 1.0,
                           ),
                         ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? pTheme.accent.withValues(alpha: 0.10)
-                                : Colors.white.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(8), // rounded-lg
-                            border: Border.all(
-                              color: isSelected
-                                  ? pTheme.accent.withValues(alpha: 0.25)
-                                  : Colors.white.withAlpha(20),
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            p.iconText,
-                            style: TextStyle(
-                              fontSize: p.iconText.length > 2 ? 11 : 13,
-                              fontWeight: FontWeight.w800,
-                              color: pTheme.text,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                p.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? pTheme.accent.withValues(alpha: 0.10)
+                                    : Colors.white.withValues(alpha: 0.04),
+                                borderRadius: BorderRadius.circular(
+                                  8,
+                                ), // rounded-lg
+                                border: Border.all(
+                                  color: isSelected
+                                      ? pTheme.accent.withValues(alpha: 0.25)
+                                      : Colors.white.withAlpha(20),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                p.subtitle,
-                                maxLines: 2,
-                                softWrap: true,
+                              alignment: Alignment.center,
+                              child: Text(
+                                p.iconText,
                                 style: TextStyle(
-                                  fontSize: 11.5,
-                                  height: 1.25,
-                                  color: theme.textMuted,
+                                  fontSize: p.iconText.length > 2 ? 11 : 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: pTheme.text,
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    p.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    p.subtitle,
+                                    maxLines: 2,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      height: 1.25,
+                                      color: theme.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                LucideIcons.check,
+                                size: 16,
+                                color: pTheme.accent,
+                              ),
+                          ],
                         ),
-                        if (isSelected)
-                          Icon(LucideIcons.check, size: 16, color: pTheme.accent),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            );
+                );
               },
             );
           },
@@ -1523,11 +1572,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         const SizedBox(height: 8),
         Text(
           _getHelpText(t),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.textMuted,
-            height: 1.5,
-          ),
+          style: TextStyle(fontSize: 12, color: theme.textMuted, height: 1.5),
         ),
       ],
     );
@@ -1550,7 +1595,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: 'Steam профиль',
                 active: _steamMode == 'profile',
-                onTap: () { setState(() => _steamMode = 'profile'); _persistPreset(); },
+                onTap: () {
+                  setState(() => _steamMode = 'profile');
+                  _persistPreset();
+                },
                 st: st,
               ),
             ),
@@ -1559,7 +1607,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               child: _buildTabPill(
                 label: 'Файл',
                 active: _steamMode == 'file',
-                onTap: () { setState(() => _steamMode = 'file'); _persistPreset(); },
+                onTap: () {
+                  setState(() => _steamMode = 'file');
+                  _persistPreset();
+                },
                 st: st,
               ),
             ),
@@ -1581,8 +1632,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(height: 6),
               TsundokuTextField(
                 controller: _steamProfileController,
-                placeholder:
-                    'https://steamcommunity.com/id/... or 76561198...',
+                placeholder: 'https://steamcommunity.com/id/... or 76561198...',
               ),
               const SizedBox(height: 14),
               Text(
@@ -1641,13 +1691,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(LucideIcons.check,
-                        size: 14, color: Color(0xFF6EE7B7)),
+                    const Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: Color(0xFF6EE7B7),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       t.importModal.steamKeyConfigured,
                       style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF6EE7B7)),
+                        fontSize: 12,
+                        color: Color(0xFF6EE7B7),
+                      ),
                     ),
                   ],
                 ),
@@ -1685,11 +1740,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           const SizedBox(height: 8),
           Text(
             _getHelpText(t),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.textMuted,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 12, color: theme.textMuted, height: 1.5),
           ),
         ] else ...[
           _buildFileDropArea(
@@ -1699,11 +1750,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           const SizedBox(height: 8),
           Text(
             _getHelpText(t),
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.textMuted,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 12, color: theme.textMuted, height: 1.5),
           ),
         ],
       ],
@@ -1731,10 +1778,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               value: 'collector',
               label: t.importModal.instantCollector,
             ),
-            SegmentedOption(
-              value: 'file',
-              label: t.importModal.fileJsonCsv,
-            ),
+            SegmentedOption(value: 'file', label: t.importModal.fileJsonCsv),
           ],
           onChanged: (val) {
             setState(() => _mangalibMode = val);
@@ -1747,10 +1791,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         if (_mangalibMode == 'collector') ...[
           _buildMangaLibCollectorCard(mangalibAuth, t, theme),
         ] else ...[
-          _buildFileDropArea(
-            hint: t.importModal.supportsMangaLibFiles,
-            st: st,
-          ),
+          _buildFileDropArea(hint: t.importModal.supportsMangaLibFiles, st: st),
         ],
         const SizedBox(height: 16),
 
@@ -1770,7 +1811,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   ),
                 ),
                 Text(
-                  t.importModal.selectedOf(selected: _mangalibSites.length, total: _socialLibSites.length),
+                  t.importModal.selectedOf(
+                    selected: _mangalibSites.length,
+                    total: _socialLibSites.length,
+                  ),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -1802,7 +1846,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: isChecked
                               ? Colors.white.withValues(alpha: 0.06)
@@ -1830,17 +1876,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               ),
                               alignment: Alignment.center,
                               child: isChecked
-                                  ? Icon(LucideIcons.check,
-                                      size: 12, color: theme.accentSoft)
+                                  ? Icon(
+                                      LucideIcons.check,
+                                      size: 12,
+                                      color: theme.accentSoft,
+                                    )
                                   : null,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
                                     site.name,
@@ -1902,8 +1949,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(LucideIcons.check,
-                          size: 14, color: Color(0xFF34D399)),
+                      const Icon(
+                        LucideIcons.check,
+                        size: 14,
+                        color: Color(0xFF34D399),
+                      ),
                       Text(
                         authCopy.sessionActive,
                         style: const TextStyle(
@@ -1948,8 +1998,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               final refreshAction = TsundokuButton(
                 variant: ButtonVariant.secondary,
                 size: ButtonSize.sm,
-                onPressed:
-                    _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                onPressed: _mangalibDetectBusy ? null : _detectMangalibBrowser,
                 loading: _mangalibDetectBusy,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2021,8 +2070,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               TsundokuButton(
                 variant: ButtonVariant.secondary,
                 size: ButtonSize.md,
-                onPressed:
-                    _mangalibDetectBusy ? null : _detectMangalibBrowser,
+                onPressed: _mangalibDetectBusy ? null : _detectMangalibBrowser,
                 loading: _mangalibDetectBusy,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2058,11 +2106,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         const SizedBox(height: 8),
         Text(
           _getHelpText(t),
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.textMuted,
-            height: 1.5,
-          ),
+          style: TextStyle(fontSize: 12, color: theme.textMuted, height: 1.5),
         ),
         if (_provider == ImportProvider.custom) ...[
           const SizedBox(height: 12),
@@ -2084,8 +2128,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       children: [
                         Row(
                           children: [
-                            Icon(LucideIcons.fileText,
-                                size: 16, color: st.accent),
+                            Icon(
+                              LucideIcons.fileText,
+                              size: 16,
+                              color: st.accent,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               _showTemplate
@@ -2116,8 +2163,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     decoration: BoxDecoration(
                       color: Colors.black.withAlpha(50),
                       border: Border(
-                          top: BorderSide(
-                              color: Colors.white.withAlpha(20))),
+                        top: BorderSide(color: Colors.white.withAlpha(20)),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2126,8 +2173,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              t.importModal.templateJsonLabel
-                                  .toUpperCase(),
+                              t.importModal.templateJsonLabel.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -2167,7 +2213,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             color: Colors.black.withAlpha(100),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: Colors.white.withAlpha(25)),
+                              color: Colors.white.withAlpha(25),
+                            ),
                           ),
                           child: const SelectableText(
                             _templateJson,
@@ -2184,8 +2231,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              t.importModal.templateCsvLabel
-                                  .toUpperCase(),
+                              t.importModal.templateCsvLabel.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -2216,7 +2262,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             color: Colors.black.withAlpha(100),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: Colors.white.withAlpha(25)),
+                              color: Colors.white.withAlpha(25),
+                            ),
                           ),
                           child: const SelectableText(
                             _templateCsv,
@@ -2250,14 +2297,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final borderColor = _dragging
         ? st.accent
         : (hasFile
-            ? const Color(0x6610B981) // emerald-500/40
-            : Colors.white.withAlpha(38)); // white/15
+              ? const Color(0x6610B981) // emerald-500/40
+              : Colors.white.withAlpha(38)); // white/15
 
     final bgColor = _dragging
         ? st.surface
         : (hasFile
-            ? const Color(0x0D10B981) // emerald-500/5
-            : const Color(0x99181E2C)); // card/60
+              ? const Color(0x0D10B981) // emerald-500/5
+              : const Color(0x99181E2C)); // card/60
 
     return PlatformDropZone(
       onHoverChanged: (hovering) {
@@ -2282,10 +2329,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: borderColor,
-              width: 2,
-            ),
+            border: Border.all(color: borderColor, width: 2),
           ),
           child: hasFile
               ? Column(
@@ -2316,10 +2360,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     const SizedBox(height: 2),
                     Text(
                       '${(_file!.bytes.length / 1024).toStringAsFixed(1)} KB',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                     const SizedBox(height: 12),
                     TsundokuButton(
@@ -2362,10 +2403,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     const SizedBox(height: 4),
                     Text(
                       hint,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                   ],
                 ),
@@ -2415,8 +2453,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             padding: const EdgeInsets.only(left: 16, top: 4),
             decoration: BoxDecoration(
               border: Border(
-                left: BorderSide(
-                    color: Colors.white.withAlpha(25), width: 2),
+                left: BorderSide(color: Colors.white.withAlpha(25), width: 2),
               ),
             ),
             child: Column(
@@ -2458,7 +2495,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   const SizedBox(height: 6),
                   TsundokuTextField(
                     controller: _newListNameController,
-                    placeholder: t.importModal.defaultList(provider: _provider.label),
+                    placeholder: t.importModal.defaultList(
+                      provider: _provider.label,
+                    ),
                   ),
                 ] else ...[
                   Text(
@@ -2473,29 +2512,31 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   DropdownButtonFormField<String>(
                     initialValue: _targetListId,
                     dropdownColor: const Color(0xFF1E2230),
-                    style: const TextStyle(
-                        fontSize: 13, color: Colors.white),
+                    style: const TextStyle(fontSize: 13, color: Colors.white),
                     decoration: InputDecoration(
                       constraints: const BoxConstraints(
-                          minHeight: 36, maxHeight: 36),
+                        minHeight: 36,
+                        maxHeight: 36,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       filled: true,
                       fillColor: const Color(0xFF0F1219),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide:
-                            const BorderSide(color: Color(0x1AFFFFFF)),
+                        borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide:
-                            const BorderSide(color: Color(0x1AFFFFFF)),
+                        borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
-                            color: theme.accent.withAlpha(153)),
+                          color: theme.accent.withAlpha(153),
+                        ),
                       ),
                     ),
                     items: _lists.map((l) {
@@ -2507,7 +2548,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     onChanged: (val) {
                       setState(() => _targetListId = val);
                       _persistPreset();
-                    }),
+                    },
+                  ),
                 ],
               ],
             ),
@@ -2527,9 +2569,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             size: ButtonSize.md,
             loading: _busy,
             onPressed: _busy ? null : _runImport,
-            child: Text(_busy
-                ? t.importModal.importing
-                : t.importModal.start),
+            child: Text(_busy ? t.importModal.importing : t.importModal.start),
           ),
         ),
       ],
@@ -2552,7 +2592,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
-            horizontal: 14, vertical: 8), // px-3.5 py-2
+          horizontal: 14,
+          vertical: 8,
+        ), // px-3.5 py-2
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? activeBg : const Color(0x99181E2C), // bg-card/60
@@ -2568,11 +2610,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon,
-                  size: 14,
-                  color: active
-                      ? (st?.accent ?? Colors.white)
-                      : const Color(0xFF94A3B8)),
+              Icon(
+                icon,
+                size: 14,
+                color: active
+                    ? (st?.accent ?? Colors.white)
+                    : const Color(0xFF94A3B8),
+              ),
               const SizedBox(width: 6),
             ],
             Text(
@@ -2609,7 +2653,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 value: value,
                 activeColor: accentColor ?? const Color(0xFF6366F1),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4)),
+                  borderRadius: BorderRadius.circular(4),
+                ),
                 onChanged: onChanged,
               ),
             ),

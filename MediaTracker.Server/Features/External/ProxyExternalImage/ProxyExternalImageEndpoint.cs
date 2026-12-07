@@ -31,8 +31,17 @@ public static class ProxyExternalImageEndpoint
     /// </summary>
     internal const long MaxImageSizeBytes = 10 * 1024 * 1024;
 
-    /// <summary>Own deadline for the shared download task, independent of any one client's request.</summary>
-    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>Total deadline for the shared download task (covers retries + host queue).</summary>
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(18);
+
+    /// <summary>Per-attempt deadline so a stalled upstream connection triggers a retry instead of burning the whole budget.</summary>
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(7);
+
+    /// <summary>Per-host concurrency cap so preview bursts (e.g. 500+ AniList covers) do not get tarpitted by CDNs.</summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> HostDownloadGates =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private const int MaxConcurrentDownloadsPerHost = 6;
 
     /// <summary>
     /// Browser-side freshness hint, aligned with the server-side TTL: after three days the
@@ -73,68 +82,105 @@ public static class ProxyExternalImageEndpoint
     {
         using var timeout = new CancellationTokenSource(DownloadTimeout);
         var client = httpClientFactory.CreateClient("ExternalImageProxy");
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) ? parsedUri.Host : string.Empty;
+        var gate = string.IsNullOrEmpty(host)
+            ? null
+            : HostDownloadGates.GetOrAdd(host, _ => new SemaphoreSlim(MaxConcurrentDownloadsPerHost, MaxConcurrentDownloadsPerHost));
 
-        for (var attempt = 0; attempt < 2; attempt++)
+        if (gate is not null)
         {
-            string? tempPath = null;
             try
             {
-                using var request = ImageStorageService.CreateImageRequest(url);
-                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-                if (!response.IsSuccessStatusCode)
+                await gate.WaitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return new ProxyImageDownload(false, 504, null);
+            }
+        }
+
+        try
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                string? tempPath = null;
+                try
                 {
-                    var code = (int)response.StatusCode;
-                    // One quick retry on transient CDN throttling / 5xx before giving up.
-                    if (attempt == 0 && (code == 429 || code >= 500))
+                    using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+                    attemptTimeout.CancelAfter(AttemptTimeout);
+                    var attemptToken = attemptTimeout.Token;
+
+                    using var request = ImageStorageService.CreateImageRequest(url);
+                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attemptToken);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var code = (int)response.StatusCode;
+                        // One quick retry on transient CDN throttling / 5xx before giving up.
+                        if (attempt == 0 && (code == 429 || code >= 500))
+                        {
+                            await Task.Delay(250, timeout.Token);
+                            continue;
+                        }
+                        // Error bodies are never cached: a 403/404/429 today says nothing about tomorrow.
+                        return new ProxyImageDownload(false, code, null);
+                    }
+
+                    await using var limited = new SizeLimitedStream(
+                        await response.Content.ReadAsStreamAsync(attemptToken), MaxImageSizeBytes);
+                    await using var tempStream = searchCache.OpenImageTempWriteStream(url);
+                    tempPath = tempStream.Name;
+                    await limited.CopyToAsync(tempStream, attemptToken);
+                    await tempStream.FlushAsync(attemptToken);
+                    await tempStream.DisposeAsync();
+
+                    // An empty body is not a cacheable cover — the upstream answered 200 with nothing.
+                    if (new FileInfo(tempPath).Length == 0)
+                    {
+                        searchCache.DiscardImageTemp(tempPath);
+                        tempPath = null;
+                        return new ProxyImageDownload(false, (int)response.StatusCode, null);
+                    }
+
+                    var finalPath = searchCache.CommitImage(tempPath, url);
+                    tempPath = null;
+                    return new ProxyImageDownload(true, (int)response.StatusCode, finalPath);
+                }
+                catch (OversizedCoverException)
+                {
+                    if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                    return new ProxyImageDownload(false, 413, null);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    // Own overall timeout only: client cancellations never reach this shared task.
+                    if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                    return new ProxyImageDownload(false, 504, null);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Single attempt stalled: clean up temp and retry on a fresh socket if budget remains.
+                    if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                    if (attempt == 0 && !timeout.IsCancellationRequested)
+                    {
+                        continue;
+                    }
+                    return new ProxyImageDownload(false, 504, null);
+                }
+                catch (Exception)
+                {
+                    if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
+                    if (attempt == 0 && !timeout.IsCancellationRequested)
                     {
                         await Task.Delay(250, timeout.Token);
                         continue;
                     }
-                    // Error bodies are never cached: a 403/404/429 today says nothing about tomorrow.
-                    return new ProxyImageDownload(false, code, null);
+                    return new ProxyImageDownload(false, 502, null);
                 }
-
-                await using var limited = new SizeLimitedStream(
-                    await response.Content.ReadAsStreamAsync(timeout.Token), MaxImageSizeBytes);
-                await using var tempStream = searchCache.OpenImageTempWriteStream(url);
-                tempPath = tempStream.Name;
-                await limited.CopyToAsync(tempStream, timeout.Token);
-                await tempStream.FlushAsync(timeout.Token);
-                await tempStream.DisposeAsync();
-
-                // An empty body is not a cacheable cover — the upstream answered 200 with nothing.
-                if (new FileInfo(tempPath).Length == 0)
-                {
-                    searchCache.DiscardImageTemp(tempPath);
-                    tempPath = null;
-                    return new ProxyImageDownload(false, (int)response.StatusCode, null);
-                }
-
-                var finalPath = searchCache.CommitImage(tempPath, url);
-                tempPath = null;
-                return new ProxyImageDownload(true, (int)response.StatusCode, finalPath);
             }
-            catch (OversizedCoverException)
-            {
-                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-                return new ProxyImageDownload(false, 413, null);
-            }
-            catch (OperationCanceledException)
-            {
-                // Own timeout only: client cancellations never reach this shared task.
-                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-                return new ProxyImageDownload(false, 504, null);
-            }
-            catch (Exception)
-            {
-                if (tempPath is not null) searchCache.DiscardImageTemp(tempPath);
-                if (attempt == 0 && !timeout.IsCancellationRequested)
-                {
-                    await Task.Delay(250, timeout.Token);
-                    continue;
-                }
-                return new ProxyImageDownload(false, 502, null);
-            }
+        }
+        finally
+        {
+            gate?.Release();
         }
 
         return new ProxyImageDownload(false, 502, null);

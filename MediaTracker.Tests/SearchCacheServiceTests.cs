@@ -410,6 +410,30 @@ public sealed class SearchCacheServiceTests : IDisposable
         Directory.Exists(ImageDirectory).Should().BeFalse("no temp file was ever created for an upstream 404");
     }
 
+    [Fact]
+    public async Task DownloadAndCacheImage_FirstAttemptThrows_RetriesAndSucceeds()
+    {
+        var attempts = 0;
+        var handler = new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            if (attempts == 1) throw new TaskCanceledException("simulated stall");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new MemoryStream(PngBytes)),
+            };
+        });
+        var factory = new FakeHttpClientFactory(handler);
+
+        var url = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx48.png";
+        var download = await ProxyExternalImageEndpoint.DownloadAndCacheImageAsync(factory, _service, url);
+
+        attempts.Should().Be(2);
+        download.Success.Should().BeTrue();
+        download.StatusCode.Should().Be(200);
+        File.Exists(download.CachePath).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("https://covers.imglib.info/x.jpg", true)]
     [InlineData("image.tmdb.org", true)]

@@ -1,10 +1,13 @@
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 
 /// Widget-тесты `ContextMenu.svelte`: сепаратор, подменю, hold-to-delete,
 /// danger-стиль, закрытие по Esc/вне.
@@ -217,5 +220,133 @@ void main() {
     final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
     expect(tooltip.message, longLabel);
     expect(tooltip.waitDuration, const Duration(milliseconds: 1500));
+  });
+
+  testWidgets(
+      'позиционирование у нижнего правого края через OverlayEntry и ширина без обрезки',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final testContainer = ProviderContainer();
+    addTearDown(testContainer.dispose);
+
+    testContainer.read(contextMenuStoreProvider.notifier).open(790, 590, const [
+      MenuItem(id: 'search', label: 'Поиск тайтлов', icon: 'search'),
+      MenuItem(
+        id: 'open-data-dir',
+        label: 'Открыть папку с данными (data)',
+        icon: 'folder',
+      ),
+      MenuItem.separator(),
+      MenuItem(
+        id: 'exit',
+        label: 'Выход / Управление работой',
+        icon: 'power',
+        kind: 'danger',
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: testContainer,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          home: const Scaffold(
+            body: Stack(
+              children: [
+                SizedBox.expand(),
+                ContextMenu(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final exitFinder = find.text('Выход / Управление работой');
+    expect(exitFinder, findsOneWidget);
+    // Строки помещаются полностью без overflow-Tooltip (ширина расширяется > 248px).
+    expect(find.byType(Tooltip), findsNothing);
+
+    final menuContainer = tester.widgetList<Container>(
+      find.byWidgetPredicate((w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration! as BoxDecoration).color == const Color(0xFF181B24)),
+    );
+    expect(menuContainer, isNotEmpty);
+    final menuRect = tester.getRect(find.byWidget(menuContainer.first));
+    expect(menuRect.width, greaterThan(248.0));
+    expect(menuRect.top, greaterThanOrEqualTo(12.0));
+    expect(menuRect.left, greaterThanOrEqualTo(12.0));
+    expect(menuRect.bottom, lessThanOrEqualTo(600.0 - 16.0 + 0.01));
+    expect(menuRect.right, lessThanOrEqualTo(800.0 - 16.0 + 0.01));
+  });
+
+  testWidgets('LinkContextArea добавляет «Скопировать ссылку» и копирует URL',
+      (tester) async {
+    String? copiedClipboardText;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedClipboardText = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final testContainer = ProviderContainer();
+    addTearDown(testContainer.dispose);
+    testContainer.read(contextMenuStoreProvider.notifier).setAppMenuItemsBuilder(
+      () => const [
+        MenuItem(id: 'search', label: 'Поиск тайтлов', icon: 'search'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: testContainer,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                Center(
+                  child: LinkContextArea(
+                    url: 'https://mangalib.me/ru/manga/123',
+                    child: Text('MangaLib'),
+                  ),
+                ),
+                ContextMenu(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('MangaLib'), buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Скопировать ссылку'), findsOneWidget);
+    expect(find.text('Открыть ссылку в браузере'), findsOneWidget);
+    expect(find.text('Поиск тайтлов'), findsOneWidget);
+
+    final copyY = tester.getTopLeft(find.text('Скопировать ссылку')).dy;
+    final searchY = tester.getTopLeft(find.text('Поиск тайтлов')).dy;
+    expect(copyY, lessThan(searchY));
+
+    await tester.tap(find.text('Скопировать ссылку'));
+    await tester.pumpAndSettle();
+
+    expect(copiedClipboardText, 'https://mangalib.me/ru/manga/123');
+    final toasts = testContainer.read(toastStoreProvider);
+    expect(toasts.map((t) => t.title), contains('Ссылка скопирована'));
   });
 }

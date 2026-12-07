@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/badge.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
@@ -1654,34 +1655,37 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: InkWell(
-                    onTap: () => platformService.openExternalUrl(
-                      'https://steamcommunity.com/dev/apikey',
-                    ),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.externalLink,
-                            size: 13,
-                            color: st.text,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            t.importModal.steamApiKeyLinkLabel,
-                            style: TextStyle(
-                              fontSize: 12,
+                child: LinkContextArea(
+                  url: 'https://steamcommunity.com/dev/apikey',
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: InkWell(
+                      onTap: () => platformService.openExternalUrl(
+                        'https://steamcommunity.com/dev/apikey',
+                      ),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.externalLink,
+                              size: 13,
                               color: st.text,
-                              decoration: TextDecoration.underline,
-                              decorationColor: st.text.withValues(alpha: 0.6),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Text(
+                              t.importModal.steamApiKeyLinkLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: st.text,
+                                decoration: TextDecoration.underline,
+                                decorationColor: st.text.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

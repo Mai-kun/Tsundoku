@@ -16,6 +16,7 @@ import '../../../shared/api/server_restart.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/app_version.dart';
@@ -455,22 +456,25 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.textSecondary,
-                    side: BorderSide(color: theme.borderSubtle),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
+                child: LinkContextArea(
+                  url: split.compareUrl,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.textSecondary,
+                      side: BorderSide(color: theme.borderSubtle),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                     ),
-                  ),
-                  onPressed: () =>
-                      platformService.openExternalUrl(split.compareUrl!),
-                  icon: const Icon(LucideIcons.gitCompare, size: 13),
-                  label: Text(
-                    u.changelogCompareCommits,
-                    style: const TextStyle(fontSize: 12),
+                    onPressed: () =>
+                        platformService.openExternalUrl(split.compareUrl!),
+                    icon: const Icon(LucideIcons.gitCompare, size: 13),
+                    label: Text(
+                      u.changelogCompareCommits,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                 ),
               ),
@@ -763,20 +767,23 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           ),
                         ),
                         if (update.releaseUrl != null && update.releaseUrl!.isNotEmpty)
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textSecondary,
-                              side: BorderSide(color: theme.borderSubtle),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                          LinkContextArea(
+                            url: update.releaseUrl,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: theme.textSecondary,
+                                side: BorderSide(color: theme.borderSubtle),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
+                              onPressed: _isApplying
+                                  ? null
+                                  : () => platformService.openExternalUrl(update.releaseUrl!),
+                              icon: const Icon(LucideIcons.externalLink, size: 14),
+                              label: Text(u.openOnGithub, style: const TextStyle(fontSize: 13)),
                             ),
-                            onPressed: _isApplying
-                                ? null
-                                : () => platformService.openExternalUrl(update.releaseUrl!),
-                            icon: const Icon(LucideIcons.externalLink, size: 14),
-                            label: Text(u.openOnGithub, style: const TextStyle(fontSize: 13)),
                           ),
                       ],
                     ),
@@ -888,16 +895,19 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       update.releaseUrl != null &&
                       update.releaseUrl!.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.accent,
-                        side: BorderSide(color: theme.accent.withAlpha(100)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    LinkContextArea(
+                      url: update.releaseUrl,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.accent,
+                          side: BorderSide(color: theme.accent.withAlpha(100)),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
+                        icon: const Icon(LucideIcons.externalLink, size: 14),
+                        label: Text(u.openOnGithub),
                       ),
-                      onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
-                      icon: const Icon(LucideIcons.externalLink, size: 14),
-                      label: Text(u.openOnGithub),
                     ),
                   ],
                 ],
@@ -1180,19 +1190,22 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                   ],
                   const Spacer(),
                   if (entry.url != null && entry.url!.isNotEmpty)
-                    IconButton(
-                      icon: Icon(
-                        LucideIcons.externalLink,
-                        size: 13,
-                        color: theme.textMuted,
+                    LinkContextArea(
+                      url: entry.url,
+                      child: IconButton(
+                        icon: Icon(
+                          LucideIcons.externalLink,
+                          size: 13,
+                          color: theme.textMuted,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: () =>
+                            platformService.openExternalUrl(entry.url!),
                       ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
-                      ),
-                      onPressed: () =>
-                          platformService.openExternalUrl(entry.url!),
                     ),
                   Icon(
                     _expanded

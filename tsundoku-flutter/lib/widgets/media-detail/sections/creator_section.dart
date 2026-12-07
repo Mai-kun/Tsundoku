@@ -396,6 +396,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     top: BorderSide(color: Color(0x0FFFFFFF))), // /[0.06]
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
@@ -422,22 +423,50 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       // поэтому проверяем ширину вьюпорта (>= 640px), как sm: в Tailwind.
                       final isSm = MediaQuery.sizeOf(context).width >= 640 &&
                           constraints.maxWidth >= 260;
-                      final cardWidth = isSm
-                          ? (constraints.maxWidth - 10) / 2
-                          : constraints.maxWidth;
-                      return Wrap(
-                        spacing: 10, // gap-2.5
-                        runSpacing: 10,
-                        children: [
-                          for (var idx = 0; idx < widget.staff.length; idx++)
-                            SizedBox(
-                              width: cardWidth,
-                              child: _StaffCard(
+                      if (!isSm) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var idx = 0; idx < widget.staff.length; idx++) ...[
+                              if (idx > 0) const SizedBox(height: 10),
+                              _StaffCard(
                                 person: widget.staff[idx],
                                 large: largeStaff,
                                 th: th,
                               ),
+                            ],
+                          ],
+                        );
+                      }
+                      final rowCount = (widget.staff.length + 1) ~/ 2;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var row = 0; row < rowCount; row++) ...[
+                            if (row > 0) const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _StaffCard(
+                                    person: widget.staff[row * 2],
+                                    large: largeStaff,
+                                    th: th,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: row * 2 + 1 < widget.staff.length
+                                      ? _StaffCard(
+                                          person: widget.staff[row * 2 + 1],
+                                          large: largeStaff,
+                                          th: th,
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
                             ),
+                          ],
                         ],
                       );
                     },

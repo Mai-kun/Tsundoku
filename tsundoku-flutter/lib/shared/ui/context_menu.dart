@@ -7,6 +7,8 @@
 /// Overlay Portal (решение #10). i18n holdToDelete — через tProvider.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,10 +68,8 @@ class ContextMenu extends ConsumerStatefulWidget {
 
 class _ContextMenuState extends ConsumerState<ContextMenu>
     with SingleTickerProviderStateMixin {
-  Offset? _renderedPosition;
-  bool _isPositioned = false;
   String? _expandedSubmenu;
-  bool _openSubmenuToLeft = false;
+  OverlayEntry? _overlayEntry;
 
   late final AnimationController _animController = AnimationController(
     vsync: this,
@@ -113,54 +113,63 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
   @override
   void dispose() {
+    _removeOverlayEntry();
     _animController.dispose();
     _menuHold.dispose();
     _panelFocusNode.dispose();
     super.dispose();
   }
 
-  void _resetForOpen(ContextMenuState state) {
+  void _removeOverlayEntry() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  void _syncOverlayEntry() {
+    if (!mounted) return;
+    final state = ref.read(contextMenuStoreProvider);
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null || !state.isOpen) {
+      _removeOverlayEntry();
+      return;
+    }
+    if (_overlayEntry == null) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      _overlayEntry = OverlayEntry(
+        builder: (_) => UncontrolledProviderScope(
+          container: container,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Consumer(
+              builder: (overlayContext, overlayRef, _) {
+                final liveState = overlayRef.watch(contextMenuStoreProvider);
+                if (!liveState.isOpen) return const SizedBox.shrink();
+                return _buildMenuOverlay(overlayContext, liveState);
+              },
+            ),
+          ),
+        ),
+      );
+      overlay.insert(_overlayEntry!);
+    } else {
+      _overlayEntry!.markNeedsBuild();
+    }
+  }
+
+  void _resetForOpen() {
     _menuHold.dispose();
     _animController.reset();
     _heldItem = null;
     _heldItemId = null;
     _hintItemId = null;
     _expandedSubmenu = null;
-    _isPositioned = false;
-    _openSubmenuToLeft = false;
-    _renderedPosition = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      setState(() {
-        _renderedPosition = _updatePosition(state);
-        _isPositioned = true;
-      });
-      _animController.forward(from: 0.0);
+      _syncOverlayEntry();
+      if (ref.read(contextMenuStoreProvider).isOpen) {
+        _animController.forward(from: 0.0);
+      }
     });
-  }
-
-  /// updatePosition(): флип у краёв + clamp 8px 1-в-1.
-  Offset _updatePosition(ContextMenuState state) {
-    const width = 220.0;
-    const height = 200.0;
-    final viewport = MediaQuery.sizeOf(context);
-
-    var x = state.x;
-    var y = state.y;
-
-    if (x + width > viewport.width) {
-      x = x - width;
-    }
-    if (y + height > viewport.height) {
-      y = y - height;
-    }
-
-    final renderedX =
-        x.clamp(8.0, (viewport.width - width - 8) < 8 ? 8.0 : viewport.width - width - 8);
-    final renderedY =
-        y.clamp(8.0, (viewport.height - height - 8) < 8 ? 8.0 : viewport.height - height - 8);
-    _openSubmenuToLeft = renderedX + width + 190 > viewport.width;
-    return Offset(renderedX, renderedY);
   }
 
   void _closeMenu() {
@@ -168,25 +177,8 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     ref.read(contextMenuStoreProvider.notifier).close();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(contextMenuStoreProvider);
+  Widget _buildMenuOverlay(BuildContext context, ContextMenuState state) {
     final t = ref.watch(tProvider);
-
-    // $effect(isOpen): сброс hold/подменю + позиционирование после кадра.
-    if (state.isOpen && (!_wasOpen || !identical(state.items, _lastItems))) {
-      _lastItems = state.items;
-      _resetForOpen(state);
-    } else if (!state.isOpen && _isPositioned) {
-      _isPositioned = false;
-    }
-    _wasOpen = state.isOpen;
-
-    if (!state.isOpen) return const SizedBox.shrink();
-
-    final position = _renderedPosition ?? Offset(state.x, state.y);
-    final isPositioned = _renderedPosition != null;
-
     return TsundokuScrollBarrier(
       child: Stack(
         children: [
@@ -196,11 +188,11 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
             onPointerDown: (_) => _closeMenu(),
             child: const SizedBox.expand(),
           ),
-          Positioned(
-            left: position.dx,
-            top: position.dy,
-            child: Opacity(
-              opacity: isPositioned ? 1.0 : 0.0, // visibility hidden до позиции
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _ContextMenuLayoutDelegate(
+                tapPosition: Offset(state.x, state.y),
+              ),
               child: FadeTransition(
                 opacity: _fadeAnim,
                 child: SlideTransition(
@@ -219,12 +211,12 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
                         title: t.contextMenu.title,
                         onEscape: _closeMenu,
                         expandedSubmenu: _expandedSubmenu,
-                        openSubmenuToLeft: _openSubmenuToLeft,
                         onSubmenuToggle: (id) {
                           setState(() {
                             _expandedSubmenu =
                                 _expandedSubmenu == id ? null : id;
                           });
+                          _overlayEntry?.markNeedsBuild();
                         },
                         onSubmenuClose: () {
                           setState(() => _expandedSubmenu = null);
@@ -239,6 +231,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
                             _heldItem = item;
                             _heldItemId = item.id;
                           });
+                          _overlayEntry?.markNeedsBuild();
                           _menuHold.press();
                         },
                         onHoldRelease: () => _menuHold.release(),
@@ -253,6 +246,70 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(contextMenuStoreProvider);
+    final hasOverlay = Overlay.maybeOf(context, rootOverlay: true) != null;
+
+    if (state.isOpen && (!_wasOpen || !identical(state.items, _lastItems))) {
+      _lastItems = state.items;
+      _resetForOpen();
+    } else if (!state.isOpen && _overlayEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !ref.read(contextMenuStoreProvider).isOpen) {
+          _removeOverlayEntry();
+        }
+      });
+    } else if (state.isOpen && hasOverlay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncOverlayEntry());
+    }
+    _wasOpen = state.isOpen;
+
+    if (!state.isOpen || hasOverlay) return const SizedBox.shrink();
+    return _buildMenuOverlay(context, state);
+  }
+}
+
+class _ContextMenuLayoutDelegate extends SingleChildLayoutDelegate {
+  final Offset tapPosition;
+
+  const _ContextMenuLayoutDelegate({required this.tapPosition});
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints(
+      maxWidth: math.max(0.0, constraints.maxWidth - 28.0),
+      maxHeight: math.max(0.0, constraints.maxHeight - 28.0),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    var dx = tapPosition.dx;
+    if (dx + childSize.width + 16 > size.width) {
+      dx = tapPosition.dx - childSize.width;
+    }
+    dx = dx.clamp(
+      12.0,
+      math.max(12.0, size.width - childSize.width - 16.0),
+    );
+
+    var dy = tapPosition.dy;
+    if (dy + childSize.height + 16 > size.height) {
+      dy = tapPosition.dy - childSize.height;
+    }
+    dy = dy.clamp(
+      12.0,
+      math.max(12.0, size.height - childSize.height - 16.0),
+    );
+
+    return Offset(dx, dy);
+  }
+
+  @override
+  bool shouldRelayout(covariant _ContextMenuLayoutDelegate oldDelegate) =>
+      oldDelegate.tapPosition != tapPosition;
 }
 
 /// Панель меню (items/подменю/hold) — отдельный виджет.
@@ -264,7 +321,6 @@ class _MenuPanel extends StatelessWidget {
   final String title;
   final VoidCallback onEscape;
   final String? expandedSubmenu;
-  final bool openSubmenuToLeft;
   final void Function(String id) onSubmenuToggle;
   final void Function() onSubmenuClose;
   final String? heldItemId;
@@ -282,7 +338,6 @@ class _MenuPanel extends StatelessWidget {
     required this.title,
     required this.onEscape,
     required this.expandedSubmenu,
-    required this.openSubmenuToLeft,
     required this.onSubmenuToggle,
     required this.onSubmenuClose,
     required this.heldItemId,
@@ -291,10 +346,60 @@ class _MenuPanel extends StatelessWidget {
     required this.heldItem,
     required this.onHoldStart,
     required this.onHoldRelease,
-    });
+  });
+
+  double _computePanelWidth(BuildContext context) {
+    const double minWidth = 248.0;
+    const double maxWidth = 340.0;
+    const double horizontalChrome = 34.0; // outer padding 6*2 + item padding 10*2 + border 2
+    const double buffer = 8.0;
+
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final textStyle = DefaultTextStyle.of(context)
+        .style
+        .merge(const TextStyle(fontSize: 13));
+
+    double maxNeeded = minWidth;
+    void measureItem(MenuItem item, {bool isSubmenuChild = false}) {
+      if (item.kind == 'separator') return;
+      final label = item.label ?? '';
+      if (label.isEmpty) return;
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: textStyle),
+        maxLines: 1,
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout();
+      final iconSpace = item.icon != null ? 25.0 : 0.0;
+      final chevronSpace =
+          (item.children?.isNotEmpty ?? false) ? 16.0 : 0.0;
+      final indentSpace = isSubmenuChild ? 12.0 : 0.0;
+      final needed = painter.width +
+          iconSpace +
+          chevronSpace +
+          indentSpace +
+          horizontalChrome +
+          buffer;
+      if (needed > maxNeeded) {
+        maxNeeded = needed;
+      }
+    }
+
+    for (final item in items) {
+      measureItem(item);
+      if (item.children != null && expandedSubmenu == item.id) {
+        for (final sub in item.children!) {
+          measureItem(sub, isSubmenuChild: true);
+        }
+      }
+    }
+    return maxNeeded.clamp(minWidth, maxWidth);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final panelWidth = _computePanelWidth(context);
     return KeyboardListener(
       focusNode: focusNode,
       onKeyEvent: (event) {
@@ -305,7 +410,7 @@ class _MenuPanel extends StatelessWidget {
       },
       child: Container(
         // .context-menu: bg/border/radius/padding/min-max/shadow/шрифт 1-в-1.
-        width: 220,
+        width: panelWidth,
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: _menuBg,
@@ -317,17 +422,19 @@ class _MenuPanel extends StatelessWidget {
             BoxShadow(color: Color(0x0DFFFFFF)),
           ],
         ),
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final item in items)
-              if (item.kind == 'separator')
-                const _Separator()
-              else
-                _buildItem(context, item),
-          ],
+        constraints: const BoxConstraints(minWidth: 248, maxWidth: 340),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in items)
+                if (item.kind == 'separator')
+                  const _Separator()
+                else
+                  _buildItem(context, item),
+            ],
+          ),
         ),
       ),
     );
@@ -342,7 +449,6 @@ class _MenuPanel extends StatelessWidget {
     if (isSubmenu) {
       return _SubmenuWrapper(
         isExpanded: isExpanded,
-        flyoutLeft: openSubmenuToLeft,
         trigger: _MenuItemButton(
           label: item.label ?? '',
           icon: icon,
@@ -481,13 +587,11 @@ class _MenuItemButton extends StatelessWidget {
 
 class _SubmenuWrapper extends StatelessWidget {
   final bool isExpanded;
-  final bool flyoutLeft;
   final Widget trigger;
   final List<Widget> children;
 
   const _SubmenuWrapper({
     required this.isExpanded,
-    required this.flyoutLeft,
     required this.trigger,
     required this.children,
   });
@@ -634,8 +738,9 @@ class _EllipsisTooltipText extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!constraints.hasBoundedWidth) return textWidget;
+        final resolvedStyle = DefaultTextStyle.of(context).style.merge(style);
         final painter = TextPainter(
-          text: TextSpan(text: label, style: style),
+          text: TextSpan(text: label, style: resolvedStyle),
           maxLines: 1,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),

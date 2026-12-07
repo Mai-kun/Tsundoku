@@ -15,6 +15,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
+import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
@@ -849,22 +850,25 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.textSecondary,
-                          side: BorderSide(color: theme.borderSubtle),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () =>
-                            platformService.openExternalUrl('/api/docs'),
-                        icon: const Icon(LucideIcons.externalLink, size: 13),
-                        label: Text(
-                          t.settingsModal.apiTokens.docsButton,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600),
+                      LinkContextArea(
+                        url: ref.read(apiClientProvider).absoluteUrl('/api/docs'),
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textSecondary,
+                            side: BorderSide(color: theme.borderSubtle),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: () =>
+                              platformService.openExternalUrl('/api/docs'),
+                          icon: const Icon(LucideIcons.externalLink, size: 13),
+                          label: Text(
+                            t.settingsModal.apiTokens.docsButton,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ),
                       if (_tokens.isNotEmpty)

@@ -288,7 +288,9 @@ class _CastSectionState extends ConsumerState<CastSection> {
     final overflowEntries = mainPool.skip(portraitEntries.length).toList();
     final supporting = _supportingEntries(display);
     final hasSupporting = supporting.isNotEmpty;
-    final hasVoiceActors = display.voiceMode;
+    final hasVoiceActors = display.voiceMode &&
+        (overflowEntries.any((e) => e.sub != null) ||
+            supporting.any((e) => e.sub != null));
 
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -413,30 +415,24 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 ],
               )
             else
-              // Flat payloads (манга, книги): две компактные колонки (grid-cols-1 md:grid-cols-2).
+              // Flat payloads (манга, книги, без сэйю): две компактные колонки.
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final isMd = constraints.maxWidth >= 600;
-                  final itemWidth = isMd ? (constraints.maxWidth - 24) / 2 : constraints.maxWidth;
+                  // В правой колонке OverviewTab ширина блока ~380-450px на десктопе,
+                  // поэтому проверяем ширину вьюпорта (>= 640px), как в CreatorSection.
+                  final isTwoCol = MediaQuery.sizeOf(context).width >= 640 &&
+                      constraints.maxWidth >= 260;
+                  final isRu = ref.read(i18nProvider).wire == 'ru';
                   return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (overflowEntries.isNotEmpty)
-                        Wrap(
-                          spacing: 24, // gap-x-6
-                          runSpacing: 8, // gap-y-2
-                          children: [
-                            for (final entry in overflowEntries)
-                              SizedBox(
-                                width: itemWidth,
-                                child: _RowEntry(
-                                  entry: entry,
-                                  large: large,
-                                  th: th,
-                                  isRu: ref.read(i18nProvider).wire == 'ru',
-                                ),
-                              ),
-                          ],
+                        _buildCompactGrid(
+                          overflowEntries,
+                          isTwoCol: isTwoCol,
+                          large: large,
+                          th: th,
+                          isRu: isRu,
                         ),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 200),
@@ -450,21 +446,12 @@ class _CastSectionState extends ConsumerState<CastSection> {
                               ? Padding(
                                   padding: EdgeInsets.only(
                                       top: overflowEntries.isNotEmpty ? 8 : 0),
-                                  child: Wrap(
-                                    spacing: 24,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final entry in supporting)
-                                        SizedBox(
-                                          width: itemWidth,
-                                          child: _RowEntry(
-                                            entry: entry,
-                                            large: large,
-                                            th: th,
-                                            isRu: ref.read(i18nProvider).wire == 'ru',
-                                          ),
-                                        ),
-                                    ],
+                                  child: _buildCompactGrid(
+                                    supporting,
+                                    isTwoCol: isTwoCol,
+                                    large: large,
+                                    th: th,
+                                    isRu: isRu,
                                   ),
                                 )
                               : const SizedBox.shrink(),
@@ -477,6 +464,59 @@ class _CastSectionState extends ConsumerState<CastSection> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildCompactGrid(
+    List<_CastEntry> entries, {
+    required bool isTwoCol,
+    required bool large,
+    required TsundokuTheme th,
+    required bool isRu,
+  }) {
+    if (!isTwoCol) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _RowEntry(entry: entries[i], large: large, th: th, isRu: isRu),
+          ],
+        ],
+      );
+    }
+    final rowCount = (entries.length + 1) ~/ 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var row = 0; row < rowCount; row++) ...[
+          if (row > 0) const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _RowEntry(
+                  entry: entries[row * 2],
+                  large: large,
+                  th: th,
+                  isRu: isRu,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: row * 2 + 1 < entries.length
+                    ? _RowEntry(
+                        entry: entries[row * 2 + 1],
+                        large: large,
+                        th: th,
+                        isRu: isRu,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

@@ -231,6 +231,46 @@
     "emptyFilter": "No titles match the current filters",
     "cancel": "Cancel",
     "commitButton": "Import selected ({count: num})",
-    "committing": "Importing..."
+    "committing": "Importing...",
+    "presetAll": "Select all",
+    "presetNone": "None",
+    "presetOnlyCompletedGame": "Only completed",
+    "presetOnlyCompletedVideo": "Only watched",
+    "presetOnlyCompletedReading": "Only read",
+    "presetOnlyCompletedMixed": "Only completed",
+    "hintOnlyCompletedGame": "«Completed» is checked by default. Add the rest manually.",
+    "hintOnlyCompletedVideo": "«Watched» is checked by default. Add the rest manually.",
+    "hintOnlyCompletedReading": "«Read» is checked by default. Add the rest manually.",
+    "hintOnlyCompletedMixed": "Completed titles are checked by default. Add the rest manually.",
+    "statuses": {
+      "game": {
+        "inProgress": "Playing",
+        "completed": "Completed",
+        "planned": "Plan to play",
+        "onHold": "On hold",
+        "dropped": "Dropped"
+      },
+      "video": {
+        "inProgress": "Watching",
+        "completed": "Watched",
+        "planned": "Plan to watch",
+        "onHold": "On hold",
+        "dropped": "Dropped"
+      },
+      "reading": {
+        "inProgress": "Reading",
+        "completed": "Read",
+        "planned": "Plan to read",
+        "onHold": "On hold",
+        "dropped": "Dropped"
+      },
+      "mixed": {
+        "inProgress": "Reading / Watching",
+        "completed": "Completed",
+        "planned": "Planned",
+        "onHold": "On hold",
+        "dropped": "Dropped"
+      }
+    }
   }
 }

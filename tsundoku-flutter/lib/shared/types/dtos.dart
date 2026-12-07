@@ -811,6 +811,7 @@ class ParsedMediaItemDto {
   final String? completedAt;
   final String? updatedAt;
   final String? createdAt;
+  final int? playtimeMinutes;
 
   const ParsedMediaItemDto({
     required this.title,
@@ -866,6 +867,7 @@ class ParsedMediaItemDto {
     this.completedAt,
     this.updatedAt,
     this.createdAt,
+    this.playtimeMinutes,
   });
 
   ParsedMediaItemDto copyWith({String? resolutionAction, int? status}) =>
@@ -923,6 +925,7 @@ class ParsedMediaItemDto {
         completedAt: completedAt,
         updatedAt: updatedAt,
         createdAt: createdAt,
+        playtimeMinutes: playtimeMinutes,
       );
 
   static int _parseStatus(Object? raw) {
@@ -1013,6 +1016,7 @@ class ParsedMediaItemDto {
         completedAt: json['completedAt'] as String?,
         updatedAt: json['updatedAt'] as String?,
         createdAt: json['createdAt'] as String?,
+        playtimeMinutes: (json['playtimeMinutes'] as num?)?.toInt(),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1075,6 +1079,7 @@ class ParsedMediaItemDto {
     if (completedAt != null) 'completedAt': completedAt,
     if (updatedAt != null) 'updatedAt': updatedAt,
     if (createdAt != null) 'createdAt': createdAt,
+    if (playtimeMinutes != null) 'playtimeMinutes': playtimeMinutes,
   };
 }
 

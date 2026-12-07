@@ -616,14 +616,23 @@ class Translations$contextMenu$en {
 	/// en: 'Copy image to clipboard'
 	String get copyImage => 'Copy image to clipboard';
 
+	/// en: 'Copy link'
+	String get copyLink => 'Copy link';
+
 	/// en: 'Copy title'
 	String get copyTitle => 'Copy title';
+
+	/// en: 'Link copied'
+	String get linkCopied => 'Link copied';
 
 	/// en: 'Open data folder'
 	String get openDataDir => 'Open data folder';
 
 	/// en: 'Open in browser (Zen)'
 	String get openInBrowser => 'Open in browser (Zen)';
+
+	/// en: 'Open link in browser'
+	String get openLinkInBrowser => 'Open link in browser';
 
 	/// Context menu item to open the title page on external provider {source}
 	///
@@ -5310,6 +5319,38 @@ class Translations$importModal$preview$en {
 
 	/// en: 'Importing...'
 	String get committing => 'Importing...';
+
+	/// en: 'Select all'
+	String get presetAll => 'Select all';
+
+	/// en: 'None'
+	String get presetNone => 'None';
+
+	/// en: 'Only completed'
+	String get presetOnlyCompletedGame => 'Only completed';
+
+	/// en: 'Only watched'
+	String get presetOnlyCompletedVideo => 'Only watched';
+
+	/// en: 'Only read'
+	String get presetOnlyCompletedReading => 'Only read';
+
+	/// en: 'Only completed'
+	String get presetOnlyCompletedMixed => 'Only completed';
+
+	/// en: '«Completed» is checked by default. Add the rest manually.'
+	String get hintOnlyCompletedGame => '«Completed» is checked by default. Add the rest manually.';
+
+	/// en: '«Watched» is checked by default. Add the rest manually.'
+	String get hintOnlyCompletedVideo => '«Watched» is checked by default. Add the rest manually.';
+
+	/// en: '«Read» is checked by default. Add the rest manually.'
+	String get hintOnlyCompletedReading => '«Read» is checked by default. Add the rest manually.';
+
+	/// en: 'Completed titles are checked by default. Add the rest manually.'
+	String get hintOnlyCompletedMixed => 'Completed titles are checked by default. Add the rest manually.';
+
+	late final Translations$importModal$preview$statuses$en statuses = Translations$importModal$preview$statuses$en.internal(_root);
 }
 
 // Path: searchModal.actions
@@ -6627,6 +6668,19 @@ class Translations$createModal$fields$bookFormats$en {
 	String get web_novel => 'Web Novel';
 }
 
+// Path: importModal.preview.statuses
+class Translations$importModal$preview$statuses$en {
+	Translations$importModal$preview$statuses$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	late final Translations$importModal$preview$statuses$game$en game = Translations$importModal$preview$statuses$game$en.internal(_root);
+	late final Translations$importModal$preview$statuses$video$en video = Translations$importModal$preview$statuses$video$en.internal(_root);
+	late final Translations$importModal$preview$statuses$reading$en reading = Translations$importModal$preview$statuses$reading$en.internal(_root);
+	late final Translations$importModal$preview$statuses$mixed$en mixed = Translations$importModal$preview$statuses$mixed$en.internal(_root);
+}
+
 // Path: settingsModal.apiTokens.policyModes
 class Translations$settingsModal$apiTokens$policyModes$en {
 	Translations$settingsModal$apiTokens$policyModes$en.internal(this._root);
@@ -7271,6 +7325,102 @@ class Translations$stats$taste$traits$en {
 	String get warmhearted_tales => 'Warmhearted tales';
 }
 
+// Path: importModal.preview.statuses.game
+class Translations$importModal$preview$statuses$game$en {
+	Translations$importModal$preview$statuses$game$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Playing'
+	String get inProgress => 'Playing';
+
+	/// en: 'Completed'
+	String get completed => 'Completed';
+
+	/// en: 'Plan to play'
+	String get planned => 'Plan to play';
+
+	/// en: 'On hold'
+	String get onHold => 'On hold';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+}
+
+// Path: importModal.preview.statuses.video
+class Translations$importModal$preview$statuses$video$en {
+	Translations$importModal$preview$statuses$video$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Watching'
+	String get inProgress => 'Watching';
+
+	/// en: 'Watched'
+	String get completed => 'Watched';
+
+	/// en: 'Plan to watch'
+	String get planned => 'Plan to watch';
+
+	/// en: 'On hold'
+	String get onHold => 'On hold';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+}
+
+// Path: importModal.preview.statuses.reading
+class Translations$importModal$preview$statuses$reading$en {
+	Translations$importModal$preview$statuses$reading$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Reading'
+	String get inProgress => 'Reading';
+
+	/// en: 'Read'
+	String get completed => 'Read';
+
+	/// en: 'Plan to read'
+	String get planned => 'Plan to read';
+
+	/// en: 'On hold'
+	String get onHold => 'On hold';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+}
+
+// Path: importModal.preview.statuses.mixed
+class Translations$importModal$preview$statuses$mixed$en {
+	Translations$importModal$preview$statuses$mixed$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Reading / Watching'
+	String get inProgress => 'Reading / Watching';
+
+	/// en: 'Completed'
+	String get completed => 'Completed';
+
+	/// en: 'Planned'
+	String get planned => 'Planned';
+
+	/// en: 'On hold'
+	String get onHold => 'On hold';
+
+	/// en: 'Dropped'
+	String get dropped => 'Dropped';
+}
+
 // Path: stats.taste.personas.action_junkie
 class Translations$stats$taste$personas$action_junkie$en {
 	Translations$stats$taste$personas$action_junkie$en.internal(this._root);
@@ -7729,9 +7879,12 @@ extension on Translations {
 			'contextMenu.copy' => 'Copy',
 			'contextMenu.copyCoverUrl' => 'Copy cover link',
 			'contextMenu.copyImage' => 'Copy image to clipboard',
+			'contextMenu.copyLink' => 'Copy link',
 			'contextMenu.copyTitle' => 'Copy title',
+			'contextMenu.linkCopied' => 'Link copied',
 			'contextMenu.openDataDir' => 'Open data folder',
 			'contextMenu.openInBrowser' => 'Open in browser (Zen)',
+			'contextMenu.openLinkInBrowser' => 'Open link in browser',
 			'contextMenu.openOnSource' => ({required String source}) => 'Open on ${source}',
 			'contextMenu.openTitleFolder' => 'Open title folder',
 			'contextMenu.posterMissing' => 'Local poster file not found',
@@ -8124,11 +8277,11 @@ extension on Translations {
 			'detail.starAria' => ({required num score}) => 'Rate ${score}',
 			'detail.startDateLabel' => 'Start date',
 			'detail.startedLabel' => 'Started',
+			_ => null,
+		} ?? switch (path) {
 			'detail.statusAnnounced' => 'Announced',
 			'detail.statusFinished' => 'Finished',
 			'detail.statusOngoing' => 'Ongoing',
-			_ => null,
-		} ?? switch (path) {
 			'detail.statusWithValue' => ({required String status}) => 'Status: ${status}',
 			'detail.synopsisTitle' => 'Synopsis',
 			'detail.tabEpisodes' => 'Episodes',
@@ -8625,6 +8778,38 @@ extension on Translations {
 			'importModal.preview.cancel' => 'Cancel',
 			'importModal.preview.commitButton' => ({required num count}) => 'Import selected (${count})',
 			'importModal.preview.committing' => 'Importing...',
+			'importModal.preview.presetAll' => 'Select all',
+			'importModal.preview.presetNone' => 'None',
+			'importModal.preview.presetOnlyCompletedGame' => 'Only completed',
+			'importModal.preview.presetOnlyCompletedVideo' => 'Only watched',
+			'importModal.preview.presetOnlyCompletedReading' => 'Only read',
+			'importModal.preview.presetOnlyCompletedMixed' => 'Only completed',
+			'importModal.preview.hintOnlyCompletedGame' => '«Completed» is checked by default. Add the rest manually.',
+			'importModal.preview.hintOnlyCompletedVideo' => '«Watched» is checked by default. Add the rest manually.',
+			'importModal.preview.hintOnlyCompletedReading' => '«Read» is checked by default. Add the rest manually.',
+			'importModal.preview.hintOnlyCompletedMixed' => 'Completed titles are checked by default. Add the rest manually.',
+			'importModal.preview.statuses.game.inProgress' => 'Playing',
+			'importModal.preview.statuses.game.completed' => 'Completed',
+			'importModal.preview.statuses.game.planned' => 'Plan to play',
+			_ => null,
+		} ?? switch (path) {
+			'importModal.preview.statuses.game.onHold' => 'On hold',
+			'importModal.preview.statuses.game.dropped' => 'Dropped',
+			'importModal.preview.statuses.video.inProgress' => 'Watching',
+			'importModal.preview.statuses.video.completed' => 'Watched',
+			'importModal.preview.statuses.video.planned' => 'Plan to watch',
+			'importModal.preview.statuses.video.onHold' => 'On hold',
+			'importModal.preview.statuses.video.dropped' => 'Dropped',
+			'importModal.preview.statuses.reading.inProgress' => 'Reading',
+			'importModal.preview.statuses.reading.completed' => 'Read',
+			'importModal.preview.statuses.reading.planned' => 'Plan to read',
+			'importModal.preview.statuses.reading.onHold' => 'On hold',
+			'importModal.preview.statuses.reading.dropped' => 'Dropped',
+			'importModal.preview.statuses.mixed.inProgress' => 'Reading / Watching',
+			'importModal.preview.statuses.mixed.completed' => 'Completed',
+			'importModal.preview.statuses.mixed.planned' => 'Planned',
+			'importModal.preview.statuses.mixed.onHold' => 'On hold',
+			'importModal.preview.statuses.mixed.dropped' => 'Dropped',
 			'library.collectionLabel' => 'Media library',
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
@@ -8641,8 +8826,6 @@ extension on Translations {
 			'navigation.history' => 'History',
 			'navigation.home' => 'Home',
 			'navigation.lists' => 'Lists',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.mainLabel' => 'Main navigation',
 			'navigation.manga' => 'Manga',
 			'navigation.movie' => 'Movies',
@@ -9122,6 +9305,8 @@ extension on Translations {
 			'staleTriage.threshold365' => '1 year (365 d)',
 			'staleTriage.threshold90' => '90 days (3 mo)',
 			'staleTriage.toastDropped' => 'Marked as dropped',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.toastFocus' => 'Returned to focus',
 			'staleTriage.toastOnHold' => 'Paused',
 			'staleTriage.toastPlanned' => 'Moved to planned',
@@ -9155,8 +9340,6 @@ extension on Translations {
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
 			'stats.completed' => 'Completed',
-			_ => null,
-		} ?? switch (path) {
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',

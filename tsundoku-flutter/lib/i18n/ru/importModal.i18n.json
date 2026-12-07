@@ -235,6 +235,46 @@
     "emptyFilter": "По текущим фильтрам тайтлов не найдено",
     "cancel": "Отмена",
     "commitButton": "Импортировать выбранные ({count: num})",
-    "committing": "Импортируем..."
+    "committing": "Импортируем...",
+    "presetAll": "Выбрать всё",
+    "presetNone": "Ничего",
+    "presetOnlyCompletedGame": "Только пройденное",
+    "presetOnlyCompletedVideo": "Только просмотренное",
+    "presetOnlyCompletedReading": "Только прочитанное",
+    "presetOnlyCompletedMixed": "Только завершённое",
+    "hintOnlyCompletedGame": "По умолчанию отмечено «Пройдено». Остальное добавьте вручную.",
+    "hintOnlyCompletedVideo": "По умолчанию отмечено «Просмотрено». Остальное добавьте вручную.",
+    "hintOnlyCompletedReading": "По умолчанию отмечено «Прочитано». Остальное добавьте вручную.",
+    "hintOnlyCompletedMixed": "По умолчанию отмечены завершённые тайтлы. Остальное добавьте вручную.",
+    "statuses": {
+      "game": {
+        "inProgress": "Играю",
+        "completed": "Пройдено",
+        "planned": "В планах",
+        "onHold": "Отложено",
+        "dropped": "Брошено"
+      },
+      "video": {
+        "inProgress": "Смотрю",
+        "completed": "Просмотрено",
+        "planned": "В планах",
+        "onHold": "Отложено",
+        "dropped": "Брошено"
+      },
+      "reading": {
+        "inProgress": "Читаю",
+        "completed": "Прочитано",
+        "planned": "В планах",
+        "onHold": "Отложено",
+        "dropped": "Брошено"
+      },
+      "mixed": {
+        "inProgress": "Читаю / Смотрю",
+        "completed": "Завершено",
+        "planned": "В планах",
+        "onHold": "Отложено",
+        "dropped": "Брошено"
+      }
+    }
   }
 }

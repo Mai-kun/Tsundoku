@@ -7,17 +7,21 @@ using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Features.Media.Import.Parsers;
+using MediaTracker.Server.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace MediaTracker.Tests;
 
 public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public ImportRedesignTests(CustomWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -168,5 +172,196 @@ public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
         games.Single(g => g.Title == "Hades II").SourceListName.Should().Be("Недавно запускались");
         games.Single(g => g.Title == "Portal 2").SourceListName.Should().Be("Играл");
         games.Single(g => g.Title == "Backlog Game").SourceListName.Should().Be("Не запускались (0 ч.)");
+    }
+
+    [Fact]
+    public async Task SteamPlaytime_PreservesMinutesWithoutDoubleDivisionAndSavesExactHours()
+    {
+        const string ownedGamesJson = """
+        {
+          "response": {
+            "games": [
+              { "appid": 381210, "name": "Dead by Daylight", "playtime_forever": 86400 },
+              { "appid": 588650, "name": "Dead Cells", "playtime_forever": 7200 },
+              { "appid": 999999, "name": "Short Session", "playtime_forever": 6 }
+            ]
+          }
+        }
+        """;
+
+        var parsed = SteamLibraryParser.Parse(ownedGamesJson);
+        parsed.Should().HaveCount(3);
+
+        var dbd = parsed.Single(g => g.Title == "Dead by Daylight");
+        dbd.PlaytimeMinutes.Should().Be(86400);
+        dbd.CurrentProgress.Should().Be(1440);
+
+        var cells = parsed.Single(g => g.Title == "Dead Cells");
+        cells.PlaytimeMinutes.Should().Be(7200);
+        cells.CurrentProgress.Should().Be(120);
+
+        var shortSession = parsed.Single(g => g.Title == "Short Session");
+        shortSession.PlaytimeMinutes.Should().Be(6);
+        shortSession.CurrentProgress.Should().Be(0);
+
+        var uniqueTitle = $"Dead by Daylight {Guid.NewGuid():N}";
+        var commitItem = dbd with { Title = uniqueTitle, ExternalId = $"steam-test-{Guid.NewGuid():N}" };
+        var commitRes = await _client.PostAsJsonAsync(
+            "/api/media/import/commit",
+            new ImportCommitRequest([commitItem], SkipDuplicates: true),
+            JsonOptions);
+        commitRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = (await db.LoadAllMediaItemsAsync())
+            .OfType<VideoGame>()
+            .Single(g => g.Title == uniqueTitle);
+        saved.HoursPlayed.Should().Be(1440);
+    }
+
+    [Fact]
+    public void SteamMissingCollectionGames_RecoverFromLocalConfigAndManifestAndPrioritizeStatusCollections()
+    {
+        // App 3862670 is in BOTH "Избранное" (listed first) and "Пройдено":
+        // "Пройдено" must win so completed games aren't stolen by "Избранное".
+        // App 1426210 (It Takes Two Friend's Pass) is missing from GetOwnedGames.
+        const string cloudJson = """
+        [
+          ["user-collections.favorite", { "value": "{\"id\":\"favorite\",\"name\":\"Избранное\",\"added\":[3862670,72850]}" }],
+          ["user-collections.from-tag-Пройдено", { "value": "{\"id\":\"from-tag-Пройдено\",\"name\":\"Пройдено\",\"added\":[3862670,1426210]}" }],
+          ["user-collections.uc-deleted", { "is_deleted": true, "value": "{\"id\":\"uc-deleted\",\"name\":\"Удалённая\",\"added\":[999]}" }]
+        ]
+        """;
+
+        var collections = SteamCollectionReader.ParseCloudStorageJson(cloudJson);
+        collections.Should().ContainKey("3862670").WhoseValue.Should().Be("Пройдено");
+        collections.Should().ContainKey("72850").WhoseValue.Should().Be("Избранное");
+        collections.Should().ContainKey("1426210").WhoseValue.Should().Be("Пройдено");
+        collections.Should().NotContainKey("999");
+
+        const string localConfigVdf = """
+        "UserLocalConfigStore"
+        {
+            "Software"
+            {
+                "Valve"
+                {
+                    "Steam"
+                    {
+                        "apps"
+                        {
+                            "1426210"
+                            {
+                                "LastPlayed"		"1795972831"
+                                "Playtime2wks"		"680"
+                                "Playtime"		"818"
+                            }
+                            "3862670"
+                            {
+                                "LastPlayed"		"1773184069"
+                                "Playtime"		"186"
+                            }
+                        }
+                    }
+                }
+            }
+            "apps"
+            {
+                "1426210"
+                {
+                    "Playtime"		"999999"
+                }
+            }
+        }
+        """;
+
+        var localStats = SteamCollectionReader.ParseLocalConfigVdf(localConfigVdf);
+        localStats.Should().ContainKey("1426210");
+        localStats["1426210"].PlaytimeMinutes.Should().Be(818);
+        localStats["1426210"].Playtime2WeeksMinutes.Should().Be(680);
+        localStats["1426210"].LastPlayedUtc.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1795972831).UtcDateTime);
+
+        const string manifestAcf = """
+        "AppState"
+        {
+            "appid"		"1426210"
+            "name"		"It Takes Two Friend's Pass"
+        }
+        """;
+        SteamCollectionReader.ParseAppManifestName(manifestAcf).Should().Be("It Takes Two Friend's Pass");
+
+        const string libraryFoldersVdf = """
+        "libraryfolders"
+        {
+            "0"
+            {
+                "path"		"C:\\Program Files (x86)\\Steam"
+            }
+            "1"
+            {
+                "path"		"H:\\SteamLibrary"
+            }
+        }
+        """;
+        SteamCollectionReader.ParseLibraryFoldersVdf(libraryFoldersVdf).Should().BeEquivalentTo(
+            [@"C:\Program Files (x86)\Steam", @"H:\SteamLibrary"]);
+
+        const string ownedGamesJson = """
+        {
+          "response": {
+            "games": [
+              { "appid": 3862670, "name": "Shelldiver", "playtime_forever": 186 },
+              { "appid": 72850, "name": "Skyrim", "playtime_forever": 3600 }
+            ]
+          }
+        }
+        """;
+
+        var resolvedNames = new Dictionary<string, string>
+        {
+            ["1426210"] = "It Takes Two Friend's Pass"
+        };
+
+        var games = SteamLibraryParser.Parse(
+            ownedGamesJson,
+            minPlaytimeMinutes: 0,
+            collectionsByAppId: collections,
+            localAppStats: localStats,
+            resolvedNamesByAppId: resolvedNames,
+            includeMissingCollectionApps: true);
+
+        games.Should().HaveCount(3);
+        var itTakesTwo = games.Single(g => g.ExternalId == "1426210");
+        itTakesTwo.Title.Should().Be("It Takes Two Friend's Pass");
+        itTakesTwo.SourceListName.Should().Be("Пройдено");
+        itTakesTwo.Status.Should().Be(MediaStatus.Completed);
+        itTakesTwo.PlaytimeMinutes.Should().Be(818);
+        itTakesTwo.CurrentProgress.Should().Be(14);
+        itTakesTwo.UpdatedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(1795972831).UtcDateTime);
+        itTakesTwo.CoverUrl.Should().Be("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1426210/library_600x900.jpg");
+
+        var shelldiver = games.Single(g => g.ExternalId == "3862670");
+        shelldiver.SourceListName.Should().Be("Пройдено");
+        shelldiver.Status.Should().Be(MediaStatus.Completed);
+    }
+
+    [Fact]
+    public void SteamRealLocalFiles_KeepAll65CompletedGamesIncludingItTakesTwo()
+    {
+        const string steamId64 = "76561198361073991";
+        var localData = SteamCollectionReader.ReadLocalAccountData(steamId64);
+        if (localData.CollectionsByAppId.Count == 0) return;
+
+        var completedIds = localData.CollectionsByAppId
+            .Where(kvp => kvp.Value == "Пройдено")
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        completedIds.Should().HaveCount(65);
+        completedIds.Should().Contain("1426210");
+        completedIds.Should().Contain("3862670");
+        localData.AppStatsByAppId.Should().ContainKey("1426210");
+        localData.AppStatsByAppId["1426210"].PlaytimeMinutes.Should().Be(818);
     }
 }

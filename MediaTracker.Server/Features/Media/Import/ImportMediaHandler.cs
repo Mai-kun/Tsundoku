@@ -641,14 +641,109 @@ public sealed class ImportMediaHandler(
             throw new FormatException("Could not resolve this profile to a SteamID64.");
 
         var keyParameter = string.IsNullOrWhiteSpace(key) ? "" : $"&key={Uri.EscapeDataString(key)}";
-        var result = await api.GetAsync($"https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?steamid={Uri.EscapeDataString(steamId)}&include_appinfo=true&include_played_free_games=true{keyParameter}", ct);
+        var result = await api.GetAsync(
+            $"https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?steamid={Uri.EscapeDataString(steamId)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&skip_unvetted_apps=0{keyParameter}",
+            ct);
         result.EnsureSuccessStatusCode();
         var json = await result.Content.ReadAsStringAsync(ct);
         var minPlaytimeMinutes = minPlaytimeMinutesOption is > 0 ? minPlaytimeMinutesOption.Value : 0;
-        var collections = SteamCollectionReader.ReadLocalCollections(steamId);
-        var games = SteamLibraryParser.Parse(json, minPlaytimeMinutes, collections);
+        var localData = SteamCollectionReader.ReadLocalAccountData(steamId);
+        var ownedAppIds = SteamLibraryParser.ExtractOwnedAppIds(json);
+        var missingAppIds = localData.CollectionsByAppId.Keys
+            .Where(id => !ownedAppIds.Contains(id))
+            .ToList();
+        var resolvedNames = await ResolveMissingSteamAppNamesAsync(api, localData.SteamRoot, missingAppIds, ct);
+        var games = SteamLibraryParser.Parse(
+            json,
+            minPlaytimeMinutes,
+            localData.CollectionsByAppId,
+            localData.AppStatsByAppId,
+            resolvedNames,
+            includeMissingCollectionApps: true);
         if (games.Count == 0) throw new FormatException("Steam returned no games. Check that the profile and game details are public.");
         return (steamId, games);
+    }
+
+    private static async Task<IReadOnlyDictionary<string, string>> ResolveMissingSteamAppNamesAsync(
+        HttpClient api,
+        string? steamRoot,
+        IEnumerable<string> missingAppIds,
+        CancellationToken ct)
+    {
+        var missing = missingAppIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (missing.Count == 0)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        var resolved = new Dictionary<string, string>(
+            SteamCollectionReader.ReadInstalledAppNames(steamRoot, missing),
+            StringComparer.Ordinal);
+
+        var remaining = missing.Where(id => !resolved.ContainsKey(id)).ToList();
+        if (remaining.Count == 0)
+        {
+            return resolved;
+        }
+
+        var fetched = new global::System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        await Parallel.ForEachAsync(
+            remaining,
+            new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+            async (appId, token) =>
+            {
+                var name = await FetchSteamStoreAppNameAsync(api, appId, token);
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    fetched[appId] = name;
+                }
+            });
+
+        foreach (var kvp in fetched)
+        {
+            resolved[kvp.Key] = kvp.Value;
+        }
+
+        return resolved;
+    }
+
+    internal static async Task<string?> FetchSteamStoreAppNameAsync(HttpClient api, string appId, CancellationToken ct)
+    {
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+            using var req = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"https://store.steampowered.com/api/appdetails?appids={Uri.EscapeDataString(appId)}");
+            req.Headers.TryAddWithoutValidation("Cookie", "birthtime=283996801; mature_content=1;");
+            using var res = await api.SendAsync(req, timeoutCts.Token);
+            if (!res.IsSuccessStatusCode) return null;
+
+            var dict = await res.Content.ReadFromJsonAsync(
+                AppJsonSerializerContext.Default.DictionaryStringSteamAppDetailsWrapper,
+                timeoutCts.Token);
+            if (dict is not null &&
+                dict.TryGetValue(appId, out var wrapper) &&
+                wrapper.Success &&
+                !string.IsNullOrWhiteSpace(wrapper.Data?.Name))
+            {
+                return wrapper.Data.Name.Trim();
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Store API unavailable or app delisted; caller falls back gracefully.
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -2079,11 +2174,14 @@ public sealed class ImportMediaHandler(
                 break;
 
             case VideoGame game:
-                if (parsed.CurrentProgress is > 0 && parsed.CurrentProgress.Value > game.HoursPlayed)
+            {
+                var incomingHours = ResolveGameHours(parsed);
+                if (incomingHours > 0 && incomingHours > (game.HoursPlayed ?? 0))
                 {
-                    game.HoursPlayed = parsed.CurrentProgress.Value;
+                    game.HoursPlayed = incomingHours;
                 }
                 break;
+            }
         }
 
         // 5. LinkedSourcesJson & AltTitles union + reading/completion timestamps.
@@ -2353,13 +2451,18 @@ public sealed class ImportMediaHandler(
         return false;
     }
 
+    private static int ResolveGameHours(ParsedMediaItemDto dto) =>
+        dto.PlaytimeMinutes is { } minutes
+            ? Math.Max(0, (int)Math.Round(minutes / 60.0))
+            : Math.Max(0, dto.CurrentProgress ?? 0);
+
     private static MediaItem CreateItem(ParsedMediaItemDto dto)
     {
         MediaItem item = dto.Type switch
         {
             "book" => new Book { Title = dto.Title, Author = dto.Author ?? "", TotalPages = Math.Max(0, dto.TotalCount ?? 0), CurrentPage = dto.Status == MediaStatus.Completed ? Math.Max(0, dto.TotalCount ?? 0) : 0 },
             "manga" => new Manga { Title = dto.Title, Author = dto.Author, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), TotalChapters = dto.TotalCount is > 0 ? dto.TotalCount : null, CurrentChapter = Math.Max(0, dto.CurrentProgress ?? 0), CurrentVolume = Math.Max(0, dto.CurrentVolumes ?? 0), TotalVolumes = dto.TotalVolumes is > 0 ? dto.TotalVolumes : null },
-            "game" => new VideoGame { Title = dto.Title, Platform = dto.Platform ?? "PC", Studio = dto.Studio, HoursPlayed = Math.Max(0, dto.CurrentProgress ?? 0) },
+            "game" => new VideoGame { Title = dto.Title, Platform = dto.Platform ?? "PC", Studio = dto.Studio, HoursPlayed = ResolveGameHours(dto) },
             "anime" => CreateAnime(dto),
             "movie" => new Movie { Title = dto.Title, Studio = dto.Studio, Director = dto.Director, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), DurationMinutes = dto.DurationMinutes ?? 0 },
             "tvshow" => new TvShow { Title = dto.Title, Studio = dto.Studio, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), EpisodeDurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null },

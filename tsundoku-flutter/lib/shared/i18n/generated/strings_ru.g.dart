@@ -416,9 +416,12 @@ class _Translations$contextMenu$ru extends Translations$contextMenu$en {
 	@override String get copy => 'Скопировать';
 	@override String get copyCoverUrl => 'Скопировать ссылку на обложку';
 	@override String get copyImage => 'Скопировать изображение в буфер';
+	@override String get copyLink => 'Скопировать ссылку';
 	@override String get copyTitle => 'Скопировать название';
+	@override String get linkCopied => 'Ссылка скопирована';
 	@override String get openDataDir => 'Открыть папку с данными (data)';
 	@override String get openInBrowser => 'Открыть в браузере (Zen)';
+	@override String get openLinkInBrowser => 'Открыть ссылку в браузере';
 
 	/// Context menu item to open the title page on external provider {source}
 	@override String openOnSource({required String source}) => 'Открыть на ${source}';
@@ -2896,6 +2899,17 @@ class _Translations$importModal$preview$ru extends Translations$importModal$prev
 	@override String get cancel => 'Отмена';
 	@override String commitButton({required num count}) => 'Импортировать выбранные (${count})';
 	@override String get committing => 'Импортируем...';
+	@override String get presetAll => 'Выбрать всё';
+	@override String get presetNone => 'Ничего';
+	@override String get presetOnlyCompletedGame => 'Только пройденное';
+	@override String get presetOnlyCompletedVideo => 'Только просмотренное';
+	@override String get presetOnlyCompletedReading => 'Только прочитанное';
+	@override String get presetOnlyCompletedMixed => 'Только завершённое';
+	@override String get hintOnlyCompletedGame => 'По умолчанию отмечено «Пройдено». Остальное добавьте вручную.';
+	@override String get hintOnlyCompletedVideo => 'По умолчанию отмечено «Просмотрено». Остальное добавьте вручную.';
+	@override String get hintOnlyCompletedReading => 'По умолчанию отмечено «Прочитано». Остальное добавьте вручную.';
+	@override String get hintOnlyCompletedMixed => 'По умолчанию отмечены завершённые тайтлы. Остальное добавьте вручную.';
+	@override late final _Translations$importModal$preview$statuses$ru statuses = _Translations$importModal$preview$statuses$ru._(_root);
 }
 
 // Path: searchModal.actions
@@ -3565,6 +3579,19 @@ class _Translations$createModal$fields$bookFormats$ru extends Translations$creat
 	@override String get web_novel => 'Веб-новелла';
 }
 
+// Path: importModal.preview.statuses
+class _Translations$importModal$preview$statuses$ru extends Translations$importModal$preview$statuses$en {
+	_Translations$importModal$preview$statuses$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override late final _Translations$importModal$preview$statuses$game$ru game = _Translations$importModal$preview$statuses$game$ru._(_root);
+	@override late final _Translations$importModal$preview$statuses$video$ru video = _Translations$importModal$preview$statuses$video$ru._(_root);
+	@override late final _Translations$importModal$preview$statuses$reading$ru reading = _Translations$importModal$preview$statuses$reading$ru._(_root);
+	@override late final _Translations$importModal$preview$statuses$mixed$ru mixed = _Translations$importModal$preview$statuses$mixed$ru._(_root);
+}
+
 // Path: settingsModal.apiTokens.policyModes
 class _Translations$settingsModal$apiTokens$policyModes$ru extends Translations$settingsModal$apiTokens$policyModes$en {
 	_Translations$settingsModal$apiTokens$policyModes$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -3903,6 +3930,62 @@ class _Translations$stats$taste$traits$ru extends Translations$stats$taste$trait
 	@override String get visual_language => 'Визуальный язык';
 	@override String get visual_pacing => 'Визуальный темп';
 	@override String get warmhearted_tales => 'Доброта историй';
+}
+
+// Path: importModal.preview.statuses.game
+class _Translations$importModal$preview$statuses$game$ru extends Translations$importModal$preview$statuses$game$en {
+	_Translations$importModal$preview$statuses$game$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get inProgress => 'Играю';
+	@override String get completed => 'Пройдено';
+	@override String get planned => 'В планах';
+	@override String get onHold => 'Отложено';
+	@override String get dropped => 'Брошено';
+}
+
+// Path: importModal.preview.statuses.video
+class _Translations$importModal$preview$statuses$video$ru extends Translations$importModal$preview$statuses$video$en {
+	_Translations$importModal$preview$statuses$video$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get inProgress => 'Смотрю';
+	@override String get completed => 'Просмотрено';
+	@override String get planned => 'В планах';
+	@override String get onHold => 'Отложено';
+	@override String get dropped => 'Брошено';
+}
+
+// Path: importModal.preview.statuses.reading
+class _Translations$importModal$preview$statuses$reading$ru extends Translations$importModal$preview$statuses$reading$en {
+	_Translations$importModal$preview$statuses$reading$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get inProgress => 'Читаю';
+	@override String get completed => 'Прочитано';
+	@override String get planned => 'В планах';
+	@override String get onHold => 'Отложено';
+	@override String get dropped => 'Брошено';
+}
+
+// Path: importModal.preview.statuses.mixed
+class _Translations$importModal$preview$statuses$mixed$ru extends Translations$importModal$preview$statuses$mixed$en {
+	_Translations$importModal$preview$statuses$mixed$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get inProgress => 'Читаю / Смотрю';
+	@override String get completed => 'Завершено';
+	@override String get planned => 'В планах';
+	@override String get onHold => 'Отложено';
+	@override String get dropped => 'Брошено';
 }
 
 // Path: stats.taste.personas.action_junkie
@@ -4283,9 +4366,12 @@ extension on TranslationsRu {
 			'contextMenu.copy' => 'Скопировать',
 			'contextMenu.copyCoverUrl' => 'Скопировать ссылку на обложку',
 			'contextMenu.copyImage' => 'Скопировать изображение в буфер',
+			'contextMenu.copyLink' => 'Скопировать ссылку',
 			'contextMenu.copyTitle' => 'Скопировать название',
+			'contextMenu.linkCopied' => 'Ссылка скопирована',
 			'contextMenu.openDataDir' => 'Открыть папку с данными (data)',
 			'contextMenu.openInBrowser' => 'Открыть в браузере (Zen)',
+			'contextMenu.openLinkInBrowser' => 'Открыть ссылку в браузере',
 			'contextMenu.openOnSource' => ({required String source}) => 'Открыть на ${source}',
 			'contextMenu.openTitleFolder' => 'Открыть папку тайтла',
 			'contextMenu.posterMissing' => 'Локальный файл постера не найден',
@@ -4678,11 +4764,11 @@ extension on TranslationsRu {
 			'detail.starAria' => ({required num score}) => 'Поставить оценку ${score}',
 			'detail.startDateLabel' => 'Дата начала',
 			'detail.startedLabel' => 'Начало',
+			_ => null,
+		} ?? switch (path) {
 			'detail.statusAnnounced' => 'Анонс',
 			'detail.statusFinished' => 'Завершён',
 			'detail.statusOngoing' => 'Онгоинг',
-			_ => null,
-		} ?? switch (path) {
 			'detail.statusWithValue' => ({required String status}) => 'Статус: ${status}',
 			'detail.synopsisTitle' => 'Синопсис',
 			'detail.tabEpisodes' => 'Эпизоды',
@@ -5179,6 +5265,38 @@ extension on TranslationsRu {
 			'importModal.preview.cancel' => 'Отмена',
 			'importModal.preview.commitButton' => ({required num count}) => 'Импортировать выбранные (${count})',
 			'importModal.preview.committing' => 'Импортируем...',
+			'importModal.preview.presetAll' => 'Выбрать всё',
+			'importModal.preview.presetNone' => 'Ничего',
+			'importModal.preview.presetOnlyCompletedGame' => 'Только пройденное',
+			'importModal.preview.presetOnlyCompletedVideo' => 'Только просмотренное',
+			'importModal.preview.presetOnlyCompletedReading' => 'Только прочитанное',
+			'importModal.preview.presetOnlyCompletedMixed' => 'Только завершённое',
+			'importModal.preview.hintOnlyCompletedGame' => 'По умолчанию отмечено «Пройдено». Остальное добавьте вручную.',
+			'importModal.preview.hintOnlyCompletedVideo' => 'По умолчанию отмечено «Просмотрено». Остальное добавьте вручную.',
+			'importModal.preview.hintOnlyCompletedReading' => 'По умолчанию отмечено «Прочитано». Остальное добавьте вручную.',
+			'importModal.preview.hintOnlyCompletedMixed' => 'По умолчанию отмечены завершённые тайтлы. Остальное добавьте вручную.',
+			'importModal.preview.statuses.game.inProgress' => 'Играю',
+			'importModal.preview.statuses.game.completed' => 'Пройдено',
+			'importModal.preview.statuses.game.planned' => 'В планах',
+			_ => null,
+		} ?? switch (path) {
+			'importModal.preview.statuses.game.onHold' => 'Отложено',
+			'importModal.preview.statuses.game.dropped' => 'Брошено',
+			'importModal.preview.statuses.video.inProgress' => 'Смотрю',
+			'importModal.preview.statuses.video.completed' => 'Просмотрено',
+			'importModal.preview.statuses.video.planned' => 'В планах',
+			'importModal.preview.statuses.video.onHold' => 'Отложено',
+			'importModal.preview.statuses.video.dropped' => 'Брошено',
+			'importModal.preview.statuses.reading.inProgress' => 'Читаю',
+			'importModal.preview.statuses.reading.completed' => 'Прочитано',
+			'importModal.preview.statuses.reading.planned' => 'В планах',
+			'importModal.preview.statuses.reading.onHold' => 'Отложено',
+			'importModal.preview.statuses.reading.dropped' => 'Брошено',
+			'importModal.preview.statuses.mixed.inProgress' => 'Читаю / Смотрю',
+			'importModal.preview.statuses.mixed.completed' => 'Завершено',
+			'importModal.preview.statuses.mixed.planned' => 'В планах',
+			'importModal.preview.statuses.mixed.onHold' => 'Отложено',
+			'importModal.preview.statuses.mixed.dropped' => 'Брошено',
 			'library.collectionLabel' => 'Медиатека',
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
@@ -5195,8 +5313,6 @@ extension on TranslationsRu {
 			'navigation.history' => 'История',
 			'navigation.home' => 'Главная',
 			'navigation.lists' => 'Списки',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.mainLabel' => 'Основная навигация',
 			'navigation.manga' => 'Манга',
 			'navigation.movie' => 'Фильмы',
@@ -5676,6 +5792,8 @@ extension on TranslationsRu {
 			'staleTriage.threshold365' => '1 год (365 дн.)',
 			'staleTriage.threshold90' => '90 дней (3 мес)',
 			'staleTriage.toastDropped' => 'Помечено как брошенное',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.toastFocus' => 'Возвращено в фокус',
 			'staleTriage.toastOnHold' => 'Отложено на паузу',
 			'staleTriage.toastPlanned' => 'Перенесено в планы',
@@ -5709,8 +5827,6 @@ extension on TranslationsRu {
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} гл.',
 			'stats.chaptersShort' => 'гл.',
 			'stats.completed' => 'Завершено',
-			_ => null,
-		} ?? switch (path) {
 			'stats.completedInYear' => ({required num count}) => '${count} за год',
 			'stats.completedItems' => 'Завершено',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',

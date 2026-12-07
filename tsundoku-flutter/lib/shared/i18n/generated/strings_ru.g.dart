@@ -3086,6 +3086,10 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get resetConfirmTitle => 'Полный сброс данных';
 	@override String get resetDescription => 'Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.';
 	@override String get resetSuccess => 'Медиатека успешно очищена';
+	@override String resetCategoryTitle({required String category}) => 'Удалить все тайтлы в категории «${category}»?';
+	@override String resetCategoryWarning({required num count}) => 'Безвозвратно будет удалено тайтлов — ${count}';
+	@override String resetCategorySuccess({required String category}) => 'Категория «${category}» очищена';
+	@override late final _Translations$settingsModal$backup$resetCategories$ru resetCategories = _Translations$settingsModal$backup$resetCategories$ru._(_root);
 	@override String get resetTitle => 'Сброс медиатеки';
 	@override String get resetWarning => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.';
 	@override String get resetting => 'Очистка медиатеки...';
@@ -3626,6 +3630,21 @@ class _Translations$settingsModal$apiTokens$scopes$ru extends Translations$setti
 	@override String get seasons => 'Сезоны и серии';
 	@override String get settings => 'Настройки';
 	@override String get system => 'Система и логи';
+}
+
+// Path: settingsModal.backup.resetCategories
+class _Translations$settingsModal$backup$resetCategories$ru extends Translations$settingsModal$backup$resetCategories$en {
+	_Translations$settingsModal$backup$resetCategories$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get tvshow => 'Удалить все сериалы';
+	@override String get movie => 'Удалить все фильмы';
+	@override String get anime => 'Удалить всё аниме';
+	@override String get manga => 'Удалить всю мангу';
+	@override String get game => 'Удалить все игры';
+	@override String get book => 'Удалить все книги';
 }
 
 // Path: settingsModal.search.navCategories
@@ -5533,6 +5552,15 @@ extension on TranslationsRu {
 			'settingsModal.backup.resetConfirmTitle' => 'Полный сброс данных',
 			'settingsModal.backup.resetDescription' => 'Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.',
 			'settingsModal.backup.resetSuccess' => 'Медиатека успешно очищена',
+			'settingsModal.backup.resetCategoryTitle' => ({required String category}) => 'Удалить все тайтлы в категории «${category}»?',
+			'settingsModal.backup.resetCategoryWarning' => ({required num count}) => 'Безвозвратно будет удалено тайтлов — ${count}',
+			'settingsModal.backup.resetCategorySuccess' => ({required String category}) => 'Категория «${category}» очищена',
+			'settingsModal.backup.resetCategories.tvshow' => 'Удалить все сериалы',
+			'settingsModal.backup.resetCategories.movie' => 'Удалить все фильмы',
+			'settingsModal.backup.resetCategories.anime' => 'Удалить всё аниме',
+			'settingsModal.backup.resetCategories.manga' => 'Удалить всю мангу',
+			'settingsModal.backup.resetCategories.game' => 'Удалить все игры',
+			'settingsModal.backup.resetCategories.book' => 'Удалить все книги',
 			'settingsModal.backup.resetTitle' => 'Сброс медиатеки',
 			'settingsModal.backup.resetWarning' => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.',
 			'settingsModal.backup.resetting' => 'Очистка медиатеки...',
@@ -5783,6 +5811,8 @@ extension on TranslationsRu {
 			'staleTriage.actionOnHold' => 'На паузу',
 			'staleTriage.actionToPlanned' => 'В планы',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Без активности: ${days} дн. (с ${date})',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Найдено висяков: ${count}',
 			'staleTriage.staleBadge' => 'без активности >180 дн.',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} без активности >180 дн.', many: '${count} без активности >180 дн.', one: '${count} без активности >180 дн.', other: '${count} без активности >180 дн.', zero: '${count} без активности >180 дн.', ), 
@@ -5792,8 +5822,6 @@ extension on TranslationsRu {
 			'staleTriage.threshold365' => '1 год (365 дн.)',
 			'staleTriage.threshold90' => '90 дней (3 мес)',
 			'staleTriage.toastDropped' => 'Помечено как брошенное',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.toastFocus' => 'Возвращено в фокус',
 			'staleTriage.toastOnHold' => 'Отложено на паузу',
 			'staleTriage.toastPlanned' => 'Перенесено в планы',
@@ -6297,6 +6325,8 @@ extension on TranslationsRu {
 			'views.statusPrefix' => 'Статус:',
 			'views.storageMigrate' => 'Перенести текущую базу и обложки',
 			'views.storageTitle' => 'Где хранить данные?',
+			_ => null,
+		} ?? switch (path) {
 			'views.tabActivity' => 'Активность',
 			'views.tabChronicle' => 'Хроника',
 			'views.titleAdded' => 'Тайтл добавлен',

@@ -417,13 +417,19 @@ void _persistGamePayloads(
     MediaDetail item,
     List<GameAchievementItem> achievements,
     int total) {
+  if (item.syncStatus == SyncStatus.syncing) return;
   if (item.achievementsJson != null) return;
   if (achievements.isEmpty) return;
   final payload = jsonEncode(<String, Object?>{
     'total': total,
     'items': [
       for (final a in achievements)
-        {'name': a.name, 'description': a.description, 'iconUrl': a.iconUrl},
+        {
+          'name': a.name,
+          'description': a.description,
+          'iconUrl': a.iconUrl,
+          'globalPercent': a.globalPercent,
+        },
     ],
   });
   unawaited(container
@@ -624,7 +630,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ));
         } else {
           final cached = _media!;
-          if (cached.type == MediaType.game) {
+          if (cached.type == MediaType.game && _gameAchievements.isEmpty) {
             final ach = _achievementsCache.peek(cached.id);
             if (ach != null) {
               setState(() {
@@ -861,7 +867,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         }
 
         // Same for the game payloads.
-        _readStoredGamePayloads(loaded);
+        final hasStoredAchievements = _readStoredGamePayloads(loaded);
 
         if (forceRefresh) {
           if (loaded.type == MediaType.game) {
@@ -877,7 +883,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           unawaited(_loadRelated(loaded, null));
           unawaited(_triggerBackgroundEnrichment(loaded, sequence,
               forceRefresh: true));
-        } else if (loaded.type == MediaType.game) {
+        } else if (loaded.type == MediaType.game && !hasStoredAchievements) {
           final cached = _achievementsCache.peek(loaded.id);
           if (cached != null) {
             _gameAchievements = cached.achievements;
@@ -899,7 +905,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  void _readStoredGamePayloads(MediaDetail item) {
+  bool _readStoredGamePayloads(MediaDetail item) {
+    var hasStoredAchievements = false;
     if (item.achievementsJson != null && item.achievementsJson!.isNotEmpty) {
       try {
         final parsed = jsonDecode(item.achievementsJson!);
@@ -913,6 +920,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             _gameAchievementsTotal = (parsed['total'] is num)
                 ? (parsed['total'] as num).toInt()
                 : items.length;
+            hasStoredAchievements = _gameAchievements.isNotEmpty;
           }
         }
       } catch (_) {
@@ -927,6 +935,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (recs != null && recs.isNotEmpty) {
       _recommendations = recs;
     }
+    return hasStoredAchievements;
   }
 
   void _syncFrom(MediaDetail item) {
@@ -961,14 +970,20 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       // load() отдаёт тот же промис, если запрос по этому id уже в полёте.
       final result = await _achievementsCache.load(item.id, () async {
+        final steamAppId = item.externalSource?.toLowerCase() == 'steam'
+            ? item.externalId
+            : (item is MediaDetail ? item.linkedSources : null)
+                ?.where((source) => source.source.toLowerCase() == 'steam' &&
+                    source.externalId.isNotEmpty)
+                .firstOrNull
+                ?.externalId;
         final res = await ref.read(apiClientProvider).getGameAchievements(
-              steamAppId:
-                  (item.externalSource?.toLowerCase() == 'steam') ? item.externalId : null,
+              steamAppId: steamAppId,
               rawgId:
                   (item.externalSource?.toLowerCase() == 'rawg') ? item.externalId : null,
               title: item.title,
-              externalSource: item.externalSource,
-              externalId: item.externalId,
+              externalSource: steamAppId == null ? item.externalSource : 'steam',
+              externalId: steamAppId ?? item.externalId,
             );
         return (
           achievements: res.achievements,
@@ -983,7 +998,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       // First successful fetch: write it to the row so the next open (and F5)
       // is instant.
       final media = _media;
-      if (media != null) {
+      if (media != null && media.id == item.id) {
         _persistGamePayloads(_container, media, result.achievements, result.total);
       }
     } catch (_) {

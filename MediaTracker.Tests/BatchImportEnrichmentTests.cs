@@ -17,6 +17,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -50,6 +51,177 @@ public class BatchImportEnrichmentTests : IDisposable
         var db = new AppDbContext($"Data Source={dbPath}");
         db.Database.EnsureCreated();
         return db;
+    }
+
+    [Fact]
+    public async Task BatchImportAndSearchAdd_CacheSteamSchemaPercentagesAndPlayerUnlocks()
+    {
+        await using var db = CreateDbContext();
+        var added = new VideoGame
+        {
+            Title = "Search game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "200",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                new LinkedSourceDto("RAWG", "200", null, true, "Search game", null),
+                new LinkedSourceDto("Steam", "300", null, false, "Search game", null),
+            ]),
+        };
+        await db.InsertMediaItemAsync(added);
+
+        var requests = new ConcurrentQueue<Uri>();
+        var factory = new StubHttpFactory(request =>
+        {
+            var uri = request.RequestUri!;
+            requests.Enqueue(uri);
+            var payload = uri.AbsolutePath.Split('/')[2] switch
+            {
+                "GetSchemaForGame" => """{"game":{"availableGameStats":{"achievements":[{"name":"FIRST","displayName":"First","description":"An achievement"}]}}}""",
+                "GetGlobalAchievementPercentagesForApp" => """{"achievementpercentages":{"achievements":[{"name":"FIRST","percent":"72.5"}]}}""",
+                "GetPlayerAchievements" => """{"playerstats":{"success":true,"achievements":[{"apiname":"FIRST","name":"First","achieved":1}]}}""",
+                _ => throw new InvalidOperationException($"Unexpected request {uri.AbsolutePath}"),
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+            };
+        });
+        var options = Options.Create(new ExternalApiOptions { SteamApiKey = "configured-key" });
+        var gameService = new RawgGameService(factory, options, NullLogger<RawgGameService>.Instance);
+        var steam = new StubProvider("steam", "Steam", _ => [], (id, title) =>
+            new ExternalMediaDto { ExternalSource = "Steam", ExternalId = id, Title = title, Type = "game" });
+        var rawg = new StubProvider("rawg", "RAWG", _ => [], (id, title) =>
+            new ExternalMediaDto { ExternalSource = "RAWG", ExternalId = id, Title = title, Type = "game" });
+        using var services = BuildServiceProvider(db, ["steam", "rawg"], null, [steam, rawg], gameService);
+        var progress = new Progress<JobProgressDto>();
+        var jobs = new CapturingJobManager();
+        var import = new ImportMediaHandler(db, factory, new ConfigurationBuilder().Build(), options, jobs: jobs);
+        const string steamId64 = "76561198000000000";
+
+        var imported = await import.CommitAsync(new ImportCommitRequest(
+            [new ParsedMediaItemDto(Title: "Imported game", Type: "game", Status: MediaStatus.Planned,
+                ExternalSource: "Steam", ExternalId: "100", Platform: "PC")],
+            SteamId64: steamId64, SteamApiKey: "one-time-key"), CancellationToken.None);
+        (await AppSettingStore.ReadAsync(db, "Steam_SteamId64", CancellationToken.None)).Should().Be(steamId64);
+        var job = jobs.Jobs.Should().ContainSingle().Subject;
+        await job.Work(services, CancellationToken.None, progress);
+        await MediaEnrichmentJob.RunAsync(services, added.Id, CancellationToken.None, progress);
+
+        var importedId = imported.Items.Should().ContainSingle().Subject.MediaItemId!.Value;
+        foreach (var (id, externalId) in new[] { (importedId, "100"), (added.Id, "200") })
+        {
+            var saved = await db.LoadMediaItemAsync(id, CancellationToken.None);
+            saved!.AchievementsJson.Should().Contain("First").And.Contain("72.5");
+            saved.UnlockedAchievements.Should().Contain("First");
+            saved.ExternalId.Should().Be(externalId);
+        }
+        requests.Should().Contain(uri => uri.Query.Contains("appid=100") && uri.Query.Contains("key=one-time-key"));
+        requests.Should().Contain(uri => uri.Query.Contains("appid=300") && uri.Query.Contains("key=configured-key"));
+        options.Value.SteamApiKey.Should().Be("configured-key");
+        (await db.Events.CountAsync()).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SteamWithoutApiKey_UsesCommunitySchemaAndGlobalRates()
+    {
+        var responses = new StubHttpFactory(request =>
+        {
+            var uri = request.RequestUri!;
+            var payload = uri.Host == "steamcommunity.com"
+                ? """
+                  <script type="application/json" id="valve-ssr-data">{"renderContext":{"queryData":"{\"queries\":[{\"state\":{}},{\"state\":{\"data\":{\"groups\":[{\"achievements\":[{\"api_name\":\"FIRST\",\"name\":\"Dive\",\"icon_achieved\":\"first.jpg\"}]}]}}}]}"}}</script>
+                  """
+                : """{"achievementpercentages":{"achievements":[{"name":"FIRST","percent":44.2}]}}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
+        });
+        var service = new RawgGameService(responses, Options.Create(new ExternalApiOptions()), NullLogger<RawgGameService>.Instance);
+
+        var result = await service.GetAchievementsAsync("3862670", null, "Shelldiver", "steam", "3862670", CancellationToken.None);
+
+        var item = result.Achievements.Should().ContainSingle().Subject;
+        item.Name.Should().Be("Dive");
+        item.GlobalPercent.Should().Be(44.2);
+        item.IconUrl.Should().EndWith("/3862670/first.jpg");
+    }
+
+    [Fact]
+    public async Task BatchImportEnrichment_UsesCleanSteamTitleAndKeepsOwnedBinding()
+    {
+        await using var db = CreateDbContext();
+        var item = new VideoGame
+        {
+            Title = "Dishonored RHCP",
+            Platform = "PC",
+            ExternalSource = "Steam",
+            ExternalId = "217980",
+            HoursPlayed = 23,
+            ReleaseYear = 2012,
+            SyncStatus = SyncStatus.Syncing,
+        };
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+
+        var steam = new StubProvider("steam", "Steam", _ => [], (_, _) => null);
+        var igdb = new StubProvider("igdb", "IGDB", title => title == "Dishonored"
+            ? [new ExternalMediaDto
+            {
+                ExternalId = "123",
+                ExternalSource = "IGDB",
+                Type = "game",
+                Title = "Dishonored",
+                ReleaseYear = 2012,
+                Description = "Found via IGDB",
+            }]
+            : [],
+            (_, _) => null,
+            searchReturnsFullDetails: true);
+        using var services = BuildServiceProvider(db, ["steam", "igdb"], steam, igdb);
+
+        await BatchImportEnrichmentJob.RunAsync(services, [item.Id], CancellationToken.None, new Progress<JobProgressDto>());
+
+        steam.SearchQueries.Should().ContainSingle().Which.Should().Be("Dishonored");
+        igdb.SearchQueries.Should().ContainSingle().Which.Should().Be("Dishonored");
+        var result = (VideoGame)(await db.LoadMediaItemAsync(item.Id, CancellationToken.None))!;
+        result.SyncStatus.Should().Be(SyncStatus.Ready);
+        result.ExternalSource.Should().Be("Steam");
+        result.ExternalId.Should().Be("217980");
+        result.Title.Should().Be("Dishonored RHCP");
+        result.HoursPlayed.Should().Be(23);
+        result.Description.Should().Be("Found via IGDB");
+        var sources = LinkedSourceCatalog.GetFor(result);
+        sources.Should().Contain(link => link.IsPrimary && link.ExternalId == "217980");
+        sources.Should().Contain(link => !link.IsPrimary && link.Source == "IGDB" && link.ExternalId == "123");
+    }
+
+    [Fact]
+    public async Task BatchImportEnrichment_KeepsLinkedSteamGameOutOfEmptyClarificationQueue()
+    {
+        await using var db = CreateDbContext();
+        var item = new VideoGame
+        {
+            Title = "Dishonored RHCP",
+            Platform = "PC",
+            ExternalSource = "Steam",
+            ExternalId = "217980",
+            SyncStatus = SyncStatus.NeedsReview,
+            PendingMatchesJson = "[]",
+        };
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+
+        var pendingHandler = new GetPendingMatchesHandler(db);
+        var pending = (await pendingHandler.HandleAsync(CancellationToken.None)).Should().ContainSingle().Subject;
+        pending.RomajiTitle.Should().Be("Dishonored");
+        pending.AltTitles.Should().Contain("Dishonored");
+
+        var steam = new StubProvider("steam", "Steam", _ => [], (_, _) => null);
+        using var services = BuildServiceProvider(db, ["steam"], steam);
+
+        await BatchImportEnrichmentJob.RunAsync(services, [item.Id], CancellationToken.None, new Progress<JobProgressDto>());
+
+        var saved = await db.LoadMediaItemAsync(item.Id, CancellationToken.None);
+        saved!.SyncStatus.Should().Be(SyncStatus.Ready);
+        saved.PendingMatchesJson.Should().BeNull();
+        saved.ExternalId.Should().Be("217980");
+        (await pendingHandler.HandleAsync(CancellationToken.None)).Should().BeEmpty();
     }
 
     [Fact]
@@ -856,7 +1028,15 @@ public class BatchImportEnrichmentTests : IDisposable
         AppDbContext db,
         string[] priorities,
         IImageStorageService? imageStorage,
-        params StubProvider[] providers)
+        params StubProvider[] providers) =>
+        BuildServiceProvider(db, priorities, imageStorage, providers, null);
+
+    private static ServiceProvider BuildServiceProvider(
+        AppDbContext db,
+        string[] priorities,
+        IImageStorageService? imageStorage,
+        StubProvider[] providers,
+        RawgGameService? gameService)
     {
         var services = new ServiceCollection();
         services.AddSingleton(db);
@@ -865,6 +1045,7 @@ public class BatchImportEnrichmentTests : IDisposable
         services.AddSingleton<RateLimitTracker>();
         services.AddSingleton<IMetadataProviderResolver>(new StubResolver(providers));
         services.AddSingleton<ISourcePriorityService>(new StubPriorityService(priorities));
+        if (gameService is not null) services.AddSingleton(gameService);
         if (imageStorage is not null)
         {
             services.AddSingleton(imageStorage);

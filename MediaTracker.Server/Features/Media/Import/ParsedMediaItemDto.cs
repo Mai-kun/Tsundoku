@@ -88,7 +88,8 @@ public sealed record ImportPreviewResponseDto(
     Dictionary<string, int> CountsBySite,
     string? DumpUrl = null,
     string? DumpFileName = null,
-    int ProbableDuplicateCount = 0);
+    int ProbableDuplicateCount = 0,
+    string? SteamId64 = null);
 
 public sealed record ImportCommitRequest(
     List<ParsedMediaItemDto> Items,
@@ -99,7 +100,10 @@ public sealed record ImportCommitRequest(
     MediaStatus? CustomFolderStatus = null,
     string? CustomFolderConfigs = null,
     int? TotalPreviewCount = null,
-    List<ParsedMediaItemDto>? SkippedItems = null);
+    List<ParsedMediaItemDto>? SkippedItems = null,
+    string? SteamId64 = null,
+    string? SteamApiKey = null,
+    bool SyncSteamPlayer = true);
 
 public static class ImportResultKinds
 {
@@ -145,7 +149,7 @@ public sealed record SteamImportRequest(
     /// <summary>Games under this many played minutes are dropped (random launches, refund-bait).</summary>
     int? MinPlaytimeMinutes = null,
     /// <summary>Pull the player's unlocked achievements per game (needs the Steam Web API key).</summary>
-    bool SyncAchievements = false);
+    bool SyncAchievements = true);
 
 public sealed record CustomFolderSetting(
     string? Status = null,

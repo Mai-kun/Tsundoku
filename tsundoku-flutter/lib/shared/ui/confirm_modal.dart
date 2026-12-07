@@ -223,7 +223,7 @@ class _ConfirmBody extends ConsumerWidget {
             ),
 
             // Memory choices: strictly one at a time, none pre-ticked.
-            Container(
+            if (request.allowRemember) Container(
               margin: const EdgeInsets.only(top: 16), // mt-4
               padding: const EdgeInsets.all(6), // p-1.5
               decoration: BoxDecoration(

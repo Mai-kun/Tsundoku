@@ -201,6 +201,24 @@ internal sealed class SteamWebApiAchievement
     public string? IconGray { get; set; }
 }
 
+internal sealed record SteamGlobalAchievements(
+    [property: JsonPropertyName("achievementpercentages")] SteamGlobalAchievementList? Data);
+
+internal sealed record SteamGlobalAchievementList(
+    [property: JsonPropertyName("achievements")] List<SteamGlobalAchievement>? Achievements);
+
+internal sealed record SteamGlobalAchievement(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("percent"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] double? Percent);
+
+internal sealed record SteamCommunityAchievement(
+    [property: JsonPropertyName("api_name")] string? ApiName,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("icon_achieved")] string? Icon,
+    [property: JsonPropertyName("icon_unachieved")] string? LockedIcon,
+    [property: JsonPropertyName("archived")] bool Archived);
+
 /// <summary>Envelope of <c>GetPlayerAchievements/v1</c>.</summary>
 internal sealed class SteamPlayerAchievementsRoot
 {

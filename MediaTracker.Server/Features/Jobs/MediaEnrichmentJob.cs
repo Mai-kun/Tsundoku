@@ -9,11 +9,9 @@ using MediaTracker.Server.Features.External.GetExternalRelations;
 using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
-using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Persistence.Franchises;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -79,6 +77,8 @@ public static class MediaEnrichmentJob
                 {
                     await rateLimiter.WaitForReserveAsync(source, jobCts.Token, onWait: (st, sec) =>
                     {
+                        // Keep the metadata request budget available after the cooldown.
+                        jobCts.CancelAfter(JobTimeout + TimeSpan.FromSeconds(sec));
                         Report(progress, 20, $"Ожидание резерва лимита {st.Provider} ({sec} сек)...");
                         return Task.CompletedTask;
                     }).ConfigureAwait(false);
@@ -102,10 +102,16 @@ public static class MediaEnrichmentJob
                     jobCts.Token,
                     seconds =>
                     {
+                        jobCts.CancelAfter(JobTimeout + TimeSpan.FromSeconds(seconds));
                         Report(progress, 20, $"Ожидание лимита API (повтор через {seconds} сек)...");
                         return Task.CompletedTask;
                     })
                     .ConfigureAwait(false);
+
+                if (external is null && item is VideoGame && string.Equals(source, "steam", StringComparison.OrdinalIgnoreCase))
+                {
+                    external = await FallbackByTitleAsync(services, item, jobCts.Token).ConfigureAwait(false);
+                }
             }
             catch (SourceUnavailableException)
             {
@@ -115,6 +121,7 @@ public static class MediaEnrichmentJob
                 external = await FallbackByTitleAsync(services, item, jobCts.Token).ConfigureAwait(false);
                 if (external is null)
                 {
+                    await GameAchievementEnrichment.SyncAsync(services, db, item, ct).ConfigureAwait(false);
                     throw;
                 }
             }
@@ -148,16 +155,14 @@ public static class MediaEnrichmentJob
             // added title showed an empty tab until the user picked a source by hand.
             await CacheRelatedAsync(services, item, jobCts.Token).ConfigureAwait(false);
 
-            // Same story for a game's achievements: without this the panel stayed at Steam's ten
-            // highlighted entries until the user pressed "update metadata" by hand.
             if (item is VideoGame)
             {
-                await CacheAchievementsAsync(services, item, external?.SteamAppId, jobCts.Token).ConfigureAwait(false);
-                await SyncPlayerAchievementsAsync(services, db, item, jobCts.Token).ConfigureAwait(false);
                 await LinkGameFranchiseAsync(services, db, item, jobCts.Token).ConfigureAwait(false);
             }
 
             await db.UpdateMediaItemAsync(item, jobCts.Token).ConfigureAwait(false);
+            await GameAchievementEnrichment.SyncAsync(
+                services, db, item, jobCts.Token, external?.SteamAppId, includeRawg: true).ConfigureAwait(false);
 
             Report(progress, 100, "Готово", JobStatus.Completed);
         }
@@ -240,7 +245,11 @@ public static class MediaEnrichmentJob
             ct,
             linkedSources,
             altTitles,
-            TimeSpan.FromSeconds(45)).ConfigureAwait(false);
+            TimeSpan.FromSeconds(45),
+            skipSource: item is VideoGame && string.Equals(item.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase)
+                ? item.ExternalSource
+                : null,
+            respectSafetyReserve: true).ConfigureAwait(false);
         return merged.SourceContributions is { Count: > 0 } ? merged : null;
     }
 
@@ -305,107 +314,6 @@ public static class MediaEnrichmentJob
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A missing relations endpoint is the normal case for most providers, not an error.
-        }
-    }
-
-    /// <summary>
-    /// Stores the game's full achievement list on the row right after creation, from the same
-    /// provider the game was added with (Steam/RAWG). Never overwrites an existing payload and never
-    /// fails the job: a provider outage just leaves the panel to its live fetch.
-    /// </summary>
-    private static async Task CacheAchievementsAsync(
-        IServiceProvider services,
-        MediaItem item,
-        string? steamAppId,
-        CancellationToken ct)
-    {
-        if (item.AchievementsJson is not null || string.IsNullOrWhiteSpace(item.ExternalSource))
-        {
-            return;
-        }
-
-        try
-        {
-            var isSteam = string.Equals(item.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase);
-            var result = await services.GetRequiredService<RawgGameService>()
-                .GetAchievementsAsync(
-                    isSteam ? item.ExternalId : steamAppId,
-                    string.Equals(item.ExternalSource, "rawg", StringComparison.OrdinalIgnoreCase)
-                        ? item.ExternalId
-                        : null,
-                    item.Title,
-                    item.ExternalSource,
-                    item.ExternalId,
-                    ct)
-                .ConfigureAwait(false);
-
-            if (result.Achievements.Count == 0)
-            {
-                return;
-            }
-
-            item.AchievementsJson = JsonSerializer.Serialize(new CachedAchievementsPayload(result.TotalCount, result.Achievements), AppJsonSerializerContext.Default.CachedAchievementsPayload);
-
-            item.MarkUpdated();
-            await services.GetRequiredService<AppDbContext>()
-                .UpdateMediaItemAsync(item, CancellationToken.None)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Achievements are decoration: the row stays valid without them.
-        }
-    }
-
-    /// <summary>
-    /// The explicit-refresh path for the player's own achievements: when a Steam Web API key and a
-    /// SteamID64 are known (the import stores it), the unlocked achievements are re-read and merged,
-    /// with an <see cref="MediaEventType.AchievementUnlocked"/> event per name the player gained
-    /// since the last sync. Best effort — an unreachable or private profile just skips the step.
-    /// </summary>
-    private static async Task SyncPlayerAchievementsAsync(
-        IServiceProvider services,
-        AppDbContext db,
-        MediaItem item,
-        CancellationToken ct)
-    {
-        try
-        {
-            if (!string.Equals(item.ExternalSource, "Steam", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrWhiteSpace(item.ExternalId))
-            {
-                return;
-            }
-
-            var rawg = services.GetRequiredService<RawgGameService>();
-            var steamId = await AppSettingStore.ReadAsync(db, "Steam_SteamId64", ct);
-            if (string.IsNullOrWhiteSpace(steamId))
-            {
-                return;
-            }
-
-            var unlocked = await rawg.GetPlayerAchievementsAsync(steamId, item.ExternalId, ct);
-            if (unlocked.Count == 0)
-            {
-                return;
-            }
-
-            var merged = MediaAchievements.MergeUnlocked(item.UnlockedAchievements, unlocked);
-            if (string.Equals(merged, item.UnlockedAchievements, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            foreach (var name in MediaAchievements.NewlyUnlocked(item.UnlockedAchievements, merged))
-            {
-                await db.InsertMediaEventAsync(MediaEventRecorder.AchievementUnlocked(item, name), ct);
-            }
-
-            item.UnlockedAchievements = merged;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Player progress is decoration too; the metadata write must survive its failure.
         }
     }
 
@@ -509,6 +417,3 @@ public static class MediaEnrichmentJob
             DateTime.MinValue,
             error));
 }
-
-/// <summary>The stored shape of <c>AchievementsJson</c>: <c>{"total":N,"items":[...]}</c>.</summary>
-public sealed record CachedAchievementsPayload(int Total, IReadOnlyList<GameAchievementItem> Items);

@@ -1,0 +1,85 @@
+using FluentAssertions;
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Settings.ResetData;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace MediaTracker.Tests;
+
+public sealed class CategoryResetTests
+{
+    [Theory]
+    [InlineData("anime", 2)]
+    [InlineData("tvshow", 1)]
+    [InlineData("movie", 1)]
+    [InlineData("manga", 1)]
+    [InlineData("game", 1)]
+    [InlineData("book", 1)]
+    public async Task ResetCategory_DeletesOnlyThatCategoryAndItsOwnedAssets(string category, int expectedCount)
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"tsundoku_category_reset_{Guid.NewGuid():N}");
+        try
+        {
+            var paths = new AppPaths(root, isDevelopment: true, isDevSandbox: false);
+            Directory.CreateDirectory(root);
+            await using var db = new AppDbContext($"Data Source={Path.Combine(root, "test.db")};Pooling=False");
+            var entries = new (string Category, MediaItem Item)[]
+            {
+                ("anime", new Movie { Title = "Anime film", IsAnime = true }),
+                ("anime", new TvShow { Title = "Anime series", IsAnime = true }),
+                ("tvshow", new TvShow { Title = "TV series" }),
+                ("movie", new Movie { Title = "Film" }),
+                ("manga", new Manga { Title = "Manga" }),
+                ("game", new VideoGame { Title = "Game", Platform = "PC" }),
+                ("book", new Book { Title = "Light novel", Author = "Author", Format = "light_novel" }),
+            };
+            var list = new CustomList { Name = "Collection" };
+            await db.CreateCustomListAsync(list);
+            foreach (var (_, item) in entries)
+            {
+                item.Notes = "Notes";
+                item.QuotesJson = "[]";
+                await db.InsertMediaItemAsync(item);
+                await db.AddCustomListItemAsync(list.Id, item.Id, CancellationToken.None);
+                await db.InsertMediaEventAsync(new MediaEvent { MediaId = item.Id, Type = MediaEventType.StatusChanged });
+                var mediaDirectory = Path.Combine(paths.MediaDirectory, item.Id.ToString());
+                Directory.CreateDirectory(mediaDirectory);
+                await File.WriteAllTextAsync(Path.Combine(mediaDirectory, "cover.webp"), "cover");
+            }
+
+            var options = Options.Create(new ExternalApiOptions { SteamApiKey = "configured" });
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            using var searchCache = new SearchCacheService(paths);
+            using var http = new HttpClient();
+            var handler = new ResetDataHandler(db, paths, options, cache, searchCache,
+                new ImageStorageService(http, paths, NullLogger<ImageStorageService>.Instance));
+
+            (await handler.GetCategoryCountsAsync(CancellationToken.None))[category].Should().Be(expectedCount);
+            var stale = await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount + 1), CancellationToken.None);
+            stale.IsSuccess.Should().BeFalse();
+            var result = await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount), CancellationToken.None);
+
+            result.IsSuccess.Should().BeTrue();
+            options.Value.SteamApiKey.Should().Be("configured");
+            (await db.Events.CountAsync()).Should().Be(entries.Length - expectedCount);
+            var members = await db.GetCustomListItemsAsync(list.Id, CancellationToken.None);
+            members.Should().HaveCount(entries.Length - expectedCount);
+            foreach (var (type, item) in entries)
+            {
+                var stored = await db.LoadMediaItemAsync(item.Id, CancellationToken.None);
+                (stored is null).Should().Be(type == category);
+                Directory.Exists(Path.Combine(paths.MediaDirectory, item.Id.ToString())).Should().Be(type != category);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+}

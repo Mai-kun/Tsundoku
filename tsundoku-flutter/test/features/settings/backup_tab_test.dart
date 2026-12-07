@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 
 class _FakePlatformService implements PlatformService {
   final List<({String suggestedName, Uint8List bytes})> savedFiles = [];
@@ -68,6 +69,7 @@ class _FakePlatformService implements PlatformService {
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  int gameCount = 3;
 
   @override
   Future<ResponseBody> fetch(
@@ -113,7 +115,16 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
 
-    if (path.contains('/api/settings/reset')) {
+    if (path == '/api/settings/reset/categories') {
+      return ResponseBody.fromString(
+        jsonEncode({'game': gameCount, 'book': 1}),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
+    if (path == '/api/settings/reset') {
+      if ((options.data as Map?)?['mediaType'] == 'game') gameCount = 0;
       return ResponseBody.fromString(
         '{}',
         200,
@@ -137,7 +148,7 @@ Widget _buildSubject({_CapturingAdapter? adapter}) {
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
       home: const Scaffold(
-        body: BackupTab(),
+        body: Stack(children: [BackupTab(), ConfirmModal()]),
       ),
     ),
   );
@@ -283,6 +294,33 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify reset request was sent
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/reset')), isTrue);
+    expect(adapter.requests.any((r) => r.path == '/api/settings/reset' && r.method == 'POST'), isTrue);
+  });
+
+  testWidgets('category reset confirms the count and sends only the selected category',
+      (tester) async {
+    final adapter = _CapturingAdapter();
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    final games = find.text('Удалить все игры');
+    await tester.tap(games);
+    await tester.pumpAndSettle();
+    expect(find.text('Удалить все тайтлы в категории «Игры»?'), findsOneWidget);
+    expect(find.text('Безвозвратно будет удалено тайтлов — 3'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+
+    await tester.tap(games);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить'));
+    await tester.pumpAndSettle();
+    final request = adapter.requests.where((r) => r.method == 'POST').single;
+    expect(request.path, '/api/settings/reset');
+    expect(request.data, {'mediaType': 'game', 'expectedCount': 3});
+    expect(adapter.requests.where((r) => r.path == '/api/settings/reset/categories').length, greaterThan(1));
   });
 }

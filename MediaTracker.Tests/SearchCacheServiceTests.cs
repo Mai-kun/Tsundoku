@@ -396,6 +396,39 @@ public sealed class SearchCacheServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAndCacheImage_Steam404_CachesHashedHeaderUnderLegacyUrl()
+    {
+        const string url = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3862670/library_600x900.jpg";
+        const string header = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3862670/hash/header.jpg";
+        using var handler = new FakeHttpMessageHandler(request =>
+        {
+            var requestedUrl = request.RequestUri!.AbsoluteUri;
+            if (requestedUrl == header)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PngBytes) };
+            }
+
+            if (request.RequestUri.Host == "store.steampowered.com")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        $$$$"""{"3862670":{"success":true,"data":{"header_image":"{{{{header}}}}"}}}""",
+                        System.Text.Encoding.UTF8, "application/json"),
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var download = await ProxyExternalImageEndpoint.DownloadAndCacheImageAsync(new FakeHttpClientFactory(handler), _service, url);
+
+        download.Success.Should().BeTrue();
+        _service.TryGetFreshImagePath(url).Should().Be(download.CachePath);
+        (await File.ReadAllBytesAsync(download.CachePath!)).Should().Equal(PngBytes);
+    }
+
+    [Fact]
     public async Task DownloadAndCacheImage_UpstreamError_IsNotCached()
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

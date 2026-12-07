@@ -73,6 +73,7 @@ class ConfirmRequest {
 
   /// Danger renders the confirm button in the destructive rose palette.
   final bool danger;
+  final bool allowRemember;
 
   const ConfirmRequest({
     required this.key,
@@ -81,6 +82,7 @@ class ConfirmRequest {
     this.confirmLabel,
     this.cancelLabel,
     this.danger = false,
+    this.allowRemember = true,
   });
 }
 
@@ -138,18 +140,19 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
   /// Resolves immediately from memory when the action is remembered, otherwise
   /// opens the modal.
   Future<bool> request(ConfirmRequest options) async {
-    final memory = await _readMemory();
-    final entry = memory[options.key];
-    if (entry != null) {
-      final expired = entry.scope == 'hour' &&
-          (entry.expiresAt ?? 0) <= DateTime.now().millisecondsSinceEpoch;
-      if (!expired) {
-        return entry.decision == ConfirmDecision.confirmed;
+    if (options.allowRemember) {
+      final memory = await _readMemory();
+      final entry = memory[options.key];
+      if (entry != null) {
+        final expired = entry.scope == 'hour' &&
+            (entry.expiresAt ?? 0) <= DateTime.now().millisecondsSinceEpoch;
+        if (!expired) {
+          return entry.decision == ConfirmDecision.confirmed;
+        }
+        memory.remove(options.key);
+        await _writeMemory(memory);
+        state = ConfirmDialogState(memoryVersion: state.memoryVersion + 1);
       }
-      memory.remove(options.key);
-      await _writeMemory(memory);
-      state = ConfirmDialogState(
-          memoryVersion: state.memoryVersion + 1);
     }
     // One question at a time: any racing second request queues behind the
     // live one.
@@ -169,7 +172,7 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
     state = ConfirmDialogState(memoryVersion: state.memoryVersion);
     if (pending == null) return;
 
-    if (remember != ConfirmRemember.none) {
+    if (pending.request.allowRemember && remember != ConfirmRemember.none) {
       final memory = await _readMemory();
       final decision =
           confirmed ? ConfirmDecision.confirmed : ConfirmDecision.cancelled;

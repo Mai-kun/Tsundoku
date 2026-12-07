@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
 using Microsoft.Data.Sqlite;
 using System.Reflection;
@@ -1346,7 +1347,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
 
-        await conn.ExecuteAsync(
+        await InsertMediaEventCoreAsync(conn, evt, null);
+    }
+
+    private static Task InsertMediaEventCoreAsync(SqliteConnection conn, MediaEvent evt, SqliteTransaction? tx) =>
+        conn.ExecuteAsync(
             """
             INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt)
             VALUES (@Id, @MediaId, @Type, @OldValue, @NewValue, @CreatedAt);
@@ -1359,7 +1364,43 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 evt.OldValue,
                 evt.NewValue,
                 CreatedAt = evt.CreatedAt.ToString("o"),
-            });
+            }, transaction: tx);
+
+    /// <summary>Persists achievement fields and their new events together for an existing game.</summary>
+    public async Task StoreGameAchievementsAsync(VideoGame game, string? schema, IReadOnlyList<string> unlocked, CancellationToken ct)
+    {
+        var conn = Connection;
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        await EnsureSchemaAsync(ct);
+        using var tx = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.Parameters.AddWithValue("@id", game.Id.ToString().ToUpperInvariant());
+        cmd.CommandText = "SELECT UnlockedAchievements FROM MediaItems WHERE Id = @id AND MediaType = 'Game';";
+        var previous = await cmd.ExecuteScalarAsync(ct);
+        if (previous is null) return;
+
+        var storedUnlocked = previous as string;
+        var merged = MediaAchievements.MergeUnlocked(storedUnlocked, unlocked);
+        if (schema is null && merged == storedUnlocked) return;
+
+        cmd.CommandText = """
+            UPDATE MediaItems
+            SET AchievementsJson = COALESCE(@schema, AchievementsJson), UnlockedAchievements = @unlocked, UpdatedAt = @updatedAt
+            WHERE Id = @id;
+            """;
+        cmd.Parameters.AddWithValue("@schema", (object?)schema ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@unlocked", (object?)merged ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@updatedAt", DateTime.UtcNow.ToString("o"));
+        await cmd.ExecuteNonQueryAsync(ct);
+        foreach (var name in MediaAchievements.NewlyUnlocked(storedUnlocked, merged))
+        {
+            await InsertMediaEventCoreAsync(conn, MediaEventRecorder.AchievementUnlocked(game, name), tx);
+        }
+        tx.Commit();
+
+        game.AchievementsJson = schema ?? game.AchievementsJson;
+        game.UnlockedAchievements = merged;
     }
 
     // ------------------------------------------------------------------

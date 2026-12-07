@@ -2418,11 +2418,13 @@ class GameAchievementItem {
   final String name;
   final String? description;
   final String? iconUrl;
+  final double? globalPercent;
 
   const GameAchievementItem({
     required this.name,
     required this.description,
     required this.iconUrl,
+    this.globalPercent,
   });
 
   factory GameAchievementItem.fromJson(Map<String, dynamic> json) =>
@@ -2430,6 +2432,7 @@ class GameAchievementItem {
         name: json['name'] as String,
         description: _str(json['description']),
         iconUrl: _str(json['iconUrl']),
+        globalPercent: (json['globalPercent'] as num?)?.toDouble(),
       );
 
   @override
@@ -2437,10 +2440,11 @@ class GameAchievementItem {
       other is GameAchievementItem &&
       other.name == name &&
       other.description == description &&
-      other.iconUrl == iconUrl;
+      other.iconUrl == iconUrl &&
+      other.globalPercent == globalPercent;
 
   @override
-  int get hashCode => Object.hash(name, description, iconUrl);
+  int get hashCode => Object.hash(name, description, iconUrl, globalPercent);
 }
 
 class GameAchievementsResponse {

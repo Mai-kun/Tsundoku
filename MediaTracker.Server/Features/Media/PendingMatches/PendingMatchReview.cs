@@ -113,6 +113,16 @@ public sealed class GetPendingMatchesHandler(AppDbContext db) : IGetPendingMatch
     private static PendingMatchReviewDto ToDto(MediaItem item)
     {
         var (candidates, conflict) = ParsePending(item.PendingMatchesJson);
+        var altTitles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles);
+        var steamTitle = item is VideoGame && string.Equals(item.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase)
+            ? SteamTitleRules.CleanSteamTitle(item.Title)
+            : null;
+        var cleanedSteamTitle = !string.IsNullOrEmpty(steamTitle) && steamTitle != item.Title ? steamTitle : null;
+        if (cleanedSteamTitle is not null && !altTitles.Contains(cleanedSteamTitle, StringComparer.OrdinalIgnoreCase))
+        {
+            altTitles.Insert(0, cleanedSteamTitle);
+        }
+
         return new()
         {
             Id = item.Id,
@@ -123,11 +133,11 @@ public sealed class GetPendingMatchesHandler(AppDbContext db) : IGetPendingMatch
                 Movie movie => movie.RomajiTitle,
                 TvShow show => show.RomajiTitle,
                 _ => null,
-            }) ?? MediaMetadataApplier.DeserializeAltTitles(item.AltTitles).FirstOrDefault(MediaTitleHelper.IsLatin)
+            }) ?? cleanedSteamTitle ?? altTitles.FirstOrDefault(MediaTitleHelper.IsLatin)
                ?? (MediaTitleHelper.IsLatin(item.OriginalTitle) ? item.OriginalTitle : null)
                ?? MediaTitleHelper.ExtractLatinFromTitle(item.Title),
             OriginalTitle = item.OriginalTitle,
-            AltTitles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles),
+            AltTitles = altTitles,
             Type = MediaResponseMapper.GetType(item),
             IsAnime = item switch { Movie movie => movie.IsAnime, TvShow show => show.IsAnime, _ => null },
             ReleaseYear = item.ReleaseYear,

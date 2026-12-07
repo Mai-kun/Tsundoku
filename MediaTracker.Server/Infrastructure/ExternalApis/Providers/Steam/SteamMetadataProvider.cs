@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.Steam;
@@ -19,8 +20,11 @@ public sealed class SteamMetadataProvider(IHttpClientFactory httpClientFactory) 
 
     public override async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
     {
+        var cleanedQuery = SteamTitleRules.CleanSteamTitle(query);
+        if (cleanedQuery.Length == 0) return [];
+
         var client = httpClientFactory.CreateClient(Id);
-        var endpoint = $"storesearch/?term={Uri.EscapeDataString(query)}&l=english&cc=US";
+        var endpoint = $"storesearch/?term={Uri.EscapeDataString(cleanedQuery)}&l=english&cc=US";
 
         try
         {
@@ -41,63 +45,104 @@ public sealed class SteamMetadataProvider(IHttpClientFactory httpClientFactory) 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient(Id);
-        var endpoint = $"appdetails?appids={Uri.EscapeDataString(externalId)}&l=russian&cc=US";
+        var cleanedTitle = SteamTitleRules.CleanSteamTitle(title);
+        var storeAppId = externalId;
+        var data = await FetchAppDetailsAsync(client, externalId, "US", ct)
+            ?? await FetchAppDetailsAsync(client, externalId, "ru", ct);
+
+        if (data is null && cleanedTitle.Length > 0)
+        {
+            var matches = await SearchAsync(cleanedTitle, ct);
+            var baseGame = matches.FirstOrDefault(match =>
+                match.SteamAppId is not null && match.SteamAppId != externalId
+                && string.Equals(match.Title?.Trim(), cleanedTitle, StringComparison.OrdinalIgnoreCase));
+            if (baseGame?.SteamAppId is { } baseAppId)
+            {
+                storeAppId = baseAppId;
+                data = await FetchAppDetailsAsync(client, storeAppId, "US", ct);
+            }
+        }
+
+        if (data is null)
+        {
+            return null;
+        }
+
+        var coverUrl = await ResolveCoverAsync(client, storeAppId, data.HeaderImage, ct);
+        var dto = MapDetailsItem(externalId, data, coverUrl);
+        if (cleanedTitle.Length > 0 && cleanedTitle != title.Trim())
+        {
+            dto = dto with
+            {
+                Title = storeAppId == externalId ? dto.Title : title.Trim(),
+                Synonyms = [cleanedTitle]
+            };
+        }
 
         try
         {
-            // Age-gate: the store answers success:false for adult titles (and regional-locked ones)
-            // unless the request carries an adult-profile cookie. This is our own client asking for
-            // metadata the user already sees in the store, so the confirmation is the user's own.
-            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
-            request.Headers.TryAddWithoutValidation("Cookie", "birthtime=283996801; mature_content=1;");
-            using var resp = await client.SendAsync(request, ct);
-            resp.EnsureSuccessStatusCode();
+            using var reviewsCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            reviewsCts.CancelAfter(TimeSpan.FromSeconds(5));
+            var reviewsRes = await client.GetFromJsonAsync($"https://store.steampowered.com/appreviews/{storeAppId}?json=1&purchase_type=all&language=all", AppJsonSerializerContext.Default.SteamReviewsResponse, reviewsCts.Token);
 
-            var dict = await resp.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.DictionaryStringSteamAppDetailsWrapper, ct);
-            if (dict is null || !dict.TryGetValue(externalId, out var wrapper) || wrapper.Data is null || !wrapper.Success)
+            if (reviewsRes?.QuerySummary is { TotalReviews: > 0 } summary)
             {
-                return null;
-            }
-
-            var dto = MapDetailsItem(externalId, wrapper.Data);
-
-            try
-            {
-                using var reviewsCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                reviewsCts.CancelAfter(TimeSpan.FromSeconds(5));
-                var reviewsRes = await client.GetFromJsonAsync($"https://store.steampowered.com/appreviews/{externalId}?json=1&purchase_type=all&language=all", AppJsonSerializerContext.Default.SteamReviewsResponse, reviewsCts.Token);
-
-                if (reviewsRes?.QuerySummary is { TotalReviews: > 0 } summary)
+                var rating = Math.Round((double)summary.TotalPositive / summary.TotalReviews * 10.0, 1);
+                dto = dto with
                 {
-                    var rating = Math.Round((double)summary.TotalPositive / summary.TotalReviews * 10.0, 1);
-                    var ratings = new List<ExternalRatingDto>
-                    {
-                        new()
-                        {
-                            Source = "Steam",
-                            Rating = rating,
-                            Votes = summary.TotalReviews
-                        }
-                    };
-                    dto = dto with
-                    {
-                        Rating = rating,
-                        RatingVotes = summary.TotalReviews,
-                        Ratings = ratings
-                    };
-                }
+                    Rating = rating,
+                    RatingVotes = summary.TotalReviews,
+                    Ratings = [new ExternalRatingDto { Source = "Steam", Rating = rating, Votes = summary.TotalReviews }]
+                };
             }
-            catch
-            {
-                // reviews are optional enrichment
-            }
-
-            return dto;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
+        catch
+        {
+            // Reviews are optional enrichment.
+        }
+
+        return dto;
+    }
+
+    private static async Task<SteamAppDetails?> FetchAppDetailsAsync(
+        HttpClient client, string appId, string country, CancellationToken ct)
+    {
+        var endpoint = $"appdetails?appids={Uri.EscapeDataString(appId)}&l=russian&cc={country}";
+        // Keep the mature-content cookie on each regional request.
+        using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+        request.Headers.TryAddWithoutValidation("Cookie", "birthtime=283996801; mature_content=1;");
+        using var response = await client.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        var details = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.DictionaryStringSteamAppDetailsWrapper, ct);
+        return details is not null && details.TryGetValue(appId, out var wrapper) && wrapper.Success
+            ? wrapper.Data
+            : null;
+    }
+
+    private static async Task<string> ResolveCoverAsync(HttpClient client, string appId, string? headerImage, CancellationToken ct)
+    {
+        var libraryUrl = SteamCoverArt.LibraryUrl(appId);
+        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probeCts.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Head, libraryUrl);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, probeCts.Token);
+            if (response.IsSuccessStatusCode) return libraryUrl;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException)
+        {
+        }
+
+        return SteamCoverArt.GetStoreHeaderUrl(headerImage, appId) ?? SteamCoverArt.LegacyHeaderUrl(appId);
     }
 
     private static ExternalMediaDto MapSearchItem(SteamSearchItem item)
@@ -120,7 +165,7 @@ public sealed class SteamMetadataProvider(IHttpClientFactory httpClientFactory) 
         }
 
         var cover = item.Id > 0
-            ? $"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{item.Id}/library_600x900.jpg"
+            ? SteamCoverArt.LibraryUrl(item.Id.ToString(CultureInfo.InvariantCulture))
             : item.TinyImage;
 
         return new ExternalMediaDto
@@ -137,7 +182,7 @@ public sealed class SteamMetadataProvider(IHttpClientFactory httpClientFactory) 
         };
     }
 
-    private static ExternalMediaDto MapDetailsItem(string externalId, SteamAppDetails data)
+    private static ExternalMediaDto MapDetailsItem(string externalId, SteamAppDetails data, string coverUrl)
     {
         double? score = null;
         if (data.Metacritic?.Score is > 0)
@@ -184,10 +229,6 @@ public sealed class SteamMetadataProvider(IHttpClientFactory httpClientFactory) 
 
         var studio = data.Developers is { Count: > 0 } ? string.Join(", ", data.Developers) : null;
         var genres = data.Genres?.Select(g => g.Description).Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!).ToList();
-
-        var coverUrl = !string.IsNullOrWhiteSpace(externalId)
-            ? $"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{externalId}/library_600x900.jpg"
-            : data.HeaderImage;
 
         return new ExternalMediaDto
         {

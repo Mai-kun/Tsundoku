@@ -15,12 +15,21 @@ public sealed class RateLimitTracker
 {
     /// <summary>
     /// Minimum remaining requests reserved exclusively for interactive user actions in the UI.
-    /// Background enrichment jobs must pause at Remaining &lt;= SafetyReserve and wait for ResetAt.
+    /// Background jobs reserve this quota when it is smaller than the provider's limit.
     /// </summary>
     public const int DefaultSafetyReserve = 5;
 
-    private readonly ConcurrentDictionary<string, (int Remaining, int Limit, int ResetSeconds, DateTime UpdatedAt, string ProviderName)> _limits =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly record struct Window(
+        int Remaining, int Limit, int ResetSeconds, DateTime UpdatedAt, string ProviderName, bool IsCooldown = false)
+    {
+        public DateTime? ResetAt => ResetSeconds > 0 ? UpdatedAt.AddSeconds(ResetSeconds) : null;
+
+        public int SecondsUntilReset(DateTime now) => ResetAt is { } resetAt
+            ? Math.Max(0, (int)Math.Ceiling((resetAt - now).TotalSeconds))
+            : 0;
+    }
+
+    private readonly ConcurrentDictionary<string, Window> _limits = new(StringComparer.OrdinalIgnoreCase);
 
     private static string NormalizeKey(string providerKey)
     {
@@ -31,81 +40,71 @@ public sealed class RateLimitTracker
 
     public void Update(string providerKey, string providerName, int remaining, int limit, int resetSecondsRemaining)
     {
-        var key = NormalizeKey(providerKey);
-        if (limit <= 0 && _limits.TryGetValue(key, out var prev) && prev.Limit > 0)
-        {
-            limit = prev.Limit;
-        }
-
-        if (limit > 0 && remaining > limit)
-        {
-            limit = remaining;
-        }
-
-        _limits[key] = (remaining, limit, resetSecondsRemaining, DateTime.UtcNow, providerName);
-    }
-
-    public ApiRateLimitStatus? GetStatus(string providerKey)
-    {
-        var key = NormalizeKey(providerKey);
-        if (_limits.TryGetValue(key, out var tuple))
-        {
-            var elapsed = (int)(DateTime.UtcNow - tuple.UpdatedAt).TotalSeconds;
-            var currentReset = Math.Max(0, tuple.ResetSeconds - elapsed);
-            var resetAt = tuple.ResetSeconds > 0
-                ? tuple.UpdatedAt.AddSeconds(tuple.ResetSeconds)
-                : (DateTime?)null;
-            return new ApiRateLimitStatus(
-                tuple.ProviderName,
-                tuple.Remaining,
-                tuple.Limit,
-                currentReset,
-                tuple.UpdatedAt,
-                resetAt);
-        }
-        return null;
-    }
-
-    public void RecordRateLimitExceeded(string providerKey, string providerName, int fallbackResetSeconds = 60)
-    {
-        var key = NormalizeKey(providerKey);
+        var now = DateTime.UtcNow;
+        var update = new Window(remaining, limit, resetSecondsRemaining, now, providerName);
         _limits.AddOrUpdate(
-            key,
-            _ => (0, 90, fallbackResetSeconds, DateTime.UtcNow, providerName),
-            (_, prev) => (0, prev.Limit > 0 ? prev.Limit : 90, fallbackResetSeconds, DateTime.UtcNow, providerName));
+            NormalizeKey(providerKey),
+            MakeWindow(update, limit),
+            (_, previous) => previous.IsCooldown && previous.ResetAt > now
+                ? previous
+                : MakeWindow(update, limit > 0 ? limit : previous.Limit));
+    }
+
+    private static Window MakeWindow(Window update, int limit) =>
+        update with { Limit = limit > 0 ? Math.Max(limit, update.Remaining) : 0 };
+
+    public ApiRateLimitStatus? GetStatus(string providerKey) =>
+        _limits.TryGetValue(NormalizeKey(providerKey), out var window)
+            ? ToStatus(window, DateTime.UtcNow)
+            : null;
+
+    private static ApiRateLimitStatus ToStatus(Window window, DateTime now)
+    {
+        var hasReset = window.Limit > 0 || window.IsCooldown;
+        return new ApiRateLimitStatus(
+            window.ProviderName,
+            window.Remaining,
+            window.Limit,
+            hasReset ? window.SecondsUntilReset(now) : 0,
+            window.UpdatedAt,
+            hasReset ? window.ResetAt : null);
+    }
+
+    public void RecordRateLimitExceeded(string providerKey, string providerName, int fallbackResetSeconds = 60, int limit = 0)
+    {
+        var cooldown = new Window(0, Math.Max(0, limit), fallbackResetSeconds, DateTime.UtcNow, providerName, IsCooldown: true);
+        _limits.AddOrUpdate(
+            NormalizeKey(providerKey),
+            cooldown,
+            (_, previous) => previous.IsCooldown && previous.ResetAt > cooldown.ResetAt
+                ? previous
+                : cooldown with { Limit = limit > 0 ? limit : previous.Limit });
     }
 
     /// <summary>
     /// Returns seconds a background job should wait before calling <paramref name="providerKey"/>
     /// so interactive UI calls always retain at least <paramref name="safetyReserve"/> requests.
     /// </summary>
-    public int GetBackgroundWaitSeconds(string providerKey, int safetyReserve = DefaultSafetyReserve)
-    {
-        if (string.IsNullOrWhiteSpace(providerKey)) return 0;
+    public int GetBackgroundWaitSeconds(string providerKey, int safetyReserve = DefaultSafetyReserve) =>
+        _limits.TryGetValue(NormalizeKey(providerKey), out var window)
+            ? GetBackgroundWaitSeconds(window, safetyReserve, DateTime.UtcNow)
+            : 0;
 
-        var status = GetStatus(providerKey);
-        if (status is null || status.Remaining > safetyReserve)
+    private static int GetBackgroundWaitSeconds(Window window, int safetyReserve, DateTime now)
+    {
+        if (!window.IsCooldown && (window.Limit <= Math.Max(0, safetyReserve) || window.Remaining > safetyReserve))
         {
             return 0;
         }
 
-        if (status.ResetSecondsRemaining > 0)
+        if (window.ResetAt is not null)
         {
-            return status.ResetSecondsRemaining + 1;
+            return window.SecondsUntilReset(now);
         }
 
-        // If the window already expired (ResetSecondsRemaining == 0) but no new response has arrived yet,
-        // wait only if no reset duration was provided at all and we just hit <= reserve recently.
-        if (status.ResetAt is null)
-        {
-            var elapsed = (int)(DateTime.UtcNow - status.UpdatedAt).TotalSeconds;
-            if (elapsed < 60)
-            {
-                return Math.Max(1, 60 - elapsed);
-            }
-        }
-
-        return 0;
+        return window.IsCooldown
+            ? 0
+            : Math.Max(0, (int)Math.Ceiling((window.UpdatedAt.AddSeconds(60) - now).TotalSeconds));
     }
 
     /// <summary>
@@ -116,20 +115,20 @@ public sealed class RateLimitTracker
         int safetyReserve = DefaultSafetyReserve)
     {
         var list = new List<(string Key, ApiRateLimitStatus Status, int WaitSeconds)>();
-        foreach (var key in _limits.Keys)
+        var now = DateTime.UtcNow;
+        foreach (var (key, window) in _limits)
         {
-            var wait = GetBackgroundWaitSeconds(key, safetyReserve);
-            if (wait > 0 && GetStatus(key) is { } status)
+            var wait = GetBackgroundWaitSeconds(window, safetyReserve, now);
+            if (wait > 0)
             {
-                list.Add((key, status, wait));
+                list.Add((key, ToStatus(window, now), wait));
             }
         }
         return list;
     }
 
     /// <summary>
-    /// Pauses the caller until the provider's rate-limit window resets whenever remaining quota is
-    /// at or below <paramref name="safetyReserve"/>. Does not throw or skip the provider.
+    /// Waits for active cooldowns and rate-limit windows constrained by <paramref name="safetyReserve"/>.
     /// </summary>
     public async Task WaitForReserveAsync(
         string providerKey,
@@ -137,26 +136,32 @@ public sealed class RateLimitTracker
         int safetyReserve = DefaultSafetyReserve,
         Func<ApiRateLimitStatus, int, Task>? onWait = null)
     {
-        var waitSeconds = GetBackgroundWaitSeconds(providerKey, safetyReserve);
-        if (waitSeconds <= 0) return;
-
-        var status = GetStatus(providerKey);
-        if (status is not null && onWait is not null)
+        var key = NormalizeKey(providerKey);
+        while (_limits.TryGetValue(key, out var window))
         {
-            await onWait(status, waitSeconds);
-        }
+            var now = DateTime.UtcNow;
+            var waitSeconds = GetBackgroundWaitSeconds(window, safetyReserve, now);
+            if (waitSeconds <= 0) return;
 
-        await Task.Delay(TimeSpan.FromSeconds(waitSeconds), ct);
-        MarkWindowReset(providerKey, safetyReserve);
+            if (onWait is not null)
+            {
+                await onWait(ToStatus(window, now), waitSeconds);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(waitSeconds), ct);
+            MarkWindowReset(key, safetyReserve);
+        }
     }
 
     internal void MarkWindowReset(string providerKey, int safetyReserve = DefaultSafetyReserve)
     {
         var key = NormalizeKey(providerKey);
-        if (_limits.TryGetValue(key, out var tuple) && tuple.Remaining <= safetyReserve)
+        var now = DateTime.UtcNow;
+        if (_limits.TryGetValue(key, out var window)
+            && (window.IsCooldown || (window.Limit > safetyReserve && window.Remaining <= safetyReserve))
+            && GetBackgroundWaitSeconds(window, safetyReserve, now) == 0)
         {
-            var restored = tuple.Limit > safetyReserve ? tuple.Limit : Math.Max(30, safetyReserve + 10);
-            _limits[key] = (restored, tuple.Limit, 0, DateTime.UtcNow, tuple.ProviderName);
+            _limits.TryUpdate(key, new Window(window.Limit, window.Limit, 0, now, window.ProviderName), window);
         }
     }
 
@@ -165,18 +170,9 @@ public sealed class RateLimitTracker
         var now = DateTime.UtcNow;
         var result = new List<ApiRateLimitStatus>(_limits.Count);
 
-        foreach (var (_, (remaining, limit, resetSeconds, updatedAt, providerName)) in _limits)
+        foreach (var window in _limits.Values)
         {
-            var elapsed = (int)(now - updatedAt).TotalSeconds;
-            var currentReset = Math.Max(0, resetSeconds - elapsed);
-            var resetAt = resetSeconds > 0 ? updatedAt.AddSeconds(resetSeconds) : (DateTime?)null;
-            result.Add(new ApiRateLimitStatus(
-                providerName,
-                remaining,
-                limit,
-                currentReset,
-                updatedAt,
-                resetAt));
+            result.Add(ToStatus(window, now));
         }
 
         result.Sort((a, b) => string.Compare(a.Provider, b.Provider, StringComparison.OrdinalIgnoreCase));

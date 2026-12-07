@@ -55,7 +55,13 @@ public static class SettingsEndpoints
             handler.HandleAsync(request, ct).ToNoContent())
             .WithTags("Настройки / Settings")
             .WithSummary("Сброс данных медиатеки")
-            .WithDescription("Удаляет данные медиатеки с возможностью сохранения настроек источников.");
+            .WithDescription("Удаляет медиатеку или выбранную категорию.");
+
+        group.MapGet("/reset/categories", (
+                [FromServices] IResetDataHandler handler, CancellationToken ct) =>
+            handler.GetCategoryCountsAsync(ct))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Количество тайтлов для сброса категорий");
 
         group.MapGet("/sources", ([FromServices] IGetSourcesHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToOk())

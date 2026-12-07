@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using MediaTracker.Server.Common.Json;
@@ -12,7 +13,8 @@ public sealed record GameAchievementItem(
     string Name,
     string? Description,
     string? IconUrl,
-    string? LockedIconUrl = null);
+    string? LockedIconUrl = null,
+    double? GlobalPercent = null);
 
 public sealed record GameAchievementsResponse(
     int TotalCount,
@@ -61,7 +63,8 @@ public sealed partial class RawgGameService(
         string? title,
         string? externalSource,
         string? externalId,
-        CancellationToken ct
+        CancellationToken ct,
+        string? steamApiKey = null
     )
     {
         var sw = Stopwatch.StartNew();
@@ -75,7 +78,7 @@ public sealed partial class RawgGameService(
         {
             var appId = steamAppId ?? externalId;
 
-            var webApi = await TryGetSteamWebApiAchievementsAsync(appId, ct);
+            var webApi = await TryGetSteamWebApiAchievementsAsync(appId, steamApiKey ?? SteamApiKey, ct);
             if (webApi is not null)
             {
                 ExternalApiLog.Returned(logger, "Steam Web API", webApi.Achievements.Count, sw.ElapsedMilliseconds);
@@ -263,14 +266,14 @@ public sealed partial class RawgGameService(
         return search?.Results is { Count: > 0 } ? search.Results[0].Id.ToString() : null;
     }
 
-    /// <summary>Store API: only the ~10 highlighted achievements, kept as a backup for when the
-    /// community list cannot be reached.</summary>
+    /// <summary>Loads the official definition list and joins global rates by API name.</summary>
     private async Task<GameAchievementsResponse?> TryGetSteamWebApiAchievementsAsync(
         string? steamAppId,
+        string apiKey,
         CancellationToken ct
     )
     {
-        if (string.IsNullOrWhiteSpace(steamAppId) || string.IsNullOrWhiteSpace(SteamApiKey))
+        if (string.IsNullOrWhiteSpace(steamAppId) || string.IsNullOrWhiteSpace(apiKey))
         {
             return null;
         }
@@ -278,7 +281,7 @@ public sealed partial class RawgGameService(
         try
         {
             var url =
-                $"{SteamWebApiUrl}/ISteamUserStats/GetSchemaForGame/v2/?key={Uri.EscapeDataString(SteamApiKey)}"
+                $"{SteamWebApiUrl}/ISteamUserStats/GetSchemaForGame/v2/?key={Uri.EscapeDataString(apiKey)}"
                 + $"&appid={Uri.EscapeDataString(steamAppId)}&l=russian";
             var schema = await httpClientFactory.CreateClient().GetFromJsonAsync(
                 url, AppJsonSerializerContext.Default.SteamWebApiSchemaRoot, ct);
@@ -289,13 +292,15 @@ public sealed partial class RawgGameService(
                 return null;
             }
 
+            var percentages = await GetSteamGlobalPercentagesAsync(steamAppId, ct);
             var items = achievements
                 .Where(a => !string.IsNullOrWhiteSpace(a.DisplayName) || !string.IsNullOrWhiteSpace(a.Name))
                 .Select(a => new GameAchievementItem(
                     a.DisplayName ?? a.Name ?? "Achievement",
                     string.IsNullOrWhiteSpace(a.Description) ? null : a.Description,
                     a.Icon,
-                    string.IsNullOrWhiteSpace(a.IconGray) ? null : a.IconGray))
+                    string.IsNullOrWhiteSpace(a.IconGray) ? null : a.IconGray,
+                    percentages.GetValueOrDefault(a.Name ?? string.Empty)))
                 .ToList();
             return new GameAchievementsResponse(items.Count, items);
         }
@@ -314,6 +319,31 @@ public sealed partial class RawgGameService(
         }
     }
 
+    private async Task<Dictionary<string, double?>> GetSteamGlobalPercentagesAsync(string appId, CancellationToken ct)
+    {
+        var percentages = new Dictionary<string, double?>(StringComparer.Ordinal);
+        using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        requestTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+        try
+        {
+            var url = $"{SteamWebApiUrl}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={Uri.EscapeDataString(appId)}";
+            var result = await httpClientFactory.CreateClient().GetFromJsonAsync(
+                url, AppJsonSerializerContext.Default.SteamGlobalAchievements, requestTimeout.Token);
+            foreach (var achievement in result?.Data?.Achievements ?? [])
+            {
+                if (!string.IsNullOrWhiteSpace(achievement.Name) && achievement.Percent is >= 0 and <= 100)
+                {
+                    percentages[achievement.Name] = achievement.Percent;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogDebug(ex, "Steam global achievement percentages unavailable for app '{AppId}'", appId);
+        }
+        return percentages;
+    }
+
     /// <summary>
     /// The achievements the player actually unlocked, straight from
     /// <c>ISteamUserStats/GetPlayerAchievements</c> (localized with <c>l=russian</c>, so the names
@@ -323,10 +353,12 @@ public sealed partial class RawgGameService(
     public async Task<IReadOnlyList<string>> GetPlayerAchievementsAsync(
         string steamId64,
         string appId,
-        CancellationToken ct
+        CancellationToken ct,
+        string? steamApiKey = null
     )
     {
-        if (string.IsNullOrWhiteSpace(SteamApiKey)
+        var apiKey = steamApiKey ?? SteamApiKey;
+        if (string.IsNullOrWhiteSpace(apiKey)
             || string.IsNullOrWhiteSpace(steamId64)
             || string.IsNullOrWhiteSpace(appId))
         {
@@ -336,7 +368,7 @@ public sealed partial class RawgGameService(
         try
         {
             var url =
-                $"{SteamWebApiUrl}/ISteamUserStats/GetPlayerAchievements/v1/?key={Uri.EscapeDataString(SteamApiKey)}"
+                $"{SteamWebApiUrl}/ISteamUserStats/GetPlayerAchievements/v1/?key={Uri.EscapeDataString(apiKey)}"
                 + $"&steamid={Uri.EscapeDataString(steamId64)}&appid={Uri.EscapeDataString(appId)}&l=russian";
             var payload = await httpClientFactory.CreateClient().GetFromJsonAsync(
                 url, AppJsonSerializerContext.Default.SteamPlayerAchievementsRoot, ct);
@@ -440,8 +472,22 @@ public sealed partial class RawgGameService(
         try
         {
             var url =
-                $"https://steamcommunity.com/stats/{Uri.EscapeDataString(appId)}/achievements/?xml=1";
+                $"https://steamcommunity.com/stats/{Uri.EscapeDataString(appId)}/achievements/?xml=1&l=russian";
             var payload = await httpClientFactory.CreateClient().GetStringAsync(url, ct);
+            var communitySchema = ParseSteamCommunitySchema(payload);
+            if (communitySchema.Count > 0)
+            {
+                var percentages = await GetSteamGlobalPercentagesAsync(appId, ct);
+                var iconBase = $"https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/{Uri.EscapeDataString(appId)}/";
+                var definitions = communitySchema.Select(a => new GameAchievementItem(
+                    a.Name ?? a.ApiName!,
+                    a.Description,
+                    string.IsNullOrWhiteSpace(a.Icon) ? null : iconBase + Uri.EscapeDataString(a.Icon),
+                    string.IsNullOrWhiteSpace(a.LockedIcon) ? null : iconBase + Uri.EscapeDataString(a.LockedIcon),
+                    percentages.GetValueOrDefault(a.ApiName ?? string.Empty))).ToList();
+                return new GameAchievementsResponse(definitions.Count, definitions);
+            }
+
             var items = ParseSteamCommunityAchievements(payload);
             return items.Count > 0 ? new GameAchievementsResponse(items.Count, items) : null;
         }
@@ -459,6 +505,45 @@ public sealed partial class RawgGameService(
             return null;
         }
     }
+
+    private static List<SteamCommunityAchievement> ParseSteamCommunitySchema(string payload)
+    {
+        var script = SteamCommunityDataRegex().Match(payload);
+        if (!script.Success) return [];
+
+        try
+        {
+            using var page = JsonDocument.Parse(script.Groups["json"].Value);
+            var queryData = page.RootElement.GetProperty("renderContext").GetProperty("queryData").GetString();
+            if (string.IsNullOrEmpty(queryData)) return [];
+
+            using var data = JsonDocument.Parse(queryData);
+            foreach (var query in data.RootElement.GetProperty("queries").EnumerateArray())
+            {
+                if (!query.GetProperty("state").TryGetProperty("data", out var schema)
+                    || schema.ValueKind != JsonValueKind.Object
+                    || !schema.TryGetProperty("groups", out var groups)) continue;
+
+                var achievements = new List<SteamCommunityAchievement>();
+                foreach (var group in groups.EnumerateArray())
+                {
+                    var entries = group.GetProperty("achievements").Deserialize(AppJsonSerializerContext.Default.ListSteamCommunityAchievement);
+                    achievements.AddRange((entries ?? []).Where(a =>
+                        !a.Archived && (!string.IsNullOrWhiteSpace(a.Name) || !string.IsNullOrWhiteSpace(a.ApiName))));
+                }
+                return achievements;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            // Older community markup can still provide the definitions.
+        }
+
+        return [];
+    }
+
+    [GeneratedRegex("""<script\b[^>]*\bid="valve-ssr-data"[^>]*>(?<json>.*?)</script>""", RegexOptions.Singleline, 1000)]
+    private static partial Regex SteamCommunityDataRegex();
 
     private static List<GameAchievementItem> ParseSteamCommunityAchievements(string payload)
     {

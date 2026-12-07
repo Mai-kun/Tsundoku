@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Net;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Steam;
 using PhotoSauce.MagicScaler;
 using PhotoSauce.NativeCodecs.Libjpeg;
 using PhotoSauce.NativeCodecs.Libpng;
@@ -63,8 +65,7 @@ public sealed class ImageStorageService(
         var sw = Stopwatch.StartNew();
         try
         {
-            using var request = CreateImageRequest(externalUrl);
-            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await SendImageRequestAsync(httpClient, externalUrl, ct);
             response.EnsureSuccessStatusCode();
 
             if (IsOversized(response))
@@ -183,6 +184,33 @@ public sealed class ImageStorageService(
         return request;
     }
 
+    internal static async Task<HttpResponseMessage> SendImageRequestAsync(HttpClient client, string url, CancellationToken ct)
+    {
+        async Task<HttpResponseMessage> SendAsync(string requestedUrl)
+        {
+            using var request = CreateImageRequest(requestedUrl);
+            return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+
+        var response = await SendAsync(url);
+        if (response.StatusCode != HttpStatusCode.NotFound || SteamCoverArt.GetLegacyLibraryAppId(url) is not { } appId)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        var header = await SteamCoverArt.FetchStoreHeaderUrlAsync(client, appId, ct);
+        var legacyHeader = SteamCoverArt.LegacyHeaderUrl(appId);
+        if (header is not null && header != legacyHeader)
+        {
+            var replacement = await SendAsync(header);
+            if (replacement.StatusCode != HttpStatusCode.NotFound) return replacement;
+            replacement.Dispose();
+        }
+
+        return await SendAsync(legacyHeader);
+    }
+
     public async Task<MediaCoverItemDto?> SaveCoverVariantAsync(
         string externalUrl,
         Guid itemId,
@@ -197,8 +225,7 @@ public sealed class ImageStorageService(
         var sw = Stopwatch.StartNew();
         try
         {
-            using var request = CreateImageRequest(externalUrl);
-            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await SendImageRequestAsync(httpClient, externalUrl, ct);
             response.EnsureSuccessStatusCode();
 
             if (IsOversized(response))

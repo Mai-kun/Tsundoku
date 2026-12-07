@@ -130,6 +130,17 @@
     "resetConfirmTitle": "Factory reset",
     "resetDescription": "Permanently deletes all titles, collections, activity history, and saved covers.",
     "resetSuccess": "Media library reset successfully",
+    "resetCategoryTitle": "Delete all titles in {category: String}?",
+    "resetCategoryWarning": "Titles to permanently delete — {count: num}",
+    "resetCategorySuccess": "{category: String} cleared",
+    "resetCategories": {
+      "tvshow": "Delete all TV series",
+      "movie": "Delete all movies",
+      "anime": "Delete all anime",
+      "manga": "Delete all manga",
+      "game": "Delete all games",
+      "book": "Delete all books"
+    },
     "resetTitle": "Reset Media Library",
     "resetWarning": "This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.",
     "resetting": "Resetting media library...",

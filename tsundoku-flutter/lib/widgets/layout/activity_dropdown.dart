@@ -853,8 +853,7 @@ class _RefreshButtonState extends State<_RefreshButton>
   }
 }
 
-/// Карточка лимита: unlimited (limit <= 0) или полоса remaining/limit с
-/// reset-секундами.
+/// Показывает квоту или время до окончания блокировки, если квота неизвестна.
 class _RateLimitCard extends StatelessWidget {
   final ApiRateLimitStatus limit;
   final Translations t;
@@ -868,8 +867,8 @@ class _RateLimitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // limit <= 0 (Shikimori sends no headers): no 0/0 bar, just "unlimited".
     if (limit.limit <= 0) {
+      final isCoolingDown = limit.resetSecondsRemaining > 0;
       return Container(
         margin: const EdgeInsets.only(top: 8), // space-y-2
         padding: const EdgeInsets.all(8), // p-2
@@ -893,10 +892,13 @@ class _RateLimitCard extends StatelessWidget {
               ),
             ),
             Text(
-              t.activity.rateLimitsUnlimited,
+              isCoolingDown
+                  ? t.activity.resetInSeconds(sec: limit.resetSecondsRemaining)
+                  : t.activity.rateLimitsUnlimited,
               style: TextStyle(
                 fontSize: 11, // text-[11px]
-                color: th.textMuted, // text-muted
+                color: isCoolingDown ? th.warning : th.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

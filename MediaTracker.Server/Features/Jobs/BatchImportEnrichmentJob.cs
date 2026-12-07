@@ -38,7 +38,8 @@ public static class BatchImportEnrichmentJob
         CancellationToken ct,
         IProgress<JobProgressDto> progress,
         IReadOnlyList<Guid>? mergedIds = null,
-        bool skipCollisionCheck = false)
+        bool skipCollisionCheck = false,
+        SteamImportAchievements? steamAchievements = null)
     {
         var mergedSet = mergedIds is { Count: > 0 } ? new HashSet<Guid>(mergedIds) : [];
         var allIds = new List<Guid>(mediaIds.Count + mergedSet.Count);
@@ -145,6 +146,7 @@ public static class BatchImportEnrichmentJob
                         }
                     }
 
+                    await GameAchievementEnrichment.SyncAsync(services, db, item, ct, import: steamAchievements);
                     if (verdict == MatchVerdictKind.Confident) autoCount++;
                     else if (verdict == MatchVerdictKind.Ambiguous) reviewCount++;
                 }
@@ -222,20 +224,22 @@ public static class BatchImportEnrichmentJob
     {
         if (rateLimiter is null) return;
 
-        foreach (var (key, status, waitSec) in rateLimiter.GetConstrainedProviders(RateLimitTracker.DefaultSafetyReserve))
+        foreach (var (key, _, _) in rateLimiter.GetConstrainedProviders())
         {
-            progress.Report(new JobProgressDto(
-                Guid.Empty,
-                null,
-                string.Empty,
-                percent,
-                $"Ожидание сброса лимита {status.Provider} ({status.Remaining}/{status.Limit}, {waitSec} сек)...",
-                JobStatus.Running,
-                DateTime.MinValue,
-                null));
-
-            await Task.Delay(TimeSpan.FromSeconds(waitSec), ct);
-            rateLimiter.MarkWindowReset(key);
+            await rateLimiter.WaitForReserveAsync(key, ct, onWait: (status, waitSec) =>
+            {
+                var quota = status.Limit > 0 ? $"{status.Remaining}/{status.Limit}, " : string.Empty;
+                progress.Report(new JobProgressDto(
+                    Guid.Empty,
+                    null,
+                    string.Empty,
+                    percent,
+                    $"Ожидание сброса лимита {status.Provider} ({quota}{waitSec} сек)...",
+                    JobStatus.Running,
+                    DateTime.MinValue,
+                    null));
+                return Task.CompletedTask;
+            });
         }
     }
 
@@ -380,26 +384,35 @@ public static class BatchImportEnrichmentJob
         CancellationToken ct)
     {
         var type = AggregatorTypes.Resolve(item);
+        var primary = LinkedSourceCatalog.GetFor(item).FirstOrDefault(source => source.IsPrimary);
+        var hasPrimaryId = primary is not null && !string.IsNullOrWhiteSpace(primary.ExternalId);
+        var isSteamGame = type == "game" && MediaMerger.NormalizeSourceKey(primary?.Source ?? string.Empty) == "steam";
+        var steamTitle = isSteamGame ? SteamTitleRules.CleanSteamTitle(item.Title) : null;
+        if (steamTitle is not null)
+        {
+            MediaMetadataApplier.UpdateAltTitles(item, steamTitle);
+        }
 
         // 1. Direct enrichment from the item's own primary source (e.g. HentaiLib, SlashLib, MangaLib, RanobeLib, AnimeLib)
         // using its ExternalId (slug_url) or title. Downloads cover to disk & saves immediately without
         // wasting 15s polling unrelated providers (Kitsu/AniList/MangaUpdates).
-        if (!string.IsNullOrWhiteSpace(item.ExternalSource))
+        var directSource = primary?.Source ?? item.ExternalSource;
+        if (!string.IsNullOrWhiteSpace(directSource))
         {
-            var directProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, item.ExternalSource);
+            var directProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, directSource);
             if (directProvider is not null)
             {
                 try
                 {
                     if (rateLimiter is not null)
                     {
-                        await rateLimiter.WaitForReserveAsync(item.ExternalSource, ct);
+                        await rateLimiter.WaitForReserveAsync(directSource, ct);
                     }
 
                     using var directCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     directCts.CancelAfter(TimeSpan.FromSeconds(10));
                     var directDetails = await directProvider.GetDetailsAsync(
-                        item.ExternalId ?? string.Empty,
+                        primary?.ExternalId ?? item.ExternalId ?? string.Empty,
                         item.Title,
                         directCts.Token);
 
@@ -432,6 +445,10 @@ public static class BatchImportEnrichmentJob
                 {
                     throw;
                 }
+                catch (Exception ex) when (ExternalApiRetry.IsRateLimited(ex))
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
                     services.GetRequiredService<ILoggerFactory>()
@@ -444,12 +461,13 @@ public static class BatchImportEnrichmentJob
 
         // 2. Fallback fan-out across configured providers.
         var priorities = await services.GetRequiredService<ISourcePriorityService>().GetPrioritiesAsync(type, ct);
-        var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, type, priorities, ct);
+        var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, steamTitle, type, priorities, ct);
         var verdict = ImportMatchScorer.EvaluateCandidates(item, candidates, priorities);
 
         switch (verdict.Kind)
         {
-            case MatchVerdictKind.Confident when await ApplyWinnerAsync(services, db, aggregator, imageStorage, item, verdict.Winner!, type, ct):
+            case MatchVerdictKind.Confident when await ApplyWinnerAsync(
+                services, db, aggregator, imageStorage, item, verdict.Winner!, type, isSteamGame && hasPrimaryId ? primary : null, ct):
                 await CollectStrictCandidateCoversAsync(item, candidates, verdict.Winner!, imageStorage, db, ct);
                 if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                 {
@@ -472,10 +490,9 @@ public static class BatchImportEnrichmentJob
 
             case MatchVerdictKind.NoMatch:
             default:
-                // Empty candidates list is a verdict too: the user sees "no automatic match found",
-                // and the same review screen offers picking a source by hand or leaving the row.
-                item.PendingMatchesJson = "[]";
-                item.SyncStatus = SyncStatus.NeedsReview;
+                // Only unlinked titles need a manual source lookup when no candidates qualify.
+                item.PendingMatchesJson = hasPrimaryId ? null : "[]";
+                item.SyncStatus = hasPrimaryId ? SyncStatus.Ready : SyncStatus.NeedsReview;
                 break;
         }
 
@@ -554,6 +571,7 @@ public static class BatchImportEnrichmentJob
         MediaItem item,
         ExternalMediaDto winner,
         string type,
+        LinkedSourceDto? ownedSteamSource,
         CancellationToken ct)
     {
         ExternalMediaDto? full = null;
@@ -583,12 +601,31 @@ public static class BatchImportEnrichmentJob
             winner.Title,
             ct,
             winner.ExternalSource,
+            knownSources: ownedSteamSource is null ? null : LinkedSourceCatalog.GetFor(item),
             targetItem: item,
             respectSafetyReserve: true,
             skipAlreadyLinkedSources: true);
         if (full is null)
         {
             return false;
+        }
+
+        if (ownedSteamSource is not null)
+        {
+            if (MediaMerger.NormalizeSourceKey(full.ExternalSource ?? string.Empty) != "steam")
+            {
+                LinkedSourceCatalog.ApplyContributions(item, null);
+                LinkedSourceCatalog.AppendFromExternal(item, full.ExternalSource, full.ExternalId, full.Title, BuildDtoFieldLabels(full, type));
+            }
+
+            full = full with
+            {
+                ExternalId = ownedSteamSource.ExternalId,
+                ExternalSource = ownedSteamSource.Source,
+                SteamAppId = ownedSteamSource.ExternalId,
+                Title = item.Title,
+                Synonyms = [.. (full.Synonyms ?? []), winner.Title],
+            };
         }
 
         var applied = await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { });
@@ -654,6 +691,7 @@ public static class BatchImportEnrichmentJob
         MetadataAggregatorService aggregator,
         RateLimitTracker? rateLimiter,
         MediaItem item,
+        string? steamTitle,
         string type,
         IReadOnlyList<string> sourcePriorities,
         CancellationToken ct)
@@ -784,7 +822,7 @@ public static class BatchImportEnrichmentJob
 
         if (searchTasks.Count == 0)
         {
-            Add("", () => aggregator.SearchAsync(type, latin ?? item.Title, ct).AsTask());
+            Add("", () => aggregator.SearchAsync(type, steamTitle ?? latin ?? item.Title, ct).AsTask());
         }
 
         var primary = await Task.WhenAll(searchTasks.Select(task => task.Task));
@@ -837,7 +875,7 @@ public static class BatchImportEnrichmentJob
             }
         }
 
-        if (collected.Count == 0)
+        if (collected.Count == 0 && steamTitle is null)
         {
             var fallback = await aggregator.SearchAsync(type, item.Title, ct);
             foreach (var dto in fallback)

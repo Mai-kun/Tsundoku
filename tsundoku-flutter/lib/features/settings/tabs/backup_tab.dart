@@ -21,10 +21,16 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/button.dart';
+import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/ui_settings.dart';
+
+final _resetCategoryCountsProvider = FutureProvider.autoDispose((ref) {
+  ref.watch(serverSessionEpochProvider);
+  return ref.watch(apiClientProvider).getResetCategoryCounts();
+});
 
 class BackupTab extends ConsumerStatefulWidget {
   const BackupTab({super.key});
@@ -38,6 +44,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   String? _exportingTableFormat; // 'json' | 'csv' | null
   bool _isRestoring = false;
   bool _isResetting = false;
+  String? _resettingCategory;
   bool _isExportingConfig = false;
   bool _isImportingConfig = false;
 
@@ -49,6 +56,110 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     ref.read(toastStoreProvider.notifier).show(
           ToastOptions(title: title, description: description, type: type),
         );
+  }
+
+  Future<void> _resetCategory(
+    String key,
+    String label,
+    int count,
+    Translations t,
+  ) async {
+    if (_isResetting || _resettingCategory != null) return;
+    final api = ref.read(apiClientProvider);
+    final copy = t.settingsModal.backup;
+    try {
+      final confirmed = await confirmAction(
+        ref,
+        ConfirmRequest(
+          key: 'reset-category-$key',
+          title: copy.resetCategoryTitle(category: label),
+          description: copy.resetCategoryWarning(count: count),
+          confirmLabel: t.common.delete,
+          cancelLabel: t.common.cancel,
+          danger: true,
+          allowRemember: false,
+        ),
+      );
+      if (!confirmed || !mounted) return;
+
+      setState(() => _resettingCategory = key);
+      await api.resetMediaCategory(key, count);
+      if (!mounted) return;
+      _toast(
+        title: copy.resetCategorySuccess(category: label),
+        description: t.toast.descSaved,
+        type: ToastType.success,
+      );
+      ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+    } catch (e) {
+      if (!mounted) return;
+      ref.invalidate(_resetCategoryCountsProvider);
+      _toast(
+        title: t.toast.actionFailed,
+        description: e.toString(),
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _resettingCategory = null);
+    }
+  }
+
+  Widget _categoryResetActions(Translations t) {
+    final reset = t.settingsModal.backup.resetCategories;
+    final navigation = t.navigation;
+    final categories = [
+      ('tvshow', navigation.tvshow, reset.tvshow, LucideIcons.tv),
+      ('movie', navigation.movie, reset.movie, LucideIcons.film),
+      ('anime', navigation.anime, reset.anime, LucideIcons.sparkles),
+      ('manga', navigation.manga, reset.manga, LucideIcons.library),
+      ('game', navigation.game, reset.game, LucideIcons.gamepad2),
+      ('book', navigation.book, reset.book, LucideIcons.bookOpen),
+    ];
+
+    return ref.watch(_resetCategoryCountsProvider).when(
+      loading: () => const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      error: (_, _) => TextButton(
+        onPressed: () => ref.invalidate(_resetCategoryCountsProvider),
+        child: Text(t.common.retry),
+      ),
+      data: (counts) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (key, label, action, icon) in categories)
+            IntrinsicWidth(
+              child: TsundokuButton(
+                variant: ButtonVariant.danger,
+                size: ButtonSize.md,
+                loading: _resettingCategory == key,
+                disabled: _isResetting ||
+                    _resettingCategory != null ||
+                    (counts[key] ?? 0) == 0,
+                onPressed: () => _resetCategory(key, label, counts[key] ?? 0, t),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 14),
+                    const SizedBox(width: 6),
+                    Text(action),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${counts[key] ?? 0}',
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String _formatTimestamp(DateTime dt, {bool includeTime = true}) {
@@ -805,7 +916,9 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       variant: ButtonVariant.danger,
                       size: ButtonSize.md,
                       loading: _isResetting,
-                      onPressed: _isResetting ? null : () => _handleResetModal(t),
+                      onPressed: _isResetting || _resettingCategory != null
+                          ? null
+                          : () => _handleResetModal(t),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -825,6 +938,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              _categoryResetActions(t),
             ],
           ),
         ),

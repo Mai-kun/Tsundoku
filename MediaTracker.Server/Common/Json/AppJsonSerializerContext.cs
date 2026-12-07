@@ -311,6 +311,8 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(RawgSeriesRoot))]
 [JsonSerializable(typeof(RawgAchievementsRoot))]
 [JsonSerializable(typeof(SteamWebApiSchemaRoot))]
+[JsonSerializable(typeof(SteamGlobalAchievements))]
+[JsonSerializable(typeof(List<SteamCommunityAchievement>))]
 [JsonSerializable(typeof(SteamPlayerAchievementsRoot))]
 [JsonSerializable(typeof(KinopoiskSearchResponse))]
 [JsonSerializable(typeof(KinopoiskDetailItem))]

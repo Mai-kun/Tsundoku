@@ -239,15 +239,16 @@ public sealed partial class ExternalHttpLoggingHandler(
             limit = 0;
         }
 
-        var resetSeconds = ParseResetHeader(resetHeader);
+        var (providerKey, providerName) = ResolveProvider(request.RequestUri);
         if (is429)
         {
-            remaining = 0;
-            if (resetSeconds <= 0) resetSeconds = 60;
+            var retryAfter = ParseResetHeader(GetHeader(response, "Retry-After"));
+            var resetSeconds = retryAfter > 0 ? retryAfter : ParseResetHeader(resetHeader);
+            rateLimitTracker.RecordRateLimitExceeded(providerKey, providerName, resetSeconds > 0 ? resetSeconds : 60, limit);
+            return;
         }
 
-        var (providerKey, providerName) = ResolveProvider(request.RequestUri);
-        rateLimitTracker.Update(providerKey, providerName, remaining, limit, resetSeconds);
+        rateLimitTracker.Update(providerKey, providerName, remaining, limit, ParseResetHeader(resetHeader));
     }
 
     private static string? GetHeader(HttpResponseMessage response, string headerName)

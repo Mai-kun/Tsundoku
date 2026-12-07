@@ -1774,6 +1774,20 @@ class TsundokuApi {
         body: {'keepApiKeys': keepApiKeys},
       );
 
+  Future<Map<String, int>> getResetCategoryCounts() => requestJson(
+        '/api/settings/reset/categories',
+        parse: (json) => (json as Map<String, dynamic>).map(
+          (category, count) => MapEntry(category, (count as num).toInt()),
+        ),
+      );
+
+  Future<void> resetMediaCategory(String category, int expectedCount) =>
+      requestVoid(
+        '/api/settings/reset',
+        method: 'POST',
+        body: {'mediaType': category, 'expectedCount': expectedCount},
+      );
+
   Future<ApiTokensResponse> getApiTokensWithPolicy() =>
       requestJson<ApiTokensResponse>(
         '/api/settings/api-tokens',

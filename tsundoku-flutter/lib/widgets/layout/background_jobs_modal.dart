@@ -1032,10 +1032,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final isWide = MediaQuery.sizeOf(context).width >= 1280; // xl:
     final progressText =
         '${item.currentProgress}${item.totalCount != null ? ' / ${item.totalCount}' : ''}';
-    final progressUnit =
-        (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
-            ? ' эп.'
-            : ' гл.';
+    final progressUnit = switch (item.type) {
+      'game' => t.stats.hoursShort,
+      'tvshow' || 'anime' => t.stats.episodesShort,
+      _ => (item.isAnime ?? false) ? t.stats.episodesShort : t.stats.chaptersShort,
+    };
 
     return Container(
       decoration: BoxDecoration(
@@ -1099,7 +1100,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                           color: Colors.white.withAlpha(15), // bg-white/[0.06]
                         ),
                         child: Text(
-                          '$progressText$progressUnit',
+                          '$progressText $progressUnit',
                           style: TextStyle(
                             fontSize: 10, // text-[10px]
                             fontWeight: FontWeight.w500,

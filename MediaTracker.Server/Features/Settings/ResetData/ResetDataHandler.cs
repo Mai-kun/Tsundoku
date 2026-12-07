@@ -1,5 +1,7 @@
 using Dapper;
 using MediaTracker.Server.Domain.Common;
+using MediaTracker.Server.Features.Media.GetMediaList;
+using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -10,11 +12,12 @@ using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Features.Settings.ResetData;
 
-public sealed record ResetDataRequest(bool KeepApiKeys = true);
+public sealed record ResetDataRequest(bool KeepApiKeys = true, string? MediaType = null, int? ExpectedCount = null);
 
 public interface IResetDataHandler
 {
     Task<Result> HandleAsync(ResetDataRequest request, CancellationToken ct);
+    Task<Dictionary<string, int>> GetCategoryCountsAsync(CancellationToken ct);
 }
 
 public sealed class ResetDataHandler(
@@ -22,10 +25,52 @@ public sealed class ResetDataHandler(
     AppPaths appPaths,
     IOptions<ExternalApiOptions> apiOptions,
     IMemoryCache cache,
-    SearchCacheService searchCache) : IResetDataHandler
+    SearchCacheService searchCache,
+    IImageStorageService imageStorage,
+    ILogger<ResetDataHandler>? logger = null) : IResetDataHandler
 {
+    // Anime occupies Movie and TvShow rows; those two ordinary categories exclude it.
+    // Novels and light novels use the same Book discriminator.
+    private const string CategoryExpression = """
+        CASE
+            WHEN MediaType = 'Movie' AND COALESCE(Movie_IsAnime, 0) = 1 THEN 'anime'
+            WHEN MediaType = 'TvShow' AND COALESCE(TvShow_IsAnime, 0) = 1 THEN 'anime'
+            ELSE LOWER(MediaType)
+        END
+        """;
+
+    public async Task<Dictionary<string, int>> GetCategoryCountsAsync(CancellationToken ct)
+    {
+        await db.EnsureSchemaAsync(ct);
+        var conn = db.Connection;
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {CategoryExpression} AS Category, COUNT(*) FROM MediaItems GROUP BY Category;";
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        while (await reader.ReadAsync(ct))
+        {
+            counts.Add(reader.GetString(0), reader.GetInt32(1));
+        }
+        return counts;
+    }
+
     public async Task<Result> HandleAsync(ResetDataRequest request, CancellationToken ct)
     {
+        if (request.MediaType is not null)
+        {
+            var category = request.MediaType.Trim().ToLowerInvariant();
+            if (category is not ("tvshow" or "movie" or "anime" or "manga" or "game" or "book"))
+            {
+                return Result.Failure(Error.Validation("Invalid library category."));
+            }
+            return await ResetCategoryAsync(category, request.ExpectedCount, ct);
+        }
+        if (request.ExpectedCount is not null)
+        {
+            return Result.Failure(Error.Validation("A category is required when specifying an expected count."));
+        }
+
         var conn = db.Connection;
         if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         using var tx = conn.BeginTransaction();
@@ -80,6 +125,70 @@ public sealed class ResetDataHandler(
             memoryCache.Clear();
         }
 
+        return Result.Success();
+    }
+
+    private async Task<Result> ResetCategoryAsync(string category, int? expectedCount, CancellationToken ct)
+    {
+        await db.EnsureSchemaAsync(ct);
+        var conn = db.Connection;
+        using var tx = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.Parameters.AddWithValue("@category", category);
+
+        var items = new List<(Guid Id, string? Cover)>();
+        cmd.CommandText = $"SELECT Id, CoverUrl FROM MediaItems WHERE ({CategoryExpression}) = @category;";
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                items.Add((Guid.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : reader.GetString(1)));
+            }
+        }
+
+        if (expectedCount.HasValue && expectedCount.Value != items.Count)
+        {
+            return Result.Failure(Error.Conflict("The category count changed. Refresh the count and confirm again."));
+        }
+
+        foreach (var (table, key) in new[]
+        {
+            ("CustomListItems", "MediaItemId"),
+            ("Events", "MediaId"),
+            ("TvSeasons", "TvShowId"),
+            ("MangaVolumes", "MangaId"),
+        })
+        {
+            cmd.CommandText = $"DELETE FROM {table} WHERE {key} IN (SELECT Id FROM MediaItems WHERE ({CategoryExpression}) = @category);";
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        cmd.CommandText = $"DELETE FROM MediaItems WHERE ({CategoryExpression}) = @category;";
+        await cmd.ExecuteNonQueryAsync(ct);
+        tx.Commit();
+
+        MediaListCache.Invalidate();
+        AdvancedStatsCalculator.InvalidateCache(cache);
+        TasteProfileCalculator.InvalidateCache(cache);
+        foreach (var (id, cover) in items)
+        {
+            try
+            {
+                imageStorage.DeleteMediaFolder(id);
+                if (cover?.StartsWith("/covers/", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    imageStorage.DeleteCover(cover);
+                }
+                else if (Uri.TryCreate(cover, UriKind.Absolute, out var remoteCover) && remoteCover.Scheme is "http" or "https")
+                {
+                    searchCache.RemoveImage(cover.Trim());
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger?.LogWarning(ex, "Failed to clean up cover files for deleted media {Id}", id);
+            }
+        }
         return Result.Success();
     }
 

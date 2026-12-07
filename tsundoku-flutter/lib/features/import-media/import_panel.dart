@@ -326,10 +326,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               .whereType<int>()
               .where((id) => _socialLibSites.any((site) => site.id == id))
               .toSet();
-          if (sites.isNotEmpty)
+          if (sites.isNotEmpty) {
             _mangalibSites
               ..clear()
               ..addAll(sites);
+          }
         }
         if (statuses.isNotEmpty) {
           _selectedStatuses
@@ -670,6 +671,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     List<ParsedMediaItemDto>? skippedItems,
   }) async {
     final api = ref.read(apiClientProvider);
+    final steamId64 = _preview?.steamId64;
+    final steamApiKey = steamId64 == null ? '' : _steamApiKeyController.text.trim();
     final targetListId = _addToList && _listMode == 'existing'
         ? _targetListId
         : null;
@@ -685,6 +688,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         newListName: newListName,
         totalPreviewCount: totalPreviewCount,
         skippedItems: skippedItems,
+        steamId64: steamId64,
+        steamApiKey: steamApiKey.isEmpty ? null : steamApiKey,
+        syncSteamPlayer: steamId64 == null || _steamSyncAchievements,
       ),
     );
 

@@ -1160,6 +1160,7 @@ class ImportPreviewResponseDto {
   final Map<String, int> countsBySite;
   final String? dumpUrl;
   final String? dumpFileName;
+  final String? steamId64;
 
   const ImportPreviewResponseDto({
     required this.provider,
@@ -1172,6 +1173,7 @@ class ImportPreviewResponseDto {
     this.countsBySite = const <String, int>{},
     this.dumpUrl,
     this.dumpFileName,
+    this.steamId64,
   });
 
   static Map<String, int> _parseIntMap(Object? raw) {
@@ -1207,6 +1209,7 @@ class ImportPreviewResponseDto {
       countsBySite: _parseIntMap(json['countsBySite']),
       dumpUrl: json['dumpUrl'] as String?,
       dumpFileName: json['dumpFileName'] as String?,
+      steamId64: json['steamId64'] as String?,
     );
   }
 }
@@ -1222,6 +1225,9 @@ class ImportCommitRequest {
   final String? customFolderConfigs;
   final int? totalPreviewCount;
   final List<ParsedMediaItemDto>? skippedItems;
+  final String? steamId64;
+  final String? steamApiKey;
+  final bool syncSteamPlayer;
 
   const ImportCommitRequest({
     required this.items,
@@ -1233,6 +1239,9 @@ class ImportCommitRequest {
     this.customFolderConfigs,
     this.totalPreviewCount,
     this.skippedItems,
+    this.steamId64,
+    this.steamApiKey,
+    this.syncSteamPlayer = true,
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1246,6 +1255,9 @@ class ImportCommitRequest {
     if (totalPreviewCount != null) 'totalPreviewCount': totalPreviewCount,
     if (skippedItems != null && skippedItems!.isNotEmpty)
       'skippedItems': skippedItems!.map((i) => i.toJson()).toList(),
+    if (steamId64 != null) 'steamId64': steamId64,
+    if (steamApiKey != null) 'steamApiKey': steamApiKey,
+    if (!syncSteamPlayer) 'syncSteamPlayer': false,
   };
 }
 

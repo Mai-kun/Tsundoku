@@ -295,6 +295,9 @@ public sealed class SearchCacheService : IDisposable
     /// <summary>Best-effort removal of an abandoned temp file (failed or oversized download).</summary>
     public void DiscardImageTemp(string tempPath) => TryDelete(tempPath);
 
+    public void RemoveImage(string url) =>
+        TryDelete(Path.Combine(SearchImageCacheDirectory, GetImageFileName(url)));
+
     /// <summary>Deletes every cached answer, every cached image and compacts the file. Manual reset from Settings.</summary>
     public async Task ClearAsync(CancellationToken ct = default)
     {

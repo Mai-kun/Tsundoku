@@ -1,5 +1,7 @@
 using System.Text.Json;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Rules;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Steam;
 
 namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
@@ -143,9 +145,10 @@ public static class SteamLibraryParser
         DateTime? lastPlayedUtc)
     {
         var coverUrl = !string.IsNullOrWhiteSpace(appId)
-            ? $"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appId}/library_600x900.jpg"
+            ? SteamCoverArt.LibraryUrl(appId)
             : null;
         var status = ResolveStatus(collectionName, minutes);
+        var cleanTitle = SteamTitleRules.CleanSteamTitle(name);
 
         var sourceListName = !string.IsNullOrWhiteSpace(collectionName)
             ? collectionName
@@ -163,6 +166,7 @@ public static class SteamLibraryParser
             ExternalId: appId,
             ExternalSource: "Steam",
             CoverUrl: coverUrl,
+            AlternativeTitles: cleanTitle.Length > 0 && cleanTitle != name.Trim() ? [cleanTitle] : null,
             Platform: "PC",
             FolderName: collectionName,
             IsCustomFolder: !string.IsNullOrWhiteSpace(collectionName) ? true : null,

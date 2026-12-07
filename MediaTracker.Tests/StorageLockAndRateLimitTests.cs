@@ -292,6 +292,41 @@ public class StorageLockAndRateLimitTests
         mangadex.Limit.Should().Be(10);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 60)]
+    [InlineData(5, 60)]
+    public void RateLimitTracker_DoesNotReserveQuotaForUnknownOrSmallLimits(int limit, int resetSeconds)
+    {
+        var tracker = new RateLimitTracker();
+        tracker.Update("steam", "Steam", remaining: 0, limit, resetSeconds);
+
+        tracker.GetBackgroundWaitSeconds("steam").Should().Be(0);
+        tracker.GetConstrainedProviders().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExternalHttpLoggingHandler_TracksHeaderlessSteam429AsCooldown()
+    {
+        var tracker = new RateLimitTracker();
+        using var handler = new ExternalHttpLoggingHandler(NullLogger<ExternalHttpLoggingHandler>.Instance, tracker)
+        {
+            InnerHandler = new TestHttpMessageHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)))
+        };
+        using var client = new HttpClient(handler);
+        using var response = await client.GetAsync("https://store.steampowered.com/api/appdetails?appids=217980");
+
+        var status = tracker.GetAll().Should().ContainSingle().Subject;
+        status.Provider.Should().Be("Steam");
+        status.Limit.Should().Be(0);
+        status.ResetSecondsRemaining.Should().BeInRange(59, 60);
+        tracker.GetBackgroundWaitSeconds("steam").Should().BeGreaterThan(0);
+
+        tracker.Update("steam", "Steam", remaining: 0, limit: 0, resetSecondsRemaining: 0);
+        tracker.GetBackgroundWaitSeconds("steam").Should().BeGreaterThan(0);
+    }
+
     [Fact]
     public async Task ExternalHttpLoggingHandler_ShouldInterceptRateLimitHeaders()
     {

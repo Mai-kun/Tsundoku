@@ -24,9 +24,7 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
-using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
-using MediaTracker.Server.Features.Media.UpdateMedia;
 
 namespace MediaTracker.Server.Features.Media.Import;
 
@@ -64,6 +62,7 @@ public sealed class ImportMediaHandler(
         IReadOnlyList<ParsedMediaItemDto> items;
         string? dumpUrl = null;
         string? dumpFileName = null;
+        string? steamId64 = null;
 
         if (!string.IsNullOrWhiteSpace(request.Content))
         {
@@ -105,12 +104,13 @@ public sealed class ImportMediaHandler(
                 }
                 case "steam":
                 {
-                    var (_, games) = await FetchSteamProfileItemsAsync(
+                    var (resolvedSteamId, games) = await FetchSteamProfileItemsAsync(
                         request.SteamId ?? request.ProfileUrlOrId ?? request.Username,
                         request.ProfileUrl,
                         request.SteamApiKey,
                         request.MinPlaytimeMinutes,
                         ct);
+                    steamId64 = resolvedSteamId;
                     items = games;
                     break;
                 }
@@ -142,8 +142,8 @@ public sealed class ImportMediaHandler(
             items = FilterItemsBySelection(items, request.StatusIds, request.SelectedLists);
         }
 
-        return Result<ImportPreviewResponseDto>.Success(
-            await BuildPreviewResponseAsync(provider, items, dumpUrl, dumpFileName, request.StatusIds, request.SelectedLists, ct));
+        var preview = await BuildPreviewResponseAsync(provider, items, dumpUrl, dumpFileName, request.StatusIds, request.SelectedLists, ct);
+        return Result<ImportPreviewResponseDto>.Success(preview with { SteamId64 = steamId64 });
     }
 
     public Task<ImportResultDto> CommitAsync(ImportCommitRequest request, CancellationToken ct)
@@ -155,6 +155,12 @@ public sealed class ImportMediaHandler(
             return Task.FromResult(new ImportResultDto(request.TotalPreviewCount ?? 0, 0, 0, request.TargetListId, null, [], Items: []));
         }
 
+        var hasSteamItems = request.Items?.Any(item =>
+            string.Equals(item.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase)) == true;
+        var steamId = request.SteamId64 is { Length: 17 } id && id.All(char.IsAsciiDigit) ? id : null;
+        var steamAchievements = hasSteamItems
+            ? new SteamImportAchievements(steamId, ResolveSteamApiKey(request.SteamApiKey), request.SyncSteamPlayer)
+            : null;
         return ImportAsync(
             request.Items ?? [],
             request.SkipDuplicates,
@@ -165,7 +171,8 @@ public sealed class ImportMediaHandler(
             request.CustomFolderStatus,
             request.CustomFolderConfigs,
             request.TotalPreviewCount,
-            request.SkippedItems);
+            request.SkippedItems,
+            steamAchievements);
     }
 
     private static string NormalizeProvider(string? provider) =>
@@ -523,22 +530,9 @@ public sealed class ImportMediaHandler(
             request.SteamApiKey,
             request.MinPlaytimeMinutes,
             ct);
-        var importResult = await ImportAsync(games, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
-
-        // Remember whose library this is: the enrichment job later uses the stored SteamID64 to sync
-        // per-game unlocked achievements without asking again.
-        await AppSettingStore.SetAsync(db, "Steam_SteamId64", steamId, ct);
-
-        if (request.SyncAchievements)
-        {
-            var key = ResolveSteamApiKey(request.SteamApiKey);
-            if (!string.IsNullOrWhiteSpace(key))
-            {
-                await SyncSteamAchievementsAsync(steamId, key, ct);
-            }
-        }
-
-        return importResult;
+        var achievements = new SteamImportAchievements(steamId, ResolveSteamApiKey(request.SteamApiKey), request.SyncAchievements);
+        return await ImportAsync(games, request.SkipDuplicates, request.TargetListId, request.NewListName, ct,
+            steamAchievements: achievements);
     }
 
     private string? ResolveSteamApiKey(string? requestKey)
@@ -744,68 +738,6 @@ public sealed class ImportMediaHandler(
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Pulls the player's unlocked achievements for every imported Steam game and writes them onto
-    /// the rows (merged with what the user already had), recording an
-    /// <see cref="MediaEventType.AchievementUnlocked"/> event per newly unlocked name. A few games
-    /// in flight at a time: the Web API tolerates it and a 200-game library settles in seconds, not
-    /// minutes. Games whose stats Steam will not share (private profile) are skipped silently.
-    /// </summary>
-    private async Task SyncSteamAchievementsAsync(string steamId, string apiKey, CancellationToken ct)
-    {
-        var gameService = new RawgGameService(clients, apiOptions, Microsoft.Extensions.Logging.Abstractions.NullLogger<RawgGameService>.Instance);
-        var library = await db.LoadAllMediaItemsAsync(ct);
-        var steamGames = library
-            .Where(item => item is VideoGame
-                && string.Equals(item.ExternalSource, "Steam", StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(item.ExternalId))
-            .ToList();
-        if (steamGames.Count == 0) return;
-
-        // Stage 1, parallel: the reads are the slow part and the Web API tolerates a few games in
-        // flight, so a 200-game library settles in seconds rather than minutes.
-        var fetched = new global::System.Collections.Concurrent.ConcurrentBag<(MediaItem Item, IReadOnlyList<string> Unlocked)>();
-        await Parallel.ForEachAsync(
-            steamGames,
-            new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
-            async (item, token) =>
-            {
-                var unlocked = await gameService.GetPlayerAchievementsAsync(
-                    steamId, item.ExternalId!, token);
-                if (unlocked.Count > 0)
-                {
-                    fetched.Add((item, unlocked));
-                }
-            });
-
-        // Stage 2, sequential: one shared SQLite context is not for concurrent writers.
-        var updated = 0;
-        foreach (var entry in fetched)
-        {
-            var item = entry.Item;
-            var unlocked = entry.Unlocked;
-            {
-                var merged = MediaAchievements.MergeUnlocked(item.UnlockedAchievements, unlocked);
-                if (string.Equals(merged, item.UnlockedAchievements, StringComparison.Ordinal)) continue;
-
-                foreach (var name in MediaAchievements.NewlyUnlocked(item.UnlockedAchievements, merged))
-                {
-                    await db.InsertMediaEventAsync(MediaEventRecorder.AchievementUnlocked(item, name), ct);
-                }
-
-                item.UnlockedAchievements = merged;
-                item.MarkUpdated();
-                await db.UpdateMediaItemAsync(item, ct);
-                updated++;
-            }
-        }
-
-        if (updated > 0)
-        {
-            Console.WriteLine($"[Steam] Synced unlocked achievements for {updated} games.");
-        }
     }
 
     /// <summary>
@@ -1597,7 +1529,8 @@ public sealed class ImportMediaHandler(
         MediaStatus? customFolderStatus = null,
         string? customFolderConfigs = null,
         int? totalPreviewCount = null,
-        IReadOnlyList<ParsedMediaItemDto>? preSkippedItems = null)
+        IReadOnlyList<ParsedMediaItemDto>? preSkippedItems = null,
+        SteamImportAchievements? steamAchievements = null)
     {
         CustomList? list = null;
         if (!string.IsNullOrWhiteSpace(newListName))
@@ -2004,6 +1937,11 @@ public sealed class ImportMediaHandler(
         // no poster, synopsis or genres. Mark those and hand the whole batch to one queued job: a
         // single throttled walk through the aggregator instead of N parallel providers calls. The
         // null check is just for the self-check harness, which builds the handler without the queue.
+        if (steamAchievements?.SteamId64 is { } steamId64)
+        {
+            await AppSettingStore.SetAsync(db, "Steam_SteamId64", steamId64, ct);
+        }
+
         var totalEnrichCount = importedToEnrich.Count + mergedIdsToEnrich.Count;
         if (totalEnrichCount > 0)
         {
@@ -2012,7 +1950,8 @@ public sealed class ImportMediaHandler(
             jobs!.Enqueue(
                 null,
                 $"Обогащение импорта ({totalEnrichCount} тайтлов)",
-                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(sp, importedIds, token, progress, mergedIds));
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                    sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements));
         }
 
         var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
@@ -2207,7 +2146,8 @@ public sealed class ImportMediaHandler(
         string.IsNullOrWhiteSpace(item.CoverUrl)
         || MediaMetadataApplier.IsExternalUrl(item.CoverUrl)
         || string.IsNullOrWhiteSpace(item.Description)
-        || string.IsNullOrWhiteSpace(item.Genres);
+        || string.IsNullOrWhiteSpace(item.Genres)
+        || (item is VideoGame && GameAchievementEnrichment.GetSteamAppId(item) is not null);
 
     private static void HealExisting(MediaItem existing, ParsedMediaItemDto parsed)
     {

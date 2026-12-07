@@ -110,8 +110,7 @@ public static class ProxyExternalImageEndpoint
                     attemptTimeout.CancelAfter(AttemptTimeout);
                     var attemptToken = attemptTimeout.Token;
 
-                    using var request = ImageStorageService.CreateImageRequest(url);
-                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attemptToken);
+                    using var response = await ImageStorageService.SendImageRequestAsync(client, url, attemptToken);
                     if (!response.IsSuccessStatusCode)
                     {
                         var code = (int)response.StatusCode;

@@ -554,6 +554,15 @@ public static class ImportMatchScorer
             yield return rawTitle;
         }
 
+        if (item is VideoGame && string.Equals(item.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase))
+        {
+            var cleanTitle = SteamTitleRules.CleanSteamTitle(rawTitle);
+            if (cleanTitle.Length > 0 && cleanTitle != strippedTitle)
+            {
+                yield return cleanTitle;
+            }
+        }
+
         var romaji = item switch
         {
             Manga manga => manga.RomajiTitle,

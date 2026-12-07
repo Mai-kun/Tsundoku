@@ -245,6 +245,35 @@ void main() {
   });
 
   group('widget: review master-detail', () {
+    testWidgets('Steam review searches the base title and shows hours',
+        (tester) async {
+      handler = (options) => options.path == '/api/external/search'
+          ? jsonBody(<Object?>[])
+          : jsonBody(<String, Object?>{});
+      setupApi();
+      setPending([
+        pendingJson({
+          'title': 'Dishonored RHCP',
+          'romajiTitle': 'Dishonored',
+          'type': 'game',
+          'currentProgress': 23,
+          'totalCount': null,
+        }),
+      ]);
+      container.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.review);
+
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+
+      final searches = adapter.seen
+          .where((request) => request.path == '/api/external/search')
+          .map((request) => request.queryParameters['query']);
+      expect(searches, isNotEmpty);
+      expect(searches, everyElement('Dishonored'));
+      expect(find.text('23 ч.'), findsOneWidget);
+      expect(find.text('23 гл.'), findsNothing);
+    });
+
     testWidgets('строка без кандидатов: авто-поиск по romaji + карточки '
         'кандидатов с бейджем источника и match-баллом', (tester) async {
       handler = (options) {

@@ -161,13 +161,21 @@ void main() {
     await tester.pump(const Duration(seconds: 70));
   });
 
-  testWidgets('rate limits: unlimited и полоса remaining', (tester) async {
+  testWidgets('rate limits show unlimited, quota and a Steam cooldown',
+      (tester) async {
     // Заготовленный ответ getRateLimits.
     adapter = StubAdapter((options) {
       if (options.path.contains('/api/system/rate-limits')) {
         return jsonBody([
           {'provider': 'Shikimori', 'remaining': 0, 'limit': 0, 'resetSecondsRemaining': 0, 'updatedAt': ''},
           {'provider': 'AniList', 'remaining': 25, 'limit': 90, 'resetSecondsRemaining': 42, 'updatedAt': ''},
+          {
+            'provider': 'Steam',
+            'remaining': 0,
+            'limit': 0,
+            'resetSecondsRemaining': 60,
+            'updatedAt': '',
+          },
         ]);
       }
       return jsonBody(<String, Object?>{});
@@ -189,7 +197,10 @@ void main() {
     expect(find.text('ЛИМИТЫ API'), findsOneWidget);
     expect(find.text('Shikimori'), findsOneWidget);
     expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('Steam'), findsOneWidget);
     expect(find.text('Не ограничен'), findsOneWidget);
+    expect(find.text('Сброс через 60 сек.'), findsOneWidget);
+    expect(find.textContaining('0 / 0'), findsNothing);
     // remaining 25/90 → 28%.
     expect(find.text('28%'), findsOneWidget);
     // reset через 42 сек.

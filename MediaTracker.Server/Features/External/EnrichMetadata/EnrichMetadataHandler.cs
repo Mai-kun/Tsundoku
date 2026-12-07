@@ -9,8 +9,10 @@ using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Steam;
 using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
@@ -126,6 +128,29 @@ public sealed class EnrichMetadataHandler(
                         }
                     }
 
+                    if (SteamCoverArt.GetLegacyLibraryAppId(current.CoverUrl) is not null)
+                    {
+                        var coverUrl = external is { CoverUrl: { } storeCover }
+                            && string.Equals(external.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase)
+                            ? storeCover
+                            : current.CoverUrl!;
+                        var storage = sp.GetRequiredService<IImageStorageService>();
+                        var variant = await storage.SaveCoverVariantAsync(coverUrl, current.Id, "Steam", token);
+                        if (variant is not null)
+                        {
+                            var covers = MediaCoverCollection.EnsureLegacyCoverRegistered(current);
+                            covers.Add(variant);
+                            current.CoversJson = MediaCoverCollection.Serialize(covers);
+                            current.CoverUrl = variant.ThumbUrl;
+                            changed = true;
+                        }
+                        else if (current.CoverUrl != coverUrl)
+                        {
+                            current.CoverUrl = coverUrl;
+                            changed = true;
+                        }
+                    }
+
                     progress.Report(new JobProgressDto(
                         Guid.Empty, null, string.Empty, 90, "Сохранение", JobStatus.Running, DateTime.MinValue, null));
 
@@ -144,6 +169,7 @@ public sealed class EnrichMetadataHandler(
                         TasteProfileCalculator.InvalidateCache(cache);
                     }
                     await scopedDb.UpdateMediaItemAsync(current, token);
+                    await GameAchievementEnrichment.SyncAsync(sp, scopedDb, current, token, external?.SteamAppId);
                     MediaListCache.Invalidate();
                 }
                 catch (Exception ex)

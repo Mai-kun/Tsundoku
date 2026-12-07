@@ -5734,6 +5734,17 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Media library reset successfully'
 	String get resetSuccess => 'Media library reset successfully';
 
+	/// en: 'Delete all titles in {category: String}?'
+	String resetCategoryTitle({required String category}) => 'Delete all titles in ${category}?';
+
+	/// en: 'Titles to permanently delete — {count: num}'
+	String resetCategoryWarning({required num count}) => 'Titles to permanently delete — ${count}';
+
+	/// en: '{category: String} cleared'
+	String resetCategorySuccess({required String category}) => '${category} cleared';
+
+	late final Translations$settingsModal$backup$resetCategories$en resetCategories = Translations$settingsModal$backup$resetCategories$en.internal(_root);
+
 	/// en: 'Reset Media Library'
 	String get resetTitle => 'Reset Media Library';
 
@@ -6751,6 +6762,33 @@ class Translations$settingsModal$apiTokens$scopes$en {
 
 	/// en: 'System & logs'
 	String get system => 'System & logs';
+}
+
+// Path: settingsModal.backup.resetCategories
+class Translations$settingsModal$backup$resetCategories$en {
+	Translations$settingsModal$backup$resetCategories$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Delete all TV series'
+	String get tvshow => 'Delete all TV series';
+
+	/// en: 'Delete all movies'
+	String get movie => 'Delete all movies';
+
+	/// en: 'Delete all anime'
+	String get anime => 'Delete all anime';
+
+	/// en: 'Delete all manga'
+	String get manga => 'Delete all manga';
+
+	/// en: 'Delete all games'
+	String get game => 'Delete all games';
+
+	/// en: 'Delete all books'
+	String get book => 'Delete all books';
 }
 
 // Path: settingsModal.search.navCategories
@@ -9046,6 +9084,15 @@ extension on Translations {
 			'settingsModal.backup.resetConfirmTitle' => 'Factory reset',
 			'settingsModal.backup.resetDescription' => 'Permanently deletes all titles, collections, activity history, and saved covers.',
 			'settingsModal.backup.resetSuccess' => 'Media library reset successfully',
+			'settingsModal.backup.resetCategoryTitle' => ({required String category}) => 'Delete all titles in ${category}?',
+			'settingsModal.backup.resetCategoryWarning' => ({required num count}) => 'Titles to permanently delete — ${count}',
+			'settingsModal.backup.resetCategorySuccess' => ({required String category}) => '${category} cleared',
+			'settingsModal.backup.resetCategories.tvshow' => 'Delete all TV series',
+			'settingsModal.backup.resetCategories.movie' => 'Delete all movies',
+			'settingsModal.backup.resetCategories.anime' => 'Delete all anime',
+			'settingsModal.backup.resetCategories.manga' => 'Delete all manga',
+			'settingsModal.backup.resetCategories.game' => 'Delete all games',
+			'settingsModal.backup.resetCategories.book' => 'Delete all books',
 			'settingsModal.backup.resetTitle' => 'Reset Media Library',
 			'settingsModal.backup.resetWarning' => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.',
 			'settingsModal.backup.resetting' => 'Resetting media library...',
@@ -9296,6 +9343,8 @@ extension on Translations {
 			'staleTriage.actionOnHold' => 'Pause',
 			'staleTriage.actionToPlanned' => 'To Planned',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Stale items found: ${count}',
 			'staleTriage.staleBadge' => 'inactive >180 d',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} inactive >180 d', other: '${count} inactive >180 d', ), 
@@ -9305,8 +9354,6 @@ extension on Translations {
 			'staleTriage.threshold365' => '1 year (365 d)',
 			'staleTriage.threshold90' => '90 days (3 mo)',
 			'staleTriage.toastDropped' => 'Marked as dropped',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.toastFocus' => 'Returned to focus',
 			'staleTriage.toastOnHold' => 'Paused',
 			'staleTriage.toastPlanned' => 'Moved to planned',
@@ -9810,6 +9857,8 @@ extension on Translations {
 			'views.statusPrefix' => 'Status:',
 			'views.storageMigrate' => 'Migrate existing database and covers',
 			'views.storageTitle' => 'Where to store data?',
+			_ => null,
+		} ?? switch (path) {
 			'views.tabActivity' => 'Activity',
 			'views.tabChronicle' => 'Chronicle',
 			'views.titleAdded' => 'Title added',

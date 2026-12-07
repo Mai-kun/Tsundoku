@@ -579,6 +579,15 @@ public sealed class MetadataAggregatorService(
         }
 
         var current = details;
+        if (type == "game" && MediaMerger.NormalizeSourceKey(details.ExternalSource ?? string.Empty) == "steam")
+        {
+            var cleanTitle = SteamTitleRules.CleanSteamTitle(details.Title);
+            if (cleanTitle.Length > 0 && cleanTitle != details.Title
+                && !(details.Synonyms?.Contains(cleanTitle, StringComparer.OrdinalIgnoreCase) ?? false))
+            {
+                current = details with { Synonyms = [cleanTitle, .. (details.Synonyms ?? [])] };
+            }
+        }
         var ratings = details.Ratings is not null ? new List<ExternalRatingDto>(details.Ratings) : [];
         if (ratings.Count == 0 && details.Rating.HasValue && !string.IsNullOrWhiteSpace(details.ExternalSource))
         {
@@ -971,9 +980,11 @@ public sealed class MetadataAggregatorService(
         if (current.Synonyms is { Count: > 0 } synonyms) candidates.AddRange(synonyms);
         if (altTitles is { Count: > 0 }) candidates.AddRange(altTitles);
 
+        var isSteam = MediaMerger.NormalizeSourceKey(current.ExternalSource ?? string.Empty) == "steam";
         var titles = candidates
             .Where(title => !string.IsNullOrWhiteSpace(title))
-            .Select(title => title!.Trim())
+            .Select(title => isSteam ? SteamTitleRules.CleanSteamTitle(title!) : title!.Trim())
+            .Where(title => title.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
         // AniList/Kitsu/MangaUpdates/MAL index romaji and English, so a Cyrillic display title is

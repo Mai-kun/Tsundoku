@@ -40,6 +40,8 @@ public sealed class LibraryDuplicateIndex
         string Compact,
         string Words,
         HashSet<string> WordTokens,
+        IReadOnlyList<string> SignificantTokens,
+        HashSet<string> ProperNounTokens,
         string? LatinTranslit,
         bool IsCjk = false,
         bool IsSubtitle = false,
@@ -51,6 +53,7 @@ public sealed class LibraryDuplicateIndex
         public required string Type { get; init; }
         public required List<NormalizedTitleEntry> Titles { get; init; }
         public required HashSet<string> AuthorTokens { get; init; }
+        public Dictionary<string, HashSet<string>> SourceIds { get; } = new(StringComparer.OrdinalIgnoreCase);
         public int? PrimaryCount { get; init; }
         public int? SecondaryVolumes { get; init; }
         public int? ReleaseYear { get; init; }
@@ -106,11 +109,18 @@ public sealed class LibraryDuplicateIndex
     {
         var normSource = LibraryDuplicateDetector.NormalizeSource(rawSource);
         if (!string.IsNullOrWhiteSpace(normSource) &&
-            !normSource.StartsWith("offline", StringComparison.OrdinalIgnoreCase) &&
+            !LibraryDuplicateDetector.IsNonCanonicalSource(normSource) &&
             !string.IsNullOrWhiteSpace(rawId))
         {
+            if (!indexed.SourceIds.TryGetValue(normSource, out var idSet))
+            {
+                idSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                indexed.SourceIds[normSource] = idSet;
+            }
+
             foreach (var variant in LibraryDuplicateDetector.ExtractIdVariants(normSource, rawId))
             {
+                idSet.Add(variant);
                 var key = (normSource, variant);
                 if (!BySourceId.TryGetValue(key, out var list))
                 {
@@ -161,12 +171,42 @@ public sealed class LibraryDuplicateIndex
 /// </summary>
 public static class LibraryDuplicateDetector
 {
-    private const int ProbableDuplicateThreshold = 38;
+    private const int ProbableDuplicateThreshold = 60;
 
     private static readonly HashSet<string> AuthorStopWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "de", "van", "von", "der", "del", "la", "le", "де", "и", "and", "story", "art", "by", "original"
     };
+
+    private static readonly HashSet<string> TitleStopWords = new(StringComparer.Ordinal)
+    {
+        // Russian stop words (ё normalized to е)
+        "я", "не", "в", "во", "на", "и", "с", "со", "по", "из", "у", "о", "об", "к", "ко",
+        "до", "за", "для", "как", "мой", "моя", "мое", "мои", "мою", "моего", "моей",
+        "это", "этот", "эта", "эти", "этого", "этой", "этих", "этим", "этом", "этому", "эту",
+        "ох", "ах", "же", "ли", "бы", "то", "что", "кто", "где", "когда",
+        "стать", "стала", "стал", "стало", "стали", "быть", "была", "был", "было", "были",
+        "от", "при", "про", "под", "над", "без", "через", "после", "перед", "между", "около",
+        "он", "она", "оно", "они", "ты", "вы", "мы", "меня", "мне", "его", "ее", "их",
+        "наш", "наша", "наше", "наши", "ваш", "ваша", "ваше", "ваши", "себя", "себе",
+        "или", "но", "да", "нет", "вот", "уже", "еще", "все", "тут", "там", "только", "лишь",
+        "даже", "если", "чтобы", "чтоб", "ведь", "хотя", "ну", "увы",
+        // English stop words
+        "the", "a", "an", "of", "in", "on", "at", "to", "for", "with", "by", "from",
+        "my", "mine", "isnt", "isn", "is", "are", "was", "were", "be", "been", "being",
+        "i", "me", "you", "your", "he", "she", "it", "its", "this", "that", "these", "those",
+        "and", "or", "but", "not", "no", "nor", "so", "as", "into", "onto", "upon",
+        "t", "s", "m", "re", "ve", "ll", "d", "oh", "ah", "am", "im", "do", "does", "did",
+        "have", "has", "had", "can", "will", "just", "dont", "don", "didnt", "didn", "doesnt", "doesn",
+    };
+
+    private static readonly string[] RussianSuffixes =
+    [
+        "ого", "его", "ому", "ему", "ыми", "ими", "ами", "ями",
+        "ов", "ев", "ей", "ой", "ую", "юю", "ий", "ый", "ая", "яя", "ое", "ее", "ие", "ые",
+        "ам", "ям", "ах", "ях", "ом", "ем",
+        "а", "я", "о", "е", "у", "ю", "и", "ы", "ь", "й"
+    ];
 
     private static readonly char[] SubtitleSeparators = [':', '—', '–', '/'];
 
@@ -463,6 +503,13 @@ public static class LibraryDuplicateDetector
             return DuplicateDetectionResult.None();
         }
 
+        var candidateSource = NormalizeSource(candidate.ExternalSource ?? candidate.SourceProvider);
+        var candidateIdVariants = !string.IsNullOrWhiteSpace(candidateSource) &&
+                                  !IsNonCanonicalSource(candidateSource) &&
+                                  !string.IsNullOrWhiteSpace(candidate.ExternalId)
+            ? ExtractIdVariants(candidateSource, candidate.ExternalId)
+            : [];
+
         var candAuthorTokens = TokenizeAuthor(candidate.Author ?? candidate.Director ?? candidate.Studio);
 
         DuplicateDetectionResult? bestProbable = null;
@@ -470,6 +517,11 @@ public static class LibraryDuplicateDetector
 
         foreach (var existing in sameTypeItems)
         {
+            if (HasSameSourceIdConflict(candidateSource, candidateIdVariants, existing))
+            {
+                continue;
+            }
+
             var evaluated = ScorePair(candidate, candTitles, candAuthorTokens, existing);
             if (evaluated.Status == DuplicateStatusNames.ExactMatch)
             {
@@ -488,6 +540,38 @@ public static class LibraryDuplicateDetector
         }
 
         return bestExact ?? bestProbable ?? DuplicateDetectionResult.None();
+    }
+
+    internal static bool IsNonCanonicalSource(string normalizedSource) =>
+        normalizedSource.StartsWith("offline", StringComparison.OrdinalIgnoreCase)
+        || normalizedSource is "custom" or "customcsv";
+
+    private static bool HasSameSourceIdConflict(
+        string candidateSource,
+        IReadOnlyList<string> candidateIdVariants,
+        LibraryDuplicateIndex.IndexedItem existing)
+    {
+        if (string.IsNullOrWhiteSpace(candidateSource) ||
+            IsNonCanonicalSource(candidateSource) ||
+            candidateIdVariants.Count == 0)
+        {
+            return false;
+        }
+
+        if (!existing.SourceIds.TryGetValue(candidateSource, out var existingVariants) || existingVariants.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var variant in candidateIdVariants)
+        {
+            if (existingVariants.Contains(variant))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static DuplicateDetectionResult ScorePair(
@@ -518,7 +602,8 @@ public static class LibraryDuplicateDetector
                         if (ct.IsCjk && it.IsCjk) hasExactCjk = true;
                         bestTitleSim = 1.0;
                     }
-                    else if (ct.Compact.Length >= 5 || (ct.IsCjk && it.IsCjk && ct.Compact.Length >= 3))
+                    else if ((ct.Compact.Length >= 5 && ct.SignificantTokens.Count >= 1)
+                             || (ct.IsCjk && it.IsCjk && ct.Compact.Length >= 3))
                     {
                         hasSubtitleMatch = true;
                         if (ct.IsCjk && it.IsCjk) hasSubtitleCjk = true;
@@ -529,6 +614,14 @@ public static class LibraryDuplicateDetector
 
                 if (bothFull)
                 {
+                    if (IsWordBoundaryPhraseContained(ct, it))
+                    {
+                        hasSubtitleMatch = true;
+                        if (ct.IsCjk && it.IsCjk) hasSubtitleCjk = true;
+                        if (bestTitleSim < 0.90) bestTitleSim = 0.90;
+                        continue;
+                    }
+
                     var sim = ComputeTitlePairSimilarity(ct, it);
                     if (sim > bestTitleSim) bestTitleSim = sim;
                 }
@@ -549,7 +642,7 @@ public static class LibraryDuplicateDetector
         }
         else if (hasSubtitleMatch)
         {
-            score = 52;
+            score = 62;
             reasons.Add("title:subtitle");
             if (hasSubtitleCjk)
             {
@@ -559,12 +652,12 @@ public static class LibraryDuplicateDetector
         }
         else if (bestTitleSim >= 0.85)
         {
-            score = Math.Clamp(50 + (int)Math.Round((bestTitleSim - 0.85) * 66.0), 50, 60);
+            score = Math.Clamp(60 + (int)Math.Round((bestTitleSim - 0.85) * 80.0), 60, 72);
             reasons.Add($"title:fuzzy({bestTitleSim:F2})");
         }
         else if (bestTitleSim >= 0.72)
         {
-            score = Math.Clamp(36 + (int)Math.Round((bestTitleSim - 0.72) * 100.0), 36, 49);
+            score = Math.Clamp(48 + (int)Math.Round((bestTitleSim - 0.72) * 85.0), 48, 59);
             reasons.Add($"title:fuzzy({bestTitleSim:F2})");
         }
         else
@@ -669,6 +762,13 @@ public static class LibraryDuplicateDetector
         if (!hasExactTitle && !hasSubtitleMatch && bestTitleSim < 0.78 && (hasAuthorContradiction || hasYearContradiction))
         {
             return DuplicateDetectionResult.None();
+        }
+
+        // Exact native CJK title + at least one corroborating metadata factor (without year contradiction)
+        // stays in ProbableDuplicate even if Cyrillic/English author names or partial chapter scrapes differ.
+        if (hasExactCjk && confirmations >= 1 && !hasYearContradiction && clamped < ProbableDuplicateThreshold)
+        {
+            clamped = ProbableDuplicateThreshold;
         }
 
         if (clamped >= ProbableDuplicateThreshold)
@@ -918,14 +1018,16 @@ public static class LibraryDuplicateDetector
         void TryAdd(string? value, bool isSubtitle)
         {
             if (string.IsNullOrWhiteSpace(value)) return;
-            var compact = ImportMatchScorer.NormalizeTitle(value);
+            var words = NormalizeToWords(value);
+            var compact = words.Replace(" ", "", StringComparison.Ordinal);
             if (string.IsNullOrEmpty(compact)) return;
 
             var dedupKey = isSubtitle ? $"sub:{compact}" : $"full:{compact}";
             if (!seen.Add(dedupKey)) return;
 
-            var words = NormalizeToWords(value);
             var wordTokens = words.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+            var significantTokens = ExtractSignificantTokens(words);
+            var properNouns = ExtractProperNounTokens(value, significantTokens);
             var isCjk = ContainsCjk(value);
             var translit = MediaTitleHelper.IsCyrillic(value)
                 ? NormalizeToWords(ImportMatchScorer.TransliterateCyrillicToLatin(value))
@@ -938,6 +1040,8 @@ public static class LibraryDuplicateDetector
                 compact,
                 words,
                 wordTokens,
+                significantTokens,
+                properNouns,
                 translit,
                 IsCjk: isCjk,
                 IsSubtitle: isSubtitle,
@@ -1049,7 +1153,8 @@ public static class LibraryDuplicateDetector
         {
             if (char.IsLetterOrDigit(ch))
             {
-                sb.Append(char.ToLowerInvariant(ch));
+                var lower = char.ToLowerInvariant(ch);
+                sb.Append(lower == 'ё' ? 'е' : lower);
                 lastWasSpace = false;
             }
             else if (!lastWasSpace)
@@ -1061,25 +1166,105 @@ public static class LibraryDuplicateDetector
         return sb.ToString().Trim();
     }
 
+    private static List<string> ExtractSignificantTokens(string normalizedWords)
+    {
+        var tokens = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in normalizedWords.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (TitleStopWords.Contains(raw)) continue;
+            if (raw.Length < 2 && !ContainsCjk(raw)) continue;
+            if (seen.Add(raw))
+            {
+                tokens.Add(raw);
+            }
+        }
+        return tokens;
+    }
+
+    private static HashSet<string> ExtractProperNounTokens(string rawValue, IReadOnlyList<string> significantTokens)
+    {
+        var proper = new HashSet<string>(StringComparer.Ordinal);
+        if (significantTokens.Count == 0) return proper;
+
+        var rawWords = new List<string>();
+        var sb = new StringBuilder();
+        foreach (var ch in rawValue)
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                sb.Append(ch);
+            }
+            else if (sb.Length > 0)
+            {
+                rawWords.Add(sb.ToString());
+                sb.Clear();
+            }
+        }
+        if (sb.Length > 0) rawWords.Add(sb.ToString());
+        if (rawWords.Count == 0) return proper;
+
+        // Detect mixed/sentence-case titles so English Title Case does not promote every word to a proper noun.
+        var hasLowercaseWord = rawWords.Any(w => w.Length > 0 && char.IsLower(w[0]));
+        if (!hasLowercaseWord) return proper;
+
+        var sigSet = significantTokens.ToHashSet(StringComparer.Ordinal);
+        for (var i = 0; i < rawWords.Count; i++)
+        {
+            var word = rawWords[i];
+            if (word.Length < 4 || !char.IsUpper(word[0])) continue;
+            // Mid-sentence capitalized word in sentence-case text (e.g. "Кровь мадам Жизель")
+            if (i > 0)
+            {
+                var norm = NormalizeToWords(word);
+                if (sigSet.Contains(norm)) proper.Add(norm);
+            }
+        }
+
+        return proper;
+    }
+
+    private static bool IsWordBoundaryPhraseContained(
+        LibraryDuplicateIndex.NormalizedTitleEntry a,
+        LibraryDuplicateIndex.NormalizedTitleEntry b)
+    {
+        var shorter = a.Compact.Length <= b.Compact.Length ? a : b;
+        var longer = a.Compact.Length <= b.Compact.Length ? b : a;
+
+        if (shorter.IsCjk && longer.IsCjk && shorter.Compact.Length >= 3)
+        {
+            return longer.Compact.Contains(shorter.Compact, StringComparison.Ordinal);
+        }
+
+        if (shorter.Compact.Length < 5 || shorter.SignificantTokens.Count == 0 || shorter.WordTokens.Count < 2)
+        {
+            return false;
+        }
+
+        return $" {longer.Words} ".Contains($" {shorter.Words} ", StringComparison.Ordinal);
+    }
+
     private static double ComputeTitlePairSimilarity(
         LibraryDuplicateIndex.NormalizedTitleEntry a,
         LibraryDuplicateIndex.NormalizedTitleEntry b)
     {
-        var direct = PairSimilarity(a.Words, a.WordTokens, a.Compact.Length, b.Words, b.WordTokens, b.Compact.Length);
+        var direct = PairSimilarity(
+            a.SignificantTokens, a.ProperNounTokens,
+            b.SignificantTokens, b.ProperNounTokens);
 
         if (a.PhoneticKorean is not null && b.PhoneticKorean is not null)
         {
-            var pTokensA = a.PhoneticKorean.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-            var pTokensB = b.PhoneticKorean.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-            var pSim = PairSimilarity(a.PhoneticKorean, pTokensA, a.PhoneticKorean.Length, b.PhoneticKorean, pTokensB, b.PhoneticKorean.Length);
+            var pTokensA = ExtractSignificantTokens(a.PhoneticKorean);
+            var pTokensB = ExtractSignificantTokens(b.PhoneticKorean);
+            var pSim = PairSimilarity(pTokensA, [], pTokensB, []);
             direct = Math.Max(direct, pSim * 0.96);
 
             // Korean romanizations frequently split/join syllables differently ("dal-eul" vs "dareul");
-            // compare space-collapsed phonetic forms as well when lengths align closely.
+            // compare space-collapsed phonetic forms as well when lengths align closely and tokens overlap.
             var pCompactA = a.PhoneticKorean.Replace(" ", "", StringComparison.Ordinal);
             var pCompactB = b.PhoneticKorean.Replace(" ", "", StringComparison.Ordinal);
             var compactLenRatio = Math.Min(pCompactA.Length, pCompactB.Length) / (double)Math.Max(1, Math.Max(pCompactA.Length, pCompactB.Length));
-            if (compactLenRatio >= 0.88)
+            if (compactLenRatio >= 0.88 && (pSim > 0.0 || Math.Abs(pTokensA.Count - pTokensB.Count) <= 1))
             {
                 var pCompactJw = JaroWinklerSimilarity(pCompactA, pCompactB);
                 if (pCompactJw >= 0.92)
@@ -1091,14 +1276,14 @@ public static class LibraryDuplicateDetector
 
         if (a.LatinTranslit is not null && b.LatinTranslit is null)
         {
-            var tTokens = a.LatinTranslit.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-            var tSim = PairSimilarity(a.LatinTranslit, tTokens, a.LatinTranslit.Length, b.Words, b.WordTokens, b.Compact.Length);
+            var tTokens = ExtractSignificantTokens(a.LatinTranslit);
+            var tSim = PairSimilarity(tTokens, [], b.SignificantTokens, b.ProperNounTokens);
             direct = Math.Max(direct, tSim * 0.95);
         }
         else if (b.LatinTranslit is not null && a.LatinTranslit is null)
         {
-            var tTokens = b.LatinTranslit.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-            var tSim = PairSimilarity(a.Words, a.WordTokens, a.Compact.Length, b.LatinTranslit, tTokens, b.LatinTranslit.Length);
+            var tTokens = ExtractSignificantTokens(b.LatinTranslit);
+            var tSim = PairSimilarity(a.SignificantTokens, a.ProperNounTokens, tTokens, []);
             direct = Math.Max(direct, tSim * 0.95);
         }
 
@@ -1106,31 +1291,142 @@ public static class LibraryDuplicateDetector
     }
 
     private static double PairSimilarity(
-        string wordsA, HashSet<string> tokensA, int compactLenA,
-        string wordsB, HashSet<string> tokensB, int compactLenB)
+        IReadOnlyList<string> sigA, HashSet<string> properA,
+        IReadOnlyList<string> sigB, HashSet<string> properB)
     {
-        if (wordsA == wordsB) return 1.0;
-        var jw = JaroWinklerSimilarity(wordsA, wordsB);
-        var tokenDice = TokenDiceRatio(tokensA, tokensB);
+        if (sigA.Count == 0 || sigB.Count == 0) return 0.0;
 
-        if (tokensA.Count == tokensB.Count)
+        if (!PassesTokenIntersectionGate(sigA, sigB, properA, properB, out var matchedCount, out var sigDice))
         {
-            return Math.Max(jw, tokenDice);
+            return 0.0;
         }
 
-        var lenRatio = Math.Min(compactLenA, compactLenB) / (double)Math.Max(1, Math.Max(compactLenA, compactLenB));
-        return (tokenDice * 0.65) + (jw * lenRatio * 0.35);
+        if (sigA.Count == sigB.Count && matchedCount == sigA.Count)
+        {
+            var sigWordsA = string.Join(' ', sigA);
+            var sigWordsB = string.Join(' ', sigB);
+            return Math.Max(0.90, JaroWinklerSimilarity(sigWordsA, sigWordsB));
+        }
+
+        var wordsA = string.Join(' ', sigA);
+        var wordsB = string.Join(' ', sigB);
+        var jw = JaroWinklerSimilarity(wordsA, wordsB);
+        var lenRatio = Math.Min(wordsA.Length, wordsB.Length) / (double)Math.Max(1, Math.Max(wordsA.Length, wordsB.Length));
+        return (sigDice * 0.70) + (jw * lenRatio * 0.30);
     }
 
-    private static double TokenDiceRatio(HashSet<string> a, HashSet<string> b)
+    private static bool PassesTokenIntersectionGate(
+        IReadOnlyList<string> sigA,
+        IReadOnlyList<string> sigB,
+        HashSet<string> properA,
+        HashSet<string> properB,
+        out int matchedCount,
+        out double sigDice)
     {
-        if (a.Count == 0 || b.Count == 0) return 0.0;
-        var intersection = 0;
-        foreach (var token in a)
+        matchedCount = 0;
+        sigDice = 0.0;
+        if (sigA.Count == 0 || sigB.Count == 0) return false;
+
+        var usedB = new bool[sigB.Count];
+        var hasProperMatch = false;
+
+        for (var i = 0; i < sigA.Count; i++)
         {
-            if (b.Contains(token)) intersection++;
+            var tokenA = sigA[i];
+            for (var j = 0; j < sigB.Count; j++)
+            {
+                if (usedB[j]) continue;
+                var tokenB = sigB[j];
+                if (!AreSignificantTokensEquivalent(tokenA, tokenB)) continue;
+
+                usedB[j] = true;
+                matchedCount++;
+                if (properA.Contains(tokenA) || properB.Contains(tokenB))
+                {
+                    hasProperMatch = true;
+                }
+                break;
+            }
         }
-        return (2.0 * intersection) / (a.Count + b.Count);
+
+        if (matchedCount == 0) return false;
+
+        sigDice = (2.0 * matchedCount) / (sigA.Count + sigB.Count);
+        var maxCount = Math.Max(sigA.Count, sigB.Count);
+
+        if (maxCount > 2 && matchedCount < 2)
+        {
+            // Allow 1 matched token only when it is an explicit proper noun and the shorter title is focused on it.
+            if (!(hasProperMatch && Math.Min(sigA.Count, sigB.Count) == 1 && sigDice >= 0.5))
+            {
+                return false;
+            }
+        }
+
+        var ratioAgainstMax = matchedCount / (double)maxCount;
+        return ratioAgainstMax >= 0.5 || (sigDice >= 0.5 && (matchedCount >= 2 || hasProperMatch));
+    }
+
+    private static bool AreSignificantTokensEquivalent(string a, string b)
+    {
+        if (string.Equals(a, b, StringComparison.Ordinal)) return true;
+
+        if (a.Length >= 5 && b.Length >= 5 && Math.Abs(a.Length - b.Length) <= 1)
+        {
+            if (ImportMatchScorer.LevenshteinDistance(a, b) <= 1)
+            {
+                return true;
+            }
+        }
+
+        var stemA = LightStem(a);
+        var stemB = LightStem(b);
+        return stemA.Length >= 4 && string.Equals(stemA, stemB, StringComparison.Ordinal);
+    }
+
+    private static string LightStem(string token)
+    {
+        if (token.Length <= 4) return token;
+
+        if (MediaTitleHelper.IsCyrillic(token))
+        {
+            foreach (var suffix in RussianSuffixes)
+            {
+                if (token.Length - suffix.Length >= 4 && token.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    return token[..^suffix.Length];
+                }
+            }
+            return token;
+        }
+
+        if (token.EndsWith("ies", StringComparison.Ordinal) && token.Length - 3 >= 4)
+        {
+            return string.Concat(token.AsSpan(0, token.Length - 3), "y");
+        }
+        if ((token.EndsWith("sses", StringComparison.Ordinal) ||
+             token.EndsWith("shes", StringComparison.Ordinal) ||
+             token.EndsWith("ches", StringComparison.Ordinal) ||
+             token.EndsWith("xes", StringComparison.Ordinal) ||
+             token.EndsWith("zes", StringComparison.Ordinal)) &&
+            token.Length - 2 >= 4)
+        {
+            return token[..^2];
+        }
+        if (token.EndsWith("ed", StringComparison.Ordinal) && token.Length - 2 >= 4)
+        {
+            return token[..^2];
+        }
+        if (token.EndsWith("ing", StringComparison.Ordinal) && token.Length - 3 >= 4)
+        {
+            return token[..^3];
+        }
+        if (token.EndsWith('s') && !token.EndsWith("ss", StringComparison.Ordinal) && token.Length - 1 >= 4)
+        {
+            return token[..^1];
+        }
+
+        return token;
     }
 
     internal static double JaroWinklerSimilarity(string s1, string s2)

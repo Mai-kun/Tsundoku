@@ -179,6 +179,27 @@ public static class MediaEnrichmentJob
             Report(progress, 0, "Ошибка", JobStatus.Failed, ex.Message);
             throw;
         }
+        finally
+        {
+            if (db is not null && item is not null && item.SyncStatus == SyncStatus.Syncing)
+            {
+                await MarkReadyIfStillSyncingAsync(db, item).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task MarkReadyIfStillSyncingAsync(AppDbContext db, MediaItem item)
+    {
+        try
+        {
+            item.SyncStatus = SyncStatus.Ready;
+            item.MarkUpdated();
+            await db.UpdateMediaItemAsync(item, CancellationToken.None).ConfigureAwait(false);
+            MediaListCache.Invalidate();
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>

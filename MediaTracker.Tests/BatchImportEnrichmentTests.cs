@@ -3,13 +3,16 @@ using System.Net;
 using System.Text;
 using FluentAssertions;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -630,9 +633,229 @@ public class BatchImportEnrichmentTests : IDisposable
         linked.Should().Contain(s => s.Source == "AniList" && !s.IsPrimary && s.ExternalId == "119922");
     }
 
+    [Fact]
+    public async Task DismissMatch_And_DismissAllMatches_ForClarificationConflicts_EnqueuesEnrichmentAndSavesCoverAndMetadata()
+    {
+        await using var db = CreateDbContext();
+
+        var existingId = Guid.NewGuid();
+        var itemSingle = new Manga
+        {
+            Title = "Кровь мадам Жизель",
+            Status = MediaStatus.Completed,
+            SyncStatus = SyncStatus.NeedsReview,
+            ExternalSource = "MangaLib",
+            ExternalId = "101--madam-giselle",
+            ImportSource = "MangaLib",
+            PendingMatchesJson = System.Text.Json.JsonSerializer.Serialize(
+                new DuplicateConflictDto("ProbableImportDuplicate", existingId, "Other", "MangaLib", "101--madam-giselle", "Кровь мадам Жизель", 65),
+                AppJsonSerializerContext.Default.DuplicateConflictDto),
+        };
+        var itemBulkA = new Manga
+        {
+            Title = "Тайтл А",
+            Status = MediaStatus.Planned,
+            SyncStatus = SyncStatus.NeedsReview,
+            ExternalSource = "MangaLib",
+            ExternalId = "202--title-a",
+            ImportSource = "MangaLib",
+            PendingMatchesJson = System.Text.Json.JsonSerializer.Serialize(
+                new DuplicateConflictDto("ProbableImportDuplicate", existingId, "Other", "MangaLib", "202--title-a", "Тайтл А", 62),
+                AppJsonSerializerContext.Default.DuplicateConflictDto),
+        };
+        var itemBulkB = new Manga
+        {
+            Title = "Тайтл Б",
+            Status = MediaStatus.InProgress,
+            SyncStatus = SyncStatus.NeedsReview,
+            ExternalSource = "MangaLib",
+            ExternalId = "303--title-b",
+            ImportSource = "MangaLib",
+            PendingMatchesJson = System.Text.Json.JsonSerializer.Serialize(
+                new DuplicateConflictDto("ProbableImportDuplicate", existingId, "Other", "MangaLib", "303--title-b", "Тайтл Б", 64),
+                AppJsonSerializerContext.Default.DuplicateConflictDto),
+        };
+
+        await db.InsertMediaItemAsync(itemSingle);
+        await db.InsertMediaItemAsync(itemBulkA);
+        await db.InsertMediaItemAsync(itemBulkB);
+
+        var jobQueue = new CapturingJobManager();
+
+        // 1. "Оставить отдельной записью" for a single item
+        var dismissSingle = new DismissMatchHandler(db, jobQueue);
+        (await dismissSingle.HandleAsync(new DismissMatchCommand(itemSingle.Id), CancellationToken.None)).Should().BeTrue();
+        jobQueue.Jobs.Should().ContainSingle(j => j.MediaId == itemSingle.Id);
+
+        var reloadedSingleAfterDismiss = (await db.LoadMediaItemAsync(itemSingle.Id, CancellationToken.None))!;
+        reloadedSingleAfterDismiss.PendingMatchesJson.Should().BeNull();
+        reloadedSingleAfterDismiss.SyncStatus.Should().Be(SyncStatus.Syncing);
+
+        // 2. "Оставить все как есть" for the remaining 2 clarification items
+        var dismissAll = new DismissAllMatchesHandler(db, jobQueue);
+        var dismissedCount = await dismissAll.HandleAsync(CancellationToken.None);
+        dismissedCount.Should().Be(2);
+        jobQueue.Jobs.Should().HaveCount(2);
+
+        var socialLib = new StubProvider(
+            "sociallib",
+            "SocialLib",
+            onSearch: _ => [],
+            onGetDetails: (id, title) => new ExternalMediaDto
+            {
+                ExternalId = id,
+                ExternalSource = "MangaLib",
+                Type = "manga",
+                Title = title,
+                RomajiTitle = $"Romaji {id}",
+                Author = $"Author {id}",
+                Description = $"Description {id}",
+                CoverUrl = $"https://cover.imglib.info/{id}.jpg",
+                Genres = ["Drama", "Fantasy"],
+                Chapters = 61,
+                ReleaseYear = 2020,
+            });
+        var anilist = new StubProvider(
+            "anilist",
+            "AniList",
+            onSearch: query =>
+            [
+                new ExternalMediaDto
+                {
+                    ExternalId = $"al-{query}",
+                    ExternalSource = "AniList",
+                    Type = "manga",
+                    Title = query,
+                    ReleaseYear = 2020,
+                    Rating = 8.4,
+                    RatingVotes = 500,
+                }
+            ],
+            onGetDetails: (_, _) => null,
+            searchReturnsFullDetails: true);
+
+        var services = BuildServiceProvider(db, ["sociallib", "anilist"], new LocalCoverStubImageStorage(), socialLib, anilist);
+        foreach (var job in jobQueue.Jobs)
+        {
+            await job.Work(services, CancellationToken.None, new Progress<JobProgressDto>());
+        }
+
+        foreach (var id in new[] { itemSingle.Id, itemBulkA.Id, itemBulkB.Id })
+        {
+            var enriched = (Manga)(await db.LoadMediaItemAsync(id, CancellationToken.None))!;
+            enriched.SyncStatus.Should().Be(SyncStatus.Ready);
+            enriched.PendingMatchesJson.Should().BeNull();
+            enriched.CoverUrl.Should().StartWith("/media-assets/");
+            enriched.Author.Should().StartWith("Author ");
+            enriched.Description.Should().StartWith("Description ");
+            enriched.Genres.Should().Contain("drama");
+            LinkedSourceCatalog.GetFor(enriched).Should().Contain(s => s.Source == "AniList");
+        }
+    }
+
+    [Fact]
+    public async Task MergeDuplicateHandler_MergesSourcesDeletesDuplicateAndEnqueuesBatchEnrichment()
+    {
+        await using var db = CreateDbContext();
+
+        var existing = new Manga
+        {
+            Title = "Для Дафны",
+            Status = MediaStatus.Completed,
+            SyncStatus = SyncStatus.Ready,
+            ExternalSource = "MangaLib",
+            ExternalId = "181668--dapeuneleul-wihayeo",
+            TotalChapters = 55,
+            CurrentChapter = 55,
+            CoverUrl = "/media-assets/existing/cover.webp",
+            Description = "Описание",
+            Genres = "romance",
+        };
+        var duplicate = new Manga
+        {
+            Title = "For the Goddesses: For Daphne",
+            Status = MediaStatus.Planned,
+            SyncStatus = SyncStatus.NeedsReview,
+            ExternalSource = "AniList",
+            ExternalId = "201733",
+            PendingMatchesJson = "{}",
+        };
+        await db.InsertMediaItemAsync(existing);
+        await db.InsertMediaItemAsync(duplicate);
+
+        var jobQueue = new CapturingJobManager();
+        var deleteHandler = new StubDeleteMediaHandler(db);
+        var mergeHandler = new MergeDuplicateHandler(db, deleteHandler, jobQueue);
+
+        var res = await mergeHandler.HandleAsync(new MergeDuplicateCommand(existing.Id, duplicate.Id), CancellationToken.None);
+        res.IsSuccess.Should().BeTrue();
+        deleteHandler.DeletedIds.Should().ContainSingle().Which.Should().Be(duplicate.Id);
+        jobQueue.Jobs.Should().ContainSingle(j => j.MediaId == existing.Id);
+
+        var socialLib = new StubProvider("sociallib", "SocialLib", _ => [], (_, _) => null);
+        var anilist = new StubProvider(
+            "anilist",
+            "AniList",
+            onSearch: _ => [],
+            onGetDetails: (id, _) => id == "201733"
+                ? new ExternalMediaDto
+                {
+                    ExternalId = "201733",
+                    ExternalSource = "AniList",
+                    Type = "manga",
+                    Title = "For the Goddesses: For Daphne",
+                    Rating = 7.9,
+                    Staff = [new ExternalStaffMemberDto("Yu-Yeon Kim", "Story", null)],
+                }
+                : null,
+            searchReturnsFullDetails: true);
+
+        var services = BuildServiceProvider(db, ["sociallib", "anilist"], socialLib, anilist);
+        await jobQueue.Jobs[0].Work(services, CancellationToken.None, new Progress<JobProgressDto>());
+
+        var survived = (Manga)(await db.LoadMediaItemAsync(existing.Id, CancellationToken.None))!;
+        survived.SyncStatus.Should().Be(SyncStatus.Ready);
+        MediaJsonCache.Deserialize<ExternalStaffMemberDto>(survived.StaffJson).Should().ContainSingle(s => s.Name == "Yu-Yeon Kim");
+        LinkedSourceCatalog.GetFor(survived).Should().Contain(s => s.Source == "AniList" && s.ExternalId == "201733");
+    }
+
+    private sealed class StubDeleteMediaHandler(AppDbContext db) : IDeleteMediaHandler
+    {
+        public List<Guid> DeletedIds { get; } = [];
+        public async Task<Result> HandleAsync(DeleteMediaCommand command, CancellationToken ct)
+        {
+            DeletedIds.Add(command.Id);
+            await db.DeleteMediaItemAsync(command.Id, ct);
+            return Result.Success();
+        }
+    }
+
+    private sealed class LocalCoverStubImageStorage : IImageStorageService
+    {
+        public Task<string?> SaveCoverAsync(string externalUrl, Guid itemId, CancellationToken ct = default, string folder = "cover") =>
+            Task.FromResult<string?>($"/media-assets/{itemId}/cover/thumb.webp");
+        public Task<MediaCoverItemDto?> SaveCoverVariantAsync(string externalUrl, Guid itemId, string? source = null, CancellationToken ct = default) =>
+            Task.FromResult<MediaCoverItemDto?>(new MediaCoverItemDto("v1", $"/media-assets/{itemId}/covers/v1_thumb.webp", $"/media-assets/{itemId}/covers/v1_orig.webp", source, DateTime.UtcNow, externalUrl));
+        public Task<MediaCoverItemDto?> SaveCoverVariantAsync(Stream content, Guid itemId, string? source = null, CancellationToken ct = default) =>
+            Task.FromResult<MediaCoverItemDto?>(null);
+        public Task<MediaGalleryItemDto?> SaveGalleryImageAsync(Stream content, Guid itemId, string? title = null, CancellationToken ct = default) =>
+            Task.FromResult<MediaGalleryItemDto?>(null);
+        public void DeleteCoverVariant(Guid itemId, string coverId) { }
+        public void DeleteGalleryImage(Guid itemId, string imageId) { }
+        public void DeleteCover(string? localCoverUrl) { }
+        public void DeleteMediaFolder(Guid mediaId) { }
+    }
+
     private static ServiceProvider BuildServiceProvider(
         AppDbContext db,
         string[] priorities,
+        params StubProvider[] providers) =>
+        BuildServiceProvider(db, priorities, imageStorage: null, providers);
+
+    private static ServiceProvider BuildServiceProvider(
+        AppDbContext db,
+        string[] priorities,
+        IImageStorageService? imageStorage,
         params StubProvider[] providers)
     {
         var services = new ServiceCollection();
@@ -642,7 +865,14 @@ public class BatchImportEnrichmentTests : IDisposable
         services.AddSingleton<RateLimitTracker>();
         services.AddSingleton<IMetadataProviderResolver>(new StubResolver(providers));
         services.AddSingleton<ISourcePriorityService>(new StubPriorityService(priorities));
-        services.AddSingleton<IImageStorageService, StubImageStorage>();
+        if (imageStorage is not null)
+        {
+            services.AddSingleton(imageStorage);
+        }
+        else
+        {
+            services.AddSingleton<IImageStorageService, StubImageStorage>();
+        }
         services.AddSingleton(sp => new MetadataAggregatorService(
             sp.GetRequiredService<IMetadataProviderResolver>(),
             sp.GetRequiredService<ISourcePriorityService>(),

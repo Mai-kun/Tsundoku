@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -146,5 +147,31 @@ public class TwoStageImportTests : IClassFixture<CustomWebApplicationFactory>
         preview.Items[0].SourceSiteName.Should().Be(expectedSite);
         preview.Items[0].SourceListName.Should().Be(expectedList);
         preview.Items[0].PreviewId.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task PreviewEndpoint_FiltersStatusesInCompressedMyAnimeListExport()
+    {
+        const string xml = """
+            <myanimelist>
+              <anime><series_animedb_id>1</series_animedb_id><series_title>Kept</series_title><my_status>2</my_status></anime>
+              <anime><series_animedb_id>2</series_animedb_id><series_title>Dropped</series_title><my_status>4</my_status></anime>
+            </myanimelist>
+            """;
+        using var buffer = new MemoryStream();
+        using (var gzip = new GZipStream(buffer, CompressionMode.Compress, leaveOpen: true))
+        {
+            await gzip.WriteAsync(Encoding.UTF8.GetBytes(xml));
+        }
+
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("mal"), "provider");
+        form.Add(new StringContent("1,2,4,6"), "statusIds");
+        form.Add(new ByteArrayContent(buffer.ToArray()), "file", "anime.xml.gz");
+
+        using var response = await _client.PostAsync("/api/media/import/preview", form);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var preview = await response.Content.ReadFromJsonAsync<ImportPreviewResponseDto>(JsonOptions);
+        preview!.Items.Should().ContainSingle().Which.Title.Should().Be("Kept");
     }
 }

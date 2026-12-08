@@ -76,7 +76,8 @@ public sealed record ImportPreviewRequest(
     MediaStatus? CustomFolderStatus = null,
     string? CustomFolderConfigs = null,
     string? Content = null,
-    string? FileName = null);
+    string? FileName = null,
+    bool SaveDump = false);
 
 public sealed record ImportPreviewResponseDto(
     string Provider,
@@ -164,7 +165,8 @@ public sealed record ImportFileRequest(
     string? NewListName = null,
     bool CreateCustomLists = false,
     MediaStatus? CustomFolderStatus = null,
-    string? CustomFolderConfigs = null);
+    string? CustomFolderConfigs = null,
+    int[]? StatusIds = null);
 
 public sealed record AniListProfileRequest(string Username, bool SkipDuplicates = true, Guid? TargetListId = null, string? NewListName = null);
 

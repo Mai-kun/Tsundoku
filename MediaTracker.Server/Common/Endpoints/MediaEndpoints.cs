@@ -72,7 +72,12 @@ public static class MediaEndpoints
                             provider,
                             CreateCustomLists: createCustomLists,
                             CustomFolderStatus: parsedStatus,
-                            CustomFolderConfigs: CoverEndpointHelpers.ReadFormValue(form, "customFolderConfigs")), ct);
+                            CustomFolderConfigs: CoverEndpointHelpers.ReadFormValue(form, "customFolderConfigs"),
+                            StatusIds: CoverEndpointHelpers.ReadFormValue(form, "statusIds")?
+                                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                .Select(value => int.TryParse(value, out var code) ? code : 0)
+                                .Where(code => code is >= 1 and <= 6)
+                                .ToArray()), ct);
                         return filePreview.TryGetValue(out var fp)
                             ? Results.Ok(fp)
                             : Results.BadRequest(new ApiErrorDetail(filePreview.Error?.Message ?? "Preview failed."));

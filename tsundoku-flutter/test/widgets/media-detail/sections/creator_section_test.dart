@@ -85,6 +85,7 @@ void main() {
 
   testWidgets('автор: шапка с лейблом АВТОР + BookOpen-иконка, поиск',
       (tester) async {
+    String? searchedCreator;
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter((options) {
       return jsonBody(null); // сводки нет
@@ -98,7 +99,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Material(
           child: SingleChildScrollView(
             child: CreatorSection(
@@ -108,7 +109,7 @@ void main() {
               currentMediaId: 'm1',
               category: 'book',
               onOpenMedia: _noopOpen,
-              onSearch: _noopSearch,
+              onSearch: (creator) => searchedCreator = creator,
             ),
           ),
         ),
@@ -120,7 +121,14 @@ void main() {
     expect(find.text('АВТОР'), findsOneWidget);
     expect(find.text('Kentaro Miura'), findsOneWidget);
     expect(find.byIcon(LucideIcons.bookOpen), findsOneWidget);
-    expect(find.byIcon(LucideIcons.search), findsOneWidget);
+    final search = find.byTooltip('Искать другие работы в базе');
+    expect(search, findsOneWidget);
+    expect(
+      find.descendant(of: search, matching: find.byType(DecoratedBox)),
+      findsNothing,
+    );
+    await tester.tapAt(tester.getRect(search).bottomRight - const Offset(2, 2));
+    expect(searchedCreator, 'Kentaro Miura');
   });
 
   testWidgets('сводка: «В вашей коллекции: N • Завершено: M (P%)» + бар',

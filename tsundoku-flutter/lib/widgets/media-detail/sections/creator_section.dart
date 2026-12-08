@@ -242,34 +242,16 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         onEnter: (_) => setState(() => _hovered = true),
                         onExit: (_) => setState(() => _hovered = false),
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => widget.onSearch(widget.creatorName),
                           child: Tooltip(
                             message: t.mediaDetailUi.creator.searchOtherWorks,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 140),
-                              curve: Curves.easeOutCubic,
-                              width: 32, // size-8
-                              height: 32,
-                              decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(8), // rounded-lg
-                                border: Border.all(
-                                    color: _hovered
-                                        ? th.accent
-                                            .withAlpha(102) // hover:border-accent/40
-                                        : Colors.white
-                                            .withAlpha(26)), // border-white/10
-                                color: _hovered
-                                    ? th.accent.withAlpha(
-                                        26) // hover:bg-accent/10
-                                    : Colors.white.withAlpha(10), // /[0.04]
-                              ),
+                            child: SizedBox.square(
+                              dimension: 32,
                               child: Icon(
                                 LucideIcons.search,
                                 size: 15,
-                                color: _hovered
-                                    ? th.accentSoft // hover:text-accent-soft
-                                    : th.textMuted, // text-muted
+                                color: _hovered ? th.accentSoft : th.textMuted,
                               ),
                             ),
                           ),

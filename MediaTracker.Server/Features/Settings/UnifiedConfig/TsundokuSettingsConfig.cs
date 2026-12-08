@@ -6,7 +6,7 @@ namespace MediaTracker.Server.Features.Settings.UnifiedConfig;
 
 /// <summary>
 /// Единая типизированная модель настроек Tsundoku, сериализуемая в человекочитаемый
-/// <c>settings.jsonc</c> рядом с исполняемым файлом. JSONC: допускает <c>//</c> и
+/// <c>settings.jsonc</c> в каталоге данных. JSONC: допускает <c>//</c> и
 /// <c>/* */</c> комментарии и висячие запятые — читается через
 /// <see cref="UnifiedSettingsJsonContext"/> (ReadCommentHandling = Skip,
 /// AllowTrailingCommas = true) и записывается композером

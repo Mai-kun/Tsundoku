@@ -333,6 +333,23 @@ public class SettingsJsoncTests : IDisposable
     }
 
     [Fact]
+    public async Task MergePatch_ConcurrentEditsToOneSectionPreserveBoth()
+    {
+        using var harness = CreateStore();
+        await harness.Store.InitializeAsync();
+        using var width = JsonDocument.Parse("""{"window":{"width":1280}}""");
+        using var height = JsonDocument.Parse("""{"window":{"height":800}}""");
+        var updates = await Task.WhenAll(
+            harness.Store.PatchAsync(width.RootElement, merge: true),
+            harness.Store.PatchAsync(height.RootElement, merge: true));
+
+        updates.Should().OnlyContain(result => result.IsSuccess);
+        harness.Store.Current.Window.Width.Should().Be(1280);
+        harness.Store.Current.Window.Height.Should().Be(800);
+        harness.Store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(2.5);
+    }
+
+    [Fact]
     public async Task HotReload_ExternalEdit_UpdatesSnapshot_AndLegacyStores()
     {
         using var harness = CreateStore();
@@ -342,9 +359,9 @@ public class SettingsJsoncTests : IDisposable
         var filePath = Path.Combine(harness.AppDir, "settings.jsonc");
         // В мигрированном файле темп = 2.5 (перенесён из legacy-ключа Reading_BookPageMinutes).
         var edited = File.ReadAllText(filePath)
-            .Replace("\"closeBehavior\": \"ask\"", "\"closeBehavior\": \"exit\"")
+            .Replace("\"closeBehavior\": \"tray\"", "\"closeBehavior\": \"exit\"")
             .Replace("\"bookMinutesPerPage\": 2.5", "\"bookMinutesPerPage\": 3.5");
-        edited.Should().NotContain("\"closeBehavior\": \"ask\"", "тест правит существующий файл, а не пишет новый");
+        edited.Should().NotContain("\"closeBehavior\": \"tray\"", "тест правит существующий файл, а не пишет новый");
         File.WriteAllText(filePath, edited);
 
         var reloaded = await store.ReloadFromDiskAsync();
@@ -397,7 +414,7 @@ public class SettingsJsoncTests : IDisposable
         rejected.IsFailure.Should().BeTrue("невалидные значения не проходят валидацию");
         rejected.Error!.Message.Should().Contain("closeBehavior");
         rejected.Error.Message.Should().Contain("bookMinutesPerPage");
-        store.Current.Window.CloseBehavior.Should().Be("ask", "снимок не меняется при отказе");
+        store.Current.Window.CloseBehavior.Should().Be("tray", "снимок не меняется при отказе");
 
         var valid = store.Current.Clone();
         valid.Window.CloseBehavior = "tray";

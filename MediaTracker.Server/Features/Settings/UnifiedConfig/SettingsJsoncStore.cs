@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -28,7 +29,7 @@ public interface IUnifiedSettingsService
     /// <summary>Текущий снимок настроек. Заменяется целиком при загрузке/сохранении — можно читать без блокировок.</summary>
     TsundokuSettingsConfig Current { get; }
 
-    /// <summary>Резолвленный путь к settings.jsonc (рядом с программой или в каталоге данных).</summary>
+    /// <summary>Путь к settings.jsonc в каталоге данных.</summary>
     string SettingsFilePath { get; }
 
     /// <summary>Путь к рядом лежащей JSON-схеме для автодополнения в редакторах.</summary>
@@ -39,6 +40,10 @@ public interface IUnifiedSettingsService
 
     /// <summary>Валидирует конфиг и атомарно записывает settings.jsonc, затем синхронизирует legacy-хранилища.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveAsync(TsundokuSettingsConfig config, CancellationToken ct = default);
+
+    Task<Result<TsundokuSettingsConfig>> PatchAsync(JsonElement patch, bool merge, CancellationToken ct = default);
+
+    Task RestoreLegacySettingsAsync(CancellationToken ct = default);
 
     /// <summary>Разбирает текст JSONC (импорт файла с другого устройства) и сохраняет как <see cref="SaveAsync"/>.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default);
@@ -54,8 +59,7 @@ public interface IUnifiedSettingsService
 }
 
 /// <summary>
-/// Единое портативное хранилище настроек settings.jsonc рядом с Tsundoku.exe
-/// (фолбэк — каталог данных, если рядом с программой нет прав записи).
+/// Единое хранилище настроек settings.jsonc в каталоге данных.
 ///
 /// Обязанности:
 ///  • первый старт — миграция из AppSettingStore (SQLite) и storage-config.json;
@@ -90,12 +94,9 @@ public sealed class SettingsJsoncStore(
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private volatile TsundokuSettingsConfig _current = new();
-    private string _settingsFilePath = appDirectoryOverride is null && appPaths.IsDevSandboxEnabled
-        ? Path.Combine(appPaths.DataDirectory, SettingsFileName)
-        : Path.Combine(appDirectoryOverride ?? AppPaths.GetAppDirectory(), SettingsFileName);
-    private string _schemaFilePath = appDirectoryOverride is null && appPaths.IsDevSandboxEnabled
-        ? Path.Combine(appPaths.DataDirectory, SchemaFileName)
-        : Path.Combine(appDirectoryOverride ?? AppPaths.GetAppDirectory(), SchemaFileName);
+    private readonly string _settingsFilePath = appDirectoryOverride is null
+        ? appPaths.SettingsJsoncPath : Path.Combine(appDirectoryOverride, SettingsFileName);
+    private readonly string _schemaFilePath = Path.Combine(appDirectoryOverride ?? appPaths.DataDirectory, SchemaFileName);
     private bool _initialized;
     private FileSystemWatcher? _watcher;
     private Timer? _debounceTimer;
@@ -137,7 +138,15 @@ public sealed class SettingsJsoncStore(
                 return;
             }
 
-            (_settingsFilePath, _schemaFilePath) = ResolvePaths();
+            if (appDirectoryOverride is null && !appPaths.IsDevSandboxEnabled && !File.Exists(_settingsFilePath))
+            {
+                var legacyFile = Path.Combine(AppPaths.GetAppDirectory(), SettingsFileName);
+                if (File.Exists(legacyFile))
+                {
+                    await WriteAtomicallyAsync(_settingsFilePath, await File.ReadAllTextAsync(legacyFile, ct), ct);
+                    WriteSchemaFile();
+                }
+            }
 
             if (File.Exists(_settingsFilePath))
             {
@@ -190,6 +199,12 @@ public sealed class SettingsJsoncStore(
 
     public async Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default)
     {
+        var parsed = ReadSettings(rawJsonc);
+        return parsed.TryGetValue(out var config) ? await SaveAsync(config, ct) : parsed;
+    }
+
+    internal static Result<TsundokuSettingsConfig> ReadSettings(string rawJsonc)
+    {
         TsundokuSettingsConfig? parsed;
         try
         {
@@ -207,7 +222,101 @@ public sealed class SettingsJsoncStore(
             return Result<TsundokuSettingsConfig>.Failure(Error.Validation("Файл настроек пуст."));
         }
 
-        return await SaveAsync(parsed, ct);
+        return Result<TsundokuSettingsConfig>.Success(parsed);
+    }
+
+    public async Task<Result<TsundokuSettingsConfig>> PatchAsync(
+        JsonElement patch, bool merge, CancellationToken ct = default)
+    {
+        if (patch.ValueKind != JsonValueKind.Object)
+        {
+            return Result<TsundokuSettingsConfig>.Failure(Error.Validation("Expected an object for settings patch."));
+        }
+
+        await _ioLock.WaitAsync(ct);
+        try
+        {
+            TsundokuSettingsConfig merged;
+            if (merge)
+            {
+                var schema = UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig;
+                var current = JsonSerializer.SerializeToNode(_current, schema)!.AsObject();
+                MergeSettingsObject(current, patch);
+                merged = current.Deserialize(schema)!;
+            }
+            else
+            {
+                var sections = patch.Deserialize(Common.Json.AppJsonSerializerContext.Default.UnifiedSettingsPatch)!;
+                merged = _current.ApplyPatch(sections);
+            }
+
+            var errors = Validate(merged);
+            return errors.Count == 0
+                ? await SaveCoreAsync(merged, writeSchema: true, ct)
+                : Result<TsundokuSettingsConfig>.Failure(Error.Validation(string.Join(' ', errors)));
+        }
+        catch (JsonException error)
+        {
+            return Result<TsundokuSettingsConfig>.Failure(Error.Validation(error.Message));
+        }
+        finally
+        {
+            _ioLock.Release();
+        }
+    }
+
+    private static void MergeSettingsObject(JsonObject target, JsonElement patch, bool root = true)
+    {
+        foreach (var property in patch.EnumerateObject())
+        {
+            if (root && property.NameEquals("$schema"))
+            {
+                continue;
+            }
+            if (property.Value.ValueKind == JsonValueKind.Null)
+            {
+                target.Remove(property.Name);
+            }
+            else if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                if (target[property.Name] is not JsonObject nested)
+                {
+                    nested = new JsonObject();
+                    target[property.Name] = nested;
+                }
+                MergeSettingsObject(nested, property.Value, root: false);
+            }
+            else
+            {
+                target[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            }
+        }
+    }
+
+    public async Task RestoreLegacySettingsAsync(CancellationToken ct = default)
+    {
+        await _ioLock.WaitAsync(ct);
+        try
+        {
+            var merged = _current.Clone();
+            var restored = await BuildFromLegacyAsync(ct);
+            merged.Window.CloseBehavior = restored.Window.CloseBehavior;
+            merged.ReadingAndPace = restored.ReadingAndPace;
+            merged.SourcesAndSearch = restored.SourcesAndSearch;
+            merged.Network.ProxyEnabled = restored.Network.ProxyEnabled;
+            merged.Network.ProxyUrl = restored.Network.ProxyUrl;
+            merged.Network.ProxyUsername = restored.Network.ProxyUsername;
+            merged.Network.ProxiedSources = restored.Network.ProxiedSources;
+            var result = await SaveCoreAsync(merged, writeSchema: true, ct);
+            if (result.IsFailure)
+            {
+                throw new IOException(result.Error?.Message);
+            }
+        }
+        finally
+        {
+            _ioLock.Release();
+        }
     }
 
     public async Task<Result<TsundokuSettingsConfig>> ReloadFromDiskAsync(CancellationToken ct = default)
@@ -365,20 +474,10 @@ public sealed class SettingsJsoncStore(
             return Result<TsundokuSettingsConfig>.Success(_current);
         }
 
-        TsundokuSettingsConfig? parsed;
-        try
+        var read = ReadSettings(text);
+        if (!read.TryGetValue(out var parsed))
         {
-            parsed = JsonSerializer.Deserialize(text, UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig);
-        }
-        catch (JsonException error)
-        {
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation(
-                $"settings.jsonc повреждён: {error.Message}"));
-        }
-
-        if (parsed is null)
-        {
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation("settings.jsonc пуст."));
+            return read;
         }
 
         _current = parsed;
@@ -411,50 +510,6 @@ public sealed class SettingsJsoncStore(
         _lastWrittenText = text;
         await SyncToLegacyStoresAsync(config, ct);
         return Result<TsundokuSettingsConfig>.Success(config);
-    }
-
-    // ── Пути ──
-
-    /// <summary>
-    /// settings.jsonc живёт рядом с исполняемым файлом; если каталог программы
-    /// только для чтения — фолбэк в каталог данных.
-    /// </summary>
-    private (string SettingsPath, string SchemaPath) ResolvePaths()
-    {
-        if (appDirectoryOverride is null && appPaths.IsDevSandboxEnabled)
-        {
-            return (Path.Combine(appPaths.DataDirectory, SettingsFileName),
-                Path.Combine(appPaths.DataDirectory, SchemaFileName));
-        }
-
-        var appDir = appDirectoryOverride ?? AppPaths.GetAppDirectory();
-        var settingsCandidate = Path.Combine(appDir, SettingsFileName);
-        if (CanWrite(appDir))
-        {
-            return (settingsCandidate, Path.Combine(appDir, SchemaFileName));
-        }
-
-        Serilog.Log.Information(
-            "[UnifiedSettings] Каталог программы без прав записи — settings.jsonc переезжает в {DataDir}",
-            appPaths.DataDirectory);
-        return (Path.Combine(appPaths.DataDirectory, SettingsFileName),
-            Path.Combine(appPaths.DataDirectory, SchemaFileName));
-    }
-
-    private static bool CanWrite(string directory)
-    {
-        try
-        {
-            Directory.CreateDirectory(directory);
-            var probe = Path.Combine(directory, ".settings_write_probe");
-            File.WriteAllText(probe, "probe");
-            File.Delete(probe);
-            return true;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     private void EnsureSchemaFile()
@@ -674,7 +729,8 @@ public sealed class SettingsJsoncStore(
         {
             "minimize_to_tray" => "tray",
             "exit_all" => "exit",
-            _ => "ask",
+            "ask" => "ask",
+            _ => "tray",
         };
     }
 
@@ -762,7 +818,8 @@ public sealed class SettingsJsoncStore(
             {
                 "tray" => "minimize_to_tray",
                 "exit" => "exit_all",
-                _ => null, // "ask": серверного аналога нет — окно закрывается на стороне Flutter-UI.
+                "ask" => "ask",
+                _ => null,
             };
             if (mappedCloseAction is not null)
             {

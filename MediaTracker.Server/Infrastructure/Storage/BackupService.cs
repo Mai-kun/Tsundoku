@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ public sealed class BackupService(
     AppPaths appPaths,
     IMemoryCache cache,
     StoredSettingsLoader storedSettingsLoader,
+    IUnifiedSettingsService settings,
     ILogger<BackupService> logger) : IBackupService
 {
     private static readonly byte[] SqliteHeader = "SQLite format 3\0"u8.ToArray();
@@ -42,9 +44,9 @@ public sealed class BackupService(
             {
                 zipArchive.CreateEntryFromFile(tempDbPath, "database.db", CompressionLevel.Optimal);
 
-                if (File.Exists(appPaths.SettingsJsoncPath))
+                if (File.Exists(settings.SettingsFilePath))
                 {
-                    zipArchive.CreateEntryFromFile(appPaths.SettingsJsoncPath, "settings.jsonc", CompressionLevel.Optimal);
+                    zipArchive.CreateEntryFromFile(settings.SettingsFilePath, "settings.jsonc", CompressionLevel.Optimal);
                 }
 
                 if (Directory.Exists(appPaths.MediaDirectory))
@@ -89,6 +91,7 @@ public sealed class BackupService(
     public async Task<Result> RestoreBackupArchiveAsync(Stream zipStream, CancellationToken ct = default)
     {
         var extractDir = Path.Combine(Path.GetTempPath(), $"tsundoku_restore_{Guid.NewGuid():N}");
+        var stagedSettings = $"{settings.SettingsFilePath}.{Guid.NewGuid():N}.restore";
 
         try
         {
@@ -113,6 +116,22 @@ public sealed class BackupService(
                 {
                     return Result.Failure(Error.Validation("Неверный формат архива бэкапа."));
                 }
+            }
+
+            var extractedSettingsPath = Path.Combine(extractDir, "settings.jsonc");
+            if (File.Exists(extractedSettingsPath))
+            {
+                var parsed = SettingsJsoncStore.ReadSettings(await File.ReadAllTextAsync(extractedSettingsPath, ct));
+                if (!parsed.TryGetValue(out var restoredSettings))
+                {
+                    return Result.Failure(parsed.Error!);
+                }
+                var validationErrors = settings.Validate(restoredSettings);
+                if (validationErrors.Count > 0)
+                {
+                    return Result.Failure(Error.Validation(string.Join(' ', validationErrors)));
+                }
+                File.Copy(extractedSettingsPath, stagedSettings);
             }
 
             SqliteConnection.ClearAllPools();
@@ -156,10 +175,18 @@ public sealed class BackupService(
                 CopyDirectory(extractedCoversDir, appPaths.CoversDirectory);
             }
 
-            var extractedSettingsPath = Path.Combine(extractDir, "settings.jsonc");
-            if (File.Exists(extractedSettingsPath))
+            if (File.Exists(stagedSettings))
             {
-                File.Copy(extractedSettingsPath, appPaths.SettingsJsoncPath, overwrite: true);
+                File.Move(stagedSettings, settings.SettingsFilePath, overwrite: true);
+                var reloaded = await settings.ReloadFromDiskAsync(ct);
+                if (reloaded.IsFailure)
+                {
+                    return Result.Failure(reloaded.Error!);
+                }
+            }
+            else
+            {
+                await settings.RestoreLegacySettingsAsync(ct);
             }
 
             if (cache is MemoryCache memoryCache)
@@ -185,6 +212,7 @@ public sealed class BackupService(
         }
         finally
         {
+            try { File.Delete(stagedSettings); } catch { /* ignore */ }
             if (Directory.Exists(extractDir))
             {
                 try { Directory.Delete(extractDir, recursive: true); } catch { /* ignore */ }

@@ -86,6 +86,7 @@ TransitionBuilder? buildDebugAgentationOverlay({bool mcpEnabled = true}) {
   if (!kDebugMode) return null;
   final agentationBuilder = FlutterAgentation.builder(
     appName: 'Tsundoku',
+    debugOnly: true,
     mcpEnabled: mcpEnabled,
     mcpPort: 4747,
     initialToolbarMinimized: true,

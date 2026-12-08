@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_agentation/flutter_agentation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -386,7 +387,7 @@ void main() {
   });
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
-    testWidgets('renders ServerConnectView when local server is not found',
+    testWidgets('renders ServerConnectView inside the debug overlay when offline',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -405,12 +406,21 @@ void main() {
           overrides: [
             serverConnectionsProvider.overrideWith(() => ctrl),
           ],
-          child: const TsundokuRoot(),
+          child: TsundokuRoot(
+            debugOverlayBuilder: buildDebugAgentationOverlay(mcpEnabled: false),
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(ServerConnectView), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(ServerConnectView),
+          matching: find.byType(FlutterAgentation),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Подключение к серверу Tsundoku'), findsOneWidget);
       expect(find.text('Подключиться и сохранить'), findsOneWidget);
       expect(find.text('Искать локальный сервер'), findsOneWidget);

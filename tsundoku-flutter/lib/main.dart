@@ -118,6 +118,7 @@ Future<void> main(List<String> args) async {
     child: TsundokuRoot(
       cliUrl: cliUrl,
       initialBaseUrl: initialUrl,
+      debugOverlayBuilder: buildDebugAgentationOverlay(),
     ),
   ));
 }
@@ -156,11 +157,13 @@ class AppClientLogHook {
 class TsundokuRoot extends StatelessWidget {
   final String? cliUrl;
   final String initialBaseUrl;
+  final TransitionBuilder? debugOverlayBuilder;
 
   const TsundokuRoot({
     super.key,
     this.cliUrl,
     this.initialBaseUrl = kDefaultLocalServerUrl,
+    this.debugOverlayBuilder,
   });
 
   @override
@@ -168,6 +171,7 @@ class TsundokuRoot extends StatelessWidget {
     return _ApiBootstrap(
       cliUrl: cliUrl,
       initialBaseUrl: initialBaseUrl,
+      debugOverlayBuilder: debugOverlayBuilder,
     );
   }
 }
@@ -177,10 +181,12 @@ class TsundokuRoot extends StatelessWidget {
 class _ApiBootstrap extends ConsumerStatefulWidget {
   final String? cliUrl;
   final String initialBaseUrl;
+  final TransitionBuilder? debugOverlayBuilder;
 
   const _ApiBootstrap({
     required this.cliUrl,
     required this.initialBaseUrl,
+    required this.debugOverlayBuilder,
   });
 
   @override
@@ -222,6 +228,7 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
         title: 'Tsundoku',
         debugShowCheckedModeBanner: false,
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        builder: widget.debugOverlayBuilder,
         home: const Scaffold(
           backgroundColor: Color(0xFF0D0F14),
           body: Center(
@@ -236,12 +243,13 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
         title: 'Tsundoku',
         debugShowCheckedModeBanner: false,
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        builder: widget.debugOverlayBuilder,
         home: const ServerConnectView(),
       );
     }
 
     return TsundokuApp(
-      debugOverlayBuilder: kDebugMode ? buildDebugAgentationOverlay() : null,
+      debugOverlayBuilder: widget.debugOverlayBuilder,
     );
   }
 }

@@ -410,6 +410,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   int _unifiedSession = 0;
   Future<void>? _unifiedLoad;
   bool _unifiedLoaded = false;
+  int _readingRevision = 0;
+  ReadingSettings? _pendingReading;
+  ReadingSettings? _readingBeforePreview;
+  Future<ReadingSettings>? _readingWrite;
   Timer? _syncTimer;
   Future<void>? _syncInFlight;
 
@@ -667,6 +671,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   }
 
   Future<void> setAppIcon(String iconId) async {
+    if (state.appIcon == iconId) return;
     state = state.copyWith(appIcon: iconId);
     _writeUnifiedAppearance(appIcon: iconId);
     await _write('app_icon', iconId);
@@ -779,6 +784,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   /// Любое изменение выбора в ImportPanel попадает сюда: стейт + prefs +
   /// settings.jsonc (локально и на сервере).
   Future<void> setImportPreset(String providerId, ImportPreset preset) async {
+    if (getImportPreset(providerId) == preset) return;
     final next = <String, ImportPreset>{...state.importPresets, providerId: preset};
     state = state.copyWith(importPresets: next);
     _writeUnifiedSection('importPresets', {providerId: preset.toJson()});
@@ -829,30 +835,29 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   Future<void> load() async {
     final session = _unifiedSession;
+    final revision = _readingRevision;
     try {
       final data = await ref.read(apiClientProvider).getReadingSettings();
-      if (!ref.mounted || session != _unifiedSession) return;
-      var bookPageMinutes = state.bookPageMinutes;
-      var mangaChapterMinutes = state.mangaChapterMinutes;
-      if (data.bookPageMinutes > 0) {
-        bookPageMinutes = data.bookPageMinutes;
-        final prefs = await _prefs();
-        await prefs.setString(_bookPageMinutesKey, '${data.bookPageMinutes}');
+      if (!ref.mounted ||
+          session != _unifiedSession ||
+          revision != _readingRevision ||
+          _pendingReading != null) {
+        return;
       }
-      if (data.mangaChapterMinutes > 0) {
-        mangaChapterMinutes = data.mangaChapterMinutes;
-        final prefs = await _prefs();
-        await prefs.setString(_mangaChapterMinutesKey, '${data.mangaChapterMinutes}');
-      }
-      if (!ref.mounted || session != _unifiedSession) return;
-      state = state.copyWith(
-        bookPageMinutes: bookPageMinutes,
-        mangaChapterMinutes: mangaChapterMinutes,
+      final speed = ReadingSettings(
+        bookPageMinutes: _positiveDouble(data.bookPageMinutes) ?? state.bookPageMinutes,
+        mangaChapterMinutes: _positiveDouble(data.mangaChapterMinutes) ?? state.mangaChapterMinutes,
       );
+      state = state.copyWith(
+        bookPageMinutes: speed.bookPageMinutes,
+        mangaChapterMinutes: speed.mangaChapterMinutes,
+        isLoaded: true,
+      );
+      unawaited(_mirrorReadingSpeed(speed, session, revision));
     } catch (_) {
       // Keep localStorage / default values if backend is unreachable.
     } finally {
-      if (ref.mounted && session == _unifiedSession) {
+      if (ref.mounted && session == _unifiedSession && !state.isLoaded) {
         state = state.copyWith(isLoaded: true);
       }
     }
@@ -862,32 +867,95 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     double bookPageMinutes,
     double mangaChapterMinutes,
   ) async {
+    final request = ReadingSettings(
+      bookPageMinutes: bookPageMinutes,
+      mangaChapterMinutes: mangaChapterMinutes,
+    );
     final session = _unifiedSession;
-    final saved = await ref
-        .read(apiClientProvider)
-        .saveReadingSettings(
-          ReadingSettings(
-            bookPageMinutes: bookPageMinutes,
-            mangaChapterMinutes: mangaChapterMinutes,
-          ),
-        );
-    if (!ref.mounted || session != _unifiedSession) return saved;
+    while (_readingWrite != null) {
+      final inFlight = _readingWrite!;
+      if (_pendingReading == request) return inFlight;
+      try {
+        await inFlight;
+      } catch (_) {
+        // A newer change can still be saved after a rejected request.
+      }
+      if (!ref.mounted || session != _unifiedSession) return request;
+    }
+    final write = _saveReadingSpeed(request, session);
+    _readingWrite = write;
+    try {
+      return await write;
+    } finally {
+      if (identical(_readingWrite, write)) _readingWrite = null;
+    }
+  }
+
+  Future<ReadingSettings> _saveReadingSpeed(
+    ReadingSettings desired,
+    int session,
+  ) async {
+    final previous = ReadingSettings(
+      bookPageMinutes: state.bookPageMinutes,
+      mangaChapterMinutes: state.mangaChapterMinutes,
+    );
+    if (_pendingReading == null && desired == previous) return previous;
+    final revision = ++_readingRevision;
+    _pendingReading = desired;
+    _readingBeforePreview = previous;
     state = state.copyWith(
-      bookPageMinutes: saved.bookPageMinutes,
-      mangaChapterMinutes: saved.mangaChapterMinutes,
+      bookPageMinutes: desired.bookPageMinutes,
+      mangaChapterMinutes: desired.mangaChapterMinutes,
     );
-    _writeUnifiedReadingAndPace(
-      bookMinutesPerPage: saved.bookPageMinutes,
-      mangaMinutesPerChapter: saved.mangaChapterMinutes,
-    );
-    final prefs = await _prefs();
-    if (!ref.mounted || session != _unifiedSession) return saved;
-    await prefs.setString(_bookPageMinutesKey, '${saved.bookPageMinutes}');
-    await prefs.setString(
-      _mangaChapterMinutesKey,
-      '${saved.mangaChapterMinutes}',
-    );
+    bool isCurrent() =>
+        ref.mounted && session == _unifiedSession && revision == _readingRevision;
+    late final ReadingSettings saved;
+    try {
+      saved = await ref.read(apiClientProvider).saveReadingSettings(desired);
+    } catch (_) {
+      if (isCurrent()) {
+        _pendingReading = null;
+        _readingBeforePreview = null;
+        state = state.copyWith(
+          bookPageMinutes: previous.bookPageMinutes,
+          mangaChapterMinutes: previous.mangaChapterMinutes,
+        );
+      }
+      rethrow;
+    }
+    if (isCurrent()) {
+      _pendingReading = null;
+      _readingBeforePreview = null;
+      if (saved != desired) {
+        state = state.copyWith(
+          bookPageMinutes: saved.bookPageMinutes,
+          mangaChapterMinutes: saved.mangaChapterMinutes,
+        );
+      }
+      _writeUnifiedReadingAndPace(
+        bookMinutesPerPage: saved.bookPageMinutes,
+        mangaMinutesPerChapter: saved.mangaChapterMinutes,
+      );
+      await _mirrorReadingSpeed(saved, session, revision);
+    }
     return saved;
+  }
+
+  Future<void> _mirrorReadingSpeed(
+    ReadingSettings confirmed,
+    int session,
+    int revision,
+  ) async {
+    try {
+      final prefs = await _prefs();
+      if (!ref.mounted || session != _unifiedSession || revision != _readingRevision) return;
+      await Future.wait([
+        prefs.setString(_bookPageMinutesKey, '${confirmed.bookPageMinutes}'),
+        prefs.setString(_mangaChapterMinutesKey, '${confirmed.mangaChapterMinutes}'),
+      ]);
+    } catch (_) {
+      // The server already confirmed these settings.
+    }
   }
 
   void disposeWatchers() {
@@ -908,6 +976,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   void resetUnified() {
     _unifiedSession++;
+    _pendingReading = null;
+    _readingWrite = null;
+    final reading = _readingBeforePreview;
+    _readingBeforePreview = null;
+    if (reading != null) {
+      state = state.copyWith(
+        bookPageMinutes: reading.bookPageMinutes,
+        mangaChapterMinutes: reading.mangaChapterMinutes,
+      );
+    }
     disposeWatchers();
     _unified = <String, dynamic>{};
     _pendingUnifiedPatch = <String, dynamic>{};
@@ -1052,8 +1130,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
           : library['defaultGroupBy'] == 'status'
               ? false
               : state.groupByType,
-      bookPageMinutes: _positiveDouble(reading['bookMinutesPerPage']) ?? state.bookPageMinutes,
+      bookPageMinutes: _pendingReading?.bookPageMinutes ??
+          _positiveDouble(reading['bookMinutesPerPage']) ?? state.bookPageMinutes,
       mangaChapterMinutes:
+          _pendingReading?.mangaChapterMinutes ??
           _positiveDouble(reading['mangaMinutesPerChapter']) ?? state.mangaChapterMinutes,
     );
 

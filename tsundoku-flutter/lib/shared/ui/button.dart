@@ -191,7 +191,6 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     );
 
     final button = MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onEnter: (_) => _setHovered(true),
       onExit: (_) => _setHovered(false),
       child: Material(
@@ -202,6 +201,8 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           side: borderSide,
         ),
         child: InkWell(
+          mouseCursor:
+              enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
           canRequestFocus: false,
           onTap: enabled ? widget.onPressed : null,
           onTapDown: enabled ? (_) => _setPressed(true) : null,

@@ -106,6 +106,7 @@ class TsundokuApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
           builder: (context, child) {
+            final selectionStyle = DefaultSelectionStyle.of(context);
             Widget built = Overlay.wrap(
               child: Material(
                 color: Colors.transparent,
@@ -123,7 +124,12 @@ class TsundokuApp extends StatelessWidget {
             if (kDebugMode && debugOverlayBuilder != null) {
               built = debugOverlayBuilder!(context, built);
             }
-            return built;
+            return DefaultSelectionStyle(
+              cursorColor: selectionStyle.cursorColor,
+              selectionColor: selectionStyle.selectionColor,
+              mouseCursor: MouseCursor.defer,
+              child: built,
+            );
           },
           home: Consumer(
             builder: (context, ref, _) {

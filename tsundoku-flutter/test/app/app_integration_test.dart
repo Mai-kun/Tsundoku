@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,7 @@ import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
+import 'package:tsundoku_flutter/widgets/layout/header.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -392,12 +394,36 @@ void main() {
     // Initially modal is not open
     expect(find.byType(SearchModal), findsNothing);
 
-    // Tap header search button
-    await tester.tap(find.text('Поиск тайтлов'));
+    final searchLabel = find.text('Поиск тайтлов');
+    final labelRect = tester.getRect(searchLabel);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final labelPoint = Offset(labelRect.left + 12, labelRect.center.dy);
+    await mouse.addPointer(location: labelPoint);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    final tracker = RendererBinding.instance.mouseTracker;
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+
+    final title = tester.getRect(find.descendant(
+      of: find.byType(Header),
+      matching: find.text('Моя медиатека'),
+    ));
+    await mouse.moveTo(Offset(title.left + 12, title.center.dy));
+    await tester.pump();
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.basic);
+
+    await tester.tap(searchLabel);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(SearchModal), findsOneWidget);
+    final input = find.descendant(
+      of: find.byType(SearchModal),
+      matching: find.byType(EditableText),
+    );
+    await mouse.moveTo(tester.getCenter(input));
+    await tester.pump();
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.text);
 
     // Tap close button in SearchModal
     final closeFinder = find.byTooltip('Закрыть (Esc)');

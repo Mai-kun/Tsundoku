@@ -611,6 +611,15 @@ MediaItem copyWithFields({
     );
   }
 
+  /// Older clients keep supported titles if a server adds a media type or status.
+  static List<MediaItem> listFromJson(Object? raw) => (raw as List<Object?>? ?? const [])
+      .cast<Map<String, dynamic>>()
+      .where((json) =>
+          MediaType.tryFromWire(json['type'] as String) != null &&
+          MediaStatus.tryValue((json['status'] as num).toInt()) != null)
+      .map(MediaItem.fromJson)
+      .toList();
+
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
         id: json['id'] as String,
         type: MediaType.fromWire(json['type'] as String),
@@ -618,7 +627,7 @@ MediaItem copyWithFields({
         status: MediaStatus.fromValue((json['status'] as num).toInt()),
         syncStatus: json['syncStatus'] == null
             ? null
-            : SyncStatus.fromValue((json['syncStatus'] as num).toInt()),
+            : SyncStatus.tryValue((json['syncStatus'] as num).toInt()),
         score: _int(json['score']),
         startedAt: _str(json['startedAt']),
         finishedAt: _str(json['finishedAt']),
@@ -1389,9 +1398,7 @@ class CreatorSummaryDto {
         totalCount: (json['totalCount'] as num).toInt(),
         completedCount: (json['completedCount'] as num).toInt(),
         averageScore: _double(json['averageScore']),
-        otherItems: (json['otherItems'] as List<Object?>? ?? const [])
-            .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        otherItems: MediaItem.listFromJson(json['otherItems']),
       );
 
   @override

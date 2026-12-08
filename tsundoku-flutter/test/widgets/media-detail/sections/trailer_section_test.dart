@@ -83,17 +83,19 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Material(
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: EmbeddedTrailerPlayer(
-            videoId: 'dQw4w9WgXcQ',
-            title: 'Тайтл',
-            onOpenExternal: () => opened = true,
-            streamResolver: (_) async {
-              throw Exception('Sign in to confirm your age');
-            },
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Material(
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: EmbeddedTrailerPlayer(
+              videoId: 'dQw4w9WgXcQ',
+              title: 'Тайтл',
+              onOpenExternal: () => opened = true,
+              streamResolver: (_) async {
+                throw Exception('Sign in to confirm your age');
+              },
+            ),
           ),
         ),
       ),
@@ -101,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened, isTrue);
-    expect(find.text('Видео защищено возрастным ограничением'), findsOneWidget);
+    expect(find.text('У видео есть возрастное ограничение'), findsOneWidget);
     expect(find.text('Открыть в браузере'), findsOneWidget);
   });
 }

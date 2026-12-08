@@ -66,6 +66,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$navigation$ru navigation = _Translations$navigation$ru._(_root);
 	@override late final _Translations$progress$ru progress = _Translations$progress$ru._(_root);
 	@override late final _Translations$searchModal$ru searchModal = _Translations$searchModal$ru._(_root);
+	@override late final _Translations$serverConnect$ru serverConnect = _Translations$serverConnect$ru._(_root);
 	@override late final _Translations$settings$ru settings = _Translations$settings$ru._(_root);
 	@override late final _Translations$settingsModal$ru settingsModal = _Translations$settingsModal$ru._(_root);
 	@override late final _Translations$sort$ru sort = _Translations$sort$ru._(_root);
@@ -113,6 +114,8 @@ class _Translations$activity$ru extends Translations$activity$en {
 
 	@override String get resetReady => 'Сброс готов';
 	@override String get syncing => 'Синхронизация';
+	@override String get timedOut => 'Таймаут выполнения';
+	@override String get timeoutError => 'Превышено время ожидания задачи';
 }
 
 // Path: backgroundJobs
@@ -968,6 +971,9 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get tabVolumes => 'Тома';
 	@override String get tagsLabel => 'Теги';
 	@override String get trailerNotFound => 'Трейлер не найден';
+	@override String get trailerAgeRestriction => 'У видео есть возрастное ограничение';
+	@override String get trailerPlaybackFailed => 'Не удалось загрузить трейлер';
+	@override String get trailerOpenBrowser => 'Открыть в браузере';
 	@override String get trailerTitle => 'Трейлер';
 
 	/// Button to translate the synopsis into the UI language
@@ -1149,6 +1155,7 @@ class _Translations$errors$ru extends Translations$errors$en {
 	@override String get requestCancelled => 'Запрос был отменён.';
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
+	@override String get invalidJsonc => 'Файл не является корректным JSON/JSONC.';
 }
 
 // Path: genres
@@ -1505,12 +1512,17 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get mangaLibSub => 'Манга';
 	@override late final _Translations$importModal$mangalibAuth$ru mangalibAuth = _Translations$importModal$mangalibAuth$ru._(_root);
 	@override String get newList => 'Создать новый список';
+	@override String get newListName => 'Название нового списка';
+	@override String get jsonFile => 'Файл JSON';
+	@override String get openJobs => 'Открыть задачи';
 	@override String get onHoldWaiting => 'Отложено / Жду';
 	@override String get oneClickNoF12 => '1 клик без F12';
 	@override String get openList => 'Перейти в список';
 	@override String get options => '3. Настройки импорта';
 	@override String get optionsTitle => 'Опции импорта';
 	@override String get pasteAndImport => 'Вставить из буфера и импортировать';
+	@override String get pasteBookmarks => 'Вставить JSON с закладками';
+	@override String get pasteBookmarksHint => 'Вставьте содержимое файла с закладками SocialLib';
 	@override String get planned => 'В планах';
 	@override String get profileValid => 'Формат SteamID64 или профиля корректен.';
 	@override String get ranobeLibSub => 'Ранобэ / Книги';
@@ -1569,7 +1581,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get steamProfile => 'SteamID64 или ссылка на публичный профиль';
 	@override String get steamProfileTab => 'Публичный профиль';
 	@override String get steamRequired => 'Введите SteamID64 или ссылку на профиль.';
-	@override String get steamSkipShortSessions => 'Пропускать игры с временем менее 15 минут';
+	@override String get steamSkipShortSessions => 'Пропускать игры с временем менее 2 часов';
 	@override String get steamSyncAchievements => 'Подтянуть выбитые достижения из Steam профиля';
 	@override String get step1Text => 'Откройте страницу своего профиля или закладок на любом сайте Lib';
 	@override String get step2TextMid => ', вставьте скрипт и нажмите';
@@ -1582,6 +1594,7 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get subtitleAnixart => 'Экспорт аниме в CSV';
 	@override String get subtitleCustom => 'Универсальный JSON / CSV';
 	@override String get subtitleMangalib => 'MangaLib / AnimeLib / RanobeLib';
+	@override String get subtitleSteam => 'Игры / Профиль';
 	@override String get success => 'Импорт завершён';
 	@override String get supportsMangaLibFiles => 'Поддерживаются файлы tsundoku-sociallib.json';
 	@override String get templateCopied => 'Пример скопирован';
@@ -1787,6 +1800,45 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String get title => 'Поиск тайтлов';
 	@override String get unknownAuthor => 'Неизвестный автор';
 	@override String get unsupportedLinkError => 'Неподдерживаемый домен для прямого поиска по ссылке.';
+}
+
+// Path: serverConnect
+class _Translations$serverConnect$ru extends Translations$serverConnect$en {
+	_Translations$serverConnect$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Подключение к серверу Tsundoku';
+	@override String get subtitle => 'Выберите сохранённый сервер или укажите его адрес.';
+	@override String get savedServers => 'Сохранённые серверы';
+	@override String get refreshStatus => 'Обновить статус';
+	@override String get editConnection => 'Редактировать подключение';
+	@override String get newConnection => 'Новое подключение';
+	@override String get cancel => 'Отмена';
+	@override String get nameLabel => 'Название (необязательно)';
+	@override String get nameExample => 'Например: Домашний NAS';
+	@override String get urlLabel => 'Адрес сервера (URL:порт)';
+	@override String get tokenLabel => 'API-токен (необязательно)';
+	@override String get connectAndSave => 'Подключиться и сохранить';
+	@override String get discover => 'Искать локальный сервер';
+	@override String get online => 'Онлайн';
+	@override String get needsToken => 'Нужен токен';
+	@override String get offline => 'Офлайн';
+	@override String get checking => 'Проверка…';
+	@override String get connect => 'Подключиться';
+	@override String get edit => 'Редактировать';
+	@override String get delete => 'Удалить';
+	@override String get enterUrl => 'Укажите корректный адрес сервера, например https://tsundoku.example.org.';
+	@override String get unavailable => 'Сервер недоступен.';
+	@override String profileUnavailable({required String name, required String reason}) => 'Сервер «${name}» недоступен. ${reason}';
+	@override String get notFound => 'Локальный сервер не найден.';
+	@override String get serverName => 'Сервер Tsundoku';
+	@override String get localServer => 'Локальный сервер';
+	@override String localPort({required int port}) => 'Порт ${port}';
+	@override String get tokenRequired => 'Требуется действительный API-токен.';
+	@override String get insecureToken => 'Для передачи API-токена на удалённый сервер требуется HTTPS.';
+	@override String serverStatusCode({required int code}) => 'Сервер вернул код ${code}.';
 }
 
 // Path: settings
@@ -3040,7 +3092,7 @@ class _Translations$settingsModal$appearance$ru extends Translations$settingsMod
 	// Translations
 	@override String get accentColorDescription => 'Выбор основной цветовой палитры и акцентов интерфейса';
 	@override String get accentColorTitle => 'Акцентный цвет';
-	@override String get appIconDescription => 'Выберите вариант иконки для вкладки браузера, заголовка окна и ярлыка';
+	@override String get appIconDescription => 'Выберите иконку для окна приложения или вкладки браузера';
 	@override String get appIconTitle => 'Иконка приложения';
 	@override String get comingSoon => 'Скоро';
 	@override String get description => 'Персонализация интерфейса и оформления приложения';
@@ -3166,6 +3218,7 @@ class _Translations$settingsModal$exitApp$ru extends Translations$settingsModal$
 
 	// Translations
 	@override String get button => 'Остановить Tsundoku (Выход)';
+	@override String get closeClient => 'Закрыть Tsundoku';
 	@override String get description => 'Полностью останавливает сервер Tsundoku, закрывает окно и выгружает иконку из трея.';
 	@override String get title => 'Завершение работы';
 }
@@ -4291,6 +4344,8 @@ extension on TranslationsRu {
 			'activity.resetInSeconds' => ({required num sec}) => 'Сброс через ${sec} сек.',
 			'activity.resetReady' => 'Сброс готов',
 			'activity.syncing' => 'Синхронизация',
+			'activity.timedOut' => 'Таймаут выполнения',
+			'activity.timeoutError' => 'Превышено время ожидания задачи',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
 			'backgroundJobs.choose' => 'Выбрать',
 			'backgroundJobs.close' => 'Закрыть',
@@ -4781,10 +4836,10 @@ extension on TranslationsRu {
 			'detail.sortDesc' => 'С конца',
 			'detail.source' => 'Источник данных',
 			'detail.starAria' => ({required num score}) => 'Поставить оценку ${score}',
-			'detail.startDateLabel' => 'Дата начала',
-			'detail.startedLabel' => 'Начало',
 			_ => null,
 		} ?? switch (path) {
+			'detail.startDateLabel' => 'Дата начала',
+			'detail.startedLabel' => 'Начало',
 			'detail.statusAnnounced' => 'Анонс',
 			'detail.statusFinished' => 'Завершён',
 			'detail.statusOngoing' => 'Онгоинг',
@@ -4798,6 +4853,9 @@ extension on TranslationsRu {
 			'detail.tabVolumes' => 'Тома',
 			'detail.tagsLabel' => 'Теги',
 			'detail.trailerNotFound' => 'Трейлер не найден',
+			'detail.trailerAgeRestriction' => 'У видео есть возрастное ограничение',
+			'detail.trailerPlaybackFailed' => 'Не удалось загрузить трейлер',
+			'detail.trailerOpenBrowser' => 'Открыть в браузере',
 			'detail.trailerTitle' => 'Трейлер',
 			'detail.translate' => 'Перевести',
 			'detail.translating' => 'Перевод…',
@@ -4899,6 +4957,7 @@ extension on TranslationsRu {
 			'errors.requestCancelled' => 'Запрос был отменён.',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
+			'errors.invalidJsonc' => 'Файл не является корректным JSON/JSONC.',
 			'genres.genres.action' => 'Боевик',
 			'genres.genres.adventure' => 'Приключения',
 			'genres.genres.animals' => 'Животные',
@@ -5182,12 +5241,17 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.sessionReadyHint' => 'Токен подключён. Выберите нужные сайты и папки ниже и нажмите «Начать импорт».',
 			'importModal.mangalibAuth.userIdRequired' => 'Укажите User ID или ссылку на профиль SocialLib.',
 			'importModal.newList' => 'Создать новый список',
+			'importModal.newListName' => 'Название нового списка',
+			'importModal.jsonFile' => 'Файл JSON',
+			'importModal.openJobs' => 'Открыть задачи',
 			'importModal.onHoldWaiting' => 'Отложено / Жду',
 			'importModal.oneClickNoF12' => '1 клик без F12',
 			'importModal.openList' => 'Перейти в список',
 			'importModal.options' => '3. Настройки импорта',
 			'importModal.optionsTitle' => 'Опции импорта',
 			'importModal.pasteAndImport' => 'Вставить из буфера и импортировать',
+			'importModal.pasteBookmarks' => 'Вставить JSON с закладками',
+			'importModal.pasteBookmarksHint' => 'Вставьте содержимое файла с закладками SocialLib',
 			'importModal.planned' => 'В планах',
 			'importModal.profileValid' => 'Формат SteamID64 или профиля корректен.',
 			'importModal.ranobeLibSub' => 'Ранобэ / Книги',
@@ -5234,7 +5298,7 @@ extension on TranslationsRu {
 			'importModal.steamProfile' => 'SteamID64 или ссылка на публичный профиль',
 			'importModal.steamProfileTab' => 'Публичный профиль',
 			'importModal.steamRequired' => 'Введите SteamID64 или ссылку на профиль.',
-			'importModal.steamSkipShortSessions' => 'Пропускать игры с временем менее 15 минут',
+			'importModal.steamSkipShortSessions' => 'Пропускать игры с временем менее 2 часов',
 			'importModal.steamSyncAchievements' => 'Подтянуть выбитые достижения из Steam профиля',
 			'importModal.step1Text' => 'Откройте страницу своего профиля или закладок на любом сайте Lib',
 			'importModal.step2TextMid' => ', вставьте скрипт и нажмите',
@@ -5247,6 +5311,7 @@ extension on TranslationsRu {
 			'importModal.subtitleAnixart' => 'Экспорт аниме в CSV',
 			'importModal.subtitleCustom' => 'Универсальный JSON / CSV',
 			'importModal.subtitleMangalib' => 'MangaLib / AnimeLib / RanobeLib',
+			'importModal.subtitleSteam' => 'Игры / Профиль',
 			'importModal.success' => 'Импорт завершён',
 			'importModal.supportsMangaLibFiles' => 'Поддерживаются файлы tsundoku-sociallib.json',
 			'importModal.templateCopied' => 'Пример скопирован',
@@ -5285,6 +5350,8 @@ extension on TranslationsRu {
 			'importModal.preview.commitButton' => ({required num count}) => 'Импортировать выбранные (${count})',
 			'importModal.preview.committing' => 'Импортируем...',
 			'importModal.preview.presetAll' => 'Выбрать всё',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.preview.presetNone' => 'Ничего',
 			'importModal.preview.presetOnlyCompletedGame' => 'Только пройденное',
 			'importModal.preview.presetOnlyCompletedVideo' => 'Только просмотренное',
@@ -5297,8 +5364,6 @@ extension on TranslationsRu {
 			'importModal.preview.statuses.game.inProgress' => 'Играю',
 			'importModal.preview.statuses.game.completed' => 'Пройдено',
 			'importModal.preview.statuses.game.planned' => 'В планах',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.preview.statuses.game.onHold' => 'Отложено',
 			'importModal.preview.statuses.game.dropped' => 'Брошено',
 			'importModal.preview.statuses.video.inProgress' => 'Смотрю',
@@ -5431,6 +5496,36 @@ extension on TranslationsRu {
 			'searchModal.title' => 'Поиск тайтлов',
 			'searchModal.unknownAuthor' => 'Неизвестный автор',
 			'searchModal.unsupportedLinkError' => 'Неподдерживаемый домен для прямого поиска по ссылке.',
+			'serverConnect.title' => 'Подключение к серверу Tsundoku',
+			'serverConnect.subtitle' => 'Выберите сохранённый сервер или укажите его адрес.',
+			'serverConnect.savedServers' => 'Сохранённые серверы',
+			'serverConnect.refreshStatus' => 'Обновить статус',
+			'serverConnect.editConnection' => 'Редактировать подключение',
+			'serverConnect.newConnection' => 'Новое подключение',
+			'serverConnect.cancel' => 'Отмена',
+			'serverConnect.nameLabel' => 'Название (необязательно)',
+			'serverConnect.nameExample' => 'Например: Домашний NAS',
+			'serverConnect.urlLabel' => 'Адрес сервера (URL:порт)',
+			'serverConnect.tokenLabel' => 'API-токен (необязательно)',
+			'serverConnect.connectAndSave' => 'Подключиться и сохранить',
+			'serverConnect.discover' => 'Искать локальный сервер',
+			'serverConnect.online' => 'Онлайн',
+			'serverConnect.needsToken' => 'Нужен токен',
+			'serverConnect.offline' => 'Офлайн',
+			'serverConnect.checking' => 'Проверка…',
+			'serverConnect.connect' => 'Подключиться',
+			'serverConnect.edit' => 'Редактировать',
+			'serverConnect.delete' => 'Удалить',
+			'serverConnect.enterUrl' => 'Укажите корректный адрес сервера, например https://tsundoku.example.org.',
+			'serverConnect.unavailable' => 'Сервер недоступен.',
+			'serverConnect.profileUnavailable' => ({required String name, required String reason}) => 'Сервер «${name}» недоступен. ${reason}',
+			'serverConnect.notFound' => 'Локальный сервер не найден.',
+			'serverConnect.serverName' => 'Сервер Tsundoku',
+			'serverConnect.localServer' => 'Локальный сервер',
+			'serverConnect.localPort' => ({required int port}) => 'Порт ${port}',
+			'serverConnect.tokenRequired' => 'Требуется действительный API-токен.',
+			'serverConnect.insecureToken' => 'Для передачи API-токена на удалённый сервер требуется HTTPS.',
+			'serverConnect.serverStatusCode' => ({required int code}) => 'Сервер вернул код ${code}.',
 			'settings.storageApplying' => 'Перезапуск сервера...',
 			'settings.storageConfirm' => 'Начать',
 			'settings.storageCustom' => 'Свой путь',
@@ -5520,7 +5615,7 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.warningTitle' => 'Внимание!',
 			'settingsModal.appearance.accentColorDescription' => 'Выбор основной цветовой палитры и акцентов интерфейса',
 			'settingsModal.appearance.accentColorTitle' => 'Акцентный цвет',
-			'settingsModal.appearance.appIconDescription' => 'Выберите вариант иконки для вкладки браузера, заголовка окна и ярлыка',
+			'settingsModal.appearance.appIconDescription' => 'Выберите иконку для окна приложения или вкладки браузера',
 			'settingsModal.appearance.appIconTitle' => 'Иконка приложения',
 			'settingsModal.appearance.comingSoon' => 'Скоро',
 			'settingsModal.appearance.description' => 'Персонализация интерфейса и оформления приложения',
@@ -5596,6 +5691,7 @@ extension on TranslationsRu {
 			'settingsModal.confirmMemory.hint' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Запомнено ${count} решения. Кнопка ниже сбрасывает их — диалоги подтверждения будут спрашивать снова.', many: 'Запомнено ${count} решений. Кнопка ниже сбрасывает их — диалоги подтверждения будут спрашивать снова.', one: 'Запомнено ${count} решение. Кнопка ниже сбрасывает его — диалоги подтверждения будут спрашивать снова.', other: 'Запомнено ${count} решения. Кнопка ниже сбрасывает их — диалоги подтверждения будут спрашивать снова.', zero: 'Нет запомненных решений: каждое подтверждение спрашивает заново.', ), 
 			'settingsModal.confirmMemory.title' => 'Запомненные подтверждения',
 			'settingsModal.exitApp.button' => 'Остановить Tsundoku (Выход)',
+			'settingsModal.exitApp.closeClient' => 'Закрыть Tsundoku',
 			'settingsModal.exitApp.description' => 'Полностью останавливает сервер Tsundoku, закрывает окно и выгружает иконку из трея.',
 			'settingsModal.exitApp.title' => 'Завершение работы',
 			'settingsModal.launchMode.appWindow' => 'Окно приложения',
@@ -5768,6 +5864,8 @@ extension on TranslationsRu {
 			'settingsModal.update.installingStatus' => 'Скачивание и установка обновления... Приложение автоматически перезапустится',
 			'settingsModal.update.loadFailed' => 'Не удалось получить сведения о версии.',
 			'settingsModal.update.openOnGithub' => 'Открыть на GitHub',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.update.releaseNotesTitle' => 'Что нового',
 			'settingsModal.update.restartedToast' => 'Сервер успешно перезапущен',
 			'settingsModal.update.retryButton' => 'Повторить',
@@ -5811,8 +5909,6 @@ extension on TranslationsRu {
 			'staleTriage.actionOnHold' => 'На паузу',
 			'staleTriage.actionToPlanned' => 'В планы',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Без активности: ${days} дн. (с ${date})',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Найдено висяков: ${count}',
 			'staleTriage.staleBadge' => 'без активности >180 дн.',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} без активности >180 дн.', many: '${count} без активности >180 дн.', one: '${count} без активности >180 дн.', other: '${count} без активности >180 дн.', zero: '${count} без активности >180 дн.', ), 
@@ -6282,6 +6378,8 @@ extension on TranslationsRu {
 			'views.smartMaxChaptersPlaceholder' => 'Макс. глав',
 			'views.smartMaxDuration' => 'Макс. минут (фильм/серия)',
 			'views.smartMaxDurationPlaceholder' => 'Макс. минут',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartMaxEpisodes' => 'Макс. серий',
 			'views.smartMaxEpisodesPlaceholder' => 'Макс. серий',
 			'views.smartMaxPages' => 'Макс. страниц',
@@ -6325,8 +6423,6 @@ extension on TranslationsRu {
 			'views.statusPrefix' => 'Статус:',
 			'views.storageMigrate' => 'Перенести текущую базу и обложки',
 			'views.storageTitle' => 'Где хранить данные?',
-			_ => null,
-		} ?? switch (path) {
 			'views.tabActivity' => 'Активность',
 			'views.tabChronicle' => 'Хроника',
 			'views.titleAdded' => 'Тайтл добавлен',

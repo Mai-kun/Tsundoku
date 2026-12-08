@@ -381,6 +381,17 @@ void main() {
       });
     });
 
+    test('SmartListQuery can clear filters and compares deserialized values', () {
+      const query = SmartListQuery(categories: ['Book'], minScore: 8, limit: 50);
+      final cleared = query.copyWith(categories: null, minScore: null);
+      expect(cleared.categories, isNull);
+      expect(cleared.minScore, isNull);
+      expect(cleared.limit, 50);
+      final copy = SmartListQuery.fromJson(query.toJson());
+      expect(copy, query);
+      expect(copy.hashCode, query.hashCode);
+    });
+
     test('SmartListQuery toJson полный', () {
       const q = SmartListQuery(
         categories: ['game', 'book'],

@@ -5,5 +5,6 @@
   "receiveTimeout": "The server took too long to respond. Try again or select fewer sites.",
   "requestCancelled": "The request was cancelled.",
   "requestFailed": "The request could not be completed.",
-  "unexpected": "Something went wrong. Please try again."
+  "unexpected": "Something went wrong. Please try again.",
+  "invalidJsonc": "The file is not valid JSON or JSONC."
 }

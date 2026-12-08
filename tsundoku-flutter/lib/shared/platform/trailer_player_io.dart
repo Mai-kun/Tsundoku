@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Video;
+import '../i18n/index.dart';
 
-class EmbeddedTrailerPlayer extends StatefulWidget {
+class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
   final String videoId;
   final String title;
   final VoidCallback onOpenExternal;
@@ -22,10 +24,10 @@ class EmbeddedTrailerPlayer extends StatefulWidget {
   });
 
   @override
-  State<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
+  ConsumerState<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
 }
 
-class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
+class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
   static bool _mediaKitInitialized = false;
 
   Player? _player;
@@ -33,7 +35,6 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
   bool _loading = true;
   bool _disposed = false;
   bool _ageGated = false;
-  String? _errorMessage;
 
   @override
   void initState() {
@@ -111,7 +112,6 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
     setState(() {
       _loading = true;
       _ageGated = false;
-      _errorMessage = null;
     });
 
     try {
@@ -151,9 +151,6 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
       setState(() {
         _loading = false;
         _ageGated = ageGated;
-        _errorMessage = ageGated
-            ? 'Видео защищено возрастным ограничением'
-            : 'Не удалось загрузить поток трейлера';
       });
       if (ageGated) {
         widget.onOpenExternal();
@@ -164,6 +161,7 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final t = ref.watch(tProvider);
 
     return Container(
       color: Colors.black,
@@ -201,7 +199,7 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _errorMessage ?? 'Не удалось воспроизвести трейлер',
+                      _ageGated ? t.detail.trailerAgeRestriction : t.detail.trailerPlaybackFailed,
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 12, color: Colors.white70),
                     ),
@@ -222,9 +220,9 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
                             ),
                           ),
                           icon: const Icon(LucideIcons.arrowUpRight, size: 14),
-                          label: const Text(
-                            'Открыть в браузере',
-                            style: TextStyle(fontSize: 12),
+                          label: Text(
+                            t.detail.trailerOpenBrowser,
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                         OutlinedButton.icon(
@@ -238,9 +236,9 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
                             ),
                           ),
                           icon: const Icon(LucideIcons.refreshCw, size: 14),
-                          label: const Text(
-                            'Повторить',
-                            style: TextStyle(fontSize: 12),
+                          label: Text(
+                            t.common.retry,
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                       ],
@@ -253,7 +251,7 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
             top: 10,
             right: 10,
             child: Tooltip(
-              message: 'Открыть в браузере',
+              message: t.detail.trailerOpenBrowser,
               child: Material(
                 color: Colors.black.withAlpha(153),
                 borderRadius: BorderRadius.circular(8),

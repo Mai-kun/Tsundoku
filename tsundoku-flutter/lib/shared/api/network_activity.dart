@@ -18,15 +18,19 @@ class NetworkActivityController extends Notifier<int> {
   Timer? _safetyTimer;
 
   @override
-  int build() => 0;
+  int build() {
+    ref.onDispose(() => _safetyTimer?.cancel());
+    return 0;
+  }
 
   void begin() {
     state = (state < 0 ? 0 : state) + 1;
     _armSafetyTimer();
   }
 
-  void end() {
-    state = state > 0 ? state - 1 : 0;
+  void end([int count = 1]) {
+    if (!ref.mounted) return;
+    state = state > count ? state - count : 0;
     if (state == 0 && _safetyTimer != null) {
       _safetyTimer!.cancel();
       _safetyTimer = null;

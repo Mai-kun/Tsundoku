@@ -68,6 +68,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
 	late final Translations$progress$en progress = Translations$progress$en.internal(_root);
 	late final Translations$searchModal$en searchModal = Translations$searchModal$en.internal(_root);
+	late final Translations$serverConnect$en serverConnect = Translations$serverConnect$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 	late final Translations$settingsModal$en settingsModal = Translations$settingsModal$en.internal(_root);
 	late final Translations$sort$en sort = Translations$sort$en.internal(_root);
@@ -153,6 +154,12 @@ class Translations$activity$en {
 
 	/// en: 'Syncing'
 	String get syncing => 'Syncing';
+
+	/// en: 'Task timed out'
+	String get timedOut => 'Task timed out';
+
+	/// en: 'The task exceeded its time limit'
+	String get timeoutError => 'The task exceeded its time limit';
 }
 
 // Path: backgroundJobs
@@ -1701,6 +1708,15 @@ class Translations$detail$en {
 	/// en: 'Trailer not found'
 	String get trailerNotFound => 'Trailer not found';
 
+	/// en: 'This video has an age restriction'
+	String get trailerAgeRestriction => 'This video has an age restriction';
+
+	/// en: 'Could not load the trailer'
+	String get trailerPlaybackFailed => 'Could not load the trailer';
+
+	/// en: 'Open in browser'
+	String get trailerOpenBrowser => 'Open in browser';
+
 	/// en: 'Trailer'
 	String get trailerTitle => 'Trailer';
 
@@ -2017,6 +2033,9 @@ class Translations$errors$en {
 
 	/// en: 'Something went wrong. Please try again.'
 	String get unexpected => 'Something went wrong. Please try again.';
+
+	/// en: 'The file is not valid JSON or JSONC.'
+	String get invalidJsonc => 'The file is not valid JSON or JSONC.';
 }
 
 // Path: genres
@@ -2603,6 +2622,15 @@ class Translations$importModal$en {
 	/// en: 'Create a new list'
 	String get newList => 'Create a new list';
 
+	/// en: 'Name of the new list'
+	String get newListName => 'Name of the new list';
+
+	/// en: 'JSON file'
+	String get jsonFile => 'JSON file';
+
+	/// en: 'Open background jobs'
+	String get openJobs => 'Open background jobs';
+
 	/// en: 'On Hold / Waiting'
 	String get onHoldWaiting => 'On Hold / Waiting';
 
@@ -2620,6 +2648,12 @@ class Translations$importModal$en {
 
 	/// en: 'Paste from clipboard and import'
 	String get pasteAndImport => 'Paste from clipboard and import';
+
+	/// en: 'Paste bookmarks JSON'
+	String get pasteBookmarks => 'Paste bookmarks JSON';
+
+	/// en: 'Paste the contents of your SocialLib bookmarks export'
+	String get pasteBookmarksHint => 'Paste the contents of your SocialLib bookmarks export';
 
 	/// en: 'Plan to read'
 	String get planned => 'Plan to read';
@@ -2767,8 +2801,8 @@ class Translations$importModal$en {
 	/// en: 'Enter a SteamID64 or profile URL.'
 	String get steamRequired => 'Enter a SteamID64 or profile URL.';
 
-	/// en: 'Skip games with less than 15 minutes played'
-	String get steamSkipShortSessions => 'Skip games with less than 15 minutes played';
+	/// en: 'Skip games with less than 2 hours played'
+	String get steamSkipShortSessions => 'Skip games with less than 2 hours played';
 
 	/// en: 'Pull unlocked achievements from the Steam profile'
 	String get steamSyncAchievements => 'Pull unlocked achievements from the Steam profile';
@@ -2805,6 +2839,9 @@ class Translations$importModal$en {
 
 	/// en: 'MangaLib / AnimeLib / RanobeLib'
 	String get subtitleMangalib => 'MangaLib / AnimeLib / RanobeLib';
+
+	/// en: 'Games / Profile'
+	String get subtitleSteam => 'Games / Profile';
 
 	/// en: 'Import complete'
 	String get success => 'Import complete';
@@ -3231,6 +3268,105 @@ class Translations$searchModal$en {
 
 	/// en: 'Unsupported domain for direct link search.'
 	String get unsupportedLinkError => 'Unsupported domain for direct link search.';
+}
+
+// Path: serverConnect
+class Translations$serverConnect$en {
+	Translations$serverConnect$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Connect to a Tsundoku server'
+	String get title => 'Connect to a Tsundoku server';
+
+	/// en: 'Choose a saved server or enter its address.'
+	String get subtitle => 'Choose a saved server or enter its address.';
+
+	/// en: 'Saved servers'
+	String get savedServers => 'Saved servers';
+
+	/// en: 'Refresh status'
+	String get refreshStatus => 'Refresh status';
+
+	/// en: 'Edit connection'
+	String get editConnection => 'Edit connection';
+
+	/// en: 'New connection'
+	String get newConnection => 'New connection';
+
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// en: 'Name (optional)'
+	String get nameLabel => 'Name (optional)';
+
+	/// en: 'For example, Home NAS'
+	String get nameExample => 'For example, Home NAS';
+
+	/// en: 'Server URL'
+	String get urlLabel => 'Server URL';
+
+	/// en: 'API token (optional)'
+	String get tokenLabel => 'API token (optional)';
+
+	/// en: 'Connect and save'
+	String get connectAndSave => 'Connect and save';
+
+	/// en: 'Find local server'
+	String get discover => 'Find local server';
+
+	/// en: 'Online'
+	String get online => 'Online';
+
+	/// en: 'Token required'
+	String get needsToken => 'Token required';
+
+	/// en: 'Offline'
+	String get offline => 'Offline';
+
+	/// en: 'Checking…'
+	String get checking => 'Checking…';
+
+	/// en: 'Connect'
+	String get connect => 'Connect';
+
+	/// en: 'Edit'
+	String get edit => 'Edit';
+
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Enter a valid server URL, such as https://tsundoku.example.org.'
+	String get enterUrl => 'Enter a valid server URL, such as https://tsundoku.example.org.';
+
+	/// en: 'The server is unavailable.'
+	String get unavailable => 'The server is unavailable.';
+
+	/// en: 'Could not connect to {name: String}. {reason: String}'
+	String profileUnavailable({required String name, required String reason}) => 'Could not connect to ${name}. ${reason}';
+
+	/// en: 'Could not find a local server.'
+	String get notFound => 'Could not find a local server.';
+
+	/// en: 'Tsundoku server'
+	String get serverName => 'Tsundoku server';
+
+	/// en: 'Local server'
+	String get localServer => 'Local server';
+
+	/// en: 'Port {port: int}'
+	String localPort({required int port}) => 'Port ${port}';
+
+	/// en: 'A valid API token is required.'
+	String get tokenRequired => 'A valid API token is required.';
+
+	/// en: 'Use HTTPS to send an API token to a remote server.'
+	String get insecureToken => 'Use HTTPS to send an API token to a remote server.';
+
+	/// en: 'The server returned status {code: int}.'
+	String serverStatusCode({required int code}) => 'The server returned status ${code}.';
 }
 
 // Path: settings
@@ -5625,8 +5761,8 @@ class Translations$settingsModal$appearance$en {
 	/// en: 'Accent color'
 	String get accentColorTitle => 'Accent color';
 
-	/// en: 'Choose an icon style for browser tabs, app window and shortcuts'
-	String get appIconDescription => 'Choose an icon style for browser tabs, app window and shortcuts';
+	/// en: 'Choose the icon for the app window or browser tab'
+	String get appIconDescription => 'Choose the icon for the app window or browser tab';
 
 	/// en: 'App Icon'
 	String get appIconTitle => 'App Icon';
@@ -5886,6 +6022,9 @@ class Translations$settingsModal$exitApp$en {
 
 	/// en: 'Stop Tsundoku (Exit)'
 	String get button => 'Stop Tsundoku (Exit)';
+
+	/// en: 'Close Tsundoku'
+	String get closeClient => 'Close Tsundoku';
 
 	/// en: 'Stops the Tsundoku server, closes the window, and removes the tray icon.'
 	String get description => 'Stops the Tsundoku server, closes the window, and removes the tray icon.';
@@ -7823,6 +7962,8 @@ extension on Translations {
 			'activity.resetInSeconds' => ({required num sec}) => 'Reset in ${sec}s',
 			'activity.resetReady' => 'Reset ready',
 			'activity.syncing' => 'Syncing',
+			'activity.timedOut' => 'Task timed out',
+			'activity.timeoutError' => 'The task exceeded its time limit',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
 			'backgroundJobs.choose' => 'Choose',
 			'backgroundJobs.close' => 'Close',
@@ -8313,10 +8454,10 @@ extension on Translations {
 			'detail.sortDesc' => 'From end',
 			'detail.source' => 'Data source',
 			'detail.starAria' => ({required num score}) => 'Rate ${score}',
-			'detail.startDateLabel' => 'Start date',
-			'detail.startedLabel' => 'Started',
 			_ => null,
 		} ?? switch (path) {
+			'detail.startDateLabel' => 'Start date',
+			'detail.startedLabel' => 'Started',
 			'detail.statusAnnounced' => 'Announced',
 			'detail.statusFinished' => 'Finished',
 			'detail.statusOngoing' => 'Ongoing',
@@ -8330,6 +8471,9 @@ extension on Translations {
 			'detail.tabVolumes' => 'Volumes',
 			'detail.tagsLabel' => 'Tags',
 			'detail.trailerNotFound' => 'Trailer not found',
+			'detail.trailerAgeRestriction' => 'This video has an age restriction',
+			'detail.trailerPlaybackFailed' => 'Could not load the trailer',
+			'detail.trailerOpenBrowser' => 'Open in browser',
 			'detail.trailerTitle' => 'Trailer',
 			'detail.translate' => 'Translate',
 			'detail.translating' => 'Translating…',
@@ -8431,6 +8575,7 @@ extension on Translations {
 			'errors.requestCancelled' => 'The request was cancelled.',
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
+			'errors.invalidJsonc' => 'The file is not valid JSON or JSONC.',
 			'genres.genres.action' => 'Action',
 			'genres.genres.adventure' => 'Adventure',
 			'genres.genres.animals' => 'Animals',
@@ -8714,12 +8859,17 @@ extension on Translations {
 			'importModal.mangalibAuth.sessionReadyHint' => 'Token connected. Select sites and folders below and click "Start import".',
 			'importModal.mangalibAuth.userIdRequired' => 'Enter a User ID or profile URL for SocialLib.',
 			'importModal.newList' => 'Create a new list',
+			'importModal.newListName' => 'Name of the new list',
+			'importModal.jsonFile' => 'JSON file',
+			'importModal.openJobs' => 'Open background jobs',
 			'importModal.onHoldWaiting' => 'On Hold / Waiting',
 			'importModal.oneClickNoF12' => '1 click without F12',
 			'importModal.openList' => 'Open list',
 			'importModal.options' => '3. Import options',
 			'importModal.optionsTitle' => 'Import options',
 			'importModal.pasteAndImport' => 'Paste from clipboard and import',
+			'importModal.pasteBookmarks' => 'Paste bookmarks JSON',
+			'importModal.pasteBookmarksHint' => 'Paste the contents of your SocialLib bookmarks export',
 			'importModal.planned' => 'Plan to read',
 			'importModal.profileValid' => 'SteamID64 or profile format looks valid.',
 			'importModal.ranobeLibSub' => 'Light Novels / Books',
@@ -8766,7 +8916,7 @@ extension on Translations {
 			'importModal.steamProfile' => 'SteamID64 or public profile URL',
 			'importModal.steamProfileTab' => 'Public profile',
 			'importModal.steamRequired' => 'Enter a SteamID64 or profile URL.',
-			'importModal.steamSkipShortSessions' => 'Skip games with less than 15 minutes played',
+			'importModal.steamSkipShortSessions' => 'Skip games with less than 2 hours played',
 			'importModal.steamSyncAchievements' => 'Pull unlocked achievements from the Steam profile',
 			'importModal.step1Text' => 'Open your profile or bookmarks page on any Lib website',
 			'importModal.step2TextMid' => ', paste the script, and press',
@@ -8779,6 +8929,7 @@ extension on Translations {
 			'importModal.subtitleAnixart' => 'Anime CSV export',
 			'importModal.subtitleCustom' => 'Universal JSON / CSV',
 			'importModal.subtitleMangalib' => 'MangaLib / AnimeLib / RanobeLib',
+			'importModal.subtitleSteam' => 'Games / Profile',
 			'importModal.success' => 'Import complete',
 			'importModal.supportsMangaLibFiles' => 'Supports tsundoku-sociallib.json files',
 			'importModal.templateCopied' => 'Example copied',
@@ -8817,6 +8968,8 @@ extension on Translations {
 			'importModal.preview.commitButton' => ({required num count}) => 'Import selected (${count})',
 			'importModal.preview.committing' => 'Importing...',
 			'importModal.preview.presetAll' => 'Select all',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.preview.presetNone' => 'None',
 			'importModal.preview.presetOnlyCompletedGame' => 'Only completed',
 			'importModal.preview.presetOnlyCompletedVideo' => 'Only watched',
@@ -8829,8 +8982,6 @@ extension on Translations {
 			'importModal.preview.statuses.game.inProgress' => 'Playing',
 			'importModal.preview.statuses.game.completed' => 'Completed',
 			'importModal.preview.statuses.game.planned' => 'Plan to play',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.preview.statuses.game.onHold' => 'On hold',
 			'importModal.preview.statuses.game.dropped' => 'Dropped',
 			'importModal.preview.statuses.video.inProgress' => 'Watching',
@@ -8963,6 +9114,36 @@ extension on Translations {
 			'searchModal.title' => 'Search titles',
 			'searchModal.unknownAuthor' => 'Unknown author',
 			'searchModal.unsupportedLinkError' => 'Unsupported domain for direct link search.',
+			'serverConnect.title' => 'Connect to a Tsundoku server',
+			'serverConnect.subtitle' => 'Choose a saved server or enter its address.',
+			'serverConnect.savedServers' => 'Saved servers',
+			'serverConnect.refreshStatus' => 'Refresh status',
+			'serverConnect.editConnection' => 'Edit connection',
+			'serverConnect.newConnection' => 'New connection',
+			'serverConnect.cancel' => 'Cancel',
+			'serverConnect.nameLabel' => 'Name (optional)',
+			'serverConnect.nameExample' => 'For example, Home NAS',
+			'serverConnect.urlLabel' => 'Server URL',
+			'serverConnect.tokenLabel' => 'API token (optional)',
+			'serverConnect.connectAndSave' => 'Connect and save',
+			'serverConnect.discover' => 'Find local server',
+			'serverConnect.online' => 'Online',
+			'serverConnect.needsToken' => 'Token required',
+			'serverConnect.offline' => 'Offline',
+			'serverConnect.checking' => 'Checking…',
+			'serverConnect.connect' => 'Connect',
+			'serverConnect.edit' => 'Edit',
+			'serverConnect.delete' => 'Delete',
+			'serverConnect.enterUrl' => 'Enter a valid server URL, such as https://tsundoku.example.org.',
+			'serverConnect.unavailable' => 'The server is unavailable.',
+			'serverConnect.profileUnavailable' => ({required String name, required String reason}) => 'Could not connect to ${name}. ${reason}',
+			'serverConnect.notFound' => 'Could not find a local server.',
+			'serverConnect.serverName' => 'Tsundoku server',
+			'serverConnect.localServer' => 'Local server',
+			'serverConnect.localPort' => ({required int port}) => 'Port ${port}',
+			'serverConnect.tokenRequired' => 'A valid API token is required.',
+			'serverConnect.insecureToken' => 'Use HTTPS to send an API token to a remote server.',
+			'serverConnect.serverStatusCode' => ({required int code}) => 'The server returned status ${code}.',
 			'settings.storageApplying' => 'Restarting the server...',
 			'settings.storageConfirm' => 'Start',
 			'settings.storageCustom' => 'Custom path',
@@ -9052,7 +9233,7 @@ extension on Translations {
 			'settingsModal.apiTokens.warningTitle' => 'Warning!',
 			'settingsModal.appearance.accentColorDescription' => 'Choose the primary color palette and interface accents',
 			'settingsModal.appearance.accentColorTitle' => 'Accent color',
-			'settingsModal.appearance.appIconDescription' => 'Choose an icon style for browser tabs, app window and shortcuts',
+			'settingsModal.appearance.appIconDescription' => 'Choose the icon for the app window or browser tab',
 			'settingsModal.appearance.appIconTitle' => 'App Icon',
 			'settingsModal.appearance.comingSoon' => 'Coming soon',
 			'settingsModal.appearance.description' => 'Personalize interface styling and app appearance',
@@ -9128,6 +9309,7 @@ extension on Translations {
 			'settingsModal.confirmMemory.hint' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} remembered decision. The button below clears it — confirmation dialogs will ask again.', other: '${count} remembered decisions. The button below clears them — confirmation dialogs will ask again.', zero: 'No remembered decisions yet: every confirmation asks again.', ), 
 			'settingsModal.confirmMemory.title' => 'Remembered confirmations',
 			'settingsModal.exitApp.button' => 'Stop Tsundoku (Exit)',
+			'settingsModal.exitApp.closeClient' => 'Close Tsundoku',
 			'settingsModal.exitApp.description' => 'Stops the Tsundoku server, closes the window, and removes the tray icon.',
 			'settingsModal.exitApp.title' => 'Shut Down',
 			'settingsModal.launchMode.appWindow' => 'App window',
@@ -9300,6 +9482,8 @@ extension on Translations {
 			'settingsModal.update.installingStatus' => 'Downloading and installing update... The app will restart automatically',
 			'settingsModal.update.loadFailed' => 'Failed to retrieve version information.',
 			'settingsModal.update.openOnGithub' => 'Open on GitHub',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.update.releaseNotesTitle' => 'Release notes',
 			'settingsModal.update.restartedToast' => 'Server restarted successfully',
 			'settingsModal.update.retryButton' => 'Retry',
@@ -9343,8 +9527,6 @@ extension on Translations {
 			'staleTriage.actionOnHold' => 'Pause',
 			'staleTriage.actionToPlanned' => 'To Planned',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Stale items found: ${count}',
 			'staleTriage.staleBadge' => 'inactive >180 d',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} inactive >180 d', other: '${count} inactive >180 d', ), 
@@ -9814,6 +9996,8 @@ extension on Translations {
 			'views.smartMaxChaptersPlaceholder' => 'Max chapters',
 			'views.smartMaxDuration' => 'Max duration (min)',
 			'views.smartMaxDurationPlaceholder' => 'Max minutes',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartMaxEpisodes' => 'Max episodes',
 			'views.smartMaxEpisodesPlaceholder' => 'Max episodes',
 			'views.smartMaxPages' => 'Max pages',
@@ -9857,8 +10041,6 @@ extension on Translations {
 			'views.statusPrefix' => 'Status:',
 			'views.storageMigrate' => 'Migrate existing database and covers',
 			'views.storageTitle' => 'Where to store data?',
-			_ => null,
-		} ?? switch (path) {
 			'views.tabActivity' => 'Activity',
 			'views.tabChronicle' => 'Chronicle',
 			'views.titleAdded' => 'Title added',

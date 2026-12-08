@@ -94,7 +94,7 @@
   "appearance": {
     "accentColorDescription": "Choose the primary color palette and interface accents",
     "accentColorTitle": "Accent color",
-    "appIconDescription": "Choose an icon style for browser tabs, app window and shortcuts",
+    "appIconDescription": "Choose the icon for the app window or browser tab",
     "appIconTitle": "App Icon",
     "comingSoon": "Coming soon",
     "description": "Personalize interface styling and app appearance",
@@ -189,6 +189,7 @@
   },
   "exitApp": {
     "button": "Stop Tsundoku (Exit)",
+    "closeClient": "Close Tsundoku",
     "description": "Stops the Tsundoku server, closes the window, and removes the tray icon.",
     "title": "Shut Down"
   },

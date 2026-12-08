@@ -21,5 +21,7 @@
   "@resetInSeconds": "Countdown label showing seconds until an API rate limit resets ({sec})",
   "resetInSeconds": "Reset in {sec: num}s",
   "resetReady": "Reset ready",
-  "syncing": "Syncing"
+  "syncing": "Syncing",
+  "timedOut": "Task timed out",
+  "timeoutError": "The task exceeded its time limit"
 }

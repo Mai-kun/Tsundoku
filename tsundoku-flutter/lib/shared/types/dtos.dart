@@ -4,6 +4,8 @@
 /// read-only DTO — только `fromJson` (YAGNI, решение #4 в FLUTTER_MIGRATION.md).
 library;
 
+import 'package:collection/collection.dart';
+
 import 'enums.dart';
 import 'models.dart' show ExternalMedia, MediaItem;
 
@@ -325,9 +327,7 @@ class CustomListDetail {
         icon: json['icon'] as String?,
         color: json['color'] as String?,
         createdAt: json['createdAt'] as String,
-        items: (json['items'] as List<Object?>? ?? const [])
-            .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        items: MediaItem.listFromJson(json['items']),
         isSmart: json['isSmart'] as bool,
         smartQueryJson: json['smartQueryJson'] as String?,
       );
@@ -381,6 +381,9 @@ typedef UpdateListPayload = CreateListPayload;
 
 /// Smart-фильтр пользовательского списка (отправляется на сервер как JSON).
 class SmartListQuery {
+  static const _unchanged = Object();
+  static const _equality = DeepCollectionEquality();
+
   final List<String>? categories;
   final List<int>? statuses;
   final int? minScore;
@@ -447,43 +450,43 @@ class SmartListQuery {
   );
 
   SmartListQuery copyWith({
-    List<String>? categories,
-    List<int>? statuses,
-    int? minScore,
-    int? maxScore,
-    bool? onlyUnrated,
-    double? minExternalRating,
-    List<String>? genres,
-    int? releaseYearFrom,
-    int? releaseYearTo,
-    int? maxDurationMinutes,
-    int? maxEpisodes,
-    int? maxPages,
-    int? maxChapters,
-    String? creatorContains,
-    String? releaseStatus,
-    String? sortBy,
-    String? sortOrder,
-    int? limit,
+    Object? categories = _unchanged,
+    Object? statuses = _unchanged,
+    Object? minScore = _unchanged,
+    Object? maxScore = _unchanged,
+    Object? onlyUnrated = _unchanged,
+    Object? minExternalRating = _unchanged,
+    Object? genres = _unchanged,
+    Object? releaseYearFrom = _unchanged,
+    Object? releaseYearTo = _unchanged,
+    Object? maxDurationMinutes = _unchanged,
+    Object? maxEpisodes = _unchanged,
+    Object? maxPages = _unchanged,
+    Object? maxChapters = _unchanged,
+    Object? creatorContains = _unchanged,
+    Object? releaseStatus = _unchanged,
+    Object? sortBy = _unchanged,
+    Object? sortOrder = _unchanged,
+    Object? limit = _unchanged,
   }) => SmartListQuery(
-    categories: categories ?? this.categories,
-    statuses: statuses ?? this.statuses,
-    minScore: minScore ?? this.minScore,
-    maxScore: maxScore ?? this.maxScore,
-    onlyUnrated: onlyUnrated ?? this.onlyUnrated,
-    minExternalRating: minExternalRating ?? this.minExternalRating,
-    genres: genres ?? this.genres,
-    releaseYearFrom: releaseYearFrom ?? this.releaseYearFrom,
-    releaseYearTo: releaseYearTo ?? this.releaseYearTo,
-    maxDurationMinutes: maxDurationMinutes ?? this.maxDurationMinutes,
-    maxEpisodes: maxEpisodes ?? this.maxEpisodes,
-    maxPages: maxPages ?? this.maxPages,
-    maxChapters: maxChapters ?? this.maxChapters,
-    creatorContains: creatorContains ?? this.creatorContains,
-    releaseStatus: releaseStatus ?? this.releaseStatus,
-    sortBy: sortBy ?? this.sortBy,
-    sortOrder: sortOrder ?? this.sortOrder,
-    limit: limit ?? this.limit,
+    categories: identical(categories, _unchanged) ? this.categories : categories as List<String>?,
+    statuses: identical(statuses, _unchanged) ? this.statuses : statuses as List<int>?,
+    minScore: identical(minScore, _unchanged) ? this.minScore : minScore as int?,
+    maxScore: identical(maxScore, _unchanged) ? this.maxScore : maxScore as int?,
+    onlyUnrated: identical(onlyUnrated, _unchanged) ? this.onlyUnrated : onlyUnrated as bool?,
+    minExternalRating: identical(minExternalRating, _unchanged) ? this.minExternalRating : (minExternalRating as num?)?.toDouble(),
+    genres: identical(genres, _unchanged) ? this.genres : genres as List<String>?,
+    releaseYearFrom: identical(releaseYearFrom, _unchanged) ? this.releaseYearFrom : releaseYearFrom as int?,
+    releaseYearTo: identical(releaseYearTo, _unchanged) ? this.releaseYearTo : releaseYearTo as int?,
+    maxDurationMinutes: identical(maxDurationMinutes, _unchanged) ? this.maxDurationMinutes : maxDurationMinutes as int?,
+    maxEpisodes: identical(maxEpisodes, _unchanged) ? this.maxEpisodes : maxEpisodes as int?,
+    maxPages: identical(maxPages, _unchanged) ? this.maxPages : maxPages as int?,
+    maxChapters: identical(maxChapters, _unchanged) ? this.maxChapters : maxChapters as int?,
+    creatorContains: identical(creatorContains, _unchanged) ? this.creatorContains : creatorContains as String?,
+    releaseStatus: identical(releaseStatus, _unchanged) ? this.releaseStatus : releaseStatus as String?,
+    sortBy: identical(sortBy, _unchanged) ? this.sortBy : sortBy as String?,
+    sortOrder: identical(sortOrder, _unchanged) ? this.sortOrder : sortOrder as String?,
+    limit: identical(limit, _unchanged) ? this.limit : limit as int?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -509,10 +512,10 @@ class SmartListQuery {
 
   @override
   bool operator ==(Object other) =>
-      other is SmartListQuery && other.toJson() == toJson();
+      other is SmartListQuery && _equality.equals(other.toJson(), toJson());
 
   @override
-  int get hashCode => toJson().hashCode;
+  int get hashCode => _equality.hash(toJson());
 }
 
 // ---------------------------------------------------------------------------
@@ -1085,6 +1088,7 @@ class ParsedMediaItemDto {
 
 /// Запрос предпросмотра импорта профиля (`POST /api/media/import/preview`).
 class ImportPreviewRequest {
+  final bool? saveDump;
   final String provider;
   final String? username;
   final String? profileUrlOrId;
@@ -1106,6 +1110,7 @@ class ImportPreviewRequest {
 
   const ImportPreviewRequest({
     required this.provider,
+    this.saveDump,
     this.username,
     this.profileUrlOrId,
     this.siteIds,
@@ -1127,6 +1132,7 @@ class ImportPreviewRequest {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'provider': provider,
+    if (saveDump != null) 'saveDump': saveDump,
     if (username != null) 'username': username,
     if (profileUrlOrId != null) 'profileUrlOrId': profileUrlOrId,
     if (siteIds != null) 'siteIds': siteIds,
@@ -2388,7 +2394,9 @@ class CalendarDayDto {
   factory CalendarDayDto.fromJson(Map<String, dynamic> json) => CalendarDayDto(
     date: json['date'] as String,
     items: (json['items'] as List<Object?>? ?? const [])
-        .map((e) => CalendarItemDto.fromJson(e as Map<String, dynamic>))
+        .cast<Map<String, dynamic>>()
+        .where((e) => CalendarEventKind.tryFromWire(e['kind'] as String) != null)
+        .map(CalendarItemDto.fromJson)
         .toList(),
   );
 
@@ -2546,9 +2554,7 @@ class GoalDto {
     isCompleted: json['isCompleted'] as bool,
     category: json['category'] as String?,
     smartQueryJson: json['smartQueryJson'] as String?,
-    completedItems: (json['completedItems'] as List<Object?>? ?? const [])
-        .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-        .toList(),
+    completedItems: MediaItem.listFromJson(json['completedItems']),
   );
 
   @override

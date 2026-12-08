@@ -25,6 +25,17 @@ const String externalEndpoint = '/api/external';
 
 typedef ValidationErrors = Map<String, List<String>>;
 
+bool isLoopbackServerHost(String host) =>
+    host == 'localhost' || host == '127.0.0.1' || host == '::1';
+
+bool serverUrlAllowsToken(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      (uri.scheme == 'https' ||
+          (uri.scheme == 'http' &&
+              isLoopbackServerHost(uri.host.toLowerCase())));
+}
+
 class ApiError implements Exception {
   final int status;
   final String detail;
@@ -192,8 +203,8 @@ class MangalibDetectResult {
 }
 
 class ReadingSettings {
-  final int bookPageMinutes;
-  final int mangaChapterMinutes;
+  final double bookPageMinutes;
+  final double mangaChapterMinutes;
 
   const ReadingSettings({
     required this.bookPageMinutes,
@@ -202,8 +213,8 @@ class ReadingSettings {
 
   factory ReadingSettings.fromJson(Map<String, dynamic> json) =>
       ReadingSettings(
-        bookPageMinutes: (json['bookPageMinutes'] as num).toInt(),
-        mangaChapterMinutes: (json['mangaChapterMinutes'] as num).toInt(),
+        bookPageMinutes: (json['bookPageMinutes'] as num).toDouble(),
+        mangaChapterMinutes: (json['mangaChapterMinutes'] as num).toDouble(),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -546,6 +557,7 @@ class TsundokuApi {
 
   /// Текущие заголовки авторизации клиента (используются в Dio и SSE-потоке).
   Map<String, String> get authHeaders {
+    if (!serverUrlAllowsToken(dio.options.baseUrl)) return const {};
     final fromToken = authHeadersForToken(apiToken);
     if (fromToken.isNotEmpty) return fromToken;
     final out = <String, String>{};
@@ -559,14 +571,19 @@ class TsundokuApi {
   /// Конструктор приложения: dio с baseUrl + 15s timeouts (аналог
   /// `AbortSignal.timeout(15000)` в apiFetch).
   factory TsundokuApi.create({required String baseUrl, String? apiToken}) {
-    final headers = authHeadersForToken(apiToken);
-    final dio = Dio(BaseOptions(
-      baseUrl: baseUrl,
-      headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
-      connectTimeout: requestTimeout,
-      receiveTimeout: requestTimeout,
-      sendTimeout: requestTimeout,
-    ));
+    final headers = serverUrlAllowsToken(baseUrl)
+        ? authHeadersForToken(apiToken)
+        : const <String, String>{};
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: baseUrl,
+        headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+        followRedirects: headers.isEmpty,
+        connectTimeout: requestTimeout,
+        receiveTimeout: requestTimeout,
+        sendTimeout: requestTimeout,
+      ),
+    );
     return TsundokuApi(dio, apiToken: apiToken);
   }
 
@@ -586,10 +603,7 @@ class TsundokuApi {
 
   static bool _isLocalHost(Uri uri) {
     final host = uri.host.toLowerCase();
-    return host.isEmpty ||
-        host == '127.0.0.1' ||
-        host == 'localhost' ||
-        host == '::1';
+    return host.isEmpty || isLoopbackServerHost(host);
   }
 
   static bool _shouldRetryConnectionError(
@@ -655,6 +669,7 @@ class TsundokuApi {
       method: method,
       data: body,
       headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+      followRedirects: headers.isEmpty,
       queryParameters: query ?? const <String, dynamic>{},
       cancelToken: cancelToken,
       responseType: responseType ?? ResponseType.json,
@@ -670,7 +685,10 @@ class TsundokuApi {
   Future<Never> _throwApiError(Response<dynamic> response) async {
     Object? payload;
     try {
-      payload = response.data;
+      final data = response.data;
+      payload = data is List<int>
+          ? utf8.decode(data, allowMalformed: true)
+          : data;
     } catch (_) {
       payload = null;
     }
@@ -772,16 +790,11 @@ class TsundokuApi {
       ...filters.toQueryParameters(),
     };
     query.removeWhere((_, v) => v == null || v == '');
-    final response = await _fetch<List<dynamic>>(_opts(
-      mediaEndpoint,
-      query: query,
-    ));
+    final response = await _fetch<dynamic>(_opts(mediaEndpoint, query: query));
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
-    final items = (response.data ?? const [])
-        .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final items = MediaItem.listFromJson(response.data);
     // X-Total-Count: True DB-side total behind the server's limit window.
     final rawHeader = response.headers.value('x-total-count');
     final header = int.tryParse(rawHeader ?? '') ?? 0;
@@ -1506,6 +1519,16 @@ class TsundokuApi {
         parse: (json) => json is Map<String, dynamic> ? json : null,
       ).catchError((Object _) => null);
 
+  Future<Map<String, dynamic>?> patchUnifiedSettings(
+    Map<String, dynamic> patch,
+  ) => requestJson<Map<String, dynamic>?>(
+    '/api/settings/unified',
+    method: 'PATCH',
+    body: patch,
+    contentType: 'application/merge-patch+json',
+    parse: (json) => json as Map<String, dynamic>,
+  ).catchError((Object _) => null);
+
   /// GET /api/settings/unified/raw: сам комментированный файл (экспорт).
   Future<String?> getUnifiedSettingsRaw() async {
     try {
@@ -1656,7 +1679,11 @@ class TsundokuApi {
       '$mediaEndpoint/calendar/backlog-deadlines',
       cancelToken: cancelToken,
       parse: (json) => (json as List<dynamic>)
-          .map((e) => BacklogDeadlineDto.fromJson(e as Map<String, dynamic>))
+          .cast<Map<String, dynamic>>()
+          .where(
+            (e) => CalendarEventKind.tryFromWire(e['kind'] as String) != null,
+          )
+          .map(BacklogDeadlineDto.fromJson)
           .toList(),
     );
   }
@@ -1722,17 +1749,19 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<List<HistoryEvent>> getHistoryEvents(
-      {String? mediaId, String? date}) {
-    final query = <String, dynamic>{
-      'mediaId': ?mediaId,
-      'date': ?date,
-    };
-    return requestJson<List<HistoryEvent>>('/api/history',
-        query: query,
-        parse: (json) => (json as List<dynamic>)
-            .map((e) => HistoryEvent.fromJson(e as Map<String, dynamic>))
-            .toList());
+  Future<List<HistoryEvent>> getHistoryEvents({String? mediaId, String? date}) {
+    final query = <String, dynamic>{'mediaId': ?mediaId, 'date': ?date};
+    return requestJson<List<HistoryEvent>>(
+      '/api/history',
+      query: query,
+      parse: (json) => (json as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .where(
+            (e) => HistoryEventType.tryFromWire(e['type'] as String) != null,
+          )
+          .map(HistoryEvent.fromJson)
+          .toList(),
+    );
   }
 
   Future<void> clearAllHistory() =>
@@ -2144,21 +2173,29 @@ final apiClientProvider = Provider<TsundokuApi>((ref) {
   );
   final activity = ref.read(networkActivityProvider.notifier);
   var disposed = false;
+  var activeRequests = 0;
   api
     // Откладываем в microtask, чтобы сетевые вызовы из initState / didUpdateWidget
     // не модифицировали networkActivityProvider синхронно во время build.
     ..onRequestStart = () {
       Future<void>.microtask(() {
-        if (!disposed) activity.begin();
+        if (disposed) return;
+        activeRequests++;
+        activity.begin();
       });
     }
     ..onRequestEnd = () {
       Future<void>.microtask(() {
-        if (!disposed) activity.end();
+        if (disposed) return;
+        activeRequests--;
+        activity.end();
       });
     };
   ref.onDispose(() {
     disposed = true;
+    if (activeRequests > 0) {
+      Future<void>.microtask(() => activity.end(activeRequests));
+    }
     api
       ..onRequestStart = null
       ..onRequestEnd = null;

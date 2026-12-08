@@ -18,15 +18,23 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/types/enums.dart';
-import '../../../shared/types/models.dart';
 import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
+import '../settings_layout.dart';
+
+enum SearchTabSection { all, order, sidebar }
 
 class SearchTab extends ConsumerStatefulWidget {
-  const SearchTab({super.key});
+  const SearchTab({
+    super.key,
+    this.embedded = false,
+    this.section = SearchTabSection.all,
+  });
+
+  final bool embedded;
+  final SearchTabSection section;
 
   @override
   ConsumerState<SearchTab> createState() => _SearchTabState();
@@ -34,14 +42,16 @@ class SearchTab extends ConsumerStatefulWidget {
 
 class _SearchTabState extends ConsumerState<SearchTab> {
   // Category Order State
-  List<String> _categoryOrder = ['anime', 'manga', 'movie', 'tvshow', 'game', 'book'];
-  bool _orderLoading = false;
+  List<String> _categoryOrder = _defaultCategories;
+  bool _orderLoading = true;
+  String? _orderError;
   bool _orderSaving = false;
   bool _orderSuccess = false;
 
   // Promoted Categories State
   bool _showPromotedForm = false;
-  String _promotedSaving = '';
+  bool _promotedLoading = true;
+  String? _promotedError;
   final TextEditingController _promotedLabelController = TextEditingController();
   final TextEditingController _promotedValueController = TextEditingController();
   String _newPromotedIcon = 'bookmark';
@@ -50,12 +60,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
   // Source Priority State
   Map<String, List<String>> _sourcePriority = {};
-  bool _priorityLoading = false;
+  bool _priorityLoading = true;
   bool _prioritySaving = false;
+  String? _priorityError;
 
   // Sources cache for labels, disabled badges and offline DB availability
-  List<SourceInfo> _sources = [];
-  OfflineDatabasesSummaryDto? _offlineSummary;
+  Map<String, SourceInfo> _sources = {};
+  bool _offlineAvailable = false;
 
   static const List<String> _defaultCategories = [
     'anime',
@@ -78,6 +89,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   @override
   void initState() {
     super.initState();
+    if (widget.section != SearchTabSection.order) {
+      _promotedLoading = !ref.read(navigationCategoriesProvider.notifier).isLoaded;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadAll();
     });
@@ -92,15 +106,17 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
   Future<void> _loadAll() async {
     await Future.wait([
-      _loadOrder(),
-      _loadPromotedCategories(),
-      _loadPriority(),
-      _loadSources(),
-      _loadOfflineDatabases(),
+      if (widget.section != SearchTabSection.order) _loadPromotedCategories(),
+      if (widget.section != SearchTabSection.sidebar) ...[
+        _loadOrder(),
+        _loadPriority(),
+        _loadSources(),
+      ],
     ]);
   }
 
   void _toast({required String title, required String description, ToastType type = ToastType.info}) {
+    if (!mounted) return;
     ref.read(toastStoreProvider.notifier).show(
           ToastOptions(title: title, description: description, type: type),
         );
@@ -109,7 +125,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   // ── Category Order ──────────────────────────────────────────────────────────
 
   Future<void> _loadOrder() async {
-    setState(() => _orderLoading = true);
+    setState(() {
+      _orderLoading = true;
+      _orderError = null;
+    });
     try {
       final res = await ref.read(apiClientProvider).getCategoryOrder();
       if (mounted) {
@@ -117,9 +136,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           _categoryOrder = res.isNotEmpty ? res : [..._defaultCategories];
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _categoryOrder = [..._defaultCategories]);
+        setState(() => _orderError = errorMessage(e, ref.read(i18nProvider)));
       }
     } finally {
       if (mounted) {
@@ -129,6 +148,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   }
 
   Future<void> _saveCategoryOrder(List<String> nextList, Translations t) async {
+    final previous = _categoryOrder;
     setState(() {
       _categoryOrder = nextList;
       _orderSaving = true;
@@ -136,9 +156,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     });
 
     try {
-      await ref.read(apiClientProvider).saveCategoryOrder(_categoryOrder);
+      final saved = await ref.read(apiClientProvider).saveCategoryOrder(nextList);
       if (mounted) {
-        setState(() => _orderSuccess = true);
+        setState(() {
+          _categoryOrder = saved;
+          _orderSuccess = true;
+        });
       }
       _toast(
         title: t.settingsModal.search.saved,
@@ -146,6 +169,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         type: ToastType.success,
       );
     } catch (e) {
+      if (mounted) setState(() => _categoryOrder = previous);
       _toast(
         title: t.toast.actionFailed,
         description: errorMessage(e, t.locale),
@@ -186,39 +210,33 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   // ── Promoted Categories ─────────────────────────────────────────────────────
 
   Future<void> _loadPromotedCategories() async {
-    try {
-      await ref.read(navigationCategoriesProvider.notifier).loadNavigationCategories();
-    } catch (_) {
-      // Handled silently
+    final controller = ref.read(navigationCategoriesProvider.notifier);
+    if (controller.isLoaded) {
+      setState(() {
+        _promotedLoading = false;
+        _promotedError = null;
+      });
+      return;
     }
-  }
-
-  bool _isPresetAdded(String presetId, List<PromotedSubcategory> categories) {
-    return categories.any((c) => c.id == presetId);
+    setState(() {
+      _promotedLoading = true;
+      _promotedError = null;
+    });
+    try {
+      await controller.loadNavigationCategories();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _promotedError = errorMessage(e, ref.read(i18nProvider)));
+      }
+    } finally {
+      if (mounted) setState(() => _promotedLoading = false);
+    }
   }
 
   Future<void> _handleAddPromotedPreset(PromotedSubcategory preset, Translations t) async {
-    setState(() => _promotedSaving = preset.id);
     final current = ref.read(navigationCategoriesProvider);
-    final next = [...current, preset];
-    try {
-      await ref.read(navigationCategoriesProvider.notifier).saveNavigationCategories(next);
-      _toast(
-        title: t.settingsModal.search.saved,
-        description: t.toast.descSaved,
-        type: ToastType.success,
-      );
-    } catch (e) {
-      _toast(
-        title: t.toast.actionFailed,
-        description: errorMessage(e, t.locale),
-        type: ToastType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _promotedSaving = '');
-      }
-    }
+    if (current.any((entry) => entry.id == preset.id)) return;
+    await _savePromotedCategories([...current, preset], t);
   }
 
   Future<void> _handleAddCustomPromoted(Translations t) async {
@@ -252,75 +270,79 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       matchValue: value,
     );
 
-    setState(() => _promotedSaving = id);
-    final next = [...current, newSub];
-
-    try {
-      await ref.read(navigationCategoriesProvider.notifier).saveNavigationCategories(next);
-      if (mounted) {
-        setState(() {
-          _showPromotedForm = false;
-          _promotedLabelController.clear();
-          _promotedValueController.clear();
-        });
-      }
-      _toast(
-        title: t.settingsModal.search.saved,
-        description: t.toast.descSaved,
-        type: ToastType.success,
-      );
-    } catch (e) {
-      _toast(
-        title: t.toast.actionFailed,
-        description: errorMessage(e, t.locale),
-        type: ToastType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _promotedSaving = '');
-      }
+    final saved = await _savePromotedCategories([...current, newSub], t);
+    if (saved && mounted &&
+        label == _promotedLabelController.text.trim() &&
+        value == _promotedValueController.text.trim() &&
+        newSub.icon == _newPromotedIcon &&
+        newSub.parentType == _newPromotedParent &&
+        newSub.matchKind == _newPromotedKind) {
+      setState(() {
+        _showPromotedForm = false;
+        _promotedLabelController.clear();
+        _promotedValueController.clear();
+      });
     }
   }
 
   Future<void> _handleRemovePromoted(String id, Translations t) async {
-    setState(() => _promotedSaving = id);
     final current = ref.read(navigationCategoriesProvider);
     final next = current.where((c) => c.id != id).toList();
+    if (next.length == current.length) return;
+    await _savePromotedCategories(next, t, deleting: true);
+  }
 
+  Future<bool> _savePromotedCategories(
+    List<PromotedSubcategory> next,
+    Translations t, {
+    bool deleting = false,
+  }) async {
+    if (_promotedLoading ||
+        _promotedError != null ||
+        ref.read(navigationCategoriesSavingProvider)) {
+      return false;
+    }
+    final api = ref.read(apiClientProvider);
     try {
       await ref.read(navigationCategoriesProvider.notifier).saveNavigationCategories(next);
+      if (!mounted || !identical(ref.read(apiClientProvider), api)) return false;
       _toast(
-        title: t.toast.descDeleted,
+        title: deleting ? t.toast.descDeleted : t.settingsModal.search.saved,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
+      return true;
     } catch (e) {
+      if (!mounted || !identical(ref.read(apiClientProvider), api)) return false;
       _toast(
         title: t.toast.actionFailed,
         description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
-    } finally {
-      if (mounted) {
-        setState(() => _promotedSaving = '');
-      }
+      return false;
     }
   }
 
   // ── Source Priority ─────────────────────────────────────────────────────────
 
   Future<void> _loadPriority() async {
-    setState(() => _priorityLoading = true);
+    setState(() {
+      _priorityLoading = true;
+      _priorityError = null;
+    });
     try {
       final res = await ref.read(apiClientProvider).getSourcePriority();
       if (mounted) {
         setState(() {
-          _sourcePriority = res.isNotEmpty ? res : Map.of(_defaultPriority);
+          _sourcePriority = res.isNotEmpty ? res : _defaultPriority;
         });
+        if (_sourcePriority.values.any((providers) => providers.any(_isOfflineSource))) {
+          await _loadOfflineAvailability();
+        }
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _sourcePriority = Map.of(_defaultPriority));
+        setState(() => _priorityError = errorMessage(e, ref.read(i18nProvider)));
       }
     } finally {
       if (mounted) {
@@ -333,63 +355,66 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     try {
       final res = await ref.read(apiClientProvider).getSources();
       if (mounted) {
-        setState(() => _sources = res);
+        setState(() => _sources = {for (final source in res) source.id: source});
       }
     } catch (_) {}
   }
 
-  Future<void> _loadOfflineDatabases() async {
+  Future<void> _loadOfflineAvailability() async {
+    if (_hasOfflineDatabases) return;
+    final api = ref.read(apiClientProvider);
+    final bool available;
     try {
-      final summary = await ref.read(apiClientProvider).getOfflineDatabases();
-      if (mounted) {
-        setState(() => _offlineSummary = summary);
-      }
-    } catch (_) {}
-    try {
-      await ref.read(offlineModeProvider.notifier).init();
-    } catch (_) {}
+      available = (await api.getOfflineMode()).hasDatabases;
+    } catch (_) {
+      if (!mounted) return;
+      try {
+        final summary = await api.getOfflineDatabases();
+        if (mounted) {
+          setState(() => _offlineAvailable = summary.databases.isNotEmpty);
+        }
+      } catch (_) {}
+      return;
+    }
+    if (mounted) setState(() => _offlineAvailable = available);
   }
 
-  bool get _hasOfflineDatabases {
-    if (_offlineSummary != null && _offlineSummary!.databases.isNotEmpty) {
-      return true;
-    }
-    if (ref.read(offlineModeProvider).hasDatabases) {
-      return true;
-    }
-    return _sources.any(
-      (s) => s.id.startsWith('offline:') || (s.id == 'offline' && s.isConfigured),
-    );
-  }
+  static bool _isOfflineSource(String id) =>
+      id == 'offline' || id.startsWith('offline:');
 
-  List<String> _visibleProviders(List<String> providers) {
-    if (_hasOfflineDatabases) return providers;
-    return providers
-        .where((id) => id != 'offline' && !id.startsWith('offline:'))
-        .toList();
-  }
+  bool get _hasOfflineDatabases =>
+      _offlineAvailable || ref.read(offlineModeProvider).hasDatabases ||
+      _sources.values.any((source) => _isOfflineSource(source.id) && source.isConfigured);
+
+  List<String> _visibleProviders(List<String> providers) =>
+      _hasOfflineDatabases ? providers : providers.where((id) => !_isOfflineSource(id)).toList();
 
   Future<void> _saveSourcePriority(
     String mediaType,
     List<String> nextProviders,
     Translations t,
   ) async {
-    final nextMap = Map<String, List<String>>.from(_sourcePriority);
-    nextMap[mediaType] = nextProviders;
+    final previous = _sourcePriority;
+    final next = {
+      ...previous,
+      mediaType: nextProviders,
+    };
 
     setState(() {
-      _sourcePriority = nextMap;
+      _sourcePriority = next;
       _prioritySaving = true;
     });
 
     try {
-      await ref.read(apiClientProvider).saveSourcePriority(nextMap);
+      final saved = await ref.read(apiClientProvider).saveSourcePriority(next);
+      if (mounted) setState(() => _sourcePriority = saved);
       _toast(
         title: t.settingsModal.search.saved,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
+      if (mounted) setState(() => _sourcePriority = previous);
       _toast(
         title: t.toast.actionFailed,
         description: errorMessage(e, t.locale),
@@ -405,7 +430,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   Future<void> _moveSourcePriority(String mediaType, int index, String direction, Translations t) async {
     if (_prioritySaving) return;
     final rawList = _sourcePriority[mediaType] ?? const <String>[];
-    final currentList = _visibleProviders(rawList);
+    final currentList = [..._visibleProviders(rawList)];
     final targetIndex = direction == 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= currentList.length) return;
 
@@ -413,10 +438,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     currentList[index] = currentList[targetIndex];
     currentList[targetIndex] = temp;
 
-    final hiddenOffline = _hasOfflineDatabases
-        ? const <String>[]
-        : rawList.where((id) => id == 'offline' || id.startsWith('offline:')).toList();
-    await _saveSourcePriority(mediaType, [...currentList, ...hiddenOffline], t);
+    await _saveSourcePriority(mediaType, _restoreHiddenProviders(rawList, currentList), t);
   }
 
   Future<void> _reorderSourcePriority(
@@ -427,17 +449,20 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   ) async {
     if (_prioritySaving) return;
     final rawList = _sourcePriority[mediaType] ?? const <String>[];
-    final currentList = _visibleProviders(rawList);
+    final currentList = [..._visibleProviders(rawList)];
     if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 ||
         oldIndex >= currentList.length || newIndex >= currentList.length) {
       return;
     }
     final moved = currentList.removeAt(oldIndex);
     currentList.insert(newIndex, moved);
-    final hiddenOffline = _hasOfflineDatabases
-        ? const <String>[]
-        : rawList.where((id) => id == 'offline' || id.startsWith('offline:')).toList();
-    await _saveSourcePriority(mediaType, [...currentList, ...hiddenOffline], t);
+    await _saveSourcePriority(mediaType, _restoreHiddenProviders(rawList, currentList), t);
+  }
+
+  List<String> _restoreHiddenProviders(List<String> previous, List<String> visible) {
+    if (previous.length == visible.length) return visible;
+    var index = 0;
+    return [for (final id in previous) _isOfflineSource(id) ? id : visible[index++]];
   }
 
   Widget _dragProxyDecorator(Widget child, int index, Animation<double> animation) {
@@ -465,7 +490,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   }
 
   String _getSourceName(String provId) {
-    final match = _sources.where((s) => s.id == provId).firstOrNull;
+    final match = _sources[provId];
     if (match != null) return match.name;
     return switch (provId) {
       'shikimori' => 'Shikimori',
@@ -485,44 +510,52 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   }
 
   bool _isSourceDisabled(String provId) {
-    final match = _sources.where((s) => s.id == provId).firstOrNull;
-    return match != null && !match.isEnabled;
+    return _sources[provId]?.isEnabled == false;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final promoted = ref.watch(navigationCategoriesProvider);
-    ref.watch(offlineModeProvider);
+    if (widget.section != SearchTabSection.sidebar) {
+      ref.watch(offlineModeProvider.select((state) => state.hasDatabases));
+    }
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── 1. Category Order in All Search ───────────────────────────────
-              _buildCategoryOrderSection(t, theme),
-              const SizedBox(height: 28),
-
-              // ── 2. Promoted Navigation Categories ─────────────────────────────
-              _buildPromotedCategoriesSection(t, theme, promoted),
-              const SizedBox(height: 28),
-
-              // ── 3. Source Search Priority by Category ─────────────────────────
-              _buildSourcePrioritySection(t, theme),
-            ],
-          ),
-        ),
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.section != SearchTabSection.sidebar) ...[
+            SettingsCard(child: _buildCategoryOrderSection(t, theme)),
+            const SizedBox(height: 16),
+            SettingsCard(child: _buildSourcePrioritySection(t, theme)),
+          ],
+          if (widget.section == SearchTabSection.all)
+            const SizedBox(height: 28),
+          if (widget.section != SearchTabSection.order)
+            _buildPromotedCategoriesSection(
+              t,
+              theme,
+              ref.watch(navigationCategoriesPreviewProvider),
+              ref.watch(navigationCategoriesSavingProvider),
+            ),
+        ],
       ),
     );
   }
 
   // ── Sections ────────────────────────────────────────────────────────────────
+
+  Widget _buildLoadError(String message, Translations t, VoidCallback retry) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12)),
+        TextButton(onPressed: retry, child: Text(t.common.retry)),
+      ],
+    );
+  }
 
   Widget _buildCategoryOrderSection(Translations t, TsundokuTheme theme) {
     return Column(
@@ -540,6 +573,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         const SizedBox(height: 12),
         if (_orderLoading)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else if (_orderError case final error?)
+          _buildLoadError(error, t, _loadOrder)
         else
           ReorderableListView.builder(
             shrinkWrap: true,
@@ -565,6 +600,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       Expanded(
                         child: ReorderableDragStartListener(
                           index: index,
+                          enabled: !_orderSaving,
                           child: MouseRegion(
                             cursor: SystemMouseCursors.grab,
                             child: Row(
@@ -652,10 +688,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     Translations t,
     TsundokuTheme theme,
     List<PromotedSubcategory> promoted,
+    bool saving,
   ) {
+    final ready = !_promotedLoading && _promotedError == null;
     return Container(
-      padding: const EdgeInsets.only(top: 20),
-      decoration: const BoxDecoration(
+      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.only(top: 20),
+      decoration: widget.embedded ? null : const BoxDecoration(
         border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: Column(
@@ -672,17 +710,21 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           ),
           const SizedBox(height: 12),
 
+          if (_promotedLoading)
+            const LinearProgressIndicator()
+          else if (_promotedError case final error?)
+            _buildLoadError(error, t, _loadPromotedCategories),
           // Quick Preset Buttons + Add Custom button
-          Wrap(
+          if (ready) Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ...promotedPresets.map((preset) {
-                final added = _isPresetAdded(preset.id, promoted);
+                final added = promoted.any((category) => category.id == preset.id);
                 if (added) return const SizedBox.shrink();
                 return OutlinedButton.icon(
-                  onPressed: _promotedSaving.isNotEmpty ? null : () => _handleAddPromotedPreset(preset, t),
+                  onPressed: saving ? null : () => _handleAddPromotedPreset(preset, t),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: const Color(0x1A0284C7),
                     side: const BorderSide(color: Color(0x4D0284C7)),
@@ -714,7 +756,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           ),
 
           // Custom Subcategory Form
-          if (_showPromotedForm) ...[
+          if (ready && _showPromotedForm) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
@@ -844,7 +886,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                   Row(
                     children: [
                       ElevatedButton.icon(
-                        onPressed: _promotedSaving.isNotEmpty ? null : () => _handleAddCustomPromoted(t),
+                        onPressed: saving ? null : () => _handleAddCustomPromoted(t),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: theme.accent,
                           foregroundColor: Colors.white,
@@ -870,13 +912,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           ],
 
           // Active Promoted Categories List
-          const SizedBox(height: 12),
-          if (promoted.isEmpty)
+          if (ready) const SizedBox(height: 12),
+          if (ready && promoted.isEmpty)
             Text(
               t.settingsModal.search.navCategories.emptyText,
               style: TextStyle(fontSize: 12, color: theme.textMuted),
             )
-          else
+          else if (ready)
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -938,7 +980,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       IconButton(
                         icon: const Icon(LucideIcons.trash2, size: 15),
                         color: const Color(0xFFFB7185),
-                        onPressed: _promotedSaving.isNotEmpty ? null : () => _handleRemovePromoted(sub.id, t),
+                        onPressed: saving ? null : () => _handleRemovePromoted(sub.id, t),
                       ),
                     ],
                   ),
@@ -958,8 +1000,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     final isTwoColumns = MediaQuery.sizeOf(context).width >= 1024;
 
     return Container(
-      padding: const EdgeInsets.only(top: 20),
-      decoration: const BoxDecoration(
+      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.only(top: 20),
+      decoration: widget.embedded ? null : const BoxDecoration(
         border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: Column(
@@ -977,6 +1019,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           const SizedBox(height: 16),
           if (_priorityLoading)
             const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          else if (_priorityError case final error?)
+            _buildLoadError(error, t, _loadPriority)
           else if (isTwoColumns) ...[
             for (int i = 0; i < priorityEntries.length; i += 2) ...[
               if (i > 0) const SizedBox(height: 20),
@@ -1077,6 +1121,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                     Expanded(
                       child: ReorderableDragStartListener(
                         index: pIdx,
+                        enabled: !_prioritySaving,
                         child: MouseRegion(
                           cursor: SystemMouseCursors.grab,
                           child: Row(

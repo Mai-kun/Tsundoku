@@ -551,7 +551,9 @@ public static class MediaResponseMapper
             return [];
         }
 
-        return GenreNormalizer.NormalizeSpanList(genres) ?? (IReadOnlyList<string>)[];
+        return genres.AsSpan().TrimStart().StartsWith("[")
+            ? GenreNormalizer.NormalizeLibraryGenres(GenreNormalizer.ExtractGenres(genres))
+            : GenreNormalizer.NormalizeSpanList(genres) ?? (IReadOnlyList<string>)[];
     }
 
     public static string GetType(MediaItem item) => item switch

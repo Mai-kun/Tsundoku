@@ -337,18 +337,23 @@ public class GenreMigrationTests
                         ["2"] = "sci_fi, mecha",
                         ["3"] = "action, fantasy",
                         ["4"] = null,
-                        ["5"] = null,
+                        ["5"] = "[\"aim for the top\",\"bdsm\"]",
                     };
 
                     await using var reader = await rows.ExecuteReaderAsync();
                     while (await reader.ReadAsync())
                     {
                         var id = reader.GetString(0);
-                        expected[id].Should().Be(reader.IsDBNull(1) ? null : reader.GetString(1),
-                            $"row {id} must carry canonical slugs after migration");
+                        var actual = reader.IsDBNull(1) ? null : reader.GetString(1);
+                        actual.Should().Be(expected[id], $"row {id} must preserve custom genres and normalize known ones");
                     }
                 }
             }
+
+            File.Exists(dbPath + ".before-genre-migration").Should().BeTrue();
+            MediaTracker.Server.Features.Media.MediaContract.MediaResponseMapper
+                .ParseGenres("""["action","Пользовательский жанр"]""")
+                .Should().Equal("action", "Пользовательский жанр");
 
             // Повторное открытие соединения (штамп версии 2) не трогает уже мигрированные данные.
             await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString))
@@ -365,6 +370,7 @@ public class GenreMigrationTests
             TryDelete(dbPath);
             TryDelete(dbPath + "-wal");
             TryDelete(dbPath + "-shm");
+            TryDelete(dbPath + ".before-genre-migration");
         }
     }
 

@@ -134,8 +134,9 @@ public static class GenreResolver
     /// уходит в карантин. <paramref name="providerId"/> — регистронезависимый ключ
     /// приоритетного маппинга ("tmdb", "kinopoisk", ...).
     /// </summary>
-    public static ImmutableArray<string> Resolve(ReadOnlySpan<char> rawTag, string? providerId = null) =>
-        ResolveCore(rawTag, providerId, includeFormats: false, recordQuarantine: true);
+    public static ImmutableArray<string> Resolve(
+        ReadOnlySpan<char> rawTag, string? providerId = null, bool recordQuarantine = true) =>
+        ResolveCore(rawTag, providerId, includeFormats: false, recordQuarantine);
 
     /// <summary>
     /// Вариант для фильтрации (умные списки, вынесенные подкатегории): слаги формата

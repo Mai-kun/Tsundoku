@@ -44,7 +44,10 @@ public static class MediaItemUpdater
                 ? MediaMetadataApplier.SerializeAltTitles(request.AltTitles)
                 : null;
         }
-        item.Genres = GenreNormalizer.NormalizeToCommaString(request.Genres) ?? item.Genres;
+        if (request.Genres is not null)
+        {
+            item.Genres = GenreNormalizer.StoreLibraryGenres(request.Genres) ?? item.Genres;
+        }
         item.Tags = request.Tags ?? item.Tags;
         item.UnlockedAchievements = request.UnlockedAchievements ?? item.UnlockedAchievements;
         item.WatchedOn = request.ClearWatchedOn ? null : request.WatchedOn ?? item.WatchedOn;

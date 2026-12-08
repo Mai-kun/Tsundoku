@@ -127,6 +127,39 @@ public static class GenreNormalizer
         return result ?? [];
     }
 
+    /// <summary>Normalizes saved user genres while retaining custom tags outside the taxonomy.</summary>
+    public static IReadOnlyList<string> NormalizeLibraryGenres(IEnumerable<string> rawGenres)
+    {
+        var genres = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in rawGenres)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var tag = raw.Trim();
+            var resolved = GenreResolver.Resolve(tag, recordQuarantine: false);
+            if (resolved.IsEmpty && !IsMediaType(tag) && seen.Add(tag))
+            {
+                genres.Add(tag);
+            }
+            foreach (var slug in resolved)
+            {
+                if (seen.Add(slug)) genres.Add(slug);
+            }
+        }
+        return genres;
+    }
+
+    public static string? StoreLibraryGenres(string? rawGenres)
+    {
+        var genres = NormalizeLibraryGenres(ExtractGenres(rawGenres));
+        if (genres.Count == 0) return null;
+        if (genres.All(tag => !GenreResolver.Resolve(tag, recordQuarantine: false).IsEmpty))
+        {
+            return string.Join(", ", genres);
+        }
+        return JsonSerializer.Serialize(genres.ToList(), AppJsonSerializerContext.Default.ListString);
+    }
+
     internal static List<string>? NormalizeSpanList(string genresRaw)
     {
         if (string.IsNullOrWhiteSpace(genresRaw))

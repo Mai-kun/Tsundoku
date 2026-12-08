@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/server_restart.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -107,7 +108,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = errorMessage(e, ref.read(i18nProvider)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -148,12 +149,15 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             ref.read(serverRestartProvider.notifier).setRestarting(val);
           },
         );
+        if (!mounted) return;
+        ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+      } else {
+        await _loadStorage();
       }
-      await _loadStorage();
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -174,7 +178,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -208,7 +212,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {

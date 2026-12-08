@@ -70,7 +70,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       final t = ref.read(tProvider);
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -152,10 +152,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       await _handleCheckUpdate();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _applyError = e.toString());
+      setState(() => _applyError = errorMessage(e, t.locale));
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {

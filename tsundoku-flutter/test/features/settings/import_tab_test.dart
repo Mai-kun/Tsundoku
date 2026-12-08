@@ -62,12 +62,12 @@ void main() {
 
     // Clean section headers without decorative numbering
     expect(find.text('Выберите источник'), findsOneWidget);
-    expect(find.text('Файл или профиль'), findsOneWidget);
+    expect(find.text('По никнейму профиля'), findsOneWidget);
     expect(find.textContaining('1. '), findsNothing);
     expect(find.textContaining('2. '), findsNothing);
 
     // Provider subtitles allow 2 lines without ellipsis truncation
-    final subtitleText = tester.widget<Text>(find.text('JSON или профиль пользователя'));
+    final subtitleText = tester.widget<Text>(find.text('Профиль пользователя'));
     expect(subtitleText.maxLines, 2);
     expect(subtitleText.overflow, isNull);
   });

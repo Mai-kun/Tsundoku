@@ -149,6 +149,7 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
   final bool initialSkipDuplicates;
   final VoidCallback onClose;
   final PreviewCommitCallback onConfirmCommit;
+  final void Function(String folder, bool create)? onCustomListChanged;
 
   const ImportPreviewModal({
     super.key,
@@ -157,6 +158,7 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
     this.initialSkipDuplicates = true,
     required this.onClose,
     required this.onConfirmCommit,
+    this.onCustomListChanged,
   });
 
   @override
@@ -208,6 +210,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   PreviewMediaKind _previewMediaKind = PreviewMediaKind.reading;
 
   final Set<String> _selectedKeys = <String>{};
+  final Set<String> _foldersWithoutList = {};
   final Map<String, String> _resolutionActions = <String, String>{};
 
   String _searchQuery = '';
@@ -277,6 +280,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   }
 
   static String _groupNameFor(ParsedMediaItemDto item) {
+    final folder = item.folderName?.trim();
+    if (item.isCustomFolder == true && folder != null && folder.isNotEmpty) {
+      return folder;
+    }
     final name = item.sourceListName.trim();
     return name.isNotEmpty ? name : 'Список';
   }
@@ -295,6 +302,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     _committing = false;
     _error = null;
     _selectedKeys.clear();
+    _foldersWithoutList.clear();
     _resolutionActions.clear();
     _groupCounts.clear();
     _mapping.clear();
@@ -934,7 +942,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                 style: const TextStyle(fontSize: 13, color: _cTx2),
               ),
             ),
-            for (final g in _groupNames)
+            for (final g in _groupNames) ...[
               _GroupCard(
                 name: g,
                 selectedCount: _groupSelectedCount(g),
@@ -957,6 +965,31 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                   }
                 },
               ),
+              if (widget.onCustomListChanged != null &&
+                  _entries.any(
+                    (entry) =>
+                        entry.groupName == g &&
+                        entry.item.isCustomFolder == true,
+                  ))
+                CheckboxListTile(
+                  dense: true,
+                  title: Text(
+                    t.importModal.customFoldersCreateListFor(folder: g),
+                  ),
+                  value: !_foldersWithoutList.contains(g),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      if (value) {
+                        _foldersWithoutList.remove(g);
+                      } else {
+                        _foldersWithoutList.add(g);
+                      }
+                    });
+                    widget.onCustomListChanged?.call(g, value);
+                  },
+                ),
+            ],
           ],
         ),
       ),

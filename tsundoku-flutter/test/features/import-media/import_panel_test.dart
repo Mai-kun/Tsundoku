@@ -282,16 +282,16 @@ Future<void> _pumpSubject(
 
 void main() {
   testWidgets(
-    'renders 5 active providers in selector and hides deferred ones',
+    'renders all supported import providers',
     (tester) async {
       await _pumpSubject(tester);
 
       expect(find.text('AniList'), findsOneWidget);
       expect(find.text('MangaLib'), findsOneWidget);
-      expect(find.text('MyAnimeList'), findsNothing);
-      expect(find.text('Shikimori'), findsNothing);
-      expect(find.text('Letterboxd'), findsNothing);
-      expect(find.text('Goodreads'), findsNothing);
+      expect(find.text('MyAnimeList'), findsOneWidget);
+      expect(find.text('Shikimori'), findsOneWidget);
+      expect(find.text('Letterboxd'), findsOneWidget);
+      expect(find.text('Goodreads'), findsOneWidget);
       expect(find.text('Steam'), findsOneWidget);
       expect(find.text('Anixart'), findsOneWidget);
       expect(find.text('Свой файл'), findsOneWidget);
@@ -306,10 +306,10 @@ void main() {
     await tester.tap(find.text('Steam'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Steam профиль'), findsOneWidget);
-    expect(find.text('Steam ID или ссылка на профиль'), findsOneWidget);
-    expect(find.text('Steam Web API Key (опционально)'), findsOneWidget);
-    expect(find.text('Пропускать игры с временем < 2 часов'), findsOneWidget);
+    expect(find.text('Публичный профиль'), findsOneWidget);
+    expect(find.text('SteamID64 или ссылка на публичный профиль'), findsOneWidget);
+    expect(find.text('Steam Web API key (необязательно, если настроен на сервере)'), findsOneWidget);
+    expect(find.text('Пропускать игры с временем менее 2 часов'), findsOneWidget);
   });
 
   testWidgets(
@@ -433,6 +433,7 @@ void main() {
       'provider': 'steam',
       'steamId': '76561198000000001',
       'minPlaytimeMinutes': 120,
+      'statusIds': [1, 2, 4, 6],
     });
     expect(find.text('Предпросмотр импорта'), findsOneWidget);
   });
@@ -461,7 +462,7 @@ void main() {
     await tester.tap(find.text('MangaLib'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Файл .json / .csv'));
+    await tester.tap(find.text('Файл JSON'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Мгновенный сборщик закладок'));
@@ -471,7 +472,7 @@ void main() {
     await tester.tap(find.text('Steam'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Файл'));
+    await tester.tap(find.text('JSON-файл'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -500,7 +501,7 @@ void main() {
       expect(find.text('· ID: 987654'), findsOneWidget);
       expect(find.text('ID: 0'), findsNothing);
       expect(find.byIcon(LucideIcons.sparkles), findsNothing);
-      expect(find.text('Обновить сессию'), findsOneWidget);
+      expect(find.text('Обновить сессию'), findsNothing);
       expect(find.text('Ввести другой ID / ссылку'), findsNothing);
 
       // Profile input MUST always be visible immediately without clicking any reveal button
@@ -546,6 +547,7 @@ void main() {
       );
       expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
       expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
+      expect((adapter.lastPreviewBody as Map)['statusIds'], unorderedEquals([1, 2, 4, 5, 6]));
 
       // Groups on the left and site dropdown in the toolbar appear inside preview modal
       expect(find.text('Прочитано'), findsWidgets);
@@ -1122,6 +1124,10 @@ void main() {
       contains('/api/media/import/preview'),
     );
     expect(find.byType(ImportPreviewModal), findsOneWidget);
+    final form = adapter.lastPreviewBody! as FormData;
+    final fields = Map<String, String>.fromEntries(form.fields);
+    expect(fields['customFolderStatus'], 'planned');
+    expect(fields['createCustomLists'], 'true');
   });
 
   testWidgets(

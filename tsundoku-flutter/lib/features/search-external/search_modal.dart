@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -657,6 +658,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   void _triggerSearch({bool immediate = false, bool forceRefresh = false}) {
     final term = _queryController.text.trim();
+    _cancelToken?.cancel();
+    _requestSequence++;
     if (term.length < kMinQueryLength) {
       _debounceTimer?.cancel();
       _debounceTimer = null;
@@ -673,7 +676,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _debounceTimer?.cancel();
     _debounceTimer = null;
 
-    if (immediate) {
+    if (immediate || parseMediaUrl(term) != null) {
       _executeSearch(forceRefresh: forceRefresh);
     } else {
       _debounceTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
@@ -815,13 +818,14 @@ class SearchModalState extends ConsumerState<SearchModal> {
           forceRefresh: forceRefresh,
         );
 
-        if (sequence == _requestSequence && mounted) {
+        if (sequence == _requestSequence && !token.isCancelled && mounted) {
           setState(() {
             _results = found;
             _resultsByCategory = {type: found};
             _loadingByCategory = {type: false};
             _searching = false;
           });
+          _hydrateMangaResults(api, found, sequence, token);
         }
       } catch (e) {
         if (token.isCancelled || sequence != _requestSequence || !mounted) return;
@@ -865,7 +869,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
         found = [];
       }
 
-      if (sequence != _requestSequence || !mounted) return;
+      if (sequence != _requestSequence || token.isCancelled || !mounted) return;
 
       final updated = Map<String, List<ExternalMedia>>.from(_resultsByCategory);
       for (final item in found) {
@@ -891,8 +895,46 @@ class SearchModalState extends ConsumerState<SearchModal> {
           _searching = false;
         }
       });
-
+      _hydrateMangaResults(api, found, sequence, token);
     }));
+  }
+
+  void _hydrateMangaResults(
+    TsundokuApi api,
+    List<ExternalMedia> results,
+    int sequence,
+    CancelToken token,
+  ) {
+    final candidates = results.where((item) =>
+        _effectiveType(item) == 'manga' && item.externalId.isNotEmpty &&
+        (item.chapters == null || item.volumes == null || (item.author?.isEmpty ?? true)));
+    for (final item in candidates.take(6)) {
+      unawaited(() async {
+        final details = await api.getExternalDetails(
+          'manga',
+          item.externalId,
+          item.title,
+          source: item.externalSource,
+          cancelToken: token,
+        );
+        if (!mounted || sequence != _requestSequence || token.isCancelled || details == null) return;
+
+        final enriched = item.copyWith(
+          author: item.author?.isNotEmpty == true ? item.author : details.author,
+          chapters: item.chapters ?? details.chapters,
+          volumes: item.volumes ?? details.volumes,
+          totalCount: item.totalCount ?? details.totalCount,
+          ratings: item.ratings?.isNotEmpty == true ? item.ratings : details.ratings,
+          rating: item.rating ?? details.rating,
+          ratingVotes: item.ratingVotes ?? details.ratingVotes,
+        );
+        ExternalMedia merge(ExternalMedia current) => identical(current, item) ? enriched : current;
+        setState(() {
+          _results = _results.map(merge).toList();
+          _resultsByCategory = _resultsByCategory.map((key, items) => MapEntry(key, items.map(merge).toList()));
+        });
+      }());
+    }
   }
 
   void _scheduleHoverPrefetch(ExternalMedia result) {
@@ -1078,6 +1120,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
       children: [
         TsundokuModal(
           isOpen: widget.isOpen,
+          onEscape: () {
+            if (!handleEscape()) widget.onClose();
+          },
           onClose: widget.onClose,
           size: ModalSize.search,
           contentPadding: EdgeInsets.zero,
@@ -1127,44 +1172,52 @@ class SearchModalState extends ConsumerState<SearchModal> {
                       children: [
                         // Search text field
                         Expanded(
-                          child: TsundokuTextField(
-                            controller: _queryController,
-                            focusNode: _searchFocusNode,
-                            autofocus: true,
-                            prefixIcon: const Icon(
-                              LucideIcons.search,
-                              size: 16,
-                              color: Color(0xFF94A3B8),
+                          child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+                                  _triggerSearch(immediate: true, forceRefresh: true),
+                              const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
+                                  _triggerSearch(immediate: true, forceRefresh: true),
+                            },
+                            child: TsundokuTextField(
+                              controller: _queryController,
+                              focusNode: _searchFocusNode,
+                              autofocus: true,
+                              prefixIcon: const Icon(
+                                LucideIcons.search,
+                                size: 16,
+                                color: Color(0xFF94A3B8),
+                              ),
+                              suffix: badge != null
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x0FFFFFFF),
+                                        borderRadius:
+                                            BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: const Color(0x1AFFFFFF),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        badge.type == QueryBadgeType.link
+                                            ? t.searchModal.badgeLink
+                                            : t.searchModal.badgeIsbn,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontFamily: 'monospace',
+                                          color: Color(0xB3FFFFFF),
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                              placeholder: t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
+                              onChanged: (_) => _triggerSearch(),
+                              onSubmitted: (_) => _triggerSearch(immediate: true),
                             ),
-                            suffix: badge != null
-                                ? Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0x0FFFFFFF),
-                                      borderRadius:
-                                          BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: const Color(0x1AFFFFFF),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      badge.type == QueryBadgeType.link
-                                          ? t.searchModal.badgeLink
-                                          : t.searchModal.badgeIsbn,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontFamily: 'monospace',
-                                        color: Color(0xB3FFFFFF),
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                            placeholder: t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
-                            onChanged: (_) => _triggerSearch(),
-                            onSubmitted: (_) => _triggerSearch(immediate: true),
                           ),
                         ),
                         const SizedBox(width: 8),

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart';
 import '../../shared/api/server_restart.dart';
+import '../../shared/api/server_connections.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
@@ -111,8 +112,11 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
 
       if (mounted) {
         setState(() => _saving = false);
+        widget.onSaved?.call();
+        if (restartScheduled) {
+          ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+        }
       }
-      widget.onSaved?.call();
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);

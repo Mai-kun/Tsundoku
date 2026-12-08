@@ -260,12 +260,12 @@ void main() {
     expect(find.text('Официальные API'), findsOneWidget);
     expect(find.text('Веб-парсеры сайтов'), findsOneWidget);
 
-    // In 'api' filter, AniList and Offline Database should be visible, MangaLib (scraper) should not
+    // The offline database section owns offline sources.
     expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('Offline Database'), findsOneWidget);
+    expect(find.text('Offline Database'), findsNothing);
     expect(find.text('MangaLib'), findsNothing);
 
-    // Offline Database hides proxy and test connection buttons; only AniList shows them
+    // Only the visible online source exposes connection controls.
     expect(find.text('Через прокси'), findsOneWidget);
     expect(find.text('Проверить связь'), findsOneWidget);
 

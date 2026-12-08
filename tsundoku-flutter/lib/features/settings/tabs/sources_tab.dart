@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/offline_mode.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
@@ -147,7 +148,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -166,7 +167,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -186,7 +187,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -221,7 +222,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -248,7 +249,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _proxyLoadError = e.toString());
+        setState(() => _proxyLoadError = errorMessage(e, ref.read(i18nProvider)));
       }
     }
   }
@@ -292,7 +293,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -331,7 +332,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -366,7 +367,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     } catch (e) {
       _toast(
-        title: e.toString(),
+        title: errorMessage(e, t.locale),
         description: t.toast.actionFailed,
         type: ToastType.error,
       );
@@ -389,13 +390,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       if (mounted) {
         setState(() => _sources = res);
       }
-      if (!_autoDetectAttempted && mounted) {
+      if (!_autoDetectAttempted && mounted && ref.read(serverConnectionsProvider).isLocalServer) {
         _autoDetectAttempted = true;
         await _autoDetectBrowserSessions(res);
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _sourcesError = e.toString());
+        setState(() => _sourcesError = errorMessage(e, ref.read(i18nProvider)));
       }
     } finally {
       if (mounted) {
@@ -458,7 +459,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -488,13 +489,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           _testResults[sourceId] = ConnectionTestResult(
             success: false,
             latencyMs: 0,
-            message: e.toString(),
+            message: errorMessage(e, t.locale),
           );
         });
       }
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -538,11 +539,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _keyErrors[sourceId] = e.toString());
+        setState(() => _keyErrors[sourceId] = errorMessage(e, ref.read(i18nProvider)));
       }
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -553,6 +554,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleDetectSocialLibSession(Translations t) async {
+    if (!ref.read(serverConnectionsProvider).isLocalServer) return;
     setState(() => _detectingSocialLib = true);
     try {
       final res = await ref.read(apiClientProvider).detectMangalibBrowserSession();
@@ -573,7 +575,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -584,6 +586,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleDetectSimklSession(Translations t) async {
+    if (!ref.read(serverConnectionsProvider).isLocalServer) return;
     setState(() => _detectingSimkl = true);
     try {
       final res = await ref.read(apiClientProvider).detectSimklBrowserSession();
@@ -604,7 +607,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -661,7 +664,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final offlineState = ref.watch(offlineModeProvider);
     final proxyReady = _proxyUrlController.text.trim().isNotEmpty;
 
-    final filteredSources = _sources.where((s) {
+    final visibleSources = _sources.where((s) {
+      if (s.id == 'offline' || s.id.startsWith('offline:')) return false;
       if (_sourceKindFilter == 'api' && s.isScraper) return false;
       if (_sourceKindFilter == 'scraper' && !s.isScraper) return false;
       if (_selectedTypeFilter != 'all' && !s.mediaTypes.contains(_selectedTypeFilter)) {
@@ -669,6 +673,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
       return true;
     }).toList();
+    final filteredSources = [
+      ...visibleSources.where((s) => s.isEnabled),
+      ...visibleSources.where((s) => !s.isEnabled),
+    ];
 
     return TsundokuSmoothScrollView(
       padding: const EdgeInsets.all(24),
@@ -1664,6 +1672,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildKeyForm(SourceInfo source, Translations t, TsundokuTheme theme) {
+    final isLocalServer = ref.watch(serverConnectionsProvider).isLocalServer;
     if (source.id == 'sociallib') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1690,7 +1699,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
           Row(
             children: [
-              OutlinedButton.icon(
+              if (isLocalServer) OutlinedButton.icon(
                 onPressed: _detectingSocialLib ? null : () => _handleDetectSocialLibSession(t),
                 style: OutlinedButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1701,7 +1710,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     : const Icon(LucideIcons.refreshCw, size: 13),
                 label: const Text('Подхватить сессию из браузера', style: TextStyle(fontSize: 12)),
               ),
-              const SizedBox(width: 8),
+              if (isLocalServer) const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: () => setState(() => _showSocialLibManualToken = !_showSocialLibManualToken),
                 icon: const Icon(LucideIcons.key, size: 13),
@@ -1743,7 +1752,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
           Row(
             children: [
-              OutlinedButton.icon(
+              if (isLocalServer) OutlinedButton.icon(
                 onPressed: _detectingSimkl ? null : () => _handleDetectSimklSession(t),
                 style: OutlinedButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

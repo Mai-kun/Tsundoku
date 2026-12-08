@@ -162,6 +162,16 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
 
   Future<void> _createAndBindProfileTokenAndEnableAlways(
       Translations t) async {
+    final serverUrl = ref.read(serverConnectionsProvider).activeProfile?.url;
+    if (serverUrl != null && !serverUrlAllowsToken(serverUrl)) {
+      _toast(
+        title: t.toast.actionFailed,
+        description: t.serverConnect.insecureToken,
+        type: ToastType.error,
+      );
+      return;
+    }
+
     setState(() => _isSavingPolicy = true);
     try {
       final created = await ref.read(apiClientProvider).createApiToken(
@@ -861,8 +871,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8)),
                           ),
-                          onPressed: () =>
-                              platformService.openExternalUrl('/api/docs'),
+                          onPressed: () => platformService.openExternalUrl(
+                            ref.read(apiClientProvider).absoluteUrl('/api/docs'),
+                          ),
                           icon: const Icon(LucideIcons.externalLink, size: 13),
                           label: Text(
                             t.settingsModal.apiTokens.docsButton,

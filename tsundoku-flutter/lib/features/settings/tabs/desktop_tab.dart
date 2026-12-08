@@ -63,25 +63,31 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     setState(() => _saving = true);
 
     final t = ref.read(tProvider);
+    final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
     try {
-      await ref.read(uiSettingsProvider.notifier).setOnCloseAction(pref);
+      await ref.read(uiSettingsProvider.notifier).setOnCloseAction(
+        pref,
+        syncToServer: isLocalServer,
+      );
 
       // Best-effort sync to server so tray/window-exit backend behavior stays aligned.
       final backendAction = pref == OnCloseActionPref.exit
           ? AppCloseAction.exitAll
           : AppCloseAction.minimizeToTray;
-      unawaited(
-        ref
-            .read(apiClientProvider)
-            .saveAppSettings(AppSettings(
-              launchMode: AppLaunchMode.appWindow,
-              closeAction: backendAction,
-            ))
-            .catchError((Object _) => AppSettings(
-                  launchMode: AppLaunchMode.appWindow,
-                  closeAction: backendAction,
-                )),
-      );
+      if (isLocalServer && mounted) {
+        unawaited(
+          ref
+              .read(apiClientProvider)
+              .saveAppSettings(AppSettings(
+                launchMode: AppLaunchMode.appWindow,
+                closeAction: backendAction,
+              ))
+              .catchError((Object _) => AppSettings(
+                    launchMode: AppLaunchMode.appWindow,
+                    closeAction: backendAction,
+                  )),
+        );
+      }
 
       _toast(
         title: t.settingsModal.closeBehavior.savedToast,
@@ -342,9 +348,11 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }
 
   Future<void> _handleExitApp() async {
-    try {
-      await ref.read(apiClientProvider).shutdownApp();
-    } catch (_) {}
+    if (ref.read(serverConnectionsProvider).isLocalServer) {
+      try {
+        await ref.read(apiClientProvider).shutdownApp();
+      } catch (_) {}
+    }
     await platformService.closeWindow();
   }
 
@@ -602,7 +610,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 onPressed: _handleExitApp,
                 icon: const Icon(LucideIcons.x, size: 15),
                 label: Text(
-                  t.settingsModal.exitApp.button,
+                  connState.isLocalServer
+                      ? t.settingsModal.exitApp.button
+                      : t.settingsModal.exitApp.closeClient,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

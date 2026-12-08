@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/api/api.dart' show errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/popover_menu.dart';
@@ -62,7 +63,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
     final bookMin = double.tryParse(_bookPageController.text.trim().replaceAll(',', '.'));
     final mangaMin = double.tryParse(_mangaChapterController.text.trim().replaceAll(',', '.'));
 
-    if (bookMin == null || bookMin < 0.2 || bookMin > 10.0) {
+    if (bookMin == null || !bookMin.isFinite || bookMin < 0.2 || bookMin > 10.0) {
       _toast(
         title: t.settingsModal.reading.bookSpeedValidation,
         description: t.toast.descValidation,
@@ -71,7 +72,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
       return;
     }
 
-    if (mangaMin == null || mangaMin < 0.5 || mangaMin > 30.0) {
+    if (mangaMin == null || !mangaMin.isFinite || mangaMin < 0.5 || mangaMin > 30.0) {
       _toast(
         title: t.settingsModal.reading.mangaSpeedValidation,
         description: t.toast.descValidation,
@@ -91,7 +92,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {

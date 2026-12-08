@@ -17,6 +17,7 @@ import '../../../shared/api/offline_mode.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
+import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
 import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/popover_menu.dart';
@@ -66,12 +67,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   ];
 
   static const Map<String, List<String>> _defaultPriority = {
-    'anime': ['shikimori', 'anilist', 'mal'],
-    'manga': ['mangalib', 'anilist', 'mal'],
+    'anime': ['shikimori', 'anilist', 'kitsu'],
+    'manga': ['sociallib', 'anilist', 'shikimori'],
     'movie': ['tmdb', 'kinopoisk'],
     'tvshow': ['tmdb', 'kinopoisk'],
     'game': ['rawg'],
-    'book': ['googlebooks', 'openlibrary'],
+    'book': ['sociallib', 'shikimori', 'anilist', 'kitsu', 'openlibrary', 'livelib'],
   };
 
   @override
@@ -147,7 +148,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -210,7 +211,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -225,7 +226,23 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     final value = _promotedValueController.text.trim();
     if (label.isEmpty || value.isEmpty) return;
 
-    final id = 'cat-${DateTime.now().millisecondsSinceEpoch}';
+    final current = ref.read(navigationCategoriesProvider);
+    final ascii = label.toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final hash = label.runes.fold<int>(
+      0, (hash, rune) => (hash * 31 + rune).toUnsigned(32),
+    );
+    final base = ascii.length >= 2
+        ? ascii.substring(0, ascii.length.clamp(0, 40)).replaceFirst(RegExp(r'-+$'), '')
+        : 'cat-${hash.toRadixString(36)}';
+    final taken = { ...AppViews.builtin, 'anime', ...current.map((entry) => entry.id) };
+    var id = base;
+    for (var suffix = 2; taken.contains(id); suffix++) {
+      final ending = '-$suffix';
+      final prefix = base.substring(0, base.length.clamp(0, 40 - ending.length));
+      id = '${prefix.replaceFirst(RegExp(r'-+$'), '')}$ending';
+    }
     final newSub = PromotedSubcategory(
       id: id,
       label: label,
@@ -236,7 +253,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     );
 
     setState(() => _promotedSaving = id);
-    final current = ref.read(navigationCategoriesProvider);
     final next = [...current, newSub];
 
     try {
@@ -256,7 +272,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -281,7 +297,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -376,7 +392,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -776,7 +792,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                 PopoverOption(value: 'TvShow', label: t.types.tvshow),
                                 PopoverOption(value: 'Movie', label: t.types.movie),
                               ],
-                              onChange: (val) => setState(() => _newPromotedParent = val),
+                              onChange: (val) => setState(() {
+                                _newPromotedParent = val;
+                                if (val != 'Book' && val != 'Manga' && _newPromotedKind == 'format') {
+                                  _newPromotedKind = 'genre';
+                                }
+                              }),
                             ),
                           ],
                         ),
@@ -797,7 +818,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                               height: 36,
                               value: _newPromotedKind,
                               options: [
-                                PopoverOption(value: 'format', label: t.settingsModal.search.navCategories.kindFormat),
+                                if (_newPromotedParent == 'Book' || _newPromotedParent == 'Manga')
+                                  PopoverOption(value: 'format', label: t.settingsModal.search.navCategories.kindFormat),
                                 PopoverOption(value: 'genre', label: t.settingsModal.search.navCategories.kindGenre),
                                 PopoverOption(value: 'tag', label: t.settingsModal.search.navCategories.kindTag),
                               ],

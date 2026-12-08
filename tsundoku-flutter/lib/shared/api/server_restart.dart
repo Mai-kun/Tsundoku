@@ -6,6 +6,8 @@
 /// приложения подключает его в Фазе 5 (SettingsView).
 library;
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -38,14 +40,25 @@ String _probeUrl() =>
 
 Future<bool> _probe(TsundokuApi api, Duration timeout) async {
   try {
-    final response = await api.dio.fetch<dynamic>(RequestOptions(
-      path: _probeUrl(),
-      method: 'GET',
-      // cache: "no-store" — Dio по умолчанию не кэширует.
-      sendTimeout: timeout,
-      receiveTimeout: timeout,
-      validateStatus: (_) => true,
-    ));
+    final cancel = CancelToken();
+    final response = await api.dio
+        .get<dynamic>(
+          _probeUrl(),
+          options: Options(
+            headers: api.authHeaders,
+            sendTimeout: timeout,
+            receiveTimeout: timeout,
+            validateStatus: (_) => true,
+          ),
+          cancelToken: cancel,
+        )
+        .timeout(
+          timeout,
+          onTimeout: () {
+            cancel.cancel();
+            throw TimeoutException('Server restart probe timed out', timeout);
+          },
+        );
     final code = response.statusCode ?? 0;
     return code >= 200 && code < 300;
   } catch (_) {
@@ -111,8 +124,10 @@ Future<void> waitForBackendRestart(
       }
       await _sleep(pollInterval);
     }
-    // The server never came up within 20 s: reload anyway and let the UI show
-    // its own state.
+    throw TimeoutException(
+      'The server did not respond after restarting',
+      upWindow,
+    );
   } finally {
     onRestartingChange?.call(false);
   }

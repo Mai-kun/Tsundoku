@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,14 +12,18 @@ import 'package:tsundoku_flutter/shared/api/server_restart.dart';
 class ProbeAdapter implements HttpClientAdapter {
   final List<bool> okSequence;
   int calls = 0;
+  RequestOptions? lastOptions;
 
   ProbeAdapter(this.okSequence);
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastOptions = options;
+    if (okSequence.isEmpty) throw StateError('Unexpected probe');
     final ok = calls < okSequence.length ? okSequence[calls] : okSequence.last;
     calls += 1;
     return ok
@@ -59,6 +64,10 @@ void main() {
   test('two-phase: сервер упал и поднялся → выход после первого ok', () async {
     // Фазы: сначала сервер жив (не down), потом down (500), потом up (200).
     final adapter = ProbeAdapter(<bool>[true, false, true, true]);
+    api = TsundokuApi.create(
+      baseUrl: 'https://tsundoku.test:7443',
+      apiToken: 'test-token',
+    );
     api.dio.httpClientAdapter = adapter;
     final transitions = <bool>[];
 
@@ -73,6 +82,8 @@ void main() {
     expect(transitions, [true, false]);
     // Первый probe увидел живой сервер, второй — down, третий — up:
     expect(adapter.calls >= 3, isTrue);
+    expect(adapter.lastOptions?.uri.host, 'tsundoku.test');
+    expect(adapter.lastOptions?.headers['Authorization'], 'Bearer test-token');
   });
 
   test('сервер не упал в пределах downWindow → early return', () async {
@@ -92,24 +103,29 @@ void main() {
     expect(adapter.calls >= 2, isTrue, reason: 'несколько probes упали, все ok');
   });
 
-  test('сервер не поднялся за upWindow → выход по дедлайну (false в конце)',
-      () async {
-    // down сразу, потом всё время 500:
-    final adapter = ProbeAdapter(<bool>[false]);
-    api.dio.httpClientAdapter = adapter;
-    final transitions = <bool>[];
+  test(
+    'сервер не поднялся за upWindow → ошибка по дедлайну (false в конце)',
+    () async {
+      // down сразу, потом всё время 500:
+      final adapter = ProbeAdapter(<bool>[false]);
+      api.dio.httpClientAdapter = adapter;
+      final transitions = <bool>[];
 
-    await waitForBackendRestart(
-      api,
-      true,
-      onRestartingChange: transitions.add,
-      downWindow: const Duration(milliseconds: 30),
-      upWindow: const Duration(milliseconds: 60),
-      pollInterval: const Duration(milliseconds: 5),
-    );
-    expect(transitions, [true, false]);
-    expect(adapter.calls >= 2, isTrue, reason: 'phase-2 поллил до дедлайна');
-  });
+      await expectLater(
+        waitForBackendRestart(
+          api,
+          true,
+          onRestartingChange: transitions.add,
+          downWindow: const Duration(milliseconds: 30),
+          upWindow: const Duration(milliseconds: 60),
+          pollInterval: const Duration(milliseconds: 5),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(transitions, [true, false]);
+      expect(adapter.calls >= 2, isTrue, reason: 'phase-2 поллил до дедлайна');
+    },
+  );
 
   test('probe: 2xx = ok, не-2xx = down, сетевая ошибка = down', () async {
     final adapter = ProbeAdapter(<bool>[false]);

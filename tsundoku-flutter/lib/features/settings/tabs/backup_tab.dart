@@ -96,7 +96,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       ref.invalidate(_resetCategoryCountsProvider);
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -179,7 +179,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -203,7 +203,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -233,7 +233,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -262,7 +262,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -298,7 +298,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -443,7 +443,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     bool keepApiKeys = true;
     final textController = TextEditingController();
 
-    final result = await showDialog<bool>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<bool>(
       context: context,
       barrierColor: const Color(0xCC090B10),
       builder: (dialogCtx) => StatefulBuilder(
@@ -588,8 +589,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         },
       ),
     );
+    final result = await navigator.push(route);
+    await route.completed;
+    textController.dispose();
 
-    if (result == true) {
+    if (result == true && mounted) {
       setState(() => _isResetting = true);
       try {
         await ref.read(apiClientProvider).resetAllData(keepApiKeys: keepApiKeys);
@@ -602,7 +606,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       } catch (e) {
         _toast(
           title: t.toast.actionFailed,
-          description: e.toString(),
+          description: errorMessage(e, t.locale),
           type: ToastType.error,
         );
       } finally {

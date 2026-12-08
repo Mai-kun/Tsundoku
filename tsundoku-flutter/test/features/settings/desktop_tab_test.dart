@@ -170,7 +170,7 @@ void main() {
     expect(find.text('Полный выход'), findsOneWidget);
 
     expect(find.text('Запомненные подтверждения'), findsOneWidget);
-    expect(find.text('Остановить Tsundoku (Выход)'), findsOneWidget);
+    expect(find.text('Закрыть Tsundoku'), findsOneWidget);
   });
 
   testWidgets('DesktopTab changes close behavior and persists in UiSettings',
@@ -189,7 +189,7 @@ void main() {
     expect(prefs.getString('tsundoku_on_close_action'), OnCloseActionPref.exit.wire);
     expect(
       adapter.requests.any((r) => r.path.contains('/api/settings/app') && r.method == 'PUT'),
-      isTrue,
+      isFalse,
     );
   });
 
@@ -208,7 +208,7 @@ void main() {
           ServerProfile(
             id: 'nas',
             name: 'Домашний NAS',
-            url: 'http://192.168.1.50:5000',
+            url: 'https://nas.example',
             apiToken: 'tsk_live_nas',
           ),
         ],
@@ -256,11 +256,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(serverConnectionsProvider).activeProfileId, 'nas');
-    expect(container.read(apiBaseUrlProvider), 'http://192.168.1.50:5000');
+    expect(container.read(apiBaseUrlProvider), 'https://nas.example');
     expect(container.read(apiTokenProvider), 'tsk_live_nas');
   });
 
-  testWidgets('DesktopTab exit app calls shutdown and closeWindow',
+  testWidgets('DesktopTab closes the client without shutting down the remote server',
       (tester) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1400));
@@ -269,10 +269,10 @@ void main() {
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Остановить Tsundoku (Выход)'));
+    await tester.tap(find.text('Закрыть Tsundoku'));
     await tester.pumpAndSettle();
 
-    expect(adapter.requests.any((r) => r.path.contains('/api/system/shutdown')), isTrue);
+    expect(adapter.requests.any((r) => r.path.contains('/api/system/shutdown')), isFalse);
     expect(fakePlatform.windowClosed, isTrue);
   });
 }

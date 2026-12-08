@@ -72,6 +72,7 @@ class ModalGeometry {
 class TsundokuModal extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
+  final VoidCallback? onEscape;
   final ModalSize size;
   final bool closable;
   final Widget child;
@@ -84,6 +85,7 @@ class TsundokuModal extends StatefulWidget {
     super.key,
     required this.isOpen,
     required this.onClose,
+    this.onEscape,
     this.size = ModalSize.md,
     this.closable = true,
     this.contentPadding,
@@ -100,6 +102,15 @@ class _TsundokuModalState extends State<TsundokuModal>
   late final AnimationController _animController;
   late final Animation<double> _fadeAnim;
   late final Animation<double> _scaleAnim;
+  final _focusScope = FocusScopeNode();
+
+  void _focusOnOpen() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.isOpen && !_focusScope.hasFocus) {
+        _focusScope.requestFocus();
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -115,6 +126,7 @@ class _TsundokuModalState extends State<TsundokuModal>
     _scaleAnim = Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
     if (widget.isOpen) {
       _animController.forward(from: 0.0);
+      _focusOnOpen();
     }
   }
 
@@ -123,6 +135,7 @@ class _TsundokuModalState extends State<TsundokuModal>
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isOpen && widget.isOpen) {
       _animController.forward(from: 0.0);
+      _focusOnOpen();
     } else if (oldWidget.isOpen && !widget.isOpen) {
       _animController.reset();
     }
@@ -130,6 +143,7 @@ class _TsundokuModalState extends State<TsundokuModal>
 
   @override
   void dispose() {
+    _focusScope.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -141,78 +155,86 @@ class _TsundokuModalState extends State<TsundokuModal>
     final geometry = ModalGeometry.of(widget.size, vp.width, vp.height);
 
     return CallbackShortcuts(
-      bindings: widget.closable
-          ? <ShortcutActivator, VoidCallback>{
-              const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
-            }
-          : const <ShortcutActivator, VoidCallback>{},
-      child: TsundokuScrollBarrier(
-        child: Stack(
-          children: [
-          // backdrop: bg-[#090b10]/80
-          FadeTransition(
-            opacity: _fadeAnim,
-            child: ModalBarrier(
-              dismissible: widget.closable,
-              onDismiss: widget.onClose,
-              color: const Color(0xCC090B10),
-            ),
-          ),
-          Center(
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: ScaleTransition(
-                scale: _scaleAnim,
-                child: Padding(
-                  padding: const EdgeInsets.all(16), // p-4
-                  child: Material(
-                    color: const Color(0xFF151A26), // bg-[#151a26] modal-panel
-                    elevation: 24,
-                    shadowColor: Colors.black.withAlpha(153), // shadow-2xl shadow-black/60
-                    // rounded-xl + border-white/[0.08] — только через shape:
-                    // Material запрещает borderRadius вместе с shape.
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(TsundokuPalette.radiusBox),
-                      side: BorderSide(color: Colors.white.withAlpha(20)),
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        // CSS: width + max-width → ширина = min(width, maxWidth).
-                        // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
-                        maxWidth: (geometry.width != null
-                                ? (geometry.maxWidth != null &&
-                                        geometry.width! > geometry.maxWidth!
-                                    ? geometry.maxWidth
-                                    : geometry.width)
-                                : geometry.maxWidth) ??
-                            double.infinity,
-                        maxHeight: geometry.maxHeight ?? double.infinity,
-                      ),
-                      child: Padding(
-                        padding: widget.contentPadding ?? const EdgeInsets.all(16),
-                        child: geometry.stretchColumn
-                            ? Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [Flexible(child: widget.child)],
-                              )
-                            : widget.child,
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (widget.closable) (widget.onEscape ?? widget.onClose)();
+        },
+      },
+      child: FocusScope(
+        node: _focusScope,
+        autofocus: true,
+        child: TsundokuScrollBarrier(
+          child: Stack(
+            children: [
+              // backdrop: bg-[#090b10]/80
+              FadeTransition(
+                opacity: _fadeAnim,
+                child: ModalBarrier(
+                  dismissible: widget.closable,
+                  onDismiss: widget.onClose,
+                  color: const Color(0xCC090B10),
+                ),
+              ),
+              Center(
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: ScaleTransition(
+                    scale: _scaleAnim,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16), // p-4
+                      child: Material(
+                        color: const Color(
+                          0xFF151A26,
+                        ), // bg-[#151a26] modal-panel
+                        elevation: 24,
+                        shadowColor: Colors.black.withAlpha(
+                          153,
+                        ), // shadow-2xl shadow-black/60
+                        // rounded-xl + border-white/[0.08] — только через shape:
+                        // Material запрещает borderRadius вместе с shape.
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TsundokuPalette.radiusBox,
+                          ),
+                          side: BorderSide(color: Colors.white.withAlpha(20)),
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            // CSS: width + max-width → ширина = min(width, maxWidth).
+                            // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
+                            maxWidth:
+                                (geometry.width != null
+                                    ? (geometry.maxWidth != null &&
+                                              geometry.width! >
+                                                  geometry.maxWidth!
+                                          ? geometry.maxWidth
+                                          : geometry.width)
+                                    : geometry.maxWidth) ??
+                                double.infinity,
+                            maxHeight: geometry.maxHeight ?? double.infinity,
+                          ),
+                          child: Padding(
+                            padding:
+                                widget.contentPadding ??
+                                const EdgeInsets.all(16),
+                            child: geometry.stretchColumn
+                                ? Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [Flexible(child: widget.child)],
+                                  )
+                                : widget.child,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-          // Fallback focus anchor inside CallbackShortcuts when child has no autofocus field.
-          const Focus(
-            autofocus: true,
-            skipTraversal: true,
-            child: SizedBox.shrink(),
-          ),
-        ],
-      ),
+        ),
       ),
     );
   }

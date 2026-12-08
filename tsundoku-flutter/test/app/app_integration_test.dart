@@ -617,11 +617,16 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
 
-    final settingsField = find.ancestor(
-      of: find.text('Поиск по настройкам'),
-      matching: find.byType(TextField),
+    final settingsFields = find.descendant(
+      of: find.byType(SettingsView),
+      matching: find.byType(EditableText),
     );
-    expect(tester.widget<TextField>(settingsField).focusNode!.hasFocus, isTrue);
+    expect(find.text('Поиск по настройкам'), findsOneWidget);
+    expect(
+      tester.widgetList<EditableText>(settingsFields)
+          .where((field) => field.focusNode.hasFocus),
+      hasLength(1),
+    );
     expect(find.byType(SearchModal), findsNothing);
   });
 

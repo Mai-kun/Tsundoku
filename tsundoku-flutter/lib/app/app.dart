@@ -182,7 +182,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   String _initialSearchSource = '';
   bool _initialSearchByCreator = false;
   bool _isStaleBacklogOpen = false; // StaleBacklogModal ✓
-  String _settingsTabRequest = 'sources'; // SettingsView ✓
+  String _settingsTabRequest = 'appearance';
+  final _settingsViewKey = GlobalKey<SettingsViewState>();
   String _detailTabRequest = 'overview';
 
   List<String> get _categories => <String>[
@@ -606,7 +607,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
-  void openSettings([String tab = 'sources']) {
+  void openSettings([String tab = 'appearance']) {
     setState(() => _settingsTabRequest = tab);
     navigate('settings');
   }
@@ -697,6 +698,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       if (!_isSearchOpen && _hasBlockingModalOpen()) return false;
       if (_isSearchOpen) {
         setState(() => _isSearchOpen = false);
+      } else if (_activeView == AppViews.settings &&
+          _settingsViewKey.currentState != null) {
+        _settingsViewKey.currentState!.focusSearch();
       } else {
         openSearch();
       }
@@ -925,7 +929,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         builder: (context, constraints) => SizedBox(
           height: constraints.maxHeight,
           child: SettingsView(
-            key: const ValueKey('settings'),
+            key: _settingsViewKey,
             initialTab: SettingsTab.fromWire(_settingsTabRequest),
             onTabChanged: (tab) {
               _settingsTabRequest = tab.wire;
@@ -1180,6 +1184,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                         header: Header(
                           title: title,
                           onSearch: () => openSearch(),
+                          showSearchShortcut: _activeView != AppViews.settings,
                           onExitClick: () =>
                               unawaited(handleExitClick(forcePrompt: true)),
                         ),

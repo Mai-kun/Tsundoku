@@ -29,12 +29,14 @@ class Header extends ConsumerWidget {
   final String title;
   final VoidCallback onSearch;
   final VoidCallback? onExitClick;
+  final bool showSearchShortcut;
 
   const Header({
     super.key,
     required this.title,
     required this.onSearch,
     this.onExitClick,
+    this.showSearchShortcut = true,
   });
 
   @override
@@ -153,6 +155,7 @@ class Header extends ConsumerWidget {
             th: th,
             isOffline: isOffline,
             onSearch: onSearch,
+            showSearchShortcut: showSearchShortcut,
           ),
         ],
       ),
@@ -168,16 +171,20 @@ class _CenteredSearch extends ConsumerWidget {
   final TsundokuTheme th;
   final bool isOffline;
   final VoidCallback onSearch;
+  final bool showSearchShortcut;
 
   const _CenteredSearch({
     required this.t,
     required this.th,
     required this.isOffline,
     required this.onSearch,
+    required this.showSearchShortcut,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final searchTooltip =
+        showSearchShortcut ? t.header.searchTooltip : t.header.searchButton;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -223,7 +230,7 @@ class _CenteredSearch extends ConsumerWidget {
             final compact = MediaQuery.sizeOf(context).width < 640; // sm:
             if (compact) {
               return Tooltip(
-                message: t.header.searchTooltip,
+                message: searchTooltip,
                 child: TsundokuButton(
                   variant: ButtonVariant.secondary,
                   size: ButtonSize.icon,
@@ -241,7 +248,7 @@ class _CenteredSearch extends ConsumerWidget {
                 ? 512.0 // sm:w-[32rem] (lg ≥1024)
                 : 448.0; // w-[28rem]
             return Tooltip(
-              message: t.header.searchTooltip,
+              message: searchTooltip,
               child: SizedBox(
                 width: width,
                 child: TsundokuButton(
@@ -271,7 +278,7 @@ class _CenteredSearch extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      Container(
+                      if (showSearchShortcut) Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2), // px-1.5 py-0.5
                         decoration: BoxDecoration(

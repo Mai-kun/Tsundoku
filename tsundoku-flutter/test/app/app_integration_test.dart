@@ -557,10 +557,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Переходим в Настройки, чтобы проверить глобальность хоткея.
-    await tester.tap(find.text('Настройки'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsView), findsOneWidget);
     expect(find.byType(SearchModal), findsNothing);
 
     // 1. Ctrl + K (EN) открывает SearchModal и ставит фокус в поле ввода.
@@ -611,6 +607,21 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsNothing);
+
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    final settingsField = find.ancestor(
+      of: find.text('Поиск по настройкам'),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(settingsField).focusNode!.hasFocus, isTrue);
     expect(find.byType(SearchModal), findsNothing);
   });
 
@@ -746,11 +757,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsView), findsOneWidget);
 
-    // При фокусе внутри EditableText (SearchModal) Alt + ArrowLeft не сбрасывает экран, а Mouse Back закрывает модалку.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    // При фокусе внутри SearchModal Alt + ArrowLeft не сбрасывает экран,
+    // а Mouse Back закрывает модалку.
+    await tester.tap(find.text('Поиск тайтлов'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchModal), findsOneWidget);
 

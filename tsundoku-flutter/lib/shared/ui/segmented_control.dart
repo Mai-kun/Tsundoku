@@ -26,6 +26,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
   final ValueChanged<T> onChanged;
   final bool expand;
   final bool equalWidth;
+  final bool animateSelection;
   final double? itemHeight;
   final Color? backgroundColor;
   final Color? activeColor;
@@ -41,6 +42,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
     required this.onChanged,
     this.expand = false,
     this.equalWidth = false,
+    this.animateSelection = true,
     this.itemHeight,
     this.backgroundColor,
     this.activeColor,
@@ -67,7 +69,9 @@ class _TsundokuSegmentedControlState<T>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+    if (widget.animateSelection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+    }
   }
 
   @override
@@ -78,11 +82,13 @@ class _TsundokuSegmentedControlState<T>
       _pillLeft = null;
       _pillWidth = null;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+    if (widget.animateSelection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measureActivePill());
+    }
   }
 
   void _measureActivePill() {
-    if (!mounted) return;
+    if (!mounted || !widget.animateSelection) return;
     final activeIdx =
         widget.options.indexWhere((opt) => opt.value == widget.value);
     if (activeIdx < 0 || activeIdx >= _itemKeys.length) return;
@@ -114,7 +120,8 @@ class _TsundokuSegmentedControlState<T>
     final actBg = widget.activeColor ?? th.accent;
     final actText = widget.activeTextColor ?? Colors.white;
     final inactText = widget.inactiveTextColor ?? th.textMuted;
-    final hasMeasuredPill = _pillLeft != null && _pillWidth != null;
+    final hasMeasuredPill =
+        widget.animateSelection && _pillLeft != null && _pillWidth != null;
 
     final children = <Widget>[];
     for (int i = 0; i < widget.options.length; i++) {
@@ -134,7 +141,7 @@ class _TsundokuSegmentedControlState<T>
           if (_hoveredIndex == i) setState(() => _hoveredIndex = null);
         },
         child: InkWell(
-          key: _itemKeys[i],
+          key: widget.animateSelection ? _itemKeys[i] : null,
           onTap: () => widget.onChanged(opt.value),
           splashFactory: NoSplash.splashFactory,
           splashColor: Colors.transparent,
@@ -142,7 +149,9 @@ class _TsundokuSegmentedControlState<T>
           hoverColor: Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: widget.animateSelection
+                ? const Duration(milliseconds: 160)
+                : Duration.zero,
             curve: Curves.easeOutCubic,
             height: widget.itemHeight,
             alignment: widget.itemHeight != null ? Alignment.center : null,
@@ -211,7 +220,7 @@ class _TsundokuSegmentedControlState<T>
     }
 
     final content = Stack(
-      key: _stackKey,
+      key: widget.animateSelection ? _stackKey : null,
       children: [
         if (hasMeasuredPill)
           AnimatedPositioned(

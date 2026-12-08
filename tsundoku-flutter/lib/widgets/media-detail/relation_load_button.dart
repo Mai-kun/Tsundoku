@@ -120,65 +120,79 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
       spacing: 8, // gap-2
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        TsundokuPopoverMenu<String>(
-          id: 'relation-source',
-          options: [
-            for (final source in _sources)
-              PopoverOption(value: source.id, label: source.label),
-          ],
-          selected: _selected,
-          onSelect: (value) {
-            // Лейбл щёлкает на клик: await onLoad оставил бы триггер со
-            // старым источником, пока запрос в полёте.
-            if (value != _selected) {
-              setState(() => _selected = value);
-              widget.onLoad(value, force: true);
-            }
-          },
-          label: isRu ? 'Источник связанных' : 'Related source',
-          placement: PopoverPlacement.bottomEnd,
-          trigger: (context, ctx) => IgnorePointer(
-            child: Container(
-              height: 32, // h-8
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10), // px-2.5
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
-                border: Border.all(
-                    color: Colors.white.withAlpha(21)), // /[0.08]
-                color: const Color(0xFF1C202B), // bg-[#1c202b]
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.link2,
-                      size: 13, color: th.accentSoft), // accent-soft
-                  const SizedBox(width: 8), // gap-2
-                  Flexible(
-                    child: Text(
-                      '${isRu ? 'Источник' : 'Source'}: $_selectedLabel',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600, // font-semibold
-                        color: Color(0xFFE2E8F0), // text-slate-200
-                      ),
-                    ),
+        ExcludeFocus(
+          excluding: widget.loading,
+          child: AbsorbPointer(
+            absorbing: widget.loading,
+            child: TsundokuPopoverMenu<String>(
+              id: 'relation-source',
+              options: [
+                for (final source in _sources)
+                  PopoverOption(value: source.id, label: source.label),
+              ],
+              selected: _selected,
+              onSelect: (value) {
+                // Лейбл щёлкает на клик: await onLoad оставил бы триггер со
+                // старым источником, пока запрос в полёте.
+                if (!widget.loading && value != _selected) {
+                  setState(() => _selected = value);
+                  widget.onLoad(value, force: true);
+                }
+              },
+              label: isRu ? 'Источник связанных' : 'Related source',
+              placement: PopoverPlacement.bottomEnd,
+              trigger: (context, ctx) => IgnorePointer(
+                child: Container(
+                  height: 32, // h-8
+                  padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6), // rounded-md
+                    border: Border.all(
+                      color: Colors.white.withAlpha(21),
+                    ), // /[0.08]
+                    color: const Color(0xFF1C202B), // bg-[#1c202b]
                   ),
-                  if (widget.loading) ...[
-                    const SizedBox(width: 8),
-                    const SizedBox(
-                      width: 13,
-                      height: 13,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Color(0xFF10B981)),
-                    ),
-                  ],
-                  const SizedBox(width: 8),
-                  Icon(LucideIcons.chevronDown,
-                      size: 13, color: const Color(0xFF94A3B8)), // slate-400
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.link2,
+                        size: 13,
+                        color: th.accentSoft,
+                      ), // accent-soft
+                      const SizedBox(width: 8), // gap-2
+                      Flexible(
+                        child: Text(
+                          '${isRu ? 'Источник' : 'Source'}: $_selectedLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12, // text-xs
+                            fontWeight: FontWeight.w600, // font-semibold
+                            color: Color(0xFFE2E8F0), // text-slate-200
+                          ),
+                        ),
+                      ),
+                      if (widget.loading) ...[
+                        const SizedBox(width: 8),
+                        const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF10B981),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      Icon(
+                        LucideIcons.chevronDown,
+                        size: 13,
+                        color: const Color(0xFF94A3B8),
+                      ), // slate-400
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

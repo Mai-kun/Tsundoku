@@ -96,6 +96,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     );
 
     final previousJson = widget.media.quotesJson;
+    final update = widget.onQuotesJsonChanged;
     final nextQuotes = [newQuote, ..._quotes];
     final nextJson = _encodeQuotes(nextQuotes);
 
@@ -106,16 +107,16 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
       _isAdding = false;
       _isSaving = true;
     });
-    widget.onQuotesJsonChanged?.call(nextJson);
+    update?.call(nextJson);
 
     try {
       await ref
           .read(apiClientProvider)
           .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
     } catch (error) {
+      update?.call(previousJson ?? '');
       if (!mounted) return;
       setState(() => _quotes = _parseQuotes(previousJson));
-      widget.onQuotesJsonChanged?.call(previousJson ?? '');
       _errorToast(error);
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -123,23 +124,30 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
   }
 
   Future<void> _handleDelete(String id) async {
+    if (_isSaving) return;
     final previousJson = widget.media.quotesJson;
+    final update = widget.onQuotesJsonChanged;
     final nextQuotes =
         _quotes.where((q) => q.id != id).toList();
     final nextJson = _encodeQuotes(nextQuotes);
 
-    setState(() => _quotes = nextQuotes);
-    widget.onQuotesJsonChanged?.call(nextJson);
+    setState(() {
+      _isSaving = true;
+      _quotes = nextQuotes;
+    });
+    update?.call(nextJson);
 
     try {
       await ref
           .read(apiClientProvider)
           .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
     } catch (error) {
+      update?.call(previousJson ?? '');
       if (!mounted) return;
       setState(() => _quotes = _parseQuotes(previousJson));
-      widget.onQuotesJsonChanged?.call(previousJson ?? '');
       _errorToast(error);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 

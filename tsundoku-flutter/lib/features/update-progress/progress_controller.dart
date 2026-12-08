@@ -4,10 +4,13 @@
 /// TS-мутация item → copyWithFields (решение #14): колбеки получают копии.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
 import '../../shared/api/api.dart';
+import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
 import '../../shared/utils/progress_debounce.dart';
@@ -49,11 +52,12 @@ class CardProgressOptions {
 class CardProgressState {
   int _currentProgress;
   int _committedProgress;
-  int? _pendingSnapshot;
+  void Function()? _onProgressSaved;
   Object? _error;
   /// True while a scheduled step is newer than the tracked item's progress
   /// field.
   bool _hasOptimisticProgress = false;
+  bool _disposed = false;
   MediaItem? _trackedItem;
   late final ProgressDebouncer _debounce;
   final List<void Function()> _changeListeners = <void Function()>[];
@@ -71,42 +75,43 @@ class CardProgressState {
   }
 
   CardProgressState(this.options) : _currentProgress = 0, _committedProgress = 0 {
+    final optimistic = options.ref.read(optimisticProgressProvider.notifier);
     _currentProgress = readCardProgress(options.getItem());
     _committedProgress = _currentProgress;
-    _debounce = ProgressDebouncer(ProgressDebounceOptions(
-      // Замыкания на this: состояние контроллера доступно в момент вызова.
-      delay: options.delayOverride,
-      send: (id, value) async {
-        final sender = options.getOnProgress();
-        if (sender != null) {
-          await sender(id, value);
-        }
-      },
-      buildRequest: (id, value) => ProgressRequest(
-          url: '/api/media/$id/progress', body: {'currentProgress': value}),
-      onCommitted: (value) {
-        _committedProgress = value;
-        _hasOptimisticProgress = false;
-        options.ref
-            .read(optimisticProgressProvider.notifier)
-            .resolve(_trackedItem?.id ?? '', value);
-        if (_currentProgress == value) {
-          options.getOnProgressCommitted()();
-        }
-        _notifyChanged();
-      },
-      onError: (failure) {
-        _currentProgress = _pendingSnapshot ?? _committedProgress;
-        _committedProgress = _currentProgress;
-        _pendingSnapshot = null;
-        _hasOptimisticProgress = false;
-        options.ref
-            .read(optimisticProgressProvider.notifier)
-            .clear(_trackedItem?.id ?? '');
-        _error = failure;
-        _notifyChanged();
-      },
-    ));
+    _debounce = ProgressDebouncer(
+      ProgressDebounceOptions(
+        // Замыкания на this: состояние контроллера доступно в момент вызова.
+        delay: options.delayOverride,
+        send: (id, value) async {
+          final sender = options.getOnProgress();
+          if (sender != null) {
+            await sender(id, value);
+          }
+        },
+        onCommitted: (id, value) {
+          if (!optimistic.isActive) return;
+          _committedProgress = value;
+          options.ref
+              .read(optimisticProgressProvider.notifier)
+              .resolve(id, value);
+          if (_currentProgress == value) {
+            _hasOptimisticProgress = false;
+            _onProgressSaved?.call();
+          }
+          if (!_disposed) _notifyChanged();
+        },
+        onError: (id, failure) {
+          if (!optimistic.isActive || _debounce.hasPending) return;
+          _currentProgress = _committedProgress;
+          _committedProgress = _currentProgress;
+          _hasOptimisticProgress = false;
+          options.ref.read(optimisticProgressProvider.notifier).clear(id);
+          updateCachedDetailProgressRef(options.ref, id, _currentProgress);
+          _error = failure;
+          if (!_disposed) _notifyChanged();
+        },
+      ),
+    );
   }
 
   /// Аналог $effect(getItem): an in-flight optimistic step is newer than the
@@ -121,7 +126,6 @@ class CardProgressState {
             .reconcile(item.id, readCardProgress(item));
         _committedProgress = readCardProgress(item);
       }
-      _pendingSnapshot = null;
       _notifyChanged();
     }
   }
@@ -129,7 +133,8 @@ class CardProgressState {
   /// Аналог $effect(() => () => debounce.flush(true)) — при уничтожении
   /// контроллера.
   void dispose() {
-    _debounce.flush(keepalive: true);
+    _disposed = true;
+    unawaited(_debounce.flush());
   }
 
   int get value => _currentProgress;
@@ -139,19 +144,23 @@ class CardProgressState {
   /// previous status are persisted — exactly what the server stores after an
   /// F5.
   void _revertPromotion(MediaItem target, MediaStatus previousStatus) {
-    _debounce.cancel();
+    final writing = _debounce.cancel();
     options.ref.read(optimisticProgressProvider.notifier).clear(target.id);
-    _pendingSnapshot = null;
     _currentProgress = 0;
     _committedProgress = 0;
     _hasOptimisticProgress = false;
     _trackedItem = writeCardProgress(target, 0);
     updateCachedDetailProgressRef(options.ref, target.id, 0);
     final api = options.ref.read(apiClientProvider);
-    api.setProgress(target.id, 0).then((_) {
-      return api.updateStatus(target.id, previousStatus);
-    }).catchError((Object failure) {});
-    options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
+    writing
+        .then((_) => api.setProgress(target.id, 0))
+        .then((_) {
+          return api.updateStatus(target.id, previousStatus);
+        })
+        .catchError((Object failure) {});
+    if (!_disposed) {
+      options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
+    }
     _notifyChanged();
   }
 
@@ -160,25 +169,35 @@ class CardProgressState {
   /// restored.
   void _keepProgressOnly(
       MediaItem target, MediaStatus previousStatus, int value) {
-    _debounce.cancel();
-    _pendingSnapshot = null;
+    final writing = _debounce.cancel();
+    value = _currentProgress;
     _committedProgress = value;
     _hasOptimisticProgress = false;
-    _trackedItem = target.copyWithFields(status: previousStatus);
+    _trackedItem = writeCardProgress(
+      target,
+      value,
+    ).copyWithFields(status: previousStatus);
     final api = options.ref.read(apiClientProvider);
-    api.setProgress(target.id, value).then((_) {
-      options.ref
-          .read(optimisticProgressProvider.notifier)
-          .resolve(target.id, value);
-    }).catchError((Object failure) {});
-    api.updateStatus(target.id, previousStatus).catchError((Object failure) {});
-    options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
+    writing
+        .then((_) => api.setProgress(target.id, value))
+        .then((_) {
+          options.ref
+              .read(optimisticProgressProvider.notifier)
+              .resolve(target.id, value);
+          return api.updateStatus(target.id, previousStatus);
+        })
+        .catchError((Object failure) {});
+    if (!_disposed) {
+      options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
+    }
     _notifyChanged();
   }
 
   void step(int delta) {
-    final item = options.getItem();
-    if (options.getOnProgress() == null || !supportsProgressStepper(item)) return;
+    final item = _trackedItem ?? options.getItem();
+    final sender = options.getOnProgress();
+    if (sender == null || !supportsProgressStepper(item)) return;
+    final api = options.ref.read(apiClientProvider);
 
     final next = nextCardProgress(item, _currentProgress, delta);
     if (next == _currentProgress) return;
@@ -204,18 +223,20 @@ class CardProgressState {
         updateStatus: (id, status) =>
             options.ref.read(apiClientProvider).updateStatus(id, status),
       );
-      notifyAutoInProgress(flipped, previousStatus,
-          show: options.showPromotionToast,
-          handlers: StatusPromotionHandlers(
-            undo: () => _revertPromotion(flipped, previousStatus),
-            keepStatus: () => _keepProgressOnly(flipped, previousStatus, next),
-          ));
+      notifyAutoInProgress(
+        flipped,
+        previousStatus,
+        show: options.showPromotionToast,
+        t: options.ref.read(tProvider),
+        handlers: StatusPromotionHandlers(
+          undo: () => _revertPromotion(flipped, previousStatus),
+          keepStatus: () => _keepProgressOnly(flipped, previousStatus, next),
+        ),
+      );
       _trackedItem = flipped;
     } else {
       _trackedItem = steppedItem;
     }
-
-    _pendingSnapshot ??= _committedProgress;
 
     _currentProgress = next;
     _hasOptimisticProgress = true;
@@ -224,7 +245,13 @@ class CardProgressState {
     // The cached detail payload (hover prefetch) would otherwise open the
     // detail screen with the pre-step number and snap only after refetch.
     updateCachedDetailProgressRef(options.ref, item.id, next);
-    _debounce.schedule(item.id, next);
+    _onProgressSaved = options.getOnProgressCommitted();
+    _debounce.schedule(
+      item.id,
+      next,
+      send: (id, value) =>
+          _disposed ? api.setProgress(id, value) : sender(id, value),
+    );
     _notifyChanged();
   }
 }

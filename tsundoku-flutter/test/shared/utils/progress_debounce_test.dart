@@ -1,22 +1,75 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:tsundoku_flutter/shared/utils/progress_debounce.dart';
 
 /// Полный цикл дебаунса прогресса: burst → один send → commit/error →
-/// flush → cancel → keepalive.
+/// flush → cancel → lifecycle.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('hiding the app flushes through the authenticated sender', (
+    tester,
+  ) async {
+    final sends = <int>[];
+    final debouncer = ProgressDebouncer(
+      ProgressDebounceOptions(
+        send: (_, value) async => sends.add(value),
+        onCommitted: (_, _) {},
+      ),
+    );
+
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(
+      () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    debouncer.schedule('m1', 18);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+
+    expect(sends, [18]);
+  });
+
+  test('a second flush waits for the previous write', () async {
+    final firstWrite = Completer<void>();
+    final started = <int>[];
+    final committed = <int>[];
+    final debouncer = ProgressDebouncer(
+      ProgressDebounceOptions(
+        send: (_, value) async {
+          started.add(value);
+          if (value == 1) await firstWrite.future;
+        },
+        onCommitted: (_, value) => committed.add(value),
+      ),
+    );
+
+    debouncer.schedule('m1', 1);
+    final first = debouncer.flush();
+    debouncer.schedule('m1', 2);
+    final second = debouncer.flush();
+    expect(started, [1]);
+
+    firstWrite.complete();
+    await Future.wait([first, second]);
+    expect(committed, [1, 2]);
+  });
+
   test('burst кликов сворачивается в один send после 3s', () {
     fakeAsync((async) {
       final sends = <String, int>{};
       final committed = <int>[];
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          sends[id] = value;
-        },
-        buildRequest: (id, value) =>
-            const ProgressRequest(url: '/api/media/m1/progress', body: null),
-        onCommitted: committed.add,
-      ));
+      final debouncer = ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {
+            sends[id] = value;
+          },
+          onCommitted: (_, value) => committed.add(value),
+        ),
+      );
 
       debouncer.schedule('m1', 5);
       debouncer.schedule('m1', 6);
@@ -35,13 +88,14 @@ void main() {
   test('flush: немедленная отправка без ожидания delay', () {
     fakeAsync((async) {
       final sends = <String, int>{};
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          sends[id] = value;
-        },
-        buildRequest: (id, value) => const ProgressRequest(url: '/x', body: 1),
-        onCommitted: (_) {},
-      ));
+      final debouncer = ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {
+            sends[id] = value;
+          },
+          onCommitted: (_, _) {},
+        ),
+      );
 
       debouncer.schedule('m1', 10);
       // flush вызывается снаружи — Future завершается микротасками:
@@ -56,13 +110,14 @@ void main() {
   test('flush после timeout не отправляет второй раз', () {
     fakeAsync((async) {
       final sends = <String, int>{};
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          sends[id] = value;
-        },
-        buildRequest: (id, value) => const ProgressRequest(url: '/x', body: 1),
-        onCommitted: (_) {},
-      ));
+      final debouncer = ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {
+            sends[id] = value;
+          },
+          onCommitted: (_, _) {},
+        ),
+      );
 
       debouncer.schedule('m1', 3);
       async.elapse(const Duration(seconds: 3));
@@ -77,13 +132,14 @@ void main() {
   test('cancel: запланированная запись не отправляется (undo)', () {
     fakeAsync((async) {
       final sends = <String, int>{};
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          sends[id] = value;
-        },
-        buildRequest: (id, value) => const ProgressRequest(url: '/x', body: 1),
-        onCommitted: (_) {},
-      ));
+      final debouncer = ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {
+            sends[id] = value;
+          },
+          onCommitted: (_, _) {},
+        ),
+      );
 
       debouncer.schedule('m1', 9);
       debouncer.cancel();
@@ -93,58 +149,23 @@ void main() {
     });
   });
 
-  test('keepalive-флаш: buildRequest → keepaliveSender; пустой url скипается',
-      () {
-    fakeAsync((async) {
-      final keepalive = <String, Object?>{};
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {},
-        buildRequest: (id, value) =>
-            ProgressRequest(url: '/api/media/$id/progress', body: value),
-        onCommitted: (_) {},
-        keepaliveSender: (request) async {
-          keepalive[request.url] = request.body;
-        },
-      ));
-
-      debouncer.schedule('m1', 12);
-      debouncer.flush(keepalive: true);
-      async.flushMicrotasks();
-      async.flushMicrotasks();
-      expect(keepalive['/api/media/m1/progress'], 12);
-
-      // Пустой url — пропуск:
-      final empty = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {},
-        buildRequest: (id, value) => const ProgressRequest(url: '', body: null),
-        onCommitted: (_) {},
-        keepaliveSender: (request) async {
-          keepalive['should-not-happen'] = null;
-        },
-      ));
-      empty.schedule('m2', 1);
-      empty.flush(keepalive: true);
-      async.flushMicrotasks();
-      async.flushMicrotasks();
-      expect(keepalive.containsKey('should-not-happen'), isFalse);
-    });
-  });
-
-  test('send: ошибка → onError, onCommitted не вызывается; при повторном — ок',
-      () {
-    fakeAsync((async) {
-      var attempts = 0;
-      Object? caught;
-      final committed = <int>[];
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          attempts += 1;
-          throw StateError('network down');
-        },
-        buildRequest: (id, value) => const ProgressRequest(url: '/x', body: 1),
-        onCommitted: committed.add,
-        onError: (error) => caught = error,
-      ));
+  test(
+    'send: ошибка → onError, onCommitted не вызывается; при повторном — ок',
+    () {
+      fakeAsync((async) {
+        var attempts = 0;
+        Object? caught;
+        final committed = <int>[];
+        final debouncer = ProgressDebouncer(
+          ProgressDebounceOptions(
+            send: (id, value) async {
+              attempts += 1;
+              throw StateError('network down');
+            },
+            onCommitted: (_, value) => committed.add(value),
+            onError: (_, error) => caught = error,
+          ),
+        );
 
       debouncer.schedule('m1', 4);
       async.elapse(const Duration(seconds: 3));
@@ -157,13 +178,14 @@ void main() {
   test('sending-флаг: повторный flush не дублирует отправку', () {
     fakeAsync((async) {
       final sends = <String, int>{};
-      final debouncer = ProgressDebouncer(ProgressDebounceOptions(
-        send: (id, value) async {
-          sends[id] = value;
-        },
-        buildRequest: (id, value) => const ProgressRequest(url: '/x', body: 1),
-        onCommitted: (_) {},
-      ));
+      final debouncer = ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {
+            sends[id] = value;
+          },
+          onCommitted: (_, _) {},
+        ),
+      );
 
       debouncer.schedule('m1', 2);
       // Первый flush снимает pending и запускает отправку (send стартует

@@ -13,6 +13,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -279,7 +280,9 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
                     deleteLabel: t.detail.filesDelete,
                     icon: _iconFor(attachment.fileName),
                     sizeText: formatLocalizedFileSize(t, attachment.fileSizeBytes),
-                    onOpen: () => _open(attachment),
+                    onOpen: ref.watch(serverConnectionsProvider).isLocalServer
+                        ? () => _open(attachment)
+                        : null,
                     onDownload: () => _download(attachment),
                     onDelete: () => _remove(attachment),
                   ),
@@ -373,7 +376,7 @@ class _FileRow extends StatefulWidget {
   final String deleteLabel;
   final IconData icon;
   final String sizeText;
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
   final VoidCallback onDownload;
   final VoidCallback onDelete;
 
@@ -445,16 +448,16 @@ class _FileRowState extends State<_FileRow> {
               ),
             ),
             const SizedBox(width: 12),
-            _FileIconButton(
-              icon: widget.busy
-                  ? null // спиннер
-                  : LucideIcons.eye,
-              busy: widget.busy,
-              tooltip: widget.openLabel,
-              th: th,
-              onTap: widget.busy ? null : widget.onOpen,
-            ),
-            const SizedBox(width: 6), // gap-1.5
+            if (widget.onOpen != null) ...[
+              _FileIconButton(
+                icon: widget.busy ? null : LucideIcons.eye,
+                busy: widget.busy,
+                tooltip: widget.openLabel,
+                th: th,
+                onTap: widget.busy ? null : widget.onOpen,
+              ),
+              const SizedBox(width: 6),
+            ],
             _FileIconButton(
               icon: LucideIcons.download,
               busy: false,

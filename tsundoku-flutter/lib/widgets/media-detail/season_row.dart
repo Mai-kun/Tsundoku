@@ -43,20 +43,19 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
   late int _committedEpisode = widget.season.currentEpisode;
   int? _pendingSnapshot;
   Object? _mutationError;
+  VoidCallback? _onProgressSaved;
   late final ProgressDebouncer _progressDebounce = ProgressDebouncer(
     ProgressDebounceOptions(
       send: (id, value) => widget.onProgress(id, value),
-      buildRequest: (id, value) => ProgressRequest(
-        url: '/api/seasons/$id/progress',
-        body: {'currentEpisode': value},
-      ),
-      onCommitted: (value) {
+      onCommitted: (_, value) {
         _committedEpisode = value;
         if (_currentEpisode == value) {
-          widget.onProgressCommitted();
+          _pendingSnapshot = null;
+          _onProgressSaved?.call();
         }
       },
-      onError: (error) {
+      onError: (_, error) {
+        if (_progressDebounce.hasPending) return;
         _currentEpisode = _pendingSnapshot ?? _committedEpisode;
         _committedEpisode = _currentEpisode;
         _pendingSnapshot = null;
@@ -77,6 +76,10 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
     super.didUpdateWidget(oldWidget);
     if (widget.season != _trackedSeason) {
       _trackedSeason = widget.season;
+      if (oldWidget.season.id == widget.season.id &&
+          _currentEpisode != _committedEpisode) {
+        return;
+      }
       _currentEpisode = widget.season.currentEpisode;
       _committedEpisode = widget.season.currentEpisode;
       _pendingSnapshot = null;
@@ -86,12 +89,8 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
 
   @override
   void dispose() {
-    unawaitedFlush();
+    unawaited(_progressDebounce.flush());
     super.dispose();
-  }
-
-  void unawaitedFlush() {
-    _progressDebounce.flush(keepalive: true);
   }
 
   String _format(int value, Locale locale) =>
@@ -107,7 +106,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       _currentEpisode = next;
       _mutationError = null;
     });
-    _progressDebounce.schedule(widget.season.id, next);
+    final write = widget.onProgress;
+    _onProgressSaved = widget.onProgressCommitted;
+    _progressDebounce.schedule(widget.season.id, next, send: write);
   }
 
   @override

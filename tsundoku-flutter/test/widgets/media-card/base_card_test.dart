@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
@@ -184,33 +185,38 @@ void main() {
     );
   });
 
-  testWidgets('правый клик → контекст-меню с полным набором пунктов',
-      (tester) async {
-    await pumpCard(tester);
-    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-    await tester.pump();
+  testWidgets(
+    'правый клик без локального сервера скрывает действия проводника',
+    (tester) async {
+      await pumpCard(tester);
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pump();
 
-    final state = container.read(contextMenuStoreProvider);
-    expect(state.isOpen, isTrue);
-    final ids = state.items.map((i) => i.id).toList();
-    expect(ids, containsAll([
-      'edit',
-      'status',
-      'add-to-list',
-      'copy-title',
-      'separator-poster',
-      'open-title-folder',
-      'separator1',
-      'delete',
-    ]));
-    // delete: danger + holdToDelete (hold = подтверждение).
-    final delete = state.items.firstWhere((i) => i.id == 'delete');
-    expect(delete.kind, 'danger');
-    expect(delete.holdToDelete, isTrue);
-    // status-подменю: 4 пункта (onHold в меню отсутствует — 1-в-1).
-    final statusItem = state.items.firstWhere((i) => i.id == 'status');
-    expect(statusItem.children, hasLength(4));
-  });
+      final state = container.read(contextMenuStoreProvider);
+      expect(state.isOpen, isTrue);
+      final ids = state.items.map((i) => i.id).toList();
+      expect(
+        ids,
+        containsAll([
+          'edit',
+          'status',
+          'add-to-list',
+          'copy-title',
+          'separator-poster',
+          'separator1',
+          'delete',
+        ]),
+      );
+      expect(ids, isNot(contains('open-title-folder')));
+      // delete: danger + holdToDelete (hold = подтверждение).
+      final delete = state.items.firstWhere((i) => i.id == 'delete');
+      expect(delete.kind, 'danger');
+      expect(delete.holdToDelete, isTrue);
+      // status-подменю: 4 пункта (onHold в меню отсутствует — 1-в-1).
+      final statusItem = state.items.firstWhere((i) => i.id == 'status');
+      expect(statusItem.children, hasLength(4));
+    },
+  );
 
   testWidgets('статус-пункт подменю → onStatusChange(item, completed)',
       (tester) async {
@@ -243,24 +249,26 @@ void main() {
     expect(statusCalls, [MediaStatus.completed]);
   });
 
-  testWidgets('кнопка удаления на карточке отсутствует; удаление работает через контекст-меню',
-      (tester) async {
+  testWidgets('кнопка удаления на карточке запрашивает подтверждение', (
+    tester,
+  ) async {
     await pumpCard(tester);
     final center = tester.getCenter(find.byType(BaseCard));
     final gesture = await tester.createGesture(
-        kind: PointerDeviceKind.mouse, pointer: 7);
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel(RegExp('Удалить')), findsNothing);
-
-    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.tap(find.byIcon(LucideIcons.trash2));
     await tester.pump();
-    final state = container.read(contextMenuStoreProvider);
-    final deleteItem = state.items.firstWhere((i) => i.id == 'delete');
-    await Future<void>.sync(() => deleteItem.action!());
+    expect(deleteCount, 0);
+    await container
+        .read(confirmDialogProvider.notifier)
+        .settle(true, ConfirmRemember.none);
     await tester.pumpAndSettle();
     expect(deleteCount, 1);
   });

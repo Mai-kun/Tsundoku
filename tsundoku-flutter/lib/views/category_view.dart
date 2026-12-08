@@ -17,7 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/filter-and-sort/filter_bar.dart';
-import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../shared/api/api.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
@@ -190,29 +189,6 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   /// Вью не активна — эффекты не гоняются (Svelte рендерит только active).
   @override
   Widget build(BuildContext context) {
-    // Реактивный тихий рефетч во время и при завершении фоновых задач (в т.ч. в IndexedStack).
-    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
-      final prevActive = previous?.jobs.any(isActiveJob) ?? false;
-      final nextActive = next.jobs.any(isActiveJob);
-      final settledChanged =
-          previous != null && next.settledVersion != previous.settledVersion;
-      final progressChanged =
-          previous != null && next.progressVersion != previous.progressVersion;
-      final activeDropped = prevActive && !nextActive;
-      if (settledChanged || progressChanged || activeDropped) {
-        if (settledChanged || activeDropped) {
-          _stuckReloadTimer?.cancel();
-          _stuckReloadTimer = null;
-        }
-        categoryCache.clear();
-        _lastFetchEffectKey = null;
-        if (!widget.active) return;
-        ref.read(mediaDetailCacheProvider).clear();
-        PaintingBinding.instance.imageCache.clear();
-        _refresh();
-      }
-    });
-
     if (!widget.active) return const SliverToBoxAdapter(child: SizedBox.shrink());
 
     final sortPriorities =
@@ -221,7 +197,10 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     // $effect (fetch): смена категории/refreshKey → invalidate; search/primary sort
     // пересобирают; promotedCategories() — пересборка при смене снимка.
     ref.listen(navigationCategoriesProvider, (_, _) {});
-    _runFetchEffect(sortPriorities);
+    final settled = ref.watch(
+      jobsClientProvider.select((s) => s.settledVersion),
+    );
+    _runFetchEffect(sortPriorities, settled);
     _runStuckReloadEffect();
 
     if (!identical(_memoItems, _allItems) ||
@@ -377,9 +356,10 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   }
 
   /// $effect: загрузка/инвалидация кэша.
-  void _runFetchEffect(List<SortRule> sortPriorities) {
+  void _runFetchEffect(List<SortRule> sortPriorities, int settled) {
     final promoted = ref.read(navigationCategoriesProvider);
-    final key = '${widget.category}|${widget.refreshKey}|$_search|${_primarySortKey(sortPriorities)}|'
+    final key =
+        '${widget.category}|${widget.refreshKey}|$settled|$_search|${_primarySortKey(sortPriorities)}|'
         '${promoted.map((p) => p.id).join(',')}';
     if (key == _lastFetchEffectKey) return;
     _lastFetchEffectKey = key;
@@ -463,15 +443,15 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
       final page = await ref.read(apiClientProvider).getMediaWithCount(filters);
       if (!mounted) return;
       if (sequence == _requestSequence) {
-        final found = page.items;
+        final found = reconcileListProgress(
+          ProviderScope.containerOf(context, listen: false),
+          page.items,
+        );
         setState(() {
           _loading = false;
           _refreshing = false;
           _totalCount = page.totalCount;
           if (_isSameSnapshot(_allItems, found)) return;
-          // Anti-stale: pending optimistic значения штампуются на новые items.
-          reconcileListProgress(
-              ProviderScope.containerOf(context, listen: false), found);
           _allItems = found;
           if (_search.trim().isEmpty) {
             categoryCache.set(widget.category, found);
@@ -625,20 +605,28 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   }
 
   void _stepEpisode(MediaItem item, int newWatched) {
-    if (item.type != MediaType.tvshow) return;
-    // Контроллер владеет optimistic-значением и PUT; зеркало на прокси-
-    // объект грида — абсолют, не дельта (иначе двойной счёт кликов).
-    ref
-        .read(optimisticProgressProvider.notifier)
-        .reconcile(item.id, newWatched);
+    if (!mounted || item.type != MediaType.tvshow) return;
+    setState(() {
+      _allItems = [
+        for (final x in _allItems)
+          if (x.id == item.id)
+            x.copyWithFields(totalEpisodesWatched: newWatched)
+          else
+            x,
+      ];
+      if (_search.trim().isEmpty) categoryCache.set(widget.category, _allItems);
+    });
   }
 
   void _handleItemStatusChange(MediaItem item, MediaStatus newStatus) {
+    if (!mounted) return;
     setState(() {
       _allItems = _allItems
-          .map((x) => x.id == item.id ? x.copyWithFields(status: newStatus) : x)
+          .map(
+            (x) => x.id == item.id ? item.copyWithFields(status: newStatus) : x,
+          )
           .toList();
-      categoryCache.set(widget.category, _allItems);
+      if (_search.trim().isEmpty) categoryCache.set(widget.category, _allItems);
     });
   }
 

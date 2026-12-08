@@ -38,6 +38,8 @@ class OptimisticProgressState {
 }
 
 class OptimisticProgressController extends Notifier<OptimisticProgressState> {
+  bool get isActive => ref.mounted;
+
   @override
   OptimisticProgressState build() => const OptimisticProgressState();
 

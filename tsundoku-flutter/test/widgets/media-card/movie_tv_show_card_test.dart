@@ -8,9 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/features/update-progress/series_progress_controller.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
+import 'package:tsundoku_flutter/shared/utils/progress_debounce.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
 import 'package:tsundoku_flutter/widgets/media-card/movie_card.dart';
@@ -148,6 +151,68 @@ void main() {
   });
 
   group('TvShowCard', () {
+    test('a rapid episode burst crosses seasons and promotes once', () async {
+      final item = mediaItem('tvshow', {
+        'status': 0,
+        'totalEpisodesWatched': 0,
+        'totalEpisodesCount': 3,
+      });
+      final apiAdapter = StubAdapter((options) {
+        if (options.method != 'GET') return jsonBody(null, 204);
+        return jsonBody({
+          ...item.toJson(),
+          'seasons': [
+            for (var index = 1; index <= 3; index++)
+              {
+                'id': 's$index',
+                'tvShowId': item.id,
+                'title': 'Season $index',
+                'seasonNumber': index,
+                'currentEpisode': 0,
+                'totalEpisodes': 1,
+                'status': 0,
+              },
+          ],
+        });
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5150'))
+        ..httpClientAdapter = apiAdapter;
+      final providers = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
+      addTearDown(providers.dispose);
+      final ctrl = providers.read(seriesProgressControllerProvider);
+      final statuses = <MediaStatus>[];
+      void recordStatus(MediaItem _, MediaStatus status) =>
+          statuses.add(status);
+
+      expect(ctrl.stepSeriesEpisodes(item, 1, onStatusChange: recordStatus), 1);
+      expect(ctrl.stepSeriesEpisodes(item, 1, onStatusChange: recordStatus), 2);
+      await flushPendingProgressWrites();
+
+      expect(statuses, [MediaStatus.inProgress]);
+      expect(
+        apiAdapter.seen
+            .where((request) => request.method == 'PUT')
+            .map((request) => {request.path: request.data}),
+        [
+          {
+            '/api/seasons/s1/progress': {'currentEpisode': 1},
+          },
+          {
+            '/api/seasons/s2/progress': {'currentEpisode': 1},
+          },
+          {
+            '/api/media/m1/status': {'status': MediaStatus.inProgress.value},
+          },
+        ],
+      );
+      final toast = providers.read(toastStoreProvider).single;
+      expect(toast.showOk, isTrue);
+      expect(toast.undo, isNotNull);
+      expect(toast.actions.single.id, 'keepStatus');
+    });
+
     testWidgets('подзаголовок: cardTypeLabel + seasonsCount', (tester) async {
       await pump(tester, TvShowCard(props: MediaCardProps(
         item: mediaItem('tvshow', {'seasonsCount': 4}),

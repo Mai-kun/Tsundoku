@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +22,6 @@ import '../entities/media/model/media_labels.dart';
 import '../entities/media/model/progress_rules.dart' show writeCardProgress;
 import '../entities/media/model/stale_triage.dart';
 import '../entities/media/model/time_budget.dart';
-import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
 import '../shared/api/jobs_client.dart';
@@ -30,14 +30,15 @@ import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
+import '../shared/ui/button.dart';
 import '../shared/ui/popover_menu.dart';
+import '../shared/ui/segmented_control.dart';
 import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/total_badge.dart';
 import '../shared/utils/swr_cache.dart';
 import '../shared/utils/ui_settings.dart';
 import '../views/category_model.dart' show LibrarySort;
-import '../views/category_view.dart' show categoryCache;
 import '../widgets/media-grid/media_grid.dart';
 
 class HomePayload {
@@ -59,6 +60,7 @@ final SwrCache<HomePayload> homeCache = SwrCache<HomePayload>();
 /// desktop) инкрементит, смонтированный HomeView слушает и отвечает пулом
 /// экрана (решение #41).
 final ValueNotifier<int> homeRandomPickSignal = ValueNotifier<int>(0);
+final homeSearchSignal = ValueNotifier<String?>(null);
 
 /// Home-local sort: `updated` leads with last activity.
 typedef HomeSort = String;
@@ -107,6 +109,7 @@ class HomeView extends ConsumerStatefulWidget {
   /// StaleBacklogModal (Фаза 5) — App подключит (решение #40).
   final VoidCallback? onOpenStaleBacklog;
   final bool initiallyOpenTimeBudget;
+  final bool active;
 
   const HomeView({
     super.key,
@@ -116,6 +119,7 @@ class HomeView extends ConsumerStatefulWidget {
     this.onEdit,
     this.onOpenStaleBacklog,
     this.initiallyOpenTimeBudget = false,
+    this.active = true,
   });
 
   @override
@@ -162,10 +166,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   void _randomPickListener() => _pickRandomTitle();
 
+  void _useSearchSignal() {
+    final query = homeSearchSignal.value;
+    if (query == null) return;
+    homeSearchSignal.value = null;
+    updateSearchQuery(query);
+  }
+
   @override
   void initState() {
     super.initState();
     homeRandomPickSignal.addListener(_randomPickListener);
+    homeSearchSignal.addListener(_useSearchSignal);
     final cached = homeCache.peek(homeKey);
     if (cached != null) {
       _inProgress = cached.inProgress;
@@ -184,6 +196,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   @override
   void dispose() {
     homeRandomPickSignal.removeListener(_randomPickListener);
+    homeSearchSignal.removeListener(_useSearchSignal);
     _searchDebounce?.cancel();
     _skeletonTimer?.cancel();
     _stuckReloadTimer?.cancel();
@@ -253,7 +266,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           return ((b.score ?? 0) - (a.score ?? 0)).round();
         }
         if (currentSort == 'title') {
-          return a.title.compareTo(b.title);
+          return _compareTitles(a.title, b.title);
         }
         final ta = timestamps![a.id] ?? 0;
         final tb = timestamps[b.id] ?? 0;
@@ -293,7 +306,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           return ((b.score ?? 0) - (a.score ?? 0)).round();
         }
         if (currentSort == 'title') {
-          return a.title.compareTo(b.title);
+          return _compareTitles(a.title, b.title);
         }
         final ta = timestamps![a.id] ?? 0;
         final tb = timestamps[b.id] ?? 0;
@@ -309,8 +322,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
   int get _sectionRows => MediaQuery.sizeOf(context).width < 1024 ? 5 : 3;
   int get _sectionLimit => _sectionColumns * _sectionRows;
 
-  bool _matchesSearch(MediaItem item, String query) =>
-      _matchesLowerNeedle(item, query.trim().toLowerCase());
+  int _compareTitles(String a, String b) {
+    final left = a.toLowerCase();
+    final right = b.toLowerCase();
+    final primary = left
+        .replaceAll('ё', 'е')
+        .compareTo(right.replaceAll('ё', 'е'));
+    return primary != 0 ? primary : left.compareTo(right);
+  }
 
   bool _matchesLowerNeedle(MediaItem item, String needle) {
     if (needle.isEmpty) return true;
@@ -364,33 +383,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
 
-    // 200ms debounce поиска.
-    ref.listen(_homeSearchDebounceProvider, (_, _) {});
-
-    // Реактивный тихий рефетч во время и при завершении фоновых задач (в т.ч. в IndexedStack).
-    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
-      final prevActive = previous?.jobs.any(isActiveJob) ?? false;
-      final nextActive = next.jobs.any(isActiveJob);
-      final settledChanged =
-          previous != null && next.settledVersion != previous.settledVersion;
-      final progressChanged =
-          previous != null && next.progressVersion != previous.progressVersion;
-      final activeDropped = prevActive && !nextActive;
-      if (settledChanged || progressChanged || activeDropped) {
-        if (settledChanged || activeDropped) {
-          _stuckReloadTimer?.cancel();
-          _stuckReloadTimer = null;
-        }
-        homeCache.invalidate(homeKey);
-        categoryCache.clear();
-        ref.read(mediaDetailCacheProvider).clear();
-        PaintingBinding.instance.imageCache.clear();
-        _refresh();
-      }
-    });
+    if (!widget.active) {
+      _stuckReloadTimer?.cancel();
+      _stuckReloadTimer = null;
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
 
     // $effect(fetch) — гвард ключом зависимостей (решение #39).
-    _runFetchEffect();
+    final settled = ref.watch(
+      jobsClientProvider.select((s) => s.settledVersion),
+    );
+    _runFetchEffect(settled);
     _runStuckReloadEffect();
 
     final localeWire = ref.watch(i18nProvider).wire;
@@ -726,9 +729,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
   // ------------------------------------------------------------------
 
   /// $effect(fetch) — гвард ключом (решение #39).
-  void _runFetchEffect() {
+  void _runFetchEffect(int settled) {
     final promoted = ref.read(navigationCategoriesProvider);
-    final key = '${widget.refreshKey}|$_sort|$_groupByMode|'
+    final key =
+        '${widget.refreshKey}|$settled|$_sort|$_groupByMode|$_showAll|'
         '${promoted.map((p) => p.id).join(',')}';
     if (key == _lastFetchEffectKey) return;
     _lastFetchEffectKey = key;
@@ -816,21 +820,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
       if (sequence == _requestSequence) {
         _skeletonTimer?.cancel();
         _hasLoaded = true;
-        final active = results[0];
-        final planned = results[1];
-        final completed = results[2];
         final container = ProviderScope.containerOf(context, listen: false);
-        // Anti-stale: pending optimistic значения штампуются на входящие.
-        reconcileListProgress(container, active);
-        reconcileListProgress(container, planned);
-        reconcileListProgress(container, completed);
+        final active = reconcileListProgress(container, results[0]);
+        final planned = reconcileListProgress(container, results[1]);
+        final completed = reconcileListProgress(container, results[2]);
         // recentlyCompleted сортируется локально (rating/title/oldest/finish).
         completed.sort((left, right) {
           if (_sort == 'rating') {
             return ((right.score ?? 0) - (left.score ?? 0)).round();
           }
           if (_sort == 'title') {
-            return left.title.compareTo(right.title);
+            return _compareTitles(left.title, right.title);
           }
           if (_sort == 'oldest') {
             final leftTime = DateTime.tryParse(left.finishedAt ?? '') ??
@@ -969,14 +969,31 @@ class _HomeViewState extends ConsumerState<HomeView> {
   }
 
   void _stepEpisode(MediaItem item, int newWatched) {
-    if (item.type != MediaType.tvshow) return;
-    // Только рефреш идентичности секций (optimistic-стор владеет значением).
+    if (!mounted || item.type != MediaType.tvshow) return;
+    List<MediaItem> update(List<MediaItem> items) => [
+      for (final entry in items)
+        if (entry.id == item.id)
+          writeCardProgress(entry, newWatched)
+        else
+          entry,
+    ];
     setState(() {
-      _inProgress = [..._inProgress];
+      _inProgress = update(_inProgress);
+      _upNext = update(_upNext);
+      _recentlyCompleted = update(_recentlyCompleted);
+      homeCache.set(
+        homeKey,
+        HomePayload(
+          inProgress: _inProgress,
+          upNext: _upNext,
+          recentlyCompleted: _recentlyCompleted,
+        ),
+      );
     });
   }
 
   void _handleStatusChange(MediaItem item, MediaStatus newStatus) {
+    if (!mounted) return;
     setState(() {
       _inProgress = _inProgress.where((x) => x.id != item.id).toList();
       _upNext = _upNext.where((x) => x.id != item.id).toList();
@@ -1044,6 +1061,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   }
 
   void resetFilters() {
+    _searchDebounce?.cancel();
     setState(() {
       _searchQuery = '';
       _debouncedSearch = '';
@@ -1054,8 +1072,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   /// 🎲 «Что выбрать?»: случайный тайтл с экрана.
   void _pickRandomTitle() {
-    final pool = [..._displayInProgressSafe(), ..._upNextSafe()];
-    final source = pool.isNotEmpty ? pool : _recentlyCompleted;
+    final byStatus = [..._memoDisplayInProgress, ..._memoDisplayUpNext];
+    final source = switch (_groupByMode) {
+      homeGroupType => [for (final group in _memoTypeGroups) ...group.items],
+      homeGroupNone => _memoUnifiedList,
+      _ => byStatus.isNotEmpty ? byStatus : _memoDisplayCompleted,
+    };
     if (source.isEmpty) {
       showToast(
         ref,
@@ -1080,24 +1102,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
     widget.onOpen(pick);
   }
 
-  // display-списки для рандомайзера (без пересортировки — берём текущие).
-  List<MediaItem> _displayInProgressSafe() => _inProgress
-      .where((item) =>
-          _matchesSearch(item, _debouncedSearch) && _matchesCategory(item))
-      .toList();
-  List<MediaItem> _upNextSafe() => _upNext
-      .where((item) =>
-          _matchesSearch(item, _debouncedSearch) && _matchesCategory(item))
-      .toList();
-
   /// window-событие tsundoku:random-pick → в Dart вызывает App (контекст-меню
   /// desktop) через GlobalKey/state — колбек [randomPick] публичный.
   void randomPick() => _pickRandomTitle();
 }
-
-/// Провайдер-триггер поискового дебаунса (ref.listen в build — заглушка,
-/// реальный debounce в _SearchDelegate ниже).
-final _homeSearchDebounceProvider = Provider<int>((ref) => 0);
 
 /// 🕸 stale-бейдж: amber-кнопка «N устаревших».
 class _StaleBadge extends StatelessWidget {
@@ -1460,6 +1468,13 @@ class _ControlPanel extends ConsumerWidget {
                       openOnHover: true,
                       closeDelay: 220,
                       initiallyOpen: state.widget.initiallyOpenTimeBudget,
+                      footer: (_, footer) => _CustomTimeBudget(
+                        t: t,
+                        onApply: (value) {
+                          state.updateTimeBudget(value);
+                          footer.close();
+                        },
+                      ),
                       trigger: (context, ctx) => state._timeBudget != null
                           ? _PanelTextButton(
                               label: formatTimeBudgetChip(state._timeBudget!,
@@ -1594,7 +1609,7 @@ class _ControlPanel extends ConsumerWidget {
                       th: th,
                       icon: LucideIcons.search,
                       label: '"${state._debouncedSearch}"',
-                      onRemove: () => state.resetFilters(),
+                      onRemove: () => state.updateSearchQuery(''),
                     ),
                   if (state._selectedCategory != 'all')
                     _FilterChip(
@@ -1629,6 +1644,66 @@ class _ControlPanel extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _CustomTimeBudget extends StatefulWidget {
+  final Translations t;
+  final ValueChanged<int> onApply;
+
+  const _CustomTimeBudget({required this.t, required this.onApply});
+
+  @override
+  State<_CustomTimeBudget> createState() => _CustomTimeBudgetState();
+}
+
+class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
+  int? _amount;
+  int _minutesPerUnit = 1;
+
+  void _apply() {
+    final amount = _amount;
+    if (amount != null && amount > 0) widget.onApply(amount * _minutesPerUnit);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: TsundokuTextField(
+              placeholder: widget.t.timeBudget.customTimePlaceholder,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (value) =>
+                  setState(() => _amount = int.tryParse(value)),
+              onSubmitted: (_) => _apply(),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TsundokuSegmentedControl<int>(
+            value: _minutesPerUnit,
+            options: [
+              SegmentedOption(value: 1, label: widget.t.timeBudget.unitMin),
+              SegmentedOption(value: 60, label: widget.t.timeBudget.unitHours),
+            ],
+            onChanged: (value) => setState(() => _minutesPerUnit = value),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      TsundokuButton(
+        size: ButtonSize.sm,
+        onPressed: (_amount ?? 0) > 0 ? _apply : null,
+        child: Text(widget.t.timeBudget.applyCustomTime),
+      ),
+    ],
+  );
 }
 
 /// Панельные кнопки: bg-field border-white/10 rounded-lg h-9 (icon 18 /
@@ -1792,20 +1867,16 @@ class _HomeSearchField extends StatefulWidget {
 class _HomeSearchFieldState extends State<_HomeSearchField> {
   late final TextEditingController _controller =
       TextEditingController(text: widget.state._searchQuery);
-  Timer? _debounce;
-
   @override
   void didUpdateWidget(_HomeSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.state._searchQuery != oldWidget.state._searchQuery &&
-        widget.state._searchQuery != _controller.text) {
+    if (widget.state._searchQuery != _controller.text) {
       _controller.text = widget.state._searchQuery;
     }
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }

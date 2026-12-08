@@ -11,6 +11,7 @@ library;
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
@@ -72,23 +73,21 @@ void prefetchMediaDetail(PrefetchCache<MediaDetail> cache, TsundokuApi api, Stri
 class HoverPrefetchScheduler {
   final PrefetchCache<MediaDetail> cache;
   Timer? _hoverTimer;
-  bool _isScrolling = false;
-  Timer? _scrollTimer;
+  final _sinceScroll = clock.stopwatch();
 
   HoverPrefetchScheduler(this.cache);
 
   /// MediaGrid (Фаза 2) сообщает о прокрутке: гасит префетч на время скролла
   /// (+150 мс тишины) — аналог scroll-guard `#main-scroll`.
   void setScrolling() {
-    _isScrolling = true;
-    _scrollTimer?.cancel();
-    _scrollTimer = Timer(const Duration(milliseconds: 150), () {
-      _isScrolling = false;
-    });
+    _hoverTimer?.cancel();
+    _sinceScroll
+      ..reset()
+      ..start();
   }
 
   void schedule(String id, void Function(String id) prefetch) {
-    if (_isScrolling) return;
+    if (_sinceScroll.isRunning && _sinceScroll.elapsed < hoverIntent) return;
     _hoverTimer?.cancel();
     _hoverTimer = Timer(hoverIntent, () {
       prefetch(id);
@@ -97,7 +96,6 @@ class HoverPrefetchScheduler {
 
   void dispose() {
     _hoverTimer?.cancel();
-    _scrollTimer?.cancel();
   }
 }
 

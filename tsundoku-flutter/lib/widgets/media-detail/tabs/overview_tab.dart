@@ -58,6 +58,7 @@ class OverviewTab extends ConsumerWidget {
 
   /// После мутации linked-sources/files — родитель перечитывает карточку.
   final VoidCallback? onChanged;
+  final ValueChanged<String>? onQuotesJsonChanged;
   final void Function(MediaStatus status)? onChangeStatus;
 
   const OverviewTab({
@@ -82,6 +83,7 @@ class OverviewTab extends ConsumerWidget {
     required this.onEdit,
     this.onOpenRelink,
     this.onChanged,
+    this.onQuotesJsonChanged,
     this.onChangeStatus,
   });
 
@@ -364,7 +366,7 @@ class OverviewTab extends ConsumerWidget {
     final leftColumn = <Widget>[
       progressBlock(),
       if (showQuotes)
-        QuotesSection(media: media, onQuotesJsonChanged: null),
+        QuotesSection(media: media, onQuotesJsonChanged: onQuotesJsonChanged),
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
             trailerVideoId: media.trailerVideoId, title: media.title),
@@ -432,7 +434,8 @@ class OverviewTab extends ConsumerWidget {
     final mobileBlocks = <Widget>[
       progressBlock(),
       if (_hasCast) CastSection(media: media),
-      if (showQuotes) QuotesSection(media: media, onQuotesJsonChanged: null),
+      if (showQuotes)
+        QuotesSection(media: media, onQuotesJsonChanged: onQuotesJsonChanged),
       creatorBlock(),
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(

@@ -35,7 +35,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
   late final TextEditingController _notesController;
   bool _saving = false;
   Object? _saveError;
-  String? _lastTargetId;
+  DropPromptTarget? _lastTarget;
 
   @override
   void initState() {
@@ -56,7 +56,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
 
   void _initFromTarget(DropPromptTarget? target) {
     if (target != null) {
-      _lastTargetId = target.id;
+      _lastTarget = target;
       _selectedReason = target.dropReason;
       _notesController.text = target.dropNotes ?? '';
       _saveError = null;
@@ -156,12 +156,8 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
     final isExplicitOpen = widget.isOpen;
     final isOpen = isExplicitOpen ?? (target != null);
 
-    // Sync state when target changes.
-    if (target != null && target.id != _lastTargetId) {
-      _initFromTarget(target);
-    }
-
     if (!isOpen || target == null) {
+      _lastTarget = null;
       return TsundokuModal(
         isOpen: false,
         onClose: _handleSkip,
@@ -169,6 +165,8 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
         child: const SizedBox.shrink(),
       );
     }
+
+    if (!identical(target, _lastTarget)) _initFromTarget(target);
 
     final t = ref.watch(tProvider);
     final isRu = t.$meta.locale == AppLocale.ru;

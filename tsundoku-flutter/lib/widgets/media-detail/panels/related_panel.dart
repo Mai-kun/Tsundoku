@@ -2,7 +2,7 @@
 /// `mediatracker-ui/src/widgets/media-detail/panels/RelatedPanel.svelte`.
 ///
 /// Панель связанных: заголовок + RelationLoadButton, три режима вида
-/// (grouped/timeline/grid), авто-загрузка дефолтного источника, скелетон,
+/// (grouped/timeline/grid), скелетон,
 /// error-блок (Steam Deck greys), timeline-строки с маркерами.
 library;
 
@@ -11,7 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../entities/media/ui/media_status_badge.dart';
-import '../../../shared/api/api.dart';
+import '../../../shared/api/api.dart' show errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
@@ -19,7 +19,6 @@ import '../../../shared/ui/tsundoku_image.dart';
 import '../detail_formatters.dart';
 import '../detail_types.dart';
 import '../relation_load_button.dart';
-import '../relation_sources.dart';
 
 /// Литералы токенов вне ThemeExtension (как warning-line/success-deep).
 const Color _kOverlayStrong = Color(0xFF1E222D); // --color-overlay-strong
@@ -64,79 +63,6 @@ class RelatedPanel extends ConsumerStatefulWidget {
 }
 
 class _RelatedPanelState extends ConsumerState<RelatedPanel> {
-  String _autoLoadedMediaId = '';
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _autoLoad());
-  }
-
-  @override
-  void didUpdateWidget(covariant RelatedPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.media.id != widget.media.id) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _autoLoad());
-    }
-  }
-
-  /// $effect-аналог: не загружено и не грузится → дефолтный источник.
-  Future<void> _autoLoad() async {
-    final media = widget.media;
-    if (media.id.isEmpty ||
-        _autoLoadedMediaId == media.id ||
-        widget.loading ||
-        widget.error != null ||
-        widget.related.isNotEmpty) {
-      return;
-    }
-    _autoLoadedMediaId = media.id;
-    try {
-      final list =
-          await availableRelationSources(ref.read(apiClientProvider), media);
-      if (!mounted) return;
-      if (widget.loading ||
-          widget.error != null ||
-          widget.related.isNotEmpty ||
-          media.id != widget.media.id) {
-        return;
-      }
-      String? defaultSource;
-      for (final s in list) {
-        final detail = media is MediaDetail ? media : null;
-      final relatedSource = detail?.relatedSource?.toLowerCase();
-        if (relatedSource != null &&
-            relatedSource.isNotEmpty &&
-            (s.id.toLowerCase() == relatedSource ||
-                s.label.toLowerCase() == relatedSource)) {
-          defaultSource = s.id;
-          break;
-        }
-      }
-      if (defaultSource == null) {
-        for (final s in list) {
-          final externalSource = media.externalSource?.toLowerCase();
-          if (externalSource != null &&
-              externalSource.isNotEmpty &&
-              (s.id.toLowerCase() == externalSource ||
-                  s.label.toLowerCase() == externalSource)) {
-            defaultSource = s.id;
-            break;
-          }
-        }
-      }
-      defaultSource ??= list.firstOrNull?.id;
-      defaultSource ??= isAnime(media) || media.type == MediaType.manga
-          ? 'anilist'
-          : media.type == MediaType.game
-              ? 'rawg'
-              : 'tmdb';
-      widget.onLoadFrom(defaultSource);
-    } catch (_) {
-      // Список источников недоступен — авто-загрузка откладывается.
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);

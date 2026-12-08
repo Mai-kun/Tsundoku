@@ -1,9 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/utils/prefetch_cache.dart';
 
 /// Полный цикл prefetchCache: кэш → in-flight дедупликация → TTL-протухание →
 /// invalidate; ошибки не кэшируются.
 void main() {
+  test('clear detaches an in-flight request from the next session', () async {
+    final cache = createPrefetchCache<String>(60000);
+    final previous = Completer<String>();
+    final pending = cache.load('same-id', () => previous.future);
+
+    cache.clear();
+    final current = cache.load('same-id', () async => 'new server');
+    previous.complete('old server');
+    await pending;
+
+    expect(await current, 'new server');
+    expect(cache.peek('same-id'), 'new server');
+  });
+
+  test('a local cache update supersedes an older GET', () async {
+    final cache = createPrefetchCache<String>(60000);
+    final previous = Completer<String>();
+    final pending = cache.load('item', () => previous.future);
+
+    cache.set('item', 'edited');
+    previous.complete('before editing');
+
+    expect(await pending, 'edited');
+    expect(cache.peek('item'), 'edited');
+  });
+
   test('load:Fetcher кэширует результат; peek до/после TTL', () async {
     final cache = createPrefetchCache<String>(100);
     expect(cache.peek('a'), isNull);

@@ -206,6 +206,8 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   /// перезапишет более новый (sequence).
   void _scheduleSearch() {
     _debounce?.cancel();
+    final mine = ++_sequence;
+    _searchToken?.cancel();
     final current = _term;
     final target = _provider;
     if (!widget.isOpen || current.length < 2 || target.isEmpty) {
@@ -218,8 +220,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       return;
     }
 
-    final mine = ++_sequence;
-    _searchToken?.cancel();
     final local = CancelToken();
     _searchToken = local;
 
@@ -455,7 +455,14 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                         PopoverOption(value: option.id, label: option.name),
                     ],
                     value: _provider,
-                    onChange: (next) => setState(() => _provider = next),
+                    onChange: (next) {
+                      if (next == _provider) return;
+                      setState(() {
+                        _provider = next;
+                        _results = const <ExternalMedia>[];
+                      });
+                      _scheduleSearch();
+                    },
                     label: isRu ? 'Искать в сервисе' : 'Search in provider',
                   ),
                 ],

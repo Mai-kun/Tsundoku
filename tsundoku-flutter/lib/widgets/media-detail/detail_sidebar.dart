@@ -9,6 +9,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -2512,44 +2513,56 @@ class _HoldDeleteButton extends StatelessWidget {
         onPointerDown: deleteBusy ? null : (_) => onTapDown(),
         onPointerUp: deleteBusy ? null : (_) => onTapUp(),
         onPointerCancel: deleteBusy ? null : (_) => onTapUp(),
-        child: ListenableBuilder(
-          listenable: hold.changes,
-          builder: (context, _) {
-            final label = hold.holding
-                ? t.holdToDelete.deleting
-                : hold.hintVisible
-                    ? t.holdToDelete.hint
-                    : t.detailModal.delete;
+        child: Focus(
+          canRequestFocus: !deleteBusy,
+          onKeyEvent: (node, event) {
+            if (event is! KeyDownEvent ||
+                (event.logicalKey != LogicalKeyboardKey.enter &&
+                    event.logicalKey != LogicalKeyboardKey.space)) {
+              return KeyEventResult.ignored;
+            }
+            hold.completeNow();
+            return KeyEventResult.handled;
+          },
+          child: ListenableBuilder(
+            listenable: hold.changes,
+            builder: (context, _) {
+              final label = hold.holding
+                  ? t.holdToDelete.deleting
+                  : hold.hintVisible
+                  ? t.holdToDelete.hint
+                  : t.detailModal.delete;
 
-            return TsundokuButton(
-              variant: ButtonVariant.ghost,
-              size: ButtonSize.sm,
-              disabled: deleteBusy,
-              holdProgress: hold.progress,
-              onPressed: () {},
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.trash2, size: 14, color: _kRose400),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: th.dangerText, // text-danger-text
+              return TsundokuButton(
+                variant: ButtonVariant.ghost,
+                size: ButtonSize.sm,
+                disabled: deleteBusy,
+                holdProgress: hold.progress,
+                onPressed: () {},
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.trash2, size: 14, color: _kRose400),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: th.dangerText, // text-danger-text
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

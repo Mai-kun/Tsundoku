@@ -97,8 +97,10 @@ void notifyAutoInProgress(
 /// statusPromotionToast.svelte.ts сам пишет в toastStore. Вызывается из
 /// карточек (инъекция shower'а в CardProgressOptions, решение #15).
 void showStatusPromotionToast(WidgetRef ref, StatusPromotionToastSpec spec) {
-  showToast(
-    ref,
+  showToast(ref, statusPromotionOptions(spec));
+}
+
+ToastOptions statusPromotionOptions(StatusPromotionToastSpec spec) =>
     ToastOptions(
       title: spec.title,
       description: spec.description,
@@ -110,6 +112,4 @@ void showStatusPromotionToast(WidgetRef ref, StatusPromotionToastSpec spec) {
         for (final action in spec.actions)
           ToastAction(id: action.id, label: action.label, onClick: action.onClick),
       ],
-    ),
-  );
-}
+    );

@@ -461,9 +461,12 @@ void main() {
     client.attachApi(api);
 
     client.connect();
+    client.connect();
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    final streamReq = adapter.seen.firstWhere((o) => o.path == '/api/jobs/stream');
+    final streamReq = adapter.seen
+        .where((o) => o.path == '/api/jobs/stream')
+        .single;
     expect(streamReq.receiveTimeout, Duration.zero);
     expect(container.read(pendingMatchesCountProvider), 1);
   });

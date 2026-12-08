@@ -19,6 +19,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart' show Options, ResponseType;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/cover_url.dart';
@@ -29,12 +30,15 @@ import '../../features/change-status/status_controller.dart';
 import '../../features/prefetch-details/media_detail_prefetch.dart';
 import '../media-detail/detail_formatters.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_connections.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/platform/platform.dart';
 import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
+import '../../shared/ui/button.dart';
+import '../../shared/ui/confirm_dialog.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
 import 'card_types.dart';
@@ -76,12 +80,14 @@ class _BaseCardState extends ConsumerState<BaseCard> {
   bool _focused = false;
   bool _hoverActivated = false;
   ValueNotifier<bool>? _isScrollingNotifier;
+  late HoverPrefetchScheduler _hoverPrefetch;
 
   bool get _hoverActive => _hovered || _focused;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _hoverPrefetch = ref.read(hoverPrefetchSchedulerProvider);
     final next = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
     if (identical(next, _isScrollingNotifier)) return;
     _isScrollingNotifier?.removeListener(_handleScrollStateChanged);
@@ -101,7 +107,9 @@ class _BaseCardState extends ConsumerState<BaseCard> {
   void _handleScrollStateChanged() {
     // Cards sliding past a stationary cursor during wheel scroll must not
     // flash hover overlays or queue detail prefetches mid-flight.
-    if ((_isScrollingNotifier?.value ?? false) && _hovered && mounted) {
+    if (!mounted) return;
+    _hoverPrefetch.setScrolling();
+    if ((_isScrollingNotifier?.value ?? false) && _hovered) {
       setState(() => _hovered = false);
     }
   }
@@ -132,13 +140,43 @@ class _BaseCardState extends ConsumerState<BaseCard> {
     ));
   }
 
-  void _handleKeydown(KeyEvent event) {
-    // if (event.target !== event.currentTarget) return; — вложенные фокусируемые
-    // узлы отсутствуют, guard не нужен.
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.space) {
-      widget.props.onOpen?.call(widget.props.item);
+  KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
+    final open = widget.props.onOpen;
+    if (open == null ||
+        !node.hasPrimaryFocus ||
+        event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.space)) {
+      return KeyEventResult.ignored;
+    }
+    open(widget.props.item);
+    return KeyEventResult.handled;
+  }
+
+  Future<void> _delete(MediaItem item) async {
+    final onDelete = widget.props.onDelete;
+    if (onDelete == null) return;
+    try {
+      await onDelete(item);
+    } catch (error) {
+      if (mounted) setState(() => _deleteError = error);
+    }
+  }
+
+  Future<void> _confirmDelete(MediaItem item) async {
+    final t = ref.read(tProvider);
+    if (await confirmAction(
+          ref,
+          ConfirmRequest(
+            key: 'delete-media',
+            title: '${t.detailModal.delete} “${item.title}”?',
+            confirmLabel: t.detailModal.delete,
+            danger: true,
+            allowRemember: false,
+          ),
+        ) &&
+        mounted) {
+      await _delete(item);
     }
   }
 
@@ -146,6 +184,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
     final t = ref.read(tProvider);
     final sourceLink = providerLink(item);
     final posterDataPath = _localAssetDataPath(item.coverUrl);
+    final isLocal = ref.read(serverConnectionsProvider).isLocalServer;
 
     return [
       MenuItem(
@@ -200,7 +239,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         },
       ),
       const MenuItem(id: 'separator-poster', kind: 'separator'),
-      if (posterDataPath != null)
+      if (isLocal && posterDataPath != null)
         MenuItem(
           id: 'reveal-poster',
           label: t.contextMenu.revealPoster,
@@ -247,12 +286,13 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           action: () =>
               unawaited(platformService.openExternalUrl(sourceLink.url)),
         ),
-      MenuItem(
-        id: 'open-title-folder',
-        label: t.contextMenu.openTitleFolder,
-        icon: 'folder',
-        action: () => unawaited(_revealInExplorer('media/${item.id}')),
-      ),
+      if (isLocal)
+        MenuItem(
+          id: 'open-title-folder',
+          label: t.contextMenu.openTitleFolder,
+          icon: 'folder',
+          action: () => unawaited(_revealInExplorer('media/${item.id}')),
+        ),
       const MenuItem(id: 'separator1', kind: 'separator'),
       MenuItem(
         id: 'delete',
@@ -261,15 +301,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         kind: 'danger',
         holdToDelete: true,
         // The menu item's 1-second hold is the confirmation; no modal here.
-        action: () async {
-          final onDelete = widget.props.onDelete;
-          if (onDelete == null) return;
-          try {
-            await onDelete(item);
-          } catch (error) {
-            setState(() => _deleteError = error);
-          }
-        },
+        action: () => _delete(item),
       ),
     ];
   }
@@ -407,7 +439,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
   void _schedulePrefetch() {
     final item = widget.props.item;
     // onpointerenter/onfocus → schedulePrefetchMediaDetail(item.id).
-    ref.read(hoverPrefetchSchedulerProvider).schedule(item.id, (id) {
+    _hoverPrefetch.schedule(item.id, (id) {
+      if (!mounted || (_isScrollingNotifier?.value ?? false)) return;
       prefetchMediaDetail(
         ref.read(mediaDetailCacheProvider),
         ref.read(apiClientProvider),
@@ -454,10 +487,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
           _focused = focused;
           if (focused) _hoverActivated = true;
         }),
-        onKeyEvent: (node, event) {
-          _handleKeydown(event);
-          return KeyEventResult.handled;
-        },
+        onKeyEvent: _handleKeydown,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => props.onOpen?.call(item),
@@ -517,6 +547,18 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                     cacheWidth: 360,
                     syncing: item.syncStatus == SyncStatus.syncing,
                     needsReview: item.syncStatus == SyncStatus.needsReview,
+                    actions: _hoverActive && props.onDelete != null
+                        ? Tooltip(
+                            message: ref.watch(tProvider).detailModal.delete,
+                            child: TsundokuButton(
+                              onPressed: () => unawaited(_confirmDelete(item)),
+                              variant: ButtonVariant.danger,
+                              size: ButtonSize.sm,
+                              iconOnly: true,
+                              child: const Icon(LucideIcons.trash2, size: 14),
+                            ),
+                          )
+                        : null,
                     badges: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

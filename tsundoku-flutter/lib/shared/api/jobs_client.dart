@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/index.dart';
 import '../types/dtos.dart';
 import '../types/enums.dart';
 import 'api.dart';
@@ -86,7 +87,8 @@ class JobsState {
 
 /// The single live view of the background queue.
 class JobsClientController extends Notifier<JobsState> {
-  StreamSubscription<Uint8List>? _streamSub;
+  StreamSubscription<String>? _streamSub;
+  CancelToken? _streamRequest;
   final Map<String, Timer> _evictionTimers = <String, Timer>{};
   final Map<String, Timer> _safetyTimers = <String, Timer>{};
   Timer? _syncInterval;
@@ -97,20 +99,27 @@ class JobsClientController extends Notifier<JobsState> {
   int _pendingRefreshedAt = 0;
   int _progressRefreshedAt = 0;
   int _pendingSequence = 0;
+  int _connectionGeneration = 0;
   final Set<void Function(JobProgress job)> _jobSettledListeners =
       <void Function(JobProgress)>{};
 
   @override
   JobsState build() {
     ref.onDispose(disconnect);
+    ref.listen(apiClientProvider, (_, next) {
+      if (_apiOverride != null || !_connected) return;
+      disconnect();
+      connect();
+    });
     return const JobsState();
   }
 
-  /// Прокси для подсистем (api-провайдер инъекцией).
-  late TsundokuApi api;
+  TsundokuApi? _apiOverride;
+
+  TsundokuApi get api => _apiOverride ?? ref.read(apiClientProvider);
 
   void attachApi(TsundokuApi api) {
-    this.api = api;
+    _apiOverride = api;
   }
 
   // ------------------------------------------------------------------
@@ -129,6 +138,7 @@ class JobsClientController extends Notifier<JobsState> {
   void connect() {
     // The socket is opened lazily so importing this module never touches the
     // network from a non-app context.
+    if (_connected) return;
     _connected = true;
     _openStream();
     unawaited(syncJobs());
@@ -142,35 +152,36 @@ class JobsClientController extends Notifier<JobsState> {
   }
 
   void _openStream() {
-    if (!_connected || _streamSub != null) return;
+    if (!_connected || _streamRequest != null) return;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
 
-    final request = _dioFetchStream('/api/jobs/stream');
-    request.then((response) {
-      if (!_connected) return;
-      _streamSub = response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .transform(_sseDataLines())
-          .listen(
-            applyJson,
-            onError: (Object _) {
-              _streamSub = null;
-              unawaited(syncJobs());
-              _scheduleReconnect();
-            },
-            onDone: () {
-              _streamSub = null;
-              unawaited(syncJobs());
-              _scheduleReconnect();
-            },
-          );
-    }).catchError((Object _) {
+    final request = _streamRequest = CancelToken();
+    void reconnect() {
+      if (!identical(_streamRequest, request)) return;
+      _streamSub?.cancel();
       _streamSub = null;
+      _streamRequest = null;
       unawaited(syncJobs());
       _scheduleReconnect();
-    });
+    }
+
+    _dioFetchStream('/api/jobs/stream', request)
+        .then((response) {
+          if (!identical(_streamRequest, request)) return;
+          _streamSub = utf8.decoder
+              .bind(response.stream)
+              .transform(const LineSplitter())
+              .transform(_sseDataLines())
+              .listen(
+                (payload) {
+                  if (identical(_streamRequest, request)) applyJson(payload);
+                },
+                onError: (Object _) => reconnect(),
+                onDone: reconnect,
+              );
+        })
+        .catchError((Object _) => reconnect());
   }
 
   void _scheduleReconnect() {
@@ -199,19 +210,26 @@ class JobsClientController extends Notifier<JobsState> {
         }
       });
 
-  Future<dynamic> _dioFetchStream(String path) {
-    final headers = api.authHeaders;
-    return api.dio.fetch<ResponseBody>(
+  Future<ResponseBody> _dioFetchStream(
+    String path,
+    CancelToken cancelToken,
+  ) async {
+    final client = api;
+    final headers = client.authHeaders;
+    final response = await client.dio.fetch<ResponseBody>(
       RequestOptions(
-        baseUrl: api.dio.options.baseUrl,
+        baseUrl: client.dio.options.baseUrl,
         path: path,
         method: 'GET',
         headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+        followRedirects: headers.isEmpty,
         responseType: ResponseType.stream,
+        cancelToken: cancelToken,
         sendTimeout: TsundokuApi.requestTimeout,
         receiveTimeout: Duration.zero,
       ),
     );
+    return response.data!;
   }
 
   void reset() {
@@ -221,6 +239,12 @@ class JobsClientController extends Notifier<JobsState> {
 
   void disconnect() {
     _connected = false;
+    _connectionGeneration++;
+    _pendingSequence++;
+    _pendingRefreshedAt = 0;
+    _progressRefreshedAt = 0;
+    _streamRequest?.cancel();
+    _streamRequest = null;
     _streamSub?.cancel();
     _streamSub = null;
     _syncInterval?.cancel();
@@ -268,6 +292,7 @@ class JobsClientController extends Notifier<JobsState> {
   /// Direct snapshot sync with backend to pick up missed jobs and clean up
   /// desynced active jobs.
   Future<void> syncJobs() async {
+    final generation = _connectionGeneration;
     try {
       final snapshot = await api.requestJson<List<JobProgress>>(
         '/api/jobs',
@@ -275,6 +300,7 @@ class JobsClientController extends Notifier<JobsState> {
             .map((e) => JobProgress.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
+      if (!ref.mounted || generation != _connectionGeneration) return;
       final serverJobMap = <String, JobProgress>{
         for (final j in snapshot) j.jobId: j,
       };
@@ -301,12 +327,14 @@ class JobsClientController extends Notifier<JobsState> {
         if (!isActiveJob(localJob)) continue;
         if (!serverJobMap.containsKey(localJob.jobId)) {
           // Job is no longer on server (already finished/forgotten).
-          applyJson(jsonEncode({
-            ...localJob.toJson(),
-            'status': 'Completed',
-            'progressPercent': 100,
-            'currentStep': 'Готово',
-          }));
+          applyJson(
+            jsonEncode({
+              ...localJob.toJson(),
+              'status': 'Completed',
+              'progressPercent': 100,
+              'currentStep': ref.read(tProvider).activity.completed,
+            }),
+          );
         }
       }
 
@@ -327,9 +355,12 @@ class JobsClientController extends Notifier<JobsState> {
     unawaited(refreshPendingMatches());
 
     _pollWhileActiveTimer?.cancel();
+    final generation = _connectionGeneration;
     _pollWhileActiveTimer = Timer.periodic(activePollInterval, (_) async {
       await syncJobs();
+      if (!ref.mounted || generation != _connectionGeneration) return;
       await refreshPendingMatches();
+      if (!ref.mounted || generation != _connectionGeneration) return;
       if (activeCount == 0) {
         _pollWhileActiveTimer?.cancel();
         _pollWhileActiveTimer = null;
@@ -352,7 +383,7 @@ class JobsClientController extends Notifier<JobsState> {
     // window.history.pushState — браузерная фича; во Flutter стек навигации
     // управляет сам (решение #10). Список ревью протухает при закрытии —
     // открытие дешёвый момент перечитать:
-    refreshPendingMatches();
+    if (_connected) unawaited(refreshPendingMatches());
   }
 
   void closeModal() {
@@ -394,7 +425,7 @@ class JobsClientController extends Notifier<JobsState> {
     try {
       final items = await api.getPendingMatches();
       // A stale response must not resurrect a title the user just resolved.
-      if (sequence == _pendingSequence) {
+      if (ref.mounted && sequence == _pendingSequence) {
         state = state.copyWith(pendingMatches: items);
       }
     } catch (_) {
@@ -506,12 +537,14 @@ class JobsClientController extends Notifier<JobsState> {
       _safetyTimers[job.jobId]?.cancel();
       _safetyTimers[job.jobId] = Timer(activeJobTimeout, () {
         _safetyTimers.remove(job.jobId);
-        applyJson(jsonEncode({
-          ...job.toJson(),
-          'status': 'Failed',
-          'currentStep': 'Таймаут выполнения',
-          'errorMessage': 'Превышено время ожидания задачи',
-        }));
+        applyJson(
+          jsonEncode({
+            ...job.toJson(),
+            'status': 'Failed',
+            'currentStep': ref.read(tProvider).activity.timedOut,
+            'errorMessage': ref.read(tProvider).activity.timeoutError,
+          }),
+        );
       });
       return;
     }

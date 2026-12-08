@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -26,31 +25,28 @@ public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task Anixart_RealCsvFile_ParsesAndPreviewsWithOriginalListNames()
+    public async Task Anixart_ExportPreviewGroupsTitlesByViewingStatus()
     {
-        const string path = @"C:\Users\Admin\Downloads\Anixart_Bookmarks_04.12.2026.csv";
-        if (!File.Exists(path)) return;
-
-        var csv = await File.ReadAllTextAsync(path, Encoding.UTF8);
-        var parsed = AnixartCsvParser.Parse(csv, unwatchingStatus: MediaStatus.Planned, createFavoritesList: true);
-
-        parsed.Should().NotBeEmpty();
-        parsed.Should().Contain(i => i.Score == 6, "scores like '3 из 5' should be scaled to 6/10");
-        parsed.Should().Contain(i => i.SourceListName == "Просмотрено");
-
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent("anixart"), "provider");
-        var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes(csv));
-        fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("text/csv");
-        form.Add(fileContent, "file", "Anixart_Bookmarks_04.12.2026.csv");
+        form.Add(new StringContent("planned"), "customFolderStatus");
+        form.Add(new StringContent("true"), "createCustomLists");
+        form.Add(new StringContent("\uFEFF" + AnixartCsvParserTests.ExportCsv, Encoding.UTF8, "text/csv"),
+            "file", "FullAnixart_Bookmarks.csv");
 
         var res = await _client.PostAsync("/api/media/import/preview", form);
         res.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var preview = await res.Content.ReadFromJsonAsync<ImportPreviewResponseDto>(JsonOptions);
         preview.Should().NotBeNull();
-        preview!.TotalCount.Should().BeGreaterThan(500);
-        preview.CountsByList.Should().ContainKey("Просмотрено");
+        preview!.TotalCount.Should().Be(7);
+        preview.CountsByList.Should().BeEquivalentTo(new Dictionary<string, int>
+        {
+            ["В планах"] = 3,
+            ["Смотрю"] = 1,
+            ["Просмотрено"] = 2,
+            ["Отложено"] = 1,
+        });
     }
 
     [Fact]

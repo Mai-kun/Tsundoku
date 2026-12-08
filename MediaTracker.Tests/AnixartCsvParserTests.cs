@@ -10,6 +10,18 @@ namespace MediaTracker.Tests;
 
 public class AnixartCsvParserTests
 {
+    // Representative rows from FullAnixart_Bookmarks.csv, including the exporter's unescaped quotes.
+    internal const string ExportCsv = """
+        #,Русское название,Оригинальное название,Альтернативные названия,Добавлено в избранное,Статус просмотра,Моя оценка
+        1,"Нана","Nana",Не указаны,Добавлено,Не смотрю,Не оценено
+        264,"Следующий герцог, который скажет: «Я не хочу любить тебя», будет любить тебя по какой-то причине",""Kimi wo Aisuru Ki wa Nai" to Itta Jiki Koushaku-sama ga Nazeka Dekiai shitekimasu","Не знаю, почему, но герцог, который сказал: «Я не собираюсь любить тебя», теперь без ума от меня, The Duke’s Son Claims He Won’t Love Me Yet Showers Me with Adoration, I Don't Know Why but the Next Duke Who Said "I Have No Intention of Loving You" Is Doting on Me, The Duke's Son Claims He Won't Love Me Yet Showers Me with Adoration, Kimi wo Aisuru Ki wa Nai to Itta Jiki Koshaku-sama ga Nazeka Dekiai Shitekimasu",Добавлено,Не смотрю,Не оценено
+        297,"Неужели ты думаешь, что кто-то вроде тебя сможет победить повелителя демонов?",""Omae Gotoki ga Maou ni Kateru to Omouna" to Yuusha Party wo Tsuihou sareta node, Outo de Kimama ni Kurashitai","Roll Over and Die: I Will Fight for an Ordinary Life with My Love and Cursed Sword!, Do You Think Someone like You Could Defeat the Demon Lord?",Добавлено,Смотрю,Не оценено
+        299,"Непутёвый ученик в школе магии: Гость","Mahouka Koukou no Rettousei: Raihousha-hen","Посредственность из школы магов: Гость, The Irregular at Magic High School: Visitor Arc",Не добавлено,В планах,Не оценено
+        713,"Девочка, которая видит это","Mieruko-chan","Девочка, которая видит, The Girl That Sees "Them", Girl That Can See It",Не добавлено,Просмотрено,Не оценено
+        862,"Я парировал всё время, чтобы стать сильнейшим авантюристом","Ore wa Subete wo "Parry" suru: Gyaku Kanchigai no Sekai Saikyou wa Boukensha ni Naritai","I Parry Everything, I Will "Parry" All: The World's Strongest Man Wanna Be an Adventurer, I Parry Everything: What Do You Mean I'm the Strongest?, I'm Not Even an Adventurer Yet!",Не добавлено,Просмотрено,1 из 5
+        896,"Скейт: Бесконечность 2","SK∞ 2 season","SK8 the Infinity 2 season, SK Eight 2, Skate",Не добавлено,Отложено,Не оценено
+        """;
+
     private const string SampleCsv = """
         #,Русское название,Оригинальное название,Альтернативные названия,Добавлено в избранное,Статус просмотра,Моя оценка
         1,Re:Zero. Жизнь с нуля в альтернативном мире,Re:Zero kara Hajimeru Isekai Seikatsu,Re: Life in a different world from zero,Добавлено,Просмотрено,5
@@ -22,6 +34,35 @@ public class AnixartCsvParserTests
         8,Тайтл без оригинала,Не указано,Fate/Zero,Добавлено,Просмотрено,5
         9,Неизвестный тайтл,Не указаны,Не указаны,Не добавлено,Не смотрю,Не оценено
         """;
+
+    [Theory]
+    [InlineData("Нана", MediaStatus.Planned, "В планах", true, null)]
+    [InlineData("Следующий герцог, который скажет: «Я не хочу любить тебя», будет любить тебя по какой-то причине", MediaStatus.Planned, "В планах", true, null)]
+    [InlineData("Неужели ты думаешь, что кто-то вроде тебя сможет победить повелителя демонов?", MediaStatus.InProgress, "Смотрю", true, null)]
+    [InlineData("Непутёвый ученик в школе магии: Гость", MediaStatus.Planned, "В планах", false, null)]
+    [InlineData("Девочка, которая видит это", MediaStatus.Completed, "Просмотрено", false, null)]
+    [InlineData("Я парировал всё время, чтобы стать сильнейшим авантюристом", MediaStatus.Completed, "Просмотрено", false, 2)]
+    [InlineData("Скейт: Бесконечность 2", MediaStatus.OnHold, "Отложено", false, null)]
+    public void FullExport_MapsViewingStatusAndFavorites(
+        string title, MediaStatus status, string sourceList, bool favorite, int? score)
+    {
+        var items = AnixartCsvParser.Parse("\uFEFF" + ExportCsv);
+
+        var item = items.Should().ContainSingle(item => item.Title == title).Which;
+        item.Status.Should().Be(status);
+        item.SourceListName.Should().Be(sourceList);
+        item.FolderName.Should().Be(favorite ? "Избранное" : null);
+        item.Score.Should().Be(score);
+    }
+
+    [Fact]
+    public void FullExport_SkipUnwatchingKeepsAllFiveTitlesWithViewingStatuses()
+    {
+        var items = AnixartCsvParser.Parse(ExportCsv, unwatchingStatus: null);
+
+        items.Select(item => item.Status).Should().Equal(
+            MediaStatus.InProgress, MediaStatus.Planned, MediaStatus.Completed, MediaStatus.Completed, MediaStatus.OnHold);
+    }
 
     [Fact]
     public void AnixartCsvParser_ShouldParseTitlesAndMapStatuses()

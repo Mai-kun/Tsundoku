@@ -128,9 +128,10 @@ public static class CsvHelperMini
         row.Clear();
     }
 
-    public static IEnumerable<Dictionary<string, string>> ReadRecords(string text)
+    public static IEnumerable<Dictionary<string, string>> ReadRecords(string text) => ReadRecords(Parse(text));
+
+    internal static IReadOnlyList<Dictionary<string, string>> ReadRecords(IReadOnlyList<string[]> rows)
     {
-        var rows = Parse(text);
         if (rows.Count < 2) return [];
 
         var headerRow = rows[0];

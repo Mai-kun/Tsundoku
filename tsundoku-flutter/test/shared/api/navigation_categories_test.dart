@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,7 +10,7 @@ import 'package:tsundoku_flutter/shared/api/navigation_categories.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   StubAdapter(this.handler);
 
   @override
@@ -39,6 +40,72 @@ ResponseBody jsonBody(Object? json, [int status = 200]) =>
     });
 
 void main() {
+  test('navigation previews pending changes and keeps confirmed routes until save', () async {
+    final response = Completer<ResponseBody>();
+    final api = TsundokuApi(Dio()..httpClientAdapter = StubAdapter((options) {
+      if (options.method == 'PUT') return response.future;
+      return jsonBody([promotedPresets.last.toJson()]);
+    }));
+    final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
+    addTearDown(container.dispose);
+    final controller = container.read(navigationCategoriesProvider.notifier);
+    await controller.loadNavigationCategories();
+
+    final save = controller.saveNavigationCategories([promotedPresets.first]);
+    expect(container.read(navigationCategoriesProvider).single.id, 'light-novels');
+    expect(container.read(navigationCategoriesPreviewProvider).single.id, 'comics');
+
+    final rejected = expectLater(save, throwsException);
+    response.complete(jsonBody({'detail': 'denied'}, 400));
+    await rejected;
+    expect(container.read(navigationCategoriesPreviewProvider).single.id, 'light-novels');
+  });
+
+  test('navigation load retries after failure and ignores a response from before reset', () async {
+    final stale = Completer<ResponseBody>();
+    var requests = 0;
+    final api = TsundokuApi(Dio()..httpClientAdapter = StubAdapter((_) {
+      requests++;
+      if (requests == 1) return jsonBody(null, 500);
+      if (requests == 2) return stale.future;
+      return jsonBody([promotedPresets.last.toJson()]);
+    }));
+    final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
+    addTearDown(container.dispose);
+    final controller = container.read(navigationCategoriesProvider.notifier);
+    await expectLater(controller.loadNavigationCategories(), throwsA(isA<ApiError>()));
+
+    final oldRequest = controller.loadNavigationCategories();
+    controller.reset();
+    await controller.loadNavigationCategories();
+    stale.complete(jsonBody([promotedPresets.first.toJson()]));
+    await oldRequest;
+    expect(requests, 3);
+    expect(container.read(navigationCategoriesProvider).single.id, 'light-novels');
+  });
+
+  test('a rejected save from before reset cannot undo a new server preview', () async {
+    final oldResponse = Completer<ResponseBody>();
+    final newResponse = Completer<ResponseBody>();
+    var puts = 0;
+    final api = TsundokuApi(Dio()..httpClientAdapter = StubAdapter(
+      (_) => ++puts == 1 ? oldResponse.future : newResponse.future,
+    ));
+    final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
+    addTearDown(container.dispose);
+    final controller = container.read(navigationCategoriesProvider.notifier);
+    final old = controller.saveNavigationCategories([promotedPresets.first]);
+    final rejected = expectLater(old, throwsException);
+    controller.reset();
+    final next = controller.saveNavigationCategories([promotedPresets.last]);
+
+    oldResponse.complete(jsonBody({'detail': 'denied'}, 400));
+    await rejected;
+    expect(container.read(navigationCategoriesPreviewProvider).single.id, 'light-novels');
+    newResponse.complete(jsonBody([promotedPresets.last.toJson()]));
+    await next;
+  });
+
   late ProviderContainer container;
   setUp(() {
     container = ProviderContainer();

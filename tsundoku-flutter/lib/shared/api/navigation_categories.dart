@@ -69,9 +69,16 @@ class PromotedSubcategory {
 class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>> {
   bool _loaded = false;
   Future<void>? _loadPromise;
+  int _revision = 0;
 
   @override
-  List<PromotedSubcategory> build() => const <PromotedSubcategory>[];
+  List<PromotedSubcategory> build() {
+    ref.watch(apiClientProvider);
+    _revision++;
+    _loaded = false;
+    _loadPromise = null;
+    return const <PromotedSubcategory>[];
+  }
 
   bool get isLoaded => _loaded;
 
@@ -86,50 +93,68 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
   }
 
   void reset() {
+    _revision++;
     _loaded = false;
     _loadPromise = null;
+    ref.read(_pendingNavigationCategoriesProvider.notifier).set(null);
     state = const <PromotedSubcategory>[];
   }
 
+  bool _isCurrent(int revision, TsundokuApi api) =>
+      ref.mounted &&
+      revision == _revision &&
+      identical(ref.read(apiClientProvider), api);
+
   Future<List<PromotedSubcategory>> loadNavigationCategories(
       {bool force = false}) async {
-    if (_loaded && !force) return state;
-    if (_loadPromise == null || force) {
-      _loadPromise = () async {
-        final api = ref.read(apiClientProvider);
-        final response = await api.requestJson<List<PromotedSubcategory>>(
-          '/api/settings/navigation-categories',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
-              .toList(),
-        );
+    if ((_loaded && !force) || ref.read(navigationCategoriesSavingProvider)) {
+      return state;
+    }
+    final api = ref.read(apiClientProvider);
+    final revision = _revision;
+    final request = _loadPromise ??= () async {
+      final response = await api.requestJson<List<PromotedSubcategory>>(
+        '/api/settings/navigation-categories',
+        parse: _parseCategories,
+      );
+      if (_isCurrent(revision, api)) {
         state = response;
         _loaded = true;
-      }();
+      }
+    }();
+    try {
+      await request;
+      return ref.mounted ? state : const [];
+    } finally {
+      if (identical(_loadPromise, request)) _loadPromise = null;
     }
-    await _loadPromise;
-    return state;
   }
 
   Future<List<PromotedSubcategory>> saveNavigationCategories(
       List<PromotedSubcategory> list) async {
+    if (ref.read(navigationCategoriesSavingProvider)) {
+      throw StateError('Navigation categories are already being saved.');
+    }
     final api = ref.read(apiClientProvider);
+    final revision = ++_revision;
+    _loadPromise = null;
+    final next = List<PromotedSubcategory>.unmodifiable(list);
+    final pending = ref.read(_pendingNavigationCategoriesProvider.notifier);
+    pending.set(next);
     try {
-      state = await api.requestJson<List<PromotedSubcategory>>(
+      final confirmed = await api.requestJson<List<PromotedSubcategory>>(
         '/api/settings/navigation-categories',
         method: 'PUT',
-        body: {'categories': list.map((c) => c.toJson()).toList()},
+        body: {'categories': next.map((c) => c.toJson()).toList()},
         contentType: 'application/json',
-        parse: (json) => (json as List<dynamic>)
-            .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        parse: _parseCategories,
       );
-      _loaded = true;
-      // Активные категории меняют состав «Книг» и других родителей —
-      // серверные кэши списков на клиенте сбрасываются, вьюхи пересобирают
-      // выборки через свой provider-эффект на promotedCategories.
-      api.invalidateSourcesCache();
-      return state;
+      if (_isCurrent(revision, api)) {
+        api.invalidateSourcesCache();
+        _loaded = true;
+        state = confirmed;
+      }
+      return confirmed;
     } on DioException catch (error) {
       // Ошибка сервера: достаём detail из ProblemDetails (как в исходнике).
       String detail = 'navigation-categories: ${error.response?.statusCode ?? 0}';
@@ -138,13 +163,43 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
         detail = data['detail'] as String;
       }
       throw Exception(detail);
+    } finally {
+      if (_isCurrent(revision, api)) pending.set(null);
     }
   }
+
+  static List<PromotedSubcategory> _parseCategories(Object? json) =>
+      (json as List<dynamic>)
+          .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
+          .toList();
 }
 
 final navigationCategoriesProvider =
     NotifierProvider<NavigationCategoriesController, List<PromotedSubcategory>>(
         NavigationCategoriesController.new);
+
+class _PendingNavigationCategories extends Notifier<List<PromotedSubcategory>?> {
+  @override
+  List<PromotedSubcategory>? build() {
+    ref.watch(apiClientProvider);
+    return null;
+  }
+
+  void set(List<PromotedSubcategory>? categories) => state = categories;
+}
+
+final _pendingNavigationCategoriesProvider =
+    NotifierProvider<_PendingNavigationCategories, List<PromotedSubcategory>?>(
+        _PendingNavigationCategories.new);
+
+final navigationCategoriesPreviewProvider = Provider<List<PromotedSubcategory>>(
+  (ref) => ref.watch(_pendingNavigationCategoriesProvider) ??
+      ref.watch(navigationCategoriesProvider),
+);
+
+final navigationCategoriesSavingProvider = Provider<bool>(
+  (ref) => ref.watch(_pendingNavigationCategoriesProvider) != null,
+);
 
 /// Родительский MediaType в нижнем регистре — как его ждут MediaFilters
 /// ("book").

@@ -140,7 +140,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
   /// Вынесенные категории сразу после родительского пункта.
   Map<String, List<PromotedSubcategory>> _promotedAfterBase() {
     final byParent = <String, List<PromotedSubcategory>>{};
-    for (final sub in ref.watch(navigationCategoriesProvider)) {
+    for (final sub in ref.watch(navigationCategoriesPreviewProvider)) {
       final parent = promotedParentType(sub);
       byParent.putIfAbsent(parent, () => <PromotedSubcategory>[]).add(sub);
     }
@@ -153,6 +153,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final th = TsundokuTheme.of(context);
     final isDesktop = MediaQuery.sizeOf(context).width >= _lgBreakpoint;
     final promotedByParent = _promotedAfterBase();
+    final confirmedCategoryIds =
+        ref.watch(navigationCategoriesProvider).map((category) => category.id).toSet();
 
     // ---------- Главная навигация (icons-only на мобайле, с лейблами на lg) ----------
     List<Widget> mainNavChildren(
@@ -185,6 +187,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
             iconSize: 18,
             desktop: desktop,
             active: widget.activeView == sub.id,
+            enabled: confirmedCategoryIds.contains(sub.id),
             th: th,
             onNavigate: _navigate,
           ));
@@ -547,6 +550,7 @@ class _NavItem extends StatefulWidget {
   final double iconSize;
   final bool desktop;
   final bool active;
+  final bool enabled;
   final TsundokuTheme th;
   final void Function(AppView view) onNavigate;
   final double py;
@@ -559,6 +563,7 @@ class _NavItem extends StatefulWidget {
     required this.iconSize,
     required this.desktop,
     required this.active,
+    this.enabled = true,
     required this.th,
     required this.onNavigate,
     this.py = 8, // py-2
@@ -601,12 +606,12 @@ class _NavItemState extends State<_NavItem> {
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 4),
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
+        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: widget.enabled ? (_) => setState(() => _hovered = true) : null,
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => widget.onNavigate(widget.view),
+          onTap: widget.enabled ? () => widget.onNavigate(widget.view) : null,
           child: AnimatedContainer(
             key: widget.itemKey,
             duration: _indicatorDuration,
@@ -632,14 +637,16 @@ class _NavItemState extends State<_NavItem> {
                     if (widget.desktop) ...[
                       const SizedBox(width: 12), // lg:gap-3
                       Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis, // truncate
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
-                            fontWeight: FontWeight.w500, // font-medium
-                            color: fg,
+                        child: SelectionContainer.disabled(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis, // truncate
+                            style: TextStyle(
+                              fontSize: 14, // text-sm
+                              fontWeight: FontWeight.w500, // font-medium
+                              color: fg,
+                            ),
                           ),
                         ),
                       ),

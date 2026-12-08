@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -66,10 +68,12 @@ void main() {
                   alignment: Alignment.centerLeft,
                   child: SizedBox(
                     width: 240,
-                    child: Sidebar(
-                      activeView: activeView,
-                      onNavigate: navigated.add,
-                      onCreate: () => created += 1,
+                    child: SelectionArea(
+                      child: Sidebar(
+                        activeView: activeView,
+                        onNavigate: navigated.add,
+                        onCreate: () => created += 1,
+                      ),
                     ),
                   ),
                 ),
@@ -106,6 +110,21 @@ void main() {
     expect(navigated, ['book']);
     await tester.tap(find.text('Статистика'));
     expect(navigated, ['book', 'stats']);
+  });
+
+  testWidgets('текст пункта использует курсор навигации внутри SelectionArea',
+      (tester) async {
+    await pumpSidebar(tester, activeView: 'home');
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 3,
+    );
+    final text = tester.getRect(find.text('Главная'));
+    await mouse.addPointer(location: Offset(text.left + 12, text.center.dy));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+        SystemMouseCursors.click);
   });
 
   testWidgets('onCreate вызывается по «Добавить медиа»', (tester) async {

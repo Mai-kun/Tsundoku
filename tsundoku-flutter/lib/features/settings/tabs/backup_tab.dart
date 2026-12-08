@@ -8,6 +8,7 @@
 /// - Полный сброс медиатеки (Danger Zone) с обязательным вводом проверочного слова (УДАЛИТЬ)
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -24,8 +25,8 @@ import '../../../shared/ui/button.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../settings_layout.dart';
 
 final _resetCategoryCountsProvider = FutureProvider.autoDispose((ref) {
   ref.watch(serverSessionEpochProvider);
@@ -33,39 +34,62 @@ final _resetCategoryCountsProvider = FutureProvider.autoDispose((ref) {
 });
 
 class BackupTab extends ConsumerStatefulWidget {
-  const BackupTab({super.key});
+  const BackupTab({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<BackupTab> createState() => _BackupTabState();
 }
 
+enum _FileOperation {
+  backup,
+  json,
+  csv,
+  exportConfig,
+  pickRestore,
+  confirmRestore,
+  restore,
+  pickConfig,
+  importConfig,
+}
+
 class _BackupTabState extends ConsumerState<BackupTab> {
-  bool _isExporting = false;
-  String? _exportingTableFormat; // 'json' | 'csv' | null
-  bool _isRestoring = false;
+  _FileOperation? _fileOperation;
+  bool _isResetDialogOpen = false;
   bool _isResetting = false;
   String? _resettingCategory;
-  bool _isExportingConfig = false;
-  bool _isImportingConfig = false;
+
+  bool get _isExporting => _fileOperation == _FileOperation.backup;
+  bool get _isRestoring => _fileOperation == _FileOperation.restore;
+  bool get _isPickingRestore => _fileOperation == _FileOperation.pickRestore;
+  bool get _isExportingConfig => _fileOperation == _FileOperation.exportConfig;
+  bool get _isImportingConfig => _fileOperation == _FileOperation.importConfig;
+  bool get _isPickingConfig => _fileOperation == _FileOperation.pickConfig;
+  bool get _isResetInProgress =>
+      _isResetDialogOpen || _isResetting || _resettingCategory != null;
 
   void _toast({
     required String title,
     required String description,
     ToastType type = ToastType.info,
   }) {
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    if (!mounted) return;
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   Future<void> _resetCategory(
+    TsundokuApi api,
     String key,
     String label,
     int count,
     Translations t,
   ) async {
-    if (_isResetting || _resettingCategory != null) return;
-    final api = ref.read(apiClientProvider);
+    final clearCaches = ref
+        .read(serverConnectionsProvider.notifier)
+        .clearAllInMemoryCaches;
     final copy = t.settingsModal.backup;
     try {
       final confirmed = await confirmAction(
@@ -80,17 +104,17 @@ class _BackupTabState extends ConsumerState<BackupTab> {
           allowRemember: false,
         ),
       );
-      if (!confirmed || !mounted) return;
+      if (!confirmed || !mounted || api != ref.read(apiClientProvider)) return;
 
       setState(() => _resettingCategory = key);
       await api.resetMediaCategory(key, count);
+      clearCaches();
       if (!mounted) return;
       _toast(
         title: copy.resetCategorySuccess(category: label),
         description: t.toast.descSaved,
         type: ToastType.success,
       );
-      ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
     } catch (e) {
       if (!mounted) return;
       ref.invalidate(_resetCategoryCountsProvider);
@@ -104,7 +128,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     }
   }
 
-  Widget _categoryResetActions(Translations t) {
+  Widget _categoryResetActions(
+    WidgetRef dialogRef,
+    Translations t,
+    void Function(String key, String label, int count) onSelect,
+  ) {
     final reset = t.settingsModal.backup.resetCategories;
     final navigation = t.navigation;
     final categories = [
@@ -116,50 +144,53 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       ('book', navigation.book, reset.book, LucideIcons.bookOpen),
     ];
 
-    return ref.watch(_resetCategoryCountsProvider).when(
-      loading: () => const SizedBox(
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
-      error: (_, _) => TextButton(
-        onPressed: () => ref.invalidate(_resetCategoryCountsProvider),
-        child: Text(t.common.retry),
-      ),
-      data: (counts) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (key, label, action, icon) in categories)
-            IntrinsicWidth(
-              child: TsundokuButton(
-                variant: ButtonVariant.danger,
-                size: ButtonSize.md,
-                loading: _resettingCategory == key,
-                disabled: _isResetting ||
-                    _resettingCategory != null ||
-                    (counts[key] ?? 0) == 0,
-                onPressed: () => _resetCategory(key, label, counts[key] ?? 0, t),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 14),
-                    const SizedBox(width: 6),
-                    Text(action),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${counts[key] ?? 0}',
-                      style: const TextStyle(
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+    return dialogRef
+        .watch(_resetCategoryCountsProvider)
+        .when(
+          loading: () => const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          error: (_, _) => TextButton(
+            onPressed: () => dialogRef.invalidate(_resetCategoryCountsProvider),
+            child: Text(t.common.retry),
+          ),
+          data: (counts) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (key, label, action, icon) in categories)
+                IntrinsicWidth(
+                  child: TsundokuButton(
+                    variant: ButtonVariant.danger,
+                    size: ButtonSize.md,
+                    loading: _resettingCategory == key,
+                    disabled:
+                        _isResetting ||
+                        _resettingCategory != null ||
+                        (counts[key] ?? 0) == 0,
+                    onPressed: () => onSelect(key, label, counts[key] ?? 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 14),
+                        const SizedBox(width: 6),
+                        Text(action),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${counts[key] ?? 0}',
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-        ],
-      ),
-    );
+            ],
+          ),
+        );
   }
 
   String _formatTimestamp(DateTime dt, {bool includeTime = true}) {
@@ -170,11 +201,12 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   }
 
   Future<void> _handleExportBackup(Translations t) async {
-    if (_isExporting) return;
-    setState(() => _isExporting = true);
+    if (_fileOperation != null || _isResetInProgress) return;
+    setState(() => _fileOperation = _FileOperation.backup);
     try {
       final bytes = await ref.read(apiClientProvider).exportBackup();
-      final filename = 'tsundoku-backup-${_formatTimestamp(DateTime.now())}.zip';
+      final filename =
+          'tsundoku-backup-${_formatTimestamp(DateTime.now())}.zip';
       await platformService.saveFile(suggestedName: filename, bytes: bytes);
     } catch (e) {
       _toast(
@@ -183,22 +215,23 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isExporting = false);
+      if (mounted) setState(() => _fileOperation = null);
     }
   }
 
-  Future<void> _handleExportTable(String format, Translations t) async {
-    if (_exportingTableFormat != null) return;
-    setState(() => _exportingTableFormat = format);
+  Future<void> _handleExportTable(_FileOperation format, Translations t) async {
+    if (_fileOperation != null || _isResetInProgress) return;
+    setState(() => _fileOperation = format);
     try {
       final api = ref.read(apiClientProvider);
       final Uint8List bytes;
-      if (format == 'json') {
+      if (format == _FileOperation.json) {
         bytes = await api.exportLibraryJson();
       } else {
         bytes = await api.exportLibraryCsv();
       }
-      final filename = 'tsundoku-library-${_formatTimestamp(DateTime.now(), includeTime: false)}.$format';
+      final filename =
+          'tsundoku-library-${_formatTimestamp(DateTime.now(), includeTime: false)}.${format.name}';
       await platformService.saveFile(suggestedName: filename, bytes: bytes);
     } catch (e) {
       _toast(
@@ -207,23 +240,47 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _exportingTableFormat = null);
+      if (mounted) setState(() => _fileOperation = null);
     }
   }
 
   Future<void> _handlePickAndRestore(Translations t) async {
-    if (_isRestoring) return;
+    if (_fileOperation != null || _isResetInProgress) return;
+    setState(() => _fileOperation = _FileOperation.pickRestore);
+    final api = ref.read(apiClientProvider);
     try {
       final picked = await platformService.pickFile();
-      if (picked == null) return;
+      if (picked == null || !mounted || api != ref.read(apiClientProvider)) {
+        return;
+      }
+      if (picked.bytes.isEmpty) {
+        _toast(
+          title: t.toast.actionFailed,
+          description: t.$meta.locale == AppLocale.ru
+              ? 'Выбранный архив пуст.'
+              : 'The selected archive is empty.',
+          type: ToastType.error,
+        );
+        return;
+      }
 
-      if (!mounted) return;
-      final confirmed = await _showRestoreConfirmDialog(context, picked.name, picked.bytes.length, t);
-      if (confirmed != true) return;
+      setState(() => _fileOperation = _FileOperation.confirmRestore);
+      final confirmed = await _showRestoreConfirmDialog(
+        context,
+        picked.name,
+        picked.bytes.length,
+        t,
+      );
+      if (confirmed != true || !mounted || api != ref.read(apiClientProvider)) {
+        return;
+      }
 
-      setState(() => _isRestoring = true);
-      await ref.read(apiClientProvider).restoreBackup(picked.bytes, fileName: picked.name);
-      ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+      setState(() => _fileOperation = _FileOperation.restore);
+      final clearCaches = ref
+          .read(serverConnectionsProvider.notifier)
+          .clearAllInMemoryCaches;
+      await api.restoreBackup(picked.bytes, fileName: picked.name);
+      clearCaches();
 
       _toast(
         title: t.settingsModal.backup.restoreSuccess,
@@ -237,7 +294,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isRestoring = false);
+      if (mounted) setState(() => _fileOperation = null);
     }
   }
 
@@ -246,14 +303,15 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   // ------------------------------------------------------------------
 
   Future<void> _handleExportConfig(Translations t) async {
-    if (_isExportingConfig) return;
-    setState(() => _isExportingConfig = true);
+    if (_fileOperation != null) return;
+    setState(() => _fileOperation = _FileOperation.exportConfig);
+    final settings = ref.read(uiSettingsProvider.notifier);
     try {
       // Серверный файл с комментариями — источник истины; локальный снимок —
       // фолбэк, если сервер недоступен.
-      final raw = await ref.read(apiClientProvider).getUnifiedSettingsRaw() ??
-          UiSettingsController.composeLocalJsonc(
-              ref.read(uiSettingsProvider.notifier).unifiedSnapshot());
+      final raw =
+          await ref.read(apiClientProvider).getUnifiedSettingsRaw() ??
+          UiSettingsController.composeLocalJsonc(settings.unifiedSnapshot());
       final bytes = Uint8List.fromList(utf8.encode(raw));
       await platformService.saveFile(
         suggestedName: 'settings.jsonc',
@@ -266,17 +324,18 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isExportingConfig = false);
+      if (mounted) setState(() => _fileOperation = null);
     }
   }
 
   Future<void> _handleImportConfig(Translations t) async {
-    if (_isImportingConfig) return;
+    if (_fileOperation != null) return;
+    setState(() => _fileOperation = _FileOperation.pickConfig);
     try {
       final picked = await platformService.pickFile();
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
 
-      setState(() => _isImportingConfig = true);
+      setState(() => _fileOperation = _FileOperation.importConfig);
       final raw = utf8.decode(picked.bytes, allowMalformed: true);
       final error = await ref
           .read(uiSettingsProvider.notifier)
@@ -302,7 +361,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isImportingConfig = false);
+      if (mounted) setState(() => _fileOperation = null);
     }
   }
 
@@ -343,7 +402,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(LucideIcons.triangleAlert, size: 20, color: Colors.amber),
+                      child: const Icon(
+                        LucideIcons.triangleAlert,
+                        size: 20,
+                        color: Colors.amber,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -369,17 +432,25 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                           ),
                           const SizedBox(height: 12),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.bgSurface,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.white.withAlpha(25)),
+                              border: Border.all(
+                                color: Colors.white.withAlpha(25),
+                              ),
                             ),
                             child: Row(
                               children: [
                                 Text(
                                   t.settingsModal.backup.selectedFileLabel,
-                                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.textMuted,
+                                  ),
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -418,7 +489,9 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red.shade700,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
                       icon: const Icon(LucideIcons.triangleAlert, size: 14),
@@ -435,12 +508,16 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   }
 
   Future<void> _handleResetModal(Translations t) async {
-    if (_isResetting) return;
+    if (_fileOperation != null || _isResetInProgress) return;
+    final api = ref.read(apiClientProvider);
+    setState(() => _isResetDialogOpen = true);
+    ref.read(_resetCategoryCountsProvider.future).ignore();
 
     final theme = TsundokuTheme.of(context);
     final confirmWord = t.settingsModal.backup.confirmationWord;
 
     bool keepApiKeys = true;
+    ({String id, String label, int count})? selectedCategory;
     final textController = TextEditingController();
 
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -459,7 +536,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -476,7 +553,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: const Icon(LucideIcons.triangleAlert, size: 20, color: Colors.redAccent),
+                          child: const Icon(
+                            LucideIcons.triangleAlert,
+                            size: 20,
+                            color: Colors.redAccent,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -484,14 +565,39 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t.settingsModal.backup.resetConfirmTitle,
+                                t.settingsModal.backup.resetTitle,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: theme.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 12),
+                              Consumer(
+                                builder: (context, dialogRef, _) =>
+                                    _categoryResetActions(dialogRef, t, (
+                                      id,
+                                      label,
+                                      count,
+                                    ) {
+                                      selectedCategory = (
+                                        id: id,
+                                        label: label,
+                                        count: count,
+                                      );
+                                      Navigator.of(dialogCtx).pop(false);
+                                    }),
+                              ),
+                              const Divider(height: 28),
+                              Text(
+                                t.settingsModal.backup.resetConfirmTitle,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
                               Text(
                                 t.settingsModal.backup.resetWarning,
                                 style: TextStyle(
@@ -500,10 +606,13 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                   color: theme.textMuted,
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 8),
                               InkWell(
+                                hoverColor: Colors.transparent,
                                 onTap: () {
-                                  setDialogState(() => keepApiKeys = !keepApiKeys);
+                                  setDialogState(
+                                    () => keepApiKeys = !keepApiKeys,
+                                  );
                                 },
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -511,13 +620,21 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                     Checkbox(
                                       value: keepApiKeys,
                                       activeColor: Colors.redAccent,
+                                      hoverColor: Colors.transparent,
                                       onChanged: (val) {
-                                        setDialogState(() => keepApiKeys = val ?? true);
+                                        setDialogState(
+                                          () => keepApiKeys = val ?? true,
+                                        );
                                       },
                                     ),
-                                    Text(
-                                      t.settingsModal.backup.keepApiKeys,
-                                      style: TextStyle(fontSize: 12, color: theme.textPrimary),
+                                    Flexible(
+                                      child: Text(
+                                        t.settingsModal.backup.keepApiKeys,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: theme.textPrimary,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -526,7 +643,10 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               RichText(
                                 text: TextSpan(
                                   text: t.settingsModal.backup.typeToConfirm,
-                                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.textMuted,
+                                  ),
                                   children: [
                                     const TextSpan(text: ' '),
                                     TextSpan(
@@ -544,7 +664,10 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               TsundokuTextField(
                                 controller: textController,
                                 onChanged: (_) => setDialogState(() {}),
-                                style: TextStyle(fontSize: 13, color: theme.textPrimary),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.textPrimary,
+                                ),
                                 backgroundColor: theme.bgSurface,
                                 borderColor: Colors.white.withAlpha(25),
                                 focusedBorderColor: Colors.redAccent,
@@ -556,8 +679,10 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      spacing: 8,
+                      overflowSpacing: 8,
                       children: [
                         TextButton(
                           onPressed: () => Navigator.of(dialogCtx).pop(false),
@@ -566,18 +691,24 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                             style: TextStyle(color: theme.textMuted),
                           ),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red.shade700,
                             foregroundColor: Colors.white,
-                            disabledBackgroundColor: Colors.red.shade900.withAlpha(80),
+                            disabledBackgroundColor: Colors.red.shade900
+                                .withAlpha(80),
                             disabledForegroundColor: Colors.white38,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                          onPressed: isMatch ? () => Navigator.of(dialogCtx).pop(true) : null,
+                          onPressed: isMatch
+                              ? () => Navigator.of(dialogCtx).pop(true)
+                              : null,
                           icon: const Icon(LucideIcons.trash2, size: 14),
-                          label: Text(t.settingsModal.backup.resetConfirmButton),
+                          label: Text(
+                            t.settingsModal.backup.resetConfirmButton,
+                          ),
                         ),
                       ],
                     ),
@@ -589,28 +720,51 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         },
       ),
     );
-    final result = await navigator.push(route);
-    await route.completed;
-    textController.dispose();
+    try {
+      final result = await navigator.push(route);
+      unawaited(route.completed.whenComplete(textController.dispose));
+      if (!mounted || api != ref.read(apiClientProvider)) return;
 
-    if (result == true && mounted) {
-      setState(() => _isResetting = true);
-      try {
-        await ref.read(apiClientProvider).resetAllData(keepApiKeys: keepApiKeys);
-        ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+      final category = selectedCategory;
+      if (category != null) {
+        await route.completed;
+        if (mounted && api == ref.read(apiClientProvider)) {
+          await _resetCategory(
+            api,
+            category.id,
+            category.label,
+            category.count,
+            t,
+          );
+        }
+        return;
+      }
+
+      if (result == true) {
+        setState(() => _isResetting = true);
+        final clearCaches = ref
+            .read(serverConnectionsProvider.notifier)
+            .clearAllInMemoryCaches;
+        await api.resetAllData(keepApiKeys: keepApiKeys);
+        clearCaches();
         _toast(
           title: t.settingsModal.backup.resetSuccess,
           description: t.toast.descSaved,
           type: ToastType.success,
         );
-      } catch (e) {
-        _toast(
-          title: t.toast.actionFailed,
-          description: errorMessage(e, t.locale),
-          type: ToastType.error,
-        );
-      } finally {
-        if (mounted) setState(() => _isResetting = false);
+      }
+    } catch (e) {
+      _toast(
+        title: t.toast.actionFailed,
+        description: errorMessage(e, t.locale),
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResetting = false;
+          _isResetDialogOpen = false;
+        });
       }
     }
   }
@@ -619,334 +773,376 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
+    final fileBusy = _fileOperation != null;
+    final libraryBusy = fileBusy || _isResetInProgress;
+    final exportingJson = _fileOperation == _FileOperation.json;
+    final exportingCsv = _fileOperation == _FileOperation.csv;
+    final resetting = _isResetting || _resettingCategory != null;
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget settingsHeading(Widget child) =>
+        widget.embedded ? child : Expanded(child: child);
+
+    Widget pairedActions(List<Widget> buttons) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [for (final button in buttons) IntrinsicWidth(child: button)],
+    );
+    final ru = t.$meta.locale == AppLocale.ru;
+
+    final configuration = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.settingsModal.backup.transferTitle,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: theme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          t.settingsModal.backup.transferDescription,
+          style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
+        ),
+        const SizedBox(height: 16),
+        pairedActions([
+          TsundokuButton(
+            variant: ButtonVariant.secondary,
+            size: ButtonSize.md,
+            loading: _isExportingConfig,
+            disabled: fileBusy,
+            onPressed: fileBusy ? null : () => _handleExportConfig(t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_isExportingConfig) ...[
+                  const Icon(LucideIcons.download, size: 16),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  _isExportingConfig
+                      ? t.settingsModal.backup.transferExporting
+                      : (ru ? 'Экспортировать' : 'Export'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TsundokuButton(
+            variant: ButtonVariant.secondary,
+            size: ButtonSize.md,
+            loading: _isImportingConfig || _isPickingConfig,
+            disabled: fileBusy,
+            onPressed: fileBusy ? null : () => _handleImportConfig(t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_isImportingConfig && !_isPickingConfig) ...[
+                  const Icon(LucideIcons.upload, size: 16),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  _isImportingConfig
+                      ? t.settingsModal.backup.transferImporting
+                      : (ru ? 'Импортировать' : 'Import'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ],
+    );
+
+    final export = Flex(
+      direction: widget.embedded ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        settingsHeading(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 0. Configuration Transfer (settings.jsonc)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.backup.transferTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.backup.transferDescription,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: theme.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TsundokuButton(
-                        variant: ButtonVariant.secondary,
-                        size: ButtonSize.md,
-                        loading: _isExportingConfig,
-                        disabled: _isImportingConfig,
-                        onPressed: _isExportingConfig
-                            ? null
-                            : () => _handleExportConfig(t),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!_isExportingConfig) ...[
-                              const Icon(LucideIcons.fileJson, size: 14),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(
-                              _isExportingConfig
-                                  ? t.settingsModal.backup.transferExporting
-                                  : t.settingsModal.backup.transferExportButton,
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TsundokuButton(
-                        variant: ButtonVariant.secondary,
-                        size: ButtonSize.md,
-                        loading: _isImportingConfig,
-                        disabled: _isExportingConfig,
-                        onPressed: _isImportingConfig
-                            ? null
-                            : () => _handleImportConfig(t),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!_isImportingConfig) ...[
-                              const Icon(LucideIcons.fileUp, size: 14),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(
-                              _isImportingConfig
-                                  ? t.settingsModal.backup.transferImporting
-                                  : t.settingsModal.backup.transferImportButton,
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              Text(
+                t.settingsModal.backup.exportTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textPrimary,
+                ),
               ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // 1. Export Section
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.settingsModal.backup.exportTitle,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          t.settingsModal.backup.exportDescription,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  TsundokuButton(
-                    variant: ButtonVariant.primary,
-                    size: ButtonSize.md,
-                    loading: _isExporting,
-                    onPressed: _isExporting ? null : () => _handleExportBackup(t),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!_isExporting) ...[
-                          const Icon(LucideIcons.arrowDown, size: 14),
-                          const SizedBox(width: 6),
-                        ],
-                        Text(
-                          _isExporting
-                              ? t.settingsModal.backup.exporting
-                              : t.settingsModal.backup.exportButton,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 4),
+              Text(
+                t.settingsModal.backup.exportDescription,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
               ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // 2. Data Table Export (JSON / CSV)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.settingsModal.backup.exportDataTitle,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          t.settingsModal.backup.exportDataDescription,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TsundokuButton(
-                        variant: ButtonVariant.secondary,
-                        size: ButtonSize.md,
-                        loading: _exportingTableFormat == 'json',
-                        disabled: _exportingTableFormat != null,
-                        onPressed: _exportingTableFormat != null
-                            ? null
-                            : () => _handleExportTable('json', t),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_exportingTableFormat != 'json') ...[
-                              const Icon(LucideIcons.fileText, size: 14),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(
-                              _exportingTableFormat == 'json'
-                                  ? t.settingsModal.backup.exportingTable
-                                  : t.settingsModal.backup.exportJsonButton,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TsundokuButton(
-                        variant: ButtonVariant.secondary,
-                        size: ButtonSize.md,
-                        loading: _exportingTableFormat == 'csv',
-                        disabled: _exportingTableFormat != null,
-                        onPressed: _exportingTableFormat != null
-                            ? null
-                            : () => _handleExportTable('csv', t),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_exportingTableFormat != 'csv') ...[
-                              const Icon(LucideIcons.arrowDown, size: 14),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(
-                              _exportingTableFormat == 'csv'
-                                  ? t.settingsModal.backup.exportingTable
-                                  : t.settingsModal.backup.exportCsvButton,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // 3. Restore Section
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.backup.restoreTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.backup.restoreDescription,
-                    style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  IntrinsicWidth(
-                    child: TsundokuButton(
-                      variant: ButtonVariant.secondary,
-                      size: ButtonSize.md,
-                      loading: _isRestoring,
-                      onPressed: _isRestoring ? null : () => _handlePickAndRestore(t),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!_isRestoring) ...[
-                            const Icon(LucideIcons.rotateCcw, size: 14),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            _isRestoring
-                                ? t.settingsModal.backup.restoring
-                                : t.settingsModal.backup.selectFileButton,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // 4. Reset Section
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.backup.resetTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.backup.resetDescription,
-                    style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  IntrinsicWidth(
-                    child: TsundokuButton(
-                      variant: ButtonVariant.danger,
-                      size: ButtonSize.md,
-                      loading: _isResetting,
-                      onPressed: _isResetting || _resettingCategory != null
-                          ? null
-                          : () => _handleResetModal(t),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!_isResetting) ...[
-                            const Icon(LucideIcons.trash2, size: 14),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            _isResetting
-                                ? t.settingsModal.backup.resetting
-                                : t.settingsModal.backup.resetButton,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _categoryResetActions(t),
             ],
           ),
         ),
+        const SizedBox(width: 16, height: 12),
+        TsundokuButton(
+          variant: ButtonVariant.primary,
+          size: ButtonSize.md,
+          loading: _isExporting,
+          disabled: libraryBusy,
+          onPressed: libraryBusy ? null : () => _handleExportBackup(t),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!_isExporting) ...[
+                const Icon(LucideIcons.arrowDown, size: 14),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                _isExporting
+                    ? t.settingsModal.backup.exporting
+                    : t.settingsModal.backup.exportButton,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final table = Flex(
+      direction: widget.embedded ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        settingsHeading(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.settingsModal.backup.exportDataTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.settingsModal.backup.exportDataDescription,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16, height: 12),
+        pairedActions([
+          TsundokuButton(
+            variant: ButtonVariant.secondary,
+            size: ButtonSize.md,
+            loading: exportingJson,
+            disabled: libraryBusy,
+            onPressed: libraryBusy
+                ? null
+                : () => _handleExportTable(_FileOperation.json, t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!exportingJson) ...[
+                  const Icon(LucideIcons.fileText, size: 14),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  exportingJson
+                      ? t.settingsModal.backup.exportingTable
+                      : t.settingsModal.backup.exportJsonButton,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TsundokuButton(
+            variant: ButtonVariant.secondary,
+            size: ButtonSize.md,
+            loading: exportingCsv,
+            disabled: libraryBusy,
+            onPressed: libraryBusy
+                ? null
+                : () => _handleExportTable(_FileOperation.csv, t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!exportingCsv) ...[
+                  const Icon(LucideIcons.arrowDown, size: 14),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  exportingCsv
+                      ? t.settingsModal.backup.exportingTable
+                      : t.settingsModal.backup.exportCsvButton,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ],
+    );
+
+    final restore = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.settingsModal.backup.restoreTitle,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: theme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          t.settingsModal.backup.restoreDescription,
+          style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
+        ),
+        const SizedBox(height: 16),
+        IntrinsicWidth(
+          child: TsundokuButton(
+            variant: ButtonVariant.secondary,
+            size: ButtonSize.md,
+            loading: _isRestoring || _isPickingRestore,
+            disabled: libraryBusy,
+            onPressed: libraryBusy ? null : () => _handlePickAndRestore(t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_isRestoring && !_isPickingRestore) ...[
+                  const Icon(LucideIcons.rotateCcw, size: 14),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  _isRestoring
+                      ? t.settingsModal.backup.restoring
+                      : t.settingsModal.backup.selectFileButton,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final reset = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.embedded) ...[
+          Text(
+            t.settingsModal.backup.resetTitle,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: theme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+        Text(
+          t.settingsModal.backup.resetDescription,
+          style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
+        ),
+        const SizedBox(height: 16),
+        IntrinsicWidth(
+          child: TsundokuButton(
+            variant: ButtonVariant.danger,
+            size: ButtonSize.md,
+            loading: resetting,
+            disabled: libraryBusy,
+            onPressed: libraryBusy ? null : () => _handleResetModal(t),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!resetting) ...[
+                  const Icon(LucideIcons.trash2, size: 14),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  resetting
+                      ? t.settingsModal.backup.resetting
+                      : t.settingsModal.backup.resetButton,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: widget.embedded
+            ? [
+                export,
+                const SizedBox(height: 16),
+                restore,
+                const Divider(height: 32),
+                table,
+                const Divider(height: 32),
+                configuration,
+                const SizedBox(height: 20),
+                SettingsCard(
+                  danger: true,
+                  child: Theme(
+                    data: Theme.of(context)
+                        .copyWith(hoverColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                      textColor: theme.dangerText,
+                      collapsedTextColor: theme.dangerText,
+                      title: Text(t.settingsModal.backup.resetTitle),
+                      children: [reset],
+                    ),
+                  ),
+                ),
+              ]
+            : [
+                configuration,
+                const Divider(height: 36),
+                export,
+                const Divider(height: 36),
+                table,
+                const Divider(height: 36),
+                restore,
+                const Divider(height: 36),
+                reset,
+              ],
       ),
     );
   }

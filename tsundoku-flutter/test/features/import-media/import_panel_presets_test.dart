@@ -60,6 +60,9 @@ void main() {
         return jsonBody({'bookPageMinutes': 0, 'mangaChapterMinutes': 0});
       }
       if (options.path == '/api/settings/sources') return jsonBody([]);
+      if (options.path == '/api/settings/sources/mangalib/key') {
+        return jsonBody({'hasKey': false});
+      }
       if (options.path == '/api/lists') return jsonBody([]);
       if (options.path.startsWith('/api/settings/unified')) {
         return jsonBody(options.data is Map ? options.data : null);
@@ -172,6 +175,7 @@ void main() {
 
     // MangaLib: свой никнейм и свои сайты.
     await tapText(tester, 'MangaLib');
+    await tester.pumpAndSettle();
     expect(find.text('777'), findsOneWidget);
     final preset = ctrl.getImportPreset('mangalib');
     expect(preset.selectedSites, ['3']);

@@ -12,6 +12,7 @@ import 'dart:ui' show Offset, Rect, Size, VoidCallback;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/painting.dart' show Color;
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -104,6 +105,35 @@ class IoPlatformService implements PlatformService {
         await windowManager.show();
         await windowManager.focus();
       });
+      if (Platform.isLinux &&
+          Platform.environment['TSUNDOKU_MANAGED_WINDOW'] == '1') {
+        await _listenForWindowActivation();
+      }
+    }
+  }
+
+  Future<void> _listenForWindowActivation() async {
+    final runtime = Platform.environment['XDG_RUNTIME_DIR'];
+    if (runtime == null || runtime.isEmpty) return;
+    try {
+      final directory = await Directory('$runtime/tsundoku').create();
+      final request = File('${directory.path}/activate-$pid');
+      Future<void> activate() async {
+        try {
+          await request.delete();
+        } on FileSystemException {
+          return;
+        }
+        await windowManager.show();
+        await windowManager.focus();
+      }
+
+      directory.watch(events: FileSystemEvent.create).listen((event) {
+        if (event.path == request.path) unawaited(activate());
+      }, onError: (Object _) {});
+      await activate();
+    } on FileSystemException {
+      // Some Linux sessions have no writable runtime directory.
     }
   }
 
@@ -282,6 +312,10 @@ class IoPlatformService implements PlatformService {
 
   @override
   Future<void> closeWindow() async {
+    if (Platform.isAndroid) {
+      await SystemNavigator.pop();
+      return;
+    }
     if (!_windowInitialized) return;
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       await windowManager.destroy();

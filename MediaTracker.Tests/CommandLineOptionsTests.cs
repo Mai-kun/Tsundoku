@@ -9,6 +9,21 @@ namespace MediaTracker.Tests;
 
 public class CommandLineOptionsTests
 {
+    [Theory]
+    [InlineData("--headless")]
+    [InlineData("--no-ui")]
+    [InlineData("--no-browser")]
+    public void GetListenUrls_PreservesConfiguredSchemeHostAndPort(string flag)
+    {
+        const string configured = "https://127.0.0.1:5051;http://127.0.0.1:5052";
+        var options = CommandLineOptions.Parse([flag]);
+
+        options.GetListenUrls(isContainer: true, configured).Should().Be(configured);
+        CommandLineOptions.GetClientUrl(configured).Should().Be("https://127.0.0.1:5051");
+        CommandLineOptions.Parse([flag, "--port", "5053"])
+            .GetListenUrls(isContainer: true, configured).Should().Be("https://127.0.0.1:5053");
+    }
+
     [Fact]
     public void EffectiveHost_ShouldBindLocalhostByDefaultAndAllInterfacesWithNoUi()
     {
@@ -27,8 +42,9 @@ public class CommandLineOptionsTests
         noUiOpts.EffectiveHost.Should().Be("0.0.0.0");
 
         var noBrowserOpts = CommandLineOptions.Parse(["--no-browser"]);
-        noBrowserOpts.NoUi.Should().BeTrue();
-        noBrowserOpts.EffectiveHost.Should().Be("0.0.0.0");
+        noBrowserOpts.NoUi.Should().BeFalse();
+        noBrowserOpts.StartMinimized.Should().BeTrue();
+        noBrowserOpts.EffectiveHost.Should().Be("127.0.0.1");
 
         var headlessOpts = CommandLineOptions.Parse(["--headless"]);
         headlessOpts.IsHeadless.Should().BeTrue();

@@ -16,7 +16,8 @@ public class FlutterDesktopLauncherTests
 
         var opts2 = CommandLineOptions.Parse(["--no-browser"]);
         opts2.StartMinimized.Should().BeTrue();
-        opts2.NoUi.Should().BeTrue();
+        opts2.NoUi.Should().BeFalse();
+        opts2.StartMinimized.Should().BeTrue();
 
         var opts3 = CommandLineOptions.Parse(["--no-ui", "--port", "5099"]);
         opts3.StartMinimized.Should().BeTrue();

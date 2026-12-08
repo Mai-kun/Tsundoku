@@ -31,6 +31,7 @@ public class RemoteIpStartupFilter : IStartupFilter
         {
             app.Use(async (context, nextMiddleware) =>
             {
+                context.Connection.RemoteIpAddress ??= IPAddress.Loopback;
                 if (context.Request.Headers.TryGetValue("X-Test-Remote-IP", out var ipVal)
                     && IPAddress.TryParse(ipVal.ToString(), out var parsedIp))
                 {

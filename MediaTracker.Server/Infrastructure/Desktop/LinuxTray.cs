@@ -185,6 +185,7 @@ public static unsafe class LinuxTray
     {
         var candidates = new[]
         {
+            Path.Combine(AppContext.BaseDirectory, "icon.png"),
             Path.Combine(AppContext.BaseDirectory, "wwwroot", "icons", "default.png"),
             // dotnet run / Rider: wwwroot stays in the project folder, two levels above bin/.
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot", "icons", "default.png"),
@@ -242,14 +243,11 @@ public static unsafe class LinuxTray
                 installedIcon ??= target;
             }
 
-            // 2. The Wayland shim: Chromium ignores --class on native Wayland and derives its
-            //    app id as "chrome-<host>__-<profile>" (host 127.0.0.1 and the internal Default
-            //    profile are constant for desktop launches). NoDisplay keeps it out of menus
-            //    while the taskbar still matches the window class to this entry's icon.
+            // Wayland uses the GTK application ID as the desktop file name.
             var applicationsDir = Path.Combine(localShare, "applications");
             Directory.CreateDirectory(applicationsDir);
             var execPath = Environment.ProcessPath ?? "Tsundoku";
-            var shim = Path.Combine(applicationsDir, "tsundoku-wayland.desktop");
+            var shim = Path.Combine(applicationsDir, "dev.tsundoku.tsundoku_flutter.desktop");
             var shimContent = $"""
                 [Desktop Entry]
                 Type=Application
@@ -257,7 +255,7 @@ public static unsafe class LinuxTray
                 NoDisplay=true
                 Exec={execPath}
                 Icon={installedIcon}
-                StartupWMClass=chrome-127.0.0.1__-Default
+                StartupWMClass=dev.tsundoku.tsundoku_flutter
                 """;
             if (!File.Exists(shim) || File.ReadAllText(shim) != shimContent)
             {

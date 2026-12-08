@@ -26,12 +26,12 @@ public sealed class CommandLineOptions
     /// <summary>Keep the process in the tray without surfacing the UI (autostart, shortcuts).</summary>
     public bool StartMinimized { get; private set; }
 
-    /// <summary>Started with --no-ui / --no-browser: do not launch desktop UI and bind 0.0.0.0 by default.</summary>
+    /// <summary>Started with --no-ui: do not launch desktop UI and bind 0.0.0.0 by default.</summary>
     public bool NoUi { get; private set; }
 
     /// <summary>
     /// Listening host address from CLI flags: explicit --host wins; otherwise 0.0.0.0 in
-    /// --no-ui / --no-browser / --headless modes so LAN/remote clients can connect, or 127.0.0.1
+    /// --no-ui / --headless modes so LAN/remote clients can connect, or 127.0.0.1
     /// for local desktop runs.
     /// </summary>
     public string EffectiveHost =>
@@ -40,6 +40,41 @@ public sealed class CommandLineOptions
             : (NoUi || IsHeadless)
                 ? "0.0.0.0"
                 : "127.0.0.1";
+
+    public string GetListenUrls(bool isContainer, string? configuredUrls)
+    {
+        var configured = FirstListenAddress(configuredUrls);
+        if (configured is not null && Port is null && Host is null)
+        {
+            return configuredUrls!;
+        }
+
+        var host = Host ?? configured?.Host ?? (isContainer ? "0.0.0.0" : EffectiveHost);
+        if (host.Contains(':') && !host.StartsWith('['))
+        {
+            host = $"[{host}]";
+        }
+        return $"{configured?.Scheme ?? "http"}://{host}:{Port ?? configured?.Port ?? DefaultPort}";
+    }
+
+    public static string GetClientUrl(string listenUrls)
+    {
+        var address = FirstListenAddress(listenUrls)!;
+        var host = address.Host switch
+        {
+            "*" or "+" or "0.0.0.0" => "127.0.0.1",
+            "::" or "[::]" => "[::1]",
+            var actual => actual,
+        };
+        return $"{address.Scheme}://{host}:{address.Port}";
+    }
+
+    private static BindingAddress? FirstListenAddress(string? urls)
+    {
+        var first = urls?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault();
+        return first is null ? null : BindingAddress.Parse(first);
+    }
 
     /// <summary>
     /// Internal: PID окна Chromium, пережившего перезапуск (--adopt-browser-pid). Новый процесс
@@ -103,8 +138,9 @@ public sealed class CommandLineOptions
                 case "--client-only":
                     break;
 
-                // Start without opening the UI; --no-ui/--no-browser also enable network bind (0.0.0.0).
                 case "--no-browser":
+                    options.StartMinimized = true;
+                    break;
                 case "--no-ui":
                     options.StartMinimized = true;
                     options.NoUi = true;
@@ -277,7 +313,7 @@ public sealed class CommandLineOptions
     /// </summary>
     public int EffectivePort =>
         Port
-        ?? TryParseAspnetcoreUrlsPort()
+        ?? FirstListenAddress(Environment.GetEnvironmentVariable("ASPNETCORE_URLS"))?.Port
         ?? DefaultPort;
 
     /// <summary>
@@ -286,25 +322,6 @@ public sealed class CommandLineOptions
     /// реального профиля пользователя.
     /// </summary>
     internal void UseDataDirectory(string path) => DataDirectory = path;
-
-    private static int? TryParseAspnetcoreUrlsPort()
-    {
-        var urls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
-        if (string.IsNullOrWhiteSpace(urls))
-        {
-            return null;
-        }
-
-        foreach (var part in urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (Uri.TryCreate(part, UriKind.Absolute, out var uri) && uri.Port > 0)
-            {
-                return uri.Port;
-            }
-        }
-
-        return null;
-    }
 
     public static string HelpText =>
         """
@@ -317,7 +334,8 @@ public sealed class CommandLineOptions
               --headless, --server-only    Run without the tray icon and without opening a
                                          UI window (systemd, Docker, scripts; binds 0.0.0.0).
               --tray, --minimized          Start in the tray; the UI is not opened automatically.
-              --no-browser, --no-ui        Do not launch UI window on startup (binds 0.0.0.0).
+              --no-browser                Start in the tray without opening the UI.
+              --no-ui                     Do not open the UI on startup (binds 0.0.0.0 by default).
               --import-offline-db          Import anime-offline-database into anime_offline.db.
               --offline-dump <path>        Custom path to anime-offline-database.json(l).
               --gui, --client-only         Legacy no-op.

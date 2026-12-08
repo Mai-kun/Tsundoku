@@ -1,9 +1,13 @@
 using MediaTracker.Server.Common.Cli;
+using MediaTracker.Server.Infrastructure.Storage;
 
 namespace MediaTracker.Server.Infrastructure.Desktop;
 
 /// <summary>Links the tray menu and the launcher need; resolved once at startup.</summary>
-public sealed record DesktopLinks(string UiUrl, string LogsUrl);
+public sealed class DesktopLinks(string uiUrl)
+{
+    public string UiUrl { get; set; } = uiUrl;
+}
 
 /// <summary>
 /// Cross-platform system tray (Linux: GTK + AppIndicator via P/Invoke, Windows:
@@ -19,7 +23,8 @@ public interface ITrayService
 public sealed class TrayBackgroundService(
     IHostApplicationLifetime lifetime,
     DesktopLinks links,
-    CommandLineOptions options) : BackgroundService, ITrayService
+    CommandLineOptions options,
+    AppPaths appPaths) : BackgroundService, ITrayService
 {
     public bool IsAvailable { get; private set; }
 
@@ -32,7 +37,17 @@ public sealed class TrayBackgroundService(
         }
 
         void OpenUi() => BrowserLauncher.OpenUrl(links.UiUrl);
-        void OpenLogs() => BrowserLauncher.OpenUrl(links.LogsUrl);
+        void OpenLogs()
+        {
+            try
+            {
+                BrowserLauncher.OpenLogs(appPaths.LogsDirectory);
+            }
+            catch (Exception error)
+            {
+                Serilog.Log.Warning(error, "Failed to open the server log");
+            }
+        }
         void Exit()
         {
             Serilog.Log.Information("Tray: exit requested");
@@ -43,7 +58,7 @@ public sealed class TrayBackgroundService(
                 WindowsTray.Shutdown();
             }
             BrowserLauncher.CloseBrowser();
-            MediaTracker.Server.Infrastructure.Storage.AppPaths.RemoveServerInstance(Environment.ProcessId);
+            AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);
             lifetime.StopApplication(); // releases the ports and disposes the data lock
             // Graceful shutdown can stall on in-flight requests (SSE, background jobs):
             // force process exit shortly after, so "Выход" is always instant.

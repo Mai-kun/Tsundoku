@@ -1,7 +1,7 @@
 /// 1:1 port of `mediatracker-ui/src/widgets/media-card/BaseCard.svelte`.
 ///
-/// Каркас карточки: MediaPoster (бейджи статуса/оценки + hover-кнопка
-/// удаления), градиент-оверлей с пассивным слоем (timeHint + children) и
+/// Каркас карточки: MediaPoster (бейджи статуса/оценки),
+/// градиент-оверлей с пассивным слоем (timeHint + children) и
 /// hover-слоем (stepper), правый клик → контекст-меню (edit/status/списки/
 /// буфер/постер/источник/удаление hold-to-delete), hover → префетч детали,
 /// Enter/Space → onOpen, deleteError-alert.
@@ -19,7 +19,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart' show Options, ResponseType;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/cover_url.dart';
@@ -37,8 +36,6 @@ import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
-import '../../shared/ui/button.dart';
-import '../../shared/ui/confirm_dialog.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
 import 'card_types.dart';
@@ -160,23 +157,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       await onDelete(item);
     } catch (error) {
       if (mounted) setState(() => _deleteError = error);
-    }
-  }
-
-  Future<void> _confirmDelete(MediaItem item) async {
-    final t = ref.read(tProvider);
-    if (await confirmAction(
-          ref,
-          ConfirmRequest(
-            key: 'delete-media',
-            title: '${t.detailModal.delete} “${item.title}”?',
-            confirmLabel: t.detailModal.delete,
-            danger: true,
-            allowRemember: false,
-          ),
-        ) &&
-        mounted) {
-      await _delete(item);
     }
   }
 
@@ -547,18 +527,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                     cacheWidth: 360,
                     syncing: item.syncStatus == SyncStatus.syncing,
                     needsReview: item.syncStatus == SyncStatus.needsReview,
-                    actions: _hoverActive && props.onDelete != null
-                        ? Tooltip(
-                            message: ref.watch(tProvider).detailModal.delete,
-                            child: TsundokuButton(
-                              onPressed: () => unawaited(_confirmDelete(item)),
-                              variant: ButtonVariant.danger,
-                              size: ButtonSize.sm,
-                              iconOnly: true,
-                              child: const Icon(LucideIcons.trash2, size: 14),
-                            ),
-                          )
-                        : null,
                     badges: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

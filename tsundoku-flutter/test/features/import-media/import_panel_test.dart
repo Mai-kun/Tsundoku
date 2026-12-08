@@ -69,6 +69,13 @@ class _CapturingAdapter implements HttpClientAdapter {
         },
       );
     }
+    if (path == '/api/settings/sources/steam/key') {
+      return ResponseBody.fromString(
+        '{"success":true,"hasKey":true}',
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
     if (path.contains('/api/settings/sources/mangalib/key')) {
       return ResponseBody.fromString(
         jsonEncode({
@@ -281,6 +288,33 @@ Future<void> _pumpSubject(
 }
 
 void main() {
+  testWidgets('loads import dependencies only when their form needs them', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    await _pumpSubject(tester, adapter: adapter);
+
+    int calls(String path) =>
+        adapter.requests.where((r) => r.uri.path == path).length;
+    expect(calls('/api/lists'), 0);
+    expect(calls('/api/settings/sources'), 0);
+    expect(calls('/api/settings/sources/steam/key'), 0);
+    expect(calls('/api/settings/sources/mangalib/key'), 0);
+
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(calls('/api/settings/sources/steam/key'), 1);
+    expect(calls('/api/settings/sources'), 0);
+    expect(calls('/api/lists'), 0);
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(calls('/api/settings/sources/steam/key'), 1);
+    expect(calls('/api/settings/sources/mangalib/key'), 1);
+  });
+
   testWidgets(
     'renders all supported import providers',
     (tester) async {
@@ -433,7 +467,6 @@ void main() {
       'provider': 'steam',
       'steamId': '76561198000000001',
       'minPlaytimeMinutes': 120,
-      'statusIds': [1, 2, 4, 6],
     });
     expect(find.text('Предпросмотр импорта'), findsOneWidget);
   });
@@ -443,6 +476,7 @@ void main() {
   ) async {
     await _pumpSubject(tester);
 
+    expect(find.byType(FilterChip), findsNothing);
     expect(find.text('Название нового списка'), findsNothing);
 
     await tester.tap(find.text('Добавить импортированные тайтлы в список'));
@@ -547,7 +581,7 @@ void main() {
       );
       expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
       expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
-      expect((adapter.lastPreviewBody as Map)['statusIds'], unorderedEquals([1, 2, 4, 5, 6]));
+      expect((adapter.lastPreviewBody as Map).containsKey('statusIds'), isFalse);
 
       // Groups on the left and site dropdown in the toolbar appear inside preview modal
       expect(find.text('Прочитано'), findsWidgets);

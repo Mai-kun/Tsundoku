@@ -106,6 +106,8 @@ class MangalibAuthState {
 }
 
 class MangalibAuthController extends Notifier<MangalibAuthState> {
+  int _statusRequest = 0;
+
   void _toast({
     required String title,
     required String description,
@@ -117,7 +119,10 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   }
 
   @override
-  MangalibAuthState build() => const MangalibAuthState(checking: true);
+  MangalibAuthState build() {
+    ref.watch(apiClientProvider);
+    return const MangalibAuthState(checking: true);
+  }
 
   Future<String> readStoredMangalibUserId() async {
     try {
@@ -141,36 +146,43 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   /// Reads the server-side key status. When [autoDetectIfMissing] is true and
   /// no token is saved yet, silently tries to pick up an active browser session.
   Future<void> readMangalibStatus({bool autoDetectIfMissing = false}) async {
+    final api = ref.read(apiClientProvider);
+    final request = ++_statusRequest;
+    bool isCurrent() =>
+        ref.mounted &&
+        request == _statusRequest &&
+        identical(api, ref.read(apiClientProvider));
+
     try {
-      final status = await ref
-          .read(apiClientProvider)
-          .getSourceKeyStatus('mangalib');
+      final status = await api.getSourceKeyStatus('mangalib');
+      if (!isCurrent()) return;
       final storedId = await readStoredMangalibUserId();
+      if (!isCurrent()) return;
       final serverId = normalizePositiveUserId(status.userId);
       final effectiveId = serverId ?? storedId;
       if (serverId != null && storedId != serverId) {
         try {
           final prefs = await SharedPreferences.getInstance();
+          if (!isCurrent()) return;
           await prefs.setString(userIdKey, serverId);
         } catch (_) {}
       }
+      if (!isCurrent()) return;
       state = state.copyWith(
         connected: status.hasKey,
         maskedKey: status.maskedKey,
         userId: effectiveId,
       );
       if (autoDetectIfMissing && !status.hasKey) {
-        final detected = await ref
-            .read(apiClientProvider)
-            .detectMangalibBrowserSession();
-        if (detected != null && detected.success) {
+        final detected = await api.detectMangalibBrowserSession();
+        if (isCurrent() && detected != null && detected.success) {
           await adoptBrowserSession(detected.userId);
         }
       }
     } catch (_) {
       // Status is cosmetic; the import itself degrades to manual token entry.
     } finally {
-      state = state.copyWith(checking: false);
+      if (isCurrent()) state = state.copyWith(checking: false);
     }
   }
 

@@ -315,21 +315,10 @@ class _AttachButtonState extends State<_AttachButton> {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: widget.uploading ? null : widget.onTap,
-            child: Container(
-              width: 32, // size-8
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                  color: _hovered
-                      ? widget.th.accent // hover:border-accent
-                      : Colors.white.withAlpha(26), // border-white/10
-                ),
-                color: _hovered
-                    ? widget.th.accent.withAlpha(51) // hover:bg-accent/20
-                    : Colors.white.withAlpha(13), // bg-white/5
-              ),
+            child: SizedBox.square(
+              dimension: 32,
               child: Center(
                 child: widget.uploading
                     ? const SizedBox(
@@ -342,8 +331,8 @@ class _AttachButtonState extends State<_AttachButton> {
                         LucideIcons.plus,
                         size: 16,
                         color: _hovered
-                            ? Colors.white // hover:text-white
-                            : const Color(0xFFCBD5E1), // text-slate-300
+                            ? widget.th.textPrimary
+                            : widget.th.textMuted,
                       ),
               ),
             ),

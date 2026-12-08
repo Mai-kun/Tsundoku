@@ -282,83 +282,74 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
             ),
           const SizedBox(height: 14), // space-y-3.5
           if (summary != null)
-            Container(
-              padding: const EdgeInsets.all(10), // p-2.5
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                    color: Colors.white.withAlpha(13)), // border-white/5
-                color: Colors.white.withAlpha(8), // bg-white/[0.03]
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        '${t.mediaDetailUi.creator.inLibrary} ',
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted, // text-muted
-                        ),
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '${t.mediaDetailUi.creator.inLibrary} ',
+                      style: TextStyle(
+                        fontSize: 12, // text-xs
+                        color: th.textMuted, // text-muted
                       ),
-                      Text(
-                        '${summary.totalCount}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600, // font-semibold
-                          color: Colors.white,
-                        ),
+                    ),
+                    Text(
+                      '${summary.totalCount}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600, // font-semibold
+                        color: Colors.white,
                       ),
-                      Text(
-                        ' • ${t.mediaDetailUi.creator.completed} ',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: th.textMuted,
-                        ),
+                    ),
+                    Text(
+                      ' • ${t.mediaDetailUi.creator.completed} ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: th.textMuted,
                       ),
-                      Text(
-                        '${summary.completedCount}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
+                    ),
+                    Text(
+                      '${summary.completedCount}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
-                      Text(
-                        ' ($completionPercent%)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: th.textMuted,
-                        ),
+                    ),
+                    Text(
+                      ' ($completionPercent%)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: th.textMuted,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8), // space-y-2
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 6, // h-1.5
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                            color:
-                                Colors.white.withAlpha(10)), // border-white/[0.04]
-                        color: const Color(0xFF222836),
-                      ),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: (completionPercent.clamp(0, 100) / 100),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            color: th.accent, // bg-accent
-                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8), // space-y-2
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    height: 6, // h-1.5
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                          color:
+                              Colors.white.withAlpha(10)), // border-white/[0.04]
+                      color: const Color(0xFF222836),
+                    ),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: (completionPercent.clamp(0, 100) / 100),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          color: th.accent, // bg-accent
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             )
           else if (_loading)
             Container(

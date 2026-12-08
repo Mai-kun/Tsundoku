@@ -153,7 +153,8 @@ echo "Папка программы: $INSTALL_DIR"
 # ---------- 2. Ярлыки, иконки, обёртки, кэш Chromium — всегда, без вопросов ----------
 
 rm -f "$HOME/.local/share/applications/tsundoku.desktop" \
-      "$HOME/.local/share/applications/tsundoku-wayland.desktop"
+      "$HOME/.local/share/applications/tsundoku-wayland.desktop" \
+      "$HOME/.local/share/applications/dev.tsundoku.tsundoku_flutter.desktop"
 # Иконки всех размеров (установщик кладёт 256x256 и 512x512, но снимем все).
 rm -f "$HOME/.local/share/icons/hicolor/"*/apps/tsundoku.png
 command -v gtk-update-icon-cache >/dev/null 2>&1 && \
@@ -276,7 +277,7 @@ if ((delete_program)); then
                 for d in "${KEEP_DATA_DIRS[@]:-}"; do
                     [[ -n "$d" && "$rp" == "$d" ]] && skip=1 && break
                 done
-                [[ -n "$skip" || "$base" == "storage.json" ]] && continue
+                [[ -n "$skip" || "$base" == "storage.json" || "$base" == "settings.jsonc" ]] && continue
                 rm -rf -- "$item"
             done
             shopt -u dotglob nullglob

@@ -428,12 +428,16 @@ public sealed class UpdateServiceTests
             appDir: @"C:\Apps\Tsundoku\",
             stagingDir: @"C:\Temp\update\staging\",
             workDir: @"C:\Temp\update\",
-            restartArgs: filtered);
+            restartArgs: filtered,
+            uiPid: 4321);
 
         Assert.Contains("chcp 65001 >nul", script, StringComparison.Ordinal);
         Assert.Contains("set \"SERVER_PID=9876\"", script, StringComparison.Ordinal);
         Assert.Contains("set \"APP_DIR=C:\\Apps\\Tsundoku\"", script, StringComparison.Ordinal);
         Assert.Contains("tsundoku_flutter.exe", script, StringComparison.Ordinal);
+        Assert.Contains("set \"UI_PID=4321\"", script, StringComparison.Ordinal);
+        Assert.Contains("taskkill /F /PID %UI_PID%", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("taskkill /F /IM", script, StringComparison.Ordinal);
         Assert.Contains("robocopy \"%STAGING_DIR%\" \"%APP_DIR%\"", script, StringComparison.Ordinal);
         Assert.Contains("rmdir /S /Q \"%STAGING_DIR%\"", script, StringComparison.Ordinal);
         Assert.Contains("start \"\" /D \"%APP_DIR%\" \"%APP_DIR%\\Tsundoku.exe\" \"--port\" \"5050\"", script, StringComparison.Ordinal);

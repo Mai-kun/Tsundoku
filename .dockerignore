@@ -14,10 +14,8 @@ reports/
 shots/
 covers/
 
-# Flutter client artifacts (container builds server only)
-tsundoku-flutter/build/
-tsundoku-flutter/coverage/
-tsundoku-flutter/.dart_tool/
+# The container builds the server only.
+tsundoku-flutter/
 
 # Dev tooling
 scripts/

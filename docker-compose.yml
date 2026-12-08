@@ -8,18 +8,19 @@ services:
     ports:
       - "5000:5000"
     volumes:
-      # Персистентные данные сервера: БД, обложки, логи, история запросов
-      - tsundoku-data:/app/data
+      # Если старая библиотека находится в ./data, задайте TSUNDOKU_DATA_SOURCE=./data в .env.
+      # См. docs/docker-and-migration.md перед обновлением.
+      - ${TSUNDOKU_DATA_SOURCE:-tsundoku-data}:/app/data
       # ОПЦИОНАЛЬНО: офлайн-базы пользователя в read-only.
       # Раскомментируйте, если хотите, чтобы сервер видел ваши локальные базы
       # (например, для сопоставления тегов жанров) — запись в них невозможна:
       # - ./Databases:/app/data/offline:ro
     environment:
-      # Headless REST API демон (без трея и UI); порт и хост заданы в ENTRYPOINT.
+      # Сервер API на порту 5000.
       ASPNETCORE_ENVIRONMENT: Production
       # TSUNDOKU_GITHUB_REPO: проверка обновлений (по умолчанию mai-kun/tsundoku)
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:5000/api/settings/storage >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:5000/healthz >/dev/null 2>&1 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

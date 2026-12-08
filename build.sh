@@ -139,11 +139,6 @@ fi
 
 echo "==> Цель сборки: $TARGET | Версия: $VERSION"
 
-if [ "$TARGET" = "windows" ] && command -v taskkill.exe >/dev/null 2>&1; then
-  MSYS_NO_PATHCONV=1 taskkill.exe /F /IM Tsundoku.exe >/dev/null 2>&1 || true
-  MSYS_NO_PATHCONV=1 taskkill.exe /F /IM tsundoku_flutter.exe >/dev/null 2>&1 || true
-fi
-
 echo "==> Очистка dist/..."
 rm -rf dist && mkdir -p dist/Tsundoku-Portable
 
@@ -161,6 +156,12 @@ if [ "$TARGET" = "windows" ]; then
     echo "ОШИБКА: dist/Tsundoku-Portable/ui/tsundoku_flutter.exe не найден — Desktop UI не собрался?" >&2
     exit 1
   fi
+  for runtime in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+    if [ ! -f "dist/Tsundoku-Portable/ui/$runtime" ]; then
+      echo "ОШИБКА: Visual C++ Redistributable DLL $runtime отсутствует в пакете UI." >&2
+      exit 1
+    fi
+  done
 else
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
   (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
@@ -215,6 +216,7 @@ fi
 
 # 4. Linux-специфичные файлы: установщики, .desktop и монолитный AppImage
 cp install-linux.sh uninstall-linux.sh dist/Tsundoku-Portable/
+cp tsundoku-flutter/web/icons/default.png dist/Tsundoku-Portable/icon.png
 chmod +x dist/Tsundoku-Portable/install-linux.sh dist/Tsundoku-Portable/uninstall-linux.sh
 
 echo "==> Шаг 4: Упаковка AppImage..."
@@ -224,7 +226,7 @@ Type=Application
 Name=Tsundoku
 Comment=Персональный трекер медиатеки
 Exec=/opt/tsundoku/Tsundoku
-Icon=/opt/tsundoku/tsundoku.png
+Icon=/opt/tsundoku/icon.png
 Categories=Office;Viewer;
 Terminal=false
 StartupWMClass=tsundoku_flutter
@@ -234,6 +236,8 @@ APPDIR="$ROOT/dist/Tsundoku.AppDir"
 APPIMAGE_OUT="$ROOT/dist/Tsundoku.AppImage"
 mkdir -p "$APPDIR/bin"
 cp dist/Tsundoku-Portable/Tsundoku "$APPDIR/bin/Tsundoku"
+cp dist/Tsundoku-Portable/icon.png "$APPDIR/bin/icon.png"
+cp dist/Tsundoku-Portable/openapi.json "$APPDIR/"
 chmod +x "$APPDIR/bin/Tsundoku"
 
 cp dist/Tsundoku-Portable/lib/*.so* "$APPDIR/bin/" 2>/dev/null || true

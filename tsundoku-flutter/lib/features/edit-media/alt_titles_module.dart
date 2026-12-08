@@ -195,6 +195,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                                 controller: _editingController,
                                 onSubmitted: (_) => _commitEditing(),
                                 onEscape: _cancelEditing,
+                                onBlur: _commitEditing,
                                 ariaLabel:
                                     t.createModal.fields.altTitles,
                               ),
@@ -282,12 +283,14 @@ class _AltEditInput extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onEscape;
+  final VoidCallback onBlur;
   final String? ariaLabel;
 
   const _AltEditInput({
     required this.controller,
     required this.onSubmitted,
     required this.onEscape,
+    required this.onBlur,
     this.ariaLabel,
   });
 
@@ -295,6 +298,9 @@ class _AltEditInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     return Focus(
+      onFocusChange: (hasFocus) {
+        if (!hasFocus) onBlur();
+      },
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {

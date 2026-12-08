@@ -8,6 +8,9 @@
 /// вызывающий.
 library;
 
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,35 +111,71 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
     }
   }
 
-  Future<void> _uploadFile(dynamic bytes, String name) async {
+  static const _imageExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'bmp',
+    'avif',
+  ];
+  bool _unsupportedImage = false;
+
+  Future<void> _uploadFiles(
+    Iterable<({String name, Uint8List bytes})> files,
+  ) async {
     final mediaId = widget.mediaId;
-    if (mediaId == null || _busy) return;
+    if (!mounted || mediaId == null || _busy) return;
+    final api = ref.read(apiClientProvider);
+    final setAsActive = _setAsActive;
     setState(() {
       _busy = true;
       _error = null;
+      _unsupportedImage = false;
     });
     try {
-      MediaDetail? updated;
-      updated = await ref.read(apiClientProvider).addCoverByFile(
+      for (final file in files) {
+        final extension = file.name.split('.').last.toLowerCase();
+        if (!_imageExtensions.contains(extension)) {
+          if (mounted) setState(() => _unsupportedImage = true);
+          continue;
+        }
+        try {
+          final updated = await api.addCoverByFile(
             mediaId,
-            bytes,
-            fileName: name,
-            source: null,
-            setAsActive: _setAsActive,
+            file.bytes,
+            fileName: file.name,
+            setAsActive: setAsActive,
           );
-      widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
-      widget.onCoversChange?.call(updated);
-    } catch (err) {
-      setState(() => _error = err);
+          if (!mounted || widget.mediaId != mediaId) return;
+          widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
+          widget.onCoversChange?.call(updated);
+        } catch (error) {
+          if (mounted) setState(() => _error = error);
+        }
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _uploadFiles() async {
-    final picked = await platformService.pickFile();
-    if (picked == null) return;
-    await _uploadFile(picked.bytes, picked.name);
+  Future<void> _pickImages() async {
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: _imageExtensions,
+        allowMultiple: true,
+        withData: true,
+      );
+      if (picked == null || !mounted) return;
+      await _uploadFiles([
+        for (final file in picked.files)
+          if (file.bytes case final bytes?) (name: file.name, bytes: bytes),
+      ]);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
   }
 
   Future<void> _handleSelect(MediaCoverItem cover) async {
@@ -347,14 +386,12 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
             // Дроп-зона загрузки (drop / клик → pickFile).
             PlatformDropZone(
               enabled: !_busy,
-              onFilesDropped: (files) async {
-                for (final file in files) {
-                  await _uploadFile(file.bytes, file.name);
-                }
-              },
+              onFilesDropped: (files) => _uploadFiles([
+                for (final file in files) (name: file.name, bytes: file.bytes),
+              ]),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _busy ? null : _uploadFiles,
+                onTap: _busy ? null : _pickImages,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -380,11 +417,13 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                 ),
               ),
             ),
-            if (_error != null)
+            if (_error != null || _unsupportedImage)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  errorMessage(_error!, ref.read(i18nProvider)),
+                  _error != null
+                      ? errorMessage(_error!, ref.read(i18nProvider))
+                      : t.importModal.invalidFile,
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     color: Color(0xFFFDA4AF), // text-rose-300

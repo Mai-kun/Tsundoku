@@ -284,9 +284,13 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       opacity: collapsed ? 0 : 1,
                       child: IgnorePointer(
                         ignoring: collapsed, // inert={collapsed}
-                        child: TsundokuSmoothScrollView(
-                          padding: const EdgeInsets.all(12), // p-3
-                          child: widget.child,
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: (_) => widget.onFront(),
+                          child: TsundokuSmoothScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: widget.child,
+                          ),
                         ),
                       ),
                     ),

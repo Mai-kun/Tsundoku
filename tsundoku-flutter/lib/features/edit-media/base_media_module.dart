@@ -28,6 +28,7 @@ class _TextBinding extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChange;
   final String? placeholder;
+  final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
 
@@ -35,6 +36,7 @@ class _TextBinding extends StatefulWidget {
     required this.value,
     required this.onChange,
     this.placeholder,
+    this.focusNode,
     this.keyboardType,
     this.inputFormatters,
   });
@@ -73,6 +75,7 @@ class _TextBindingState extends State<_TextBinding> {
   Widget build(BuildContext context) {
     return TsundokuTextField(
       controller: _controller,
+      focusNode: widget.focusNode,
       onChanged: widget.onChange,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
@@ -111,6 +114,7 @@ class BaseMediaModule extends ConsumerStatefulWidget {
   final String idPrefix;
   final MediaType type;
   final String title;
+  final FocusNode? titleFocusNode;
   final String score;
   final MediaStatus status;
   final String startedAt;
@@ -129,6 +133,7 @@ class BaseMediaModule extends ConsumerStatefulWidget {
     this.idPrefix = 'edit-media',
     required this.type,
     required this.title,
+    this.titleFocusNode,
     required this.score,
     required this.status,
     required this.startedAt,
@@ -197,6 +202,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                     _FieldLabel(t.createModal.fields.title),
                     _TextBinding(
                       value: widget.title,
+                      focusNode: widget.titleFocusNode,
                       placeholder: t.createModal.placeholders.title,
                       onChange: (v) => widget.onTitleChange?.call(v),
                     ),

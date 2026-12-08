@@ -6,6 +6,7 @@
 /// контрактами submit, что у обычной модалки (create/update).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -57,7 +58,7 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
 }
 
 class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   // -------------------------------------------------------------------------
   // Draft-стейт. Пространственный канвас — чистая презентация; все поля живут
   // здесь и текут вниз в переиспользуемые модули.
@@ -77,7 +78,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   bool _submitting = false;
   Object? _submitError;
   String _validationError = '';
-  bool _editingInitialized = false;
+  bool _quotesDirty = false;
+  final _titleFocus = FocusNode();
 
   // -------------------------------------------------------------------------
   // Пространственный канвас: трекинг вьюпорта, персистентная раскладка,
@@ -86,8 +88,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   bool get _isDesktop =>
       MediaQuery.sizeOf(context).width >= 1024; // (min-width: 1024px)
 
-  WorkspaceLayout _layout =
-      defaultLayout(1600, 900); // начальная, перезагружается при открытии
+  late WorkspaceLayout _layout;
+  Size? _layoutViewport;
+  int _layoutLoadGeneration = 0;
   final Map<String, double> _zMap = <String, double>{
     'cover': 1,
     'main': 2,
@@ -110,21 +113,26 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   @override
   void initState() {
     super.initState();
-    // Svelte $effect выполняется и на первом открытии: применить поля
-    // редактируемого item при начальном монтировании.
-    if (widget.isOpen && widget.editingItem != null) {
-      _applyEditableFields(widget.editingItem!);
-      _editingInitialized = true;
-      final id = widget.editingItem!.id;
-      loadMediaDetail(
-        ref.read(mediaDetailCacheProvider),
-        ref.read(apiClientProvider),
-        id,
-      ).then((detail) {
-        if (!mounted || !widget.isOpen || widget.editingItem?.id != id) return;
-        _applyEditableFields(detail);
-      }).catchError((_) {});
-    }
+    _loadEditableItem();
+  }
+
+  void _loadEditableItem() {
+    _quotesDirty = false;
+    final item = widget.editingItem;
+    if (!widget.isOpen || item == null) return;
+    _applyEditableFields(item);
+    loadMediaDetail(
+          ref.read(mediaDetailCacheProvider),
+          ref.read(apiClientProvider),
+          item.id,
+        )
+        .then((detail) {
+          if (!mounted || !widget.isOpen || widget.editingItem?.id != item.id) {
+            return;
+          }
+          _applyEditableFields(detail);
+        })
+        .catchError((_) {});
   }
 
   Ticker? _threadTicker;
@@ -135,12 +143,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   void dispose() {
     _threadTicker?.dispose();
     _threadsNotifier.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncWorkspaceLayout();
     _syncThreadLoop();
   }
 
@@ -148,35 +158,62 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   void didUpdateWidget(covariant EditMediaWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // $effect: применить редактируемые поля при открытии + подтянуть деталь.
-    if (widget.isOpen && widget.editingItem != null && !_editingInitialized) {
-      _applyEditableFields(widget.editingItem!);
-      _editingInitialized = true;
-      final id = widget.editingItem!.id;
-      loadMediaDetail(
-        ref.read(mediaDetailCacheProvider),
-        ref.read(apiClientProvider),
-        id,
-      ).then((detail) {
-        if (!mounted || !widget.isOpen || widget.editingItem?.id != id) return;
-        _applyEditableFields(detail);
-      }).catchError((_) {});
-    }
-    if (widget.isOpen && !oldWidget.isOpen) {
-      _editingInitialized = false;
+    if (widget.isOpen &&
+        (!oldWidget.isOpen ||
+            oldWidget.editingItem?.id != widget.editingItem?.id)) {
       _submitError = null;
       _validationError = '';
-      // Загрузить (или переклампить) сохранённую раскладку при каждом открытии.
-      final size = MediaQuery.sizeOf(context);
-      loadLayout(size.width, size.height).then((layout) {
-        if (!mounted || !widget.isOpen) return;
-        setState(() => _layout = layout);
-        _recomputeThreadPaths();
-      });
+      _loadEditableItem();
     }
-
+    _syncWorkspaceLayout();
     _syncThreadLoop();
   }
+
+  void _syncWorkspaceLayout() {
+    if (!widget.isOpen) {
+      _layoutViewport = null;
+      ++_layoutLoadGeneration;
+      return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    if (size.width < 1024) return;
+    final previous = _layoutViewport;
+    if (previous == size) return;
+    _layoutViewport = size;
+    if (previous == null) {
+      _layout = defaultLayout(size.width, size.height);
+      final generation = ++_layoutLoadGeneration;
+      unawaited(
+        loadLayout(size.width, size.height).then((stored) {
+          final current = _layoutViewport;
+          if (!mounted ||
+              generation != _layoutLoadGeneration ||
+              current == null) {
+            return;
+          }
+          setState(() => _layout = _clampLayout(stored, current));
+          _recomputeThreadPaths();
+        }),
+      );
+    } else {
+      _layout = _clampLayout(_layout, size);
+      _recomputeThreadPaths();
+    }
+  }
+
+  WorkspaceLayout _clampLayout(WorkspaceLayout layout, Size size) =>
+      WorkspaceLayout(
+        cover: clampPoint(layout.cover, size.width, size.height),
+        windows: {
+          for (final entry in layout.windows.entries)
+            entry.key: clampWindowRect(
+              entry.value,
+              entry.key,
+              size.width,
+              size.height,
+            ),
+        },
+      );
 
   void _syncThreadLoop() {
     // Живые нити: тикер активен, пока открыт + desktop.
@@ -361,9 +398,11 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _altTitles = item is MediaDetail
           ? List<String>.from(item.altTitles ?? const <String>[])
           : <String>[];
-      _quotes = item is MediaDetail
-          ? _parseQuotes(item.quotesJson)
-          : <QuoteDraft>[];
+      if (!_quotesDirty) {
+        _quotes = item is MediaDetail
+            ? _parseQuotes(item.quotesJson)
+            : <QuoteDraft>[];
+      }
       _covers = item is MediaDetail
           ? List<MediaCoverItem>.from(item.covers ?? const <MediaCoverItem>[])
           : <MediaCoverItem>[];
@@ -663,6 +702,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
+    final focus = FocusManager.instance;
+    focus.primaryFocus?.unfocus();
+    focus.applyFocusChangesIfNeeded();
     final t = ref.read(tProvider);
     setState(() {
       _validationError = '';
@@ -670,8 +713,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     });
 
     if (_title.trim().isEmpty) {
-      setState(
-          () => _validationError = t.createModal.validation.titleRequired);
+      setState(() {
+        _validationError = t.createModal.validation.titleRequired;
+        _collapsedMap['main'] = false;
+      });
+      _bringToFront('main');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _titleFocus.requestFocus();
+      });
       return;
     }
 
@@ -689,48 +738,65 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           _category.bookFormat == 'light_novel' || _category.bookFormat == 'web_novel';
       final MediaItem saved;
       if (editing != null) {
-        saved = await ref.read(apiClientProvider).updateMedia(editing.id,
-            UpdateMediaPayload(
-          title: _title.trim(),
-          // Явный список (даже пустой) — интенция: бэкенд применит как есть.
-          altTitles:
-              _altTitles.map((value) => value.trim()).where((v) => v.isNotEmpty).toList(),
-          score: _numberOrNull(_score),
-          // Пустая строка = «очистить»; null сохранил бы значение.
-          notes: _notes.trim(),
-          quotesJson: jsonEncode(_quotes
-              .map((q) => <String, Object?>{
-                    'id': q.id,
-                    'text': q.text,
-                    if (q.pageOrContext != null) 'pageOrContext': q.pageOrContext,
-                    'createdAt': q.createdAt,
-                  })
-              .toList()),
-          coverUrl: _coverUrl.trim(),
-          startedAt: _toIsoOrNull(_startedAt),
-          finishedAt: _toIsoOrNull(_finishedAt),
-          status: _status,
-          platform: _type == 'game' ? _category.platform.trim() : null,
-          format: _type == 'book'
-              ? (_category.bookFormat.isEmpty ? 'book' : _category.bookFormat)
-              : null,
-          author: _type == 'book' || _type == 'manga'
-              ? _category.author.trim()
-              : null,
-          totalPages: _type == 'book'
-              ? (isNovel ? null : _numberOrNull(_category.totalPages))
-              : null,
-          totalChapters: _type == 'book'
-              ? (isNovel ? _numberOrNull(_category.totalChapters) : null)
-              : _type == 'manga'
-                  ? _numberOrNull(_category.totalChapters)
-                  : null,
-          totalVolumes: _type == 'book'
-              ? (isNovel ? _numberOrNull(_category.bookTotalVolumes) : null)
-              : _type == 'manga'
-                  ? _numberOrNull(_category.totalPages)
-                  : null,
-        ));
+        saved = await ref
+            .read(apiClientProvider)
+            .updateMedia(
+              editing.id,
+              UpdateMediaPayload(
+                title: _title.trim(),
+                // Явный список (даже пустой) — интенция: бэкенд применит как есть.
+                altTitles: _altTitles
+                    .map((value) => value.trim())
+                    .where((v) => v.isNotEmpty)
+                    .toList(),
+                score: _numberOrNull(_score),
+                // Пустая строка = «очистить»; null сохранил бы значение.
+                notes: _notes.trim(),
+                quotesJson: !_quotesDirty
+                    ? null
+                    : jsonEncode(
+                        _quotes
+                            .map(
+                              (q) => <String, Object?>{
+                                'id': q.id,
+                                'text': q.text,
+                                if (q.pageOrContext != null)
+                                  'pageOrContext': q.pageOrContext,
+                                'createdAt': q.createdAt,
+                              },
+                            )
+                            .toList(),
+                      ),
+                coverUrl: _coverUrl.trim(),
+                startedAt: _toIsoOrNull(_startedAt),
+                finishedAt: _toIsoOrNull(_finishedAt),
+                status: _status,
+                platform: _type == 'game' ? _category.platform.trim() : null,
+                format: _type == 'book'
+                    ? (_category.bookFormat.isEmpty
+                          ? 'book'
+                          : _category.bookFormat)
+                    : null,
+                author: _type == 'book' || _type == 'manga'
+                    ? _category.author.trim()
+                    : null,
+                totalPages: _type == 'book'
+                    ? (isNovel ? null : _numberOrNull(_category.totalPages))
+                    : null,
+                totalChapters: _type == 'book'
+                    ? (isNovel ? _numberOrNull(_category.totalChapters) : null)
+                    : _type == 'manga'
+                    ? _numberOrNull(_category.totalChapters)
+                    : null,
+                totalVolumes: _type == 'book'
+                    ? (isNovel
+                          ? _numberOrNull(_category.bookTotalVolumes)
+                          : null)
+                    : _type == 'manga'
+                    ? _numberOrNull(_category.totalPages)
+                    : null,
+              ),
+            );
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
@@ -742,6 +808,11 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       if (mounted) setState(() => _submitting = false);
     }
   }
+
+  void _setQuotes(List<QuoteDraft> next) => setState(() {
+    _quotesDirty = true;
+    _quotes = next;
+  });
 
   void _handleCoversChange(MediaDetail updated) {
     setState(() => _covers = updated.covers ?? const <MediaCoverItem>[]);
@@ -793,7 +864,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onClose();
+          if (!_submitting) widget.onClose();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -938,7 +1009,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     const SizedBox(width: 4),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: widget.onClose,
+                      onTap: _submitting ? null : widget.onClose,
                       child: Container(
                         width: 28,
                         height: 28,
@@ -1156,36 +1227,39 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
                 child: Column(
                   children: [
-                    section(Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        BaseMediaModule(
-                          idPrefix: 'create',
-                          type: MediaType.fromWire(_type),
-                          title: _title,
-                          score: _score,
-                          status: _status,
-                          startedAt: _startedAt,
-                          finishedAt: _finishedAt,
-                          onTypeChange: (v) => setState(() => _type = v.wire),
-                          onTitleChange: (v) => setState(() => _title = v),
-                          onScoreChange: (v) => setState(() => _score = v),
-                          onStatusChange: (v) => setState(() => _status = v),
-                          onStartedAtChange: (v) =>
-                              setState(() => _startedAt = v),
-                          onFinishedAtChange: (v) =>
-                              setState(() => _finishedAt = v),
-                        ),
-                        const SizedBox(height: 12), // space-y-3
-                        CategoryFieldsModule(
-                          type: _type,
-                          category: _category,
-                          onCategoryChange: (next) =>
-                              setState(() => _category = next),
-                          isEditing: widget.editingItem != null,
-                        ),
-                      ],
-                    )),
+                    section(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          BaseMediaModule(
+                            idPrefix: 'create',
+                            type: MediaType.fromWire(_type),
+                            title: _title,
+                            titleFocusNode: _titleFocus,
+                            score: _score,
+                            status: _status,
+                            startedAt: _startedAt,
+                            finishedAt: _finishedAt,
+                            onTypeChange: (v) => setState(() => _type = v.wire),
+                            onTitleChange: (v) => setState(() => _title = v),
+                            onScoreChange: (v) => setState(() => _score = v),
+                            onStatusChange: (v) => setState(() => _status = v),
+                            onStartedAtChange: (v) =>
+                                setState(() => _startedAt = v),
+                            onFinishedAtChange: (v) =>
+                                setState(() => _finishedAt = v),
+                          ),
+                          const SizedBox(height: 12), // space-y-3
+                          CategoryFieldsModule(
+                            type: _type,
+                            category: _category,
+                            onCategoryChange: (next) =>
+                                setState(() => _category = next),
+                            isEditing: widget.editingItem != null,
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16), // gap-4
                     section(AltTitlesModule(
                       altTitles: _altTitles,
@@ -1197,10 +1271,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       onNotesChange: (v) => setState(() => _notes = v),
                     )),
                     const SizedBox(height: 16),
-                    section(QuotesModule(
-                      quotes: _quotes,
-                      onChange: (next) => setState(() => _quotes = next),
-                    )),
+                    section(
+                      QuotesModule(quotes: _quotes, onChange: _setQuotes),
+                    ),
                     const SizedBox(height: 16),
                     section(ImagesModule(
                       mediaId: widget.editingItem?.id,
@@ -1237,6 +1310,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               idPrefix: 'create',
               type: MediaType.fromWire(_type),
               title: _title,
+              titleFocusNode: _titleFocus,
               score: _score,
               status: _status,
               startedAt: _startedAt,
@@ -1277,7 +1351,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           flat: flat,
           showLabel: showLabel,
           quotes: _quotes,
-          onChange: (next) => setState(() => _quotes = next),
+          onChange: _setQuotes,
         );
       default: // images
         return ImagesModule(

@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
-import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
+import 'package:tsundoku_flutter/shared/ui/context_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
@@ -50,7 +50,7 @@ MediaItem bookItem() => MediaItem.fromJson(const {
     });
 
 /// Widget-тесты `BaseCard.svelte`: тап/клавиатура → onOpen, hover-свап слоёв,
-/// префетч на hover, контекст-меню, удаление через confirm, deleteError-alert.
+/// префетч на hover, контекст-меню, удаление удержанием, deleteError-alert.
 void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
@@ -60,33 +60,34 @@ void main() {
   var deleteCount = 0;
   Object? deleteError;
 
-  Future<void> pumpCard(WidgetTester tester) async {
+  Future<void> pumpCard(WidgetTester tester, {bool showMenu = false}) async {
+    final card = Center(
+      child: SizedBox(
+        width: 300,
+        height: 450,
+        child: BaseCard(
+          props: MediaCardProps(
+            item: bookItem(),
+            showProgress: true,
+            onOpen: (i) {
+              openCount += 1;
+              openedItem = i;
+            },
+            onStatusChange: (i, s) => statusCalls.add(s),
+            onDelete: (i) async {
+              deleteCount += 1;
+              if (deleteError != null) throw deleteError!;
+            },
+          ),
+          hover: const SizedBox(key: Key('hover-layer')),
+          children: const SizedBox(key: Key('passive')),
+        ),
+      ),
+    );
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 300,
-            height: 450,
-            child: BaseCard(
-              props: MediaCardProps(
-                item: bookItem(),
-                showProgress: true,
-                onOpen: (i) {
-                  openCount += 1;
-                  openedItem = i;
-                },
-                onStatusChange: (i, s) => statusCalls.add(s),
-                onDelete: (i) async {
-                  deleteCount += 1;
-                  if (deleteError != null) throw deleteError!;
-                },
-              ),
-              hover: const SizedBox(key: Key('hover-layer')),
-              children: const SizedBox(key: Key('passive')),
-            ),
-          ),
-        ),
+        home: showMenu ? Stack(children: [card, const ContextMenu()]) : card,
       ),
     ));
     await tester.pump();
@@ -249,26 +250,20 @@ void main() {
     expect(statusCalls, [MediaStatus.completed]);
   });
 
-  testWidgets('кнопка удаления на карточке запрашивает подтверждение', (
+  testWidgets('удаление карточки срабатывает после удержания пункта меню', (
     tester,
   ) async {
-    await pumpCard(tester);
-    final center = tester.getCenter(find.byType(BaseCard));
-    final gesture = await tester.createGesture(
-      kind: PointerDeviceKind.mouse,
-      pointer: 7,
-    );
-    await gesture.addPointer(location: center);
-    addTearDown(gesture.removePointer);
-    await gesture.moveTo(center);
+    await pumpCard(tester, showMenu: true);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(LucideIcons.trash2));
-    await tester.pump();
+    final delete = find.text('Удалить');
+    await tester.tap(delete);
     expect(deleteCount, 0);
-    await container
-        .read(confirmDialogProvider.notifier)
-        .settle(true, ConfirmRemember.none);
+    await tester.pump(const Duration(milliseconds: 1600));
+    final gesture = await tester.startGesture(tester.getCenter(delete));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(deleteCount, 1);
   });

@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/goals/create_goal_modal.dart';
 import '../shared/api/api.dart';
 import '../shared/i18n/index.dart';
+import '../shared/ui/modal.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
 import '../shared/ui/confirm_dialog.dart';
@@ -191,13 +192,15 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
         ),
 
         // ── Modal ──────────────────────────────────────────────────
-        if (_isCreateOpen)
-          CreateGoalModal(
+        TsundokuOverlayModal(
+          isOpen: _isCreateOpen,
+          modal: CreateGoalModal(
             isOpen: _isCreateOpen,
             year: _year,
             onClose: () => setState(() => _isCreateOpen = false),
             onCreated: _onGoalCreated,
           ),
+        ),
       ],
     );
   }

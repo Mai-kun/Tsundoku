@@ -57,7 +57,7 @@ class ActivityHeatmap extends ConsumerWidget {
     final today = DateTime(now.year, now.month, now.day);
     final days = <_Cell>[];
     for (var i = 0; i < 365; i++) {
-      final date = today.subtract(Duration(days: 364 - i));
+      final date = DateTime(today.year, today.month, today.day - 364 + i);
       final iso = _isoDay(date);
       days.add(_Cell(date, iso, dailyActivity[iso] ?? 0));
     }

@@ -181,7 +181,7 @@ class TimeDistributionDonut extends ConsumerWidget {
                   children: [
                     Text(
                       t.stats.hoursFormattedValue(
-                        hours: formatStatsNumber(cat.hours.round(), locale),
+                        hours: formatStatsNumber(cat.hours, locale),
                       ),
                       style: TextStyle(
                         fontSize: 12, // text-xs
@@ -254,7 +254,7 @@ class TimeDistributionDonut extends ConsumerWidget {
                 children: [
                   Text(
                     t.stats.hoursFormattedValue(
-                      hours: formatStatsNumber(stats.totalHours.round(), locale),
+                      hours: formatStatsNumber(stats.totalHours, locale),
                     ),
                     style: TextStyle(
                       fontSize: 24, // text-2xl

@@ -13,6 +13,8 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
+import 'stats_hero_banner.dart' show formatStatsScore;
+
 class RatingPsychology extends ConsumerWidget {
   final AdvancedStats stats;
 
@@ -71,7 +73,9 @@ class RatingPsychology extends ConsumerWidget {
             ),
             if (stats.averageScore > 0)
               Text(
-                t.stats.averageScoreChip(score: stats.averageScore),
+                t.stats.averageScoreChip(
+                  score: formatStatsScore(stats.averageScore),
+                ),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -153,7 +157,7 @@ class RatingPsychology extends ConsumerWidget {
                               ),
                             ),
                             Text(
-                              '${item.score} ★',
+                              '${formatStatsScore(item.score)} ★',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700, // font-bold

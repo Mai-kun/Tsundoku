@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -119,8 +120,11 @@ void main() {
     expect(find.text('Frieren'), findsOneWidget);
     expect(find.byIcon(LucideIcons.trash2), findsNWidgets(2));
     expect(find.byIcon(LucideIcons.history), findsWidgets); // иконки типов
-    expect(find.textContaining('12:30'), findsOneWidget);
-    expect(find.textContaining('18:00'), findsOneWidget);
+    final timeFormat = DateFormat('HH:mm');
+    final first = DateTime.utc(2024, 4, 6, 12, 30).toLocal();
+    final second = DateTime.utc(2024, 4, 7, 18).toLocal();
+    expect(find.textContaining(timeFormat.format(first)), findsOneWidget);
+    expect(find.textContaining(timeFormat.format(second)), findsOneWidget);
   });
 
   testWidgets('пусто: «Нет записей активности»', (tester) async {

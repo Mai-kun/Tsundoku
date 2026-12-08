@@ -392,6 +392,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                   const SizedBox(height: 6),
                   TsundokuTextField(
                     controller: _titleController,
+                    onChanged: (_) => setState(() {}),
                     maxLength: 120,
                     placeholder: '🎯',
                   ),
@@ -436,6 +437,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                             const SizedBox(height: 6),
                             TsundokuTextField(
                               controller: _targetController,
+                              onChanged: (_) => setState(() {}),
                               keyboardType: TextInputType.number,
                             ),
                           ],
@@ -565,7 +567,11 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: ElevatedButton(
-                          onPressed: _busy ? null : _submitCustom,
+                          onPressed: _busy ||
+                                  _titleController.text.trim().isEmpty ||
+                                  (int.tryParse(_targetController.text.trim()) ?? 0) < 1
+                              ? null
+                              : _submitCustom,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF5446CF),
                             foregroundColor: Colors.white,

@@ -104,11 +104,11 @@ const Map<HistoryEventType, IconData> historyEventIcons =
 };
 
 String formatHistoryTime(String value, Locale locale) {
-  return _dateFormat(locale, 'HH:mm').format(DateTime.parse(value));
+  return _dateFormat(locale, 'HH:mm').format(DateTime.parse(value).toLocal());
 }
 
 String formatHistoryDate(String value, Locale locale) {
-  return _dateFormat(locale, 'yMMMMd').format(DateTime.parse(value));
+  return _dateFormat(locale, 'yMMMMd').format(DateTime.parse(value).toLocal());
 }
 
 DateFormat _dateFormat(Locale locale, String pattern) {

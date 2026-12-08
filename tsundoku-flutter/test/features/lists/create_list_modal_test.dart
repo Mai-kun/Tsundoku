@@ -266,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
   });
 
   testWidgets('switches to smart list with real SmartListBuilder without setState-during-build error',
@@ -285,7 +285,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Аниме'));
     await tester.pump();
@@ -295,6 +295,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('0'), findsOneWidget);
+    expect(find.text('Сейчас подходит: 0 тайтлов'), findsOneWidget);
   });
 }

@@ -277,6 +277,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
+                      key: ValueKey(widget.query.releaseStatus ?? ''),
                       initialValue: widget.query.releaseStatus ?? '',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(
@@ -641,6 +642,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
+                      key: ValueKey(widget.query.sortBy ?? 'createdAt'),
                       initialValue: widget.query.sortBy ?? 'createdAt',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(
@@ -702,6 +704,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
+                      key: ValueKey(widget.query.sortOrder ?? 'desc'),
                       initialValue: widget.query.sortOrder ?? 'desc',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(

@@ -26,20 +26,18 @@ import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/history_formatters.dart';
 import '../shared/utils/swr_cache.dart';
 
-final _historyChronicleSwrProvider =
-    Provider<SwrCache<List<MediaItem>>>((_) => SwrCache());
-final _historyEventsSwrProvider =
-    Provider<SwrCache<List<HistoryEvent>>>((_) => SwrCache());
+final _historyChronicleSwrProvider = Provider<SwrCache<List<MediaItem>>>(
+  (_) => SwrCache(),
+);
+final _historyEventsSwrProvider = Provider<SwrCache<List<HistoryEvent>>>(
+  (_) => SwrCache(),
+);
 
 class HistoryView extends ConsumerStatefulWidget {
   final int refreshKey;
   final ValueChanged<String>? onOpenMedia;
 
-  const HistoryView({
-    super.key,
-    required this.refreshKey,
-    this.onOpenMedia,
-  });
+  const HistoryView({super.key, required this.refreshKey, this.onOpenMedia});
 
   @override
   ConsumerState<HistoryView> createState() => _HistoryViewState();
@@ -91,9 +89,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshKey != widget.refreshKey) {
       _loadedEventsKeys.clear();
-      if (_activeTab == 'chronicle') {
-        _loadAllItems(++_itemsSequence);
-      } else {
+      _loadAllItems(++_itemsSequence);
+      if (_activeTab == 'activity') {
         _loadEvents(++_eventsSequence, forceRefresh: true);
       }
     }
@@ -114,8 +111,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     try {
       final data = await ref.read(apiClientProvider).getMedia();
       if (!mounted) return;
-      chronicleCache.set('all', data);
       if (sequence == _itemsSequence) {
+        chronicleCache.set('all', data);
         setState(() {
           _allItems = data;
           _loadingItems = false;
@@ -142,9 +139,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final cacheKey = _selectedDate;
     final freshKey = '$cacheKey|${widget.refreshKey}';
     final cached = eventsCache.peek(cacheKey);
-    final isFresh = !forceRefresh &&
-        cached != null &&
-        _loadedEventsKeys.contains(freshKey);
+    final isFresh =
+        !forceRefresh && cached != null && _loadedEventsKeys.contains(freshKey);
     if (cached != null) {
       _events = cached;
     }
@@ -155,7 +151,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     if (isFresh) return;
 
     try {
-      final nextEvents = await ref.read(apiClientProvider).getHistoryEvents(
+      final nextEvents = await ref
+          .read(apiClientProvider)
+          .getHistoryEvents(
             date: _selectedDate.isNotEmpty ? _selectedDate : null,
           );
       if (!mounted) return;
@@ -300,10 +298,18 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   // Cached per-locale formatters so row/month rendering avoids repeated intl setup.
   static final Set<String> _initializedLocales = <String>{};
-  static final Map<String, ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})>
-      _localeFormats = <String, ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})>{};
+  static final Map<
+    String,
+    ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})
+  >
+  _localeFormats =
+      <
+        String,
+        ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})
+      >{};
 
-  static ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD}) _formatsFor(Locale locale) {
+  static ({DateFormat yMMMd, DateFormat hm, DateFormat mmmm, DateFormat mmmD})
+  _formatsFor(Locale locale) {
     final loc = locale.wire;
     return _localeFormats.putIfAbsent(loc, () {
       if (_initializedLocales.add(loc)) {
@@ -377,28 +383,35 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1024), // max-w-5xl
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-              // ── Top bar: Tab switcher + Activity controls ──────────────
-              _buildTopBar(context, t, tokens),
-              const SizedBox(height: 20),
-
-              // ── Tab content (memoized _memoChronicle + cached events prevent 5000-item relayout) ──
-              RepaintBoundary(
-                child: _activeTab == 'chronicle' && chronicle != null
-                    ? _buildChronicleTab(t, locale, tokens, chronicle)
-                    : _buildActivityTab(t, locale, tokens),
-              ),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final bounded = constraints.hasBoundedHeight;
+            return CustomScrollView(
+              shrinkWrap: !bounded,
+              physics: bounded ? null : const NeverScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(child: _buildTopBar(context, t, tokens)),
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                if (chronicle != null)
+                  ..._buildChronicleSlivers(t, locale, tokens, chronicle)
+                else
+                  SliverToBoxAdapter(
+                    child: _buildActivityTab(t, locale, tokens),
+                  ),
+              ],
+            );
+          },
         ),
-      );
+      ),
+    );
   }
 
   // ── Top bar ───────────────────────────────────────────────────────────────
   Widget _buildTopBar(
-      BuildContext context, Translations t, TsundokuTheme tokens) {
+    BuildContext context,
+    Translations t,
+    TsundokuTheme tokens,
+  ) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -428,7 +441,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   Widget _buildActivityControls(
-      BuildContext context, Translations t, TsundokuTheme tokens) {
+    BuildContext context,
+    Translations t,
+    TsundokuTheme tokens,
+  ) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
@@ -468,17 +484,17 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.calendar,
-                    size: 14, color: Colors.white70),
+                const Icon(
+                  LucideIcons.calendar,
+                  size: 14,
+                  color: Colors.white70,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   _selectedDate.isNotEmpty
                       ? _selectedDate
                       : t.views.filterByDate,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.white,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
                 ),
               ],
             ),
@@ -504,10 +520,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               alignment: Alignment.center,
               child: Text(
                 t.views.resetDate,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: tokens.textMuted,
-                ),
+                style: TextStyle(fontSize: 12, color: tokens.textMuted),
               ),
             ),
           ),
@@ -553,67 +566,77 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   // ══════════════════════════════════════════════════════════════════════════
   // CHRONICLE TAB
   // ══════════════════════════════════════════════════════════════════════════
-  Widget _buildChronicleTab(
+  List<Widget> _buildChronicleSlivers(
     Translations t,
     Locale locale,
     TsundokuTheme tokens,
     ChronicleResult chronicle,
   ) {
     if (_loadingItems) {
-      return Column(
-        children: List.generate(
-          3,
-          (i) => Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            height: 160,
-            decoration: BoxDecoration(
-              color: tokens.bgCard,
-              borderRadius: BorderRadius.circular(12),
+      return [
+        SliverToBoxAdapter(
+          child: Column(
+            children: List.generate(
+              3,
+              (i) => Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                height: 160,
+                decoration: BoxDecoration(
+                  color: tokens.bgCard,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
         ),
-      );
+      ];
     }
 
     if (_loadItemsError != null) {
-      return Container(
-        constraints: const BoxConstraints(minHeight: 288),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFB7185).withAlpha(13), // rose-400/5
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                errorMessage(_loadItemsError!, locale),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFFFECDD3), // rose-200
-                ),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _retryItems,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: tokens.accent,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+      return [
+        SliverToBoxAdapter(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 288),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFB7185).withAlpha(13), // rose-400/5
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    errorMessage(_loadItemsError!, locale),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFFFECDD3), // rose-200
+                    ),
                   ),
-                ),
-                icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(t.common.retry),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: _retryItems,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: tokens.accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    icon: const Icon(LucideIcons.refreshCw, size: 15),
+                    label: Text(t.common.retry),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      );
+      ];
     }
 
     final categoryChips = <({TimelineCategoryFilter key, String label})>[
@@ -626,222 +649,233 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       (key: 'book', label: t.navigation.book),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Chronicle controls (Scale toggle + Category chips + In-progress toggle)
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Scale toggle
-            TsundokuSegmentedControl<TimelineScale>(
-              value: _scale,
-              padding: const EdgeInsets.all(2),
-              fontSize: 12,
-              activeColor: tokens.accent.withAlpha(51), // accent/20
-              activeTextColor: tokens.accentSoft,
-              options: [
-                SegmentedOption(
-                  value: 'months',
-                  label: t.views.scaleMonths,
-                ),
-                SegmentedOption(
-                  value: 'years',
-                  label: t.views.scaleYears,
-                ),
-              ],
-              onChanged: (val) => setState(() => _scale = val),
-            ),
-
-            // Category chips
+            // Chronicle controls (Scale toggle + Category chips + In-progress toggle)
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: categoryChips.map((chip) {
-                final isSelected = _categoryFilter == chip.key;
-                return InkWell(
-                  onTap: () => setState(() => _categoryFilter = chip.key),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? tokens.accent.withAlpha(38)
-                          : tokens.bgSurface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: isSelected
-                            ? tokens.accent.withAlpha(128)
-                            : Colors.white.withAlpha(26),
-                      ),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                // Scale toggle
+                TsundokuSegmentedControl<TimelineScale>(
+                  value: _scale,
+                  padding: const EdgeInsets.all(2),
+                  fontSize: 12,
+                  activeColor: tokens.accent.withAlpha(51), // accent/20
+                  activeTextColor: tokens.accentSoft,
+                  options: [
+                    SegmentedOption(
+                      value: 'months',
+                      label: t.views.scaleMonths,
                     ),
-                    child: Text(
-                      chip.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? tokens.accentSoft : tokens.textMuted,
+                    SegmentedOption(value: 'years', label: t.views.scaleYears),
+                  ],
+                  onChanged: (val) => setState(() => _scale = val),
+                ),
+
+                // Category chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: categoryChips.map((chip) {
+                    final isSelected = _categoryFilter == chip.key;
+                    return InkWell(
+                      onTap: () => setState(() => _categoryFilter = chip.key),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? tokens.accent.withAlpha(38)
+                              : tokens.bgSurface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isSelected
+                                ? tokens.accent.withAlpha(128)
+                                : Colors.white.withAlpha(26),
+                          ),
+                        ),
+                        child: Text(
+                          chip.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? tokens.accentSoft
+                                : tokens.textMuted,
+                          ),
+                        ),
                       ),
+                    );
+                  }).toList(),
+                ),
+
+                // In-progress toggle
+                InkWell(
+                  onTap: () =>
+                      setState(() => _includeInProgress = !_includeInProgress),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 4,
+                      horizontal: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Checkbox(
+                            value: _includeInProgress,
+                            onChanged: (v) =>
+                                setState(() => _includeInProgress = v ?? false),
+                            activeColor: tokens.accent,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          t.views.includeInProgress,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tokens.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }).toList(),
+                ),
+              ],
             ),
+            const SizedBox(height: 16),
 
-            // In-progress toggle
-            InkWell(
-              onTap: () =>
-                  setState(() => _includeInProgress = !_includeInProgress),
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: Checkbox(
-                        value: _includeInProgress,
-                        onChanged: (v) =>
-                            setState(() => _includeInProgress = v ?? false),
-                        activeColor: tokens.accent,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            // Year anchors
+            if (chronicle.years.length > 1) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: chronicle.years.map((yg) {
+                  return InkWell(
+                    onTap: () => _scrollToYear(yg.year),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.bgSurface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: Colors.white.withAlpha(26)),
+                      ),
+                      child: Text(
+                        yg.year.toString(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: tokens.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      t.views.includeInProgress,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: tokens.textMuted,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // Empty state
+            if (chronicle.years.isEmpty && chronicle.undatedCompleted.isEmpty)
+              Container(
+                constraints: const BoxConstraints(minHeight: 288),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: tokens.bgSurface,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: tokens.bgCard,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          LucideIcons.calendarDays,
+                          size: 22,
+                          color: tokens.textMuted,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(
+                        t.views.emptyChronicleTitle,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.views.emptyChronicleHint,
+                        style: TextStyle(fontSize: 14, color: tokens.textMuted),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: 16),
-
-        // Year anchors
-        if (chronicle.years.length > 1) ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: chronicle.years.map((yg) {
-              return InkWell(
-                onTap: () => _scrollToYear(yg.year),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: tokens.bgSurface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white.withAlpha(26)),
-                  ),
-                  child: Text(
-                    yg.year.toString(),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: tokens.textMuted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 24),
-        ],
-
-        // Empty state
-        if (chronicle.years.isEmpty && chronicle.undatedCompleted.isEmpty)
-          Container(
-            constraints: const BoxConstraints(minHeight: 288),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: tokens.bgSurface,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: tokens.bgCard,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(LucideIcons.calendarDays,
-                        size: 22, color: tokens.textMuted),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    t.views.emptyChronicleTitle,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.views.emptyChronicleHint,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: tokens.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          // Timeline
-          Container(
-            margin: const EdgeInsets.only(left: 12),
-            padding: const EdgeInsets.only(left: 20),
+      ),
+      if (chronicle.years.isNotEmpty || chronicle.undatedCompleted.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.only(left: 12),
+          sliver: DecoratedSliver(
             decoration: BoxDecoration(
               border: Border(
-                left: BorderSide(
-                  color: tokens.accent.withAlpha(76), // border-accent/30
-                  width: 2,
-                ),
+                left: BorderSide(color: tokens.accent.withAlpha(76), width: 2),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var idx = 0; idx < chronicle.years.length; idx++) ...[
-                  _buildYearSection(
-                    chronicle.years[idx],
-                    t,
-                    locale,
-                    tokens,
-                    isFirstYear: idx == 0,
-                    lazyCollapseOlderYears: _allItems.length > 120,
-                  ),
-                  const SizedBox(height: 40),
+            sliver: SliverPadding(
+              padding: const EdgeInsets.only(left: 20),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  for (
+                    var index = 0;
+                    index < chronicle.years.length;
+                    index++
+                  ) ...[
+                    _buildYearSection(
+                      chronicle.years[index],
+                      t,
+                      locale,
+                      tokens,
+                      isFirstYear: index == 0,
+                      lazyCollapseOlderYears: _allItems.length > 120,
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                  ],
+                  if (chronicle.undatedCompleted.isNotEmpty)
+                    _buildUndatedSection(chronicle.undatedCompleted, t, tokens),
                 ],
-
-                // Undated completed section
-                if (chronicle.undatedCompleted.isNotEmpty)
-                  _buildUndatedSection(
-                      chronicle.undatedCompleted, t, tokens),
-              ],
+              ),
             ),
           ),
-      ],
-    );
+        ),
+    ];
   }
 
   Widget _buildYearSection(
@@ -860,13 +894,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final isExpanded =
         !lazyCollapseOlderYears || _expandedYears.contains(yg.year);
 
-    return Container(
-      key: key,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Year heading + summary stats
-          Stack(
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Stack(
+            key: key,
             clipBehavior: Clip.none,
             children: [
               Positioned(
@@ -889,124 +921,132 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 children: [
                   Text(
                     yg.year.toString(),
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  color: Colors.white,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tokens.bgSurface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.white.withAlpha(26)),
-                ),
-                child: Text(
-                  t.views.yearSummaryCount(count: yg.totalCount),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textMuted,
-                  ),
-                ),
-              ),
-              if (yg.averageScore != null)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFBBF24).withAlpha(26), // amber-400/10
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: const Color(0xFFFBBF24).withAlpha(51),
-                    ),
-                  ),
-                  child: Text(
-                    t.views.yearAvgScore(score: yg.averageScore.toString()),
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFFCD34D), // amber-300
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                      color: Colors.white,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
-              if (yg.topRatedItem != null)
-                InkWell(
-                  onTap: () =>
-                      widget.onOpenMedia?.call(yg.topRatedItem!.id),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.bgSurface,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: Colors.white.withAlpha(26)),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.trophy,
-                          size: 11,
-                          color: Color(0xFFFBBF24),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            t.views.yearFavorite(title: yg.topRatedItem!.title),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      t.views.yearSummaryCount(count: yg.totalCount),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textMuted,
+                      ),
                     ),
                   ),
-                ),
+                  if (yg.averageScore != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBBF24)
+                            .withAlpha(26), // amber-400/10
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFFFBBF24).withAlpha(51),
+                        ),
+                      ),
+                      child: Text(
+                        t.views.yearAvgScore(score: yg.averageScore.toString()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFFCD34D), // amber-300
+                        ),
+                      ),
+                    ),
+                  if (yg.topRatedItem != null)
+                    InkWell(
+                      onTap: () =>
+                          widget.onOpenMedia?.call(yg.topRatedItem!.id),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.bgSurface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white.withAlpha(26)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.trophy,
+                              size: 11,
+                              color: Color(0xFFFBBF24),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                t.views.yearFavorite(
+                                  title: yg.topRatedItem!.title,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
-      const SizedBox(height: 16),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
-      if (!isExpanded)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _HistoryExpandChip(
-            label: t.views.yearSummaryCount(count: yg.totalCount),
-            icon: LucideIcons.chevronDown,
-            tokens: tokens,
-            onTap: () => setState(() => _expandedYears.add(yg.year)),
-          ),
-        )
-      else if (_scale == 'months') ...[
-        Builder(builder: (context) {
-          final showMonthLimit = lazyCollapseOlderYears &&
-                  yg.months.length > 3 &&
-                  !_expandedMonthYears.contains(yg.year)
-              ? 3
-              : yg.months.length;
-          final visibleMonths = yg.months.take(showMonthLimit).toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final mg in visibleMonths)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Month label + count
-                      Stack(
+        if (!isExpanded)
+          SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _HistoryExpandChip(
+                label: t.views.yearSummaryCount(count: yg.totalCount),
+                icon: LucideIcons.chevronDown,
+                tokens: tokens,
+                onTap: () => setState(() => _expandedYears.add(yg.year)),
+              ),
+            ),
+          )
+        else if (_scale == 'months') ...[
+          Builder(
+            builder: (context) {
+              final showMonthLimit =
+                  lazyCollapseOlderYears &&
+                      yg.months.length > 3 &&
+                      !_expandedMonthYears.contains(yg.year)
+                  ? 3
+                  : yg.months.length;
+              final visibleMonths = yg.months.take(showMonthLimit).toList();
+              return SliverMainAxisGroup(
+                slivers: [
+                  for (final mg in visibleMonths) ...[
+                    SliverToBoxAdapter(
+                      child: Stack(
                         clipBehavior: Clip.none,
                         children: [
                           Positioned(
@@ -1019,7 +1059,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                                 shape: BoxShape.circle,
                                 color: tokens.accent.withAlpha(150),
                                 border: Border.all(
-                                    color: tokens.bgCanvas, width: 2),
+                                  color: tokens.bgCanvas,
+                                  width: 2,
+                                ),
                               ),
                             ),
                           ),
@@ -1036,12 +1078,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                               const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: tokens.bgSurface,
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                      color: Colors.white.withAlpha(26)),
+                                    color: Colors.white.withAlpha(26),
+                                  ),
                                 ),
                                 child: Text(
                                   mg.entries.length.toString(),
@@ -1050,7 +1095,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                                     fontWeight: FontWeight.w600,
                                     color: tokens.textMuted,
                                     fontFeatures: const [
-                                      FontFeature.tabularFigures()
+                                      FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
@@ -1059,97 +1104,91 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-
-                      // Month cards grid
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final crossAxisCount = width >= 900
-                              ? 6
-                              : width >= 650
-                                  ? 4
-                                  : width >= 450
-                                      ? 3
-                                      : 2;
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: mg.entries.length,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 14,
-                              childAspectRatio: 2 / 3.8,
-                            ),
-                            itemBuilder: (context, index) {
-                              final entry = mg.entries[index];
-                              return _ChronicleCard(
-                                entry: entry,
-                                typeLabel: _typeLabel(entry.item, t),
-                                shortDate: _shortDate(entry.date, locale),
-                                inProgressText: t.status.inProgress,
-                                onTap: () => widget.onOpenMedia
-                                    ?.call(entry.item.id),
-                                tokens: tokens,
-                              );
-                            },
-                          );
-                        },
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                    SliverLayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.crossAxisExtent;
+                        final crossAxisCount = width >= 900
+                            ? 6
+                            : width >= 650
+                            ? 4
+                            : width >= 450
+                            ? 3
+                            : 2;
+                        return SliverGrid.builder(
+                          itemCount: mg.entries.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                crossAxisSpacing: 14,
+                                mainAxisSpacing: 14,
+                                childAspectRatio: 2 / 3.8,
+                              ),
+                          itemBuilder: (context, index) {
+                            final entry = mg.entries[index];
+                            return _ChronicleCard(
+                              entry: entry,
+                              typeLabel: _typeLabel(entry.item, t),
+                              shortDate: _shortDate(entry.date, locale),
+                              inProgressText: t.status.inProgress,
+                              onTap: () =>
+                                  widget.onOpenMedia?.call(entry.item.id),
+                              tokens: tokens,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  ],
+                  if (showMonthLimit < yg.months.length)
+                    SliverToBoxAdapter(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _HistoryExpandChip(
+                          label: '+${yg.months.length - showMonthLimit}',
+                          tokens: tokens,
+                          onTap: () =>
+                              setState(() => _expandedMonthYears.add(yg.year)),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ] else
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.crossAxisExtent;
+              final crossAxisCount = width >= 900
+                  ? 9
+                  : width >= 700
+                  ? 7
+                  : width >= 500
+                  ? 5
+                  : 3;
+              return SliverGrid.builder(
+                itemCount: yg.entries.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 2 / 3,
                 ),
-              if (showMonthLimit < yg.months.length)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _HistoryExpandChip(
-                    label: '+${yg.months.length - showMonthLimit}',
+                itemBuilder: (context, index) {
+                  final entry = yg.entries[index];
+                  return _MiniCard(
+                    item: entry.item,
+                    onTap: () => widget.onOpenMedia?.call(entry.item.id),
                     tokens: tokens,
-                    onTap: () =>
-                        setState(() => _expandedMonthYears.add(yg.year)),
-                  ),
-                ),
-            ],
-          );
-        }),
-      ] else
-            // By-year mosaic view
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final crossAxisCount = width >= 900
-                    ? 9
-                    : width >= 700
-                        ? 7
-                        : width >= 500
-                            ? 5
-                            : 3;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: yg.entries.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 2 / 3,
-                  ),
-                  itemBuilder: (context, index) {
-                    final entry = yg.entries[index];
-                    return _MiniCard(
-                      item: entry.item,
-                      onTap: () =>
-                          widget.onOpenMedia?.call(entry.item.id),
-                      tokens: tokens,
-                    );
-                  },
-                );
-              },
-            ),
-        ],
-      ),
+                  );
+                },
+              );
+            },
+          ),
+      ],
     );
   }
 
@@ -1159,49 +1198,48 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     Translations t,
     TsundokuTheme tokens,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _undatedExpanded = !_undatedExpanded),
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: _undatedExpanded ? 0.25 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Text('▶', style: TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  t.views.undatedCompletedTitle(count: undated.length),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textMuted,
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: InkWell(
+            onTap: () => setState(() => _undatedExpanded = !_undatedExpanded),
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: _undatedExpanded ? 0.25 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Text('▶', style: TextStyle(fontSize: 12)),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    t.views.undatedCompletedTitle(count: undated.length),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textMuted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         if (_undatedExpanded) ...[
-          const SizedBox(height: 12),
-          LayoutBuilder(
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          SliverLayoutBuilder(
             builder: (context, constraints) {
-              final width = constraints.maxWidth;
+              final width = constraints.crossAxisExtent;
               final crossAxisCount = width >= 900
                   ? 9
                   : width >= 700
-                      ? 7
-                      : width >= 500
-                          ? 5
-                          : 3;
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
+                  ? 7
+                  : width >= 500
+                  ? 5
+                  : 3;
+              return SliverGrid.builder(
                 itemCount: undated.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
@@ -1247,9 +1285,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               height: 44,
               decoration: BoxDecoration(
                 border: index > 0
-                    ? Border(
-                        top: BorderSide(color: Colors.white.withAlpha(13)),
-                      )
+                    ? Border(top: BorderSide(color: Colors.white.withAlpha(13)))
                     : null,
               ),
             ),
@@ -1273,10 +1309,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               Text(
                 errorMessage(_loadEventsError!, locale),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFFFECDD3),
-                ),
+                style: const TextStyle(fontSize: 14, color: Color(0xFFFECDD3)),
               ),
               const SizedBox(height: 12),
               ElevatedButton.icon(
@@ -1284,8 +1317,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: tokens.accent,
                   foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -1318,18 +1353,18 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   color: tokens.bgCard,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(LucideIcons.history,
-                    size: 22, color: tokens.textMuted),
+                child: Icon(
+                  LucideIcons.history,
+                  size: 22,
+                  color: tokens.textMuted,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 _selectedDate.isNotEmpty
                     ? t.views.noActivityForDate
                     : t.common.noData,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: tokens.textMuted,
-                ),
+                style: TextStyle(fontSize: 14, color: tokens.textMuted),
               ),
             ],
           ),
@@ -1488,10 +1523,7 @@ class _ActivityLogRowState extends State<_ActivityLogRow> {
                   titleWidget,
                   Text(
                     widget.eventLabel,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: tokens.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: tokens.textMuted),
                   ),
                 ],
               ),
@@ -1513,8 +1545,7 @@ class _ActivityLogRowState extends State<_ActivityLogRow> {
                 onPressed: widget.disableDelete ? null : widget.onDelete,
                 iconSize: 14,
                 padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints(minWidth: 26, minHeight: 26),
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 icon: widget.isDeleting
                     ? const SizedBox(
                         width: 13,
@@ -1575,8 +1606,7 @@ class _ChronicleCard extends StatelessWidget {
                     TsundokuImage(
                       src: entry.item.coverUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, error, stackTrace) =>
-                          _fallbackCover(),
+                      errorBuilder: (_, error, stackTrace) => _fallbackCover(),
                     )
                   else
                     _fallbackCover(),
@@ -1588,7 +1618,9 @@ class _ChronicleCard extends StatelessWidget {
                     child: !entry.isCompleted
                         ? Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFF3B82F6)
                                   .withAlpha(204), // blue-500/80
@@ -1604,23 +1636,25 @@ class _ChronicleCard extends StatelessWidget {
                             ),
                           )
                         : (entry.item.score != null && entry.item.score! > 0)
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withAlpha(178),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  '★ ${entry.item.score}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFFCD34D), // amber-300
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(178),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '★ ${entry.item.score}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFFCD34D), // amber-300
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -1660,9 +1694,7 @@ class _ChronicleCard extends StatelessWidget {
 
   Widget _fallbackCover() {
     return Container(
-      decoration: BoxDecoration(
-        color: tokens.bgElevated,
-      ),
+      decoration: BoxDecoration(color: tokens.bgElevated),
       padding: const EdgeInsets.all(4),
       alignment: Alignment.center,
       child: Text(
@@ -1670,10 +1702,7 @@ class _ChronicleCard extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          color: tokens.textMuted,
-        ),
+        style: TextStyle(fontSize: 12, color: tokens.textMuted),
       ),
     );
   }
@@ -1715,8 +1744,10 @@ class _MiniCard extends StatelessWidget {
                 right: 2,
                 bottom: 2,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withAlpha(178),
                     borderRadius: BorderRadius.circular(4),
@@ -1739,9 +1770,7 @@ class _MiniCard extends StatelessWidget {
 
   Widget _fallbackCover() {
     return Container(
-      decoration: BoxDecoration(
-        color: tokens.bgElevated,
-      ),
+      decoration: BoxDecoration(color: tokens.bgElevated),
       padding: const EdgeInsets.all(2),
       alignment: Alignment.center,
       child: Text(
@@ -1749,10 +1778,7 @@ class _MiniCard extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 8,
-          color: tokens.textMuted,
-        ),
+        style: TextStyle(fontSize: 8, color: tokens.textMuted),
       ),
     );
   }

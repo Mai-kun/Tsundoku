@@ -90,7 +90,7 @@ void main() {
 
     // Все 10 оценок присутствуют
     for (int score = 1; score <= 10; score++) {
-      expect(find.text('$score ★'), findsOneWidget);
+      expect(find.text('$score ★'), findsWidgets);
     }
 
     // Счётчики: 20 (оценка 8), 15 (оценка 9), 10 (оценка 7), 5 (оценка 10)
@@ -127,7 +127,7 @@ void main() {
     expect(find.text('Фильмы: '), findsOneWidget);
     expect(find.text('7.2 ★'), findsOneWidget);
     expect(find.text('Аниме: '), findsOneWidget);
-    expect(find.text('9.0 ★'), findsOneWidget);
+    expect(find.text('9 ★'), findsNWidgets(2));
 
     // 'Книги' не должны отображаться
     expect(find.text('Книги: '), findsNothing);

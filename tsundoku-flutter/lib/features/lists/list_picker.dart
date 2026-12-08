@@ -25,6 +25,7 @@ class ListPicker extends ConsumerStatefulWidget {
   final String mediaId;
   final bool isOpen;
   final VoidCallback? onClose;
+  final VoidCallback? onChanged;
 
   /// Динамический import CreateListModal → колбек (App композиция, Фаза 5).
   final VoidCallback? onCreateList;
@@ -38,6 +39,7 @@ class ListPicker extends ConsumerStatefulWidget {
     required this.mediaId,
     this.isOpen = false,
     this.onClose,
+    this.onChanged,
     this.onCreateList,
     this.showTrigger = true,
   });
@@ -147,6 +149,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       } else {
         await api.addMediaToList(list.id, widget.mediaId);
       }
+      if (mounted) widget.onChanged?.call();
       if (!mounted) return;
       showToast(
         ref,

@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,19 +13,14 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// `new Intl.NumberFormat(locale)` — группировка разрядов (ru: пробелы,
-/// en: запятые).
-String formatStatsNumber(int value, Locale locale) {
-  final digits = value.toString();
-  final group = locale == Locale.ru ? ' ' : ',';
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    final posFromEnd = digits.length - i;
-    buffer.write(digits[i]);
-    if (posFromEnd > 1 && posFromEnd % 3 == 1) buffer.write(group);
-  }
-  return buffer.toString();
+String formatStatsNumber(num value, Locale locale) {
+  final format = NumberFormat.decimalPattern(locale.wire)
+    ..maximumFractionDigits = 1;
+  return format.format(value).replaceAll('\u00a0', ' ');
 }
+
+num formatStatsScore(double score) =>
+    score == score.roundToDouble() ? score.toInt() : score;
 
 class StatsHeroBanner extends ConsumerWidget {
   final AdvancedStats stats;
@@ -36,9 +32,9 @@ class StatsHeroBanner extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final th = TsundokuTheme.of(context);
-    final hours = formatStatsNumber(stats.totalHours.round(), locale);
+    final hours = formatStatsNumber(stats.totalHours, locale);
     final titles = formatStatsNumber(stats.totalTitles, locale);
-    final days = formatStatsNumber(stats.totalDays.round(), locale);
+    final days = formatStatsNumber(stats.totalDays, locale);
 
     Widget metricCard({
       required IconData icon,
@@ -151,7 +147,7 @@ class StatsHeroBanner extends ConsumerWidget {
                     iconColor: const Color(0xFFFACC15), // text-yellow-400
                     label: t.stats.averageScore,
                     value:
-                        '${stats.averageScore > 0 ? stats.averageScore : '—'} / 10',
+                        '${stats.averageScore > 0 ? formatStatsScore(stats.averageScore) : '—'} / 10',
                   ),
                 ),
                 SizedBox(

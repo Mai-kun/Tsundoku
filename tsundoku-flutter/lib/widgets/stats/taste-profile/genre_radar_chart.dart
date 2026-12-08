@@ -20,6 +20,8 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/stats/taste-profile/genre_label.dart';
 
+import '../stats_hero_banner.dart' show formatStatsScore;
+
 class GenreRadarChart extends ConsumerWidget {
   final List<RadarAxis> axes;
 
@@ -234,7 +236,7 @@ class _RadarChartPainter extends CustomPainter {
         final scorePoint = _axisPoint(i, radius + 16.0);
         final scorePainter = TextPainter(
           text: TextSpan(
-            text: '★ ${axis.averageScore}',
+            text: '★ ${formatStatsScore(axis.averageScore)}',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 11,

@@ -316,9 +316,15 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: _nameController,
+                      autofocus: true,
                       maxLength: 100,
                       placeholder: t.views.listNamePlaceholder,
                       onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) {
+                        if (!_busy && _nameController.text.trim().isNotEmpty) {
+                          _save();
+                        }
+                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -535,7 +541,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '${_matchedItems.length}',
+                                      t.views.smartPreviewCount(n: _matchedItems.length),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,

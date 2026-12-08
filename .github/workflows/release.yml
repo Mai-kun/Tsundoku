@@ -31,17 +31,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Calculate Version
         id: version
+        env:
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
         run: |
           git fetch --tags --force
-          LAST_TAG=$(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          VERSION_PATTERN='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          LAST_TAG=$(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | grep -m 1 -E "^v${VERSION_PATTERN}$" || true)
           LAST_VERSION=${LAST_TAG#v}
 
           # 1. Check custom manual input
-          CUSTOM_VERSION="$(printf '%s' "${{ github.event.inputs.custom_version }}" | tr -d '\r[:space:]')"
+          CUSTOM_VERSION="$(printf '%s' "$CUSTOM_VERSION" | tr -d '\r[:space:]')"
           CUSTOM_VERSION="${CUSTOM_VERSION#v}"
           if [ -n "$CUSTOM_VERSION" ]; then
             NEW_VERSION="$CUSTOM_VERSION"
@@ -53,12 +57,13 @@ jobs:
             if [ -z "$LAST_VERSION" ]; then
                 CALC_VERSION="$FILE_VERSION"
             else
-                COMMIT_COUNT=$(git rev-list --count "${LAST_TAG}..HEAD" 2>/dev/null || echo 0)
+                RELEASE_RANGE="refs/tags/${LAST_TAG}..${GITHUB_SHA}"
+                COMMIT_COUNT=$(git rev-list --count "$RELEASE_RANGE")
                 if [ "$COMMIT_COUNT" -gt 0 ]; then
                     IFS='.' read -r MAJOR MINOR PATCH <<< "$LAST_VERSION"
-                    COMMIT_BODIES=$(git log "${LAST_TAG}..HEAD" --pretty=format:"%B" | tr -d '\r')
-                    COMMIT_SUBJECTS=$(git log "${LAST_TAG}..HEAD" --pretty=format:"%s" | tr -d '\r')
-                    if printf '%s\n' "$COMMIT_BODIES" | grep -q "BREAKING CHANGE" || printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE "!:"; then
+                    COMMIT_BODIES=$(git log "$RELEASE_RANGE" --pretty=format:"%B" | tr -d '\r')
+                    COMMIT_SUBJECTS=$(git log "$RELEASE_RANGE" --pretty=format:"%s" | tr -d '\r')
+                    if printf '%s\n' "$COMMIT_BODIES" | grep -qE '^BREAKING[ -]CHANGE:' || printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE "!:"; then
                         CALC_VERSION="$((MAJOR + 1)).0.0"
                     elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE "^feat(\(.+\))?:"; then
                         CALC_VERSION="${MAJOR}.$((MINOR + 1)).0"
@@ -74,10 +79,15 @@ jobs:
             NEW_VERSION=$(printf '%s\n%s\n' "$CALC_VERSION" "$FILE_VERSION" | sort -V | tail -n1)
           fi
 
+          if [[ ! "$NEW_VERSION" =~ ^${VERSION_PATTERN}$ ]]; then
+            echo '::error::Release version must use X.Y.Z format.'
+            exit 1
+          fi
+
           TAG="v$NEW_VERSION"
           echo "New version: $NEW_VERSION"
-          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build:
     # NativeAOT cannot cross-compile Linux -> Windows without the target OS toolchain,
@@ -100,6 +110,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -186,6 +198,22 @@ jobs:
     runs-on: ubuntu-latest
     needs: [version, build]
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Generate Release Notes
+        env:
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          python3 scripts/release_notes.py \
+            --tag "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --include-migration-note \
+            --output "$RUNNER_TEMP/tsundoku-release-notes.md"
+
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
@@ -194,10 +222,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Tsundoku ${{ needs.version.outputs.tag }}
-          generate_release_notes: true
-          body: |
-            Пользователям версии на Svelte нужно обновиться вручную. Инструкция по переходу и сохранению данных Docker в [документации](https://github.com/Mai-kun/Tsundoku/blob/main/docs/docker-and-migration.md).
+          body_path: ${{ runner.temp }}/tsundoku-release-notes.md
           files: |
             Tsundoku-Linux-x64.zip
             Tsundoku-Windows-x64.zip

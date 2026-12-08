@@ -1,11 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/ImagesModule.svelte`.
 ///
-/// Block 6 — управление обложками и изображениями. Без media id (новая
-/// запись) — прямое поле cover-URL; для существующего тайтла — полное
-/// управление через серверные эндпоинты: вставка URL (по одному на строку),
-/// загрузка локальных файлов и выбор активной обложки. Каждый серверный
-/// ответ возвращается через `onCoversChange` — превью синхронизирует
-/// вызывающий.
+/// New items accept a cover URL in the form. Existing items use server operations and report updated covers to the caller.
 library;
 
 import 'dart:typed_data';
@@ -29,12 +23,11 @@ class ImagesModule extends ConsumerStatefulWidget {
   final bool flat;
   final bool showLabel;
 
-  /// null — новая запись (cover-URL едет прямо в payload).
+  /// A null media ID means the cover URL will be saved with the new item.
   final String? mediaId;
   final String coverUrl;
   final ValueChanged<String>? onCoverUrlChange;
 
-  /// Alt-текст превью: редактируемый тайтл.
   final String title;
   final List<MediaCoverItem> covers;
   final void Function(MediaDetail updated)? onCoversChange;
@@ -65,9 +58,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
   @override
   void initState() {
     super.initState();
-    // Реактивный disabled-state кнопки добавления (в т.ч. для enterText
-    // из тестов — onChanged у TextField не вызывается при программной
-    // правке контроллера).
+    // Listen to the controller so the button updates even when text is set programmatically.
     _urlDraft.addListener(() {
       if (mounted) setState(() {});
     });
@@ -255,7 +246,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.mediaId == null) ...[
-            // Новая запись: обложка едет в payload как простой URL.
             Text(
               t.createModal.fields.coverUrl,
               style: TextStyle(
@@ -279,7 +269,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             ),
           ] else ...[
-            // Существующая запись: полный менеджмент обложек.
             Text(
               t.coversModal.addByUrl,
               style: TextStyle(
@@ -310,7 +299,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
             const SizedBox(height: 12),
             Row(
               children: [
-                // Чекбокс «Сделать активной».
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _setAsActive = !_setAsActive),
@@ -339,7 +327,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                   ),
                 ),
                 const Spacer(),
-                // Кнопка «Добавить обложку (N)».
                 GestureDetector(
                   onTap: _busy || _urlDraftCount == 0 ? null : _addUrls,
                   child: Container(
@@ -383,7 +370,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ],
             ),
             const SizedBox(height: 12),
-            // Дроп-зона загрузки (drop / клик → pickFile).
             PlatformDropZone(
               enabled: !_busy,
               onFilesDropped: (files) => _uploadFiles([
@@ -432,7 +418,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             if (widget.covers.isNotEmpty) ...[
               const SizedBox(height: 12),
-              // Сетка 3/4 колонки (grid-cols-3 sm:4 → ширина окна).
               LayoutBuilder(builder: (context, constraints) {
                 final columns =
                     constraints.maxWidth >= 640 ? 4 : 3; // sm:grid-cols-4
@@ -466,7 +451,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
   }
 }
 
-/// Плитка обложки: aspect 2/3, active — emerald border + бейдж, select/delete.
 class _CoverTile extends StatelessWidget {
   final MediaCoverItem cover;
   final String title;
@@ -509,8 +493,7 @@ class _CoverTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Превью-картинка (thumbUrl через MediaCover — baseUrl-склейка
-              // уже в провайдере покрывающем images; здесь сырой URL).
+              // The image provider resolves relative cover URLs against the active server.
               TsundokuImage(
                 imageUrl: cover.thumbUrl,
                 fit: BoxFit.cover,
@@ -547,7 +530,6 @@ class _CoverTile extends StatelessWidget {
                   ),
                 )
               else
-                // Выбор активной обложки.
                 Tooltip(
                   message: t.coversModal.select,
                   child: GestureDetector(
@@ -571,7 +553,6 @@ class _CoverTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              // Кнопка удаления (top-1 right-1, size-6).
               Positioned(
                 right: 4,
                 top: 4,

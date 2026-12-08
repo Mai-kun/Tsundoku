@@ -1,11 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/BacklogHealth.svelte`.
-///
-/// Виджет баланса медиатеки (Индекс Цундоку):
-/// - Иконка весов (Scale, emerald-400) + заголовок `stats.backlogTitle`;
-/// - Сегментированный прогресс-бар (completed / inProgress / planned);
-/// - Легенда со счётчиками статусов;
-/// - Вердикт продуктивности / баланса / Цундоку / пустой медиатеки;
-/// - Ссылка на ревизию заброшенных тайтлов (`staleTriage.triageActionLink`).
 library;
 
 import 'dart:math' as math;
@@ -81,7 +73,6 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка: Scale иконка + заголовок
           Row(
             children: [
               Icon(
@@ -105,7 +96,6 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
           ),
           const SizedBox(height: 16), // mb-4
 
-          // Сегментированный бар: h-3 w-full rounded-full bg-white/5
           ClipRRect(
             borderRadius: BorderRadius.circular(9999),
             child: Container(
@@ -164,7 +154,6 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
           ),
           const SizedBox(height: 14), // mt-3.5
 
-          // Легенда со счётчиками
           LayoutBuilder(
             builder: (context, constraints) {
               final isSm = constraints.maxWidth >= 640;
@@ -192,7 +181,6 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
             },
           ),
 
-          // Вердикт
           Container(
             margin: const EdgeInsets.only(top: 16), // mt-4
             padding: const EdgeInsets.all(14), // p-3.5
@@ -211,7 +199,6 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
             ),
           ),
 
-          // Ссылка на ревизию заброшенных тайтлов
           Padding(
             padding: const EdgeInsets.only(top: 12), // mt-3
             child: InkWell(

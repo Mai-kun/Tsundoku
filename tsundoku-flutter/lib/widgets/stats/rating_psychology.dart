@@ -1,9 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/RatingPsychology.svelte`.
-///
-/// Виджет психологии оценок:
-/// - Заголовок `stats.ratingPsychology` + средний балл `stats.averagePrefix: X ★`;
-/// - Список распределения оценок 1..10 (amber-400 звёзды, градиентные бары, счётчики);
-/// - Средний балл по категориям (игры, фильмы, сериалы, аниме, книги, манга).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +52,6 @@ class RatingPsychology extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Заголовок и средняя общая оценка
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -86,7 +79,6 @@ class RatingPsychology extends ConsumerWidget {
         ),
         const SizedBox(height: 16), // space-y-4
 
-        // Список распределения оценок 1..10
         Semantics(
           label: t.stats.ratingDistribution,
           child: Column(
@@ -104,7 +96,6 @@ class RatingPsychology extends ConsumerWidget {
           ),
         ),
 
-        // Средний балл по категориям
         if (typeScores.isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(

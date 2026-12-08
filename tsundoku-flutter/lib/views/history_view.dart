@@ -1,10 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/HistoryView.svelte`.
-///
-/// Экран истории: две вкладки — «Хроника» (интерактивный таймлайн завершённых и
-/// текущих тайтлов с фильтрами, шкалой месяцы/годы, якорями по годам,
-/// карточками с постерами и оценками, блоком тайтлов без даты) и «Активность»
-/// (лента событий getHistoryEvents с фильтром по дате, кнопками удаления и полной
-/// очистки через confirmAction).
+/// Displays the media timeline and the activity log.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

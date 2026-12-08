@@ -6,9 +6,7 @@
 /// mirroring the server's ChangeStatus so a refetch or an F5 shows exactly the
 /// same numbers.
 ///
-/// TS-мутация item-объекта → иммутабельные копии (решение #14): [onStatusChange]
-/// получает обновлённый [MediaItem]; rollback восстанавливает предыдущий
-/// (item сохранён вызывающей стороной).
+/// Callbacks receive a new media item; a failed write restores the previous item.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +24,6 @@ class CardStatusOptions {
   final MediaItem Function() getItem;
   final OnStatusChanged? Function()? getOnStatusChange;
   final void Function() Function() getOnProgressCommitted;
-  /// Инъекция ref для prefetch-кэша и drop-prompt провайдера (Riverpod).
   final ProviderContainer ref;
 
   const CardStatusOptions({
@@ -81,7 +78,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
             ));
       }
     } catch (error) {
-      // Rollback: восстановить исходный item (статус/прогресс/причины).
+      // Restore status, progress, and drop information from the original item.
       var restored = prevItem;
       if (progressBeforeReset != null) {
         // The reset never happened server-side: restore the old progress.
@@ -89,7 +86,6 @@ CardStatusState createCardStatus(CardStatusOptions options) {
         updateCachedDetailProgressRef(ref, item.id, progressBeforeReset);
       }
       options.getOnStatusChange?.call()?.call(restored, prevStatus);
-      // console.error аналог — молча (как исходник), но без потерь для отладки.
     }
   }
 

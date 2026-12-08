@@ -1,11 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/api.ts`.
-///
-/// Модульные функции fetch → методы [TsundokuApi] (dio, `baseUrl` инъекция).
-/// `apiFetch` → [_guard]: колбеки onRequestStart/onRequestEnd (в приложении
-/// подключаются к networkActivityProvider — полный аналог networkActivity
-/// begin/end; в тестах — счётчик) + 15s timeout (`AbortSignal.timeout`).
-/// `Blob` → `Uint8List`; `updateStatus` union → два метода (решение #9);
-/// `errorMessage` принимает [Locale] явно.
+/// Dio-based API client. The application supplies the base URL and network
+/// activity callbacks. Requests time out after 15 seconds by default.
 library;
 
 import 'dart:async';
@@ -52,9 +46,8 @@ class ApiError implements Exception {
       'ApiError($status, ${detail.isEmpty ? 'API request failed' : detail})';
 }
 
-/// `errorMessage(error)`: validationErrors → detail → errors.requestFailed;
-/// не-ApiError → errors.unexpected. Локаль передаётся явно (функция вне
-/// виджет-контекста; потребители берут локаль из i18nProvider).
+/// Returns validation details before the general request error. Callers pass
+/// the locale explicitly.
 String errorMessage(Object error, Locale locale) =>
     _formatErrorMessage(error, locale);
 
@@ -166,8 +159,7 @@ ProblemDetails readProblemDetails(Object? value) {
   );
 }
 
-/// Что GET /api/media возвращает со счётчиком: строка [MediaItem] +
-/// True DB-side total behind the server's limit window (X-Total-Count).
+/// A library result row and the database total from the X-Total-Count header.
 class MediaListPage {
   final List<MediaItem> items;
   final int totalCount;
@@ -308,7 +300,7 @@ class AppSettings {
   int get hashCode => Object.hash(launchMode, closeAction);
 }
 
-/// Настройки выборочного проксирования (пароль приходит только маскированным).
+/// Settings for selective proxying. The server masks stored passwords.
 class ProxySettings {
   final bool enabled;
   final String proxyUrl;
@@ -366,8 +358,8 @@ class ProxySettings {
       Object.hash(enabled, proxyUrl, hasPassword, proxiedSources);
 }
 
-/// Пароль: null — не менять сохранённый, пустая строка — сбросить, строка —
-/// новый пароль.
+/// A null password keeps the existing value. An empty string clears it. Any
+/// other string replaces it.
 class SaveProxySettingsInput {
   final bool enabled;
   final String proxyUrl;
@@ -523,17 +515,14 @@ class OfflineModeResponse {
       );
 }
 
-/// Полный API-клиент (1-в-1 функции api.ts).
-///
-/// Создаётся с dio-инъекцией (в тестах — stub-интерсепторы/адаптер);
-/// `baseUrl` нигде не хардкодится и приходит извне (аргумент UI-бинаря).
+/// API client with an injected Dio instance and base URL. Tests can supply a
+/// stub adapter.
 class TsundokuApi {
   final Dio dio;
   final String? apiToken;
   final Duration connectionRetryDelay;
 
-  /// networkActivity.begin/end — аналоги в [_guard]; в приложении
-  /// apiClientProvider подключает notifier, в тестах — счётчик.
+  /// Callbacks let the app track active requests and tests count requests.
   void Function()? onRequestStart;
   void Function()? onRequestEnd;
 
@@ -545,7 +534,7 @@ class TsundokuApi {
     this.connectionRetryDelay = const Duration(milliseconds: 150),
   });
 
-  /// Заголовки авторизации для `Authorization: Bearer <token>` и `X-Api-Key`.
+  /// Credentials used with Authorization: Bearer or X-Api-Key.
   static Map<String, String> authHeadersForToken(String? token) {
     final trimmed = token?.trim();
     if (trimmed == null || trimmed.isEmpty) return const <String, String>{};
@@ -555,7 +544,8 @@ class TsundokuApi {
     };
   }
 
-  /// Текущие заголовки авторизации клиента (используются в Dio и SSE-потоке).
+  /// Current authorization headers for both ordinary requests and the SSE
+  /// stream.
   Map<String, String> get authHeaders {
     if (!serverUrlAllowsToken(dio.options.baseUrl)) return const {};
     final fromToken = authHeadersForToken(apiToken);
@@ -568,8 +558,7 @@ class TsundokuApi {
     return out;
   }
 
-  /// Конструктор приложения: dio с baseUrl + 15s timeouts (аналог
-  /// `AbortSignal.timeout(15000)` в apiFetch).
+  /// Builds a Dio client with the supplied base URL and 15-second timeouts.
   factory TsundokuApi.create({required String baseUrl, String? apiToken}) {
     final headers = serverUrlAllowsToken(baseUrl)
         ? authHeadersForToken(apiToken)
@@ -587,7 +576,7 @@ class TsundokuApi {
     return TsundokuApi(dio, apiToken: apiToken);
   }
 
-  /// Абсолютный URL запроса из baseUrl + path (платформенные вызовы/тесты).
+  /// Resolves the absolute URL used by platform integrations and tests.
   String absoluteUrl(String path) => '${dio.options.baseUrl}$path';
 
   static const Duration requestTimeout = Duration(milliseconds: 15000);
@@ -597,9 +586,7 @@ class TsundokuApi {
   static String errorMessage(Object error, Locale locale) =>
       _formatErrorMessage(error, locale);
 
-  // ------------------------------------------------------------------
-  // Ядро: apiFetch / requestJson / requestVoid.
-  // ------------------------------------------------------------------
+  // Core request helpers.
 
   static bool _isLocalHost(Uri uri) {
     final host = uri.host.toLowerCase();
@@ -674,8 +661,8 @@ class TsundokuApi {
       cancelToken: cancelToken,
       responseType: responseType ?? ResponseType.json,
       contentType: contentType,
-      // Не-2xx не бросает DioException: статус обрабатывает _isOk/_throwApiError
-      // (1-в-1 с throwApiError(response) из TS).
+      // Check unsuccessful status codes explicitly so API errors share the
+      // same handling.
       validateStatus: (_) => true,
       sendTimeout: sendTimeout ?? requestTimeout,
       receiveTimeout: receiveTimeout ?? requestTimeout,
@@ -903,8 +890,8 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  /// "Дополнить": fills only the empty fields, from `source` when the user
-  /// picked one in the dialog. Never overwrites a value that is already there.
+  /// Fills empty fields from the chosen source. Existing field values stay in
+  /// place.
   Future<MediaDetail> enrichMedia(String id, {String? source}) =>
       requestJson<MediaDetail>(
         '$mediaEndpoint/$id/enrich',
@@ -924,13 +911,13 @@ class TsundokuApi {
       requestVoid('/api/seasons/$id/progress',
           method: 'PUT', body: {'currentEpisode': currentEpisode});
 
-  /// PUT /status с чистым payload'ом `{status}` (аналог updateStatus(id, число)).
+  /// Updates only the media status using a status payload.
   Future<void> updateStatus(String id, MediaStatus status) =>
       requestVoid('$mediaEndpoint/$id/status',
           method: 'PUT', body: {'status': status.value});
 
-  /// PUT /status с drop-полями (аналог updateStatus(id, {status, dropReason,
-  /// dropNotes})); null-поля сериализуются явно (как в TS-объекте).
+  /// Updates the status and optional drop fields. Null drop values are
+  /// serialized explicitly.
   Future<void> updateStatusWithDropInfo(
     String id,
     MediaStatus status, {
@@ -1024,7 +1011,7 @@ class TsundokuApi {
     );
   }
 
-  /// Путь для скачивания вложения (Content-Disposition задаётся сервером).
+  /// Attachment download path. The server sets Content-Disposition.
   String mediaFileDownloadUrl(String id, String fileId) {
     final encoded = Uri.encodeComponent(fileId);
     return '$mediaEndpoint/$id/files/$encoded/download';
@@ -1037,20 +1024,18 @@ class TsundokuApi {
         method: 'POST');
   }
 
-  /// Скачивание вложения байтами: Content-Disposition задаётся сервером,
-  /// имя файла приходит в [MediaAttachment.fileName] (браузерный anchor
-  /// download в Svelte → saveFile-фасад, решение #32).
+  /// Downloads an attachment. Use [MediaAttachment.fileName] as the suggested
+  /// file name.
   Future<Uint8List> downloadMediaFile(String id, String fileId) {
     final encoded = Uri.encodeComponent(fileId);
     return _exportBytes('$mediaEndpoint/$id/files/$encoded/download');
   }
 
-  /// Байты произвольного серверного пути (галерея: entry.originalUrl →
-  /// fetch→blob→clipboard/saveFile в Svelte).
+  /// Downloads bytes from a server path, such as a gallery image for copying
+  /// or saving.
   Future<Uint8List> downloadMediaFileBytes(String path) => _exportBytes(path);
 
-  /// Привязанные внешние источники (LinkedSourcesSection использует сырой
-  /// apiFetch — здесь типизированные методы).
+  /// Typed endpoints for a media item's linked external sources.
   Future<List<Map<String, dynamic>>> getLinkedSources(String id) {
     return requestJson<List<Map<String, dynamic>>>(
       '$mediaEndpoint/$id/linked-sources',
@@ -1093,9 +1078,8 @@ class TsundokuApi {
     );
   }
 
-  /// Reveals a server-side path (relative to the data dir) in the platform
+  /// Reveals a path relative to the server data directory in the platform
   /// file manager.
-  /// Клиентский лог ошибок (window.onerror из main.ts → FlutterError.onError).
   Future<void> sendClientLog(String message, [String? stack]) =>
       requestVoid('/api/logs/client',
           method: 'POST',
@@ -1310,7 +1294,7 @@ class TsundokuApi {
           .map((e) => SourceInfo.fromJson(e as Map<String, dynamic>))
           .toList(),
     ).then<List<SourceInfo>>((list) {
-      // 1-в-1 TS: кэш хранит resolved-promise до invalidate/ошибки.
+      // Cache the completed request until invalidated or until it fails.
       return list;
     }, onError: (Object err) {
       _sourcesCachePromise = null;
@@ -1454,7 +1438,7 @@ class TsundokuApi {
   Future<ProxyTestResult> testProxy({
     required String proxyUrl,
     required String? username,
-    /// null — использовать сохранённый пароль; строка — проверить новый.
+    /// Null tests the stored password. A string tests the supplied password.
     required String? password,
     required bool useStoredPassword,
   }) {
@@ -1472,7 +1456,7 @@ class TsundokuApi {
     );
   }
 
-  /// Один клик на карточке источника: пустить конкретный источник через прокси.
+  /// Routes requests for this source through the configured proxy.
   Future<SourceProxyToggleResult> toggleSourceProxy(
       String sourceId, bool proxied) {
     invalidateSourcesCache();
@@ -1491,13 +1475,12 @@ class TsundokuApi {
         parse: (json) => ReadingSettings.fromJson(json as Map<String, dynamic>),
       );
 
-  // ------------------------------------------------------------------
-  // Единый settings.jsonc (сервер — источник истины, клиент — зеркало).
-  // ------------------------------------------------------------------
+  // Unified settings. The server owns the configuration and the client keeps
+  // a local mirror.
 
-  /// GET /api/settings/unified: полный снимок настроек сырой картой — так
-  /// серверные секции (network, storage, …) сохраняются при PUT без
-  /// дублирующих DTO. null — сервер недоступен/ошибка.
+  /// Fetches the complete settings map so saved sections survive a round trip
+  /// without separate DTOs. Returns null when the server is unavailable or
+  /// the request fails.
   Future<Map<String, dynamic>?> getUnifiedSettings() async {
     try {
       final json = await requestJson<Object?>('/api/settings/unified');
@@ -1507,8 +1490,8 @@ class TsundokuApi {
     }
   }
 
-  /// PUT /api/settings/unified: атомарная запись всего файла на сервере.
-  /// Возвращает записанный снимок или null при ошибке.
+  /// Atomically writes the settings file and returns the saved snapshot, or
+  /// null on failure.
   Future<Map<String, dynamic>?> putUnifiedSettings(
           Map<String, dynamic> config) =>
       requestJson<Map<String, dynamic>?>(
@@ -1529,7 +1512,7 @@ class TsundokuApi {
     parse: (json) => json as Map<String, dynamic>,
   ).catchError((Object _) => null);
 
-  /// GET /api/settings/unified/raw: сам комментированный файл (экспорт).
+  /// Exports the settings file with its comments intact.
   Future<String?> getUnifiedSettingsRaw() async {
     try {
       final response = await _fetch<String>(_opts(
@@ -1544,8 +1527,8 @@ class TsundokuApi {
     }
   }
 
-  /// POST /api/settings/unified/import: импорт комментированного файла
-  /// (перенос настроек с другого устройства). Возвращает применённый снимок.
+  /// Imports the commented settings file from another device and returns the
+  /// applied settings.
   Future<Map<String, dynamic>?> importUnifiedSettings(String raw) =>
       requestJson<Map<String, dynamic>?>(
         '/api/settings/unified/import',
@@ -2013,7 +1996,7 @@ class TsundokuApi {
   }
 }
 
-/// { success, isEnabled } — ответ toggleSourceEnabled.
+/// Response to a request to enable or disable a source.
 class ToggleResult {
   final bool success;
   final bool isEnabled;
@@ -2025,7 +2008,7 @@ class ToggleResult {
       );
 }
 
-/// { success, hasKey, maskedKey, userId } — ответы save/get source key.
+/// Response returned when saving or reading a source key.
 class SourceKeyStatus {
   final bool success;
   final bool hasKey;
@@ -2049,7 +2032,7 @@ class SourceKeyStatus {
   }
 }
 
-/// Ответ saveProxySettings.
+/// Response to a proxy settings update.
 class ProxySaveResult {
   final bool success;
   final bool enabled;
@@ -2075,7 +2058,7 @@ class ProxySaveResult {
       );
 }
 
-/// Ответ testProxy.
+/// Result of a proxy connectivity test.
 class ProxyTestResult {
   final bool success;
   final int latencyMs;
@@ -2094,7 +2077,7 @@ class ProxyTestResult {
       );
 }
 
-/// Ответ toggleSourceProxy.
+/// Response to a per-source proxy update.
 class SourceProxyToggleResult {
   final bool success;
   final bool isProxied;
@@ -2114,7 +2097,7 @@ class SourceProxyToggleResult {
       );
 }
 
-/// Ответ resolveAllPendingMatchesByPriority.
+/// Result of resolving all pending matches by priority.
 class ResolveAllResult {
   final int resolvedCount;
   final int skippedCount;
@@ -2130,11 +2113,8 @@ class ResolveAllResult {
       );
 }
 
-/// Провайдер приложения: единственный TsundokuApi; `baseUrl` не хардкодится —
-/// подставляется при старте (аргумент UI-бинаря `--url http://…`). Здесь же
-/// networkActivity колбеки подключаются к глобальному провайдеру (1-в-1 с
-/// networkActivity.begin/end внутри apiFetch).
-/// Устанавливается при старте UI: `ref.read(apiBaseUrlProvider.notifier).set(url)`.
+/// Shared API client for the selected server. Startup supplies the base URL,
+/// and the request callbacks update the global network activity provider.
 class ApiBaseUrlController extends Notifier<String> {
   final String _initialUrl;
 
@@ -2175,8 +2155,8 @@ final apiClientProvider = Provider<TsundokuApi>((ref) {
   var disposed = false;
   var activeRequests = 0;
   api
-    // Откладываем в microtask, чтобы сетевые вызовы из initState / didUpdateWidget
-    // не модифицировали networkActivityProvider синхронно во время build.
+    // Defer the update so requests started from widget lifecycle callbacks do
+    // not mutate a provider during build.
     ..onRequestStart = () {
       Future<void>.microtask(() {
         if (disposed) return;

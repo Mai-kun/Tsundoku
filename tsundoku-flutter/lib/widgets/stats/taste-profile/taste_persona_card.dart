@@ -5,13 +5,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/TastePersonaCard.svelte`.
-///
-/// Карточка «Архетип вкуса»:
-/// - Градиентный фон с атмосферными размытыми свечениями
-/// - Большая иконка архетипа в полупрозрачном контейнере
-/// - Название и подробное описание архетипа (с локализацией)
-/// - Чипы ключевых черт характера
 class TastePersonaCard extends ConsumerWidget {
   final TastePersona persona;
 

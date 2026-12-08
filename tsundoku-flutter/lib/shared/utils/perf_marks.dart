@@ -1,8 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/perfMarks.ts`.
-///
-/// Web `performance.mark/measure` → переносимый [Stopwatch]-реестр
-/// (работает на всех платформах и в тестах; решение #11). Данные доступны
-/// через [tsundokuPerf] — аналог `window.__tsundokuPerf`.
+/// Cross-platform performance registry backed by Stopwatch. Read the recorded
+/// measurements through [tsundokuPerf].
 library;
 
 final Map<String, double> tsundokuPerf = <String, double>{};
@@ -15,8 +12,8 @@ void markStart(String name) {
     ..start();
 }
 
-/// Останавливает замер, сохраняет длительность (мс) в [tsundokuPerf] и
-/// возвращает её (или null, если start не вызывался).
+/// Stores and returns the elapsed milliseconds, or null if no measurement was
+/// started.
 double? markEnd(String name) {
   final watch = _watches[name];
   if (watch == null) return null;

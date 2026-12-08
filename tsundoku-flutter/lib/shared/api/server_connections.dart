@@ -1,7 +1,6 @@
-/// Управление профилями подключений к серверам Tsundoku (`connections.json`
-/// рядом с UI-бинарником + fallback в `SharedPreferences`), автопоиск
-/// локального сервера (`server-instance.json` + `http://127.0.0.1:5000`) и
-/// горячее переключение между серверами со сбросом всех in-memory кэшей.
+/// Manages connection profiles, local server discovery, and server switching.
+/// Switching clears in-memory caches. Profiles use connections.json with a
+/// SharedPreferences fallback.
 library;
 
 import 'dart:convert';
@@ -508,7 +507,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         List<ServerProfile>.from(stored?.profiles ?? const <ServerProfile>[]);
     String? activeId = stored?.activeProfileId;
 
-    // 1. CLI --url <addr> (запуск сервером): подключиться и обновить «Локальный сервер».
+    // 1. Connect to the URL supplied by the server on the command line.
     if (cliUrl != null && cliUrl.trim().isNotEmpty) {
       final normalized = normalizeServerUrl(cliUrl);
       final isLocal =
@@ -553,7 +552,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       return;
     }
 
-    // 2. Прямой запуск UI: если есть сохранённые профили, проверяем активный.
+    // 2. When launched directly, check the active saved profile first.
     if (existingProfiles.isNotEmpty) {
       ServerProfile active = existingProfiles.first;
       if (activeId != null) {
@@ -612,7 +611,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       }
     }
 
-    // 3. Первый запуск без профилей: автопоиск через server-instance.json и 127.0.0.1:5000.
+    // 3. Without profiles, try server-instance.json and 127.0.0.1:5000.
     final discoveredUrls = await _storage.discoverLocalUrls();
     for (final candidate in discoveredUrls) {
       final ping = await _pinger(candidate);
@@ -637,7 +636,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       }
     }
 
-    // 4. Ничего не найдено — показать экран выбора сервера.
+    // 4. Show the server picker if discovery fails.
     state = const ServerConnectionsState(
       profiles: <ServerProfile>[],
       activeProfileId: null,

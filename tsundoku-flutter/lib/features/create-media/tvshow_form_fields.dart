@@ -1,8 +1,5 @@
-/// Порт `mediatracker-ui/src/features/create-media/TvShowFormFields.svelte`.
 ///
-/// Поля категории tvshow: студия, сеть, чекбокс «Это аниме?» и редактор
-/// сезонов (seasonNumber/title/totalEpisodes, add/remove). ⬆️ Вытащен из
-/// Фазы 5 (зависимость CategoryFieldsModule, Фаза 4).
+/// TV show metadata and a season editor for creating a title.
 library;
 
 import 'package:flutter/services.dart';
@@ -101,7 +98,6 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
           ],
         ),
         const SizedBox(height: 12),
-        // Чекбокс «Это аниме?».
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onIsAnimeChange?.call(!widget.isAnime),
@@ -126,7 +122,6 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
           ),
         ),
         const SizedBox(height: 12),
-        // Редактор сезонов (bg-field/50, rounded-xl, border-white/10, p-3).
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12), // p-3
@@ -151,7 +146,6 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                       ),
                     ),
                   ),
-                  // «+ Добавить сезон».
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _addSeason,
@@ -220,7 +214,6 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Кнопка удаления сезона (hover rose).
                       _SeasonDeleteButton(
                         semanticLabel: t.createModal.removeSeason,
                         onTap: () => _removeSeason(index),
@@ -237,7 +230,6 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
   }
 }
 
-/// Поле строки сезона (h-9, px-2, focus:border-accent).
 class _SeasonField extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChange;

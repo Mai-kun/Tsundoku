@@ -1,7 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/types/dtos.ts`.
-///
-/// Payload'ы запросов (TS interface, отправляемые на сервер) получают `toJson`;
-/// read-only DTO — только `fromJson` (YAGNI, решение #4 в FLUTTER_MIGRATION.md).
+/// Request payloads serialize with toJson. Read-only response models only
+/// need fromJson.
 library;
 
 import 'package:collection/collection.dart';
@@ -294,8 +292,8 @@ class CustomListSummary {
   int get hashCode => Object.hash(id, name, itemsCount, updatedAt, isSmart);
 }
 
-/// `CustomListDetail extends Omit<CustomListSummary, "itemsCount" |
-/// "previewCovers">` — самостоятельный класс (Dart не умеет Omit).
+/// List details omit summary-only fields such as the item count and preview
+/// covers.
 class CustomListDetail {
   final String id;
   final String name;
@@ -344,7 +342,7 @@ class CustomListDetail {
   int get hashCode => Object.hash(id, name, items, isSmart);
 }
 
-/// Payload создания списка (отправляется на сервер).
+/// Payload for creating a list.
 class CreateListPayload {
   final String name;
   final String? description;
@@ -379,7 +377,7 @@ class CreateListPayload {
 /// `type UpdateListPayload = CreateListPayload`.
 typedef UpdateListPayload = CreateListPayload;
 
-/// Smart-фильтр пользовательского списка (отправляется на сервер как JSON).
+/// JSON filter for a smart list.
 class SmartListQuery {
   static const _unchanged = Object();
   static const _equality = DeepCollectionEquality();
@@ -636,7 +634,7 @@ class ImportResultDto {
   );
 }
 
-/// Payload Steam-импорта.
+/// Steam import payload.
 class SteamImportPayload {
   final String? steamId;
   final String? profileUrl;
@@ -681,7 +679,7 @@ class SteamImportPayload {
   int get hashCode => toJson().hashCode;
 }
 
-/// Payload AniList-импорта.
+/// AniList import payload.
 class AniListProfilePayload {
   final String username;
   final bool? createList;
@@ -713,7 +711,7 @@ class AniListProfilePayload {
   int get hashCode => toJson().hashCode;
 }
 
-/// Payload MangaLib-импорта.
+/// MangaLib import payload.
 class MangaLibProfilePayload {
   final String profileUrlOrId;
   final List<int>? siteIds;
@@ -758,8 +756,8 @@ class MangaLibProfilePayload {
   int get hashCode => toJson().hashCode;
 }
 
-/// Предпросмотр одного элемента импорта (1:1 с `ParsedMediaItemDto` на сервере).
-/// Поддерживает полный round-trip через `toJson()` в `POST /api/media/import/commit`.
+/// Preview entry matching the server's ParsedMediaItemDto. The same fields
+/// round-trip when committing the selection.
 class ParsedMediaItemDto {
   final String title;
   final String type;
@@ -1086,7 +1084,7 @@ class ParsedMediaItemDto {
   };
 }
 
-/// Запрос предпросмотра импорта профиля (`POST /api/media/import/preview`).
+/// Request for a profile import preview.
 class ImportPreviewRequest {
   final bool? saveDump;
   final String provider;
@@ -1154,7 +1152,7 @@ class ImportPreviewRequest {
   };
 }
 
-/// Ответ предпросмотра импорта (`POST /api/media/import/preview`).
+/// Response to an import preview request.
 class ImportPreviewResponseDto {
   final String provider;
   final List<ParsedMediaItemDto> items;
@@ -1220,7 +1218,7 @@ class ImportPreviewResponseDto {
   }
 }
 
-/// Запрос сохранения выбранных элементов импорта (`POST /api/media/import/commit`).
+/// Commits the selected import entries.
 class ImportCommitRequest {
   final List<ParsedMediaItemDto> items;
   final bool skipDuplicates;
@@ -1267,11 +1265,9 @@ class ImportCommitRequest {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Create / Update media payload'ы.
-// ---------------------------------------------------------------------------
+// Media create and update payloads.
 
-/// Базовые поля `CreateMediaBase`; `type` задают подклассы.
+/// Fields shared by create payloads. Each subtype supplies its media type.
 class CreateMediaBase {
   final String type;
   final String title;
@@ -1327,8 +1323,7 @@ class CreateMediaBase {
     required this.userPlatform,
   });
 
-  /// Полиморфная сериализация `CreateMediaPayload`: подклассы переопределяют,
-  /// добавляя вариантные поля.
+  /// Subclasses extend the common JSON with type-specific fields.
   Map<String, dynamic> toJson() => baseToJson();
 
   static final _uuidRegex = RegExp(
@@ -1500,7 +1495,7 @@ class CreateBookPayload extends CreateMediaBase {
   int get hashCode => toJson().hashCode;
 }
 
-/// Payload создания тома манги.
+/// Payload for creating a manga volume.
 class CreateVolumePayload {
   final int volumeNumber;
   final String title;
@@ -1550,7 +1545,7 @@ class CreateVolumePayload {
   int get hashCode => toJson().hashCode;
 }
 
-/// Payload частичного обновления тома манги.
+/// Payload for partially updating a manga volume.
 class UpdateVolumePayload {
   final String? title;
   final String? coverUrl;
@@ -1714,7 +1709,7 @@ class CreateMoviePayload extends CreateMediaBase {
   int get hashCode => toJson().hashCode;
 }
 
-/// Payload создания сезона сериала.
+/// Payload for creating a season.
 class CreateSeasonPayload {
   final int seasonNumber;
   final String title;
@@ -1823,11 +1818,10 @@ class CreateTvShowPayload extends CreateMediaBase {
   int get hashCode => toJson().hashCode;
 }
 
-/// `CreateMediaPayload` — union из 5 вариантов: в Dart общий supertype
-/// [CreateMediaBase]; у всех подклассов есть `toJson()`, сериализующийся ровно
-/// как соответствующий TS-вариант.
+/// [CreateMediaBase] represents the five media variants. Each subclass
+/// serializes to the corresponding server payload.
 
-/// Payload частичного обновления медиа.
+/// Payload for partially updating a media entry.
 class UpdateMediaPayload {
   final String? title;
   final List<String>? altTitles;
@@ -2006,7 +2000,7 @@ class SourceInfo {
   /// True for site scrapers (no public API) — the settings list splits on this flag.
   final bool isScraper;
 
-  /// Источник отмечен в ProxiedSources — его запросы идут через настроенный прокси.
+  /// Requests for a proxied source use the configured proxy.
   final bool? isProxied;
   final bool hasSession;
   final String? maskedSession;
@@ -2569,7 +2563,7 @@ class GoalDto {
   int get hashCode => Object.hash(id, title, currentCount, isCompleted);
 }
 
-/// Payload создания цели (отправляется на сервер).
+/// Payload for creating a goal.
 class CreateGoalPayload {
   final String title;
   final String? description;

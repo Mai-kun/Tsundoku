@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/ui/MediaScoreBadge.svelte`.
-///
-/// Круглая бейдж-оценка: bg-score-bg (#4a63c9), 2.33rem, text-[17px]
-/// font-black tracking-tight tabular-nums, shadow-lg. Рендерится только при
-/// `score !== null && score > 0`; title → Tooltip.
+/// Displays a positive score as a circular badge with a tooltip.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,8 +8,7 @@ import '../../../shared/i18n/index.dart';
 import '../model/media_labels.dart';
 
 class MediaScoreBadge extends ConsumerWidget {
-  /// Svelte: `number | null` → num? (MediaItem.score — int?, поисковые модели
-  /// шлют дробные — num покрывает оба контракта).
+  /// Library scores are integers; search providers can return fractional scores.
   final num? score;
 
   const MediaScoreBadge({super.key, required this.score});
@@ -27,8 +22,7 @@ class MediaScoreBadge extends ConsumerWidget {
     final formatted = formatNumber(s, locale);
 
     return Transform.translate(
-      // -ml-2: круг перекрывает правый край статус-кнопки на 8px (z-10 —
-      // рисуется поверх: поздний ребёнок Row).
+      // Overlap the trailing edge of the status badge by 8 px.
       offset: const Offset(-8, 0),
       child: Container(
         width: 37.28, // h-[2.33rem] w-[2.33rem] @ 16px/rem

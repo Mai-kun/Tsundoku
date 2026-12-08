@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/MediaActivityModal.svelte`.
-///
-/// История активности тайтла: дата-фильтр (showDatePicker), лента событий
-/// (иконки по типу, время/дата), optimistic delete через confirmDialog.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +15,6 @@ import '../../shared/ui/toast.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/utils/history_formatters.dart';
 
-/// Модалка истории активности (1-в-1 с MediaActivityModal.svelte).
 class MediaActivityModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final String mediaId;
@@ -60,7 +54,6 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
   @override
   void didUpdateWidget(covariant MediaActivityModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect-аналог: открытие/mediaId → загрузка.
     if (widget.isOpen && widget.mediaId.isNotEmpty && !oldWidget.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadEvents(++_requestSequence);
@@ -211,7 +204,6 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                 ],
               ),
             ),
-            // Дата-фильтр.
             Container(
               padding: const EdgeInsets.symmetric(
                   horizontal: 20, vertical: 12), // px-5 py-3
@@ -301,7 +293,6 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
               ],
             ),
           ),
-          // Лента активности.
           Flexible(
             child: Container(
               constraints: const BoxConstraints(minHeight: 220), // min-h-[220px]
@@ -411,7 +402,6 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
   }
 }
 
-/// Строка события: иконка по типу + label + время/дата + hover-delete.
 class _ActivityRow extends StatelessWidget {
   final HistoryEvent event;
   final TsundokuTheme th;
@@ -500,8 +490,6 @@ class _ActivityRow extends StatelessWidget {
               ],
             ),
           ),
-          // Delete: hover-видимость в Svelte; во Flutter — всегда видима
-          // (hover-стейт в строках журнала громоздок, a11y-приоритет).
           GestureDetector(
             onTap: busy ? null : onDelete,
             child: Container(
@@ -531,7 +519,6 @@ class _ActivityRow extends StatelessWidget {
   }
 }
 
-/// Retry-кнопка error-блока: bg-accent.
 class _RetryActivityButton extends StatelessWidget {
   final String label;
   final TsundokuTheme th;
@@ -575,7 +562,6 @@ class _RetryActivityButton extends StatelessWidget {
   }
 }
 
-/// X-кнопка закрытия: hover bg-white/5.
 class _ActivityCloseButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;

@@ -1,10 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/workspaceThreads.ts`.
 ///
-/// Живые нити пространственного workspace. Якоря выбирают ближайшую грань
-/// карточки автоматически и отдают нормаль грани, чтобы контрольные точки
-/// выходили из карточки по касательной. Каждая контрольная точка — пружина,
-/// отстающая от цели, с лёгкой органической синус-волной сверху: кабели
-/// дышат, провисают и изгибаются как гибкие нити.
+/// Connect each window to the cover through the closest edge. Animate the control points as springs with a subtle wave.
 library;
 
 import 'dart:math' as math;
@@ -27,14 +22,14 @@ class AnchorPair {
   final double sx;
   final double sy;
 
-  /// Наружная нормаль стартовой грани (единичный вектор касательной выхода).
+  /// Outward normal of the starting edge.
   final double snx;
   final double sny;
 
   final double ex;
   final double ey;
 
-  /// Наружная нормаль конечной грани (входная касательная).
+  /// Outward normal of the ending edge.
   final double enx;
   final double eny;
 
@@ -50,7 +45,7 @@ class AnchorPair {
   });
 }
 
-/// Грань rect, из которой выходит нить: 0 = лево, 1 = верх, 2 = право, 3 = низ.
+/// Identify a rectangle edge in order: left, top, right, bottom.
 typedef Face = int;
 
 const Map<int, ({double x, double y})> kFaceNormals = <int, ({double x, double y})>{
@@ -76,9 +71,7 @@ const Map<int, ({double x, double y})> kFaceNormals = <int, ({double x, double y
   }
 }
 
-/// Выбирает грань выхода на `from` и входа на `to` по вектору между центрами:
-/// доминантная ось побеждает — кабель всегда выходит через ребро карточки, а
-/// не из угла. Нормали граней едут вместе с контрольными точками.
+/// Choose the entry and exit edges from the dominant axis between the two centers.
 AnchorPair nearestFaceAnchors(ThreadRect from, ThreadRect to) {
   final a = _centerOf(from);
   final b = _centerOf(to);
@@ -109,10 +102,7 @@ AnchorPair nearestFaceAnchors(ThreadRect from, ThreadRect to) {
   );
 }
 
-/// Анимированный кабель. Концы и обе контрольные точки — пружины к целям;
-/// цели контролей выходят из грани по касательной, несут лёгкий провис и
-/// дышат синус-волной (фаза сдвинута на нить), так что покоящиеся кабели
-/// держат мягкую органическую кривую.
+/// Move both endpoints and control points toward their spring targets. Project controls outward to keep the curve tangent to each edge.
 class ThreadSpring {
   final int wavePhase;
 
@@ -141,9 +131,7 @@ class ThreadSpring {
     _c2y = c.$4;
   }
 
-  /// Касательные цели контролей: выступ вдоль нормали грани, лёгкий провис
-  /// вниз и деликатный синус-«дыхание» (фаза своя на нить — кабели не качаются
-  /// синхронно).
+  /// Use a slight sag and stagger each curve's phase so they move independently.
   (double, double, double, double) controlTargets(AnchorPair t, double timeMs) {
     final dist = math.sqrt(
         (t.ex - t.sx) * (t.ex - t.sx) + (t.ey - t.sy) * (t.ey - t.sy));
@@ -159,8 +147,7 @@ class ThreadSpring {
     );
   }
 
-  /// Тянет концы и контроли к свежим целям и возвращает кубический bezier-путь
-  /// (прямых сегментов не бывает — каждая связь это `C`-кривая).
+  /// Advance the spring targets and return a cubic Bezier path.
   String step(AnchorPair target, double timeMs, double k) {
     _ax += (target.sx - _ax) * k;
     _ay += (target.sy - _ay) * k;

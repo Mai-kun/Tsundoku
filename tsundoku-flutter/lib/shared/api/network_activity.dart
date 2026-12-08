@@ -1,15 +1,11 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/networkActivity.svelte.ts`.
-///
-/// Svelte-5 `$state`/`$derived` → Riverpod [Notifier] + derived-провайдер.
-/// Таймер — `dart:async` (не платформенный API, фасад не требуется).
+/// Tracks active requests using a Riverpod notifier and timer.
 library;
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Счётчик активных HTTP-запросов: единственный глобальный индикатор
-/// сетевой активности (спиннеры Header/BackgroundJobsModal читают [isLoading]).
+/// Global request counter used by the header and background jobs spinners.
 class NetworkActivityController extends Notifier<int> {
   /// Safety fallback: network activity indicator never stays active longer
   /// than 15s.
@@ -51,7 +47,7 @@ class NetworkActivityController extends Notifier<int> {
   }
 }
 
-/// Глобальный singleton-провайдер (аналог `export const networkActivity`).
+/// Shared network activity provider.
 final networkActivityProvider =
     NotifierProvider<NetworkActivityController, int>(
   NetworkActivityController.new,

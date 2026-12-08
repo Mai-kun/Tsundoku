@@ -1,12 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/holdToDelete.svelte.ts`.
-///
-/// Hold-to-confirm controller: computes `progress` (0..1) on a periodic tick
-/// while the pointer is held; the caller animates scaleX(progress). An early
-/// release rolls the fill back and never completes; a tap shorter than
-/// `shortPressMs` shows the hint instead. `dispose()` clears tick/timers.
-///
-/// rAF → [Timer.periodic] с шагом кадра (16ms ≈ 60fps) — переносимо на все
-/// платформы (решение #13).
+/// Reports hold progress once per animation-frame interval. Releasing early
+/// resets the fill. A short tap can show a hint. Disposal cancels timers.
 library;
 
 import 'dart:async';
@@ -185,6 +178,6 @@ class HoldToDeleteController {
 double _min(double a, double b) => a < b ? a : b;
 double _max(double a, double b) => a > b ? a : b;
 
-/// `createHoldToDelete(options)` — тот же API именованным конструктором.
+/// Creates a hold controller with the supplied options.
 HoldToDeleteController createHoldToDelete(HoldToDeleteOptions options) =>
     HoldToDeleteController(options);

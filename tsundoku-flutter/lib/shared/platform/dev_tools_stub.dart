@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Web / Release-заглушка для debug-инструментов (без `dart:io`, `marionette_flutter`
-/// и `flutter_agentation`).
+/// Debug tool stub for platforms without native I/O support.
 void ensureAppBindingInitialized() {
   WidgetsFlutterBinding.ensureInitialized();
 }
 
-/// Возвращает `null` на Web / non-io платформах (без оверхеда).
+/// No native Agentation overlay is available on this platform.
 TransitionBuilder? buildDebugAgentationOverlay({bool mcpEnabled = true}) {
   return null;
 }

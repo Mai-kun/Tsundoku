@@ -1,9 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/CloseAppModal.svelte`.
-///
-/// Оверлей выбора действия при закрытии окна: «в трей» (indigo) / «полный
-/// выход» (rose), Apply (exitApp/closeToTray — биндинги от App: AppExit
-/// колбек-паттерн порт-а + closeWindow через PlatformService-фасад),
-/// Cancel/Esc → onClose.
 library;
 
 import 'package:flutter/services.dart';
@@ -22,8 +16,7 @@ enum _CloseChoice { tray, exit }
 class CloseAppModal extends ConsumerStatefulWidget {
   final VoidCallback onClose;
 
-  /// Биндинги выхода (AppExit + фасад окна): App решает, как закрывать окно
-  /// и показывать тост (колбек-паттерн appExit, решение #10-семейства).
+  /// The caller handles whether the app exits or minimizes to the tray.
   final AppExit? appExit;
   final Future<void> Function() closeWindow;
   final Future<void> Function()? beforeExit;
@@ -58,8 +51,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   @override
   void initState() {
     super.initState();
-    // svelte:window onkeydown работает при любом фокусе; в Flutter узлу
-    // нужен фокус — забираем после монтирования.
+    // Request focus after mounting so the modal can handle keyboard shortcuts.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -292,8 +284,6 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   }
 }
 
-/// Карточка выбора: rounded-xl border p-3.5; выбранная — цветная обводка +
-/// заливка + ring; radio 16px (border-4 при выборе).
 class _CloseChoiceCard extends StatefulWidget {
   final bool selected;
   final String title;
@@ -349,7 +339,6 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
                       ? Colors.white.withAlpha(51) // hover:border-white/20
                       : Colors.white.withAlpha(26), // border-white/10
             ),
-            // ring-1 выбранным.
             boxShadow: selected
                 ? [BoxShadow(color: widget.ringColor, spreadRadius: 1)]
                 : const [],
@@ -357,7 +346,6 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // radio: mt-0.5 h-4 w-4 rounded-full; выбран — border-4.
               Container(
                 margin: const EdgeInsets.only(top: 2), // mt-0.5
                 width: 16,

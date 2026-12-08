@@ -1,6 +1,5 @@
-/// Единая конфигурация и хелперы плавного скролла колёсиком мыши на базе
-/// `package:flutter_smooth_wheel_scroll` + изоляция вложенного скролла
-/// (`overscroll-behavior: contain`) и блокировка проваливания колеса сквозь оверлеи.
+/// Shared smooth wheel scrolling, nested scroll containment, and scroll
+/// barriers for overlays.
 library;
 
 import 'dart:math' as math;
@@ -20,23 +19,22 @@ export 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart'
         SmoothWheelBindingMixin,
         WheelMotion;
 
-/// Множитель шага колеса мыши для всего приложения.
+/// Default wheel step multiplier for the app.
 const double kTsundokuWheelScale = 1.00;
 
-/// Кривая и длительность доводки колеса мыши для всего приложения.
-/// Используем critically damped spring, чтобы серия тиков колеса
-/// сохраняла текущую скорость без рывков на каждом retarget.
+/// A critically damped spring keeps its velocity when consecutive wheel
+/// events retarget the scroll.
 const WheelMotion kTsundokuWheelMotion = WheelMotion.spring(
   duration: Duration(milliseconds: 400),
   bounce: 0.0,
 );
 
-/// Защёлка края (`edgeCooldown`) для удержания остаточных тиков колеса внутри
-/// вложенного скроллера при достижении границы `minScrollExtent` / `maxScrollExtent`.
+/// Hold residual wheel events in the nested scroller after it reaches either
+/// edge.
 const Duration kTsundokuEdgeCooldown = Duration(milliseconds: 400);
 
-/// Глобальная защёлка, отслеживающая активный `edgeCooldown` вложенного скролла,
-/// пока курсор находится над ним.
+/// Tracks the nested scroller that owns the current edge cooldown under the
+/// pointer.
 class _NestedEdgeCooldownRegistry {
   _NestedEdgeCooldownRegistry._();
 
@@ -67,9 +65,8 @@ class _NestedEdgeCooldownRegistry {
   }
 }
 
-/// Контроллер плавного скролла на базе [SmoothScrollController].
-/// При [containOverscroll] == true (по умолчанию) никогда не пробрасывает
-/// остаточные тики колеса в родительский [Scrollable] при достижении границы.
+/// Smooth controller that keeps residual wheel events away from ancestor
+/// scrollers when overscroll containment is enabled.
 class TsundokuSmoothScrollController extends SmoothScrollController {
   final bool containOverscroll;
   final bool _useAppMotion;
@@ -124,7 +121,7 @@ class _ContainedSmoothScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   void pointerScroll(double delta) {
-    // Если сработал edgeCooldown вложенного списка под курсором, не двигаем внешний список.
+    // Keep the outer scroller stationary during the active nested cooldown.
     if (_NestedEdgeCooldownRegistry.isLockedFor(null) &&
         _hasNestedScrollableLock()) {
       return;
@@ -142,8 +139,7 @@ class _ContainedSmoothScrollPosition extends ScrollPositionWithSingleContext {
     final target = (base + delta).clamp(minScrollExtent, maxScrollExtent);
 
     if (animating ? target == current.target : target == pixels) {
-      // На границе скролла намеренно гасим событие (overscroll-behavior: contain),
-      // не передавая его родительским скроллерам.
+      // Consume the edge event instead of forwarding it to a parent scroller.
       return;
     }
 
@@ -165,9 +161,8 @@ class _ContainedSmoothScrollPosition extends ScrollPositionWithSingleContext {
   }
 
   bool _hasNestedScrollableLock() {
-    // Если наш собственный context находится внутри активного оверлея или
-    // имеет потомка, выставившего edgeCooldown, не трогаем предка —
-    // блокируем только когда этот скроллер является предком активного владельца.
+    // Only block this scroller when it is an ancestor of the active overlay
+    // or cooldown owner.
     final owner = _NestedEdgeCooldownRegistry._activeOwner;
     if (owner is! BuildContext || !owner.mounted) return false;
     final selfCtx = context.notificationContext;
@@ -407,8 +402,8 @@ class _ContainedLerpFollower extends _ContainedFollower {
   }
 }
 
-/// Создаёт [TsundokuSmoothScrollController] (наследник [SmoothScrollController])
-/// с единой конфигурацией приложения и изоляцией overscroll по умолчанию.
+/// Creates a smooth controller with the app defaults and overscroll
+/// containment.
 SmoothScrollController createTsundokuScrollController({
   double initialScrollOffset = 0.0,
   bool keepScrollOffset = true,
@@ -423,11 +418,9 @@ SmoothScrollController createTsundokuScrollController({
   );
 }
 
-/// Оверлейный барьер для [TsundokuModal], [TsundokuPopoverMenu], [ContextMenu]
-/// и [EditMediaWorkspace]: безусловно регистрируется в [pointerSignalResolver]
-/// для любого [PointerScrollEvent], не давая событиям колеса мыши проваливаться
-/// на фоновую страницу (при этом вложенный в модалку скроллер сработает первым,
-/// так как он ниже в дереве и регистрируется раньше).
+/// An overlay barrier absorbs wheel events before they reach the background.
+/// A nested scroller inside the overlay registers first and can still handle
+/// them.
 class TsundokuScrollBarrier extends StatelessWidget {
   final Widget child;
   final HitTestBehavior behavior;
@@ -455,10 +448,8 @@ class TsundokuScrollBarrier extends StatelessWidget {
   }
 }
 
-/// Реализует CSS `overscroll-behavior: contain` для вложенного вертикального скроллера:
-/// пока курсор над внутренним скроллером, ВСЕ вертикальные события колеса
-/// принадлежат только ему (гасятся на `minScrollExtent`/`maxScrollExtent` через
-/// [pointerSignalResolver] + удерживают 400 мс `edgeCooldown`).
+/// Keeps vertical wheel events in the nested scroller. Edge events are
+/// consumed and hold the cooldown latch for 400 milliseconds.
 class TsundokuScrollContain extends StatefulWidget {
   final Widget child;
   final Axis scrollDirection;
@@ -510,9 +501,8 @@ class _TsundokuScrollContainState extends State<TsundokuScrollContain> {
   }
 }
 
-/// Оборачивает поддерево в [PrimaryScrollController] с [SmoothScrollController],
-/// чтобы верхнеуровневый скроллер без явного `controller` получил плавный
-/// скролл колёсиком на всех платформах (включая Linux/Windows/macOS/Web).
+/// Supplies a primary smooth controller to scroll views that have no explicit
+/// controller.
 class TsundokuSmoothScrollScope extends StatefulWidget {
   final Widget child;
   final Axis scrollDirection;
@@ -561,9 +551,8 @@ class _TsundokuSmoothScrollScopeState extends State<TsundokuSmoothScrollScope> {
   }
 }
 
-/// Drop-in замена вертикального [SingleChildScrollView] со встроенным
-/// [SmoothScrollController] (если внешний [controller] не передан) и поддержкой
-/// `overscroll-behavior: contain`.
+/// Vertical scroll view with an internal smooth controller when none is
+/// provided.
 class TsundokuSmoothScrollView extends StatefulWidget {
   final Widget child;
   final Axis scrollDirection;

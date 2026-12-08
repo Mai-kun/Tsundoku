@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/tabs/GalleryTab.svelte`.
-///
-/// Галерея скриншотов: загрузка из файла и буфера обмена, светбокс, context-menu
-/// (view/reveal/copy-image/copy-url/download/set-cover/delete), сетка 2/3/4.
 library;
 
 import 'dart:async';
@@ -23,15 +19,12 @@ import '../../../shared/ui/lightbox.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 
-/// Скриншот в буфер: PNG-перекодирование при необходимости (Canvas ⏭️ —
-/// decode→PNG-кадр делает dart:ui; если данные уже PNG — как есть).
+/// Keep PNG screenshots as-is and convert other image formats before copying.
 
-/// Таб «Галерея» (1-в-1 с GalleryTab.svelte).
 class GalleryTab extends ConsumerStatefulWidget {
   final String mediaId;
   final List<MediaGalleryItem> gallery;
 
-  /// После мутации — родитель перечитывает карточку (и счётчик таба).
   final VoidCallback? onChanged;
 
   const GalleryTab({
@@ -231,7 +224,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     ]);
   }
 
-  /// Скриншоты живут на сервере: раскрыть папку в файловом менеджере.
   Future<void> _reveal(MediaGalleryItem entry) async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
@@ -259,8 +251,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       final bytes = await ref
           .read(apiClientProvider)
           .downloadMediaFileBytes(entry.originalUrl);
-      // Chromium кладёт на буфер только image/png — перекодирование через
-      // dart:ui (Canvas-аналог #32); MediaFilesSection делает то же.
       await platformService.copyImagePng(bytes);
       showToast(
         ref,
@@ -332,7 +322,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
           description: t.toast.descSaved,
         ),
       );
-      // Сайдбар кэширует постер по URL: рефеч приносит cache-buster.
+      // Refresh the poster URL to invalidate the sidebar image cache.
       widget.onChanged?.call();
     } catch (error) {
       showToast(
@@ -453,7 +443,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   }
 }
 
-/// Карточка галереи: hover-состояние карточки открывает delete-кнопку (group-hover).
 class _GalleryCard extends StatefulWidget {
   final MediaGalleryItem entry;
   final double width;
@@ -536,7 +525,6 @@ class _GalleryCardState extends State<_GalleryCard> {
   }
 }
 
-/// Кнопка загрузки: спиннер + «Загрузка…» / Upload + «Загрузить картинку».
 class _UploadButton extends StatefulWidget {
   final bool uploading;
   final String uploadLabel;
@@ -612,7 +600,6 @@ class _UploadButtonState extends State<_UploadButton> {
   }
 }
 
-/// Delete-оверлей карточки: opacity-0 → group-hover.
 class _DeleteOverlayButton extends StatefulWidget {
   final String entryId;
   final String? deletingId;

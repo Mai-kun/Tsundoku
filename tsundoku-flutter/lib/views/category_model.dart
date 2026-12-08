@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/views/categoryModel.ts`.
-///
-/// `LibrarySort` — строковый union из FilterBar.svelte (Фаза 3 импортирует
-/// отсюда).
 library;
 
 import 'package:flutter/foundation.dart';
@@ -14,7 +10,7 @@ import '../shared/types/models.dart';
 /// `type LibrarySort = "newest" | "oldest" | "rating" | "title"` (FilterBar).
 typedef LibrarySort = String;
 
-/// Доступные критерии каскадной сортировки библиотеки.
+/// Criteria for sorting the library with multiple priorities.
 enum SortCriterion {
   completedAt('completedAt', SortOrder.desc),
   title('title', SortOrder.asc),
@@ -46,7 +42,7 @@ enum SortCriterion {
       };
 }
 
-/// Один уровень в цепочке приоритетов сортировки.
+/// A single priority in the library sort order.
 @immutable
 class SortRule {
   final SortCriterion criterion;
@@ -102,10 +98,7 @@ class SortRule {
   int get hashCode => Object.hash(criterion, enabled, direction);
 }
 
-/// Приоритеты сортировки по умолчанию:
-/// 1. Время прочтения / завершения (по убыванию)
-/// 2. Название (по возрастанию)
-/// Остальные критерии выключены.
+/// Sort by completion date descending, then title ascending. Other criteria are disabled by default.
 const List<SortRule> defaultSortPriorities = <SortRule>[
   SortRule(
       criterion: SortCriterion.completedAt,
@@ -133,7 +126,7 @@ const List<SortRule> defaultSortPriorities = <SortRule>[
       direction: SortOrder.desc),
 ];
 
-/// Гарантирует отсутствие дублей и наличие всех критериев в списке.
+/// Populates missing sort criteria and removes duplicates.
 List<SortRule> normalizeSortPriorities(List<SortRule> raw) {
   final seen = <SortCriterion>{};
   final result = <SortRule>[];
@@ -160,8 +153,7 @@ List<SortRule> deserializeSortPriorities(Object? raw) {
   return parsed.isEmpty ? defaultSortPriorities : normalizeSortPriorities(parsed);
 }
 
-/// Каскадный компаратор: проходит по активным приоритетам; пустые значения
-/// (`null`) всегда отправляются в конец списка независимо от направления ↑/↓.
+/// Compares active priorities in order. Missing values always sort last.
 int compareMediaItems(MediaItem a, MediaItem b, List<SortRule> priorities) {
   for (final rule in priorities) {
     if (!rule.enabled) continue;
@@ -171,8 +163,7 @@ int compareMediaItems(MediaItem a, MediaItem b, List<SortRule> priorities) {
   return 0;
 }
 
-/// Стабильная сортировка списка тайтлов по цепочке приоритетов.
-/// Schwartzian transform: вычисляет ключи сортировки O(N) раз до сравнения.
+/// Sorts stably and computes each item's sort keys before comparing.
 List<MediaItem> sortMediaItems(
     List<MediaItem> items, List<SortRule> priorities) {
   if (items.length <= 1) return List<MediaItem>.of(items);
@@ -288,8 +279,7 @@ int _compareNullableInt(int? a, int? b, bool desc) {
   return desc ? -cmp : cmp;
 }
 
-/// Базовые категории. Вынесенные (промоутед) подкатегории — динамические id
-/// из настроек.
+/// Promoted category IDs are supplied by settings.
 const List<String> baseCategories = <String>[
   'tvshow',
   'movie',
@@ -299,7 +289,6 @@ const List<String> baseCategories = <String>[
   'book',
 ];
 
-/// `type Category = BaseCategory | (string & {})` — открытый строковый union.
 typedef Category = String;
 
 class StatusSection {
@@ -321,8 +310,7 @@ class StatusGroup {
   });
 }
 
-/// Status can arrive as a number from the API or as a JSON-parsed string from
-/// localStorage — сравнение численное (1-в-1 Number()).
+/// API statuses are numeric. Persisted statuses can be strings, so compare them numerically.
 List<MediaItem> filterByStatus(List<MediaItem> items, String status) {
   if (status == 'all') return items;
   final needle = int.tryParse(status);
@@ -334,8 +322,7 @@ List<StatusGroup> buildStatusGroups(
   String status,
   List<StatusSection> sections,
 ) {
-  // Explicit 0-safe buckets: MEDIA_STATUS.planned is 0 — без Map-less lookup
-  // ловушек (прямой аналог Record<number, MediaItem[]>).
+  // Keep explicit status buckets because the planned status has value zero.
   final buckets = <int, List<MediaItem>>{};
   for (final section in sections) {
     buckets[section.status.value] = <MediaItem>[];
@@ -377,9 +364,7 @@ MediaFilters categoryFilters(
     search: search.trim().isEmpty ? null : search.trim(),
   );
 
-  // Вынесенная подкатегория: запрос идёт по родительскому типу с subId —
-  // сервер сам применяет match-условие и исключает элементы из родительской
-  // категории.
+  // Request a promoted category by parent type and subcategory ID. The server handles membership and excludes promoted items from the parent category.
   for (final promotedCategory in promoted) {
     if (promotedCategory.id == category) {
       return base.copyWithFields(
@@ -397,7 +382,6 @@ MediaFilters categoryFilters(
     case 'movie':
       return base.copyWithFields(type: MediaType.movie, isAnime: false);
     default:
-      // Не вынесенная и не спец-категория: категория совпадает с типом медиа.
       return base.copyWithFields(type: MediaType.fromWire(category));
   }
 }

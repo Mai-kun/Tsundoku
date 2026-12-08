@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/BookProgressSection.svelte`.
-///
-/// Прогресс книги: страницы (romanobэ/новеллы — главы, 6 мин/глава), темп
-/// [10,20,30,50] страниц или [1,2,3,5] глав, amber-акцент.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +8,6 @@ import '../../../shared/utils/ui_settings.dart';
 import '../detail_types.dart';
 import 'progress_card.dart';
 
-/// Прогресс книги (1-в-1 с BookProgressSection.svelte).
 class BookProgressSection extends ConsumerWidget {
   final int totalPages;
   final int currentPage;

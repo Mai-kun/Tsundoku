@@ -1,10 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/ConfirmModal.svelte`.
-///
-/// Модалка подтверждения: иконка (danger → Trash2, иначе AlertTriangle),
-/// заголовок/описание (danger без описания → «действие необратимо»), два
-/// взаимоисключающих «запомнить» (навсегда / на час), Cancel/Confirm (lg);
-/// Enter → confirm, Esc/фон → cancel. Последний request остаётся снапшотом
-/// на время выходной анимации (rendered).
+/// Confirmation modal for destructive or warning actions. It supports
+/// mutually exclusive remember options, keyboard shortcuts, and retains the
+/// last request during exit animation.
 library;
 
 import 'package:flutter/services.dart';
@@ -18,7 +14,7 @@ import 'button.dart';
 import 'confirm_dialog.dart';
 import 'modal.dart';
 
-/// Вариант иконки/цветов: danger или warning.
+/// Chooses the destructive or warning icon and palette.
 class _ConfirmStyle {
   final Color border;
   final Color background;
@@ -41,8 +37,7 @@ class _ConfirmStyle {
         icon: LucideIcons.trash2, // Trash2 size={19}
       );
     }
-    // warning-line/surface — цвета app.css вне ThemeExtension (как
-    // score-bg): литералы 1-в-1.
+    // Warning colors used by this dialog.
     return _ConfirmStyle(
       border: const Color(0x4DD97706), // border-warning-line/30
       background: const Color(0xFF281E0E), // bg-warning-surface
@@ -73,8 +68,7 @@ class _ConfirmModalState extends ConsumerState<ConfirmModal> {
   @override
   void initState() {
     super.initState();
-    // Focus lands on the dialog body, not the Cancel button (rAF после
-    // монтирования).
+    // Move focus to the dialog body after mounting.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(confirmDialogProvider).current != null) {
         _dialogBody.requestFocus();
@@ -103,7 +97,7 @@ class _ConfirmModalState extends ConsumerState<ConfirmModal> {
     final t = ref.watch(tProvider);
     final pending = ref.watch(confirmDialogProvider).current;
 
-    // $effect: новый request → снапшот + сброс remember.
+    // Snapshot the new request and reset remembered-choice controls.
     if (pending != null && pending.request != _rendered) {
       _rendered = pending.request;
       _remember = ConfirmRemember.none;
@@ -166,7 +160,7 @@ class _ConfirmBody extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     final style = _ConfirmStyle.of(request.danger, th);
 
-    // Узел фокуса живёт на KeyboardListener выше — тело не создаёт свой.
+    // The parent keyboard listener owns the focus node.
     return Container(
         padding: const EdgeInsets.all(24), // p-6
         child: Column(
@@ -286,7 +280,7 @@ class _ConfirmBody extends ConsumerWidget {
   }
 }
 
-/// Чекбокс «запомнить»: sr-only input + peer-checked квадрат с Check 11px.
+/// Accessible remember checkbox with a custom indicator.
 class _RememberRow extends StatelessWidget {
   final String label;
   final bool checked;
@@ -314,7 +308,7 @@ class _RememberRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Квадрат 16px: checked → accent bg/border + белый Check.
+              // Render the accent border and white check mark when selected.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 150), // duration-150
                 curve: Curves.easeOutCubic,

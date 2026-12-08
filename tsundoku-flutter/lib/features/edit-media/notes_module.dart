@@ -1,7 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/NotesModule.svelte`.
 ///
-/// Block 2 — standalone-редактор личных заметок. Один биндинг-стринг, без
-/// API-вызовов: вызывающий решает, когда (и нужно ли) сохранить текст.
+/// The caller owns note text and decides when to persist it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,8 +11,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
 class NotesModule extends ConsumerStatefulWidget {
-  /// Svelte `$bindable("")`: внутренний контроллер синхронизируется с
-  /// внешним значением; правки отдаются через [onNotesChange].
+  /// Synchronize the controller with the supplied value and emit edits through [onNotesChange].
   final String notes;
   final ValueChanged<String>? onNotesChange;
   final bool flat;
@@ -69,9 +66,7 @@ class _NotesModuleState extends ConsumerState<NotesModule> {
       title: t.createModal.modules.notes,
       count: null,
       icon: const Icon(LucideIcons.fileText, size: 15),
-      // Flat-режим живёт в окне workspace (тело окна — Expanded, высота
-      // ограничена хостом): растягивается на всю высоту (flex-1 Svelte).
-      // В unbounded-контексте (standalone/скролл) — фикс ~min-h-[120px].
+      // Fill bounded workspace windows and use a fixed minimum height in scroll views.
       child: LayoutBuilder(builder: (context, c) {
         final stretch = widget.flat && c.maxHeight.isFinite;
         return Container(

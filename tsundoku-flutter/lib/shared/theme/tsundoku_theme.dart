@@ -1,20 +1,11 @@
-/// 1:1 port of `mediatracker-ui/src/app/app.css`.
-///
-/// Здесь живут:
-/// - [TsundokuPalette] — статические константы `@theme static`-блока app.css
-///   (значения, не ссылающиеся на tokens.css);
-/// - кривые/длительности анимаций (`--ease-tap`, popover/dialog/view-fade);
-/// - [buildTsundokuTheme] — сборка `ThemeData` из [TsundokuTheme.obsidian]
-///   (daisyUI-слой `tsundoku` + базовые правила `:root`, scrollbar, dialog).
+/// Theme builders, fixed palette values, radii, and shared animation timings.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'tsundoku_tokens.dart';
 
-/// Статические значения `@theme static` и daisyUI-темы `tsundoku` из app.css.
-/// Токены, ссылающиеся на `tokens.css` (`var(--bg-canvas)` и т.п.), берутся
-/// из [TsundokuTheme] — тут только фиксированные литералы.
+/// Fixed palette values. Theme-dependent colors come from [TsundokuTheme].
 abstract final class TsundokuPalette {
   // daisyUI theme `tsundoku`.
   static const Color base300 = Color(0xFF14171F);
@@ -26,12 +17,12 @@ abstract final class TsundokuPalette {
   static const Color daisyWarning = Color(0xFFC2821B);
   static const Color daisyError = Color(0xFFE05265);
 
-  // Радиусы: --radius-selector / --radius-field / --radius-box (rem → dp).
+  // Selector, field, and panel corner radii.
   static const double radiusSelector = 6.0;
   static const double radiusField = 8.0;
   static const double radiusBox = 12.0;
 
-  // @theme static-литералы.
+  // Fixed application palette colors.
   static const Color cardHover = Color(0xFF1A1E28);
   static const Color panel = Color(0xFF1A1E28);
   static const Color panelRaised = Color(0xFF1A1E28);
@@ -60,7 +51,7 @@ abstract final class TsundokuPalette {
   static const Color brandSky = Color(0xFF38BDF8);
   static const Color slateDeep = Color(0xFF032541);
 
-  // Muted overrides Tailwind-палитры для solid-кнопок (WCAG AA на тёмном).
+  // Muted solid-button colors maintain contrast against dark surfaces.
   static const Color indigo600 = Color(0xFF4338CA);
   static const Color indigo500 = Color(0xFF4F46E5);
   static const Color rose600 = Color(0xFF9F2437);
@@ -70,7 +61,7 @@ abstract final class TsundokuPalette {
   static const Color amber500 = Color(0xFFB87C14);
   static const Color amber600 = Color(0xFF9A650D);
 
-  // Scrollbar (`*::-webkit-scrollbar*` и `.thin-scroll`).
+  // Shared scrollbar styling.
   static const Color scrollbarThumb = Color(0xFF2B3348);
   static const Color scrollbarThumbHover = Color(0xFF39435C);
   static const Color thinScrollbarThumb = Color(0xFF39435C);
@@ -81,7 +72,7 @@ abstract final class TsundokuPalette {
   /// `--ease-tap: cubic-bezier(0.2, 0, 0, 1)`.
   static const Cubic easeTap = Cubic(0.2, 0, 0, 1);
 
-  /// Кривая входа popover/dialog/view-fade: `cubic-bezier(0.16, 1, 0.3, 1)`.
+  /// Entry curve for popovers, dialogs, and navigation transitions.
   static const Cubic curveEnter = Cubic(0.16, 1, 0.3, 1);
 
   /// `.view-fade` — 150ms; dialog — 150ms; popover — 140ms.
@@ -90,10 +81,7 @@ abstract final class TsundokuPalette {
   static const Duration durationPopover = Duration(milliseconds: 140);
 }
 
-/// Сборка `ThemeData` — аналог `@plugin "daisyui/theme"` + `:root`-правил app.css.
-///
-/// `font-sans: Inter, ...` → `fontFamily: 'Inter'` (real Inter подключён в
-/// pubspec; на web-канвасе CSS-фолбэки не нужны).
+/// Builds the app theme from the semantic tokens and the bundled Inter font.
 ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
   final colorScheme = ColorScheme.dark(
     primary: tokens.accent,
@@ -187,7 +175,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       ),
     ),
 
-    // `.panel` / карточки: --radius-box = 0.75rem.
+    // Use the panel radius for cards.
     cardTheme: CardThemeData(
       color: tokens.bgCard,
       elevation: 0,
@@ -197,7 +185,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       ),
     ),
 
-    // `dialog` / `--color-modal` (opaque над постерами).
+    // The dialog surface is opaque over the artwork below it.
     dialogTheme: DialogThemeData(
       backgroundColor: tokens.bgOverlay,
       barrierColor: Colors.black54,
@@ -233,7 +221,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       ),
     ),
 
-    // `input:focus-visible` без outline; поля на --color-field.
+    // Focus uses the field decoration without a separate outline.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: tokens.bgSurface,
@@ -267,7 +255,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
     // `:focus-visible { outline: 2px solid var(--color-accent); }`.
     focusColor: tokens.accent,
 
-    // Основной scrollbar (10px; thin-вариант задаётся локальной темой).
+    // Standard scrollbar width. Compact scrollbars can override it locally.
     scrollbarTheme: ScrollbarThemeData(
       thickness: WidgetStatePropertyAll(TsundokuPalette.scrollbarWidth),
       thumbColor: const WidgetStatePropertyAll(TsundokuPalette.scrollbarThumb),

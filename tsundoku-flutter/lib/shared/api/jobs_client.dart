@@ -1,9 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/jobsClient.svelte.ts`.
-///
-/// $state/$derived → Riverpod; EventSource (`/api/jobs/stream`,
-/// `text/event-stream`) → dio streamed-ответ (кроссплатформенно, web-тоже);
-/// `window.history.pushState/back` для модалки — браузерная фича, в Flutter
-/// не нужна (Navigator сам управляет стеком; решение #10).
+/// Riverpod state and SSE handling for background jobs. Dio streams the
+/// events on native and web targets, while Flutter navigation manages the
+/// modal.
 library;
 
 import 'dart:async';
@@ -48,7 +45,7 @@ bool isActiveJob(JobProgress job) =>
 /// `modalTab: "jobs" | "review"`.
 enum JobsModalTab { jobs, review }
 
-/// Иммутабельный снимок стейта JobsClient ($state → одно состояние).
+/// Immutable snapshot of the background jobs client state.
 @immutable
 class JobsState {
   final List<JobProgress> jobs;
@@ -198,7 +195,8 @@ class JobsClientController extends Notifier<JobsState> {
         String buffer = '';
         await for (final line in stream) {
           if (line.isEmpty) {
-            // Конец события: отдаём накопленный data-буфер (без префикса).
+            // The empty line ends the event. Emit the accumulated data
+            // without the SSE prefix.
             for (final dataLine in buffer.split('\n')) {
               if (dataLine.startsWith('data:')) {
                 yield dataLine.substring(5).trimLeft();
@@ -266,9 +264,7 @@ class JobsClientController extends Notifier<JobsState> {
     _evictionTimers.clear();
   }
 
-  // ------------------------------------------------------------------
-  // Derived-данные ($derived → методы/геттеры поверх state).
-  // ------------------------------------------------------------------
+  // Derived job state.
 
   List<JobProgress> get activeJobs =>
       state.jobs.where(isActiveJob).toList(growable: false);
@@ -343,7 +339,7 @@ class JobsClientController extends Notifier<JobsState> {
         _refreshPendingMatchesThrottled(false);
       }
     } catch (_) {
-      // Игнорируем — как в исходнике (catch {}).
+      // Ignore a polling error so the next refresh can retry.
     }
   }
 
@@ -375,15 +371,12 @@ class JobsClientController extends Notifier<JobsState> {
     });
   }
 
-  // ------------------------------------------------------------------
-  // Modal (окно «Фоновые процессы»).
-  // ------------------------------------------------------------------
+  // Background jobs dialog state.
 
   void openModal([JobsModalTab tab = JobsModalTab.jobs]) {
     state = state.copyWith(modalTab: tab, isModalOpen: true);
-    // window.history.pushState — браузерная фича; во Flutter стек навигации
-    // управляет сам (решение #10). Список ревью протухает при закрытии —
-    // открытие дешёвый момент перечитать:
+    // Refresh pending matches each time the dialog opens because the review
+    // list can become stale while hidden.
     if (_connected) unawaited(refreshPendingMatches());
   }
 
@@ -391,8 +384,7 @@ class JobsClientController extends Notifier<JobsState> {
     state = state.copyWith(isModalOpen: false);
   }
 
-  /// `jobsClient.modalTab = tab` — прямое присваивание таба из Svelte
-  /// (banner goto-review, авто-уход с пустого review, resolveAll).
+  /// Selects the tab requested by the review banner or a bulk action.
   void setModalTab(JobsModalTab tab) {
     if (state.modalTab != tab) state = state.copyWith(modalTab: tab);
   }
@@ -411,8 +403,8 @@ class JobsClientController extends Notifier<JobsState> {
     );
   }
 
-  /// `jobsClient.pendingMatches = []` после dismiss-all — список очищается
-  /// без повторного запроса.
+  /// Clears the review list after dismissing all matches without fetching it
+  /// again.
   void clearPendingMatches() {
     if (state.pendingMatches.isNotEmpty) {
       state =
@@ -430,7 +422,7 @@ class JobsClientController extends Notifier<JobsState> {
         state = state.copyWith(pendingMatches: items);
       }
     } catch (_) {
-      // Игнорируем — как в исходнике (.catch(() => {})).
+      // Leave the last review list in place when a refresh fails.
     }
   }
 
@@ -450,23 +442,21 @@ class JobsClientController extends Notifier<JobsState> {
     try {
       await api.requestVoid('/api/jobs/$jobId/cancel', method: 'POST');
     } catch (error) {
-      // console.error аналог: не роняем вызывающий флоу.
+      // Report the error without interrupting the calling flow.
       debugPrint('Failed to cancel job $jobId: $error');
     }
   }
 
-  // ------------------------------------------------------------------
-  // #apply (SSE-событие).
-  // ------------------------------------------------------------------
+  // Apply an SSE event.
 
-  /// Публично для тестов: подставить pending-matches без сетевого refetch
-  /// (реальный путь — refreshPendingMatches из connect/openModal).
+  /// Lets tests supply pending matches without a network request. In
+  /// production, connect and openModal refresh the list.
   @visibleForTesting
   void setPendingMatchesForTest(List<PendingMatchItemDto> items) {
     state = state.copyWith(pendingMatches: items);
   }
 
-  /// Публично для тестов и stream-обработчика: применить raw SSE-payload.
+  /// Applies a raw SSE payload from the stream or a test.
   @visibleForTesting
   void applyJson(String raw) {
     JobProgress job;

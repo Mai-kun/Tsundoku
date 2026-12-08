@@ -1,8 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/QuotesModule.svelte`.
 ///
-/// Block 3 — standalone-редактор цитат и выписок. Список живёт целиком в
-/// bindable-пропе; в API ничего не пишется — вызывающий сериализует его в
-/// `quotesJson` при сохранении.
+/// The caller owns the quote list and serializes it as quotesJson when saving.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,8 +13,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
-/// Кобальтово-янтарная палитра цитат (Tailwind-литералы вне ThemeExtension,
-/// как в детальных секциях).
 const Color _kAmber400 = Color(0xFFFBBF24);
 const Color _kAmber400Half = Color(0x80FBBF24); // amber-400/50
 const Color _kAmber400Faint = Color(0x33FBBF24); // amber-400/20
@@ -166,7 +161,6 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Добавление/кнопка «Добавить цитату».
           if (_isAdding)
             Container(
               width: double.infinity,
@@ -238,7 +232,6 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Save-кнопка (bg-amber-400/90, text-black).
                       GestureDetector(
                         onTap: _newText.text.trim().isEmpty ? null : _addQuote,
                         child: Container(
@@ -404,7 +397,6 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // serif italic + amber-кавычки.
                                       Text.rich(
                                         TextSpan(
                                           children: [

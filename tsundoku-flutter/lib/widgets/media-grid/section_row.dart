@@ -1,9 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-grid/SectionRow.svelte`.
-///
-/// Секция сетки (сегменты секций — см. virtualGrid ⏭️): заголовок 25px
-/// font-bold tracking-wide + бейдж-счётчик (bg-surface text-muted, rounded-full)
-/// + MediaGrid-слайверы. Возвращает список слайверов — встраивается в общий
-/// CustomScrollView страницы (Phase 3).
 library;
 
 import 'dart:async';
@@ -16,7 +10,6 @@ import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
 import 'media_grid.dart';
 
-/// Секция сетки: [title] + счётчик + [MediaGrid] (loading=false, error=null).
 class SectionRow extends ConsumerWidget {
   final String title;
   final List<MediaItem> items;
@@ -50,8 +43,6 @@ class SectionRow extends ConsumerWidget {
     return SliverMainAxisGroup(slivers: [
       SliverToBoxAdapter(
         child: Padding(
-          // space-y-3 между заголовком и сеткой: нижний отступ 12px (сетка
-          // сама даёт верхний rowGap).
           padding: const EdgeInsets.only(bottom: 0),
           child: Row(
             children: [

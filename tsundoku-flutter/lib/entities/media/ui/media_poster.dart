@@ -1,13 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/ui/MediaPoster.svelte`.
-///
-/// Постер: фон canvas, server-relative обложка (`src.startsWith('/')`) через
-/// Image.network с error-fallback на [Placeholder404] (onerror — не retry-loop),
-/// syncing-оверлей (спиннер + activity.syncing), needsReview-кнопка
-/// (bg-amber-500/90, открывает BackgroundJobsModal на review-табе), слоты
-/// badges/actions в верхних углах.
-///
-/// Svelte-проп `children` объявлен, но никогда не рендерится в шаблоне —
-/// мёртвый API, в Dart не переносился (YAGNI).
+/// Displays media artwork, a fallback, and overlaid status and actions.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,8 +53,7 @@ class MediaPoster extends ConsumerStatefulWidget {
 }
 
 class _MediaPosterState extends ConsumerState<MediaPoster> {
-  /// A broken remote/проксирующий link is a "cover not found" case, not a
-  /// retry loop forever.
+  /// A broken remote or proxied cover falls back to the placeholder without retrying.
   bool _imgError = false;
   int _reloadVersion = 0;
 
@@ -129,7 +119,6 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
         else
           const Placeholder404(),
 
-        // syncing-оверлей
         if (widget.syncing)
           Positioned.fill(
             child: ColoredBox(
@@ -170,8 +159,7 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             ),
           ),
 
-        // needsReview-пилюля в правом верхнем углу, чтобы не перекрывать
-        // название и автора в нижней части карточки.
+        // Keep the review action above the title and author.
         if (widget.needsReview)
           Positioned(
             top: widget.actions != null ? 44 : 8,
@@ -183,7 +171,6 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             }),
           ),
 
-        // Верхняя полоса: badges слева, actions справа (z-10, p-2.5)
         Positioned(
           top: 0,
           left: 0,
@@ -193,7 +180,6 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // relative flex items-center (кластер бейджей)
                 if (widget.badges != null)
                   Align(
                     alignment: Alignment.topLeft,
@@ -217,8 +203,7 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
   }
 }
 
-/// Компактная пилюля «Уточнить» в правом верхнем углу: тёмно-янтарный фон
-/// `#2A1F0D` и рамка `#F59E0B`; click не всплывает в карточку.
+/// A review action that handles taps without opening the whole card.
 class _NeedsReviewButton extends StatefulWidget {
   final VoidCallback onPressed;
 

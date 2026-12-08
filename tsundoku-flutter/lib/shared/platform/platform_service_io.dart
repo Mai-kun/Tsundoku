@@ -1,6 +1,5 @@
-/// Desktop/mobile (dart:io) имплементация платформенного фасада: буфер —
-/// super_clipboard, сохранение — file_picker (native save-dialog), внешние
-/// ссылки — url_launcher (xdg-open и аналоги), геометрия окна — window_manager.
+/// Native implementation for clipboard access, file dialogs, links, and
+/// window geometry.
 library;
 
 // ignore_for_file: deprecated_member_use
@@ -31,7 +30,7 @@ class _NativeCloseListener with WindowListener {
   void onWindowClose() => _onClose();
 }
 
-/// Resize/move/maximize/restore → один колбэк для сохранения геометрии.
+/// Send size, position, and maximize changes to the same listener.
 class _NativeGeometryListener with WindowListener {
   final VoidCallback _onChanged;
   _NativeGeometryListener(this._onChanged);
@@ -64,8 +63,8 @@ class IoPlatformService implements PlatformService {
       await windowManager.ensureInitialized();
       _windowInitialized = true;
 
-      // Восстановление из settings.jsonc: размер+позиция с защитой от
-      // «окно уехало за пределы монитора» (мониторы могли поменяться).
+      // Clamp saved geometry because the display configuration may have
+      // changed.
       WindowGeometry restored = initialGeometry ?? const WindowGeometry();
       if (initialGeometry != null) {
         restored = clampWindowGeometry(
@@ -89,8 +88,8 @@ class IoPlatformService implements PlatformService {
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
         await windowManager.setPreventClose(true);
-        // WindowOptions не умеет position — ставим сохранённую геометрию
-        // целиком после готовности окна (с already-clamped значениями).
+        // WindowOptions cannot set the position. Apply the clamped bounds
+        // after the window is ready.
         if (position != null) {
           await windowManager.setBounds(Rect.fromLTWH(
             position.dx,
@@ -193,7 +192,7 @@ class IoPlatformService implements PlatformService {
         ),
       );
     } catch (_) {
-      // Драйвер/композитор может отказаться: молча живём с текущей геометрией.
+      // Keep the current geometry if the window manager rejects the change.
     }
   }
 
@@ -287,8 +286,7 @@ class IoPlatformService implements PlatformService {
     required String suggestedName,
     required Uint8List bytes,
   }) async {
-    // file_picker на desktop открывает native save-dialog и пишет bytes в
-    // выбранное место; null — пользователь отменил.
+    // Write to the selected path. A null result means the user canceled.
     await FilePicker.saveFile(fileName: suggestedName, bytes: bytes);
   }
 

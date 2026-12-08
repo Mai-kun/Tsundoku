@@ -10,8 +10,7 @@ import '../../../shared/types/models.dart';
 const int _statusCompleted = 2;
 const int _statusInProgress = 1;
 
-/// `"months" | "years"` (шкала не используется самой группировкой; оставлен
-/// для совместимости вызовов).
+/// The grouping code keeps the scale argument for caller compatibility.
 typedef TimelineScale = String;
 
 /// `"all" | "game" | "anime" | "manga" | "movie" | "tvshow" | "book"`.

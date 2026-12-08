@@ -1,5 +1,5 @@
-/// Условный импорт платформенного хранилища `connections.json` и автопоиска
-/// `server-instance.json` (изоляция `dart:io` от веб/тест-слоя).
+/// Selects platform storage and local server discovery without exposing
+/// dart:io to web or tests.
 library;
 
 export 'server_connections_storage_stub.dart'

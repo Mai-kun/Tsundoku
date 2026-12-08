@@ -1,13 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/taste-profile/GenreRadarChart.svelte`.
-///
-/// Радар вкуса:
-/// - Заголовок `stats.taste.radarTitle` с иконкой Sparkles (#818cf8);
-/// - Подзаголовок `stats.taste.radarHint`;
-/// - Empty state при пустом axes (`stats.taste.emptyData`);
-/// - Шестиугольная сетка CustomPainter (3 уровня: R/3, 2R/3, R = 100);
-/// - Полигон данных с заливкой accent/25% и обводкой #818cf8;
-/// - Точки вершин (r=4), бейджи средней оценки «★ X.X» (#c7d2fe);
-/// - Подписи жанров по кругу с учётом labelAnchor (#94a3b8).
 library;
 
 import 'dart:math' as math;
@@ -47,7 +37,6 @@ class GenreRadarChart extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка
           Row(
             children: [
               const Icon(
@@ -77,7 +66,6 @@ class GenreRadarChart extends ConsumerWidget {
           ),
           const SizedBox(height: 8), // mb-2
 
-          // Радар или пустой стейт
           if (filteredAxes.isEmpty)
             Container(
               constraints: const BoxConstraints(minHeight: 256), // min-h-64
@@ -146,7 +134,7 @@ class _RadarChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Масштабирование координат viewBox (-45, 0, 430, 340) -> size
+    // Scale the original chart coordinates to the allocated canvas size.
     final scaleX = size.width / vbW;
     final scaleY = size.height / vbH;
     final scale = math.min(scaleX, scaleY);
@@ -160,7 +148,6 @@ class _RadarChartPainter extends CustomPainter {
       ..strokeWidth = 1.0
       ..color = Colors.white.withAlpha(20); // rgba(255,255,255,0.08)
 
-    // 1. Сетка из 3 уровней
     const gridLevels = [maxR / 3, (maxR * 2) / 3, maxR];
     for (final level in gridLevels) {
       final path = Path();
@@ -176,7 +163,6 @@ class _RadarChartPainter extends CustomPainter {
       canvas.drawPath(path, gridPaint);
     }
 
-    // 2. Оси (spokes)
     for (var i = 0; i < 6; i++) {
       final spoke = _axisPoint(i, maxR);
       canvas.drawLine(
@@ -186,7 +172,6 @@ class _RadarChartPainter extends CustomPainter {
       );
     }
 
-    // 3. Полигон данных
     if (axes.isNotEmpty) {
       final dataPath = Path();
       final points = <Offset>[];
@@ -203,13 +188,11 @@ class _RadarChartPainter extends CustomPainter {
       }
       dataPath.close();
 
-      // Заливка
       final fillPaint = Paint()
         ..style = PaintingStyle.fill
         ..color = accentColor.withAlpha(64); // fill-opacity="0.25"
       canvas.drawPath(dataPath, fillPaint);
 
-      // Обводка
       final strokePaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0
@@ -217,7 +200,6 @@ class _RadarChartPainter extends CustomPainter {
         ..color = const Color(0xFF818CF8); // stroke="#818cf8"
       canvas.drawPath(dataPath, strokePaint);
 
-      // Точки вершин
       final dotPaint = Paint()
         ..style = PaintingStyle.fill
         ..color = const Color(0xFF818CF8);
@@ -226,12 +208,10 @@ class _RadarChartPainter extends CustomPainter {
       }
     }
 
-    // 4. Текстовые метки оценок и жанров
     for (var i = 0; i < axes.length; i++) {
       final axis = axes[i];
       final radius = (math.max(axis.volumeScore, 0.0) / 100.0) * maxR;
 
-      // Оценка: ★ X.X
       if (axis.averageScore > 0) {
         final scorePoint = _axisPoint(i, radius + 16.0);
         final scorePainter = TextPainter(
@@ -256,7 +236,6 @@ class _RadarChartPainter extends CustomPainter {
         );
       }
 
-      // Название жанра
       final labelPoint = _axisPoint(i, maxR + 30.0);
       final localizedGenre = genreLabel(axis.genre, t, locale);
 

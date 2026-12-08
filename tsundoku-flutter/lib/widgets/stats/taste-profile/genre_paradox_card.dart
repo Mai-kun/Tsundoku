@@ -6,14 +6,6 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/stats/taste-profile/genre_label.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/GenreParadoxCard.svelte`.
-///
-/// Карточка «Парадокс жанров»:
-/// - Двойной горизонтальный прогресс-бар по каждому жанру:
-///   1. Доля завершенных тайтлов (зелёный/emerald-400)
-///   2. Доля брошенных тайтлов (розовый/rose-400)
-/// - Название жанра с локализацией через `genreLabel`
-/// - Проценты завершения и дропа справа
 class GenreParadoxCard extends ConsumerWidget {
   final List<GenreCompletionStat> paradox;
 
@@ -42,7 +34,6 @@ class GenreParadoxCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка: весы + заголовок слева, легенда справа
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -187,7 +178,6 @@ class _GenreParadoxRow extends StatelessWidget {
         Expanded(
           child: Column(
             children: [
-              // Бар завершения (зелёный)
               ClipRRect(
                 borderRadius: BorderRadius.circular(9999),
                 child: Container(
@@ -207,7 +197,6 @@ class _GenreParadoxRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4), // space-y-1
-              // Бар дропа (розовый)
               ClipRRect(
                 borderRadius: BorderRadius.circular(9999),
                 child: Container(

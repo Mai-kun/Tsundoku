@@ -4,7 +4,7 @@
 /// not confirmed yet. Cards and the detail page both write here, so a value
 /// stepped on a card survives the trip into the detail screen (and back) even
 /// though the underlying items are separate objects and the debounce has not
-/// fired. SvelteMap → Riverpod [Notifier] с Map-стейтом.
+/// fired. Both screens share the Riverpod registry.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -48,7 +48,7 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
     applyAt(id, value, DateTime.now());
   }
 
-  /// Тест-хук: apply с явным моментом записи (для TTL-проверок).
+  /// Test entry point with an explicit timestamp for checking expiration.
   @visibleForTesting
   void applyAt(String id, int value, DateTime at) {
     final next = <String, OptimisticEntry>{...state.entries};
@@ -129,7 +129,6 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
 final optimisticProgressProvider = NotifierProvider<OptimisticProgressController,
     OptimisticProgressState>(OptimisticProgressController.new);
 
-/// Процедурные аналоги экспортируемых функций Svelte-модуля.
 void applyOptimisticProgress(ProviderContainer container, String id, int value) =>
     container.read(optimisticProgressProvider.notifier).apply(id, value);
 

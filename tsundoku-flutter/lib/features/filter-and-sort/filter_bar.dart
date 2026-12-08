@@ -1,12 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/filter-and-sort/FilterBar.svelte`.
 ///
-/// Тулбар фильтров библиотеки: группировка (status/franchise/all — иконки),
-/// статус-селектор с бейджем-счётчиком, центрированный TotalBadge, поиск с
-/// дебаунсом 300ms, селектор сортировки (newest/oldest/rating/title — иконки).
-/// Иконки опций — PopoverOption.leading (renderOption-аналог).
-///
-/// `LibrarySort` — typedef String из category_model.dart (1-в-1 с TS-union,
-/// решение #2); `GroupBy` — такой же строковый union отсюда.
+/// Library toolbar with grouping, status filters, search, and sort controls. Search is debounced.
 library;
 
 import 'dart:async';
@@ -26,15 +20,13 @@ import '../../shared/ui/total_badge.dart';
 import '../../views/category_model.dart' show SortRule, defaultSortPriorities;
 import 'sort_priority_popover.dart';
 
-/// TS-union `GroupBy = "status" | "franchise" | "all"` — открытый строковый
-/// union (конвенция решения #2).
+/// The wire values for grouping are status, franchise, and all.
 typedef GroupBy = String;
 
 const String groupByStatus = 'status';
 const String groupByFranchise = 'franchise';
 const String groupByAll = 'all';
 
-/// SORT_ICONS/GROUP_ICONS (script module) — 1-в-1.
 IconData groupIcon(String group) {
   switch (group) {
     case groupByStatus:
@@ -55,11 +47,10 @@ class FilterBar extends ConsumerStatefulWidget {
   final String search;
   final Map<StatusFilter, int> counts;
 
-  /// Полный total из БД; когда показан — центрирует TotalBadge вместо
-  /// плавающего счётчика.
+  /// Unfiltered library count. When available, it replaces the floating count.
   final int? totalCount;
 
-  /// Сколько из total показывают текущие фильтры.
+  /// Number of titles matching the current filters.
   final int? shownCount;
 
   final void Function(StatusFilter status) onStatusChange;
@@ -87,7 +78,6 @@ class FilterBar extends ConsumerStatefulWidget {
 }
 
 class _FilterBarState extends ConsumerState<FilterBar> {
-  /// Список статусов 1-в-1 с Svelte (all + 5 медиа-статусов).
   static const List<StatusFilter> _statuses = <StatusFilter>[
     StatusFilter.all(),
     StatusFilter.status(0), // planned
@@ -159,7 +149,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
       ),
       child: Row(
         children: [
-          // Левый кластер: [иконка настроек] -> [группировка] -> [статус]
           Expanded(
             child: Row(
               children: [
@@ -169,7 +158,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   color: th.textMuted, // text-muted
                 ),
                 const SizedBox(width: 8), // gap-2
-                // Группировка: icon-only, openOnHover, closeDelay 220.
                 TsundokuPopoverMenu<String>(
                   id: 'library-group',
                   options: groupOptions,
@@ -187,7 +175,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                   ),
                 ),
                 const SizedBox(width: 8), // gap-2
-                // Статус: лейбл + счётчик-бейдж + ChevronDown.
                 TsundokuPopoverMenu<StatusFilter>(
                   id: 'library-status',
                   options: statusOptions,
@@ -207,7 +194,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
               ],
             ),
           ),
-          // Центрированный счётчик (TotalBadge строго по геометрическому центру тулбара).
+          // Keep the counter at the geometric center of the toolbar.
           if (widget.totalCount != null)
             TsundokuTotalBadge(
               total: widget.totalCount!,
@@ -215,7 +202,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
             )
           else
             const SizedBox.shrink(),
-          // Правый кластер: [Поиск тайтлов 240px] + [сортировка].
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -245,7 +231,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
   }
 }
 
-/// icon-only lg-кнопка (secondary, 40px).
 class _IconButtonTrigger extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -261,8 +246,7 @@ class _IconButtonTrigger extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Кнопка — визуал: тап должен уходить в GestureDetector поповера —
-    // IgnorePointer исключает кнопку из арены жестов (🐛 #6).
+    // Let the popover handle presses by keeping its visual button out of the gesture arena.
     final body = IgnorePointer(
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
@@ -290,7 +274,6 @@ class _IconButtonTrigger extends StatelessWidget {
   }
 }
 
-/// Статус-триггер: label truncate + Badge-счётчик + ChevronDown.
 class _StatusTrigger extends StatelessWidget {
   final String label;
   final int? count;
@@ -366,8 +349,6 @@ class _StatusTrigger extends StatelessWidget {
   }
 }
 
-/// Поле поиска: bg-field border-white/10 rounded-lg h-10 pl-9, Search 18px
-/// внутри рамки слева, кнопка мгновенной очистки при непустом вводе.
 class _SearchField extends StatefulWidget {
   final String initial;
   final String hint;

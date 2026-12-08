@@ -1,8 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/goals/CreateGoalModal.svelte`.
 ///
-/// Модалка создания цели: две вкладки — «Шаблоны» (быстрый выбор популярных целей)
-/// и «Своя цель» (ручной ввод названия, года, целевого числа, категории через Select,
-/// эмодзи-иконки и описания).
+/// Create a goal from a preset or enter your own target, category, and description.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

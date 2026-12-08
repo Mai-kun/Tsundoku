@@ -1,11 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/TrackerBadges.svelte`.
-///
-/// Виджет достижений медиатеки:
-/// - Шапка: иконка Trophy + заголовок `stats.achievements` + счётчик разблокированных;
-/// - 6 бейджей (Клуб сотен, Библиофил, Мастер стриков, Хранитель времени,
-///   Перфекционист, Культурный омнивор);
-/// - Для разблокированных: янтарная плашка `stats.unlocked` ('РАЗБЛОКИРОВАНО ✓');
-/// - Для заблокированных: фиолетовый прогресс-бар и `stats.progress` с процентами.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,7 +82,6 @@ class TrackerBadges extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Шапка: Трофей, заголовок, бейдж общего прогресса
         LayoutBuilder(
           builder: (context, constraints) {
             final isSm = constraints.maxWidth >= 640;
@@ -144,7 +135,6 @@ class TrackerBadges extends ConsumerWidget {
         ),
         const SizedBox(height: 16), // mt-4
 
-        // Сетка достижений: mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;

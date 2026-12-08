@@ -1,8 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/toast.svelte.ts` + `ToastContainer.svelte`.
-///
-/// $state items → Riverpod Notifier; serverRestart-гейт — через
-/// [serverRestartProvider]; рендер тостов — [ToastOverlay] (стек снизу-справа,
-/// 1-в-1 с ToastContainer.svelte из widgets/layout — Фаза 3 его смонтирует).
+/// Riverpod toast state with a bottom-right overlay. The restart provider
+/// controls when toasts can display.
 library;
 
 
@@ -152,9 +149,9 @@ class ToastStoreController extends Notifier<List<ToastItem>> {
     list.add(item);
     state = list;
 
-    // Svelte-стор НЕ ставит TTL-таймер: авто-dismiss принадлежит
-    // ToastContainer'у (пауза на hover + 1s-грейс), иначе двойное удаление.
-    // durationMs читает контейнер (bar + авто-dismiss). См. 🐛 #4.
+    // The overlay owns expiration so hover can pause it and apply a
+    // one-second grace period. A timer in the store would remove the toast
+    // twice.
     return id;
   }
 

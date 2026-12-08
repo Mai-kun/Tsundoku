@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/OverwriteConfirmModal.svelte`.
-///
-/// Диалог конфликта перезаписи: safe (только пустые поля) / full overwrite /
-/// отмена.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,15 +7,14 @@ import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/modal.dart';
 
-/// Диалог перезаписи (1-в-1 с OverwriteConfirmModal.svelte).
 class OverwriteConfirmModal extends ConsumerWidget {
   final bool isOpen;
   final bool busy;
 
-  /// Заполняет пропуски; правки пользователя сохраняются.
+  /// Fills missing fields while retaining user edits.
   final VoidCallback onFillMissing;
 
-  /// Полная перезапись; правки пользователя теряются.
+  /// Replaces existing fields and user edits.
   final VoidCallback onOverwrite;
   final VoidCallback onClose;
 
@@ -73,7 +67,6 @@ class OverwriteConfirmModal extends ConsumerWidget {
               ],
             ),
           ),
-          // Кнопки (border-t white/[0.08]).
           Container(
             padding: const EdgeInsets.all(20), // p-5
             decoration: const BoxDecoration(
@@ -98,7 +91,6 @@ class OverwriteConfirmModal extends ConsumerWidget {
                   th: th,
                   onTap: onOverwrite,
                 ),
-                // Отмена.
                 Padding(
                   padding: const EdgeInsets.only(top: 4), // mt-1
                   child: _OverwriteCancelButton(
@@ -117,7 +109,6 @@ class OverwriteConfirmModal extends ConsumerWidget {
   }
 }
 
-/// Primary-кнопка: bg-accent hover accent-hover, disabled:opacity-60.
 class _OverwriteButton extends StatefulWidget {
   final String label;
   final bool busy;
@@ -175,7 +166,6 @@ class _OverwriteButtonState extends State<_OverwriteButton> {
   }
 }
 
-/// Полная перезапись: border-white/10, hover rose.
 class _OverwriteFullButton extends StatefulWidget {
   final String label;
   final bool busy;
@@ -233,7 +223,6 @@ class _OverwriteFullButtonState extends State<_OverwriteFullButton> {
   }
 }
 
-/// Кнопка отмены: text-muted, hover:text-white, disabled:opacity-60.
 class _OverwriteCancelButton extends StatefulWidget {
   final String label;
   final bool busy;

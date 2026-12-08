@@ -1,7 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/update-progress/progressController.svelte.ts`.
 ///
-/// $state-поля → поля контроллера + Riverpod-инъекция (оптимистичный реестр).
-/// TS-мутация item → copyWithFields (решение #14): колбеки получают копии.
+/// Keep optimistic progress in a shared Riverpod registry and notify callers with item snapshots.
 library;
 
 import 'dart:async';
@@ -27,14 +26,12 @@ class CardProgressOptions {
       getOnProgress;
   final void Function() Function() getOnProgressCommitted;
   final OnStatusChanged? Function()? getOnStatusChange;
-  /// Инъекция shower для интерактивного тоста promotion (решение #15).
+  /// Optional presenter for the first-progress status toast.
   final StatusPromotionToastShower showPromotionToast;
   final ProviderContainer ref;
-  /// Тест-инъекция: сокращённый дебаунс.
+  /// Allow tests to shorten the debounce interval.
   final Duration? delayOverride;
-  /// UI-хук перерисовки: Svelte-карточка реактивна на $state-поля
-  /// (value/error); Dart-контроллер не-реактивный — карточка подписывается
-  /// через этот колбек (решение #36).
+  /// Notify the card when progress or an error changes so it can rebuild.
   final void Function()? onChange;
 
   const CardProgressOptions({
@@ -63,7 +60,7 @@ class CardProgressState {
   final List<void Function()> _changeListeners = <void Function()>[];
   final CardProgressOptions options;
 
-  /// Подписка карточки (setState) на UI-релевантные мутации value/error.
+  /// Notify the card after a UI-relevant mutation.
   void addChangeListener(void Function() listener) =>
       _changeListeners.add(listener);
   void removeChangeListener(void Function() listener) =>
@@ -80,7 +77,6 @@ class CardProgressState {
     _committedProgress = _currentProgress;
     _debounce = ProgressDebouncer(
       ProgressDebounceOptions(
-        // Замыкания на this: состояние контроллера доступно в момент вызова.
         delay: options.delayOverride,
         send: (id, value) async {
           final sender = options.getOnProgress();
@@ -114,7 +110,7 @@ class CardProgressState {
     );
   }
 
-  /// Аналог $effect(getItem): an in-flight optimistic step is newer than the
+  /// An in-flight optimistic step is newer than the
   /// replaced item's progress field (e.g. the status flip swaps the object
   /// mid-step): keep it instead of snapping back to the stale snapshot.
   void onItemReplaced(MediaItem item) {
@@ -130,8 +126,7 @@ class CardProgressState {
     }
   }
 
-  /// Аналог $effect(() => () => debounce.flush(true)) — при уничтожении
-  /// контроллера.
+  /// Flush the pending debounced write when disposing the controller.
   void dispose() {
     _disposed = true;
     unawaited(_debounce.flush());
@@ -256,8 +251,7 @@ class CardProgressState {
   }
 }
 
-/// Оптимистично переводит item в InProgress и сохраняет смену статуса.
-/// Возвращает обновлённую копию (решение #14).
+/// Optimistically start the item, persist its status, and return the updated snapshot.
 MediaItem transitionToInProgress(
   MediaItem item,
   OnStatusChanged? onStatusChange, {

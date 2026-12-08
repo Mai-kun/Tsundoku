@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/contextMenu.svelte.ts`.
-///
-/// Svelte writable-сторы → Riverpod Notifier'ы. openContextMenu/closeContextMenu
-/// и ListPicker-модал (activeListPickerMediaId) — та же семантика.
+/// Riverpod state for the context menu and list picker.
 library;
 
 import 'dart:async';
@@ -90,10 +87,7 @@ final contextMenuStoreProvider =
     NotifierProvider<ContextMenuController, ContextMenuState>(
         ContextMenuController.new);
 
-/// Open context menu at (x, y) coordinates.
-///
-/// WidgetRef: хелперы вызываются из виджетов (1-в-1 с Svelte-компонентами),
-/// внутри — только ref.read.
+/// Opens the context menu at the given coordinates through the widget's ref.
 void openContextMenu(WidgetRef ref, double x, double y, List<MenuItem> items) {
   ref.read(contextMenuStoreProvider.notifier).open(x, y, items);
 }

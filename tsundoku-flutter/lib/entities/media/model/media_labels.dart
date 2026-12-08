@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/model/mediaLabels.ts`.
-///
-/// statusBadgeClasses/sourceBadgeClasses (CSS-строки) → типизированные
-/// [MediaStatusBadgeColors] / [SourceBadgeColors] с hex-значениями 1-в-1 из
-/// CSS (решение #13); потребители (Фаза 2) собирают BoxDecoration из них.
+/// Defines display labels and colors for media statuses, sources and history events.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -52,7 +48,6 @@ class MediaStatusBadgeColors {
   int get hashCode => Object.hash(border, background, text);
 }
 
-/// CSS-классы badge-ов → цвета (hex 1-в-1 из Tailwind-значений app.css).
 const MediaStatusBadgeColors _inProgressColors = MediaStatusBadgeColors(
   border: Color(0x545446CF), // border-accent-bright/50
   background: Color(0x4D5446CF), // bg-accent-bright/30
@@ -261,7 +256,6 @@ SourceBadgeColors sourceBadgeClasses(String src) {
   );
 }
 
-/// Иконка событием истории не является — источник: lucide (для избежания
-/// tree-shaking warnings пакет подключён здесь явно).
+/// Keep an explicit Lucide icon reference for tree shaking.
 // ignore: unused_element
 const IconData _lucideAnchor = LucideIcons.bookmark;

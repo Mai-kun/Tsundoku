@@ -1,10 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/ContextMenu.svelte`.
-///
-/// Глобальное контекстное меню поверх Navigator: позиционирование с флипом
-/// (x/y flip у краёв, clamp 8px), сабменю (flyout слева при нехватке места),
-/// hold-to-delete через HoldToDeleteController, Esc/scroll/outside-close.
-/// Иконки — lucide_icons_flutter (Icons.ts ⏭️). Позиция fixed z-99999 →
-/// Overlay Portal (решение #10). i18n holdToDelete — через tProvider.
+/// Global context menu. It flips at viewport edges, places submenus on the
+/// available side, supports hold-to-delete, and closes on escape, scroll, or
+/// an outside press.
 library;
 
 import 'dart:math' as math;
@@ -19,7 +15,7 @@ import 'context_menu_controller.dart';
 import 'hold_to_delete.dart';
 import 'tsundoku_scroll.dart';
 
-/// Мост имя-иконки → IconData 1-в-1 с map из исходника.
+/// Maps configured icon names to their Lucide icons.
 const Map<String, IconData> contextMenuIcons = <String, IconData>{
   'edit': LucideIcons.pencil,
   'status': LucideIcons.listChecks,
@@ -44,7 +40,7 @@ const Map<String, IconData> contextMenuIcons = <String, IconData>{
 IconData? getContextMenuIcon(String? name) =>
     name == null ? null : contextMenuIcons[name];
 
-/// CSS-цвета контекстного меню 1-в-1 (.context-menu*).
+/// Context menu palette.
 const Color _menuBg = Color(0xFF181B24);
 const Color _menuBorder = Color(0x1AFFFFFF);
 const Color _itemText = Color(0xFFE8EAED);
@@ -57,8 +53,7 @@ const Color _dangerHoverText = Color(0xFFFDA4AF);
 const Color _chevronColor = Color(0xFF64748B);
 const Color _separatorColor = Color(0x14FFFFFF);
 
-/// Глобальное контекстное меню; монтируется в AppShell (Фаза 3) поверх всех
-/// view. Показ управляется [contextMenuStoreProvider].
+/// Global overlay controlled by [contextMenuStoreProvider].
 class ContextMenu extends ConsumerStatefulWidget {
   const ContextMenu({super.key});
 
@@ -86,8 +81,8 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     end: Offset.zero,
   ).animate(_fadeAnim);
 
-  // Hold-to-delete: один общий контроллер с замыканиями на state (актуальный
-  // heldItem читается в момент завершения холда — 1-в-1 с исходником).
+  // Read the active menu item when the hold completes so the controller never
+  // acts on a stale item.
   MenuItem? _heldItem;
   String? _heldItemId;
   String? _hintItemId;
@@ -226,7 +221,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
           listenable: _menuHold.changes,
           builder: (context, _) => Stack(
             children: [
-              // Outside close: pointerdown вне меню — как исходник (capture).
+              // Close when the pointer starts outside the menu.
               Listener(
                 behavior: HitTestBehavior.opaque,
                 onPointerDown: (_) => _closeMenu(),
@@ -357,7 +352,7 @@ class _ContextMenuLayoutDelegate extends SingleChildLayoutDelegate {
       oldDelegate.tapPosition != tapPosition || oldDelegate.anchor != anchor;
 }
 
-/// Панель меню (items/подменю/hold) — отдельный виджет.
+/// Renders menu items, submenus, and hold feedback.
 class _MenuPanel extends StatelessWidget {
   final List<MenuItem> items;
   final String deletingLabel;
@@ -429,7 +424,7 @@ class _MenuPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final panelWidth = _computePanelWidth(context);
     return Container(
-      // .context-menu: bg/border/radius/padding/min-max/shadow/шрифт 1-в-1.
+      // Use the shared context menu palette and geometry.
       width: panelWidth,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
@@ -636,7 +631,8 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: Stack(
           children: [
-            // hold fill: bg-danger/30 origin-left (всегда в дереве, чтобы не сбивать slot у MouseRegion/Listener).
+            // Keep the fill in the tree to preserve the pointer and listener
+            // slots.
             Positioned.fill(
               child: IgnorePointer(
                 child: FractionallySizedBox(
@@ -691,7 +687,7 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
   }
 }
 
-/// Показывает tooltip после 3 секунд наведения, только если текст обрезается.
+/// Shows a tooltip after three seconds only when the text is truncated.
 class _EllipsisTooltipText extends StatelessWidget {
   final String label;
   final TextStyle style;

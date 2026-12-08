@@ -70,7 +70,7 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
   @override
   void set(String key, T value) {
     _inFlight.remove(key);
-    // Мутация in-place в TS не трогает TTL существующей записи.
+    // Updating the existing entry in place preserves its expiration time.
     final existing = _entries[key];
     _entries[key] = (
       value: value,

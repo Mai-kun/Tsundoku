@@ -26,5 +26,5 @@ class SwrCache<T> {
   }
 }
 
-/// `createSwrCache<T>()` — тот же API именованным конструктором.
+/// Creates a stale-while-revalidate cache.
 SwrCache<T> createSwrCache<T>() => SwrCache<T>();

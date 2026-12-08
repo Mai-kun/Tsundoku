@@ -1,8 +1,5 @@
-/// Точка входа платформенного фасада (§1.3): условный экспорт имплементации.
-///
-/// - `dart.library.io` — Linux/Windows/Android (platform_service_io.dart);
-/// - `dart.library.js_interop` — Web/wasm (platform_service_web.dart);
-/// - default — заглушка (не встречается на поддерживаемых целях).
+/// Exports the native implementation on I/O platforms and the browser
+/// implementation on web. Other targets use the fallback facade.
 library;
 
 export 'platform_service.dart';

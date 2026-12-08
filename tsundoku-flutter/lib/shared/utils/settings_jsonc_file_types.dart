@@ -1,14 +1,14 @@
-/// Контракт локального зеркала настроек: чтение/запись `settings.jsonc`
-/// рядом с UI-бинарником (или в хранилище устройства). null path = локальное
-/// зеркало недоступно (web, flutter-тестер) — синхронизация идёт через сервер.
+/// Local settings mirror contract. A null path means that the platform
+/// synchronizes through the server only.
 library;
 
 abstract interface class SettingsJsoncFileStore {
-  /// Резолвленный путь к файлу или null, если платформа его не поддерживает.
+  /// Resolved mirror path, or null on unsupported platforms.
   String? get path;
 
   Future<String?> read();
 
-  /// false — записать не удалось (нет прав), настройки остаются в памяти/prefs.
+  /// Returns false if the write failed. Settings stay in memory and
+  /// preferences.
   Future<bool> write(String content);
 }

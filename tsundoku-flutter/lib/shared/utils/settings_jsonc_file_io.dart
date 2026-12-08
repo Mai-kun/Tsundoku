@@ -1,6 +1,5 @@
-/// Desktop/Android (dart:io) локальное зеркало настроек: `settings.jsonc`
-/// рядом с `tsundoku_flutter.exe` — тот же паттерн, что и `connections.json`.
-/// В flutter-тестере файловый путь отключён (тесты подменяют store).
+/// Native local settings mirror. Desktop stores settings.jsonc beside the
+/// executable. Flutter tests can inject storage.
 library;
 
 import 'dart:io';
@@ -16,8 +15,8 @@ bool get _isFlutterTester =>
 
 String? _defaultSettingsPath() {
   if (!_isDesktop || _isFlutterTester) return null;
-  // Рядом с бинарником (Windows/Linux/macOS); на Android зеркала нет —
-  // настройки живут на сервере и в shared_preferences.
+  // The desktop file lives beside the executable. Android uses the server and
+  // preferences.
   final exeDir = File(Platform.resolvedExecutable).parent.path;
   return '$exeDir${Platform.pathSeparator}settings.jsonc';
 }
@@ -59,13 +58,14 @@ class IoSettingsJsoncFileStore implements SettingsJsoncFileStore {
 
 SettingsJsoncFileStore createSettingsJsoncFileStore() {
   if (Platform.isAndroid || _isFlutterTester) {
-    // На Android и в тестах файлового зеркала нет — только сервер и prefs.
+    // Android and tests use the server and preferences instead of a settings
+    // file.
     return _AndroidSettingsJsoncFileStore();
   }
   return IoSettingsJsoncFileStore();
 }
 
-/// Android: без dart:io-файла рядом с бинарником; зеркало недоступно.
+/// No executable-side mirror is available on Android.
 class _AndroidSettingsJsoncFileStore implements SettingsJsoncFileStore {
   @override
   String? get path => null;

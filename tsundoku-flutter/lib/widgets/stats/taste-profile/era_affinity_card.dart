@@ -7,13 +7,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/EraAffinityCard.svelte`.
-///
-/// Карточка «Золотая эпоха»:
-/// - Десятилетия любимых произведений пользователя (оценка 8+ или завершенные)
-/// - Горизонтальные прогресс-бары с чередующимися цветами (accent / #818cf8)
-/// - Лейблы эпох (1980-е, 1990-е, 2000-е, 2010-е, 2020-е, До 1980-х)
-/// - Количество тайтлов и процентная доля
 class EraAffinityCard extends ConsumerWidget {
   final List<EraAffinityStat> eras;
 
@@ -61,7 +54,6 @@ class EraAffinityCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка: иконка + заголовок
           Row(
             children: [
               const Icon(

@@ -1,13 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/ActivityDropdown.svelte`.
-///
-/// Кнопка «фоновые процессы» с бейджами (active/pending) и поповер:
-/// очередь задач (прогресс-бары, отмена), pending-review-кнопка, лимиты API
-/// (countdown 1s + poll 10s, live только при открытом поповере). Очередь
-/// глобальна и переживает вью — сокет открывается один раз при монтировании
-/// (connect), а не при каждом открытии.
-///
-/// CSS anchor-positioning → OverlayPortal с позиционированием от RenderBox
-/// кнопки (top: bottom+8, right-выравнивание, w-80/sm:w-96).
+/// Shows active jobs, pending reviews, and provider limits. The job connection lasts for the
+/// widget lifetime.
 library;
 
 import 'dart:async';
@@ -195,8 +187,6 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   }
 }
 
-/// Кнопка 36×36: bg-elevated, border-white/[0.08], Activity 17px (спин 3s
-/// при активных задачах), бейдж active (accent-bright) / pending (amber).
 class _ActivityButton extends StatefulWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -318,8 +308,6 @@ class _ActivityButtonState extends State<_ActivityButton>
   }
 }
 
-/// Поповер: заголовок + active-бейдж, pending-review-кнопка, список задач,
-/// лимиты API, кнопка «Открыть окно процессов».
 class _Popover extends StatelessWidget {
   final _ActivityDropdownState state;
   final Translations t;
@@ -547,8 +535,6 @@ class _PendingReviewButtonState extends State<_PendingReviewButton> {
   }
 }
 
-/// Задача: title + cancel (если очередная/запущенная), прогресс-бар,
-/// статус/ошибка + проценты.
 class _JobCard extends StatelessWidget {
   final JobProgress job;
   final Translations t;
@@ -649,8 +635,6 @@ class _JobCard extends StatelessWidget {
   }
 }
 
-/// Кнопка отмены задачи: h-6 w-6 rounded-full, hover:bg-rose-500/20
-/// hover:text-rose-300.
 class _CancelButton extends StatefulWidget {
   final Translations t;
   final String title;
@@ -705,8 +689,8 @@ class _CancelButtonState extends State<_CancelButton> {
   }
 }
 
-/// Лимиты API: countdown 1s (resetSecondsRemaining), poll 10s (состояние в
-/// родителе), refresh-кнопка, unlimited-ветка, цветные полосы.
+/// The open popover refreshes limits every ten seconds and updates the countdown every
+/// second.
 class _RateLimitsSection extends StatelessWidget {
   final _ActivityDropdownState state;
   final Translations t;
@@ -833,7 +817,7 @@ class _RefreshButtonState extends State<_RefreshButton>
   }
 }
 
-/// Показывает квоту или время до окончания блокировки, если квота неизвестна.
+/// Show the remaining quota, or the reset time when the quota is unknown.
 class _RateLimitCard extends StatelessWidget {
   final ApiRateLimitStatus limit;
   final Translations t;
@@ -974,8 +958,6 @@ class _RateLimitCard extends StatelessWidget {
   }
 }
 
-/// Кнопка «Открыть окно процессов»: bg-field, border-white/10,
-/// hover:bg-elevated hover:text-white.
 class _OpenWindowButton extends StatefulWidget {
   final Translations t;
   final TsundokuTheme th;

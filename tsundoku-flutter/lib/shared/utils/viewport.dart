@@ -1,25 +1,17 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/viewport.svelte.ts`.
-///
-/// Единый реактивный источник ширины окна. HomeView выводит из неё лимит
-/// компактных секций (колонки × полные ряды), так что живой ресайз держит
-/// колонки сетки и кнопку лимита в синхронизации без дублированных
-/// слушателей в каждой вью. В Svelte ширина бралась из `window.innerWidth`
-/// (resize-listener); в Flutter источником ширины является `MediaQuery`,
-/// поэтому AppShell (Фаза 3) вызывает [ViewportController.update] на каждом
-/// изменении размеров (решение #13).
+/// Shares the current viewport width across views. Home uses it to keep
+/// section limits aligned with grid columns during resize.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// `typeof window === "undefined" ? 1280 : window.innerWidth` — 1280 как
-/// безопасный дефолт до первого MediaQuery-апдейта.
+/// Start at 1280 pixels until the first MediaQuery update.
 const double defaultViewportWidth = 1280;
 
 class ViewportController extends Notifier<double> {
   @override
   double build() => defaultViewportWidth;
 
-  /// Вызывается из AppShell на каждом MediaQuery-изменении ширины.
+  /// AppShell calls this when the MediaQuery width changes.
   void update(double width) {
     if (state != width) state = width;
   }
@@ -28,5 +20,5 @@ class ViewportController extends Notifier<double> {
 final viewportProvider =
     NotifierProvider<ViewportController, double>(ViewportController.new);
 
-/// `windowWidth()` — чтение текущей ширины через provider.
+/// Reads the current viewport width from the provider.
 double windowWidth(Ref ref) => ref.watch(viewportProvider);

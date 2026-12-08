@@ -1,9 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/Modal.svelte`.
-///
-/// Fully opaque panel: only the dim layer carries the shade, never the panel
-/// surface itself. Sizes (md/lg/xl/search/jobs) 1-в-1; backdrop-drag
-/// (mousedown на фоне → mouseup на фоне) — dismissal 1-в-1; entry/exit
-/// анимации 160/180/150ms через ScaleTransition/FadeTransition (решение #21).
+/// Shared modal with an opaque panel, dim overlay, and size-specific
+/// animations. Dismiss on backdrop press only when the gesture stays on the
+/// backdrop.
 library;
 
 import 'package:flutter/services.dart';
@@ -15,7 +12,7 @@ import 'tsundoku_scroll.dart';
 /// `"md" | "lg" | "xl" | "search" | "jobs"`.
 enum ModalSize { md, lg, xl, search, jobs }
 
-/// Размеры модалок 1-в-1 с классами Modal.svelte.
+/// Supported modal sizes.
 class ModalGeometry {
   final double? width;
   final double? maxWidth;
@@ -65,10 +62,8 @@ class ModalGeometry {
   }
 }
 
-/// `<dialog>`-обёртка: показывает модалку поверх Navigator'а.
-/// Backdrop-drag guard 1-в-1: клик по фону засчитывается только когда
-/// mousedown и mouseup оба на фоне (в Flutter onTap-события атомарны, guard
-/// учитывается через onBackdropPressChanged).
+/// Shows an overlay above the navigator. Backdrop dismissal requires the
+/// press and release to occur on the backdrop.
 class TsundokuModal extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
@@ -78,7 +73,7 @@ class TsundokuModal extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry? contentPadding;
 
-  /// Drag-guard: mousedown стартовал на фоне.
+  /// Records whether the pointer started on the backdrop.
   final void Function(bool pressedOnBackdrop)? onBackdropPressChanged;
 
   const TsundokuModal({
@@ -190,8 +185,8 @@ class _TsundokuModalState extends State<TsundokuModal>
                         shadowColor: Colors.black.withAlpha(
                           153,
                         ), // shadow-2xl shadow-black/60
-                        // rounded-xl + border-white/[0.08] — только через shape:
-                        // Material запрещает borderRadius вместе с shape.
+                        // Set both the border and the radius through
+                        // Material's shape.
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             TsundokuPalette.radiusBox,
@@ -200,8 +195,8 @@ class _TsundokuModalState extends State<TsundokuModal>
                         ),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            // CSS: width + max-width → ширина = min(width, maxWidth).
-                            // max-w-2xl/5xl (md/lg) задаётся только maxWidth.
+                            // Use the smaller of the requested width and the
+                            // maximum width.
                             maxWidth:
                                 (geometry.width != null
                                     ? (geometry.maxWidth != null &&
@@ -240,8 +235,8 @@ class _TsundokuModalState extends State<TsundokuModal>
   }
 }
 
-/// Top-layer mounting для [TsundokuModal]: рендерит [modal] в ближайшем
-/// полноэкранном [Overlay] поверх скролл-контейнеров и узких колонок.
+/// Mounts the modal in the nearest fullscreen overlay, above scroll
+/// containers.
 class TsundokuOverlayModal extends StatefulWidget {
   final bool isOpen;
   final Widget modal;

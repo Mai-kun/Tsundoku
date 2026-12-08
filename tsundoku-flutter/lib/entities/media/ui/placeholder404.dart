@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/ui/Placeholder404.svelte`.
-///
-/// Тонкая обёртка над [MediaCoverPlaceholder]: label опционален, undefined →
-/// дефолт `activity.coverMissing` внутри плейсхолдера (1-в-1 с Svelte-пропом).
+/// Wraps MediaCoverPlaceholder with its default label unless a caller supplies one.
 library;
 
 import 'package:material_ui/material_ui.dart';

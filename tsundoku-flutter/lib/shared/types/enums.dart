@@ -1,15 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/types/enums.ts`.
-///
-/// Стратегия портирования union-типов (зафиксировано в FLUTTER_MIGRATION.md,
-/// «⚖️ Спорные решения и развилки» #1/#2):
-/// - числовые const-объекты TS (`SYNC_STATUS`, `MEDIA_STATUS`) → enum с полем
-///   `value`; `tryValue`/`tryFromWire` возвращают null для неизвестных wire-значений
-///   (в Svelte неизвестные числа свободно проходят дальше по логике), `fromValue`/
-///   `fromWire` бросают [ArgumentError];
-/// - строковые union (`JobStatus`, `HistoryEventType`, `SettingsTab`, `SortBy`,
-///   `SortOrder`, `MediaType`) → enum с полем `wire` (точная строка сервера);
-/// - открытые union (`AppView`, `SearchMediaType`, `SearchScope`, `StatusFilter`)
-///   → `String`-typedef с набором известных значений / nullable-обёртка.
+/// Numeric and string enums mirror the server's wire values. The try methods
+/// return null for unrecognized values. The strict constructors throw. Open
+/// values such as view names are strings.
 library;
 
 /// Mirrors `SYNC_STATUS` (numeric const object).
@@ -58,10 +49,8 @@ enum JobStatus {
       (throw ArgumentError.value(wire, 'JobStatus', 'unknown wire value'));
 }
 
-/// 1:1 port of the `JobProgress` interface from enums.ts.
-///
-/// `startedAt` остаётся wire-строкой ISO-8601 (1-в-1); парсинг в [DateTime] —
-/// у потребителей (YAGNI).
+/// Job progress. startedAt stays as an ISO-8601 string until a caller needs a
+/// DateTime.
 class JobProgress {
   final String jobId;
   final String? mediaId;
@@ -149,11 +138,9 @@ enum MediaStatus {
       (throw ArgumentError.value(value, 'MediaStatus', 'unknown value'));
 }
 
-/// `type StatusFilter = "all" | MediaStatus`.
-///
-/// null = "all"; числовой статус — как в API.
+/// Filter by media status. Null represents all statuses.
 class StatusFilter {
-  /// null означает `all`.
+  /// Null represents all statuses.
   final int? status;
 
   const StatusFilter.all() : status = null;
@@ -199,8 +186,7 @@ enum MediaType {
       (throw ArgumentError.value(wire, 'MediaType', 'unknown wire value'));
 }
 
-/// `type SearchMediaType = MediaType | "anime"` — открытый строковый union,
-/// представлен wire-строкой (см. решение #2).
+/// An open search type. Known values include media types and anime.
 typedef SearchMediaType = String;
 
 const String searchTypeAnime = 'anime';
@@ -210,21 +196,20 @@ typedef SearchScope = String;
 
 const String searchScopeAll = 'all';
 
-/// Известные значения `SearchMediaType` (MediaType + anime).
+/// Known search media types, including anime.
 final Set<String> knownSearchMediaTypes = <String>{
   ...MediaType.values.map((m) => m.wire),
   searchTypeAnime,
 };
 
-/// Известные значения `SearchScope` (SearchMediaType + all).
+/// Known search scopes, including all.
 final Set<String> knownSearchScopes = <String>{
   ...knownSearchMediaTypes,
   searchScopeAll,
 };
 
-/// `type AppView = "home" | MediaType | <slug категории> | "stats" | ...` —
-/// открытый union, представлен wire-строкой (см. решение #2); slug'и
-/// пользовательских категорий свободно проходят.
+/// An open navigation view value. Custom category slugs are valid alongside
+/// built-in views.
 typedef AppView = String;
 
 abstract final class AppViews {
@@ -238,7 +223,7 @@ abstract final class AppViews {
   static const String settings = 'settings';
   static const String detail = 'detail';
 
-  /// Встроенные (не-slug) значения `AppView`.
+  /// Built-in navigation views.
   static final Set<String> builtin = <String>{
     ...MediaType.values.map((m) => m.wire),
     stats,

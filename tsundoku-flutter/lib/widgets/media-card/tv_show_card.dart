@@ -1,9 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/TvShowCard.svelte`.
-///
-/// Карточка сериала: оптимистичный локальный счётчик эпизодов
-/// (reconcileProgress держит pending-шаг против устаревших refetch'ей),
-/// hover-степпер через stepSeriesEpisodes (контроллер владеет статусным
-/// правилом 0→1 ⇒ InProgress); без onEpisodeStep — hover с MediaStatusBadge.
+/// Reconciles optimistic episode steps against server updates. The progress controller
+/// advances planned titles when the first episode is watched.
 library;
 
 import 'dart:async';

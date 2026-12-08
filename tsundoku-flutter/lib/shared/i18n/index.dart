@@ -1,8 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/i18n/index.svelte.ts`, backed by `slang`.
-///
-/// Svelte-5 `$state` → Riverpod + `slang` (`LocaleSettings` / `TranslationProvider`);
-/// `localStorage` → `shared_preferences` (тот же ключ `tsundoku_lang`,
-/// рантайм-дефолт `ru`, значения только `ru`/`en`).
+/// Loads Slang translations through Riverpod. The selected language is stored
+/// under tsundoku_lang and defaults to Russian.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,10 +41,10 @@ enum Locale {
 /// `export const locales: readonly Locale[] = ["ru", "en"];`
 const List<Locale> locales = <Locale>[Locale.ru, Locale.en];
 
-/// Ключ persisted-локали (аналог `localStorage`-ключа).
+/// Preference key for the saved language.
 const String storageKey = 'tsundoku_lang';
 
-/// Возвращает сгенерированный объект переводов `slang` для указанной локали.
+/// Loads and returns the generated translations for the requested locale.
 Translations translationsFor(Locale locale) {
   final target = locale.appLocale;
   if (!LocaleSettings.instance.isLocaleLoaded(target)) {
@@ -60,7 +57,7 @@ extension TranslationsLocaleExt on Translations {
   Locale get locale => Locale.fromAppLocale($meta.locale);
 }
 
-/// Форматирует размер файла в Б / КБ / МБ через типобезопасные ключи `slang`.
+/// Formats a file size with localized units.
 String formatLocalizedFileSize(Translations t, num bytes) {
   if (bytes < 1024) {
     return t.detail.filesSizeBytes(bytes: bytes);
@@ -72,8 +69,8 @@ String formatLocalizedFileSize(Translations t, num bytes) {
       .filesSizeMb(size: (bytes / (1024 * 1024)).toStringAsFixed(1));
 }
 
-/// Читает динамический массив строк из `flat_map` по префиксу пути (например,
-/// для серверных кодов персон вкуса `stats.taste.personas.<icon>.traits`).
+/// Reads a string list from Slang's flat map by prefix, such as a persona's
+/// traits.
 List<String> flatStringList(Translations t, String path) {
   final out = <String>[];
   for (var i = 0;; i++) {
@@ -84,8 +81,7 @@ List<String> flatStringList(Translations t, String path) {
   return out;
 }
 
-/// Сервис локали (аналог `class I18nService`): `current` — Riverpod state,
-/// синхронизированный со `slang` (`LocaleSettings.setLocale`).
+/// Keeps Riverpod and Slang in sync when the language changes.
 class I18nController extends Notifier<Locale> {
   final Locale _initialLocale;
 
@@ -94,7 +90,7 @@ class I18nController extends Notifier<Locale> {
   @override
   Locale build() => _initialLocale;
 
-  /// `readStoredLocale()`: stored === 'en' ? en : ru (async, т.к. SharedPreferences).
+  /// Restore English when explicitly saved. Otherwise, use Russian.
   Future<void> loadStored() async {
     final prefs = await SharedPreferences.getInstance();
     final next = prefs.getString(storageKey) == Locale.en.wire
@@ -104,7 +100,7 @@ class I18nController extends Notifier<Locale> {
     state = next;
   }
 
-  /// `setLocale`: загрузить ленивый словарь в `slang`, обновить state + persist.
+  /// Load the translation and persist the new locale.
   Future<void> setLocale(Locale locale) async {
     await LocaleSettings.setLocale(locale.appLocale);
     state = locale;
@@ -117,8 +113,7 @@ class I18nController extends Notifier<Locale> {
 final i18nProvider =
     NotifierProvider<I18nController, Locale>(I18nController.new);
 
-/// `get t(): Translations` — типобезопасный словарь `slang` текущей локали;
-/// пересоздаётся при смене локали (все читающие виджеты перестраиваются).
+/// Rebuilds consumers when the selected language changes.
 final tProvider = Provider<Translations>((ref) {
   return translationsFor(ref.watch(i18nProvider));
 });

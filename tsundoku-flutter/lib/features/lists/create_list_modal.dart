@@ -439,7 +439,6 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Smart List block (без внешней матрёшки-рамки)
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 160),
                       switchInCurve: Curves.easeOutCubic,

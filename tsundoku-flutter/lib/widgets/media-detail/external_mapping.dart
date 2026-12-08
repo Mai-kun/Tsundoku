@@ -1,14 +1,8 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/externalMapping.ts`.
-///
-/// Форма relation от сервера → view-model. Провайдерский вызов, GraphQL и
-/// нормализация полей — на сервере; здесь только shaping view-model,
-/// намеренно без i18n — вызывающий передаёт локализованный `relationType`.
 library;
 
 import '../../shared/types/index.dart' show ExternalRelation;
 import 'detail_types.dart';
 
-/// Серверная relation → RelatedEntry для UI related-таба.
 RelatedEntry toRelatedEntry(ExternalRelation relation) {
   final media = relation.media;
   final score = media.rating;

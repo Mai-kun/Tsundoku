@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
 
-/// Снимок состояния навигации для двунаправленной истории (`Back` / `Forward`).
+/// A navigation snapshot for backward and forward history.
 @immutable
 class AppNavigationState {
   final AppView view;
@@ -23,7 +23,7 @@ class AppNavigationState {
     this.detailTab = 'overview',
   });
 
-  /// Сравнение целевого состояния маршрута (без учёта транзиентного `mediaItem`).
+  /// Compare route destinations without the transient media item.
   bool sameDestination(AppNavigationState other) {
     return view == other.view &&
         mediaId == other.mediaId &&
@@ -51,7 +51,7 @@ class AppNavigationState {
   }
 }
 
-/// Состояние стека истории навигации с курсором текущей позиции.
+/// Navigation entries and the cursor of the current entry.
 @immutable
 class NavigationHistoryState {
   final List<AppNavigationState> history;
@@ -67,7 +67,7 @@ class NavigationHistoryState {
   bool get canGoForward => currentIndex < history.length - 1;
 }
 
-/// Двунаправленный контроллер истории навигации (`Back` / `Forward`).
+/// Tracks backward and forward navigation.
 class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
   static const int maxHistoryLength = 100;
 
@@ -81,7 +81,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     );
   }
 
-  /// Записывает новое состояние, обрезая «хвост» Forward и пропуская дубликаты подряд.
+  /// Discard forward history when navigating and ignore consecutive duplicates.
   void push(AppNavigationState next) {
     if (next.sameDestination(state.current)) {
       if (next.mediaItem != null && state.current.mediaItem == null) {
@@ -109,7 +109,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     );
   }
 
-  /// Заменяет текущую запись без создания нового шага (например, при восстановлении маршрута на старте).
+  /// Replace the current entry without creating a history step, such as on startup.
   void replaceCurrent(AppNavigationState next) {
     final updated = List<AppNavigationState>.of(state.history);
     updated[state.currentIndex] = next;
@@ -119,7 +119,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     );
   }
 
-  /// Шаг назад по истории; возвращает восстановленное состояние или `null`.
+  /// Move back, returning the restored snapshot or null.
   AppNavigationState? goBack() {
     if (!state.canGoBack) return null;
     final nextIndex = state.currentIndex - 1;
@@ -130,7 +130,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     return state.history[nextIndex];
   }
 
-  /// Шаг вперёд по истории; возвращает восстановленное состояние или `null`.
+  /// Move forward, returning the restored snapshot or null.
   AppNavigationState? goForward() {
     if (!state.canGoForward) return null;
     final nextIndex = state.currentIndex + 1;
@@ -141,7 +141,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     return state.history[nextIndex];
   }
 
-  /// Полный сброс стека к стартовому состоянию.
+  /// Reset history to the initial snapshot.
   void reset(AppNavigationState initial) {
     state = NavigationHistoryState(
       history: <AppNavigationState>[initial],

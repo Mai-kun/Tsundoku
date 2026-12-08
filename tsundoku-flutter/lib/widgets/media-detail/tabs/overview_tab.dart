@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/tabs/OverviewTab.svelte`.
-///
-/// Лестница блоков: две независимые колонки при lg (каждая — по высоте
-/// контента), ниже lg — один поток в порядке order-1..9. Диспетчеры
-/// прогресс-блока по типу медиа.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,18 +23,16 @@ import '../sections/quotes_section.dart';
 import '../sections/tv_show_progress_section.dart';
 import '../sections/trailer_section.dart';
 
-/// Таб «Обзор» (1-в-1 с OverviewTab.svelte).
 class OverviewTab extends ConsumerWidget {
   final MediaDetail media;
 
-  /// Null, когда тип не ведёт счётчик (просмотренный фильм).
+  /// Null for media without a progress counter.
   final ProgressInfo? support;
   final int progressValue;
   final double progressPercent;
   final Object? progressError;
   final void Function(int delta) onStep;
 
-  /// Игровой счётчик; дебаунс-запись — в родителе.
   final void Function(int value) onCounterChange;
   final List<GameAchievementItem> achievements;
   final int achievementsTotal;
@@ -53,10 +46,8 @@ class OverviewTab extends ConsumerWidget {
   final void Function(String query) onSearch;
   final VoidCallback onEdit;
 
-  /// Открывает relink-модал (смена основного источника).
   final VoidCallback? onOpenRelink;
 
-  /// После мутации linked-sources/files — родитель перечитывает карточку.
   final VoidCallback? onChanged;
   final ValueChanged<String>? onQuotesJsonChanged;
   final void Function(MediaStatus status)? onChangeStatus;
@@ -156,8 +147,7 @@ class OverviewTab extends ConsumerWidget {
           : media.type.wire;
 
   String get _linkedSourcesType {
-    // Источники регистрируются как anime/manga/book: аниме-сериалы и фильмы
-    // отдаются им как «anime», иначе ссылки уходят в /manga/.
+    // Register anime under its own source category so anime links do not use the manga route.
     final typeWire = media.type.wire;
     if (typeWire == 'tvshow' || typeWire == 'movie') {
       return (media.isAnime ?? false) ? 'anime' : typeWire;
@@ -281,7 +271,6 @@ class OverviewTab extends ConsumerWidget {
           onCounterChange: onCounterChange,
         );
       }
-      // Плоская плашка статуса.
       return Container(
         padding: const EdgeInsets.all(20), // p-5
         decoration: BoxDecoration(
@@ -362,7 +351,6 @@ class OverviewTab extends ConsumerWidget {
       );
     }
 
-    // Лестница: две независимые колонки (lg) / один поток (order-1..9).
     final leftColumn = <Widget>[
       progressBlock(),
       if (showQuotes)
@@ -428,9 +416,6 @@ class OverviewTab extends ConsumerWidget {
       );
     }
 
-    // Мобайл: один поток в порядке order-1..9 (display: contents в grid-cols-1 gap-4).
-    // 1 Progress → 2 Cast → 3 Quotes → 4 Creator → 5 Trailer → 6 BookEdition
-    // → 7 Notes → 8 Files → 9 LinkedSources.
     final mobileBlocks = <Widget>[
       progressBlock(),
       if (_hasCast) CastSection(media: media),

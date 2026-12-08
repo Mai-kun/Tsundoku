@@ -1,10 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/TimeDistributionDonut.svelte`.
-///
-/// Кольцевая диаграмма распределения времени по категориям:
-/// - Donut SVG → `CustomPainter` (радиус 70, stroke-width 20, старт -90°);
-/// - По центру кольца: общее время `stats.totalHours` + `stats.totalTime`;
-/// - Сетка карточек по 6 категориям (игры, сериалы, фильмы, аниме, книги, манга);
-/// - Подписи часов, процентов и доп. счётчики (серии, страницы, главы).
 library;
 
 import 'dart:math' as math;

@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/SeasonRow.svelte`.
-///
-/// Строка сезона tvshow: постер, номер сезона, счётчик эпизодов с дебаунс-
-/// отправкой прогресса (optimistic + откат + flush при утилизации).
 library;
 
 import 'dart:async';
@@ -20,7 +16,6 @@ import '../../shared/types/index.dart' show TvSeason;
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/progress_debounce.dart';
 
-/// Строка сезона (1-в-1 с SeasonRow.svelte).
 class SeasonRow extends ConsumerStatefulWidget {
   final TvSeason season;
   final Future<void> Function(String id, int currentEpisode) onProgress;
@@ -289,8 +284,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       ),
     );
 
-    // article: bg-card rounded-lg p-3 gap-4; десктоп — строка
-    // [5rem_1fr_auto], мобайл — колонка.
     final card = Container(
       padding: const EdgeInsets.all(12), // p-3
       decoration: BoxDecoration(
@@ -314,7 +307,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // w-20 (80px) постер на мобайле, aspect 3/4.
                 SizedBox(
                   width: 80,
                   child: AspectRatio(aspectRatio: 3 / 4, child: poster),
@@ -331,7 +323,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
   }
 }
 
-/// Кнопка ±: w-9, hover bg-panel/text-ink.
 class _StepperButton extends StatefulWidget {
   final IconData icon;
   final String label;

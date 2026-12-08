@@ -299,38 +299,43 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           bottom: BorderSide(color: Color(0x14FFFFFF)), // border-white/[0.08]
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 16),
       child: Row(
         children: [
-          Icon(LucideIcons.image, size: 18, color: _kIndigo300), // accent-soft
-          const SizedBox(width: 8), // gap-2
-          Flexible(
-            child: Text(
-              t.coversModal.title,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16, // text-base
-                fontWeight: FontWeight.w700, // font-bold
-                color: Colors.white,
-              ),
+          Expanded(
+            child: Row(
+              children: [
+                Icon(LucideIcons.image, size: 18, color: _kIndigo300),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    t.coversModal.title,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (covers.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(26),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${covers.length}',
+                      style: const TextStyle(fontSize: 12, color: _kSlate300),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (covers.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(26), // bg-white/10
-                borderRadius: BorderRadius.circular(999), // rounded-full
-              ),
-              child: Text(
-                '${covers.length}',
-                style: const TextStyle(
-                    fontSize: 12, color: _kSlate300), // text-xs text-slate-300
-              ),
-            ),
-          ],
-          const Spacer(),
+          const SizedBox(width: 8),
           _HoverCloseButton(onClose: widget.onClose, label: t.coversModal.close),
         ],
       ),

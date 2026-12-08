@@ -679,4 +679,80 @@ public sealed class UpdateServiceTests
             if (Directory.Exists(testDataDir)) Directory.Delete(testDataDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_HistoryContainsPublishedStableReleasesEvenWithoutNotes()
+    {
+        var result = await CheckReleaseHistoryAsync(request =>
+        {
+            var json = request.RequestUri!.AbsolutePath.EndsWith("/latest", StringComparison.Ordinal)
+                ? """{"tag_name":"v99.1.0","body":"Next release"}"""
+                : """
+                    [
+                      {"tag_name":"v99.2.0-rc.1","prerelease":true},
+                      {"tag_name":"v99.2.0","draft":true},
+                      {"tag_name":"v99.1.0","body":"Next release"},
+                      {"tag_name":"v1.5.0","body":"Older release"},
+                      {"tag_name":"v1.4.0"},
+                      {"tag_name":"v1.3.0"},
+                      {"tag_name":"v1.2.0"},
+                      {"tag_name":"v1.1.0"}
+                    ]
+                    """;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
+        });
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("Next release", result.ReleaseNotes);
+        Assert.NotNull(result.Releases);
+        Assert.Equal(["v99.1.0", "v1.5.0", "v1.4.0", "v1.3.0", "v1.2.0", "v1.1.0"],
+            result.Releases.Select(r => r.TagName));
+        Assert.Null(result.Releases.Single(r => r.TagName == "v1.4.0").Notes);
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_DoesNotAttributeOlderReleaseNotesToUnpublishedBuild()
+    {
+        var result = await CheckReleaseHistoryAsync(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.Contains("/releases/tags/", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            var json = path.EndsWith("/latest", StringComparison.Ordinal)
+                ? """{"tag_name":"v0.0.0","name":"Earlier version","body":"Earlier changes"}"""
+                : """[{"tag_name":"v0.0.0","body":"Earlier changes"}]""";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
+        });
+        Assert.False(result.IsUpdateAvailable);
+        Assert.Null(result.ReleaseTitle);
+        Assert.Null(result.ReleaseNotes);
+        Assert.Equal("Earlier changes", Assert.Single(result.Releases!).Notes);
+    }
+
+    private static async Task<UpdateCheckResultDto> CheckReleaseHistoryAsync(
+        Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        var testDirectory = Directory.CreateTempSubdirectory("tsundoku_update_history_");
+        try
+        {
+            var appPaths = new AppPaths(testDirectory.FullName, isDevelopment: true, isDevSandbox: false);
+            using var dbContext = new AppDbContext("Data Source=:memory:");
+            using var handler = new StubHttpMessageHandler(respond);
+            var service = new UpdateService(
+                new StubHttpClientFactory(handler), appPaths, dbContext,
+                new StubHostLifetime(), NullLogger<UpdateService>.Instance);
+
+            return await service.CheckForUpdatesAsync(CancellationToken.None);
+        }
+        finally
+        {
+            testDirectory.Delete(recursive: true);
+        }
+    }
 }

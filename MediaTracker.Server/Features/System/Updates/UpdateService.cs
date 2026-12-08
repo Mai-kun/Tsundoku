@@ -159,14 +159,12 @@ public sealed class UpdateService(
         var latestVersion = AppVersion.ParseComparable(release.tag_name);
         var isUpdateAvailable = latestVersion > currentVersion;
 
-        // When the installed binary is newer than or equal to /releases/latest (e.g., local build
-        // vs an older tag), try fetching the release matching the installed version so Changelog
-        // displays the current release's own notes instead of an older version's notes.
-        var changelogRelease = release;
+        // A local build may be ahead of the published release. Show its own
+        // notes if published and leave earlier versions in the history.
+        GitHubReleaseDto? changelogRelease = release;
         if (!isUpdateAvailable && latestVersion < currentVersion)
         {
-            changelogRelease = await FetchReleaseByVersionAsync(client, apiBase, repo, currentVersionStr, checkCt)
-                ?? release;
+            changelogRelease = await FetchReleaseByVersionAsync(client, apiBase, repo, currentVersionStr, checkCt);
         }
 
         var isWindows = OperatingSystem.IsWindows();
@@ -191,10 +189,10 @@ public sealed class UpdateService(
             release.tag_name,
             isUpdateAvailable,
             canSelfUpdate,
-            changelogRelease.name,
-            changelogRelease.body,
-            changelogRelease.published_at,
-            changelogRelease.html_url,
+            changelogRelease?.name,
+            changelogRelease?.body,
+            changelogRelease?.published_at,
+            changelogRelease?.html_url,
             asset?.browser_download_url,
             asset?.size,
             unavailableReason,
@@ -209,7 +207,7 @@ public sealed class UpdateService(
     {
         try
         {
-            using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=8", ct);
+            using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=20", ct);
             if (!response.IsSuccessStatusCode) return null;
 
             var list = await response.Content.ReadFromJsonAsync(
@@ -218,7 +216,7 @@ public sealed class UpdateService(
             if (list is null or { Count: 0 }) return null;
 
             return list
-                .Where(r => !r.draft && !string.IsNullOrWhiteSpace(r.tag_name))
+                .Where(r => !r.draft && !r.prerelease && !string.IsNullOrWhiteSpace(r.tag_name))
                 .Select(r => new ReleaseEntryDto(
                     r.tag_name,
                     r.name,
@@ -293,7 +291,7 @@ public sealed class UpdateService(
                     var tagged = await response.Content.ReadFromJsonAsync(
                         AppJsonSerializerContext.Default.GitHubReleaseDto,
                         cancellationToken: ct);
-                    if (tagged is { draft: false })
+                    if (tagged is { draft: false, prerelease: false })
                     {
                         return tagged;
                     }

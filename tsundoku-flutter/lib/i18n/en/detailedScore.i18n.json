@@ -1,0 +1,17 @@
+{
+  "gameplay": "Gameplay",
+  "storyAndLore": "Story & Lore",
+  "visualsAndArt": "Visuals & Art",
+  "musicAndSound": "Sound & OST",
+  "enjoyment": "Enjoyment",
+  "story": "Story",
+  "characters": "Characters",
+  "writingStyle": "Writing Style",
+  "pacing": "Pacing",
+  "impact": "Impact",
+  "art": "Art",
+  "atmosphere": "Enjoyment",
+  "visuals": "Visuals",
+  "soundAndSoundtrack": "Sound & OST",
+  "clearCriterion": "Clear {criterion: String}"
+}

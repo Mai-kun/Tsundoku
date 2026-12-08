@@ -1,8 +1,4 @@
-/// Порт `mediatracker-ui/src/features/create-media/MangaFormFields.svelte`.
 ///
-/// Поля категории manga: автор, главы, текущий том, тома (totalVolumes —
-/// двойная роль общего поля; второй ряд — две грид-пары). ⬆️ Вытащен из
-/// Фазы 5 (зависимость CategoryFieldsModule, Фаза 4).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +12,7 @@ class MangaFormFields extends ConsumerWidget {
   final String totalChapters;
   final String currentVolume;
 
-  /// Двойная роль total-volume поля; биндингом владеет родитель.
+  /// The parent owns the total volume value shared with the rest of the form.
   final String totalVolumes;
   final ValueChanged<String>? onAuthorChange;
   final ValueChanged<String>? onTotalChaptersChange;
@@ -67,7 +63,7 @@ class MangaFormFields extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16), // межгридовый gap-4
+        const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

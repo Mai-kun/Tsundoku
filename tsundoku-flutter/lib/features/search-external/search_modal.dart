@@ -1,9 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/search-external/SearchModal.svelte`.
 ///
-/// Модалка внешнего поиска тайтлов: поиск по источникам (AniList, Shikimori,
-/// TMDB, MangaDex, RAWG, Steam, OpenLibrary и др.), группировка по категориям
-/// или фильтрация по одной, предпросмотр тайтлов, фильтр по создателю,
-/// распознавание прямых ссылок/ISBN, добавление/удаление тайтлов в библиотеку.
+/// External title search with provider filters, detail preview, and direct URL or ISBN lookup.
 library;
 
 import 'dart:async';
@@ -255,8 +252,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     super.dispose();
   }
 
-  /// Закрывает внутреннее окно предпросмотра по Escape; возвращает true, если
-  /// предпросмотр был открыт и закрыт.
+  /// Close the nested preview on Escape and report whether it handled the key.
   bool handleEscape() {
     if (_previewItem != null) {
       setState(() => _previewItem = null);
@@ -320,9 +316,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   String _formatSourceLabel(SourceInfo source) {
     if (source.id.startsWith('offline:')) {
-      final cleanName = source.name
-          .replaceFirst(RegExp(r'^\[Офлайн\]\s*', caseSensitive: false), '');
-      return '💾 $cleanName (Офлайн)';
+      final labels = locales.map((locale) => RegExp.escape(
+        translationsFor(locale).serverConnect.offline,
+      )).join('|');
+      final prefix = RegExp('^\\[(?:$labels)\\]\\s*', caseSensitive: false);
+      final name = source.name.replaceFirst(prefix, '');
+      return ref.read(tProvider).searchModal.offlineDatabaseName(name: name);
     }
     return source.name;
   }
@@ -2067,9 +2066,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0x4DA855F7)),
                           ),
-                          child: const Text(
-                            'Ранобэ',
-                            style: TextStyle(
+                          child: Text(
+                            t.detail.formats.novel,
+                            style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFFD8B4FE),

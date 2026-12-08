@@ -9,6 +9,9 @@
   "nameLabel": "Name (optional)",
   "nameExample": "For example, Home NAS",
   "urlLabel": "Server URL",
+  "localUrlPlaceholder": "http://192.168.1.50:5000",
+  "remoteUrlPlaceholder": "https://tsundoku.example.org",
+  "tokenPlaceholder": "tsk_live_...",
   "tokenLabel": "API token (optional)",
   "connectAndSave": "Connect and save",
   "discover": "Find local server",
@@ -28,5 +31,17 @@
   "localPort": "Port {port: int}",
   "tokenRequired": "A valid API token is required.",
   "insecureToken": "Use HTTPS to send an API token to a remote server.",
-  "serverStatusCode": "The server returned status {code: int}."
+  "serverStatusCode": "The server returned status {code: int}.",
+  "serverSwitched": "Server switched",
+  "editServer": "Edit server",
+  "addTsundokuServer": "Add Tsundoku server",
+  "serverAddressWithPort": "Server address (URL:port)",
+  "connectionSaved": "Connection saved",
+  "activeServerUpdated": "The active server was updated.",
+  "serversAndConnections": "Servers and connections",
+  "serversAndConnectionsDescription": "Connect to a local or remote Tsundoku server. Switching clears the cache and loads the selected library immediately.",
+  "addServer": "Add server",
+  "currentConnection": "Current connection",
+  "activeConnection": "Active",
+  "switchServer": "Switch"
 }

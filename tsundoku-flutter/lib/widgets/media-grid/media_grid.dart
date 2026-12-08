@@ -1,16 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-grid/MediaGrid.svelte`.
-///
-/// Сетка медиа-карточек. JS-виртуализатор TanStack заменён нативными слайверами
-/// (⏭️ virtualGrid: SliverGrid сам держит окно монтирования — поведение окна
-/// удаления проверяется golden-ами). Возвращает СПИСОК СЛАЙВЕРОВ: страница
-/// (Phase 3) собирает секции в один CustomScrollView — эквивалент общего
-/// #main-scroll; scrollMargin/gridLayoutVersion в нативной схеме не нужны.
-/// Для standalone-использования — [MediaGridView] (shrinkWrap-обёртка).
-///
-/// Состояния 1-в-1: loading/empty placeholder (min-h-60), error-box с Retry,
-/// empty-box (Inbox + library.emptyTitle/emptyHint); карточка с
-/// timeHint (getTimeHint || evaluateTimeFit) и опциональной кнопкой
-/// onRemoveFromList (X, top-right).
 library;
 
 import 'dart:async';
@@ -29,9 +16,6 @@ import '../../shared/utils/ui_settings.dart';
 import '../media-card/card_types.dart';
 import '../media-card/media_card.dart';
 
-/// Breakpoint-таблица virtualGrid.ts (⏭️ портирована сюда: MediaGrid — её
-/// единственный потребитель).
-/// 6 cards per row on 2xl / desktop (enlarged card width ~190-220px).
 int columnsForWidth(double viewportWidth) {
   if (viewportWidth < 640) return 2;
   if (viewportWidth < 1024) return 3;
@@ -40,14 +24,11 @@ int columnsForWidth(double viewportWidth) {
   return 6;
 }
 
-/// Ниже этого количества карточек плоская сетка дешевле механизма
-/// виртуализации. В Dart SliverGrid виртуален всегда — лимит ни на что не
-/// влияет (решение #37), оставлен константой для 1-в-1 документации.
+/// Retained for caller compatibility. SliverGrid virtualizes regardless of item count.
 const int flatLimit = 15;
 
 const double rowGap = 16; // matches gap-4
 
-/// MediaGrid-слайверы: [loading/error/empty-боксы] + [SliverGrid].
 class MediaGrid extends ConsumerWidget {
   final List<MediaItem> items;
   final TimeBudgetMinutes? timeBudget;
@@ -66,9 +47,7 @@ class MediaGrid extends ConsumerWidget {
   final FutureOr<void> Function(MediaItem item, int newWatched)? onEpisodeStep;
   final Future<void> Function(MediaItem item)? onRemoveFromList;
 
-  /// Render every item flat: multi-section dashboards must never collapse
-  /// into a virtual void. В Dart слайверы в общем скроллере виртуальны сами —
-  /// флаг сохранён для 1-в-1 контракта, поведения не меняет.
+  /// Kept for compatibility because Flutter slivers already render lazily.
   final bool forceFlat;
 
   const MediaGrid({
@@ -92,7 +71,7 @@ class MediaGrid extends ConsumerWidget {
     this.forceFlat = false,
   });
 
-  CardTimeHint? _timeHint(WidgetRef ref, MediaItem item, Locale locale) {
+  CardTimeHint? _timeHint(WidgetRef ref, MediaItem item, Translations t) {
     final hint = getTimeHint?.call(item);
     if (hint != null) return hint;
     final budget = timeBudget;
@@ -103,14 +82,14 @@ class MediaGrid extends ConsumerWidget {
       budget,
       settings.bookPageMinutes,
       settings.mangaChapterMinutes,
-      locale: locale.wire,
+      t: t,
     );
     return CardTimeHint(
         label: res.sessionLabel, canFinishNow: res.canFinishNow);
   }
 
   Widget _card(MediaItem item, Translations t, Locale locale, WidgetRef ref) {
-    final timeHint = _timeHint(ref, item, locale);
+    final timeHint = _timeHint(ref, item, t);
     final key = ValueKey<String>(item.id);
 
     final remove = onRemoveFromList;
@@ -269,8 +248,7 @@ class MediaGrid extends ConsumerWidget {
       return SliverMainAxisGroup(slivers: slivers);
     }
 
-    // Сетка: колонки из ширины ОКНА (1-в-1 с window.innerWidth — Tailwind
-    // breakpoint-классы реагируют на вьюпорт, не на контейнер).
+    // Compute columns from viewport width so breakpoints stay consistent across containers.
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final columnsCount = columnsForWidth(viewportWidth);
 
@@ -281,7 +259,7 @@ class MediaGrid extends ConsumerWidget {
         crossAxisCount: columnsCount,
         crossAxisSpacing: rowGap,
         mainAxisSpacing: rowGap,
-        childAspectRatio: 2 / 3, // aspect-[2/3]: титул живёт на постере
+        childAspectRatio: 2 / 3,
       ),
       delegate: SliverChildBuilderDelegate(
         (context, index) => _card(items[index], t, locale, ref),
@@ -303,8 +281,6 @@ class MediaGrid extends ConsumerWidget {
   }
 }
 
-/// Кнопка X «убрать из списка» (onRemoveFromList): absolute top-2 right-2,
-/// h-8 w-8 rounded-lg border-white/10 bg-black/75, hover:bg-rose-500.
 class _RemoveFromListButton extends StatefulWidget {
   final String semanticLabel;
   final VoidCallback onPressed;
@@ -333,7 +309,7 @@ class _RemoveFromListButtonState extends State<_RemoveFromListButton> {
           child: Container(
             width: 32, // h-8 w-8
             height: 32,
-            padding: const EdgeInsets.all(8.5), // X size={15} в 32px
+            padding: const EdgeInsets.all(8.5),
             decoration: BoxDecoration(
               color: _hovered
                   ? const Color(0xFFF43F5E) // hover:bg-rose-500
@@ -349,7 +325,6 @@ class _RemoveFromListButtonState extends State<_RemoveFromListButton> {
   }
 }
 
-/// Кнопка Retry (error-box): bg-accent hover:bg-accent-hover, RefreshCw 15px.
 class _RetryButton extends StatefulWidget {
   final String label;
   final VoidCallback onRetry;
@@ -403,9 +378,7 @@ class _RetryButtonState extends State<_RetryButton> {
   }
 }
 
-/// Standalone-обёртка для тестов/единичного использования: shrinkWrap-
-/// скроллер с MediaGrid-слайверами. В рабочих вью (Phase 3) слайверы
-/// встраиваются в общий CustomScrollView.
+/// Wraps the grid slivers in a scroll view for standalone use.
 class MediaGridView extends ConsumerWidget {
   final MediaGrid grid;
 

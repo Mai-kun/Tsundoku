@@ -1,12 +1,11 @@
 /// 1:1 port of `mediatracker-ui/src/features/stale-triage/StaleBacklogModal.svelte`.
 ///
-/// Модалка ревизии заброшенного бэклога: фильтрация тайтлов «В процессе» по
-/// порогам неактивности (90, 180, 365 дней), быстрые действия в 1 клик
-/// (В фокус, На паузу, Бросить с открытием DropReasonModal, В планы),
-/// оптимистичное удаление из списка ревизии и тосты обратной связи.
+/// Review inactive in-progress titles by age. Updates remove the title optimistically from the review list.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -143,37 +142,8 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     if (rawDate == null || rawDate.isEmpty) return '—';
     try {
       final d = DateTime.parse(rawDate).toLocal();
-      const monthsRu = [
-        'янв.',
-        'февр.',
-        'марта',
-        'апр.',
-        'мая',
-        'июня',
-        'июля',
-        'авг.',
-        'сент.',
-        'окт.',
-        'нояб.',
-        'дек.'
-      ];
-      const monthsEn = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
-      ];
-      final isRu = locale == Locale.ru;
-      final month = isRu ? monthsRu[d.month - 1] : monthsEn[d.month - 1];
-      return '${d.day} $month ${d.year}';
+      initializeDateFormatting(locale.wire);
+      return DateFormat('d MMM yyyy', locale.wire).format(d);
     } catch (_) {
       return '—';
     }

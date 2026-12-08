@@ -1,16 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/BaseCard.svelte`.
-///
-/// Каркас карточки: MediaPoster (бейджи статуса/оценки),
-/// градиент-оверлей с пассивным слоем (timeHint + children) и
-/// hover-слоем (stepper), правый клик → контекст-меню (edit/status/списки/
-/// буфер/постер/источник/удаление hold-to-delete), hover → префетч детали,
-/// Enter/Space → onOpen, deleteError-alert.
-///
-/// Браузерные замены: navigator.clipboard → PlatformService (решение #32);
-/// window.open → openExternalUrl; document-anchor download → saveFile;
-/// revealInExplorer — серверный API (кроссплатформенно). data-id-атрибут —
-/// DOM-специфика, не переносился. Selection-guard контекст-меню не нужен:
-/// текст в карточках не выделяется.
+/// Card text is not selectable, so the context menu can open from any part of the card.
 library;
 
 import 'dart:async';
@@ -40,8 +28,6 @@ import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
 import 'card_types.dart';
 
-/// Прозрачная часть буфера обмена webp/jpeg: PNG-подпись передаётся как есть
-/// (1-в-1 с TS-проверкой blob.type), остальное перекодируется через dart:ui.
 const _pngSignature = <int>[0x89, 0x50, 0x4E, 0x47];
 
 class BaseCard extends ConsumerStatefulWidget {
@@ -126,9 +112,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
 
   CardStatusState _buildStatus() {
     final props = widget.props;
-    // ref-контроллеров — ProviderContainer (решение #34): из виджета Ref
-    // недоступен, container.read эквивалентен и живёт столько же, сколько
-    // приложение.
+    // Progress controllers need the Riverpod container for their callbacks.
     return createCardStatus(CardStatusOptions(
       getItem: () => props.item,
       getOnStatusChange: () => props.onStatusChange,
@@ -162,7 +146,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
 
   List<MenuItem> _buildCardMenuItems(MediaItem item) {
     final t = ref.read(tProvider);
-    final sourceLink = providerLink(item);
+    final sourceLink = providerLink(item, t);
     final posterDataPath = _localAssetDataPath(item.coverUrl);
     final isLocal = ref.read(serverConnectionsProvider).isLocalServer;
 
@@ -181,7 +165,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         icon: 'status',
         children: [
           for (final status in const <MediaStatus>[
-            MediaStatus.planned, // 1-в-1: onHold в меню отсутствует
+            MediaStatus.planned,
             MediaStatus.inProgress,
             MediaStatus.completed,
             MediaStatus.dropped,
@@ -201,7 +185,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
       ),
       MenuItem(
         id: 'copy-title',
-        label: t.contextMenu.copyTitle, // ?? common.copy — ключ есть
+        label: t.contextMenu.copyTitle,
         icon: 'copy',
         action: () async {
           try {
@@ -311,7 +295,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
 
   String _absoluteCoverUrl(String? url) {
     if (url == null) return '';
-    // new URL(url, window.location.origin) → склейка с baseUrl.
     return ref.read(apiClientProvider).absoluteUrl(url);
   }
 
@@ -348,7 +331,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     try {
-      // TS: браузер качал по URL с referrerPolicy=no-referrer; здесь dio.
       final response = await api.dio.get<List<int>>(
         url,
         options: Options(responseType: ResponseType.bytes),
@@ -383,8 +365,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         options: Options(responseType: ResponseType.bytes),
       );
       var bytes = Uint8List.fromList(response.data ?? const <int>[]);
-      // The clipboard spec only guarantees image/png; transcode webp/jpeg
-      // sources (PNG-подпись → passthrough, 1-в-1 с проверкой blob.type).
       if (!_isPng(bytes)) {
         final codec = await ui.instantiateImageCodec(bytes);
         final frame = await codec.getNextFrame();
@@ -541,7 +521,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                     ),
                   ),
 
-                  // Градиент-оверлей: пассивный слой + hover-слой.
                   Positioned(
                     left: 0,
                     right: 0,
@@ -563,7 +542,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                       ),
                       child: Stack(
                         children: [
-                          // Пассивная информация: title и author only.
                           if (useAnimatedHover)
                             AnimatedOpacity(
                               opacity: _hoverActive ? 0 : 1,
@@ -573,7 +551,6 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                             )
                           else
                             passiveLayer,
-                          // Hover-слой (stepper / quick actions).
                           if (resolvedHover != null)
                             Positioned(
                               left: 0,
@@ -644,7 +621,6 @@ bool _isPng(Uint8List bytes) {
   return true;
 }
 
-/// timeHint-чип: emerald (canFinishNow) или accent (обычный).
 class _TimeHintChip extends ConsumerWidget {
   final CardTimeHint hint;
 

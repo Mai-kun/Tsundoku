@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/NotesSection.svelte`.
-///
-/// Заметки тайтла: панель с текстом (whitespace-pre-line) + Edit, либо
-/// пустая dashed-кнопка-приглашение.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 
-/// Секция заметок (1-в-1 с NotesSection.svelte).
 class NotesSection extends ConsumerStatefulWidget {
   final String? notes;
   final VoidCallback onEdit;
@@ -106,12 +100,10 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(
               color: _hovered
-                  ? Colors.white.withAlpha(51) // hover:border-white/20
-                  : Colors.white.withAlpha(26), // border-white/10 (dashed ⏭️)
+                  ? Colors.white.withAlpha(38)
+                  : Colors.white.withAlpha(26),
             ),
-            color: _hovered
-                ? Colors.white.withAlpha(8) // hover:bg-white/[0.03]
-                : th.bgSurface.withAlpha(128), // panel-line/50
+            color: th.bgSurface.withAlpha(128), // panel-line/50
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -128,7 +120,7 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
                 child: Icon(
                   LucideIcons.pencil,
                   size: 18,
-                  color: _hovered ? th.textPrimary : th.textMuted,
+                  color: th.textMuted,
                 ),
               ),
               Text(
@@ -156,7 +148,6 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
   }
 }
 
-/// Кнопка Edit внутри панели: px-2.5 py-1.5 text-xs + Pencil.
 class _EditNotesButton extends StatefulWidget {
   final String label;
   final VoidCallback onTap;

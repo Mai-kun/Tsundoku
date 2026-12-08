@@ -1,6 +1,7 @@
 /// 1:1 port of `mediatracker-ui/src/entities/media/model/timeBudget.ts`.
 library;
 
+import '../../../shared/i18n/index.dart';
 import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
 
@@ -8,13 +9,13 @@ import '../../../shared/types/models.dart';
 typedef TimeBudgetMinutes = int?;
 
 class TimeFitResult {
-  /// Вписывается ли тайтл в выбранный слот времени.
+  /// Whether the title fits the selected time slot.
   final bool fits;
-  /// Можно ли полностью завершить тайтл до 100% за это время.
+  /// Whether the title can be finished in the selected time slot.
   final bool canFinishNow;
-  /// Сколько всего минут осталось до конца тайтла.
+  /// Total minutes remaining to finish the title.
   final int? remainingMinutes;
-  /// Короткая подсказка для бейджа.
+  /// Short label for the badge.
   final String sessionLabel;
 
   const TimeFitResult({
@@ -43,19 +44,17 @@ class TimeFitResult {
 
 /// Formats a chosen time budget in minutes for display on compact trigger
 /// chips.
-String formatTimeBudgetChip(int minutes, {String locale = 'ru'}) {
+String formatTimeBudgetChip(int minutes, {required Translations t}) {
   if (minutes < 60) {
-    return locale == 'ru' ? '$minutes м' : '${minutes}m';
+    return t.timeBudget.chipMinutes(minutes: minutes);
   }
   if (minutes % 60 == 0 || minutes % 30 == 0) {
     final hours = minutes / 60;
-    return locale == 'ru'
-        ? '${_fmtHours(hours)} ч'
-        : '${_fmtHours(hours)}h';
+    return t.timeBudget.chipHours(hours: _fmtHours(hours));
   }
   final h = minutes ~/ 60;
   final m = minutes % 60;
-  return locale == 'ru' ? '$hч $mм' : '${h}h ${m}m';
+  return t.timeBudget.chipHoursMinutes(hours: h, minutes: m);
 }
 
 String _fmtHours(double hours) =>
@@ -71,7 +70,7 @@ TimeFitResult evaluateTimeFit(
   int budgetMinutes,
   double bookPageMin,
   double mangaChapterMin, {
-  String locale = 'ru',
+  required Translations t,
 }) {
   if (budgetMinutes <= 0) {
     return const TimeFitResult(
@@ -86,9 +85,7 @@ TimeFitResult evaluateTimeFit(
       fits: fits,
       canFinishNow: fits,
       remainingMinutes: dur,
-      sessionLabel: locale == 'ru'
-          ? '🔥 Целиком: $dur мин.'
-          : '🔥 Entire: $dur min',
+      sessionLabel: t.timeBudget.movieEntire(minutes: dur),
     );
   }
 
@@ -112,16 +109,14 @@ TimeFitResult evaluateTimeFit(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: locale == 'ru'
-            ? '🔥 Добить финал: $leftEps эп. (~${leftEps * epDur} мин.)'
-            : '🔥 Finish: $leftEps ep. (~${leftEps * epDur} min)',
+        sessionLabel: t.timeBudget.episodesFinish(count: leftEps, minutes: leftEps * epDur),
       );
     }
 
     final epsToWatch = leftEps != null ? _min(possibleEps, leftEps) : possibleEps;
-    final sessionLabel = locale == 'ru'
-        ? (fits ? 'Успеете: $epsToWatch эп. (~${epsToWatch * epDur} мин.)' : '1 эп. (~$epDur мин.)')
-        : (fits ? 'Watch: $epsToWatch ep. (~${epsToWatch * epDur} min)' : '1 ep. (~$epDur min)');
+    final sessionLabel = fits
+        ? t.timeBudget.episodesSession(count: epsToWatch, minutes: epsToWatch * epDur)
+        : t.timeBudget.oneEpisode(minutes: epDur);
     return TimeFitResult(
       fits: fits,
       canFinishNow: false,
@@ -144,15 +139,11 @@ TimeFitResult evaluateTimeFit(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: locale == 'ru'
-            ? '🔥 Дочитать до конца: $leftPages стр. (~${(leftPages * pageMin).round()} мин.)'
-            : '🔥 Finish: $leftPages pp. (~${(leftPages * pageMin).round()} min)',
+        sessionLabel: t.timeBudget.pagesFinish(count: leftPages, minutes: (leftPages * pageMin).round()),
       );
     }
 
-    final sessionLabel = locale == 'ru'
-        ? 'За сессию: ~$pagesInSlot стр.'
-        : 'In session: ~$pagesInSlot pp.';
+    final sessionLabel = t.timeBudget.pagesSession(count: pagesInSlot);
     return TimeFitResult(
       fits: fits,
       canFinishNow: false,
@@ -178,19 +169,13 @@ TimeFitResult evaluateTimeFit(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: locale == 'ru'
-            ? '🔥 Дочитать финал: $leftChapters гл. (~${(leftChapters * chMin).round()} мин.)'
-            : '🔥 Finish: $leftChapters ch. (~${(leftChapters * chMin).round()} min)',
+        sessionLabel: t.timeBudget.chaptersFinish(count: leftChapters, minutes: (leftChapters * chMin).round()),
       );
     }
 
-    final sessionLabel = locale == 'ru'
-        ? (fits
-            ? 'Успеете: ~$chaptersInSlot гл.'
-            : '~1 гл. (~${chMin.round()} мин.)')
-        : (fits
-            ? 'You can read: ~$chaptersInSlot ch.'
-            : '~1 ch. (~${chMin.round()} min)');
+    final sessionLabel = fits
+        ? t.timeBudget.chaptersSession(count: chaptersInSlot)
+        : t.timeBudget.oneChapter(minutes: chMin.round());
     return TimeFitResult(
       fits: fits,
       canFinishNow: false,
@@ -205,9 +190,7 @@ TimeFitResult evaluateTimeFit(
       fits: fits,
       canFinishNow: false,
       remainingMinutes: null,
-      sessionLabel: locale == 'ru'
-          ? 'Игровая сессия: $budgetMinutes мин.'
-          : 'Gaming session: $budgetMinutes min',
+      sessionLabel: t.timeBudget.gameSession(minutes: budgetMinutes),
     );
   }
 

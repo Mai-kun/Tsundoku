@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/entities/media/model/detailed_score.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 
 /// Прямой перенос vitest-кейсов `detailedScore.test.ts` + ключевые ветки.
 void main() {
@@ -59,10 +60,10 @@ void main() {
     expect(getCriteriaAxes(''), getCriteriaAxes('movie'));
   });
 
-  test('CriterionAxis.label ru/en', () {
+  test('CriterionAxis.label ru/en', () async {
     final axis = getCriteriaAxes('game').first;
-    expect(axis.label('ru'), 'Геймплей');
-    expect(axis.label('en'), 'Gameplay');
+    expect(axis.label(await AppLocale.ru.build()), 'Геймплей');
+    expect(axis.label(await AppLocale.en.build()), 'Gameplay');
   });
 
   test('computeDetailedAverage: exact/rounded/count', () {

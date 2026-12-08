@@ -1,11 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/MediaDetailView.svelte`.
-///
-/// Детальная страница: скелетон/error-box, DetailSidebar + DetailHeader +
-/// DetailTabs + панель табов (AnimatedSwitcher — directional panelIn/panelOut),
-/// Related (sequence + stored-restore + persist), preview-модал, прогресс-
-/// баннер (optimistic + debounce + promote/undo/keepStatus), серии (season
-/// writes + series counter), статусы/оценки, refresh/relink/fillMissing/
-/// overwrite-модалки, achievements/recommendations, jobs-наблюдатель.
+/// Displays media details, related titles, progress, ratings and background job updates.
 library;
 
 import 'dart:async';
@@ -58,11 +51,6 @@ import '../widgets/media-detail/tabs/related_tab.dart';
 // ---------------------------------------------------------------------------
 // Module-level (script module Svelte).
 // ---------------------------------------------------------------------------
-
-/// Offline database rating rows ("Offline Database", "[Офлайн] файл") never
-/// render as badges.
-final RegExp _offlineSourceRe =
-    RegExp('offline|офлайн', caseSensitive: false);
 
 /// The LibSocial umbrella and all of its per-site spellings share one rating
 /// row.
@@ -165,8 +153,7 @@ MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
       seasons: null,
     );
 
-/// Обновление после мутации: кэш заведомо устарел, поэтому идём в сеть и
-/// перезаписываем его.
+/// Refetch after a mutation so the cache reflects the updated server record.
 Future<MediaDetail> _refreshMediaDetail(ProviderContainer container, String id) {
   container.read(mediaDetailCacheProvider).invalidate(id);
   return loadMediaDetailRef(container, id);
@@ -179,10 +166,7 @@ int? _yearOf(String? releaseDate) =>
         ? int.tryParse(releaseDate.substring(0, 4))
         : null;
 
-// ---------------------------------------------------------------------------
-// Stored Related-tab payload (localStorage-копия Svelte → поле строки
-// relatedMediaJson; нормализация — 1-в-1 с normalizeStoredRelatedEntry).
-// ---------------------------------------------------------------------------
+// Stored Related-tab payload in the item's relatedMediaJson field.
 
 MediaItem? _storedRelatedLocalItem(Object? raw) {
   if (raw is! Map<String, dynamic> || raw['id'] == null) return null;
@@ -199,7 +183,11 @@ MediaItem? _storedRelatedLocalItem(Object? raw) {
 RelatedEntry _normalizeStoredRelatedEntry(
     Object? raw, int index, Translations t) {
   if (raw is! Map<String, Object?>) {
-    return RelatedEntry(id: 'rel-$index', title: 'Unknown', type: 'anime');
+    return RelatedEntry(
+      id: 'rel-$index',
+      title: t.detail.relatedUnknownTitle,
+      type: 'anime',
+    );
   }
 
   final media = (raw['Media'] ?? raw['media']) as Map<String, Object?>?;
@@ -236,7 +224,8 @@ RelatedEntry _normalizeStoredRelatedEntry(
 
     return RelatedEntry(
       id: relId,
-      title: _firstStr(media, const ['Title', 'title']) ?? 'Title',
+      title: _firstStr(media, const ['Title', 'title']) ??
+          t.detail.relatedMissingTitle,
       originalTitle:
           _firstStr(media, const ['OriginalTitle', 'originalTitle']),
       romajiTitle: _firstStr(media, const ['RomajiTitle', 'romajiTitle']),
@@ -288,7 +277,8 @@ RelatedEntry _normalizeStoredRelatedEntry(
 
   return RelatedEntry(
     id: relId,
-    title: _firstStr(raw, const ['title', 'Title']) ?? 'Title',
+    title: _firstStr(raw, const ['title', 'Title']) ??
+        t.detail.relatedMissingTitle,
     originalTitle: _firstStr(raw, const ['originalTitle', 'OriginalTitle']),
     romajiTitle: _firstStr(raw, const ['romajiTitle', 'RomajiTitle']),
     coverUrl: _firstStr(raw, const ['coverUrl', 'CoverUrl']),
@@ -331,8 +321,7 @@ RelatedEntry _normalizeStoredRelatedEntry(
   );
 }
 
-/// TS RelatedEntry-шейп для relatedMediaJson (detail_types без toJson —
-/// YAGNI-конвенция; сериализация локальная).
+/// Serializes related entries for relatedMediaJson.
 Map<String, Object?> _relatedEntryToJson(RelatedEntry e) => <String, Object?>{
       'id': e.id,
       'title': e.title,
@@ -403,9 +392,7 @@ List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
   }
 }
 
-/// Persisted alongside the list so the source picker opens on the provider
-/// that produced it. Svelte мутировал item на месте → иммутабельная копия +
-/// fire-and-forget updateMedia.
+/// Store the list and its provider together so the source picker opens on the provider that produced the list.
 void _persistRelated(
     ProviderContainer container,
     MediaDetail item,
@@ -450,9 +437,6 @@ void _persistGamePayloads(
       .then((_) {}, onError: (Object _) {}));
 }
 
-// ---------------------------------------------------------------------------
-// Вью.
-// ---------------------------------------------------------------------------
 
 class MediaDetailView extends ConsumerStatefulWidget {
   final String mediaId;
@@ -528,7 +512,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   MediaStatus _previewStatus = MediaStatus.planned;
   bool _previewAddingBusy = false;
   bool _previewRelatedLoading = false;
-  // Svelte: isEnriching пишется, но нигде не читается — 1-в-1 стейт.
+  // Retained enrichment state.
   // ignore: unused_field
   bool _isEnriching = false;
 
@@ -543,7 +527,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   int? _scoreValue;
   bool _ratingBusy = false;
-  // Svelte: ratingError пишется, но нигде не читается — 1-в-1 стейт.
+  // Retained rating error state.
   // ignore: unused_field
   Object? _ratingError;
 
@@ -653,9 +637,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   @override
   void initState() {
     super.initState();
-    // $effect(refreshKey, mediaId): синхронно подхватываем кэш / initialItem
-    // в первом кадре без мигания скелетона, а при необходимости догружаем
-    // детали тихо в фоне после монтирования.
+    // Use a cached or initial item on the first frame and load missing details in the background.
     _trackedMediaId = widget.mediaId;
     _primeFromCacheOrInitial();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -800,9 +782,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     super.dispose();
   }
 
-  // ------------------------------------------------------------------
-  // Rating popover: hover-open с отложенным закрытием 180ms.
-  // ------------------------------------------------------------------
+  // The rating menu opens on hover and closes after 180 ms.
 
   void _openRatingPopover() {
     _ratingCloseTimer?.cancel();
@@ -827,9 +807,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Нагрузка карточки.
-  // ------------------------------------------------------------------
+  // Media detail loading.
 
   Future<void> _load(String id, int sequence, bool isNew,
       {bool forceRefresh = false, bool silent = false}) async {
@@ -871,8 +849,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
 
     try {
-      // Префетч по наведению отдаёт готовый объект; после мутаций кэш протух —
-      // берём сеть. Также не держим в кэше застрявший syncStatus == syncing.
+      // Use hover-prefetched data when available. Refetch after mutations and when a cached item is stuck syncing.
       var loaded = (isNew && !forceRefresh)
           ? await loadMediaDetailRef(_container, id)
           : await _refreshMediaDetail(_container, id);
@@ -883,7 +860,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       setState(() {
         _media = loaded;
         _syncFrom(loaded);
-        // $effect: watchedOnInput следует за сервером, пока поле не тронуто.
+        // Update the watched date from the server until the user edits it.
         if (!(_watchedOnDirty && !isNew)) {
           _watchedOnInput = loaded.watchedOn ?? '';
         }
@@ -1005,7 +982,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
     setState(() => _gameAchievementsLoading = true);
     try {
-      // load() отдаёт тот же промис, если запрос по этому id уже в полёте.
+      // Reuse an in-flight request for the same media ID.
       final result = await _achievementsCache.load(item.id, () async {
         final steamAppId = item.externalSource?.toLowerCase() == 'steam'
             ? item.externalId
@@ -1239,7 +1216,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               ratings: (gr.score != null && gr.score != 0)
                   ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
                   : null,
-              relationType: _isRu ? 'Игра' : 'Game',
+              relationType: _t.types.game,
               rawRelationType: 'OTHER',
             ));
           }
@@ -1379,8 +1356,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (sequence == _relatedSequence && mounted) {
         setState(() => _relatedLoading = false);
       }
-      // $effect auto-load: после завершения (пустой результат) эффект в
-      // Svelte переоценивается; здесь — явный вызов.
+      // Trigger the auto-load again after an empty result.
       if (sequence == _relatedSequence) {
         unawaited(_maybeAutoLoadRelated());
       }
@@ -1658,7 +1634,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 seasons: [
                   CreateSeasonPayload(
                     seasonNumber: 1,
-                    title: 'Season 1',
+                    title: _t.progress.seasonN(n: 1),
                     coverUrl: null,
                     totalEpisodes: itemDetails.episodes ??
                         (fetchedEpisodes?.isNotEmpty == true
@@ -1774,9 +1750,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Прогресс: степ, серии, счётчик.
-  // ------------------------------------------------------------------
+  // Progress updates for individual steps, seasons and counters.
 
   void _stepProgress(int delta) {
     final info = _progressInfo;
@@ -2286,7 +2260,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     return (seasonId: last.id, currentEpisode: last.totalEpisodes);
   }
 
-  /// RelatedEntry иммутабелен (detail_types) — copyWith-хелпер.
   RelatedEntry _withRelationType(RelatedEntry e, String? relationType) =>
       RelatedEntry(
         id: e.id,
@@ -2317,8 +2290,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         localItem: e.localItem,
       );
 
-  /// $effect auto-load Related: пустой таб + не-загрузка + нет ошибки →
-  /// дефолтный источник (relatedSource → externalSource → первый → по типу).
+  /// When the Related tab is empty and idle, try the saved provider, the item's provider, then the first provider for its media type.
   Future<void> _maybeAutoLoadRelated() async {
     if (_activeSubTab != SubTab.related) return;
     final media = _media;
@@ -2392,9 +2364,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         tvShowId: s.tvShowId,
       );
 
-  // ------------------------------------------------------------------
-  // Статусы, оценки, просмотрено, платформа.
-  // ------------------------------------------------------------------
+  // Status, rating, watched date and platform updates.
 
   Future<void> _changeStatus(MediaStatus value) async {
     final target = _media;
@@ -2547,7 +2517,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  /// Очистка nullable-полей одним json-пере-парсом (решение #14).
+  /// Round-trip through JSON to clear nullable fields.
   MediaDetail _clearFields(MediaDetail m, List<String> keys, Map<String, Object?> set) {
     final json = m.toJson();
     for (final k in keys) {
@@ -2679,8 +2649,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   void _retry() {
-    // Повтор после ошибки = пользователь просит свежие данные, а не запись из
-    // кэша.
+    // Retry against the server rather than reusing the failed cache entry.
     unawaited(_load(widget.mediaId, ++_requestSequence, true, forceRefresh: true));
   }
 
@@ -2991,7 +2960,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     showToast(
       ref,
       ToastOptions(
-        title: _isRu ? 'Источник изменён.' : 'Source changed.',
+        title: _t.detail.sourceChanged,
         description: _t.toast.descUpdated,
       ),
     );
@@ -3260,8 +3229,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  /// После мутации linked-sources — родитель перечитывает карточку и запускает
-  /// active polling для фонового джоба обновления/обогащения.
+  /// Reload the item and start polling after linked sources change.
   Future<void> _refreshAfterSourceChange() async {
     if (_media == null) return;
     ref.read(jobsClientProvider.notifier).startActivePolling();
@@ -3277,14 +3245,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } catch (_) {}
   }
 
-  // ------------------------------------------------------------------
-  // Derived ($derived-аналоги — геттеры по текущему состоянию).
-  // ------------------------------------------------------------------
+  // Derived media properties.
 
   ProviderContainer get _container => ProviderScope.containerOf(context);
 
   Translations get _t => ref.read(tProvider);
-  bool get _isRu => ref.read(i18nProvider).wire == 'ru';
   bool get _isEnLocale => ref.read(i18nProvider).wire == 'en';
 
   /// The live feed wins over the stored flag.
@@ -3438,22 +3403,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   bool get _achievementsTruncated =>
       _gameAchievementsTotal > _gameAchievements.length;
 
-  List<String> get _gamePlatformOptions {
-    final media = _media;
-    if (media == null || media.type != MediaType.game) {
-      return const <String>[];
-    }
-    final opts = <String>{};
-    for (final p in (media.platform ?? '').split(',')) {
-      final trimmed = p.trim();
-      if (trimmed.isNotEmpty) opts.add(trimmed);
-    }
-    if (media.userPlatform != null && !opts.contains(media.userPlatform)) {
-      opts.add(media.userPlatform!);
-    }
-    return opts.toList();
-  }
-
   List<RatingBadge> get _externalRatings {
     final media = _media;
     if (media == null) return const <RatingBadge>[];
@@ -3494,7 +3443,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     // Offline databases feed metadata, not scores.
     ratings = ratings
-        .where((r) => !_offlineSourceRe.hasMatch(r.source))
+        .where((r) => !detail_header.isOfflineRatingSource(r.source))
         .toList();
 
     // The LibSocial ecosystem answers under several aliases: collapse them
@@ -3709,8 +3658,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final media = _media;
     final isLoading = _isLoading;
 
-    // $effect: job completed/failed → refetch (ref.listen — один раз за прогон
-    // через settledJobId).
+    // Refetch once per completed or failed job.
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       final mediaId = widget.mediaId;
       final job = ref.read(jobsClientProvider.notifier).jobFor(mediaId);
@@ -3738,7 +3686,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (job.jobId == _settledJobId) return;
         _settledJobId = job.jobId;
         setState(() {
-          _refreshError = job.errorMessage ?? 'Metadata refresh failed';
+          _refreshError = job.errorMessage ?? StateError(job.status.name);
         });
         showToast(
           ref,
@@ -3782,7 +3730,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     return KeyboardListener(
       focusNode: _escapeFocus,
       onKeyEvent: (event) {
-        // svelte:window: Escape → закрыть превью внешнего тайтла.
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape &&
             _previewRelatedItem != null) {
@@ -3792,7 +3739,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       child: Stack(
         children: [
           Padding(
-        padding: const EdgeInsets.only(bottom: 20), // space-y-5 хвост
+        padding: const EdgeInsets.only(bottom: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -3844,7 +3791,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                     },
                     onWatchedOnDirty: () => _watchedOnDirty = true,
                     onSaveWatchedOn: _saveWatchedOn,
-                    platformOptions: _gamePlatformOptions,
                     onSelectPlatform: _updateUserPlatform,
                     refreshBusy: _refreshBusy,
                     syncStep: _syncStep,
@@ -3905,9 +3851,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 },
               ),
             ],
-            // Модалки: нативный popover — top-layer браузера; Flutter-аналог
-            // OverlayPortal (Stack-модалка внутри скролл-контейнера получает
-            // бесконечную высоту).
+            // Place modals in an overlay so the scroll view does not give them an unbounded height.
             TsundokuOverlayModal(
               isOpen: _relinkOpen,
               modal: RelinkSourceModal(
@@ -3982,7 +3926,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 }
 
-/// Back-кнопка (uppercase tracking-wider).
 class _BackRow extends ConsumerStatefulWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -4028,7 +3971,7 @@ class _BackRowState extends ConsumerState<_BackRow> {
   }
 }
 
-/// Скелетон загрузки (grid 20rem + 1fr).
+/// Loading placeholder for the detail view.
 class _DetailSkeleton extends StatelessWidget {
   final TsundokuTheme th;
 
@@ -4137,7 +4080,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
       decoration: BoxDecoration(
         borderRadius:
             BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
-        color: Colors.white.withAlpha(13), // bg-rose-400/5 близко
+        color: Colors.white.withAlpha(13),
       ),
       padding: const EdgeInsets.all(24), // p-6
       child: Column(
@@ -4190,7 +4133,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
   }
 }
 
-/// Правая колонка: DetailHeader + DetailTabs + панель табов + превью-модал.
+/// Detail header, tabs and external title preview.
 class _RightColumn extends ConsumerStatefulWidget {
   final _MediaDetailViewState state;
   final Translations t;
@@ -4224,7 +4167,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         detail_header.DetailHeader(
           title: media.title,
           originalTitle: st._originalTitle,
-          tags: tags(media, t),
           ratings: [
             for (final r in st._externalRatings)
               detail_header.RatingBadge(
@@ -4240,7 +4182,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           onToggleExpand: () =>
               setState(() => st._synopsisExpanded = !st._synopsisExpanded),
         ),
-        const SizedBox(height: 24), // space-y-6
+        const SizedBox(height: 12),
         DetailTabs(
           active: st._activeSubTab,
           mediaType: media.type.wire,

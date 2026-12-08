@@ -1,7 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/StatsHeroBanner.svelte`.
-///
-/// Hero-секция статистики: заголовок с часами/тайтлами, подзаголовок с днями
-/// и три карточки-метрики (стрик, средний балл, завершения).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +5,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tsundoku_flutter/shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -16,7 +13,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 String formatStatsNumber(num value, Locale locale) {
   final format = NumberFormat.decimalPattern(locale.wire)
     ..maximumFractionDigits = 1;
-  return format.format(value).replaceAll('\u00a0', ' ');
+  return format.format(value).replaceAll(legacy.nonBreakingSpace, ' ');
 }
 
 num formatStatsScore(double score) =>

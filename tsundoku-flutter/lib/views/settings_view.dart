@@ -14,6 +14,7 @@ import '../features/settings/tabs/search_tab.dart';
 import '../features/settings/tabs/sources_tab.dart';
 import '../features/settings/tabs/storage_tab.dart';
 import '../features/settings/tabs/update_tab.dart';
+import '../shared/i18n/generated/legacy_views.g.dart' as legacy;
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/tsundoku_scroll.dart';
@@ -76,45 +77,12 @@ enum _SettingsSection {
   final IconData icon;
   final List<SettingsTab> tabs;
 
-  (String, String) copy(bool ru) => switch (this) {
-    general =>
-      ru
-          ? ('Общие', 'Язык, оформление, боковая панель и темп чтения.')
-          : ('General', 'Language, appearance, sidebar, and reading pace.'),
-    sources =>
-      ru
-          ? (
-              'Источники и поиск',
-              'Откуда приложение берёт данные и в каком порядке их ищет.',
-            )
-          : (
-              'Sources and search',
-              'Where the app gets its data and the order it searches in.',
-            ),
-    data =>
-      ru
-          ? (
-              'Библиотека и данные',
-              'Где хранится библиотека и как её перенести, сохранить или очистить.',
-            )
-          : (
-              'Library and data',
-              'Where your library lives and how to move, back up, or clear it.',
-            ),
-    access =>
-      ru
-          ? (
-              'Серверы и доступ',
-              'К какому серверу подключено приложение и кто может обращаться к нему извне.',
-            )
-          : (
-              'Servers and access',
-              'Which server the app connects to and who can access it remotely.',
-            ),
-    app =>
-      ru
-          ? ('Приложение', 'Поведение окна, подтверждения и обновления.')
-          : ('Application', 'Window behavior, confirmations, and updates.'),
+  (String, String) copy(Translations t) => switch (this) {
+    general => (t.settingsModal.sections.general.title, t.settingsModal.sections.general.description),
+    sources => (t.settingsModal.sections.sources.title, t.settingsModal.sections.sources.description),
+    data => (t.settingsModal.sections.data.title, t.settingsModal.sections.data.description),
+    access => (t.settingsModal.sections.access.title, t.settingsModal.sections.access.description),
+    app => (t.settingsModal.sections.app.title, t.settingsModal.sections.app.description),
   };
 }
 
@@ -304,14 +272,14 @@ class SettingsViewState extends ConsumerState<SettingsView>
     setTab(tab, fromSearch: true);
   }
 
-  String _tabLabel(SettingsTab tab, Translations t, bool ru) => switch (tab) {
-    SettingsTab.sources => ru ? 'Провайдеры' : 'Providers',
-    SettingsTab.search => ru ? 'Приоритет и порядок' : 'Priority and order',
+  String _tabLabel(SettingsTab tab, Translations t) => switch (tab) {
+    SettingsTab.sources => t.settingsModal.sections.providers,
+    SettingsTab.search => t.settingsModal.sections.priorityAndOrder,
     SettingsTab.network =>
-      ru ? 'Сеть и офлайн-базы' : 'Network and offline databases',
+      t.settingsModal.sections.networkAndOfflineDatabases,
     SettingsTab.storage => t.settingsModal.tabs.storage,
     SettingsTab.importTab => t.settingsModal.tabs.import,
-    SettingsTab.backup => ru ? 'Копии и экспорт' : 'Backups and export',
+    SettingsTab.backup => t.settingsModal.sections.backupsAndExport,
     SettingsTab.reading => t.settingsModal.reading.title,
     SettingsTab.update => t.settingsModal.tabs.update,
     SettingsTab.appearance => t.settingsModal.tabs.appearance,
@@ -319,59 +287,49 @@ class SettingsViewState extends ConsumerState<SettingsView>
     SettingsTab.apiTokens => t.settingsModal.apiTokens.title,
   };
 
-  String _searchTerms(SettingsTab tab, bool ru) => switch (tab) {
+  String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
     SettingsTab.appearance =>
-      ru
-          ? 'язык иконка боковая панель подкатегории'
-          : 'language icon sidebar subcategories',
+      t.settingsModal.sections.appearanceSearchTerms,
     SettingsTab.sources =>
-      ru ? 'источники API ключи парсеры' : 'sources API keys web scrapers',
+      t.settingsModal.sections.sourcesSearchTerms,
     SettingsTab.search =>
-      ru
-          ? 'категории поиск порядок источники'
-          : 'categories search order sources',
+      t.settingsModal.sections.searchSearchTerms,
     SettingsTab.network =>
-      ru ? 'прокси офлайн режим базы' : 'proxy offline mode databases',
+      t.settingsModal.sections.networkSearchTerms,
     SettingsTab.storage =>
-      ru
-          ? 'место хранения папка кэш франшизы обслуживание'
-          : 'storage location folder cache franchises maintenance',
+      t.settingsModal.sections.storageSearchTerms,
     SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
     SettingsTab.backup =>
-      ru
-          ? 'резервная копия восстановление сброс библиотеки настройки JSON CSV'
-          : 'backup restore reset library settings JSON CSV',
+      t.settingsModal.sections.backupSearchTerms,
     SettingsTab.apiTokens =>
-      ru
-          ? 'серверы подключение токен авторизация'
-          : 'servers connections token authorization',
+      t.settingsModal.sections.apiTokensSearchTerms,
     SettingsTab.desktop =>
-      ru ? 'окно трей выход подтверждения' : 'window tray quit confirmations',
+      t.settingsModal.sections.desktopSearchTerms,
     SettingsTab.update =>
-      ru ? 'версия установка обновления' : 'version install updates',
+      t.settingsModal.sections.updateSearchTerms,
     SettingsTab.reading =>
-      ru ? 'скорость книги манга чтение' : 'speed books manga reading',
+      t.settingsModal.sections.readingSearchTerms,
   };
 
-  static final _searchSeparators = RegExp(r'[^a-zа-я0-9]+');
+  static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
 
   String _normalizeSearch(String value) => value
       .toLowerCase()
-      .replaceAll('ё', 'е')
+      .replaceAll(legacy.russianYo, legacy.russianYe)
       .replaceAll(_searchSeparators, ' ')
       .trim();
 
-  void _indexSearch(Translations t, bool ru) {
+  void _indexSearch(Translations t) {
     if (identical(_indexedTranslations, t)) return;
     _indexedTranslations = t;
     _lastSearch = null;
     _searchIndex.clear();
     for (final tab in SettingsTab.values) {
-      final label = _tabLabel(tab, t, ru);
+      final label = _tabLabel(tab, t);
       _searchIndex[tab] = (
         title: _normalizeSearch(label),
         terms: _normalizeSearch(
-          '$label ${tab._section.copy(ru).$1} ${_searchTerms(tab, ru)}',
+          '$label ${tab._section.copy(t).$1} ${_searchTerms(tab, t)}',
         ),
       );
     }
@@ -402,11 +360,10 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   Widget _buildHeader(
     Translations t,
-    bool ru,
     TsundokuTheme theme,
     bool narrow,
   ) {
-    _indexSearch(t, ru);
+    _indexSearch(t);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -446,7 +403,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                         optionsMaxHeight: 180,
                         optionsBuilder: (value) => _matchSearch(value.text),
                         displayStringForOption: (tab) =>
-                            '${_tabLabel(tab, t, ru)} · ${tab._section.copy(ru).$1}',
+                            '${_tabLabel(tab, t)} · ${tab._section.copy(t).$1}',
                         onSelected: _openSearchResult,
                         fieldViewBuilder:
                             (context, controller, focus, submit) =>
@@ -462,16 +419,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
                                     ),
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      hintText: ru
-                                          ? 'Поиск по настройкам'
-                                          : 'Search settings',
+                                      hintText: t.settingsModal.sections.searchHint,
                                       prefixIcon:
                                           value.text.trim().isNotEmpty &&
                                               _matchSearch(value.text).isEmpty
                                           ? Tooltip(
-                                              message: ru
-                                                  ? 'Ничего не найдено'
-                                                  : 'No settings found',
+                                              message: t.settingsModal.sections.noSettingsFound,
                                               child: const Icon(
                                                 LucideIcons.searchX,
                                                 size: 16,
@@ -486,9 +439,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                                       suffixIcon: value.text.isNotEmpty
                                           ? IconButton(
                                               onPressed: controller.clear,
-                                              tooltip: ru
-                                                  ? 'Очистить поиск'
-                                                  : 'Clear search',
+                                              tooltip: t.settingsModal.sections.clearSearch,
                                               icon: const Icon(
                                                 LucideIcons.x,
                                                 size: 15,
@@ -503,7 +454,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                                                   right: 10,
                                                 ),
                                                 child: Text(
-                                                  'Ctrl K',
+                                                  t.common.searchShortcut,
                                                   style: TextStyle(
                                                     color: theme.textMuted,
                                                     fontSize: 11,
@@ -546,7 +497,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   Widget _sectionButton(
     _SettingsSection section,
-    bool ru,
+    Translations t,
     TsundokuTheme theme,
   ) {
     final selected = section == _activeTab._section;
@@ -573,12 +524,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
         ),
         onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
         icon: Icon(section.icon, size: 17),
-        label: Text(section.copy(ru).$1),
+        label: Text(section.copy(t).$1),
       ),
     );
   }
 
-  Widget _sidebar(bool ru, TsundokuTheme theme) {
+  Widget _sidebar(Translations t, TsundokuTheme theme) {
     return Container(
       width: 230,
       decoration: BoxDecoration(
@@ -594,12 +545,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
                 child: Text(switch (section) {
-                  _SettingsSection.general => ru ? 'Приложение' : 'Application',
-                  _SettingsSection.sources => ru ? 'Контент' : 'Content',
-                  _ => ru ? 'Система' : 'System',
+                  _SettingsSection.general => t.settingsModal.sections.applicationGroup,
+                  _SettingsSection.sources => t.settingsModal.sections.contentGroup,
+                  _ => t.settingsModal.sections.systemGroup,
                 }, style: TextStyle(color: theme.textMuted, fontSize: 12)),
               ),
-            _sectionButton(section, ru, theme),
+            _sectionButton(section, t, theme),
           ],
         ],
       ),
@@ -609,7 +560,6 @@ class SettingsViewState extends ConsumerState<SettingsView>
   Widget _subtabs(
     _SettingsSection section,
     Translations t,
-    bool ru,
     TsundokuTheme theme,
   ) {
     final materialTheme = Theme.of(context);
@@ -668,7 +618,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(_tabLabel(tab, t, ru)),
+                child: Text(_tabLabel(tab, t)),
               ),
             ),
           ),
@@ -679,13 +629,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
   Widget _contentPane(
     SettingsTab page,
     Translations t,
-    bool ru,
     bool narrow,
     TsundokuTheme theme,
   ) {
     final section = page._section;
     final visibleTab = page == SettingsTab.sources ? _sourcesPane : page;
-    final (title, description) = section.copy(ru);
+    final (title, description) = section.copy(t);
     return TsundokuSmoothScrollScope(
       key: ValueKey(page),
       child: TsundokuSmoothScrollView(
@@ -718,7 +667,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 ),
                 const SizedBox(height: 18),
                 if (section.tabs.length > 1) ...[
-                  _subtabs(section, t, ru, theme),
+                  _subtabs(section, t, theme),
                   const SizedBox(height: 20),
                 ],
                 ..._buildPanels(visibleTab),
@@ -788,7 +737,6 @@ class SettingsViewState extends ConsumerState<SettingsView>
       );
     }
     final t = ref.watch(tProvider);
-    final ru = t.$meta.locale == AppLocale.ru;
     final theme = TsundokuTheme.of(context);
     return Material(
       color: theme.bgCanvas,
@@ -804,7 +752,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHeader(t, ru, theme, narrow),
+              _buildHeader(t, theme, narrow),
               if (narrow)
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -829,7 +777,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                       child: Row(
                         children: [
                           for (final section in _SettingsSection.values)
-                            _sectionButton(section, ru, theme),
+                            _sectionButton(section, t, theme),
                         ],
                       ),
                     ),
@@ -839,7 +787,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!narrow) _sidebar(ru, theme),
+                    if (!narrow) _sidebar(t, theme),
                     Expanded(
                       key: const ValueKey('settings-content'),
                       child: FadeTransition(
@@ -859,7 +807,6 @@ class SettingsViewState extends ConsumerState<SettingsView>
                                     () => _contentPane(
                                       page,
                                       t,
-                                      ru,
                                       narrow,
                                       theme,
                                     ),

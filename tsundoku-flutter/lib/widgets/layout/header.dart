@@ -1,13 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/Header.svelte`.
-///
-/// Шапка: фиксированный заголовок (w-56 truncate), строго центрированный
-/// поиск (Button secondary w-[28rem]/sm:w-[32rem] + kbd Ctrl K) с офлайн-
-/// бейджем и ActivityDropdown справа от поиска; правый кластер — спиннер
-/// обновления (networkActivity || activeJobs), селектор языка (PopoverMenu,
-/// bottom-end), Power-кнопка.
-///
-/// Absolute-центрирование через Stack; hover-border accent-line и focus-ring
-/// — стили Tailwind-классов, покрываются базовым secondary-вариантом Button.
 library;
 
 import 'dart:async';
@@ -65,7 +55,6 @@ class Header extends ConsumerWidget {
           children: [
           Row(
             children: [
-              // Заголовок: w-56 min-w-0 shrink-0 truncate.
               SizedBox(
                 width: 224, // w-56
                 child: Text(
@@ -81,7 +70,6 @@ class Header extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              // Правый кластер: [спиннер] -> [язык] -> [power].
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -149,7 +137,6 @@ class Header extends ConsumerWidget {
             ],
           ),
 
-          // Строго центрированный поиск (absolute left-1/2 -translate-x-1/2).
           _CenteredSearch(
             t: t,
             th: th,
@@ -164,8 +151,6 @@ class Header extends ConsumerWidget {
 }
 }
 
-/// Центральный поиск: офлайн-бейдж + Button secondary 28rem/32rem + kbd
-/// Ctrl K; ActivityDropdown прижат справа (absolute left-full ml-2.5).
 class _CenteredSearch extends ConsumerWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -224,7 +209,6 @@ class _CenteredSearch extends ConsumerWidget {
               ),
             ),
           ),
-        // Кнопка поиска: hidden sm:flex w-[28rem] sm:w-[32rem]; на <640 — icon-only.
         Builder(
           builder: (context) {
             final compact = MediaQuery.sizeOf(context).width < 640; // sm:
@@ -288,7 +272,7 @@ class _CenteredSearch extends ConsumerWidget {
                               color: Colors.white.withAlpha(20)), // white/[0.08]
                         ),
                         child: Text(
-                          'Ctrl K',
+                          t.common.searchShortcut,
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 10, // text-[10px]
@@ -304,7 +288,6 @@ class _CenteredSearch extends ConsumerWidget {
             );
           },
         ),
-        // ActivityDropdown справа от поиска (absolute left-full ml-2.5).
         Padding(
           padding: const EdgeInsets.only(left: 10), // ml-2.5
           child: const ActivityDropdown(),

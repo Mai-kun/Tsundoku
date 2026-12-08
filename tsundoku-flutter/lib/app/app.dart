@@ -1,15 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/app/App.svelte`.
-///
-/// Роутер приложения (AppView-стейт вместо window.history — решение #10):
-/// home + категории (портированы) рендерят живые вью; stats/lists/history/
-/// calendar/goals/settings/detail/seasons (Фазы 4/5) — заглушки-вью с
-/// заголовком (решение #42). Модалки Search/Create/BackgroundJobs/
-/// StaleBacklog/FirstRun — Фаза 4/5: триггеры запоминают состояние, рендер
-/// появится при портировании (openSearch/openCreate — no-op-хуки).
-///
-/// Жизненный цикл: loadNavigationCategories + восстановление lastView,
-/// offline init, jobsClient.onJobSettled → mediaRevision, глобальные
-/// хоткеи (Ctrl+K/Esc), desktop context-menu (random-pick → сигнал-шина).
+/// The application shell coordinates navigation, startup state, and global overlays.
 library;
 
 import 'dart:async';
@@ -75,19 +64,14 @@ import '../widgets/layout/sidebar.dart';
 import '../widgets/layout/toast_container.dart';
 import 'navigation_history.dart';
 
-/// Вью, которые уже портированы (все вью приложения).
 bool isPortedView(AppView view) => true;
 
-/// Приложение: MaterialApp + роутер + каркас + глобальные оверлеи.
-/// ProviderScope создаётся внутри (main.dart оборачивает внешним — вложенные
-/// scope поддерживаются Riverpod'ом), поэтому `const TsundokuApp()` работает
-/// и в тестах.
+/// Root widget for the app. It owns the ProviderScope so it can also run independently in tests.
 class TsundokuApp extends StatelessWidget {
-  /// Тестовые overrides внутреннего ProviderScope (стаб-адаптер dio и т.п.).
+  /// Overrides for testing the app with isolated services.
   final List<dynamic>? providerOverrides;
 
-  /// Опциональный debug-only `MaterialApp.builder` (например, Flutter Agentation).
-  /// В тестах и release-сборке равен `null`.
+  /// Optional debug overlay builder, used by Flutter Agentation in development.
   final TransitionBuilder? debugOverlayBuilder;
 
   const TsundokuApp({
@@ -153,7 +137,7 @@ class _AppRouter extends ConsumerStatefulWidget {
 class _AppRouterState extends ConsumerState<_AppRouter> {
   AppView _activeView = AppViews.home;
   AppView _renderedView = AppViews.home;
-  String? _selectedMediaId; // MediaDetailView — Фаза 4
+  String? _selectedMediaId;
   MediaItem? _selectedMediaItem;
   String? _selectedListId;
   AppView _previousView = AppViews.home;
@@ -204,22 +188,19 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
     _contextMenuController = ref.read(contextMenuStoreProvider.notifier);
     _contextMenuController.setAppMenuItemsBuilder(_buildAppContextMenuItems);
-    // Провайдер-модификации (offline init) — после монтирования.
+    // Initialize the offline provider after the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(offlineModeProvider.notifier).init();
     });
-    // appExit: биндинги окна/тостов.
     unawaited(platformService.setPreventClose(true));
     _removeWindowCloseListener = platformService.addWindowCloseListener(() {
       unawaited(handleExitClick(forcePrompt: false));
     });
-    // Геометрия окна: восстановление из settings.window + сохранение
-    // resize/move/maximize с дебаунсом 400 мс (settings.jsonc + сервер).
+    // Restore window geometry and debounce saves from window changes.
     _removeWindowGeometryListener =
         platformService.addWindowGeometryListener(_scheduleGeometrySave);
-    // Конфиг вынесенных категорий до первого рендера роутинга + восстановление
-    // последнего вынесенного view (readRoute откатил его на home).
+    // Load promoted categories before restoring a route that depends on one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_restoreStartupView());
@@ -241,7 +222,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         jobs.disconnect();
       };
       jobs.connect();
-      // FirstRun storage wizard (Фаза 5): флаг готовности.
       ref
           .read(apiClientProvider)
           .getStorageSettings()
@@ -315,12 +295,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Геометрия окна ↔ settings.window.
   // ------------------------------------------------------------------
 
-  /// Восстановление сохранённой геометрии после загрузки настроек: если
-  /// пользователь двигал/ресайзил окно — применяем (кламп уже сделан в
-  /// initWindow; здесь повторяем на случай появления зеркала позже).
+  /// Restore saved window geometry if it becomes available after window initialization.
   Future<void> _applySavedWindowGeometry() async {
     final saved = ref.read(uiSettingsProvider).window;
     if (saved == const WindowGeometry()) return;
@@ -335,11 +312,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       );
       await platformService.applyWindowGeometry(clamped);
     } catch (_) {
-      // Окно остаётся с геометрией по умолчанию.
     }
   }
 
-  /// Дебаунс 400 мс: пачка resize/move-событий превращается в одну запись.
+  /// Coalesce resize and move events into one persisted geometry update.
   void _scheduleGeometrySave() {
     _geometrySaveTimer?.cancel();
     _geometrySaveTimer = Timer(const Duration(milliseconds: 400), () async {
@@ -360,7 +336,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       view == AppViews.detail || view == AppViews.seasons;
 
   // ------------------------------------------------------------------
-  // Роутинг.
   // ------------------------------------------------------------------
 
   bool _isCategory(AppView view) => _categories.contains(view);
@@ -473,8 +448,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         _isExitModalOpen;
   }
 
-  /// Навигация «Назад»: сначала закрывает верхние модальные окна/диалоги,
-  /// иначе шагает назад по двунаправленной истории.
+  /// Close the topmost dialog first, then move backward through route history.
   bool goBack({bool closeModals = true}) {
     if (!mounted) return false;
     if (closeModals) {
@@ -544,7 +518,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     return false;
   }
 
-  /// Навигация «Вперёд» по двунаправленной истории.
+  /// Move forward through route history.
   bool goForward() {
     if (!mounted || _hasBlockingModalOpen()) return false;
     final history = ref.read(navigationHistoryProvider.notifier);
@@ -561,14 +535,14 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     return false;
   }
 
-  /// closeDetail (App.svelte): шаг назад по истории с фолбэком на previousView.
+  /// Restore the previous route, falling back to the last view if history is empty.
   void _closeDetail() {
     if (!goBack(closeModals: false)) {
       navigate(_isValidView(_previousView) ? _previousView : AppViews.home);
     }
   }
 
-  /// deleteFromDetail (App.svelte): удалить тайтл и рефрешнуть грид.
+  /// Delete the item and refresh the library when leaving its detail view.
   Future<void> _deleteFromDetail(String id) async {
     await ref.read(apiClientProvider).deleteMedia(id);
     mediaChanged();
@@ -581,7 +555,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Модалки Фаз 4/5 (см. решение #42).
   // ------------------------------------------------------------------
 
   void openCreate([MediaItem? item]) {
@@ -673,7 +646,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Хоткеи + контекст-меню.
   // ------------------------------------------------------------------
 
   bool _isEditingText() {
@@ -696,7 +668,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
     final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    // PhysicalKeyboardKey.keyK гарантирует срабатывание и в русской раскладке (Ctrl+Л).
+    // Use the physical key so the shortcut also works in non-Latin layouts.
     final isKeyK = event.physicalKey == PhysicalKeyboardKey.keyK ||
         event.logicalKey == LogicalKeyboardKey.keyK;
 
@@ -851,7 +823,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Заголовки вью.
   // ------------------------------------------------------------------
 
   String _titleForView(AppView view) {
@@ -876,7 +847,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       case 'settings':
         return t.navigation.settings;
       default:
-        // Вынесенная категория — Label из конфигурации; базовые — из i18n.
+        // Promoted categories use their configured labels; built-in routes use translations.
         return ref
                 .read(navigationCategoriesProvider.notifier)
                 .promotedCategoryById(view)
@@ -1199,7 +1170,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                     ),
                   ),
                 ),
-                // Глобальные оверлеи (1-в-1 с хвостом App.svelte):
                 if (jobsModalOpen)
                   BackgroundJobsModal(onMediaChanged: mediaChanged),
                 if (_isExitModalOpen)
@@ -1278,7 +1248,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 }
 
-/// Заглушка вью Фаз 4/5 (решение #42): заголовок + иконка «в разработке».
+/// Fallback view for routes without a dedicated screen.
 class _PlaceholderView extends ConsumerWidget {
   final String title;
   final TsundokuTheme th;

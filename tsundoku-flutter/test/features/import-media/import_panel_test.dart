@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
 import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app_i18n;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
@@ -1127,7 +1128,7 @@ void main() {
     },
   );
 
-  testWidgets('Anixart accepts .csv file and opens preview', (tester) async {
+  testWidgets('Anixart accepts .csv and localizes the open preview', (tester) async {
     final adapter = _CapturingAdapter();
 
     await _pumpSubject(tester, adapter: adapter);
@@ -1162,6 +1163,20 @@ void main() {
     final fields = Map<String, String>.fromEntries(form.fields);
     expect(fields['customFolderStatus'], 'planned');
     expect(fields['createCustomLists'], 'true');
+
+    expect(find.text('Предпросмотр импорта'), findsOneWidget);
+    expect(find.textContaining('Гл. 374 из 374'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ImportPreviewModal)),
+    );
+    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.en);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Import Preview'), findsOneWidget);
+    expect(find.textContaining('Ch. 374 of 374'), findsOneWidget);
+
+    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.ru);
   });
 
   testWidgets(

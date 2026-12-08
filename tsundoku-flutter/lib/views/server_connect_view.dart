@@ -1,6 +1,4 @@
-/// Полноэкранный экран выбора / добавления сервера Tsundoku (Obsidian Dark).
-/// Показывается, если при прямом запуске UI ни сохранённый активный профиль,
-/// ни локальный сервер не найдены или активный сервер недоступен.
+/// Selects or adds a server when direct startup cannot reach an active or local server.
 library;
 
 import 'dart:async';
@@ -367,7 +365,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _urlController,
-                          placeholder: 'https://tsundoku.example.org',
+                          placeholder: t.serverConnect.remoteUrlPlaceholder,
                           onSubmitted: (_) => _handleConnectForm(),
                         ),
                         const SizedBox(height: 14),
@@ -383,7 +381,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         TsundokuTextField(
                           controller: _tokenController,
                           obscureText: _obscureToken,
-                          placeholder: 'tsk_live_...',
+                          placeholder: t.serverConnect.tokenPlaceholder,
                           suffix: GestureDetector(
                             onTap: () =>
                                 setState(() => _obscureToken = !_obscureToken),

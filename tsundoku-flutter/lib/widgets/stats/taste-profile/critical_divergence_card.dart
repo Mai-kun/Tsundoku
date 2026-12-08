@@ -6,10 +6,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/CriticalDivergenceCard.svelte`.
-///
-/// Карточка «Я против всего мира»: расхождение оценок пользователя с мировой оценкой.
-/// Отображает скрытый шедевр (пользователь > мир) и главное разочарование (мир > пользователь).
+/// Shows titles where the user’s score diverges most from the provider rating.
 class CriticalDivergenceCard extends ConsumerWidget {
   final CriticalDivergence divergence;
   final ValueChanged<String>? onOpenMedia;
@@ -41,7 +38,6 @@ class CriticalDivergenceCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка
           Row(
             children: [
               const Icon(
@@ -224,7 +220,6 @@ class _DivergenceItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Блок заголовка: иконка + ТАЙНЫЙ ШЕДЕВР / РАЗОЧАРОВАНИЕ
                     Row(
                       children: [
                         Icon(
@@ -248,7 +243,6 @@ class _DivergenceItemCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 12), // gap-3
 
-                    // Медиа-информация: постер + тайтл + тип + оценки
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -324,9 +318,9 @@ class _DivergenceItemCard extends StatelessWidget {
                                             color: Color(0xFFFCD34D), // text-amber-300
                                           ),
                                         ),
-                                        const Text(
-                                          'vs',
-                                          style: TextStyle(
+                                        Text(
+                                          t.stats.taste.comparisonDivider,
+                                          style: const TextStyle(
                                             fontSize: 12,
                                             color: Color(0xFF64748B), // text-slate-500
                                           ),
@@ -349,9 +343,9 @@ class _DivergenceItemCard extends StatelessWidget {
                                             color: Color(0xFFCBD5E1), // text-slate-300
                                           ),
                                         ),
-                                        const Text(
-                                          'vs',
-                                          style: TextStyle(
+                                        Text(
+                                          t.stats.taste.comparisonDivider,
+                                          style: const TextStyle(
                                             fontSize: 12,
                                             color: Color(0xFF64748B), // text-slate-500
                                           ),
@@ -375,7 +369,6 @@ class _DivergenceItemCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12), // gap-3
 
-                // Нижняя строка: бейдж разрыва
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [

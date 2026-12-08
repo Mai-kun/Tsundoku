@@ -22,5 +22,18 @@
     "zero": "Matching titles: {fitting: num}"
   },
   "unitHours": "h",
-  "unitMin": "min"
+  "unitMin": "min",
+  "chipMinutes": "{minutes: int}m",
+  "chipHours": "{hours: String}h",
+  "chipHoursMinutes": "{hours: int}h {minutes: int}m",
+  "movieEntire": "🔥 Entire: {minutes: int} min",
+  "episodesFinish": "🔥 Finish: {count: int} ep. (~{minutes: int} min)",
+  "episodesSession": "Watch: {count: int} ep. (~{minutes: int} min)",
+  "oneEpisode": "1 ep. (~{minutes: int} min)",
+  "pagesFinish": "🔥 Finish: {count: int} pp. (~{minutes: int} min)",
+  "pagesSession": "In session: ~{count: int} pp.",
+  "chaptersFinish": "🔥 Finish: {count: int} ch. (~{minutes: int} min)",
+  "chaptersSession": "You can read: ~{count: int} ch.",
+  "oneChapter": "~1 ch. (~{minutes: int} min)",
+  "gameSession": "Gaming session: {minutes: int} min"
 }

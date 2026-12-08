@@ -1,10 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/BackgroundJobsModal.svelte`.
-///
-/// Модалка фоновых задач: таб «Очередь» (прогресс/отмена, batch-import ETA)
-/// и таб «Review» — master-detail разбор pending-совпадений: поиск кандидатов
-/// (в т.ч. по прямой ссылке), скоринг/сортировка, resolve/keep/delete,
-/// duplicate-вердикты (merge/keep-separate), hotkeys 1–4/S/Space/Delete,
-/// превью кандидата в ExternalDetailModal.
+/// Shows queued jobs and lets users review unresolved media matches.
 library;
 
 import 'dart:async';
@@ -18,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/jobs_client.dart';
+import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
@@ -29,12 +24,10 @@ import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
 
-// ─── Чистые функции скоринга/сортировки (аналог <script module>) ────────────
-
-final RegExp _cyrillicRe = RegExp('[а-яА-ЯёЁ]');
+final RegExp _cyrillicRe = RegExp(legacy.cyrillicPattern);
 final RegExp _latinLetterRe = RegExp('[a-zA-Z]');
 
-/// Тип кандидата: anime — search-only тип, приоритет у метки hit'а/строки.
+/// Anime is a search type and takes precedence over the underlying media type.
 String candidateType(ExternalMedia cand, PendingMatchItemDto item) {
   if (cand.type == 'anime' || (item.isAnime ?? false)) return 'anime';
   if (cand.type.isNotEmpty) return cand.type;
@@ -53,11 +46,11 @@ const Map<String, List<String>> defaultPriorities = {
 final RegExp _latinParenRe = RegExp(r'\(([^)]*[a-zA-Z]{2,}[^)]*)\)');
 final RegExp _russianPrefixRe = RegExp(r'^([^\(]+)\s*\([^)]*[a-zA-Z][^)]*\)');
 final RegExp _suffixCleanRe = RegExp(
-  r'\s*[\(\[](?:новелла|манхва|манга|сборник|ранобэ)[\)\]]',
+  legacy.bookTitleSuffixPattern,
   caseSensitive: false,
 );
-final RegExp _nonAlnumNormRe = RegExp('[^a-z0-9а-яё]');
-final RegExp _token3PlusRe = RegExp('[a-z0-9а-яё]{3,}');
+final RegExp _nonAlnumNormRe = RegExp(legacy.titleNonAlphanumericPattern);
+final RegExp _token3PlusRe = RegExp(legacy.titleTokenPattern);
 final RegExp _stepCountsRe = RegExp(r'\[(\d+)\s*\/\s*(\d+)\]');
 
 String? extractLatin(String title) {
@@ -84,8 +77,8 @@ String _cleanSuffix(String? s) =>
 String _norm(String? s) =>
     _cleanSuffix(s).toLowerCase().replaceAll(_nonAlnumNormRe, '');
 
-/// Скоринг кандидата 0..100: точное/частичное совпадение названий,
-/// direct-url (100), год, автор/студия, количество, manhwa/manga-миссматч.
+/// Scores a candidate from 0 to 100. Direct links are exact matches. Other
+/// candidates are compared by title and metadata.
 int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   // A candidate the user pinned by pasting a direct link is the exact answer, not a guess.
   if (cand.isDirectUrl ?? false) return 100;
@@ -220,8 +213,7 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   return math.min(100, math.max(0, total));
 }
 
-/// Сортировка по приоритетам источников (сервер → дефолт), внутри
-/// приоритета — по скорингу.
+/// Sort by provider priority first, then by match score within that priority.
 List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
     PendingMatchItemDto item, Map<String, List<String>> sourcePriorities) {
   final priorities = ((sourcePriorities[item.type]?.isNotEmpty ?? false)
@@ -252,7 +244,7 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
   return [for (final d in decorated) d.cand];
 }
 
-/// Batch-import steps look like «[12/377] Title (авто: …)».
+/// Batch import steps contain a progress counter such as `[12/377]`.
 ({int current, int total})? stepCounts(String? step) {
   final match = _stepCountsRe.firstMatch(step ?? '');
   if (match == null) return null;
@@ -264,7 +256,7 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
 
 bool isBatchImport(JobProgress job) {
   return job.status == JobStatus.running &&
-      (job.title.toLowerCase().contains('импорт') ||
+      (job.title.toLowerCase().contains(legacy.importJobKeyword) ||
           stepCounts(job.currentStep) != null);
 }
 
@@ -295,7 +287,6 @@ bool isCancellableJob(JobProgress job) {
   return job.status == JobStatus.queued || job.status == JobStatus.running;
 }
 
-/// Tailwind-палитра бейджей источников (sourceBadges из Svelte).
 ({Color background, Color text, Color border})? sourceBadgeColors(String? source) {
   if (source == null) return null;
   const colors = {
@@ -352,8 +343,6 @@ class ManualSearchData {
   });
 }
 
-/// Модалка фоновых задач (1-в-1 с BackgroundJobsModal.svelte; рендерится
-/// из App при jobsClient.isModalOpen).
 class BackgroundJobsModal extends ConsumerStatefulWidget {
   final VoidCallback? onMediaChanged;
 
@@ -383,8 +372,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   Map<String, List<String>> _sourcePriorities = {};
   final Set<String> _autoSearchScheduled = <String>{};
 
-  /// bind:value-аналог: один контроллер на строку ревью (оба поисковых
-  /// поля — шапка и тело — шарят один search.query).
+  /// The header and body share one search controller per review row.
   final Map<String, TextEditingController> _queryControllers = {};
 
   TextEditingController _queryControllerFor(String id, String initial) {
@@ -543,8 +531,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               ],
             ),
           ),
-          // Превью кандидата ({#if previewCandidate}) поверх jobs-модалки;
-          // hotkeys не работают, пока превью открыто (гейт в _handleHotkey).
+          // Review shortcuts are disabled while a candidate preview is open.
           if (_previewCandidate != null)
             ExternalDetailModal(
               item: _previewCandidate!.item,
@@ -558,8 +545,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Header + табы ────────────────────────────────────────────────────────
-
   Widget _buildHeader(Translations t, TsundokuTheme th, JobsState jobs,
       int pendingCount, int activeCount) {
     return Container(
@@ -572,7 +557,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         children: [
           Row(
             children: [
-              // Иконка: bg-accent-bright/20, #8f7fff.
               Container(
                 width: 36,
                 height: 36,
@@ -642,8 +626,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       ),
     );
   }
-
-  // ─── Таб «Очередь» ────────────────────────────────────────────────────────
 
   Widget _buildJobsTab(Translations t, TsundokuTheme th, JobsState jobs,
       int pendingCount) {
@@ -773,8 +755,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Таб «Review» ─────────────────────────────────────────────────────────
-
   Widget _buildReviewTab(Translations t, TsundokuTheme th, JobsState jobs,
       List<PendingMatchItemDto> visible,
       PendingMatchItemDto? selectedItem,
@@ -793,7 +773,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       padding: EdgeInsets.all(isDesktop ? 20 : 16), // p-4 sm:p-5
       child: Column(
         children: [
-          // Intro-панель: reviewIntro + resolveAll + keepAll.
           Container(
             margin: const EdgeInsets.only(bottom: 16), // mb-4
             padding:
@@ -824,7 +803,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   th: th,
                   icon: LucideIcons.zap,
                   label: t.backgroundJobs.resolveAllPriority,
-                  tooltip: 'Автоматически привязать кандидатов с надежным совпадением (балл ≥ 50)',
+                  tooltip: t.backgroundJobs.attachReliableMatches,
                   disabled: _resolvingAll || pendingCount == 0,
                   loading: _resolvingAll,
                   onTap: () => unawaited(_resolveAllByPriority()),
@@ -832,7 +811,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 _ReviewSecondaryButton(
                   th: th,
                   label: t.backgroundJobs.keepAll,
-                  tooltip: 'Оставить все как есть (без привязки)',
+                  tooltip: t.backgroundJobs.keepAllWithoutLink,
                   disabled: _dismissingAll || pendingCount == 0,
                   loading: _dismissingAll,
                   onTap: () => unawaited(_keepAll()),
@@ -888,7 +867,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       ),
       child: Column(
         children: [
-          // Поиск + счётчик.
           Container(
             padding: const EdgeInsets.all(12), // p-3
             decoration: const BoxDecoration(
@@ -935,7 +913,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               ],
             ),
           ),
-          // Список строк.
           Expanded(
             child: visible.isEmpty
                 ? Padding(
@@ -964,7 +941,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     ),
                   ),
           ),
-          // Футер: подсказка + Skip.
           Container(
             padding: const EdgeInsets.all(8), // p-2
             decoration: const BoxDecoration(
@@ -1046,7 +1022,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       ),
       child: Column(
         children: [
-          // Sticky-шапка: identity + quick actions + search (не для duplicates).
+          // Duplicate reviews do not have a candidate search field.
           Container(
             padding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1114,13 +1090,14 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     _IconActionButton(
                       icon: LucideIcons.x,
                       size: 15,
-                      tooltip: 'Оставить как есть (без привязки)',
+                      tooltip: t.backgroundJobs.keepWithoutLink,
                       semanticLabel: t.backgroundJobs.keepAsIs,
                       th: th,
                       onTap: () => unawaited(_keep(item)),
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     _DeleteActionButton(
+                      tooltip: t.backgroundJobs.deleteFromLibrary,
                       semanticLabel: t.backgroundJobs.delete,
                       onTap: () => _deleteItem(item.id),
                     ),
@@ -1140,7 +1117,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                           onSubmitted: (_) => unawaited(_runSearch(item)),
                           onChanged: (value) {
                             search.query = value;
-                            setState(() {}); // активность RU/EN-тогглов
+                            setState(() {});
                           },
                           placeholder:
                               t.backgroundJobs.searchPlaceholder,
@@ -1152,9 +1129,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                           suffix: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // RU/EN языковые переключатели в поле.
                               _LanguageToggle(
                                 label: 'RU',
+                                tooltip: t.backgroundJobs.searchRussianTitle,
                                 active:
                                     search.query == extractRussian(item.title),
                                 th: th,
@@ -1168,6 +1145,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                               ),
                               _LanguageToggle(
                                 label: 'EN',
+                                tooltip: t.backgroundJobs.searchRomajiTitle,
                                 active:
                                     search.query == _preferredSearchQuery(item),
                                 th: th,
@@ -1196,7 +1174,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               ],
             ),
           ),
-          // Контент: duplicate-вердикт или кандидаты.
           Expanded(
             child: TsundokuSmoothScrollView(
               key: ValueKey('jobs-pending-detail-${item.id}'),
@@ -1216,8 +1193,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             ),
                           )
                         else
-                          // grid xl:grid-cols-2 gap-4: две колонки при
-                          // окне ≥1280 (xl), ширина от фактической панели.
                           LayoutBuilder(builder: (context, constraints) {
                             final columns = isWide &&
                                     constraints.maxWidth.isFinite &&
@@ -1260,7 +1235,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         color: th.accentBright.withAlpha(51), // bg-accent-bright/20
       ),
       child: Text(
-        '${item.type}${(item.isAnime ?? false) ? ' · anime' : ''}',
+        item.isAnime == true || item.type == 'anime'
+            ? t.navigation.anime
+            : (t['types.${item.type}'] as String? ?? item.type),
         style: const TextStyle(
           fontSize: 10, // text-[10px]
           fontWeight: FontWeight.w600, // font-semibold
@@ -1278,8 +1255,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         matchPct != null ? _matchScoreColors(matchPct, th) : null;
     final countUnit =
         (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
-            ? 'эп.'
-            : 'гл.';
+            ? t.backgroundJobs.episodeAbbreviation
+            : t.backgroundJobs.chapterAbbreviation;
 
     String? formatMeta(
         String? source, String? author, int? year, int? count, int? score) {
@@ -1570,7 +1547,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final badgeColors = sourceBadgeColors(candidate.externalSource);
     final countValue = candidate.totalCount ?? candidate.chapters;
     final countSuffix =
-        (candidate.type == 'anime' || (item.isAnime ?? false)) ? 'эп.' : 'гл.';
+        (candidate.type == 'anime' || (item.isAnime ?? false)) ? t.backgroundJobs.episodeAbbreviation : t.backgroundJobs.chapterAbbreviation;
 
     return Container(
       padding: const EdgeInsets.all(16), // sm:p-4
@@ -1590,12 +1567,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Постер: aspect 2/3, w-24 sm:w-28; hover — Eye-оверлей.
           _CandidatePoster(
             candidate: candidate,
             imgError: _candidateImgErrors[key] ?? false,
             th: th,
-            viewLabel: 'Нажмите для подробного просмотра',
+            viewLabel: t.backgroundJobs.candidateDetailsHint,
             onPreview: () => setState(() => _previewCandidate =
                 (item: candidate, parentItem: item)),
             onImgError: () => setState(() => _candidateImgErrors[key] = true),
@@ -1709,7 +1685,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         candidate.author ?? candidate.studio ?? '',
                         maxWidth: 140, // max-w-[140px] truncate
                       ),
-                    // Семантическая шкала совпадения: >=80 success, 50..79 warning, <50 neutral.
+                    // Match scores of 80 and above use the success tone.
+                    // Scores from 50 to 79 use the warning tone.
                     Builder(builder: (context) {
                       final matchColors = _matchScoreColors(match, th);
                       return Tooltip(
@@ -1785,7 +1762,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                       ),
                       const SizedBox(width: 8), // gap-2
                       Tooltip(
-                        message: 'Подробнее',
+                        message: t.backgroundJobs.details,
                         child: GestureDetector(
                           onTap: () => setState(() => _previewCandidate =
                               (item: candidate, parentItem: item)),
@@ -1854,7 +1831,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  /// Actions-слот превью: «Выбрать» закрывает превью и резолвит кандидата.
+  /// Selecting a candidate from the preview closes it and resolves the review item.
   Widget _previewActions(
       ({ExternalMedia item, PendingMatchItemDto parentItem}) preview) {
     final t = ref.watch(tProvider);
@@ -1866,8 +1843,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       },
     );
   }
-
-  // ─── Логика поиска/действий (1-в-1 с Svelte-функциями) ────────────────────
 
   List<ExternalMedia> _candidatesFor(PendingMatchItemDto item) {
     final search = _manualSearches[item.id];
@@ -1899,8 +1874,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     setState(() {});
   }
 
-  /// Svelte мутирует details на месте (type/externalSource/externalId из
-  /// parsed URL, isDirectUrl = true); Dart — read-only DTO, пересобираем.
+  /// Copy the immutable response and apply the source type and IDs parsed from the direct
+  /// URL.
   ExternalMedia _pinDirect(ExternalMedia d, ParsedMediaUrl p) {
     return ExternalMedia(
       externalId: d.externalId.isNotEmpty ? d.externalId : p.id,
@@ -1941,8 +1916,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  /// Поиск: direct-URL → точный тайтл (100%), http-ссылка → ошибка домена,
-  /// иначе — топ-3 приоритетных источников с per-source подменой языка.
+  /// A supported direct URL yields an exact match. Other queries search the top three
+  /// providers with per-provider language overrides.
   Future<void> _runSearch(PendingMatchItemDto item) async {
     if (item.duplicate != null) return;
     final search = _manualSearches[item.id];
@@ -2277,7 +2252,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     return KeyEventResult.ignored;
   }
 
-  /// isTextEntry-аналог: первичный фокус внутри EditableText (TextField).
+  /// Ignore review shortcuts while an editable text control has focus.
   bool _isTextEntryFocused() {
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null) return false;
@@ -2294,9 +2269,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   }
 }
 
-// ─── Приватные виджеты шаблона ──────────────────────────────────────────────
-
-/// Кнопка закрытия шапки: h-8 w-8 hover:bg-white/10 hover:text-white.
 class _HeaderCloseButton extends StatefulWidget {
   final VoidCallback onClose;
   final String semanticLabel;
@@ -2346,7 +2318,6 @@ class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
   }
 }
 
-/// Кнопка таба (role=tab): px-3.5 py-1.5 text-xs font-semibold rounded-md.
 class _JobsTabButton extends StatelessWidget {
   final String label;
   final int? count;
@@ -2390,7 +2361,7 @@ class _JobsTabButton extends StatelessWidget {
                   fontWeight: FontWeight.w600, // font-semibold
                   color: active
                       ? activeForeground
-                      : th.textMuted, // text-muted (hover:text-ink — hover-стейт кнопок не несёт семантики)
+                      : th.textMuted,
                 ),
               ),
               if (count != null) ...[
@@ -2427,8 +2398,6 @@ class _JobsTabButton extends StatelessWidget {
   }
 }
 
-/// Карточка задачи очереди: title, процент, отмена, прогресс-бар (scaleX),
-/// batch-import notice + ETA, step/error строка.
 class _JobCard extends StatelessWidget {
   final JobProgress job;
   final TsundokuTheme th;
@@ -2442,7 +2411,7 @@ class _JobCard extends StatelessWidget {
     required this.onCancel,
   });
 
-  /// TS печатает числа без хвостовых нулей: 45 → «45», 45.5 → «45.5».
+  /// Display whole progress values without a decimal fraction.
   String get _percentText {
     final v = job.progressPercent;
     return v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
@@ -2619,7 +2588,6 @@ class _JobCard extends StatelessWidget {
   }
 }
 
-/// Кнопки intro-панели review: resolveAll (accent) / keepAll (secondary).
 class _ReviewActionButton extends StatelessWidget {
   final TsundokuTheme th;
   final IconData? icon;
@@ -2751,7 +2719,6 @@ class _ReviewSecondaryButton extends StatelessWidget {
   }
 }
 
-/// Строка master-списка: активная — border-accent/60 bg-accent/15.
 class _PendingRow extends StatelessWidget {
   final PendingMatchItemDto item;
   final bool active;
@@ -2830,7 +2797,9 @@ class _PendingRow extends StatelessWidget {
                             .withAlpha(51), // bg-accent-bright/20
                       ),
                       child: Text(
-                        '${item.type}${(item.isAnime ?? false) ? ' · anime' : ''}',
+                        item.isAnime == true || item.type == 'anime'
+            ? t.navigation.anime
+            : (t['types.${item.type}'] as String? ?? item.type),
                         style: const TextStyle(
                           fontSize: 10, // text-[10px]
                           fontWeight: FontWeight.w600,
@@ -2874,7 +2843,6 @@ class _PendingRow extends StatelessWidget {
   }
 }
 
-/// Кнопка size-8: keep (X) / delete (Trash2, rose).
 class _IconActionButton extends StatefulWidget {
   final IconData icon;
   final double size;
@@ -2938,10 +2906,12 @@ class _IconActionButtonState extends State<_IconActionButton> {
 }
 
 class _DeleteActionButton extends StatefulWidget {
+  final String tooltip;
   final String semanticLabel;
   final VoidCallback onTap;
 
   const _DeleteActionButton({
+    required this.tooltip,
     required this.semanticLabel,
     required this.onTap,
   });
@@ -2956,7 +2926,7 @@ class _DeleteActionButtonState extends State<_DeleteActionButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Удалить тайтл из библиотеки',
+      message: widget.tooltip,
       child: Semantics(
         button: true,
         label: widget.semanticLabel,
@@ -2992,15 +2962,16 @@ class _DeleteActionButtonState extends State<_DeleteActionButton> {
   }
 }
 
-/// Языковой тоггл RU/EN в поисковом поле: px-1.5 py-0.5 text-[10px] font-bold.
 class _LanguageToggle extends StatefulWidget {
   final String label;
+  final String tooltip;
   final bool active;
   final TsundokuTheme th;
   final VoidCallback onTap;
 
   const _LanguageToggle({
     required this.label,
+    required this.tooltip,
     required this.active,
     required this.th,
     required this.onTap,
@@ -3016,9 +2987,7 @@ class _LanguageToggleState extends State<_LanguageToggle> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.label == 'RU'
-          ? 'Искать по русскому названию'
-          : 'Искать по латинице / Romaji',
+      message: widget.tooltip,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
@@ -3058,7 +3027,6 @@ class _LanguageToggleState extends State<_LanguageToggle> {
   }
 }
 
-/// Кнопка запуска поиска: size-9 bg-accent, спиннер при loading.
 class _SearchRunButton extends StatelessWidget {
   final TsundokuTheme th;
   final bool loading;
@@ -3106,8 +3074,6 @@ class _SearchRunButton extends StatelessWidget {
   }
 }
 
-/// Actions-кнопка превью: bg-emerald-600/90 rounded-xl, Check + choose
-/// (hover:bg-emerald-500/90).
 class _PreviewChooseButton extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
@@ -3174,7 +3140,6 @@ class _PreviewChooseButtonState extends State<_PreviewChooseButton> {
   }
 }
 
-/// Постер кандидата: aspect 2/3, w-24 sm:w-28; hover — Eye-оверлей.
 class _CandidatePoster extends StatefulWidget {
   final ExternalMedia candidate;
   final bool imgError;
@@ -3259,7 +3224,6 @@ class _CandidatePosterState extends State<_CandidatePoster> {
                           )
                         : const Placeholder404(),
                   ),
-                  // Eye-оверлей: bg-black/40, opacity 0 → 1 при hover.
                   if (_hovered)
                     Container(
                       decoration: BoxDecoration(

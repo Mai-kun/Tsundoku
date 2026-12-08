@@ -84,6 +84,16 @@ void main() {
     expect(find.text('4 тома · 120 глав'), findsOneWidget);
   });
 
+  testWidgets('игровые часы не дублируются в быстрых фактах', (tester) async {
+    await pumpFacts(
+      tester,
+      media: media('game', {'hoursPlayed': 16}),
+    );
+
+    expect(find.text('Игра'), findsOneWidget);
+    expect(find.text('16 часов'), findsNothing);
+  });
+
   testWidgets('статус releaseStatus → Онгоинг/Завершён/Анонс',
       (tester) async {
     await pumpFacts(

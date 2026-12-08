@@ -434,7 +434,7 @@ void main() {
     expect(find.text('offline'), findsNothing);
   });
 
-  testWidgets('SearchTab shows Offline Database in source priority when offline databases exist', (tester) async {
+  testWidgets('SearchTab localizes the offline source when databases exist', (tester) async {
     final adapter = _CapturingAdapter(
       includeOfflineInPriority: true,
       offlineDatabases: const [
@@ -455,7 +455,7 @@ void main() {
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
 
-    expect(find.text('Offline Database'), findsOneWidget);
+    expect(find.text('Офлайн-база'), findsOneWidget);
   });
 
   testWidgets('SearchTab uses correct Russian pluralization for provider counts (1, 2-4, 5-20)', (tester) async {

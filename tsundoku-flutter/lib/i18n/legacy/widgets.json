@@ -1,0 +1,20 @@
+{
+  "cyrillicPattern": "[а-яА-ЯёЁ]",
+  "bookTitleSuffixPattern": "\\s*[\\(\\[](?:новелла|манхва|манга|сборник|ранобэ)[\\)\\]]",
+  "titleNonAlphanumericPattern": "[^a-z0-9а-яё]",
+  "titleTokenPattern": "[a-z0-9а-яё]{3,}",
+  "importJobKeyword": "импорт",
+  "diacriticMarksPattern": "[\\u0300-\\u036f]",
+  "releaseSoonKeyword": "СКОРО",
+  "releaseEarlyKeyword": "РАННИЙ",
+  "releaseFullKeyword": "РЕЛИЗ",
+  "releasePausedKeyword": "ПАУЗ",
+  "releaseAiringKeyword": "ВЫПУСК",
+  "releaseOnAirKeyword": "ЭФИР",
+  "relatedPunctuationPattern": "[・\\u30fb\\u3000-\\u303f\\uff00-\\uffef]",
+  "relatedNonTitleCharacterPattern": "[^a-zа-я0-9\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff]",
+  "movieMarkerPattern": "(фильм|полнометраж)",
+  "movieTitleSuffixPattern": "(фильм|фильм\\s+\\d+|полнометражный\\s+фильм|полнометражка)",
+  "episodeTitlePrefixPattern": "^(?:Episode|Ep\\.?|Серия|Эпизод)\\s*\\d+\\s*[-–—:.]\\s*",
+  "nonBreakingSpace": " "
+}

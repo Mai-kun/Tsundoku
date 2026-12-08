@@ -1,0 +1,20 @@
+{
+  "unknownCreatorName": "неизвестный автор",
+  "historyPageFragment": "стр",
+  "localSettingsSectionTitles": {
+    "window": "Окно приложения",
+    "appearance": "Внешний вид",
+    "storage": "Хранилище",
+    "network": "Сеть и прокси",
+    "sourcesAndSearch": "Источники и поиск",
+    "importPresets": "Пресеты импорта",
+    "readingAndPace": "Чтение и темпы прогресса",
+    "mediaDetail": "Детали тайтла",
+    "libraryView": "Вид библиотеки"
+  },
+  "localSettingsPreamble": [
+    "// Tsundoku — локальное зеркало настроек (JSONC: допустимы // и /* */).",
+    "// Серверный settings.jsonc — источник истины; этот файл",
+    "// нужен для старта без сервера и переноса на другое устройство."
+  ]
+}

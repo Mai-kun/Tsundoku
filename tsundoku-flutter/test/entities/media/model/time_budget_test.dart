@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/entities/media/model/time_budget.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 
 MediaItem movie(int durationMinutes) {
   return MediaItem.fromJson({
@@ -53,9 +54,16 @@ MediaItem game() {
 
 /// Прямой перенос vitest-кейсов `timeBudget.test.ts`.
 void main() {
+  late Translations ru;
+  late Translations en;
+
+  setUpAll(() async {
+    ru = await AppLocale.ru.build();
+    en = await AppLocale.en.build();
+  });
   test('rejects long movie and episode in 15 min slot, accepts book and manga',
       () {
-    final movieRes = evaluateTimeFit(movie(120), 15, 1.5, 6.0, locale: 'ru');
+    final movieRes = evaluateTimeFit(movie(120), 15, 1.5, 6.0, t: ru);
     expect(movieRes.fits, isFalse);
 
     final tvRes = evaluateTimeFit(
@@ -64,15 +72,15 @@ void main() {
           isAnime: false,
           totalEpisodesCount: 10,
           totalEpisodesWatched: 0),
-      15, 1.5, 6.0, locale: 'ru',
+      15, 1.5, 6.0, t: ru,
     );
     expect(tvRes.fits, isFalse);
 
-    final bookRes = evaluateTimeFit(book(50, 300), 15, 1.5, 6.0, locale: 'ru');
+    final bookRes = evaluateTimeFit(book(50, 300), 15, 1.5, 6.0, t: ru);
     expect(bookRes.fits, isTrue);
     expect(bookRes.sessionLabel, 'За сессию: ~10 стр.');
 
-    final mangaRes = evaluateTimeFit(manga(10, 50), 15, 1.5, 6.0, locale: 'ru');
+    final mangaRes = evaluateTimeFit(manga(10, 50), 15, 1.5, 6.0, t: ru);
     expect(mangaRes.fits, isTrue);
     expect(mangaRes.sessionLabel, 'Успеете: ~2 гл.');
   });
@@ -85,7 +93,7 @@ void main() {
           isAnime: true,
           totalEpisodesCount: 12,
           totalEpisodesWatched: 5),
-      30, 1.5, 6.0, locale: 'ru',
+      30, 1.5, 6.0, t: ru,
     );
     expect(ongoingRes.fits, isTrue);
     expect(ongoingRes.canFinishNow, isFalse);
@@ -97,7 +105,7 @@ void main() {
           isAnime: true,
           totalEpisodesCount: 12,
           totalEpisodesWatched: 11),
-      30, 1.5, 6.0, locale: 'ru',
+      30, 1.5, 6.0, t: ru,
     );
     expect(finalRes.fits, isTrue);
     expect(finalRes.canFinishNow, isTrue);
@@ -105,7 +113,7 @@ void main() {
   });
 
   test('fits 110 min movie into 120 min slot and marks canFinishNow', () {
-    final movieRes = evaluateTimeFit(movie(110), 120, 1.5, 6.0, locale: 'ru');
+    final movieRes = evaluateTimeFit(movie(110), 120, 1.5, 6.0, t: ru);
     expect(movieRes.fits, isTrue);
     expect(movieRes.canFinishNow, isTrue);
     expect(movieRes.sessionLabel, '🔥 Целиком: 110 мин.');
@@ -113,43 +121,43 @@ void main() {
 
   test('evaluates edge cases for games, book finishing, and English locale', () {
     final g = game();
-    expect(evaluateTimeFit(g, 15, 1.5, 6.0, locale: 'ru').fits, isFalse);
-    expect(evaluateTimeFit(g, 30, 1.5, 6.0, locale: 'ru').fits, isTrue);
-    expect(evaluateTimeFit(g, 30, 1.5, 6.0, locale: 'ru').sessionLabel,
+    expect(evaluateTimeFit(g, 15, 1.5, 6.0, t: ru).fits, isFalse);
+    expect(evaluateTimeFit(g, 30, 1.5, 6.0, t: ru).fits, isTrue);
+    expect(evaluateTimeFit(g, 30, 1.5, 6.0, t: ru).sessionLabel,
         'Игровая сессия: 30 мин.');
 
-    final bookFinish = evaluateTimeFit(book(195, 200), 15, 1.5, 6.0, locale: 'ru');
+    final bookFinish = evaluateTimeFit(book(195, 200), 15, 1.5, 6.0, t: ru);
     expect(bookFinish.canFinishNow, isTrue);
     expect(bookFinish.sessionLabel, '🔥 Дочитать до конца: 5 стр. (~8 мин.)');
 
-    final movieEn = evaluateTimeFit(movie(90), 90, 1.5, 6.0, locale: 'en');
+    final movieEn = evaluateTimeFit(movie(90), 90, 1.5, 6.0, t: en);
     expect(movieEn.sessionLabel, '🔥 Entire: 90 min');
   });
 
   test('formats time budget chips properly for various durations and locales',
       () {
-    expect(formatTimeBudgetChip(15, locale: 'ru'), '15 м');
-    expect(formatTimeBudgetChip(15, locale: 'en'), '15m');
-    expect(formatTimeBudgetChip(40, locale: 'ru'), '40 м');
-    expect(formatTimeBudgetChip(40, locale: 'en'), '40m');
-    expect(formatTimeBudgetChip(60, locale: 'ru'), '1 ч');
-    expect(formatTimeBudgetChip(60, locale: 'en'), '1h');
-    expect(formatTimeBudgetChip(90, locale: 'ru'), '1.5 ч');
-    expect(formatTimeBudgetChip(90, locale: 'en'), '1.5h');
-    expect(formatTimeBudgetChip(120, locale: 'ru'), '2 ч');
-    expect(formatTimeBudgetChip(120, locale: 'en'), '2h');
-    expect(formatTimeBudgetChip(150, locale: 'ru'), '2.5 ч');
-    expect(formatTimeBudgetChip(150, locale: 'en'), '2.5h');
-    expect(formatTimeBudgetChip(75, locale: 'ru'), '1ч 15м');
-    expect(formatTimeBudgetChip(75, locale: 'en'), '1h 15m');
+    expect(formatTimeBudgetChip(15, t: ru), '15 м');
+    expect(formatTimeBudgetChip(15, t: en), '15m');
+    expect(formatTimeBudgetChip(40, t: ru), '40 м');
+    expect(formatTimeBudgetChip(40, t: en), '40m');
+    expect(formatTimeBudgetChip(60, t: ru), '1 ч');
+    expect(formatTimeBudgetChip(60, t: en), '1h');
+    expect(formatTimeBudgetChip(90, t: ru), '1.5 ч');
+    expect(formatTimeBudgetChip(90, t: en), '1.5h');
+    expect(formatTimeBudgetChip(120, t: ru), '2 ч');
+    expect(formatTimeBudgetChip(120, t: en), '2h');
+    expect(formatTimeBudgetChip(150, t: ru), '2.5 ч');
+    expect(formatTimeBudgetChip(150, t: en), '2.5h');
+    expect(formatTimeBudgetChip(75, t: ru), '1ч 15м');
+    expect(formatTimeBudgetChip(75, t: en), '1h 15m');
   });
 
   test('нулевые и отрицательные бюджеты → не fits', () {
-    final res = evaluateTimeFit(movie(90), 0, 1.5, 6.0, locale: 'ru');
+    final res = evaluateTimeFit(movie(90), 0, 1.5, 6.0, t: ru);
     expect(res.fits, isFalse);
     expect(res.sessionLabel, '');
 
-    final resNeg = evaluateTimeFit(manga(1, 10), -5, 1.5, 6.0, locale: 'ru');
+    final resNeg = evaluateTimeFit(manga(1, 10), -5, 1.5, 6.0, t: ru);
     expect(resNeg.fits, isFalse);
   });
 }

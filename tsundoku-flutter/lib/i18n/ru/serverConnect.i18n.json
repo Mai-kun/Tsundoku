@@ -9,6 +9,9 @@
   "nameLabel": "Название (необязательно)",
   "nameExample": "Например: Домашний NAS",
   "urlLabel": "Адрес сервера (URL:порт)",
+  "localUrlPlaceholder": "http://192.168.1.50:5000",
+  "remoteUrlPlaceholder": "https://tsundoku.example.org",
+  "tokenPlaceholder": "tsk_live_...",
   "tokenLabel": "API-токен (необязательно)",
   "connectAndSave": "Подключиться и сохранить",
   "discover": "Искать локальный сервер",
@@ -28,5 +31,17 @@
   "localPort": "Порт {port: int}",
   "tokenRequired": "Требуется действительный API-токен.",
   "insecureToken": "Для передачи API-токена на удалённый сервер требуется HTTPS.",
-  "serverStatusCode": "Сервер вернул код {code: int}."
+  "serverStatusCode": "Сервер вернул код {code: int}.",
+  "serverSwitched": "Сервер переключён",
+  "editServer": "Редактировать сервер",
+  "addTsundokuServer": "Добавить сервер Tsundoku",
+  "serverAddressWithPort": "Адрес сервера (URL:порт)",
+  "connectionSaved": "Подключение сохранено",
+  "activeServerUpdated": "Активный сервер обновлён.",
+  "serversAndConnections": "Серверы и подключения",
+  "serversAndConnectionsDescription": "Подключайтесь к локальному или удалённому серверу Tsundoku. Переключение сбрасывает кэш и сразу загружает библиотеку выбранного сервера.",
+  "addServer": "Добавить сервер",
+  "currentConnection": "Текущее подключение",
+  "activeConnection": "Активен",
+  "switchServer": "Переключиться"
 }

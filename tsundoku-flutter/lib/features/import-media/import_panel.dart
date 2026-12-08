@@ -178,7 +178,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   String? _activeResultTab;
   bool _templateCopied = false;
 
-  /// Дебаунс сохранения пресета при вводе никнейма/профиля.
+  /// Debounce preset writes while the user edits a source profile.
   Timer? _presetSaveTimer;
   static const _lookupFreshness = Duration(seconds: 30);
 
@@ -189,8 +189,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   @override
   void initState() {
     super.initState();
-    // Восстановление пресета провайдера по умолчанию (до первого build —
-    // без setState): настройки каждого провайдера живут в settings.importPresets.
+    // Restore the default source's saved settings before the first build.
     _applyPresetToFields(ImportProvider.anilist);
     _observeProfileText();
     if (_addToList && _listMode == 'existing') {
@@ -223,7 +222,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   // ------------------------------------------------------------------
-  // Пресеты импорта: восстановление и сохранение (settings.importPresets).
   // ------------------------------------------------------------------
 
   void _observeProfileText() {
@@ -243,15 +241,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     if (text == _observedProfileText) return;
     _observedProfileText = text;
     if (_error != null && !_busy) setState(() => _error = null);
-    // Ввод никнейма/ID — пишем пресет дебаунсом, чтобы не дёргать файл
-    // на каждый символ.
+    // Debounce writes while typing instead of updating the file on every keystroke.
     _presetSaveTimer?.cancel();
     _presetSaveTimer = Timer(const Duration(milliseconds: 500), () {
       if (mounted) _persistPreset();
     });
   }
 
-  /// Кладёт текущие поля выбранного провайдера в settings.importPresets.
+  /// Save the selected source's fields in its import preset.
   void _persistPreset() {
     _presetSaveTimer?.cancel();
     final notifier = ref.read(uiSettingsProvider.notifier);
@@ -316,8 +313,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     unawaited(notifier.setImportPreset(_provider.id, next));
   }
 
-  /// Восстанавливает поля провайдера из settings.importPresets (если пресет
-  /// уже сохранялся — иначе остаются дефолты виджета).
+  /// Restore saved fields for a source, or keep the widget defaults if it has no preset.
   void _applyPresetToFields(ImportProvider provider) {
     final presets = ref.read(uiSettingsProvider).importPresets;
     final preset = presets[provider.id];
@@ -1900,7 +1896,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(height: 6),
               TsundokuTextField(
                 controller: _steamProfileController,
-                placeholder: 'https://steamcommunity.com/id/... or 76561198...',
+                placeholder: t.importModal.steamProfilePlaceholder,
               ),
               const SizedBox(height: 14),
               Text(
@@ -2280,7 +2276,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       ),
                       if (validUserId != null)
                         Text(
-                          '· ID: $validUserId',
+                          '· ${t.importModal.linkedAccountId(id: validUserId.toString())}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontFamily: 'monospace',
@@ -2588,13 +2584,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectableText(
-                            _templateJson,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              color: Color(0xFF6EE7B7),
-                              height: 1.4,
+                          child: const SelectionArea(
+                            child: Text(
+                              _templateJson,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                color: Color(0xFF6EE7B7),
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ),
@@ -2637,12 +2635,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectableText(
-                            _templateCsv,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              color: Color(0xFF6EE7B7),
+                          child: const SelectionArea(
+                            child: Text(
+                              _templateCsv,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                color: Color(0xFF6EE7B7),
+                              ),
                             ),
                           ),
                         ),
@@ -2735,7 +2735,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${(_file!.bytes.length / 1024).toStringAsFixed(1)} KB',
+                      t.detail.filesSizeKb(size: (_file!.bytes.length / 1024).toStringAsFixed(1)),
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                     const SizedBox(height: 12),

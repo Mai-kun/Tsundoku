@@ -1,9 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/panels/RelatedPreviewModal.svelte`.
-///
-/// Превью внешней записи из related: постер, бейджи типа/отношения/источника,
-/// рейтинги-чипы (спиннер при загрузке), факт-строки (год/автор|студия/
-/// счётчик), начальный статус + «Добавить в библиотеку», описание.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,9 +14,7 @@ import '../../../shared/ui/tsundoku_scroll.dart';
 import '../detail_formatters.dart';
 import '../detail_types.dart';
 
-/// Превью-модал связанной записи (1-в-1 с RelatedPreviewModal.svelte).
 class RelatedPreviewModal extends ConsumerWidget {
-  /// Null, когда внешняя запись не превьюируется.
   final RelatedEntry? item;
   final List<RatingBadge> badges;
   final bool loading;
@@ -60,7 +52,6 @@ class RelatedPreviewModal extends ConsumerWidget {
       MediaStatus.dropped,
     ];
 
-    // Episodes / chapters / volumes: в порядке приоритета провайдера.
     ({int value, String unit})? count;
     if (entry.episodes != null && entry.episodes! > 0) {
       count = (value: entry.episodes!, unit: t.searchModal.countUnits.anime);
@@ -94,7 +85,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Постер (мобайл по центру, sm — слева).
                               Container(
                                 width: 160, // w-40 (2/3 → 240)
                                 height: 240,
@@ -125,7 +115,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Бейджи: тип / отношение / источник.
                                     Wrap(
                                       spacing: 8, // gap-2
                                       runSpacing: 8,
@@ -193,7 +182,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                                 .bgSurface, // bg-field
                                           ),
                                           child: Text(
-                                            'AniList',
+                                            t.mediaDetailUi.aniListName,
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
@@ -223,7 +212,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                           color: th.textMuted, // text-muted
                                         ),
                                       ),
-                                    // Рейтинги-чипы.
                                     if (badges.isNotEmpty)
                                       Wrap(
                                         spacing: 8, // gap-2
@@ -334,7 +322,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                           ],
                                         ),
                                       ),
-                                    // Факт-строки.
                                     Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -358,7 +345,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                                 : null),
                                       ],
                                     ),
-                                    // Начальный статус + «Добавить в библиотеку».
                                     Padding(
                                       padding:
                                           const EdgeInsets.only(top: 8), // pt-2
@@ -371,8 +357,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              // CSS flex-shrink: подпись
-                                              // сжимается, select держит 200.
                                               Flexible(
                                                 child: Text(
                                                   t.detail.previewModal
@@ -391,8 +375,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                                               ),
                                               const SizedBox(width: 8), // gap-2
                                               SizedBox(
-                                                // Select: компактная ширина
-                                                // (px-2.5 py-1.5 text-xs в Svelte).
                                                 width: 200,
                                                 child: TsundokuSelect<MediaStatus>(
                                                   id: 'preview-status',
@@ -427,7 +409,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          // Описание.
                           Container(
                             margin: const EdgeInsets.only(top: 20), // mt-5
                             padding: const EdgeInsets.only(top: 16), // pt-4
@@ -461,7 +442,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                       height: 1.625, // leading-relaxed
                                       fontStyle: (entry.description?.isEmpty ??
                                               true)
-                                          ? FontStyle.italic // нет описания
+                                          ? FontStyle.italic
                                           : FontStyle.normal,
                                       color: (entry.description?.isEmpty ??
                                               true)
@@ -477,7 +458,6 @@ class RelatedPreviewModal extends ConsumerWidget {
                       ),
                     ),
                   ),
-          // X-кнопка (tap hover bg-elevated/text-ink).
           Positioned(
             top: 16, // top-4
             right: 16,
@@ -495,9 +475,6 @@ class RelatedPreviewModal extends ConsumerWidget {
 
   Widget _factRow(
       Translations t, TsundokuTheme th, String labelKey, String? value) {
-    final locale = t.locale;
-    final isRu = locale.wire == 'ru';
-    final noData = isRu ? 'Нет данных' : 'No data'; // previewModal.noData
     return Padding(
       padding: const EdgeInsets.only(bottom: 4), // space-y-1
       child: Row(
@@ -514,7 +491,7 @@ class RelatedPreviewModal extends ConsumerWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              value ?? noData,
+              value ?? t.detail.previewModal.noData,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -529,7 +506,6 @@ class RelatedPreviewModal extends ConsumerWidget {
   }
 }
 
-/// X-кнопка: hover bg-elevated/text-ink.
 class _PreviewCloseButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -584,7 +560,6 @@ class _PreviewCloseButtonState extends State<_PreviewCloseButton> {
   }
 }
 
-/// «Добавить в библиотеку»: спиннер при adding.
 class _AddToLibraryButton extends StatelessWidget {
   final bool adding;
   final String addingLabel;

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/book_edition_section.dart';
 
@@ -23,11 +24,15 @@ void main() {
   Future<void> pumpEdition(
     WidgetTester tester, {
     required MediaDetail media,
+    i18n.Locale locale = i18n.Locale.ru,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
+      overrides: [
+        i18n.tProvider.overrideWithValue(i18n.translationsFor(locale)),
+      ],
       child: MaterialApp(
         home: Material(
           child: SingleChildScrollView(child: BookEditionSection(media: media)),
@@ -69,6 +74,19 @@ void main() {
     expect(find.text('ISBN'), findsOneWidget);
     expect(find.text('978-5-17-012345-6'), findsOneWidget);
     expect(find.text('Копировать'), findsOneWidget);
+  });
+
+  testWidgets('renders book metadata and copy action in English', (tester) async {
+    await pumpEdition(
+      tester,
+      media: media({'totalPages': 320, 'isbn': '978-5-17-012345-6'}),
+      locale: i18n.Locale.en,
+    );
+
+    expect(find.text('PUBLICATION'), findsOneWidget);
+    expect(find.text('320 pages'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.byTooltip('Copy ISBN'), findsOneWidget);
   });
 
   testWidgets('userPlatform переопределяет формат', (tester) async {

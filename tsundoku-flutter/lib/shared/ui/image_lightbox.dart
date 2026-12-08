@@ -1,19 +1,16 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/ImageLightbox.svelte`.
-///
-/// Глобальный лайтбокс поверх AppShell: backdrop black/85 + blur, zoom-in
-/// 220ms, X-кнопка, Escape, клик по фону. Позиционируется поверх
-/// Navigator'a (аналог fixed z-100000).
+/// Full-screen image overlay with a dim backdrop, zoom transition, and escape
+/// or backdrop dismissal.
 library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/index.dart';
 import 'lightbox.dart';
 import 'tsundoku_image.dart';
 
-/// Показывает лайтбокс, если [lightboxProvider] открыт; монтируется в
-/// AppShell (Фаза 3) поверх всех view.
+/// Renders the active lightbox above the application views.
 class ImageLightbox extends ConsumerWidget {
   const ImageLightbox({super.key});
 
@@ -102,7 +99,7 @@ class ImageLightbox extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      // X-кнопка: top-4 right-4, bg-white/10, rounded-lg.
+                      // Close button in the upper-right corner.
                       Positioned(
                         top: 16,
                         right: 16,
@@ -115,7 +112,7 @@ class ImageLightbox extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
                             ),
                           ),
-                          tooltip: 'Закрыть',
+                          tooltip: ref.watch(tProvider).common.close,
                         ),
                       ),
                     ],

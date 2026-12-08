@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import '../../../shared/i18n/index.dart';
+
 const List<String> criterionKeys = <String>[
   'story',
   'visuals',
@@ -19,51 +21,45 @@ bool isCriterionKey(String key) => criterionKeys.contains(key);
 /// `DetailedScoreMap = Partial<Record<CriterionKey, number>>`.
 typedef DetailedScoreMap = Map<String, int>;
 
-/// Ось одного критерия с ru/en-подписью (1-в-1 с CriterionAxis).
 class CriterionAxis {
   final String key;
-  final String labelRu;
-  final String labelEn;
+  final String translationKey;
 
-  const CriterionAxis({
-    required this.key,
-    required this.labelRu,
-    required this.labelEn,
-  });
+  const CriterionAxis({required this.key, required this.translationKey});
 
-  String label(String lang) => lang == 'ru' ? labelRu : labelEn;
+  String label(Translations t) => t['detailedScore.$translationKey'] as String;
 }
 
 const List<CriterionAxis> gameAxes = <CriterionAxis>[
-  CriterionAxis(key: 'gameplay', labelRu: 'Геймплей', labelEn: 'Gameplay'),
-  CriterionAxis(key: 'story', labelRu: 'Сюжет и мир', labelEn: 'Story & Lore'),
-  CriterionAxis(key: 'visuals', labelRu: 'Графика и арт', labelEn: 'Visuals & Art'),
-  CriterionAxis(key: 'sound', labelRu: 'Музыка и звук', labelEn: 'Sound & OST'),
-  CriterionAxis(key: 'enjoyment', labelRu: 'Удовольствие', labelEn: 'Enjoyment'),
+  CriterionAxis(key: 'gameplay', translationKey: 'gameplay'),
+  CriterionAxis(key: 'story', translationKey: 'storyAndLore'),
+  CriterionAxis(key: 'visuals', translationKey: 'visualsAndArt'),
+  CriterionAxis(key: 'sound', translationKey: 'musicAndSound'),
+  CriterionAxis(key: 'enjoyment', translationKey: 'enjoyment'),
 ];
 
 const List<CriterionAxis> bookAxes = <CriterionAxis>[
-  CriterionAxis(key: 'story', labelRu: 'Сюжет', labelEn: 'Story'),
-  CriterionAxis(key: 'characters', labelRu: 'Персонажи', labelEn: 'Characters'),
-  CriterionAxis(key: 'writing', labelRu: 'Слог и стиль', labelEn: 'Writing Style'),
-  CriterionAxis(key: 'pacing', labelRu: 'Динамика', labelEn: 'Pacing'),
-  CriterionAxis(key: 'enjoyment', labelRu: 'Впечатление', labelEn: 'Impact'),
+  CriterionAxis(key: 'story', translationKey: 'story'),
+  CriterionAxis(key: 'characters', translationKey: 'characters'),
+  CriterionAxis(key: 'writing', translationKey: 'writingStyle'),
+  CriterionAxis(key: 'pacing', translationKey: 'pacing'),
+  CriterionAxis(key: 'enjoyment', translationKey: 'impact'),
 ];
 
 const List<CriterionAxis> mangaAxes = <CriterionAxis>[
-  CriterionAxis(key: 'story', labelRu: 'Сюжет', labelEn: 'Story'),
-  CriterionAxis(key: 'visuals', labelRu: 'Рисовка', labelEn: 'Art'),
-  CriterionAxis(key: 'characters', labelRu: 'Персонажи', labelEn: 'Characters'),
-  CriterionAxis(key: 'pacing', labelRu: 'Динамика', labelEn: 'Pacing'),
-  CriterionAxis(key: 'enjoyment', labelRu: 'Атмосфера', labelEn: 'Enjoyment'),
+  CriterionAxis(key: 'story', translationKey: 'story'),
+  CriterionAxis(key: 'visuals', translationKey: 'art'),
+  CriterionAxis(key: 'characters', translationKey: 'characters'),
+  CriterionAxis(key: 'pacing', translationKey: 'pacing'),
+  CriterionAxis(key: 'enjoyment', translationKey: 'atmosphere'),
 ];
 
 const List<CriterionAxis> screenAxes = <CriterionAxis>[
-  CriterionAxis(key: 'story', labelRu: 'Сюжет', labelEn: 'Story'),
-  CriterionAxis(key: 'visuals', labelRu: 'Визуал', labelEn: 'Visuals'),
-  CriterionAxis(key: 'characters', labelRu: 'Персонажи', labelEn: 'Characters'),
-  CriterionAxis(key: 'sound', labelRu: 'Звук и ОСТ', labelEn: 'Sound & OST'),
-  CriterionAxis(key: 'pacing', labelRu: 'Динамика', labelEn: 'Pacing'),
+  CriterionAxis(key: 'story', translationKey: 'story'),
+  CriterionAxis(key: 'visuals', translationKey: 'visuals'),
+  CriterionAxis(key: 'characters', translationKey: 'characters'),
+  CriterionAxis(key: 'sound', translationKey: 'soundAndSoundtrack'),
+  CriterionAxis(key: 'pacing', translationKey: 'pacing'),
 ];
 
 List<CriterionAxis> getCriteriaAxes(String type) {
@@ -108,7 +104,7 @@ String? serializeDetailedScore(DetailedScoreMap map) {
   return jsonEncode(clean);
 }
 
-/// `{ exact, rounded, count }` или null при пустой карте.
+/// Returns the exact score, rounded score and criterion count, or null when empty.
 class DetailedAverage {
   final double exact;
   final int rounded;

@@ -1,0 +1,102 @@
+{
+  "languageNames(map)": {
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "ru": "Russian",
+    "fr": "French",
+    "es": "Spanish",
+    "de": "German",
+    "it": "Italian",
+    "pt": "Portuguese"
+  },
+  "countryNames(map)": {
+    "US": "United States",
+    "JP": "Japan",
+    "KR": "South Korea",
+    "CN": "China",
+    "RU": "Russia",
+    "FR": "France",
+    "ES": "Spain",
+    "DE": "Germany",
+    "IT": "Italy",
+    "PT": "Portugal",
+    "GB": "United Kingdom",
+    "CA": "Canada"
+  },
+  "sections": "Sections",
+  "episodeNumber": "E{episode: int}",
+  "seasonEpisodeNumber": "S{season: int}E{episode: int}",
+  "aniListName": "AniList",
+  "linkedSourceIdExample": "35160--slug",
+  "releaseYear": "{year: int}",
+  "publicationDate": "Publication date",
+  "tags": "Tags",
+  "gameComingSoon": "Coming Soon",
+  "gameEarlyAccess": "Early Access",
+  "gameFullRelease": "Full Release",
+  "bookEdition": {
+    "heading": "Publication",
+    "publisher": "Publisher",
+    "totalPages": "Total pages",
+    "pageCount": "{count: int} pages",
+    "published": "Published",
+    "language": "Language",
+    "defaultFormat": "E-book / Print",
+    "copyIsbn": "Copy ISBN",
+    "isbnCopied": "ISBN copied to clipboard",
+    "copied": "Copied",
+    "copy": "Copy"
+  },
+  "movieStatus": {
+    "heading": "Runtime & Status",
+    "minutes": "{minutes: int} min.",
+    "approximateRuntime": "~{hours: int}h {minutes: int}m",
+    "quickChange": "Quick status change",
+    "watchedOn": "Watched on:"
+  },
+  "relations": {
+    "chooseSource": "Choose a source",
+    "loadRelated": "Load related",
+    "loadRecommendations": "Get recommendations",
+    "relatedSource": "Related source",
+    "sourceValue": "Source: {name: String}",
+    "retry": "Try again",
+    "loadHint": "Click the button below to load related titles."
+  },
+  "relink": {
+    "hint": "Find the same title in another provider and attach it to this record.",
+    "titlePlaceholder": "Title name…",
+    "searchProvider": "Search in provider",
+    "currentSource": "Current source",
+    "tooShort": "Type at least 2 characters.",
+    "empty": "Nothing found. Try another title.",
+    "link": "Link"
+  },
+  "fillMissing": {
+    "cover": "Cover",
+    "found": "found",
+    "release": "Release Date",
+    "end": "End Date",
+    "duration": "Duration",
+    "minutes": "{minutes: int} min",
+    "pageCount": "Page Count",
+    "pages": "{count: int} p.",
+    "chapterCount": "Chapter Count",
+    "chapters": "{count: int} ch.",
+    "cast": "Cast",
+    "preview": "Preview missing fields",
+    "checking": "Checking source...",
+    "allFilled": "✓ All main fields are already filled.",
+    "noSourceData": "no data in source",
+    "willFill": "will fill"
+  },
+  "creator": {
+    "averageScore": "Average score: {score: String}",
+    "searchOtherWorks": "Search other works",
+    "inLibrary": "In your library:",
+    "completed": "Completed:"
+  },
+  "voice": "voice"
+}

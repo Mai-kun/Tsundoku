@@ -1,9 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/MediaFilesSection.svelte`.
-///
-/// Вложения тайтла: прикрепление (file-picker за фасадом), открытие в
-/// системной программе, скачивание (saveFile-фасад), удаление через
-/// confirmDialog. Drag&drop-зона ⏭️ (фасад дропа — долг, решение #51).
 library;
 
 import 'dart:typed_data';
@@ -21,12 +15,10 @@ import '../../../shared/types/index.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/toast.dart';
 
-/// Файловая секция (1-в-1 с MediaFilesSection.svelte).
 class MediaFilesSection extends ConsumerStatefulWidget {
   final String mediaId;
   final List<MediaAttachment> attachments;
 
-  /// После мутации — родитель перечитывает карточку.
   final void Function()? onChanged;
 
   const MediaFilesSection({
@@ -45,7 +37,6 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
   String? _busyId;
   bool _isDragging = false;
 
-  // BOOK_FILE_RE / ARCHIVE_RE / DOCUMENT_RE — 1-в-1 с <script module>.
   static final RegExp _bookFileRe =
       RegExp(r'\.(epub|fb2|fb2\.zip|mobi|azw3?|djvu?)$', caseSensitive: false);
   static final RegExp _archiveRe =
@@ -131,9 +122,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
   }
 
   Future<void> _download(MediaAttachment attachment) async {
-    // Браузерный anchor download в Svelte; во Flutter: байты через dio →
-    // saveFile-фасад (Content-Disposition не нужен — имя приходит в
-    // attachment.fileName).
+    // The attachment already supplies the download name.
     final bytes = await ref
         .read(apiClientProvider)
         .downloadMediaFile(widget.mediaId, attachment.id);
@@ -295,7 +284,6 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
   }
 }
 
-/// Кнопка прикрепления: size-8, спиннер при загрузке.
 class _AttachButton extends StatefulWidget {
   final bool uploading;
   final String label;
@@ -366,7 +354,6 @@ class _AttachButtonState extends State<_AttachButton> {
   }
 }
 
-/// Строка вложения: иконка по расширению, имя/размер, open/download/delete.
 class _FileRow extends StatefulWidget {
   final MediaAttachment attachment;
   final TsundokuTheme th;
@@ -481,9 +468,8 @@ class _FileRowState extends State<_FileRow> {
   }
 }
 
-/// Иконочная кнопка вложения: size-8, border-white/5, danger-вариант.
 class _FileIconButton extends StatefulWidget {
-  final IconData? icon; // null → busy-спиннер
+  final IconData? icon;
   final bool busy;
   final String tooltip;
   final bool danger;

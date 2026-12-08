@@ -1,10 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "update").
 ///
-/// Вкладка «Обновление»:
-/// - Проверка наличия обновлений приложения (checkAppUpdate).
-/// - Отображение текущей версии, новой версии (current → latest), release notes.
-/// - Живой прогресс-бар скачивания/распаковки (GET /api/system/updates/progress каждые 200 мс),
-///   автообновление в 1 клик (applyAppUpdate) и ожидание перезапуска бэкенда (waitForBackendRestart).
+/// Check releases, poll installation progress, and wait for the server to restart after applying an update.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -205,9 +201,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       if (version.isEmpty ||
           version == _normalizeVersionTag(update.currentVersion)) {
         setState(() {
-          _applyError = t.$meta.locale == AppLocale.ru
-              ? 'Запущенная версия не изменилась.'
-              : 'The running version did not change.';
+          _applyError = t.settingsModal.update.runningVersionDidNotChange;
         });
         return;
       }
@@ -394,9 +388,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
         : null;
     final featuredVersion = offeredVersion ?? currentVersion;
     final featured = releases.remove(featuredVersion);
-    final missingNotes = t.$meta.locale == AppLocale.ru
-        ? 'Описание релиза отсутствует.'
-        : 'No release notes are available.';
+    final missingNotes = t.settingsModal.update.noReleaseNotes;
     final historyLimit = offeredVersion == null && featured != null ? 4 : 5;
     final historyItems = _buildHistoryEntries(releases)
         .take(historyLimit)
@@ -884,9 +876,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   Expanded(
                                     child: Text(
                                       progress == null
-                                          ? (t.$meta.locale == AppLocale.ru
-                                                ? 'Подготовка обновления…'
-                                                : 'Preparing update…')
+                                          ? (t.settingsModal.update.preparingUpdate)
                                           : _resolveStageLabel(
                                               t,
                                               progress.stage,

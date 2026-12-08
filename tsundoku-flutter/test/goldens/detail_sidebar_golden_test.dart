@@ -91,7 +91,6 @@ void main() {
               onWatchedOnInput: (_) {},
               onWatchedOnDirty: () {},
               onSaveWatchedOn: () async {},
-              platformOptions: const ['PC', 'Mobile'],
               onSelectPlatform: (_) async {},
               refreshBusy: false,
               refreshError: null,

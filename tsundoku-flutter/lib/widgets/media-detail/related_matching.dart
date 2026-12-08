@@ -1,42 +1,36 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/relatedMatching.ts`.
-///
-/// Умный матчинг внешней relation-записи с тайтлом библиотеки. Каскад:
-/// 1. External ID (item.externalId === rel.id)
-/// 2. Оригинальное название (японское/нативное)
-/// 3. Ромадзи
-/// 4. Нормализованный кросс-матч всех вариантов
-/// 5. Базовый тайтл без movie/film-маркеров (когда оба — фильмы)
+/// Matches related entries by external ID, exact or normalized title variants, then film
+/// title markers.
 library;
 
+import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/types/index.dart' show MediaDetail, MediaItem;
 import 'detail_types.dart' show RelatedEntry;
 
-/// Нормализация названия: без пунктуации/пробелов/не-алфавитных символов с
-/// сохранением латиницы, кириллицы, канзи, хираганы и катаканы.
+/// Remove punctuation and whitespace while retaining Latin, Cyrillic, and Japanese title
+/// characters.
 String normalizeTitle(String? s) {
   return (s ?? '')
       .toLowerCase()
-      .replaceAll(RegExp(r'[・\u30fb\u3000-\u303f\uff00-\uffef]'), '')
-      .replaceAll(RegExp(r'[^a-zа-я0-9\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]'), '')
+      .replaceAll(RegExp(legacy.relatedPunctuationPattern), '')
+      .replaceAll(RegExp(legacy.relatedNonTitleCharacterPattern), '')
       .trim();
 }
 
-/// Является ли строка/формат маркером фильма.
 bool hasMovieMarker(String? s) {
   if (s == null || s.isEmpty) return false;
   return RegExp(r'\b(movie|the\s+movie|film|the\s+film)\b', caseSensitive: false)
           .hasMatch(s) ||
-      RegExp(r'(фильм|полнометраж)', caseSensitive: false).hasMatch(s) ||
+      RegExp(legacy.movieMarkerPattern, caseSensitive: false).hasMatch(s) ||
       RegExp(r'(劇場版|映画)').hasMatch(s);
 }
 
-/// Убирает movie/film-маркеры и артикли для базового сравнения названий.
+/// Remove film markers and articles before comparing base titles.
 String stripMovieMarker(String? s) {
   if (s == null || s.isEmpty) return '';
   return s
       .replaceAll(RegExp(r'\b(the\s+movie|movie|the\s+film|film)\b', caseSensitive: false), '')
       .replaceAll(
-          RegExp(r'(фильм|фильм\s+\d+|полнометражный\s+фильм|полнометражка)',
+          RegExp(legacy.movieTitleSuffixPattern,
               caseSensitive: false),
           '')
       .replaceAll(RegExp(r'(劇場版|映画)'), '')
@@ -50,7 +44,6 @@ String? _readItemRomaji(MediaItem item) {
   return (val != null && val.isNotEmpty) ? val : null;
 }
 
-/// Матчинг relation-записи с тайтлом библиотеки (каскад 1–5, см. шапку).
 bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
   // 1. External ID match
   final itemExternalId = item.externalId?.trim();
@@ -62,9 +55,7 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
     return true;
   }
 
-  // TS: `(item as { originalTitle?: string | null }).originalTitle` —
-  // поле декларировано только в detail-интерфейсе; в рантайме его носят
-  // detail-объекты. Dart-эквивалент — проверка подтипа.
+  // Only MediaDetail carries the original title used in this comparison.
   final itemOrig = item is MediaDetail ? item.originalTitle?.trim() : null;
   final relOrig = rel.originalTitle?.trim();
   final itemRomaji = _readItemRomaji(item);
@@ -112,7 +103,7 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
     }
   }
 
-  // 5. Movie / Film marker match: когда ОБА — фильмы
+  // Compare base titles without film markers only when both entries are films.
   final itemIsMovie = item.type.wire == 'movie' ||
       hasMovieMarker(item.title) ||
       hasMovieMarker(itemRomaji);
@@ -139,7 +130,6 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
   return false;
 }
 
-/// Ищет matching-тайтл библиотеки для внешней relation-записи.
 MediaItem? findMatchingLocal(RelatedEntry rel, List<MediaItem>? library) {
   if (library == null || library.isEmpty) return null;
   try {

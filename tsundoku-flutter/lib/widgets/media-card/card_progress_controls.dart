@@ -1,9 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/CardProgressControls.svelte`.
-///
-/// Степпер прогресса в hover-слое карточки: две графитовые кнопки ± 28×28px
-/// (rounded-md, border-white/10, bg-[#1a202c]/90, hover-[#252d3d],
-/// active-[#2d374a], disabled 40%) + центральный лейбл tabular-nums;
-/// errorMessage ошибки запроса — под степпером.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,7 +93,6 @@ class CardProgressControls extends ConsumerWidget {
   }
 }
 
-/// Кнопка ± : tap-эффект (active:bg-[#2d374a]) через hover/press-состояние.
 class _StepButton extends StatefulWidget {
   final String semanticLabel;
   final bool disabled;
@@ -142,7 +135,7 @@ class _StepButtonState extends State<_StepButton> {
           child: Container(
             width: 28, // h-7 w-7
             height: 28,
-            padding: const EdgeInsets.all(7), // 14px иконка в 28px кнопке
+            padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
               color: pressed
                   ? const Color(0xFF2D374A) // active:bg-[#2d374a]

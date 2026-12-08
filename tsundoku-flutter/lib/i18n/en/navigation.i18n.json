@@ -1,5 +1,6 @@
 {
   "anime": "Anime",
+  "appName": "Tsundoku",
   "book": "Books",
   "brand": "Media tracker",
   "calendar": "Calendar",
@@ -16,5 +17,7 @@
   "settings": "Settings",
   "stats": "Statistics",
   "toolsLabel": "Tools",
-  "tvshow": "TV Shows"
+  "tvshow": "TV Shows",
+  "presetComics": "Comics",
+  "presetLightNovels": "Light Novels"
 }

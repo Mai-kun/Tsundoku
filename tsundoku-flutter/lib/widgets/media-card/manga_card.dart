@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/MangaCard.svelte`.
-///
-/// Манга-карточка: подзаголовок автор → mangaFormat → types.manga; hover-
-/// степпер глав из канонического totalChapters (то же поле, что у
-/// «Характеристик»); неизвестный total → «—» вместо вводящего в заблуждение 0.
+/// Uses the same total chapter count as the detail view.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +40,7 @@ class _MangaCardState extends ConsumerState<MangaCard> {
       getOnStatusChange: () => widget.props.onStatusChange,
       showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
       ref: ProviderScope.containerOf(context),
-      onChange: _onControllerChanged, // решение #36
+      onChange: _onControllerChanged,
     ));
     _progress!.addChangeListener(_onControllerChanged);
   }
@@ -62,8 +58,7 @@ class _MangaCardState extends ConsumerState<MangaCard> {
     final t = ref.watch(tProvider);
     final item = widget.props.item;
 
-    // Same canonical `totalChapters` the detail screen reads, so the card and
-    // "Характеристики" can never disagree.
+    // Keep the card and the detail view on the same chapter total.
     final totalChapters =
         (item.totalChapters != null && item.totalChapters! > 0)
             ? item.totalChapters

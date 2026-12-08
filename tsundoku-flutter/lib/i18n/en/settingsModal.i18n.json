@@ -89,7 +89,8 @@
     "title": "API & Access",
     "updatedToast": "Token permissions updated",
     "warningText": "Be sure to copy this token now. For security reasons, you will never be able to see it again!",
-    "warningTitle": "Warning!"
+    "warningTitle": "Warning!",
+    "invalidExpirationDays": "Enter a valid number of days (a positive whole number)."
   },
   "appearance": {
     "accentColorDescription": "Choose the primary color palette and interface accents",
@@ -106,7 +107,9 @@
     "languageDescription": "Choose the primary language for controls and navigation",
     "@languageTitle": "Section title for selecting interface language in Appearance settings",
     "languageTitle": "Interface Language",
-    "title": "Appearance"
+    "title": "Appearance",
+    "russianLanguageName": "Русский",
+    "englishLanguageName": "English"
   },
   "backup": {
     "cancelButton": "Cancel",
@@ -160,7 +163,10 @@
     "transferImporting": "Applying…",
     "transferImportSuccess": "Settings applied",
     "transferImportSuccessDesc": "settings.jsonc has been applied here and on the server.",
-    "transferImportInvalid": "The file is not valid JSON/JSONC."
+    "transferImportInvalid": "The file is not valid JSON/JSONC.",
+    "emptyArchive": "The selected archive is empty.",
+    "transferExport": "Export",
+    "transferImport": "Import"
   },
   "closeBehavior": {
     "@ask": "Radio option title to prompt on window close",
@@ -209,7 +215,11 @@
     "mangaSpeedValidation": "Manga reading speed must be between 0.5 and 30.0 min/ch",
     "saveButton": "Save",
     "savedToast": "Reading speed settings saved successfully",
-    "title": "Reading Speed"
+    "title": "Reading Speed",
+    "bookPageMinutesCaption": "Default: 1.5 min/p. · Range: 0.2–10.0",
+    "bookPageMinutesUnit": "min/p.",
+    "mangaChapterMinutesCaption": "Default: 6.0 min/ch. · Range: 0.5–30.0",
+    "mangaChapterMinutesUnit": "min/ch."
   },
   "search": {
     "dragHint": "Drag to reorder",
@@ -246,9 +256,26 @@
     "prioritySaved": "Source priority saved",
     "saved": "Order saved",
     "sourcePriorityHint": "If no results are found in the primary source, search automatically falls back to the next one.",
-    "sourcePriorityTitle": "Source priority by media type"
+    "sourcePriorityTitle": "Source priority by media type",
+    "kinopoisk": "Kinopoisk",
+    "offlineDatabase": "Offline Database"
   },
   "sources": {
+    "browserSession": {
+      "active": "Session active",
+      "activeFor": "{source: String} session active:",
+      "detected": "Picked up {source: String} authorization from the browser",
+      "detect": "Pick up the browser session",
+      "fallbackHint": "Sign in to {site: String} in your browser and try again",
+      "manualInput": "Enter the token manually",
+      "notFound": "No {source: String} session found in browsers",
+      "refresh": "Refresh the browser session",
+      "simklClientId": "simkl.com client ID",
+      "simklHint": "Sign in to simkl.com in your browser to pick up the session token automatically.",
+      "socialLibHint": "Search does not require a key. Sign in to access the 18+ catalog and your bookmarks.",
+      "socialLibToken": "Bearer token (accessToken from lib.social)",
+      "socialLibTokenBadge": "Optional token (18+ / bookmarks)"
+    },
     "currentKey": "Current key:",
     "@currentKeyColon": "Prefix label before masked API key",
     "currentKeyColon": "Current key: ",
@@ -294,7 +321,11 @@
       "@testSearchBtn": "Short button label to run a test search against a local offline database",
       "testSearchBtn": "Test",
       "testSearchTooltip": "Test database search",
-      "title": "Local Offline Databases (Layer 0)"
+      "title": "Local Offline Databases (Layer 0)",
+      "titleCount(param=count)": {
+        "one": "{count: num} title",
+        "other": "{count: num} titles"
+      }
     },
     "optionalKey": "API key optional",
     "optionalKeyHint": "API key is optional (search, covers & achievements work without it). Only needed for importing your library by SteamID",
@@ -307,6 +338,7 @@
     "proxy": {
       "description": "Selective proxying of external sources: HTTP/HTTPS/SOCKS5. Local addresses are never proxied.",
       "enabledLabel": "Proxy enabled",
+      "latency": "{value: num} ms",
       "needsUrlFirst": "Set and save the proxy URL first",
       "passwordLabel": "Password (optional)",
       "passwordPlaceholder": "Enter proxy password...",
@@ -372,7 +404,17 @@
     "@searchCacheStats": "Search cache disk usage line showing {entries}, {images}, and {size}",
     "searchCacheStats": "Entries: {entries: num} · Images: {images: num} · On disk: {size: String}",
     "searchCacheTitle": "Search Query Cache",
-    "title": "Data Storage"
+    "title": "Data Storage",
+    "settingsFile": "Settings file (settings.jsonc)",
+    "storageConfigFile": "Storage config (storage.json)",
+    "clientLocalSettings": "Client local settings",
+    "maintenance": "Maintenance",
+    "pathCopied": "Path copied",
+    "copyPathHint": "Click to copy path",
+    "devSandboxNotice": "Dev Sandbox is active. Data, database, covers, and logs are stored in the project’s data-dev folder. Writes to the user’s system folder are disabled.",
+    "currentDataLocation": "Current data location:",
+    "nextDataLocation": "New location (data will move here after saving):",
+    "searchCacheSummary": "{entries: int} entries, {images: int} images ({size: String})"
   },
   "tabs": {
     "apiTokens": "API & Access",
@@ -420,6 +462,51 @@
       "unsupportedOs": "Auto-update is not supported on this OS — download manually"
     },
     "upToDate": "You are running the latest version.",
-    "updateAvailable": "Update available: {current: String} → {latest: String}"
+    "updateAvailable": "Update available: {current: String} → {latest: String}",
+    "runningVersionDidNotChange": "The running version did not change.",
+    "noReleaseNotes": "No release notes are available.",
+    "preparingUpdate": "Preparing update…"
+  },
+  "sections": {
+    "general": {
+      "title": "General",
+      "description": "Language, appearance, sidebar, and reading pace."
+    },
+    "sources": {
+      "title": "Sources and search",
+      "description": "Where the app gets its data and the order it searches in."
+    },
+    "data": {
+      "title": "Library and data",
+      "description": "Where your library lives and how to move, back up, or clear it."
+    },
+    "access": {
+      "title": "Servers and access",
+      "description": "Which server the app connects to and who can access it remotely."
+    },
+    "app": {
+      "title": "Application",
+      "description": "Window behavior, confirmations, and updates."
+    },
+    "providers": "Providers",
+    "priorityAndOrder": "Priority and order",
+    "networkAndOfflineDatabases": "Network and offline databases",
+    "backupsAndExport": "Backups and export",
+    "searchHint": "Search settings",
+    "noSettingsFound": "No settings found",
+    "clearSearch": "Clear search",
+    "applicationGroup": "Application",
+    "contentGroup": "Content",
+    "systemGroup": "System",
+    "appearanceSearchTerms": "language icon sidebar subcategories",
+    "sourcesSearchTerms": "sources API keys web scrapers",
+    "searchSearchTerms": "categories search order sources",
+    "networkSearchTerms": "proxy offline mode databases",
+    "storageSearchTerms": "storage location folder cache franchises maintenance",
+    "backupSearchTerms": "backup restore reset library settings JSON CSV",
+    "apiTokensSearchTerms": "servers connections token authorization",
+    "desktopSearchTerms": "window tray quit confirmations",
+    "updateSearchTerms": "version install updates",
+    "readingSearchTerms": "speed books manga reading"
   }
 }

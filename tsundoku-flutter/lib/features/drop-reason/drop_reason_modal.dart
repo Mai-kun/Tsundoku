@@ -169,7 +169,6 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
     if (!identical(target, _lastTarget)) _initFromTarget(target);
 
     final t = ref.watch(tProvider);
-    final isRu = t.$meta.locale == AppLocale.ru;
     final options = getDropReasonsForMediaType(target.type, isAnime: target.isAnime);
 
     return TsundokuModal(
@@ -289,7 +288,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                               : null,
                         ),
                         child: Text(
-                          isRu ? option.labelRu : option.labelEn,
+                          option.label(t),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: active ? FontWeight.w500 : FontWeight.normal,

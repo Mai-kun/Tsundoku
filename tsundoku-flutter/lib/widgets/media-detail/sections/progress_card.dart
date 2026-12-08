@@ -1,10 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/sections/ProgressCard.svelte`.
-///
-/// Карточка прогресса: SVG-кольцо с процентами, большой счётчик (tap →
-/// ручной ввод), иерархия кнопок (− / +1 / +5 / Start), трек прогресса
-/// (сегменты при малых total, непрерывный бар + drag-установка при больших),
-/// milestone-точки 25/50/75/100, блок времени (мин/единица), pace-чипы с
-/// оценкой даты завершения, completed-итог.
 library;
 
 import 'dart:async';
@@ -24,17 +17,11 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/utils/ui_settings.dart';
 
-/// Категорийные акценты карточки: плоские цвета, без градиентов/glow
-/// (deslop-проверка в Svelte следит за этим намеренно).
 enum ProgressAccent { indigo, amber, teal, theme }
 
-/// Часы для оценки «закончите ~дата»: goldens флеймились на границе суток,
-/// потому что эталон снимался с вчерашней датой. Тесты фиксируют дату через
-/// этот шов (visibleForTesting), рантайм использует DateTime.now.
 @visibleForTesting
 DateTime Function() readingFinishClock = DateTime.now;
 
-/// Цветовой набор акцента (аналог ACCENTS-записи в Svelte).
 class ProgressAccentColors {
   final Color text;
   final Color stroke;
@@ -132,11 +119,13 @@ const double _ringRadius = 48;
 const int _segmentLimit = 36;
 const List<int> _milestones = [25, 50, 75];
 
-/// Карточка прогресса (1-в-1 с ProgressCard.svelte).
 class ProgressCard extends ConsumerStatefulWidget {
   /// Uppercase section label: episodes / chapters / pages / hours.
   final String label;
   final int value;
+
+  /// Localized counter text, when the value needs an inflected unit.
+  final String? counterText;
 
   /// 0 means «unknown» (games): no ring, no bar, no time math.
   final int total;
@@ -149,8 +138,6 @@ class ProgressCard extends ConsumerStatefulWidget {
   final String doneLabel;
   final String remainLabel;
 
-  /// Minutes per unit; null disables the whole time block (games).
-  /// double — bookPageMinutes = 1.5 страницы/мин в Svelte.
   final double? minsPerUnit;
 
   /// Singular noun for the pacing caption: episode / chapter / page.
@@ -158,8 +145,7 @@ class ProgressCard extends ConsumerStatefulWidget {
   final List<int> paceOptions;
   final int paceDefault;
 
-  /// Ключ персистентного темпа в settings.jsonc (episode/chapter/page);
-  /// null — темп не сохраняется.
+  /// A null preference key disables pace persistence.
   final String? paceKind;
   final String startHint;
   final String? finishedAt;
@@ -173,6 +159,7 @@ class ProgressCard extends ConsumerStatefulWidget {
     super.key,
     required this.label,
     required this.value,
+    this.counterText,
     required this.total,
     required this.percent,
     required this.unitShort,
@@ -197,8 +184,6 @@ class ProgressCard extends ConsumerStatefulWidget {
 }
 
 class _ProgressCardState extends ConsumerState<ProgressCard> {
-  /// The default pace is read once: the chip selection is user state, not a
-  /// live derivation. Сохранённый темп (settings.jsonc) перекрывает дефолт.
   late int _pace = widget.paceKind == null
       ? widget.paceDefault
       : ref
@@ -211,8 +196,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   @override
   void didUpdateWidget(covariant ProgressCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // total может прийти с задержкой — контекст редактирования сбрасывать не
-    // нужно (Svelte ведёт себя так же: стейт живёт своей жизнью).
+    // A delayed total must not interrupt an active edit.
   }
 
   double get _pct => math.min(100, math.max(0, widget.percent));
@@ -282,7 +266,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
     final date = DateTime.tryParse(finishedAt);
     if (date == null) return null;
     initializeDateFormatting(locale.wire, null);
-    // dateStyle: medium ≈ 'd MMM y' (ru: «6 апр. 1997 г.»).
     return DateFormat('d MMM y', locale.wire).format(date);
   }
 
@@ -362,7 +345,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Header zone: кольцо + счётчик + иерархия кнопок.
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -457,9 +439,10 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                             onCancel: () => setState(() => _isEditing = false),
                           )
                         else
-                          _CounterButton(
+                          _ProgressCounter(
                             value: widget.value,
-                            locale: locale,
+                            text: widget.counterText ??
+                                formatNumber(widget.value, locale),
                             title: t.progress.manualInputTitle,
                             onTap: _startEditing,
                           ),
@@ -482,17 +465,13 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 ),
               ),
               const SizedBox(width: 16), // gap-4
-              // Control hierarchy: quiet −, filled +1, outlined +5; пустая
-              // карточка — один Start (+1).
               Wrap(
                 spacing: 6, // gap-1.5
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (isCompleted) ...[
                     _QuietButton(
-                      icon: LucideIcons.minus,
                       label: t.card.decrement,
-                      accent: a,
                       disabled: widget.value <= 0,
                       onTap: () => widget.onStep(-1),
                     ),
@@ -504,9 +483,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     ),
                   ] else ...[
                     _QuietButton(
-                      icon: LucideIcons.minus,
                       label: t.card.decrement,
-                      accent: a,
                       disabled: widget.value <= 0,
                       onTap: () => widget.onStep(-1),
                     ),
@@ -547,8 +524,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               ),
             ),
 
-          // 2. Progress track: сегменты для малых total, непрерывный бар +
-          // drag для длинных; milestone-точки 25/50/75/100%.
           if (widget.total > 0) ...[
             const SizedBox(height: 16), // space-y-4
             // role="slider": aria-valuenow/min/max.
@@ -593,8 +568,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                                     color: i < widget.value
                                         ? a.fill
                                         : i == widget.value
-                                            ? a.fillSoft // animate-pulse ⏭️ (тон-пульс)
-                                            : const Color(0xFF222836), // заметный трек
+                                            ? a.fillSoft
+                                            : const Color(0xFF222836),
                                   ),
                                 ),
                               ),
@@ -605,7 +580,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           borderRadius: BorderRadius.circular(999),
                           child: Container(
                             height: 10, // h-2.5
-                            color: const Color(0xFF222836), // заметный трек прогресс-бара
+                            color: const Color(0xFF222836),
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: AnimatedContainer(
@@ -690,7 +665,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             ),
           ],
 
-          // 3. Bottom zone: приглашение начать, блок времени + pace, итог.
           if (_isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 16), // space-y-4
@@ -884,8 +858,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   }
 }
 
-/// SVG-кольцо (viewBox 104×104, -rotate-90): трек white/0.07 + дуга
-/// stroke-dasharray/offset с переходом 300ms.
 class _RingPainter extends CustomPainter {
   final double percent;
   final Color stroke;
@@ -907,7 +879,6 @@ class _RingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = stroke;
     final rect = Rect.fromCircle(center: center, radius: _ringRadius);
-    // -rotate-90: старт дуги сверху; доля = pct/100.
     canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * percent / 100, false,
         progressPaint);
   }
@@ -917,35 +888,49 @@ class _RingPainter extends CustomPainter {
       oldDelegate.percent != percent || oldDelegate.stroke != stroke;
 }
 
-/// Большой счётчик (counter-pop анимация 180ms при смене значения).
-class _CounterButton extends StatelessWidget {
+class _ProgressCounter extends StatefulWidget {
   final int value;
-  final Locale locale;
+  final String text;
   final String title;
   final VoidCallback onTap;
 
-  const _CounterButton({
+  const _ProgressCounter({
     required this.value,
-    required this.locale,
+    required this.text,
     required this.title,
     required this.onTap,
   });
 
   @override
+  State<_ProgressCounter> createState() => _ProgressCounterState();
+}
+
+class _ProgressCounterState extends State<_ProgressCounter> {
+  bool _hasValueChanged = false;
+
+  @override
+  void didUpdateWidget(covariant _ProgressCounter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      _hasValueChanged = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: title,
+      message: widget.title,
       child: GestureDetector(
-        onTap: onTap,
+        onTap: widget.onTap,
         child: TweenAnimationBuilder<double>(
-          key: ValueKey(value), // {#key value} → pop на каждой смене
-          tween: Tween(begin: 1.12, end: 1.0),
+          key: ValueKey(widget.value),
+          tween: Tween(begin: _hasValueChanged ? 1.12 : 1.0, end: 1.0),
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           builder: (context, scale, child) =>
               Transform.scale(scale: scale, child: child),
           child: Text(
-            formatNumber(value, locale),
+            widget.text,
             style: const TextStyle(
               fontSize: 38, // text-[38px]
               height: 1.0, // leading-none
@@ -960,7 +945,6 @@ class _CounterButton extends StatelessWidget {
   }
 }
 
-/// Поле ручного ввода: h-10 w-24, 28px, autofocus + select.
 class _EditValueField extends StatefulWidget {
   final int value;
   final int total;
@@ -982,7 +966,7 @@ class _EditValueFieldState extends State<_EditValueField> {
   late final TextEditingController _controller =
       TextEditingController(text: '${widget.value}');
   late final FocusNode _focusNode = FocusNode(onKeyEvent: (node, event) {
-    // Escape → отмена (Svelte: onkeydown Escape → isEditing = false).
+    // Escape cancels the edit without committing.
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       widget.onCancel();
@@ -994,7 +978,6 @@ class _EditValueFieldState extends State<_EditValueField> {
   @override
   void initState() {
     super.initState();
-    // onblur={commitEditing}: потеря фокуса коммитит.
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus) {
         widget.onCommit(_controller.text);
@@ -1036,18 +1019,14 @@ class _EditValueFieldState extends State<_EditValueField> {
   }
 }
 
-/// Quiet-кнопка (−): size-8, border-white/10, text-slate-400.
+/// Button for decreasing progress by one.
 class _QuietButton extends StatefulWidget {
-  final IconData icon;
   final String label;
-  final ProgressAccentColors accent;
   final bool disabled;
   final VoidCallback onTap;
 
   const _QuietButton({
-    required this.icon,
     required this.label,
-    required this.accent,
     required this.disabled,
     required this.onTap,
   });
@@ -1066,7 +1045,10 @@ class _QuietButtonState extends State<_QuietButton> {
     final th = TsundokuTheme.of(context);
     return Semantics(
       button: true,
+      excludeSemantics: true,
+      enabled: enabled,
       label: widget.label, // aria-label card.decrement
+      onTap: enabled ? widget.onTap : null,
       child: MouseRegion(
         cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         onEnter: (_) => setState(() => _hovered = true),
@@ -1097,14 +1079,17 @@ class _QuietButtonState extends State<_QuietButton> {
                     : Colors.transparent,
               ),
               child: Center(
-                child: Icon(
-                  widget.icon,
-                  size: 16,
-                  color: widget.disabled
-                      ? th.textMuted.withValues(alpha: 0.45)
-                      : _hovered
-                          ? Colors.white
-                          : th.textSecondary,
+                child: Text(
+                  '-1',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: widget.disabled
+                        ? th.textMuted.withValues(alpha: 0.45)
+                        : _hovered
+                            ? Colors.white
+                            : th.textSecondary,
+                  ),
                 ),
               ),
             ),
@@ -1115,7 +1100,6 @@ class _QuietButtonState extends State<_QuietButton> {
   }
 }
 
-/// Filled-кнопка (+1): buttonFill, h-8 px-3.
 class _FilledButton extends StatefulWidget {
   final String label;
   final String ariaLabel;
@@ -1189,7 +1173,6 @@ class _FilledButtonState extends State<_FilledButton> {
   }
 }
 
-/// Outlined-кнопка (+5): border accent/50, text accent, h-8 px-2.5.
 class _OutlinedButton extends StatefulWidget {
   final String label;
   final String ariaLabel;
@@ -1264,7 +1247,6 @@ class _OutlinedButtonState extends State<_OutlinedButton> {
   }
 }
 
-/// Start-кнопка пустой карточки: h-9 px-4 text-sm bold, buttonFill.
 class _StartButton extends StatefulWidget {
   final String label;
   final ProgressAccentColors accent;
@@ -1330,7 +1312,6 @@ class _StartButtonState extends State<_StartButton> {
   }
 }
 
-/// Pace-чип: компактный по содержимому, с плавным hover.
 class _PaceChip extends StatefulWidget {
   final int value;
   final bool selected;

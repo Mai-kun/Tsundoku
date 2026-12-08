@@ -1,11 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/PopoverMenu.svelte`.
-///
-/// Нативный popover → Flutter OverlayPortal (позиция в viewport-координатах,
-/// привязка к триггеру 1-в-1: bottom/bottom-start/bottom-end/top + EDGE=8
-/// clamp + флип при нехватке места снизу). Hover-режим (openOnHover) с
-/// deferred close (`closeDelay` 180ms) сохранён. Строгий прямоугольник без
-/// декоративной стрелки. 140ms fade+settle — app.css [popover] rule
-/// (решение #22).
+/// Anchors a popover to its trigger, flipping or clamping it at viewport
+/// edges. Hover mode defers closing to allow moving the pointer into the
+/// menu.
 library;
 
 import 'dart:async';
@@ -17,13 +12,12 @@ import '../theme/tsundoku_theme.dart';
 import '../theme/tsundoku_tokens.dart';
 import 'tsundoku_scroll.dart';
 
-/// Опция поповера (`PopoverOption<T>`).
+/// Selectable popover option.
 class PopoverOption<T> {
   final T value;
   final String label;
 
-  /// Опциональная иконка слева — аналог renderOption-сниппета Svelte
-  /// (FilterBar/FilterMenu рендерят иконки опций). Additive к Фазе 1.
+  /// Optional leading icon for the option row.
   final IconData? leading;
 
   const PopoverOption({required this.value, required this.label, this.leading});
@@ -32,20 +26,20 @@ class PopoverOption<T> {
 /// `"bottom" | "bottom-start" | "bottom-end" | "top"`.
 enum PopoverPlacement { bottom, bottomStart, bottomEnd, top }
 
-/// Контекст триггера (аналог snippet-параметров trigger).
+/// State passed to the trigger builder.
 class PopoverTriggerContext {
   final bool isOpen;
   const PopoverTriggerContext({required this.isOpen});
 }
 
-/// Контекст опции (renderOption).
+/// State passed to the option builder.
 class PopoverOptionContext<T> {
   final PopoverOption<T> option;
   final bool selected;
   const PopoverOptionContext({required this.option, required this.selected});
 }
 
-/// Контекст футера.
+/// State passed to the footer builder.
 class PopoverFooterContext {
   final void Function() close;
   const PopoverFooterContext({required this.close});
@@ -89,9 +83,8 @@ class PopoverCoordinator {
 const double _edge = 8;
 const double _gapBelowTrigger = 8;
 
-/// Поповер-меню с привязкой к триггеру. Триггер передаётся как builder —
-/// Flutter-эквивалент Svelte-snippet; [PopoverTriggerContext.isOpen] отражает
-/// текущее состояние.
+/// Anchored menu with a custom trigger builder.
+/// [PopoverTriggerContext.isOpen] reflects visibility.
 class TsundokuPopoverMenu<T> extends StatefulWidget {
   final String id;
   final List<PopoverOption<T>> options;
@@ -107,9 +100,7 @@ class TsundokuPopoverMenu<T> extends StatefulWidget {
   final String optionClass;
   final Widget Function(BuildContext, PopoverFooterContext)? footer;
 
-  /// Полностью кастомная строка опции — аналог renderOption-сниппета Svelte
-  /// (звёзды-избранное в DetailSidebar, иконки в меню «…»). Additive к Фазе 1
-  /// (как PopoverOption.leading). null → стандартный рендер.
+  /// Overrides the option row. A null builder uses the standard row.
   final Widget Function(BuildContext, PopoverOptionContext<T>)? optionBuilder;
   final bool initiallyOpen;
 
@@ -193,7 +184,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
 
   void _select(T value) {
     widget.onSelect(value);
-    // A single-value select closes right after picking (см. Select.svelte).
+    // A single-value select closes right after picking.
     if (!_isOpen) return;
     _hide();
   }
@@ -458,8 +449,7 @@ class _MenuOptionButton<T> extends StatelessWidget {
   }
 }
 
-/// `Select.svelte` — обёртка над TsundokuPopoverMenu: одиночный выбор с
-/// закрытием после пика (1-в-1 с handleSelect → hidePopover).
+/// Single-value select backed by a popover.
 class TsundokuSelect<T> extends StatelessWidget {
   final String id;
   final List<PopoverOption<T>> options;
@@ -467,7 +457,7 @@ class TsundokuSelect<T> extends StatelessWidget {
   final void Function(T value) onChange;
   final String placeholder;
   final bool disabled;
-  /// aria-label для триггера; по умолчанию — label выбранного.
+  /// Trigger accessibility label. Defaults to the selected option's label.
   final String? label;
   final bool matchTriggerWidth;
   final double? width;
@@ -494,7 +484,7 @@ class TsundokuSelect<T> extends StatelessWidget {
             placeholder;
 
     return AbsorbPointer(
-      absorbing: disabled, // disabled: тапы поглощаются, меню не открывается
+      absorbing: disabled, // Consume taps while the trigger is disabled.
       child: TsundokuPopoverMenu<T>(
       id: id,
       options: options,
@@ -503,13 +493,11 @@ class TsundokuSelect<T> extends StatelessWidget {
       label: label ?? selectedLabel,
       placement: PopoverPlacement.bottomStart,
       matchTriggerWidth: matchTriggerWidth,
-      // Кнопка — визуал: тап уходит в GestureDetector поповера.
-      // IgnorePointer исключает кнопку из арены (🐛 #6 — до фикса селектор
-      // не открывался: TextButton выигрывал арену у GestureDetector).
+      // The outer gesture detector opens the menu. The visual button must not
+      // consume taps.
       trigger: (context, ctx) => IgnorePointer(
-        // Кнопка всегда чисто визуальная (🐛 #6): ignoring: false пропускал
-        // хиты в TextButton с ненулевым onPressed — он выигрывал арену жестов
-        // и селектор не открывался. Disabled гейтится AbsorbPointer'ом.
+        // Keep the button outside the gesture arena. The absorbing wrapper
+        // handles disabled state.
         child: TextButton(
         onPressed: null,
         style: TextButton.styleFrom(

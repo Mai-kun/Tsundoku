@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/DetailHeader.svelte`.
-///
-/// Шапка детальной карточки: заголовок + оригинальное название, теги-бейджи,
-/// рейтинги-источники (front face — источник+score, hover face — голоса),
-/// Panel с синопсисом (раскрытие через AnimatedSize, кнопки перевода).
+/// Shows the title, original title, provider ratings, and expandable synopsis.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,20 +8,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/i18n/index.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
-import '../../shared/ui/badge.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/panel.dart';
 
-final RegExp _offlineRatingSourceRe =
-    RegExp(r'offline|офлайн', caseSensitive: false);
+bool isOfflineRatingSource(String source) {
+  final label = source.toLowerCase();
+  return locales.any(
+    (locale) => label.contains(
+      translationsFor(locale).serverConnect.offline.toLowerCase(),
+    ),
+  );
+}
 
-/// 1317 → «1.3k»; бейджу не хватает ни цифр, ни слов.
 String formatVotes(num votes) {
   if (votes >= 1000) return '${(votes / 1000).toStringAsFixed(1)}k';
   return '${votes.round()}';
 }
 
-/// Рейтинг-источник (Svelte-интерфейс RatingBadge).
 class RatingBadge {
   final String source;
   final double? score;
@@ -39,7 +38,6 @@ class DetailHeader extends ConsumerWidget {
 
   /// Romaji / original title; null for types that do not carry one.
   final String? originalTitle;
-  final List<String> tags;
   final List<RatingBadge> ratings;
   final String? synopsisText;
   final bool synopsisExpanded;
@@ -54,7 +52,6 @@ class DetailHeader extends ConsumerWidget {
     super.key,
     required this.title,
     required this.originalTitle,
-    required this.tags,
     required this.ratings,
     required this.synopsisText,
     required this.synopsisExpanded,
@@ -66,9 +63,7 @@ class DetailHeader extends ConsumerWidget {
     required this.onToggleExpand,
   });
 
-  /// Имя источника (аналог веток Svelte; inline-SVG AniList рендерит
-  /// [_AniListMark], неизвестный источник — [_StarFallback]).
-  String _sourceLabel(String src) {
+  String _sourceLabel(String src, Translations t) {
     if (src.contains('anilist')) return 'AniList';
     if (src.contains('shikimori')) return 'Shikimori';
     if (src.contains('mangadex')) return 'MangaDex';
@@ -81,7 +76,7 @@ class DetailHeader extends ConsumerWidget {
     if (src.contains('igdb')) return 'IGDB';
     if (src.contains('kitsu')) return 'Kitsu';
     if (src.contains('simkl')) return 'Simkl';
-    if (src.contains('kinopoisk')) return 'Кинопоиск';
+    if (src.contains('kinopoisk')) return t.detail.linkedSourcesKinopoisk;
     if (src.contains('imdb')) return 'IMDb';
     if (src.contains('thetvdb') || src.contains('tvdb')) return 'TVDB';
     if (src.contains('mangaupdate')) return 'MangaUpdates';
@@ -89,7 +84,6 @@ class DetailHeader extends ConsumerWidget {
     return '';
   }
 
-  /// Цвет бейджа источника (sourceBadgeClasses из mediaLabels).
   SourceBadgeColors _sourceColors(String src) => sourceBadgeClasses(src);
 
   @override
@@ -98,7 +92,7 @@ class DetailHeader extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
 
     final visibleRatings = ratings
-        .where((r) => !_offlineRatingSourceRe.hasMatch(r.source))
+        .where((r) => !isOfflineRatingSource(r.source))
         .toList();
 
     final hasSynopsis = synopsisText != null && synopsisText!.isNotEmpty;
@@ -132,40 +126,23 @@ class DetailHeader extends ConsumerWidget {
               ),
             ),
           ),
-        const SizedBox(height: 8),
-        // ul.flex.flex-wrap.gap-2 — теги-бейджи (rounded-full px-3 py-1).
-        Wrap(
-          spacing: 8, // gap-2
-          runSpacing: 8,
-          children: [
-            for (final tag in tags)
-              TsundokuBadge(
-                tone: BadgeTone.accent,
-                size: BadgeSize.sm,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                borderRadius: 999, // rounded-full
-                child: Text(tag),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10), // gap-2.5 → блок рейтингов ниже
-        // div.flex.flex-wrap.items-center.gap-2.5 — рейтинги-источники.
-        Wrap(
-          spacing: 10, // gap-2.5
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center, // items-center
-          children: [
-            for (final rating in visibleRatings)
-              _RatingBadgeWidget(
-                rating: rating,
-                sourceLabel: _sourceLabel(rating.source.toLowerCase()),
-                colors: _sourceColors(rating.source.toLowerCase()),
-              ),
-          ],
-        ),
+        if (visibleRatings.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final rating in visibleRatings)
+                _RatingBadgeWidget(
+                  rating: rating,
+                  sourceLabel: _sourceLabel(rating.source.toLowerCase(), t),
+                  colors: _sourceColors(rating.source.toLowerCase()),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
-        // Panel.space-y-2 с синопсисом.
         TsundokuPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,8 +245,6 @@ class DetailHeader extends ConsumerWidget {
   }
 }
 
-/// Синопсис: clamp 4 строки (collapsed), раскрытие через
-/// AnimatedSize (grid-rows 0fr→1fr из Svelte).
 class _SynopsisText extends StatelessWidget {
   final String text;
   final bool expanded;
@@ -305,7 +280,6 @@ class _SynopsisText extends StatelessWidget {
   }
 }
 
-/// Рейтинг-бейдж: front face (источник+score) / hover face (голоса).
 class _RatingBadgeWidget extends StatefulWidget {
   final RatingBadge rating;
   final String sourceLabel;
@@ -359,7 +333,6 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
-              // Front face: source + score (уезжает вверх и тает при hover).
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
@@ -380,8 +353,6 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                           const SizedBox(width: 6), // gap-1.5
                         ],
                         if (!known) ...[
-                          // Неизвестный источник: Star + сырое имя (#26 —
-                          // шрифт-иконка без fill).
                           Icon(LucideIcons.star,
                               size: 13, color: widget.colors.text),
                           const SizedBox(width: 6), // gap-1.5
@@ -415,7 +386,6 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                   ),
                 ),
               ),
-              // Hover face: голоса (заезжает снизу при hover).
               if (hasVotes)
                 Positioned.fill(
                   child: AnimatedOpacity(
@@ -458,8 +428,6 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
   }
 }
 
-/// Inline-SVG AniList-марки из Svelte (viewBox 0 0 24 24, fill currentColor):
-/// точный путь 1-в-1, масштаб 14/24.
 class _AniListMark extends StatelessWidget {
   final Color color;
 
@@ -498,7 +466,6 @@ class _AniListPainter extends CustomPainter {
       ..lineTo(9.345, 2.014)
       ..lineTo(12.924, 2.014)
       ..close()
-      // m-.897 8.358L10.37 6.452l-1.65 3.92h3.307z (от старта 2-го субпути)
       ..moveTo(12.027, 10.372)
       ..lineTo(10.37, 6.452)
       ..lineTo(8.72, 10.372)

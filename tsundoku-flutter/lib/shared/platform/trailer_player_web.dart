@@ -1,10 +1,13 @@
 import 'dart:ui_web' as ui_web;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
-class EmbeddedTrailerPlayer extends StatefulWidget {
+import '../i18n/index.dart';
+
+class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
   final String videoId;
   final String title;
   final VoidCallback onOpenExternal;
@@ -19,10 +22,10 @@ class EmbeddedTrailerPlayer extends StatefulWidget {
   });
 
   @override
-  State<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
+  ConsumerState<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
 }
 
-class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
+class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
   static int _nextInstanceId = 0;
   late final String _viewType;
 
@@ -37,7 +40,7 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
       final iframe =
           web.document.createElement('iframe') as web.HTMLIFrameElement;
       iframe.src = embedUrl;
-      iframe.title = '${widget.title} trailer';
+      iframe.title = ref.read(tProvider).common.trailerFrameTitle(title: widget.title);
       iframe.style.border = '0';
       iframe.style.width = '100%';
       iframe.style.height = '100%';
@@ -64,14 +67,14 @@ class _EmbeddedTrailerPlayerState extends State<EmbeddedTrailerPlayer> {
   }
 }
 
-class _ExternalOpenChip extends StatelessWidget {
+class _ExternalOpenChip extends ConsumerWidget {
   final VoidCallback onTap;
   const _ExternalOpenChip({required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Tooltip(
-      message: 'Открыть в браузере',
+      message: ref.watch(tProvider).common.openInBrowser,
       child: Material(
         color: Colors.black.withAlpha(153),
         borderRadius: BorderRadius.circular(8),

@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/CardTitleBlock.svelte`.
-///
-/// Заголовок + единственная приглушённая строка (платформа/автор/тип).
-/// TS-проп `onOpen` объявлен, но не деструктурируется в let {…} — мёртвый API,
-/// не переносился (аналог решения #28).
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +39,7 @@ class CardTitleBlock extends StatelessWidget {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch, // min-w-0 (обрезка в flex)
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (deferTooltip)
           _LazyTitleTooltip(message: tooltipMessage, child: titleText)

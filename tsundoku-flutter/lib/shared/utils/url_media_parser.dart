@@ -1,7 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/urlMediaParser.ts`.
-///
-/// Парсинг URL внешних источников в (source, externalId, type) по списку
-/// regex-правил + классификация строки поиска (URL/ISBN-бейдж).
+/// Extracts provider, media ID, and type from supported URLs. Also recognizes
+/// ISBN queries.
 library;
 
 const Set<String> _forbiddenSlugs = <String>{
@@ -23,7 +21,7 @@ const Set<String> _forbiddenSlugs = <String>{
 class ParsedMediaUrl {
   final String source;
   final String id;
-  final String type; // SearchMediaType — открытый строковый union.
+  final String type; // SearchMediaType accepts open wire values.
 
   const ParsedMediaUrl({
     required this.source,
@@ -50,7 +48,7 @@ String? _shikimoriId(List<String?> m) => m[1] ?? m[2];
 String? _m1LowerNoSlashes(List<String?> m) =>
     (m[1] ?? '').replaceAll(RegExp(r'[\s\-]'), '');
 
-/// extractId-правило с фильтром запрещённых слагов (LibSocial/AnimeLib/RanobeLib).
+/// Source-specific ID rule that excludes reserved slugs.
 String? Function(List<String?> m) _noForbiddenSlugs() =>
     (m) {
       final id = (m[1] ?? '').toLowerCase();
@@ -177,7 +175,7 @@ ParsedMediaUrl? parseMediaUrl(String? input) {
   for (final rule in _rules) {
     final match = rule.pattern.firstMatch(trimmed);
     if (match != null) {
-      // firstMatch/Match — группы как в TS m[1], m[2]: null для неучастия.
+      // Optional match groups are null when they did not participate.
       final groups = <String?>[
         for (var i = 0; i <= match.groupCount; i++) i == 0 ? match.input : match.group(i),
       ];

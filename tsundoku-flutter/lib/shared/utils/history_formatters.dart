@@ -1,9 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/historyFormatters.ts`.
-///
-/// Форматтеры истории: статусы/оценки/события — 1-в-1; `i18n.t` → параметр
-/// [Translations] (t); `Intl.DateTimeFormat` → `DateFormat` из intl с
-/// локалью ru/en (решение #11). HISTORY_EVENT_ICONS → IconData из
-/// lucide_icons_flutter (Icons.ts ⏭️ заменён нативно).
+/// Formats history statuses, scores, and events with Slang and Intl.
 library;
 
 import 'package:intl/date_symbol_data_local.dart';
@@ -11,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
 
+import '../i18n/generated/legacy_shared.g.dart' as legacy;
 import '../i18n/index.dart';
 import '../types/enums.dart';
 import '../types/models.dart';
@@ -63,10 +59,10 @@ String formatHistoryEventLabel(HistoryEvent event, Translations t) {
 
     case HistoryEventType.progressChanged:
       final isPages =
-          (event.oldValue?.contains('стр') ?? false) ||
+          (event.oldValue?.contains(legacy.historyPageFragment) ?? false) ||
               (event.oldValue?.contains('pp') ?? false) ||
               (event.oldValue?.contains('page') ?? false) ||
-              (event.newValue?.contains('стр') ?? false) ||
+              (event.newValue?.contains(legacy.historyPageFragment) ?? false) ||
               (event.newValue?.contains('pp') ?? false) ||
               (event.newValue?.contains('page') ?? false);
 
@@ -92,7 +88,7 @@ String formatHistoryEventLabel(HistoryEvent event, Translations t) {
   }
 }
 
-/// HISTORY_EVENT_ICONS: HistoryEventType → IconData (lucide 1-в-1).
+/// Maps history events to Lucide icons.
 const Map<HistoryEventType, IconData> historyEventIcons =
     <HistoryEventType, IconData>{
   HistoryEventType.added: LucideIcons.plus,
@@ -112,7 +108,7 @@ String formatHistoryDate(String value, Locale locale) {
 }
 
 DateFormat _dateFormat(Locale locale, String pattern) {
-  // Данные локалей инициализируются один раз (intl требует для ru).
+  // Initialize Intl locale date data before first use.
   initializeDateFormatting(locale.wire, null);
   return DateFormat(pattern, locale.wire);
 }

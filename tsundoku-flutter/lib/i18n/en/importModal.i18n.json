@@ -184,6 +184,8 @@
   "steamFileTab": "JSON file",
   "steamKeyConfigured": "✓ API key is configured on the server",
   "steamProfile": "SteamID64 or public profile URL",
+  "steamProfilePlaceholder": "https://steamcommunity.com/id/... or 76561198...",
+  "linkedAccountId": "ID: {id: String}",
   "steamProfileTab": "Public profile",
   "steamRequired": "Enter a SteamID64 or profile URL.",
   "steamSkipShortSessions": "Skip games with less than 2 hours played",
@@ -277,6 +279,43 @@
         "onHold": "On hold",
         "dropped": "Dropped"
       }
-    }
+    },
+    "unnamedList": "List",
+    "hoursShort": "{hours: String} h",
+    "notStarted": "Not started",
+    "chapterPrefix": "Ch.",
+    "episodePrefix": "Ep.",
+    "progressOfTotal": "{unit: String} {count: int} of {total: int}",
+    "visibleSelectionSummary": "{visible: int} in list · {selected: int} selected",
+    "statusFilter": "Status: {status: String}",
+    "siteFilter": "Site: {site: String}",
+    "sortDefault": "Default",
+    "sortTitle": "Title A–Z",
+    "sortSite": "Site",
+    "nothingFound": "Nothing found.",
+    "clearFilters": "Clear filters",
+    "importInstructions": "Choose what to move into your library. You can change statuses before importing.",
+    "foundCaption": "Found",
+    "selectedCaption": "Selected",
+    "searchTitleOrOriginal": "Search by title or original title",
+    "allSitesCount": "All sites ({count: int})",
+    "filterAll": "All",
+    "filterOnlyNew": "Only new",
+    "filterNeedsReview": "Needs review",
+    "removedWarning": "⚠ Removed titles will be added as “{status: String}”",
+    "importingCount(param=count)": {
+      "one": "Importing… {count: num} title",
+      "other": "Importing… {count: num} titles"
+    },
+    "nothingSelected": "Nothing selected",
+    "willImportCount(param=count)": {
+      "one": "{count: num} title will be added",
+      "other": "{count: num} titles will be added"
+    },
+    "selectGroupsOrTitles": "Select groups on the left or titles on the right",
+    "importCountButton": "Import ({count: int})",
+    "quickActions": "Quick actions",
+    "chapterUnit": "ch.",
+    "episodeUnit": "ep."
   }
 }

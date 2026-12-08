@@ -1,7 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-class EmbeddedTrailerPlayer extends StatelessWidget {
+import '../i18n/index.dart';
+
+class EmbeddedTrailerPlayer extends ConsumerWidget {
   final String videoId;
   final String title;
   final VoidCallback onOpenExternal;
@@ -16,7 +19,7 @@ class EmbeddedTrailerPlayer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       color: Colors.black,
       child: Stack(
@@ -26,9 +29,9 @@ class EmbeddedTrailerPlayer extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onOpenExternal,
               icon: const Icon(LucideIcons.externalLink, size: 15, color: Colors.white),
-              label: const Text(
-                'Открыть трейлер в браузере',
-                style: TextStyle(color: Colors.white, fontSize: 13),
+              label: Text(
+                ref.watch(tProvider).common.openTrailerInBrowser,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
             ),
           ),

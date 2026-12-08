@@ -1,9 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "reading").
 ///
-/// Вкладка «Темп чтения»:
-/// - Скорость чтения книг (мин/стр) в диапазоне 0.2 – 10.0 (дефолт 1.5)
-/// - Скорость чтения манги (мин/гл) в диапазоне 0.5 – 30.0 (дефолт 6.0)
-/// - Валидация и сохранение через `uiSettingsProvider.notifier.setReadingSpeed`
+/// Configure and validate reading speed, in minutes per page for books or minutes per chapter for manga.
 library;
 
 import 'package:flutter/services.dart';
@@ -133,7 +130,6 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final isRu = t.$meta.locale == AppLocale.ru;
     final pace = uiSettingsProvider.select(
       (s) => (book: s.bookPageMinutes, manga: s.mangaChapterMinutes),
     );
@@ -173,11 +169,9 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             id: 'book-reading-speed',
             theme: theme,
             title: t.settingsModal.reading.bookPageMinutes,
-            caption: isRu
-                ? 'По умолчанию: 1.5 мин/стр. · Диапазон: 0.2–10.0'
-                : 'Default: 1.5 min/p. · Range: 0.2–10.0',
+            caption: t.settingsModal.reading.bookPageMinutesCaption,
             controller: _bookPageController,
-            suffixText: isRu ? 'мин/стр.' : 'min/p.',
+            suffixText: t.settingsModal.reading.bookPageMinutesUnit,
             min: 0.2,
             max: 10.0,
             step: 0.1,
@@ -190,11 +184,9 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             id: 'manga-reading-speed',
             theme: theme,
             title: t.settingsModal.reading.mangaChapterMinutes,
-            caption: isRu
-                ? 'По умолчанию: 6.0 мин/гл. · Диапазон: 0.5–30.0'
-                : 'Default: 6.0 min/ch. · Range: 0.5–30.0',
+            caption: t.settingsModal.reading.mangaChapterMinutesCaption,
             controller: _mangaChapterController,
-            suffixText: isRu ? 'мин/гл.' : 'min/ch.',
+            suffixText: t.settingsModal.reading.mangaChapterMinutesUnit,
             min: 0.5,
             max: 30.0,
             step: 0.5,

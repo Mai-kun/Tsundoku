@@ -1,15 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/CalendarView.svelte`.
-///
-/// Экран календаря релизов и обновлений:
-/// - Секция дедлайнов бэклога («Успеть к релизу», горизонт 30 дней)
-/// - Панель управления: переключение месяца (< Название > с возвратом на сегодня),
-///   фильтры категорий и типов событий, кнопка сброса, экспорт .ICS,
-///   переключатель режима ячеек (Обложки / Значки в режиме сетки),
-///   переключатель вида (Сетка месяца / Лента ближайших)
-/// - Режим Ленты: группировка по дням с бейджами «Сегодня» / «Завтра»,
-///   карточки тайтлов с постерами, прогрессом, бейджами событий и кнопкой автопроверки
-/// - Режим Сетки: календарь 7 колонок (Пн..Вс) с переливающимися стопками обложек или
-///   иконками категорий, боковая панель выбранного дня с релизом, сериями и проверками
+/// Calendar grid and upcoming feed for releases, episode schedules and backlog deadlines.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -431,17 +420,14 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     }
   }
 
-  String _formatDaysLeft(int days, Locale locale) {
-    final ru = locale == Locale.ru;
-    if (days <= 0) return ru ? 'Сегодня' : 'Today';
-    if (days == 1) return ru ? 'Завтра' : 'Tomorrow';
-    return ru ? 'Через $days дн.' : 'In $days d.';
+  String _formatDaysLeft(int days, Translations t) {
+    if (days <= 0) return t.views.calendarToday;
+    if (days == 1) return t.views.calendarTomorrow;
+    return t.views.calendarInDays(days: days);
   }
 
-  String _backlogUnit(BacklogDeadlineDto item, Locale locale) {
-    if (item.type == 'manga') return locale == Locale.ru ? 'гл.' : 'ch.';
-    return locale == Locale.ru ? 'эп.' : 'ep.';
-  }
+  String _backlogUnit(BacklogDeadlineDto item, Translations t) =>
+      item.type == 'manga' ? t.views.calendarChapterUnit : t.views.calendarEpisodeUnit;
 
   String _backlogTypeLabel(String type, Translations t) {
     if (type == 'anime') return t.navigation.anime;
@@ -461,25 +447,22 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     }
   }
 
-  String? _formatBacklogBehind(BacklogDeadlineDto item, Locale locale) {
+  String? _formatBacklogBehind(BacklogDeadlineDto item, Translations t) {
     if (item.behindCount == null || item.behindCount! <= 0) return null;
-    final unit = _backlogUnit(item, locale);
-    return locale == Locale.ru
-        ? 'Осталось ${item.behindCount} $unit'
-        : '${item.behindCount} $unit left';
+    final unit = _backlogUnit(item, t);
+    return t.views.calendarBacklogRemaining(count: item.behindCount!, unit: unit);
   }
 
   String? _formatBacklogPace(
     BacklogDeadlineDto item,
     Translations t,
-    Locale locale,
   ) {
     if (item.behindCount == null ||
         item.behindCount! <= 0 ||
         item.daysLeft <= 0) {
       return null;
     }
-    final unit = _backlogUnit(item, locale);
+    final unit = _backlogUnit(item, t);
     final pacePerDay = item.behindCount! / item.daysLeft;
     if (pacePerDay >= 1) {
       final perDay = (pacePerDay * 10).ceil() / 10;
@@ -507,8 +490,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     TsundokuTheme tokens,
   ) {
     if (item.kind == CalendarEventKind.airDate) {
-      final behind = _formatBacklogBehind(item, locale);
-      final pace = _formatBacklogPace(item, t, locale);
+      final behind = _formatBacklogBehind(item, t);
+      final pace = _formatBacklogPace(item, t);
       final hasEpisode =
           item.seasonNumber != null && item.episodeNumber != null;
 
@@ -533,7 +516,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       if (hasEpisode) {
         spans.add(
           TextSpan(
-            text: ' · S${item.seasonNumber}E${item.episodeNumber}',
+            text: ' · ${t.mediaDetailUi.seasonEpisodeNumber(season: item.seasonNumber!, episode: item.episodeNumber!)}',
             style: TextStyle(color: tokens.textMuted.withAlpha(153)),
           ),
         );
@@ -550,12 +533,11 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       final blockerTitle = item.blockerTitle;
       if (blockerTitle != null) {
         final progress = _formatBlockerProgress(item, locale);
-        final prefix = locale == Locale.ru ? 'Сначала: ' : 'Finish first: ';
         return Text.rich(
           TextSpan(
             style: TextStyle(fontSize: 11, color: tokens.textMuted),
             children: [
-              TextSpan(text: '$prefix$blockerTitle'),
+              TextSpan(text: t.views.calendarFinishFirst(title: blockerTitle)),
               if (progress != null)
                 TextSpan(
                   text: ' · $progress',
@@ -580,16 +562,16 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   String _formatEventsCount(int count, Translations t) =>
       t.views.calendarEventsCount(count: count);
 
-  String? _formatItemProgress(CalendarItemDto item, Locale locale) {
+  String? _formatItemProgress(CalendarItemDto item, Locale locale, Translations t) {
     if (item.currentProgress == null) return null;
     final format = NumberFormat.decimalPattern(locale.wire);
     final cur = format.format(item.currentProgress);
     final unit = item.type == 'manga'
-        ? (locale == Locale.ru ? 'гл.' : 'ch.')
+        ? t.views.calendarChapterUnit
         : (item.type == 'tvshow' || item.isAnime == true)
-        ? (locale == Locale.ru ? 'сер.' : 'ep.')
+        ? t.views.calendarSeriesUnit
         : (item.type == 'book')
-        ? (locale == Locale.ru ? 'стр.' : 'p.')
+        ? t.views.calendarPageUnit
         : '';
 
     if (item.totalCount != null && item.totalCount! > 0) {
@@ -602,18 +584,18 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     return unit.isNotEmpty ? '$cur / — $unit' : '$cur / —';
   }
 
-  String _formatEventShortLabel(CalendarItemDto item, Locale locale) {
+  String _formatEventShortLabel(CalendarItemDto item, Translations t) {
     if (item.kind == CalendarEventKind.release) {
-      return locale == Locale.ru ? 'Релиз' : 'Release';
+      return t.views.calendarRelease;
     }
     if (item.kind == CalendarEventKind.airDate) {
       return item.details ??
           (item.seasonNumber != null && item.episodeNumber != null
               ? 'S${item.seasonNumber} E${item.episodeNumber}'
-              : (locale == Locale.ru ? 'Серия' : 'Ep.'));
+              : t.views.calendarEpisodeShort);
     }
     final days = _refreshInterval(item);
-    return locale == Locale.ru ? 'раз в $days дн.' : 'every $days d.';
+    return t.views.calendarEveryDays(days: days);
   }
 
   int _refreshInterval(CalendarItemDto item) {
@@ -853,7 +835,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                                         ),
                                       ),
                                       child: Text(
-                                        _formatDaysLeft(item.daysLeft, locale),
+                                        _formatDaysLeft(item.daysLeft, t),
                                         style: const TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
@@ -1234,8 +1216,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                       return _FeedCard(
                         item: item,
                         typeAndProgress:
-                            '${_typeLabel(item, t)}${_formatItemProgress(item, locale) != null ? ' · ${_formatItemProgress(item, locale)}' : ''}',
-                        eventLabel: _formatEventShortLabel(item, locale),
+                            '${_typeLabel(item, t)}${_formatItemProgress(item, locale, t) != null ? ' · ${_formatItemProgress(item, locale, t)}' : ''}',
+                        eventLabel: _formatEventShortLabel(item, t),
                         kindLabel: item.kind == CalendarEventKind.autoRefresh
                             ? t.views.calendarKindCheck
                             : item.kind == CalendarEventKind.airDate
@@ -1422,7 +1404,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                             if (i > 0) const SizedBox(height: 4),
                             _buildGridEventTile(
                               visibleItems[i],
-                              locale,
+                              t,
                               tokens,
                             ),
                           ],
@@ -1622,7 +1604,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         for (final interval in autoRefresh.keys.toList()..sort()) ...[
           _buildGroupHeader(
             LucideIcons.refreshCw,
-            '${t.views.calendarFilterOnlyAutoRefresh} · ${_formatEventShortLabel(autoRefresh[interval]!.first, locale)}',
+            '${t.views.calendarFilterOnlyAutoRefresh} · ${_formatEventShortLabel(autoRefresh[interval]!.first, t)}',
             autoRefresh[interval]!.length,
             const Color(0xFF818CF8),
           ),
@@ -1675,7 +1657,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     TsundokuTheme tokens,
   ) {
     final typeAndProgress =
-        '${_typeLabel(item, t)}${_formatItemProgress(item, locale) != null ? ' · ${_formatItemProgress(item, locale)}' : ''}';
+        '${_typeLabel(item, t)}${_formatItemProgress(item, locale, t) != null ? ' · ${_formatItemProgress(item, locale, t)}' : ''}';
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -1847,18 +1829,18 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     return const Color(0xFFFCD34D);
   }
 
-  String _gridEventSubtitle(CalendarItemDto item, Locale locale) {
+  String _gridEventSubtitle(CalendarItemDto item, Translations t) {
     if (item.kind == CalendarEventKind.airDate &&
         item.seasonNumber != null &&
         item.episodeNumber != null) {
       return 'S${item.seasonNumber}E${item.episodeNumber}';
     }
-    return _formatEventShortLabel(item, locale);
+    return _formatEventShortLabel(item, t);
   }
 
   Widget _buildGridEventTile(
     CalendarItemDto item,
-    Locale locale,
+    Translations t,
     TsundokuTheme tokens,
   ) {
     return Container(
@@ -1897,7 +1879,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _gridEventSubtitle(item, locale),
+                  _gridEventSubtitle(item, t),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

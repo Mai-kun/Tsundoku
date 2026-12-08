@@ -188,6 +188,8 @@
   "steamFileTab": "JSON-файл",
   "steamKeyConfigured": "✓ API-ключ настроен на сервере",
   "steamProfile": "SteamID64 или ссылка на публичный профиль",
+  "steamProfilePlaceholder": "https://steamcommunity.com/id/... или 76561198...",
+  "linkedAccountId": "ID: {id: String}",
   "steamProfileTab": "Публичный профиль",
   "steamRequired": "Введите SteamID64 или ссылку на профиль.",
   "steamSkipShortSessions": "Пропускать игры с временем менее 2 часов",
@@ -281,6 +283,47 @@
         "onHold": "Отложено",
         "dropped": "Брошено"
       }
-    }
+    },
+    "unnamedList": "Список",
+    "hoursShort": "{hours: String} ч.",
+    "notStarted": "Не начато",
+    "chapterPrefix": "Гл.",
+    "episodePrefix": "Эп.",
+    "progressOfTotal": "{unit: String} {count: int} из {total: int}",
+    "visibleSelectionSummary": "{visible: int} в списке · {selected: int} выбрано",
+    "statusFilter": "Статус: {status: String}",
+    "siteFilter": "Сайт: {site: String}",
+    "sortDefault": "По умолчанию",
+    "sortTitle": "По названию А–Я",
+    "sortSite": "По сайту",
+    "nothingFound": "Ничего не найдено.",
+    "clearFilters": "Сбросить фильтры",
+    "importInstructions": "Выберите, что перенести в медиатеку. Статусы можно поменять до импорта.",
+    "foundCaption": "Найдено",
+    "selectedCaption": "Выбрано",
+    "searchTitleOrOriginal": "Поиск по названию или оригиналу",
+    "allSitesCount": "Все сайты ({count: int})",
+    "filterAll": "Все",
+    "filterOnlyNew": "Только новые",
+    "filterNeedsReview": "Требует уточнения",
+    "removedWarning": "⚠ Удалённые будут добавлены как «{status: String}»",
+    "importingCount(param=count)": {
+      "one": "Импортируем… {count: num} тайтл",
+      "few": "Импортируем… {count: num} тайтла",
+      "many": "Импортируем… {count: num} тайтлов",
+      "other": "Импортируем… {count: num} тайтлов"
+    },
+    "nothingSelected": "Ничего не выбрано",
+    "willImportCount(param=count)": {
+      "one": "Будет добавлен {count: num} тайтл",
+      "few": "Будет добавлено {count: num} тайтла",
+      "many": "Будет добавлено {count: num} тайтлов",
+      "other": "Будет добавлено {count: num} тайтлов"
+    },
+    "selectGroupsOrTitles": "Отметьте группы слева или тайтлы справа",
+    "importCountButton": "Импортировать ({count: int})",
+    "quickActions": "Быстрые действия",
+    "chapterUnit": "гл.",
+    "episodeUnit": "эп."
   }
 }

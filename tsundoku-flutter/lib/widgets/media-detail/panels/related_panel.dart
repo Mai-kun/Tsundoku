@@ -1,9 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/panels/RelatedPanel.svelte`.
-///
-/// Панель связанных: заголовок + RelationLoadButton, три режима вида
-/// (grouped/timeline/grid), скелетон,
-/// error-блок (Steam Deck greys), timeline-строки с маркерами.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,12 +14,10 @@ import '../detail_formatters.dart';
 import '../detail_types.dart';
 import '../relation_load_button.dart';
 
-/// Литералы токенов вне ThemeExtension (как warning-line/success-deep).
 const Color _kOverlayStrong = Color(0xFF1E222D); // --color-overlay-strong
 const Color _kTrackAlt = Color(0xFF181B24); // --color-track-alt
 const Color _kShellGrey = Color(0xFF1C202B); // #1c202b
 
-/// Панель связанных (1-в-1 с RelatedPanel.svelte).
 class RelatedPanel extends ConsumerStatefulWidget {
   final MediaItem media;
   final List<RelatedEntry> related;
@@ -37,10 +29,9 @@ class RelatedPanel extends ConsumerStatefulWidget {
   final VoidCallback onRetry;
   final void Function(RelatedViewMode mode) onSelectViewMode;
 
-  /// Открывает локальный тайтл или превью-модал внешнего.
   final void Function(RelatedEntry entry) onOpen;
 
-  /// force пропускает 30-дневный кэш; source — выбор в дропдауне.
+  /// Forcing a load bypasses the 30-day cache.
   final void Function(String source, {bool force}) onLoadFrom;
 
   const RelatedPanel({
@@ -67,8 +58,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
-    final isRu = locale.wire == 'ru';
 
     final views = <({RelatedViewMode mode, String title, IconData icon})>[
       (mode: RelatedViewMode.grouped, title: t.detail.viewGrouped, icon: LucideIcons.layers),
@@ -103,7 +92,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                       color: th.textMuted, // text-muted
                     ),
                   ),
-                  // Остаётся в шапке после успешной загрузки.
                   if (widget.related.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12), // mt-3
@@ -180,9 +168,9 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
         if (widget.loading)
           _loadingGrid(th)
         else if (widget.error != null)
-          _errorBlock(t, th, isRu)
+          _errorBlock(t, th)
         else if (widget.related.isEmpty)
-          _emptyBlock(t, th, isRu)
+          _emptyBlock(t, th)
         else if (widget.viewMode == RelatedViewMode.grouped)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,7 +252,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 
   Color? _hoverIcon(BuildContext context, RelatedViewMode mode) {
-    // hover:text-white — в тестах цвет idle; hover-стейт отдаёт MouseRegion.
     return const Color(0xFF94A3B8); // text-slate-400
   }
 
@@ -345,7 +332,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _errorBlock(Translations t, TsundokuTheme th, bool isRu) {
+  Widget _errorBlock(Translations t, TsundokuTheme th) {
     final locale = ref.read(i18nProvider);
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -370,7 +357,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
           ),
           const SizedBox(height: 12), // gap-3
           _RetryButton(
-            label: isRu ? 'Попробовать снова' : 'Try again',
+            label: t.mediaDetailUi.relations.retry,
             th: th,
             onTap: widget.onRetry,
           ),
@@ -379,7 +366,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _emptyBlock(Translations t, TsundokuTheme th, bool isRu) {
+  Widget _emptyBlock(Translations t, TsundokuTheme th) {
     return Container(
       padding: const EdgeInsets.all(32), // p-8
       decoration: BoxDecoration(
@@ -400,9 +387,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
           ),
           const SizedBox(height: 4), // space-y-1
           Text(
-            isRu
-                ? 'Нажмите кнопку ниже, чтобы загрузить связанные произведения.'
-                : 'Click the button below to load related titles.',
+            t.mediaDetailUi.relations.loadHint,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12, // text-xs
@@ -426,7 +411,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 }
 
-/// Кнопка повтора: accent/40 border, RefreshCw.
 class _RetryButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -488,7 +472,6 @@ class _RetryButtonState extends State<_RetryButton> {
   }
 }
 
-/// Карточка related: постер 2/3 + статус-бейдж локального + score + тип/год.
 class _RelatedCard extends ConsumerWidget {
   final RelatedEntry rel;
   final TsundokuTheme th;
@@ -574,7 +557,6 @@ class _RelatedCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-              // Градиент-подложка заголовка.
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
@@ -662,7 +644,6 @@ class _RelatedCard extends ConsumerWidget {
   }
 }
 
-/// Timeline-строка: маркер (текущий/локальный/внешний) + карточка.
 class _TimelineRow extends StatelessWidget {
   final TimelineEntry item;
   final TsundokuTheme th;
@@ -690,8 +671,6 @@ class _TimelineRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 16), // space-y-4
       child: Row(
         children: [
-          // Маркер на вертикальной линии (before-градиент ⏭️ — линия убрана,
-          // маркеры 1-в-1 по цветам).
           Container(
             width: 24, // h-6 w-6
             height: 24,
@@ -749,9 +728,8 @@ class _TimelineRow extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    // Постер 2/3 h-16.
                     Container(
-                      width: 48, // h-16 при 2/3 → ширина ≈ 48
+                      width: 48,
                       height: 64,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -871,7 +849,6 @@ class _TimelineRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    // Правый блок: score или «Обзор».
                     Padding(
                       padding: const EdgeInsets.only(right: 8), // pr-2
                       child: item.localItem?.score != null

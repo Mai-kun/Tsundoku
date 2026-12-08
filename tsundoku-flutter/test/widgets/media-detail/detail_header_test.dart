@@ -3,14 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 
-/// Тесты `DetailHeader.svelte`: заголовок/оригинал, теги, рейтинги (score
+/// Тесты `DetailHeader.svelte`: заголовок/оригинал, рейтинги (score
 /// + голоса), синопсис clamp/раскрытие.
 void main() {
   Future<void> pumpHeader(
     WidgetTester tester, {
     String title = 'Норагами',
     String? originalTitle = 'ノラガミ',
-    List<String> tags = const ['Аниме', 'Приключения'],
     List<RatingBadge> ratings = const [
       RatingBadge(source: 'AniList', score: 8.6, votes: 1317),
       RatingBadge(source: 'Shikimori', score: null, votes: null),
@@ -25,7 +24,6 @@ void main() {
           child: DetailHeader(
             title: title,
             originalTitle: originalTitle,
-            tags: tags,
             ratings: ratings,
             synopsisText: synopsis,
             synopsisExpanded: expanded,
@@ -42,13 +40,11 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('заголовок + оригинальное название + теги', (tester) async {
+  testWidgets('заголовок + оригинальное название', (tester) async {
     await pumpHeader(tester,
         synopsis: 'Длинное описание синопсиса. ' * 40);
     expect(find.text('Норагами'), findsOneWidget);
     expect(find.text('ノラガミ'), findsOneWidget);
-    expect(find.text('Аниме'), findsOneWidget);
-    expect(find.text('Приключения'), findsOneWidget);
   });
 
   testWidgets('без оригинального названия строки нет', (tester) async {

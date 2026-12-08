@@ -1,13 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/HomeView.svelte`.
-///
-/// Главная: три секции (inProgress/planned/completed из getMedia), панель
-/// управления (группировка status/type/none, категории + вынесенные,
-/// фильтр времени с кастомным вводом, 🎲-рандомайзер, поиск, лимит секций,
-/// сортировка updated/created/oldest/rating/title), чипы активных фильтров,
-/// сводка времени, stale-бейдж → StaleBacklogModal (Фаза 5 — колбек
-/// onOpenStaleBacklog, решение #40).
-///
-/// Секции — слайверы (решение #37): вью возвращает список слайверов.
+/// Renders the library overview as slivers for the shared scroll view.
 library;
 
 import 'dart:async';
@@ -26,6 +17,7 @@ import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
+import '../shared/i18n/generated/legacy_views.g.dart' as legacy;
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
@@ -56,9 +48,7 @@ class HomePayload {
 const String homeKey = 'home';
 final SwrCache<HomePayload> homeCache = SwrCache<HomePayload>();
 
-/// window-событие tsundoku:random-pick → сигнал-шина: App (контекст-меню
-/// desktop) инкрементит, смонтированный HomeView слушает и отвечает пулом
-/// экрана (решение #41).
+/// The app's desktop menu triggers a random pick through this signal.
 final ValueNotifier<int> homeRandomPickSignal = ValueNotifier<int>(0);
 final homeSearchSignal = ValueNotifier<String?>(null);
 
@@ -106,7 +96,6 @@ class HomeView extends ConsumerStatefulWidget {
   final VoidCallback onMediaChanged;
   final void Function(MediaItem item)? onEdit;
 
-  /// StaleBacklogModal (Фаза 5) — App подключит (решение #40).
   final VoidCallback? onOpenStaleBacklog;
   final bool initiallyOpenTimeBudget;
   final bool active;
@@ -210,12 +199,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
       budget,
       settings.bookPageMinutes,
       settings.mangaChapterMinutes,
-      locale: ref.read(i18nProvider).wire,
+      t: ref.read(tProvider),
     );
   }
 
-  // TYPE_ORDER: вынесенная категория идёт сразу после родительской
-  // (book 6 → comics 6.5).
+  // Sort promoted categories directly after their parent category.
   double _typeOrder(String key) {
     const typeOrder = <String, double>{
       'game': 1,
@@ -315,8 +303,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return sorted;
   }
 
-  /// Компактный per-section slice: columns × полных строк (3 на десктопе,
-  /// 5 на планшете/мобайле) — как grid-математика Svelte.
+  /// The compact slice is three rows on desktop and five rows on smaller layouts.
   int get _sectionColumns =>
       columnsForWidth(MediaQuery.sizeOf(context).width);
   int get _sectionRows => MediaQuery.sizeOf(context).width < 1024 ? 5 : 3;
@@ -326,8 +313,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final left = a.toLowerCase();
     final right = b.toLowerCase();
     final primary = left
-        .replaceAll('ё', 'е')
-        .compareTo(right.replaceAll('ё', 'е'));
+        .replaceAll(legacy.russianYo, legacy.russianYe)
+        .compareTo(right.replaceAll(legacy.russianYo, legacy.russianYe));
     return primary != 0 ? primary : left.compareTo(right);
   }
 
@@ -342,14 +329,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   bool _matchesCategory(MediaItem item) {
     if (_selectedCategory == 'all') return true;
-    // "anime" покрывает оба анимированных вида; вынесенная категория
-    // забирает элемент из родительской группы.
+    // The anime category covers both animated media types. Promoted items belong to their promoted category.
     if (_selectedCategory == 'anime') return _typeKey(item) == 'anime';
     return item.type.wire == _selectedCategory;
   }
 
   String _typeKey(MediaItem media) {
-    // Вынесенная категория забирает элемент из родительской группы.
+    // Exclude promoted items from their parent category.
     final categories = ref.read(navigationCategoriesProvider);
     return promotedCategoryOfItem(media, categories)?.id ??
         (media.type == MediaType.tvshow && (media.isAnime ?? false)
@@ -389,7 +375,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
 
-    // $effect(fetch) — гвард ключом зависимостей (решение #39).
+    // Deduplicate fetches with the current input key.
     final settled = ref.watch(
       jobsClientProvider.select((s) => s.settledVersion),
     );
@@ -528,7 +514,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final staleCount = _memoStaleCount;
 
     return SliverMainAxisGroup(slivers: [
-      // Панель управления.
       if ((!_loading && _loadError == null) ||
           _hasLoaded ||
           _inProgress.isNotEmpty ||
@@ -547,7 +532,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
 
-      // Сводка при активном фильтре времени.
       if (!_loading &&
           _loadError == null &&
           _timeBudget != null &&
@@ -564,7 +548,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
 
-      // Состояния + секции.
       if (_loading &&
           _inProgress.isEmpty &&
           _upNext.isEmpty &&
@@ -721,14 +704,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
       final o = options[i];
       if (o != null && o == budget) return labels[i];
     }
-    return formatTimeBudgetChip(budget, locale: ref.read(i18nProvider).wire);
+    return formatTimeBudgetChip(budget, t: t);
   }
 
-  // ------------------------------------------------------------------
-  // Эффекты.
-  // ------------------------------------------------------------------
+  // Data loading.
 
-  /// $effect(fetch) — гвард ключом (решение #39).
+  /// Deduplicate fetches with the current input key.
   void _runFetchEffect(int settled) {
     final promoted = ref.read(navigationCategoriesProvider);
     final key =
@@ -745,7 +726,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     unawaited(_loadSections(++_requestSequence, isInitial));
   }
 
-  /// Страховка «Синхронизации» без активных задач: тихий контрольный рефетч через 2 секунды.
+  /// Retry after two seconds when an item reports syncing without a matching active job.
   void _runStuckReloadEffect() {
     final jobs = ref.read(jobsClientProvider);
     final hasActiveJobs = jobs.jobs.any(isActiveJob);
@@ -793,8 +774,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     setState(() => _loadError = null);
 
     try {
-      // Compact: фиксированный щедрый пул (60) — resize не рефетчит; All —
-      // до серверного потолка (500).
+      // Compact mode uses a pool of 60 items so resizing does not fetch again. All mode uses the server limit of 500.
       final fetchLimit = _showAll ? 500 : 60;
       final sortParams = _sortQuery(_sort);
       final api = ref.read(apiClientProvider);
@@ -824,7 +804,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         final active = reconcileListProgress(container, results[0]);
         final planned = reconcileListProgress(container, results[1]);
         final completed = reconcileListProgress(container, results[2]);
-        // recentlyCompleted сортируется локально (rating/title/oldest/finish).
+        // Sort recently completed items locally.
         completed.sort((left, right) {
           if (_sort == 'rating') {
             return ((right.score ?? 0) - (left.score ?? 0)).round();
@@ -873,7 +853,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
   }
 
-  /// sortFilters: сервер знает плоские колонки; клиент досортировывает.
+  /// The server sorts flat columns. Sort the remaining fields locally.
   (SortBy, SortOrder) _sortQuery(String value) {
     switch (value) {
       case 'oldest':
@@ -1021,10 +1001,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     });
   }
 
-  // ------------------------------------------------------------------
-  // Публичные апдейтеры для панели (setState — protected, вызовы идут из
-  // _ControlPanel).
-  // ------------------------------------------------------------------
+  // Control panel updates.
   void updateGroupingMode(String value) {
     setState(() => _groupByMode = value);
   }
@@ -1044,9 +1021,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void updateSearchQuery(String value) {
     setState(() {
       _searchQuery = value;
-      _debouncedSearch = value; // поиск главной без debounce в чипах
+      _debouncedSearch = value; // Apply chip changes immediately.
     });
-    // 200ms debounce обновляет debouncedSearch (как $effect в Svelte).
+    // Debounce search input by 200 ms.
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 200), () {
       if (mounted) setState(() => _debouncedSearch = value);
@@ -1070,7 +1047,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     });
   }
 
-  /// 🎲 «Что выбрать?»: случайный тайтл с экрана.
+  /// Picks a random title from the current view.
   void _pickRandomTitle() {
     final byStatus = [..._memoDisplayInProgress, ..._memoDisplayUpNext];
     final source = switch (_groupByMode) {
@@ -1102,12 +1079,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
     widget.onOpen(pick);
   }
 
-  /// window-событие tsundoku:random-pick → в Dart вызывает App (контекст-меню
-  /// desktop) через GlobalKey/state — колбек [randomPick] публичный.
+  /// Exposes the random picker to the app's desktop menu.
   void randomPick() => _pickRandomTitle();
 }
 
-/// 🕸 stale-бейдж: amber-кнопка «N устаревших».
 class _StaleBadge extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1157,7 +1132,6 @@ class _StaleBadge extends StatelessWidget {
   }
 }
 
-/// Сводка времени: accent-рамка + reset.
 class _TimeBudgetSummary extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1228,7 +1202,6 @@ class _TimeBudgetSummary extends StatelessWidget {
   }
 }
 
-/// Пустой экран бюджета времени.
 class _TimeBudgetEmpty extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1314,8 +1287,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
   }
 }
 
-/// Панель управления главной: группировка/категории/время/рандом + счётчик +
-/// поиск/лимит/сортировка + чипы фильтров.
+/// Filters and view controls for the library overview.
 class _ControlPanel extends ConsumerWidget {
   final _HomeViewState state;
   final Translations t;
@@ -1418,7 +1390,6 @@ class _ControlPanel extends ConsumerWidget {
                       color: th.textMuted,
                     ),
                     const SizedBox(width: 8),
-                    // Группировка.
                     TsundokuPopoverMenu<String>(
                       id: 'home-grouping',
                       options: groupingOptions,
@@ -1441,7 +1412,6 @@ class _ControlPanel extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Категории.
                     TsundokuPopoverMenu<String>(
                       id: 'home-category',
                       options: categoryOptions,
@@ -1457,7 +1427,6 @@ class _ControlPanel extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Фильтр времени.
                     TsundokuPopoverMenu<int?>(
                       id: 'home-time-budget',
                       options: timeBudgetOptions,
@@ -1478,7 +1447,7 @@ class _ControlPanel extends ConsumerWidget {
                       trigger: (context, ctx) => state._timeBudget != null
                           ? _PanelTextButton(
                               label: formatTimeBudgetChip(state._timeBudget!,
-                                  locale: ref.watch(i18nProvider).wire),
+                                  t: t),
                               icon: LucideIcons.clock3,
                               th: th,
                             )
@@ -1490,7 +1459,6 @@ class _ControlPanel extends ConsumerWidget {
                             ),
                     ),
                     const SizedBox(width: 8),
-                    // 🎲 Случайный тайтл.
                     Tooltip(
                       message: t.home.randomPick,
                       child: GestureDetector(
@@ -1515,12 +1483,10 @@ class _ControlPanel extends ConsumerWidget {
                   ],
                 ),
               ),
-              // Счётчик по центру.
               if (!state._loading && state._loadError == null)
                 TsundokuTotalBadge(total: filteredTotal)
               else
                 const SizedBox.shrink(),
-              // Поиск + лимит + сортировка.
               Expanded(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -1532,7 +1498,6 @@ class _ControlPanel extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Лимит секций: role="switch".
                     Tooltip(
                       message: t.home.limitTooltip,
                       child: GestureDetector(
@@ -1590,7 +1555,6 @@ class _ControlPanel extends ConsumerWidget {
               ),
             ],
           ),
-          // Чипы активных фильтров.
           if (hasActiveFilters)
             Container(
               margin: const EdgeInsets.only(top: 8), // pt-2
@@ -1622,7 +1586,7 @@ class _ControlPanel extends ConsumerWidget {
                     _FilterChip(
                       th: th,
                       label:
-                          '⏱ ${formatTimeBudgetChip(state._timeBudget!, locale: ref.watch(i18nProvider).wire)}',
+                          '⏱ ${formatTimeBudgetChip(state._timeBudget!, t: t)}',
                       indigo: true,
                       onRemove: () => state.updateTimeBudget(null),
                     ),
@@ -1706,8 +1670,6 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
   );
 }
 
-/// Панельные кнопки: bg-field border-white/10 rounded-lg h-9 (icon 18 /
-/// text-xs font-semibold + ChevronDown).
 class _PanelIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -1787,7 +1749,6 @@ class _PanelTextButton extends StatelessWidget {
   }
 }
 
-/// Чип фильтра с ✕.
 class _FilterChip extends StatelessWidget {
   final TsundokuTheme th;
   final String label;
@@ -1853,7 +1814,7 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-/// Поле поиска главной: 200ms debounce → debouncedSearch.
+/// Search field backed by the overview's debounced query.
 class _HomeSearchField extends StatefulWidget {
   final _HomeViewState state;
   final TsundokuTheme th;

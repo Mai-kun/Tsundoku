@@ -1,8 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/MonthlyActivityChart.svelte`.
-///
-/// Столбчатый график завершений за 12 месяцев: иконка-заголовок, бейдж-итог,
-/// колонки с scaleY-высотами и hover-тултипы, нулевые месяцы — плоская
-/// плашка, подписи месяцев снизу.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,8 +165,6 @@ class MonthlyActivityChart extends ConsumerWidget {
   }
 }
 
-/// Один месяц: тултип (обёрнут в Tooltip), число, градиентная колонка или
-/// нулевая плашка.
 class _MonthColumn extends ConsumerWidget {
   final MonthlyCompletionItem item;
   final int maxCount;
@@ -205,7 +198,7 @@ class _MonthColumn extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: FractionallySizedBox(
-                  heightFactor: heightPercent / 100, // scaleY-аналог
+                  heightFactor: heightPercent / 100,
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.vertical(
@@ -227,7 +220,6 @@ class _MonthColumn extends ConsumerWidget {
         ),
       );
     }
-    // count == 0: h-[4px] плашка white/5.
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(

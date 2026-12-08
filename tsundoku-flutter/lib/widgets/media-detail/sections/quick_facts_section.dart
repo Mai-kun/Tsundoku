@@ -1,10 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/QuickFactsSection.svelte`.
-///
-/// Быстрые факты: чипы тип/язык/страна/статус/объём. Intl.DisplayNames в
-/// Dart отсутствует — статичные карты языков (как в Svelte-литералах) и
-/// регионов, фолбэк на сырой код; флаги — regional-indicator по codePoint
-/// (решение #50).
+/// Shows media type, release status, language, country, and size.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,20 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
-
-/// Названия языков (1-в-1 с картой Svelte) + региональный фолбэк.
-const Map<String, String> _languageNames = {
-  'en': 'English',
-  'ja': 'Japanese',
-  'ko': 'Korean',
-  'zh': 'Chinese',
-  'ru': 'Russian',
-  'fr': 'French',
-  'es': 'Spanish',
-  'de': 'German',
-  'it': 'Italian',
-  'pt': 'Portuguese',
-};
 
 const Map<String, String> _languageFlags = {
   'en': '🇺🇸',
@@ -41,30 +21,13 @@ const Map<String, String> _languageFlags = {
   'pt': '🇵🇹',
 };
 
-/// Распространённые регионы (Intl.DisplayNames недоступен — решение #50).
-const Map<String, String> _regionNames = {
-  'US': 'США',
-  'JP': 'Япония',
-  'KR': 'Южная Корея',
-  'CN': 'Китай',
-  'RU': 'Россия',
-  'FR': 'Франция',
-  'ES': 'Испания',
-  'DE': 'Германия',
-  'IT': 'Италия',
-  'PT': 'Португалия',
-  'GB': 'Великобритания',
-  'CA': 'Канада',
-};
-
-/// Флаг из ISO-кода (regional indicator symbols, 127397 + код символа).
+/// Build a flag from the two regional indicator symbols for a country code.
 String _flagFromCode(String code) {
   if (code.length != 2) return '';
   return String.fromCharCodes(
       code.codeUnits.map((c) => 127397 + c));
 }
 
-/// Быстрые факты (1-в-1 с QuickFactsSection.svelte).
 class QuickFactsSection extends ConsumerWidget {
   final MediaDetail media;
 
@@ -133,27 +96,23 @@ class QuickFactsSection extends ConsumerWidget {
         media.totalEpisodesCount != null &&
         media.totalEpisodesCount! > 0) {
       measure = t.detail.factsEpisodes(count: media.totalEpisodesCount!);
-    } else if (typeWire == 'game' &&
-        media.hoursPlayed != null &&
-        media.hoursPlayed! > 0) {
-      measure = t.detail.factsHours(count: media.hoursPlayed!);
     }
 
-    // Язык: карта литералов → фолбэк на сырой код (Intl.DisplayNames ⏭️).
+    // Display the raw language code when there is no label.
     String? language;
     final langValue = media.originalLanguage?.trim();
     if (langValue != null && langValue.isNotEmpty) {
       final code = langValue.toLowerCase();
-      final name = _languageNames[code] ?? langValue;
+      final name = t.mediaDetailUi.languageNames[code] ?? langValue;
       final flag = _languageFlags[code];
       language = flag != null ? '$flag $name' : name;
     }
 
-    // Страна: карта регионов → фолбэк код; флаг по codePoint.
+    // Display the raw country code when there is no localized country name.
     String? country;
     final countryValue = media.countryOfOrigin?.trim().toUpperCase();
     if (countryValue != null && countryValue.isNotEmpty) {
-      final name = _regionNames[countryValue] ?? countryValue;
+      final name = t.mediaDetailUi.countryNames[countryValue] ?? countryValue;
       final flag = _flagFromCode(countryValue);
       country = flag.isNotEmpty ? '$flag $name' : name;
     }

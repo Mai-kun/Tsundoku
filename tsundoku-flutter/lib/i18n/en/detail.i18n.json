@@ -41,6 +41,7 @@
   "castTitle": "Cast",
   "@changeSource": "Button to switch the linked external source for this title",
   "changeSource": "Change source",
+  "sourceChanged": "Source changed.",
   "chaptersLabel": "Chapters",
   "charactersTitle": "Characters",
   "@clearRating": "Button to clear the user rating of a title",
@@ -75,10 +76,10 @@
     "one": "{count: num} episode",
     "other": "{count: num} episodes"
   },
-  "@factsHours": "Game hours played chip in Quick Facts ({count})",
+  "@factsHours": "Game progress in hours, pluralized by {count} and displayed as {displayCount}",
   "factsHours(param=count)": {
-    "one": "{count: num} hour",
-    "other": "{count: num} hours"
+    "one": "{displayCount: String} hour",
+    "other": "{displayCount: String} hours"
   },
   "@factsMinPerEp": "Episode runtime chip in Quick Facts ({minutes})",
   "factsMinPerEp": "{minutes: int} min / ep",
@@ -185,6 +186,23 @@
   "hideSupporting": "Hide supporting",
   "historyTitle": "Your history",
   "hoursLabel": "Time played",
+  "gameAchievements": {
+    "title": "Achievements",
+    "unlockedCountLabel": "{title: String}, Unlocked: {count: String}",
+    "totalCountLabel": "{title: String}, Total achievements: {count: String}",
+    "searchPlaceholder": "Search achievements by name and description...",
+    "noResults": "No achievements found",
+    "notLoaded": "Achievements not loaded. Refresh metadata to fetch them.",
+    "clearAll": "Clear all",
+    "clearAllTooltip": "Clear all achievements",
+    "markAll": "Mark all",
+    "markAllTooltip": "Mark all achievements",
+    "unlockedTooltip": "Unlocked (click to lock)",
+    "lockedTooltip": "Locked (click to unlock)",
+    "pageSummary": "Page {page: int} of {totalPages: int} (showing {visible: int} of {total: int} achievements)",
+    "previousPage": "Prev",
+    "nextPage": "Next"
+  },
   "largeViewTooltip": "Large view",
   "linkedSourcesAdd": "Add",
   "linkedSourcesAdded": "Source linked",
@@ -257,6 +275,9 @@
   "overwriteTitle": "Your manual edits were detected",
   "pagesLabel": "Pages",
   "platformNotSelected": "Not selected",
+  "playLocationLabel": "Played on",
+  "playLocationPlaceholder": "Choose or type",
+  "playLocationPiratedCopy": "Pirated copy",
   "previewModal": {
     "addToLibrary": "Add to library",
     "addingToLibrary": "Adding…",
@@ -311,6 +332,8 @@
     "Audiobook"
   ],
   "relatedEmpty": "This title does not belong to a franchise.",
+  "relatedMissingTitle": "Title",
+  "relatedUnknownTitle": "Unknown",
   "relatedPreview": {
     "@close": "Close button in related media preview modal",
     "close": "Close"

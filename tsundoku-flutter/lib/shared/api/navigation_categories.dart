@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/navigationCategories.svelte.ts`.
-///
-/// $state.raw → Riverpod Notifier; иконки — прямое использование
-/// `lucide_icons_flutter` (Icons.ts → ⏭️ Заменено нативно).
+/// Riverpod state and matching for promoted navigation categories.
 library;
 
 import 'package:dio/dio.dart';
@@ -10,20 +7,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
 
 import '../../entities/media/model/genre_label.dart';
+import '../i18n/index.dart';
 import '../types/models.dart';
 import 'api.dart';
 
-/// Вынесенная категория навигации («Комиксы», «Ранобэ») — виртуальный раздел
-/// сайдбара, вынесенный из родительского типа медиа. Пока категория активна,
-/// её элементы не показываются внутри родителя: фильтрация происходит на
-/// сервере (SQL), а на Главной — этим же матчером.
-/// Серверная часть: Features/Settings/NavigationCategories.
+/// A promoted category is a virtual sidebar section. Its items are filtered
+/// out of the parent category by the server, or by the matching logic below
+/// on Home.
 class PromotedSubcategory {
-  /// Slug в навигации: "comics", "light-novels".
+  /// Sidebar slug, such as comics or light-novels.
   final String id;
   final String label;
   final String icon;
-  /// Канонический MediaType сервера: "Book", "Manga", "Game", "TvShow", "Movie".
+  /// Server media type: Book, Manga, Game, TvShow, or Movie.
   final String parentType;
   /// "format" | "genre" | "tag".
   final String matchKind;
@@ -82,7 +78,7 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
 
   bool get isLoaded => _loaded;
 
-  /// Реактивный список активных категорий (порядок = порядок в сайдбаре).
+  /// Active categories in sidebar order.
   List<PromotedSubcategory> promotedCategories() => state;
 
   PromotedSubcategory? promotedCategoryById(String id) {
@@ -156,7 +152,7 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
       }
       return confirmed;
     } on DioException catch (error) {
-      // Ошибка сервера: достаём detail из ProblemDetails (как в исходнике).
+      // Read the server's ProblemDetails message.
       String detail = 'navigation-categories: ${error.response?.statusCode ?? 0}';
       final data = error.response?.data;
       if (data is Map<String, dynamic> && data['detail'] is String) {
@@ -201,8 +197,7 @@ final navigationCategoriesSavingProvider = Provider<bool>(
   (ref) => ref.watch(_pendingNavigationCategoriesProvider) != null,
 );
 
-/// Родительский MediaType в нижнем регистре — как его ждут MediaFilters
-/// ("book").
+/// MediaFilters expects the lowercase parent type.
 String promotedParentType(PromotedSubcategory sub) =>
     sub.parentType.toLowerCase();
 
@@ -211,8 +206,7 @@ List<String> _asList(List<String>? value) => value ?? const <String>[];
 String _normalizeListValue(String value) =>
     value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
-/// Клиентский матчер — тот же контракт, что и SQL-фрагмент
-/// PromotedSubcategorySql.
+/// Matches the server's PromotedSubcategorySql contract.
 bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
   if (item.type.wire != promotedParentType(sub)) return false;
 
@@ -221,10 +215,8 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
       return (item.format ?? '').toLowerCase() ==
           sub.matchValue.trim().toLowerCase();
     case 'genre':
-      // Тот же контракт, что и GenreResolver на сервере: обе стороны — значение
-      // подкатегории и элементы comma-списка Genres — резолвятся в канонические
-      // слаги ("Комиксы" → comics, "4 Koma" → 4_koma), поэтому матч работает и по
-      // слагу, и по введённому названию.
+      // Both the category value and the comma-separated genre names are
+      // resolved to canonical slugs before matching.
       final needle = resolveGenreSlug(sub.matchValue);
       return _asList(item.genres).any((g) => resolveGenreSlug(g) == needle);
     case 'tag':
@@ -235,8 +227,7 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
   }
 }
 
-/// Вынесенная категория, в которую попадает элемент (первая совпавшая), или
-/// null.
+/// Returns the first promoted category the item matches, if any.
 PromotedSubcategory? promotedCategoryOfItem(
     MediaItem item, List<PromotedSubcategory> categories) {
   for (final sub in categories) {
@@ -245,8 +236,7 @@ PromotedSubcategory? promotedCategoryOfItem(
   return null;
 }
 
-/// Согласованный набор иконок для вынесенных категорий (имя из конфига →
-/// IconData из lucide_icons_flutter; Icons.ts ⏭️ заменён нативно).
+/// Maps configured icon names to Lucide icons.
 const Map<String, IconData> promotedIcons = <String, IconData>{
   'bookmark': LucideIcons.bookmark,
   'book-open': LucideIcons.bookOpen,
@@ -257,14 +247,14 @@ const Map<String, IconData> promotedIcons = <String, IconData>{
   'tv': LucideIcons.tv,
 };
 
-/// `promotedIcon(name)`: имя из конфига → IconData, fallback — bookmark.
+/// Uses a bookmark when the configured icon is unknown.
 IconData promotedIcon(String name) => promotedIcons[name] ?? LucideIcons.bookmark;
 
-/// Готовые пресеты для быстрых кнопок в настройках.
-const List<PromotedSubcategory> promotedPresets = <PromotedSubcategory>[
+/// Presets for the quick-add buttons in settings.
+List<PromotedSubcategory> promotedPresets(Translations t) => [
   PromotedSubcategory(
     id: 'comics',
-    label: 'Комиксы',
+    label: t.navigation.presetComics,
     icon: 'bookmark',
     parentType: 'Book',
     matchKind: 'format',
@@ -272,7 +262,7 @@ const List<PromotedSubcategory> promotedPresets = <PromotedSubcategory>[
   ),
   PromotedSubcategory(
     id: 'light-novels',
-    label: 'Ранобэ',
+    label: t.navigation.presetLightNovels,
     icon: 'sparkle',
     parentType: 'Book',
     matchKind: 'format',

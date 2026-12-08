@@ -1,8 +1,4 @@
-/// Вкладка «API и доступ»:
-/// - Режим проверки токенов (authRequirementMode): disabled / public_ip_only / external_only / always.
-/// - Защита от самоблокировки при включении always без токена в активном профиле.
-/// - Список активных API-токенов с компактными бейджами операций и эндпоинтов.
-/// - Конструктор создания и редактирования гранулярных прав токенов (PUT /api/settings/api-tokens/{id}).
+/// Manage token policies and access scopes. Prevent enabling required authentication without a usable token in the active profile.
 library;
 
 import 'dart:async';
@@ -616,13 +612,15 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: SelectableText(
-                              token.rawToken,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF34D399),
+                            child: SelectionArea(
+                              child: Text(
+                                token.rawToken,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF34D399),
+                                ),
                               ),
                             ),
                           ),
@@ -1608,9 +1606,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                 if (_showExpirationError) ...[
                   const SizedBox(height: 6),
                   Text(
-                    widget.t.locale.wire == 'ru'
-                        ? 'Укажите допустимое количество дней (целое число больше нуля).'
-                        : 'Enter a valid number of days (a positive whole number).',
+                    i18n.invalidExpirationDays,
                     style: const TextStyle(
                       fontSize: 11,
                       color: Colors.redAccent,

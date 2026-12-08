@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/navigation_categories.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
 class StubAdapter implements HttpClientAdapter {
@@ -40,18 +41,23 @@ ResponseBody jsonBody(Object? json, [int status = 200]) =>
     });
 
 void main() {
+  late List<PromotedSubcategory> presets;
+  setUpAll(() async {
+    presets = promotedPresets(await AppLocale.ru.build());
+  });
+
   test('navigation previews pending changes and keeps confirmed routes until save', () async {
     final response = Completer<ResponseBody>();
     final api = TsundokuApi(Dio()..httpClientAdapter = StubAdapter((options) {
       if (options.method == 'PUT') return response.future;
-      return jsonBody([promotedPresets.last.toJson()]);
+      return jsonBody([presets.last.toJson()]);
     }));
     final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
     addTearDown(container.dispose);
     final controller = container.read(navigationCategoriesProvider.notifier);
     await controller.loadNavigationCategories();
 
-    final save = controller.saveNavigationCategories([promotedPresets.first]);
+    final save = controller.saveNavigationCategories([presets.first]);
     expect(container.read(navigationCategoriesProvider).single.id, 'light-novels');
     expect(container.read(navigationCategoriesPreviewProvider).single.id, 'comics');
 
@@ -68,7 +74,7 @@ void main() {
       requests++;
       if (requests == 1) return jsonBody(null, 500);
       if (requests == 2) return stale.future;
-      return jsonBody([promotedPresets.last.toJson()]);
+      return jsonBody([presets.last.toJson()]);
     }));
     final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
     addTearDown(container.dispose);
@@ -78,7 +84,7 @@ void main() {
     final oldRequest = controller.loadNavigationCategories();
     controller.reset();
     await controller.loadNavigationCategories();
-    stale.complete(jsonBody([promotedPresets.first.toJson()]));
+    stale.complete(jsonBody([presets.first.toJson()]));
     await oldRequest;
     expect(requests, 3);
     expect(container.read(navigationCategoriesProvider).single.id, 'light-novels');
@@ -94,15 +100,15 @@ void main() {
     final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
     addTearDown(container.dispose);
     final controller = container.read(navigationCategoriesProvider.notifier);
-    final old = controller.saveNavigationCategories([promotedPresets.first]);
+    final old = controller.saveNavigationCategories([presets.first]);
     final rejected = expectLater(old, throwsException);
     controller.reset();
-    final next = controller.saveNavigationCategories([promotedPresets.last]);
+    final next = controller.saveNavigationCategories([presets.last]);
 
     oldResponse.complete(jsonBody({'detail': 'denied'}, 400));
     await rejected;
     expect(container.read(navigationCategoriesPreviewProvider).single.id, 'light-novels');
-    newResponse.complete(jsonBody([promotedPresets.last.toJson()]));
+    newResponse.complete(jsonBody([presets.last.toJson()]));
     await next;
   });
 
@@ -194,17 +200,17 @@ void main() {
   });
 
   test('promotedPresets 1-в-1 с исходником', () {
-    expect(promotedPresets.length, 2);
-    expect(promotedPresets[0].id, 'comics');
-    expect(promotedPresets[0].label, 'Комиксы');
-    expect(promotedPresets[0].icon, 'bookmark');
-    expect(promotedPresets[0].parentType, 'Book');
-    expect(promotedPresets[0].matchKind, 'format');
-    expect(promotedPresets[0].matchValue, 'comics');
-    expect(promotedPresets[1].id, 'light-novels');
-    expect(promotedPresets[1].label, 'Ранобэ');
-    expect(promotedPresets[1].icon, 'sparkle');
-    expect(promotedPresets[1].matchValue, 'light_novel');
+    expect(presets.length, 2);
+    expect(presets[0].id, 'comics');
+    expect(presets[0].label, 'Комиксы');
+    expect(presets[0].icon, 'bookmark');
+    expect(presets[0].parentType, 'Book');
+    expect(presets[0].matchKind, 'format');
+    expect(presets[0].matchValue, 'comics');
+    expect(presets[1].id, 'light-novels');
+    expect(presets[1].label, 'Ранобэ');
+    expect(presets[1].icon, 'sparkle');
+    expect(presets[1].matchValue, 'light_novel');
   });
 
   test('promotedIcon: известные имена → иконки, unknown → bookmark', () {
@@ -298,7 +304,7 @@ void main() {
 
     final ctrl = container.read(navigationCategoriesProvider.notifier);
     await expectLater(
-      ctrl.saveNavigationCategories([promotedPresets.first]),
+      ctrl.saveNavigationCategories([presets.first]),
       throwsA(isA<Exception>().having(
         (e) => e.toString(), 'message', contains('slug busy'),
       )),

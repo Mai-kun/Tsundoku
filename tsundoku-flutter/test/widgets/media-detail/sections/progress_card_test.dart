@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
@@ -66,6 +65,22 @@ void main() {
     expect(find.text('6'), findsOneWidget);
     expect(find.textContaining('/ 12'), findsOneWidget); // unitShort
     expect(find.text('50%'), findsOneWidget); // центр кольца
+  });
+
+  testWidgets('счётчик меняет размер только при изменении прогресса',
+      (tester) async {
+    await pumpCard(tester, value: 6, total: 12);
+    final initialHeight = tester.getRect(find.text('6')).height;
+    await tester.pumpAndSettle();
+    final restingHeight = tester.getRect(find.text('6')).height;
+    expect(initialHeight, closeTo(restingHeight, 0.01));
+
+    await pumpCard(tester, value: 7, total: 12);
+    expect(tester.getRect(find.text('7')).height, greaterThan(restingHeight));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpCard(tester, value: 7, total: 12);
+    expect(tester.getRect(find.text('7')).height, closeTo(restingHeight, 0.01));
   });
 
   testWidgets('пустая карточка: кнопка «Начать» → onStep(1)', (tester) async {
@@ -239,16 +254,13 @@ void main() {
     expect(milestoneDots, findsNWidgets(4));
   });
 
-  testWidgets('видимая иконка LucideIcons.minus на кнопке уменьшения и шаг -1',
+  testWidgets('видимая подпись -1 на кнопке уменьшения и шаг -1',
       (tester) async {
     final steps = <int>[];
     await pumpCard(tester, value: 6, total: 12, onStep: steps.add);
 
-    final minusFinder = find.byIcon(LucideIcons.minus);
+    final minusFinder = find.text('-1');
     expect(minusFinder, findsOneWidget);
-    final minusIcon = tester.widget<Icon>(minusFinder);
-    expect(minusIcon.size, 16);
-    expect(minusIcon.color, const Color(0xFFD1D5DB)); // textSecondary
 
     await tester.tap(minusFinder);
     await tester.pump();

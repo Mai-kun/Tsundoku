@@ -134,12 +134,14 @@
   "tabSummary": "Summary",
   "tabTaste": "Taste profile",
   "taste": {
+    "comparisonDivider": "vs",
     "disappointment": "The big letdown",
     "disappointmentHint": "The world loved it, you didn't",
     "divergenceBadge": "Gap",
     "divergenceEmpty": "No titles with both your score and a world rating yet.",
     "divergenceTitle": "Me against the world",
     "dropAnalytics": {
+      "averageProgress": "avg {value: String}%",
       "@avgDropText": "Insight text showing average progress percentage at drop ({avg}%)",
       "avgDropText": "On average, you drop titles at {avg: num}% of progress",
       "earlyDrop": "Early drop (<20%)",
@@ -395,5 +397,9 @@
   "tsundokuVerdict": "The spirit of Tsundoku! Your planned stack is full of future discoveries. Pick a title for tonight.",
   "unlocked": "UNLOCKED ✓",
   "@unlockedCount": "Achievement counter showing {count} of 6 badges unlocked ({percent}%)",
-  "unlockedCount": "{count: num} of 6 unlocked ({percent: num}%)"
+  "unlockedCount": "{count: num} of 6 unlocked ({percent: num}%)",
+  "dropInsightEarly": "Most drops happen early, before 20% progress.",
+  "dropInsightLate": "A large share of drops occur late, after 70% progress.",
+  "dropInsightEven": "Drops are spread evenly across progress stages.",
+  "noGenresInCategory": "No genre data for this category"
 }

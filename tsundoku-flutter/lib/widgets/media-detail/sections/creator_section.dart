@@ -1,15 +1,10 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/CreatorSection.svelte`.
-///
-/// «Визитка создателя»: шапка (фото/иконка + лейбл роли + имя + ★средняя),
-/// строка освоения коллекции (градиент-бар), команда создателей (staff,
-/// размер карточек по категории), галерея других работ.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../entities/media/model/media_labels.dart' show statusLabel;
 import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -20,24 +15,17 @@ import '../../../shared/utils/ui_settings.dart';
 import '../../../shared/utils/unknown_creator.dart';
 import 'people_size_toggle.dart';
 
-/// Разработчик / developer — для иконки Gamepad.
-final RegExp _developerRe = RegExp('разработчик|developer', caseSensitive: false);
-
-/// Секция создателя (1-в-1 с CreatorSection.svelte).
 class CreatorSection extends ConsumerStatefulWidget {
   final String creatorName;
   final CreatorRole role;
   final String? mediaType;
 
-  /// Переопределяет дефолт-подпись роли (network, mangaka, developer).
   final String? label;
   final String currentMediaId;
   final String? imageUrl;
 
-  /// Ключ crew из staff-снапшота; рендерится и без студии.
   final List<StaffMember> staff;
 
-  /// Ключ категории (аниме — своя) для размера staff-карточек.
   final String category;
   final void Function(MediaItem item) onOpenMedia;
   final void Function(String query) onSearch;
@@ -74,7 +62,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
   @override
   void didUpdateWidget(covariant CreatorSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect-аналог: смена (name, role, id) → перезагрузка сводки.
+    // Reload the summary when the creator or media item changes.
     if (oldWidget.creatorName != widget.creatorName ||
         oldWidget.role != widget.role ||
         oldWidget.currentMediaId != widget.currentMediaId) {
@@ -85,9 +73,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
   Future<void> _load() async {
     final name = widget.creatorName;
     if (isUnknownCreatorName(name)) {
-      // Нет студии/автора — или плейсхолдер («Неизвестный автор»), который
-      // не должен группировать несвязанные тайтлы: карточка рендерится,
-      // но только с staff-сеткой.
+      // Do not fetch a summary for a placeholder creator name, which would group unrelated
+      // titles.
       if (mounted) {
         setState(() {
           _loading = false;
@@ -115,9 +102,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
     final settings = ref.watch(uiSettingsProvider);
-    final isRu = locale.wire == 'ru';
     final largeStaff = (settings.staffSizeByCategory[widget.category] ??
             PeopleCardSize.large) ==
         PeopleCardSize.large;
@@ -131,13 +116,13 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
     if (widget.label != null && widget.label!.isNotEmpty) {
       displayLabel = widget.label!.toUpperCase();
     } else if (widget.mediaType == 'game') {
-      displayLabel = isRu ? 'РАЗРАБОТЧИК' : 'DEVELOPER';
+      displayLabel = t.creator.developer.toUpperCase();
     } else if (widget.role == CreatorRole.studio) {
-      displayLabel = isRu ? 'СТУДИЯ' : 'STUDIO';
+      displayLabel = t.creator.studio.toUpperCase();
     } else if (widget.role == CreatorRole.director) {
-      displayLabel = isRu ? 'РЕЖИССЁР' : 'DIRECTOR';
+      displayLabel = t.creator.director.toUpperCase();
     } else {
-      displayLabel = isRu ? 'АВТОР' : 'AUTHOR';
+      displayLabel = t.creator.author.toUpperCase();
     }
 
     return Container(
@@ -153,7 +138,6 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Шапка («Визитка создателя»).
           if (widget.creatorName.isNotEmpty)
             Row(
               children: [
@@ -190,7 +174,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       color: th.accent.withAlpha(38), // bg-accent/15
                     ),
                     child: Icon(
-                      _creatorIcon(widget.mediaType, widget.label, widget.role),
+                      _creatorIcon(t),
                       size: 20,
                       color: th.accentSoft, // text-accent-soft
                     ),
@@ -224,14 +208,15 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     ],
                   ),
                 ),
-                // Правая часть: ★средняя + поиск.
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (summary?.averageScore != null)
                       Tooltip(
                         message:
-                            '${isRu ? 'Средняя оценка' : 'Average score'}: ${summary!.averageScore!.toStringAsFixed(1)}',
+                            t.mediaDetailUi.creator.averageScore(
+                              score: summary!.averageScore!.toStringAsFixed(1),
+                            ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4), // px-2.5 py-1
@@ -259,9 +244,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         child: GestureDetector(
                           onTap: () => widget.onSearch(widget.creatorName),
                           child: Tooltip(
-                            message: isRu
-                                ? 'Искать другие работы в базе'
-                                : 'Search other works',
+                            message: t.mediaDetailUi.creator.searchOtherWorks,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 140),
                               curve: Curves.easeOutCubic,
@@ -298,7 +281,6 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               ],
             ),
           const SizedBox(height: 14), // space-y-3.5
-          // 2. Компактная строка освоения коллекции.
           if (summary != null)
             Container(
               padding: const EdgeInsets.all(10), // p-2.5
@@ -313,7 +295,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                   Row(
                     children: [
                       Text(
-                        '${isRu ? 'В вашей коллекции' : 'In your library'}: ',
+                        '${t.mediaDetailUi.creator.inLibrary} ',
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: th.textMuted, // text-muted
@@ -328,7 +310,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         ),
                       ),
                       Text(
-                        ' • ${isRu ? 'Завершено' : 'Completed'}: ',
+                        ' • ${t.mediaDetailUi.creator.completed} ',
                         style: TextStyle(
                           fontSize: 12,
                           color: th.textMuted,
@@ -361,7 +343,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         border: Border.all(
                             color:
                                 Colors.white.withAlpha(10)), // border-white/[0.04]
-                        color: const Color(0xFF222836), // видимый трек коллекции
+                        color: const Color(0xFF222836),
                       ),
                       child: FractionallySizedBox(
                         alignment: Alignment.centerLeft,
@@ -386,7 +368,6 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                 color: Colors.white.withAlpha(8), // bg-white/[0.03]
               ),
             ),
-          // 2.5 Команда создателей.
           if (widget.staff.isNotEmpty) ...[
             const SizedBox(height: 14), // space-y-3.5
             Container(
@@ -418,9 +399,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                   const SizedBox(height: 10), // gap-2.5
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      // grid grid-cols-1 sm:grid-cols-2 gap-2.5
-                      // В правой колонке OverviewTab ширина блока ~380-450px на десктопе,
-                      // поэтому проверяем ширину вьюпорта (>= 640px), как sm: в Tailwind.
+                      // Use viewport width for the responsive layout.
                       final isSm = MediaQuery.sizeOf(context).width >= 640 &&
                           constraints.maxWidth >= 260;
                       if (!isSm) {
@@ -475,7 +454,6 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               ),
             ),
           ],
-          // 3. Галерея других работ.
           if (summary != null && summary.otherItems.isNotEmpty) ...[
             const SizedBox(height: 14), // space-y-3.5
             Column(
@@ -498,7 +476,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       for (final item in summary.otherItems)
                         _OtherWorkCard(
                           item: item,
-                          isRu: isRu,
+                          t: t,
                           th: th,
                           onOpen: () => widget.onOpenMedia(item),
                         ),
@@ -513,19 +491,22 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
     );
   }
 
-  IconData _creatorIcon(String? mediaType, String? label, CreatorRole role) {
+  IconData _creatorIcon(Translations t) {
+    final mediaType = widget.mediaType;
+    final label = widget.label?.toLowerCase();
     if (mediaType == 'game' ||
-        (label != null && _developerRe.hasMatch(label))) {
+        (label?.contains(t.creator.developer.toLowerCase()) ?? false)) {
       return LucideIcons.gamepad2;
     }
-    if (mediaType == 'book' || mediaType == 'manga' || role == CreatorRole.author) {
+    if (mediaType == 'book' ||
+        mediaType == 'manga' ||
+        widget.role == CreatorRole.author) {
       return LucideIcons.bookOpen;
     }
     return LucideIcons.clapperboard;
   }
 }
 
-/// Карточка staff: фото (lightbox) / буква-плейсхолдер + имя/роль.
 class _StaffCard extends StatelessWidget {
   final StaffMember person;
   final bool large;
@@ -630,34 +611,18 @@ class _StaffCard extends StatelessWidget {
   }
 }
 
-/// Карточка другой работы: постер 2/3 + title + статус + ★score.
 class _OtherWorkCard extends StatelessWidget {
   final MediaItem item;
-  final bool isRu;
+  final Translations t;
   final TsundokuTheme th;
   final VoidCallback onOpen;
 
   const _OtherWorkCard({
     required this.item,
-    required this.isRu,
+    required this.t,
     required this.th,
     required this.onOpen,
   });
-
-  String _statusLabel(MediaStatus status) {
-    switch (status) {
-      case MediaStatus.planned:
-        return 'В планах';
-      case MediaStatus.inProgress:
-        return 'Смотрю';
-      case MediaStatus.completed:
-        return 'Завершено';
-      case MediaStatus.onHold:
-        return 'Отложено';
-      case MediaStatus.dropped:
-        return 'Брошено';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -720,7 +685,7 @@ class _OtherWorkCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      _statusLabel(item.status),
+                      statusLabel(item.status, t),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

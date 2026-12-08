@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/game_detail_section.dart';
 
-/// Тесты `GameDetailSection.svelte`: часы-прогресс (teal, total 0),
+/// Тесты `GameDetailSection.svelte`: часы-прогресс (total 0),
 /// достижения (поиск, тогглы, пагинация 60/стр).
 void main() {
   setUp(() {
@@ -22,6 +23,7 @@ void main() {
     required int achievementsTotal,
     Set<String> unlocked = const {},
     bool loading = false,
+    i18n.Locale locale = i18n.Locale.ru,
     required void Function(int value) onCounterChange,
     required void Function(String name) onToggleAchievement,
     required void Function() onToggleAll,
@@ -30,12 +32,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
+      overrides: [
+        i18n.i18nProvider.overrideWith(() => i18n.I18nController(locale)),
+      ],
       child: MaterialApp(
         home: Material(
           child: SingleChildScrollView(
             child: GameDetailSection(
               progressValue: progressValue,
-              progressLabel: 'Наиграно часов',
+              progressLabel: i18n.translationsFor(locale).detail.hoursLabel,
               progressError: null,
               onCounterChange: onCounterChange,
               achievements: achievements,
@@ -68,13 +73,33 @@ void main() {
       onToggleAll: () {},
     );
 
-    expect(find.text('НАИГРАНО ЧАСОВ'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('ВРЕМЯ В ИГРЕ'), findsOneWidget);
+    expect(find.text('42 часа'), findsOneWidget);
     expect(find.text('%'), findsNothing); // total 0 → кольца нет
 
     await tester.tap(find.text('+1'));
     await tester.pump();
     expect(changes, [43]); // onStep → onCounterChange(value+delta)
+  });
+
+  testWidgets('счётчик игры склоняет часы и группирует разряды', (tester) async {
+    for (final (hours, label) in [
+      (21, '21 час'),
+      (16, '16 часов'),
+      (1022, '1\u00A0022 часа'),
+    ]) {
+      await pumpSection(
+        tester,
+        progressValue: hours,
+        achievements: [],
+        achievementsTotal: 0,
+        onCounterChange: (_) {},
+        onToggleAchievement: (_) {},
+        onToggleAll: () {},
+      );
+
+      expect(find.text(label), findsOneWidget);
+    }
   });
 
   testWidgets('достижения: счётчик, «Отметить все», тоггл карточки',
@@ -92,8 +117,7 @@ void main() {
       onToggleAll: () => toggleAll += 1,
     );
 
-    expect(find.text('ДОСТИЖЕНИЯ'), findsOneWidget); // uppercase
-    expect(find.textContaining('Получено'), findsOneWidget); // unlocked 1/30
+    expect(find.text('ДОСТИЖЕНИЯ · 1 / 30'), findsOneWidget);
     expect(find.text('Отметить все'), findsOneWidget);
     expect(find.text('First Kill'), findsOneWidget);
     expect(find.text('Explorer'), findsOneWidget);
@@ -128,6 +152,37 @@ void main() {
     expect(find.text('First Kill'), findsOneWidget);
   });
 
+  testWidgets('shows English achievement labels, tooltips and paging',
+      (tester) async {
+    await pumpSection(
+      tester,
+      locale: i18n.Locale.en,
+      progressValue: 1,
+      achievements: [
+        for (var index = 0; index < 61; index++) ach('Ach $index'),
+      ],
+      achievementsTotal: 61,
+      onCounterChange: (_) {},
+      onToggleAchievement: (_) {},
+      onToggleAll: () {},
+    );
+
+    expect(find.text('1 hour'), findsOneWidget);
+    expect(find.text('ACHIEVEMENTS · 61'), findsOneWidget);
+    expect(find.text('Search achievements by name and description...'),
+        findsOneWidget);
+    expect(find.byTooltip('Mark all achievements'), findsOneWidget);
+    expect(find.byTooltip('Locked (click to unlock)'), findsWidgets);
+    expect(find.text('Page 1 of 2 (showing 60 of 61 achievements)'),
+        findsOneWidget);
+    expect(find.text('Prev'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'unmatched');
+    await tester.pump();
+    expect(find.text('No achievements found'), findsOneWidget);
+  });
+
   testWidgets('пустые достижения: приглашение обновить метаданные',
       (tester) async {
     await pumpSection(
@@ -141,6 +196,7 @@ void main() {
     );
 
     expect(find.textContaining('Достижения не загружены'), findsOneWidget);
+    expect(find.text('ДОСТИЖЕНИЯ · 0'), findsOneWidget);
   });
 
   testWidgets('пагинация: 70 достижений → 2 страницы, чип страницы',

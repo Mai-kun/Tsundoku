@@ -1,10 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "search").
 ///
-/// Вкладка «Поиск»:
-/// - Порядок категорий в общем поиске (drag-and-drop / кнопки вверх-вниз + сохранение).
-/// - Вынесенные категории навигации: быстрые пресеты (Комиксы, Ранобэ), форма кастомной категории,
-///   список активных подкатегорий с удалением.
-/// - Приоритет источников поиска по категориям: упорядочивание провайдеров (Основной / Резервный N).
+/// Configure category order, promoted navigation categories, and source priority.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -489,7 +485,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     };
   }
 
-  String _getSourceName(String provId) {
+  String _getSourceName(String provId, Translations t) {
     final match = _sources[provId];
     if (match != null) return match.name;
     return switch (provId) {
@@ -498,13 +494,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       'mal' => 'MyAnimeList',
       'mangalib' => 'MangaLib',
       'tmdb' => 'TMDB',
-      'kinopoisk' => 'Кинопоиск',
+      'kinopoisk' => t.settingsModal.search.kinopoisk,
       'rawg' => 'RAWG',
       'googlebooks' => 'Google Books',
       'openlibrary' => 'Open Library',
       'sociallib' => 'SocialLib',
       'simkl' => 'Simkl',
-      'offline' => 'Offline Database',
+      'offline' => t.settingsModal.search.offlineDatabase,
       _ => provId,
     };
   }
@@ -720,7 +716,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ...promotedPresets.map((preset) {
+              ...promotedPresets(t).map((preset) {
                 final added = promoted.any((category) => category.id == preset.id);
                 if (added) return const SizedBox.shrink();
                 return OutlinedButton.icon(
@@ -1161,7 +1157,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  _getSourceName(provId),
+                                  _getSourceName(provId, t),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

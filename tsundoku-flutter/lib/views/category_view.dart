@@ -1,14 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/CategoryView.svelte`.
-///
-/// Вью категории: FilterBar (статус/сортировка/группировка/поиск с
-/// пер-категориальным сохранением состояния), SWR-кэш с ремоунтом,
-/// sequence-загрузка (500ms delay при поиске), статус-секции/франшизные
-/// группы/одна сетка, stuck-reload «Синхронизации», optimistic
-/// прогресс/удаление/статус.
-///
-/// MediaGrid/SectionRow — слайверы (решение #37) → вью тоже возвращает
-/// СПИСОК СЛАЙВЕРОВ; страница собирает их в общий CustomScrollView
-/// (#main-scroll).
+/// Renders category results as slivers for the shared scroll view and retains filters for each category.
 library;
 
 import 'dart:async';
@@ -31,7 +21,7 @@ import '../widgets/media-grid/media_grid.dart';
 import '../widgets/media-grid/section_row.dart';
 import 'category_model.dart';
 
-/// Модульное состояние (script module): переживает ремоунты вью.
+/// Retains category state across view remounts.
 final Map<String, SavedCategoryState> savedCategoryState =
     <String, SavedCategoryState>{};
 final SwrCache<List<MediaItem>> categoryCache = SwrCache<List<MediaItem>>();
@@ -48,7 +38,6 @@ class SavedCategoryState {
   });
 }
 
-/// Франшизная группа (derived-структура).
 class FranchiseGroup {
   final String name;
   final List<MediaItem> items;
@@ -56,7 +45,6 @@ class FranchiseGroup {
   const FranchiseGroup({required this.name, required this.items});
 }
 
-/// Строка статус-секции 1-в-1 со statusSections.
 class _CategoryViewSections {
   final Translations t;
   _CategoryViewSections(this.t);
@@ -105,14 +93,14 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
   int _totalCount = 0;
   bool _loading = true;
   // ignore: unused_field
-  bool _refreshing = false; // фоновый refetch: дим грида + спиннер (см. Пояснения)
+  bool _refreshing = false; // Indicates a background refresh while results remain visible.
   Object? _loadError;
   int _requestSequence = 0;
 
   int? _prevRefreshKey;
   int _stuckReloadRevision = -1;
 
-  /// таймер 500ms-дебаунса поиска ($effect cleanup).
+  /// Debounces search requests by 500 ms.
   Timer? _loadDebounce;
   Timer? _stuckReloadTimer;
 
@@ -145,12 +133,11 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     super.dispose();
   }
 
-  /// $effect.pre: смена категории → сохранить состояние + подставить
-  /// кэш/сохранённые фильтры (до отрисовки — stale-список не рендерится).
+  /// Switches to the new category's cached items and filters before the next build.
   void _applySavedState({required bool isInitialMount}) {
     final saved = savedCategoryState[widget.category];
     final settings = ref.read(uiSettingsProvider);
-    // statusFilter — строка ('all' | '0'..'4'); 'all' → int.tryParse null.
+    // The all-status choice parses to null.
     final parsedStatus = int.tryParse(settings.statusFilter);
     void apply() {
       _status = saved?.status ??
@@ -165,8 +152,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
         _totalCount = cached.length;
         _loading = false;
       } else if (!isInitialMount) {
-        // Live-переключение без кэша: loading=false — серый placeholder не
-        // мигает, контент встанет после loadItems.
+        // Avoid showing a loading placeholder during an uncached category switch.
         _loading = false;
       }
     }
@@ -186,7 +172,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     }
   }
 
-  /// Вью не активна — эффекты не гоняются (Svelte рендерит только active).
+  /// Only refresh the active view.
   @override
   Widget build(BuildContext context) {
     if (!widget.active) return const SliverToBoxAdapter(child: SizedBox.shrink());
@@ -194,8 +180,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     final sortPriorities =
         ref.watch(uiSettingsProvider.select((s) => s.sortPriorities));
 
-    // $effect (fetch): смена категории/refreshKey → invalidate; search/primary sort
-    // пересобирают; promotedCategories() — пересборка при смене снимка.
+    // Category or refresh-key changes invalidate the cache; search and sort changes rebuild the results.
     ref.listen(navigationCategoriesProvider, (_, _) {});
     final settled = ref.watch(
       jobsClientProvider.select((s) => s.settledVersion),
@@ -247,7 +232,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
 
   List<Widget> _contentSlivers(List<MediaItem> filteredItems) {
     final t = ref.watch(tProvider);
-    // SECTION_ROW_LIMIT: франшизная группировка сворачивается в одну сетку.
+    // Use one grid when franchise groups exceed the section row limit.
     const sectionRowLimit = 40;
     final useSingleGrid =
         filteredItems.length > sectionRowLimit && _groupBy == groupByFranchise;
@@ -341,9 +326,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
 
   String _statusKey() => _status.isAll ? 'all' : '${_status.status}';
 
-  /// Ключ зависимостей fetch-эффекта (аналог $effect-трекинга: эффект
-  /// перезапускается только при реальном изменении входов, не на каждом
-  /// rebuild — иначе sequence растёт и ответы отбрасываются).
+  /// Only restart the fetch when its inputs change. Otherwise rebuilds can discard valid in-flight responses.
   String? _lastFetchEffectKey;
 
   String _primarySortKey(List<SortRule> priorities) {
@@ -355,7 +338,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     return 'default';
   }
 
-  /// $effect: загрузка/инвалидация кэша.
+  /// Fetches the category after invalidating outdated cached data.
   void _runFetchEffect(List<SortRule> sortPriorities, int settled) {
     final promoted = ref.read(navigationCategoriesProvider);
     final key =
@@ -376,7 +359,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     unawaited(_loadItems(sequence, sortPriorities));
   }
 
-  /// Страховка: «Синхронизация» без активных задач → тихий контрольный рефетч через 2 секунды.
+  /// Retry after two seconds when an item reports syncing without a matching active job.
   void _runStuckReloadEffect() {
     final jobs = ref.read(jobsClientProvider);
     final hasActiveJobs = jobs.jobs.any(isActiveJob);
@@ -630,7 +613,7 @@ class _CategoryViewState extends ConsumerState<CategoryView> {
     });
   }
 
-  /// Франшизная группировка: franchiseName → префикс по :\-/ → noFranchise (O(N)).
+  /// Groups by franchise name or the title prefix in one pass.
   List<FranchiseGroup> _franchiseGroups(List<MediaItem> filteredItems) {
     if (_groupBy != groupByFranchise) return const <FranchiseGroup>[];
 

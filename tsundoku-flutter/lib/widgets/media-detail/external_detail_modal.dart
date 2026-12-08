@@ -1,9 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/ExternalDetailModal.svelte`.
-///
-/// Превью внешнего тайтла (поиск → карточка): детали подгружаются поверх
-/// search-hit (поле-за-полем, stripEmpty), слева постер + характеристики,
-/// справа DetailHeader + список эпизодов; снизу — actions-слот (кнопки
-/// «в библиотеку» принадлежат вызывающему поиску).
+/// Previews an external search result and overlays fetched metadata as it becomes available.
 library;
 
 import 'dart:async';
@@ -15,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/model/genre_label.dart';
 import '../../features/prefetch-details/external_detail_prefetch.dart';
 import '../../shared/api/api.dart';
+import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
@@ -26,10 +22,8 @@ import '../../shared/ui/tsundoku_scroll.dart';
 import 'detail_formatters.dart' show joinOriginalTitle;
 import 'detail_header.dart';
 
-/// lg-граница Tailwind: раскладка строкой и постер на всю ширину aside.
 const double _lgBreakpoint = 1024;
 
-/// Превью-модалка внешнего тайтла.
 class ExternalDetailModal extends ConsumerStatefulWidget {
   /// The search hit. Rendered immediately, then enriched by the full details.
   final ExternalMedia item;
@@ -66,20 +60,19 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   String? _translatedSynopsis;
   bool _imgError = false;
 
-  /// Ключ открытого hit'а ($effect-зависимость из Svelte): при смене —
-  /// полный сброс и перезагрузка, поздний ответ не перезапишет чужой тайтл.
+  /// Reset the preview when the selected result changes so late responses cannot overwrite
+  /// it.
   String _hitKey(ExternalMedia item) =>
       '${widget.type}:${item.externalSource ?? ''}:${item.externalId}';
 
-  /// Details win field by field (stripEmpty из Svelte).
+  /// Prefer populated detail fields to the original search result.
   ExternalMedia get _media {
     final details = _details;
     if (details == null) return widget.item;
     return _mergeNonEmpty(widget.item, details);
   }
 
-  /// Соединяет item с деталями: непустые поля деталей побеждают (1-в-1 с
-  /// `{...item, ...stripEmpty(details)}`).
+  /// Merge non-empty detail fields into the search result.
   ExternalMedia _mergeNonEmpty(ExternalMedia base, ExternalMedia source) {
     String? nz(String? v) => (v != null && v.isNotEmpty) ? v : null;
     return ExternalMedia(
@@ -130,7 +123,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   @override
   void didUpdateWidget(covariant ExternalDetailModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect-аналог: смена открытого hit'а — сброс стейта и повторная загрузка.
+    // Reload the preview when the selected result changes.
     if (_hitKey(oldWidget.item) != _hitKey(widget.item)) {
       _imgError = false;
       _synopsisExpanded = false;
@@ -189,10 +182,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     try {
-      final target = locale.wire == 'en' ? 'en' : 'ru';
       final res = await ref
           .read(apiClientProvider)
-          .translateText(synopsisText, targetLanguage: target);
+          .translateText(synopsisText, targetLanguage: locale.wire);
       if (res.isNotEmpty) {
         setState(() {
           _translatedSynopsis = res;
@@ -214,12 +206,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     }
   }
 
-  String _typeLabel(Translations t) {
-    return widget.type == 'anime'
-        ? t.navigation.anime
-        : t['types.${widget.type}'] as String;
-  }
-
   List<RatingBadge> _ratings(ExternalMedia media) {
     final list = <RatingBadge>[];
     final seen = <String>{};
@@ -237,7 +223,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       ));
     }
 
-    // Источник с одним score без массива рейтингов тоже получает бейдж.
+    // A source with a score but no ratings list still gets a badge.
     if (list.isEmpty &&
         media.rating != null &&
         media.rating! > 0 &&
@@ -252,22 +238,10 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     return list;
   }
 
-  List<String> _tags(ExternalMedia media, Translations t) {
-    final list = <String>[_typeLabel(t)];
-    if (media.mangaFormat != null && media.mangaFormat!.isNotEmpty) {
-      final fmt = t['detail.mangaFormats.${media.mangaFormat}'];
-      if (fmt is String) list.add(fmt);
-    }
-    if (media.platform?.isNotEmpty ?? false) list.add(media.platform!);
-    if (media.studio?.isNotEmpty ?? false) list.add(media.studio!);
-    if (media.author?.isNotEmpty ?? false) list.add(media.author!);
-    return list.where((v) => v.isNotEmpty).toSet().toList();
-  }
-
-  String _formatDate(String? value, int? year, Translations t, Locale locale) {
+  String _formatDate(String? value, int? year, Translations t) {
     if (value != null && value.isNotEmpty) return value;
     if (year != null && year > 0) {
-      return locale.wire == 'ru' ? '$year год' : '$year';
+      return t.mediaDetailUi.releaseYear(year: year);
     }
     return t.detailModal.dateEmpty;
   }
@@ -304,31 +278,31 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     return total != null ? '$total' : null;
   }
 
-  /// Release status приходит сырой строкой провайдера — матч по подстроке.
+  /// Normalize the free-form release status supplied by the provider.
   String _releaseStatusLabel(ExternalMedia media, Translations t) {
     final raw = media.releaseStatus?.trim().toUpperCase();
     if (raw == null || raw.isEmpty) return t.detailModal.valueEmpty;
     if (raw.contains('CANCEL')) return t.detail.releaseStatuses.cancelled;
-    if (raw.contains('HIATUS') || raw.contains('ПАУЗ')) {
+    if (raw.contains('HIATUS') || raw.contains(legacy.releasePausedKeyword)) {
       return t.detail.releaseStatuses.hiatus;
     }
     if (raw.contains('NOT_YET') ||
         raw.contains('UPCOMING') ||
         raw.contains('ANNOUNCE') ||
-        raw.contains('СКОРО')) {
+        raw.contains(legacy.releaseSoonKeyword)) {
       return t.detail.releaseStatuses.notYetReleased;
     }
     if (raw.contains('RELEASING') ||
         raw.contains('CURRENT') ||
         raw.contains('ONGOING') ||
-        raw.contains('ВЫПУСК') ||
-        raw.contains('ЭФИР')) {
+        raw.contains(legacy.releaseAiringKeyword) ||
+        raw.contains(legacy.releaseOnAirKeyword)) {
       return t.detail.releaseStatuses.releasing;
     }
     return t.detail.releaseStatuses.finished;
   }
 
-  /// Провайдеры шлют список или строку через запятую — оба показываем.
+  /// Accept either a list or a comma-delimited provider value.
   List<String> _list(Object? value) {
     if (value is List) return value.map((v) => v.toString()).toList();
     if (value is String && value.isNotEmpty) {
@@ -345,17 +319,17 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     if (type == 'game') {
       rows.add((
         label: t.detail.releaseDateLabel,
-        value: _formatDate(media.releaseDate, media.releaseYear, t, locale),
+        value: _formatDate(media.releaseDate, media.releaseYear, t),
       ));
     } else {
       rows.add((
         label: t.detail.startDateLabel,
-        value: _formatDate(media.releaseDate, media.releaseYear, t, locale),
+        value: _formatDate(media.releaseDate, media.releaseYear, t),
       ));
       rows.add((
         label: t.detail.endDateLabel,
         value: media.endDate != null
-            ? _formatDate(media.endDate, null, t, locale)
+            ? _formatDate(media.endDate, null, t)
             : t.detailModal.dateEmpty,
       ));
     }
@@ -422,7 +396,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       size: ModalSize.lg,
       contentPadding: EdgeInsets.zero,
       child: ConstrainedBox(
-        // max-h-[88vh]: панель сжимается под контент, но не выше 88vh.
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.88,
         ),
@@ -468,9 +441,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                 ? Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      // lg:w-64: Row даёт non-flex детям
-                                      // unbounded width — aside должен быть
-                                      // ограничен снаружи.
+                                      // Constrain the aside width because Row gives non-flex
+                                      // children unbounded width.
                                       SizedBox(
                                         width: 256,
                                         child: _buildAside(media, t, locale, th,
@@ -501,7 +473,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                   ),
                           ),
                   ),
-                  // X-кнопка закрытия (tap hover:bg-elevated hover:text-ink).
                   Positioned(
                     top: 16, // top-4
                     right: 16, // right-4
@@ -540,8 +511,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     );
   }
 
-  /// aside: постер (мобайл w-40 по центру, десктоп w-full) + характеристики.
-  /// Ширина самого aside задаётся снаружи (SizedBox на desktop-ветке).
   Widget _buildAside(ExternalMedia media, Translations t, Locale locale,
       TsundokuTheme th,
       {required bool posterFullWidth}) {
@@ -594,7 +563,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
         Container(
           margin: const EdgeInsets.only(bottom: 16), // space-y-4
           child: posterFullWidth
-              ? poster // lg:w-full — заполняет aside
+              ? poster
               : Center(
                   child: SizedBox(width: 160, child: poster)), // w-40 mx-auto
         ),
@@ -649,7 +618,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
         DetailHeader(
           title: media.title,
           originalTitle: originalTitle,
-          tags: _tags(media, t),
           ratings: _ratings(media),
           synopsisText: synopsisText,
           synopsisExpanded: _synopsisExpanded,
@@ -713,7 +681,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                               child: Row(
                                 children: [
                                   Text(
-                                    'E${ep.number}',
+                                    t.mediaDetailUi.episodeNumber(episode: ep.number),
                                     style: TextStyle(
                                       fontSize: 12, // text-xs
                                       fontWeight: FontWeight.w500, // font-medium
@@ -752,9 +720,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 }
 
-/// `dl.divide-y.divide-white/5.text-sm`: строки «метка — значение» с
-/// разделителями между ними (divide-y = border-top на всех, кроме первой);
-/// `py-2.5 first:pt-0 last:pb-0`.
 class _SpecRowsList extends StatelessWidget {
   final List<({String label, String value})> rows;
   final Color labelColor;
@@ -809,7 +774,6 @@ class _SpecRowsList extends StatelessWidget {
   }
 }
 
-/// X-кнопка закрытия: hover bg-elevated + текст-инк (1-в-1 с классами Svelte).
 class _CloseButton extends StatefulWidget {
   final String semanticLabel;
   final Color idleColor;

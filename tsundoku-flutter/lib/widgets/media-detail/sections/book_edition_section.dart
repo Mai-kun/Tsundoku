@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/BookEditionSection.svelte`.
-///
-/// Об издании: издатель/страницы/год/язык/формат + ISBN с копированием
-/// (navigator.clipboard → PlatformService.copyText, решение #32).
 library;
 
 import 'dart:async';
@@ -17,7 +12,6 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/ui/toast.dart';
 
-/// Секция издания книги (1-в-1 с BookEditionSection.svelte).
 class BookEditionSection extends ConsumerStatefulWidget {
   final MediaDetail media;
 
@@ -33,7 +27,6 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
 
   @override
   void dispose() {
-    // $effect-cleanup: таймаут копирования отменяется при утилизации.
     _copyTimeout?.cancel();
     super.dispose();
   }
@@ -43,13 +36,12 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
     if (isbn == null || isbn.isEmpty) return;
     unawaited(platformService.copyText(isbn).then((_) {
       final t = ref.read(tProvider);
-      final locale = ref.read(i18nProvider);
       if (!mounted) return;
       setState(() => _copied = true);
       showToast(
         ref,
         ToastOptions(
-          title: locale.wire == 'ru' ? 'ISBN скопирован' : 'ISBN copied to clipboard',
+          title: t.mediaDetailUi.bookEdition.isbnCopied,
           description: t.toast.descCopied,
         ),
       );
@@ -63,38 +55,38 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
-    final isRu = locale.wire == 'ru';
+    final t = ref.watch(tProvider);
+    final edition = t.mediaDetailUi.bookEdition;
     final media = widget.media;
 
     final rows = <({String label, String value})>[
       if (media.studio?.trim().isNotEmpty ?? false)
         (
-          label: isRu ? 'Издатель' : 'Publisher',
+          label: edition.publisher,
           value: media.studio!.trim(),
         ),
       if ((media.totalPages ?? 0) > 0)
         (
-          label: isRu ? 'Всего страниц' : 'Total pages',
-          value: '${media.totalPages} ${isRu ? 'стр.' : 'pages'}',
+          label: edition.totalPages,
+          value: edition.pageCount(count: media.totalPages!),
         ),
       if (media.releaseYear != null)
         (
-          label: isRu ? 'Год публикации' : 'Published',
+          label: edition.published,
           value: '${media.releaseYear}',
         ),
       if (media.originalLanguage?.isNotEmpty ?? false)
         (
-          label: isRu ? 'Язык' : 'Language',
+          label: edition.language,
           value: media.originalLanguage!.toUpperCase(),
         ),
       (
-        label: isRu ? 'Формат' : 'Format',
+        label: t.detail.formatLabel,
         value: media.userPlatform?.trim().isNotEmpty ?? false
             ? media.userPlatform!.trim()
             : (media.format != null && media.format != 'book'
                 ? media.format!
-                : (isRu ? 'Электронная книга' : 'E-book / Print')),
+                : edition.defaultFormat),
       ),
     ];
 
@@ -117,7 +109,7 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                   size: 16, color: th.accentSoft), // text-accent-soft
               const SizedBox(width: 8), // gap-2
               Text(
-                (isRu ? 'Об издании' : 'Publication').toUpperCase(),
+                edition.heading.toUpperCase(),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w700, // font-bold
@@ -190,7 +182,7 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'ISBN',
+                                  t.searchModal.badgeIsbn,
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
@@ -212,7 +204,7 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                             ),
                           ),
                           _CopyIsbnButton(
-                            isRu: isRu,
+                            t: t,
                             copied: _copied,
                             onTap: _copyIsbn,
                           ),
@@ -229,14 +221,13 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
   }
 }
 
-/// Кнопка копирования ISBN: Check/Copied на 2s после успеха.
 class _CopyIsbnButton extends StatefulWidget {
-  final bool isRu;
+  final Translations t;
   final bool copied;
   final VoidCallback onTap;
 
   const _CopyIsbnButton({
-    required this.isRu,
+    required this.t,
     required this.copied,
     required this.onTap,
   });
@@ -251,10 +242,10 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.isRu ? 'Копировать ISBN' : 'Copy ISBN',
+      message: widget.t.mediaDetailUi.bookEdition.copyIsbn,
       child: Semantics(
         button: true,
-        label: widget.isRu ? 'Копировать ISBN' : 'Copy ISBN',
+        label: widget.t.mediaDetailUi.bookEdition.copyIsbn,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
@@ -282,7 +273,7 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
                         size: 13, color: Color(0xFF34D399)), // text-emerald-400
                     const SizedBox(width: 6), // gap-1.5
                     Text(
-                      widget.isRu ? 'Скопировано' : 'Copied',
+                      widget.t.mediaDetailUi.bookEdition.copied,
                       style: const TextStyle(
                         fontSize: 11, // text-[11px]
                         fontWeight: FontWeight.w500, // font-medium
@@ -294,7 +285,7 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
                         size: 13, color: Color(0xFF94A3B8)), // text-slate-400
                     const SizedBox(width: 6),
                     Text(
-                      widget.isRu ? 'Копировать' : 'Copy',
+                      widget.t.mediaDetailUi.bookEdition.copy,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,

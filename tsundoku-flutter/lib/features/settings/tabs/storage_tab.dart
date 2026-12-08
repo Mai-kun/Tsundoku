@@ -1,12 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "storage").
 ///
-/// Вкладка «Хранилище»:
-/// - Выбор режима хранения данных (По умолчанию / Portable / Свой путь)
-/// - Перенос существующих данных при смене пути
-/// - Отображение текущих путей (БД, обложки, логи)
-/// - Сохранение с перезапуском бэкенда (waitForBackendRestart)
-/// - Инструмент пересканирования франшиз (reindexFranchises)
-/// - Управление постоянным кэшем поиска (статистика, очистка)
+/// Configure and migrate storage, inspect current paths, and run maintenance operations.
 library;
 
 import 'dart:async';
@@ -399,7 +393,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.',
+                        t.settingsModal.storage.devSandboxNotice,
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.45,
@@ -551,7 +545,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                       // Current active paths
                       Builder(
                         builder: (context) {
-                          final isRu = t.$meta.locale == AppLocale.ru;
                           final current = storage.resolvedCurrentPaths;
                           final settingsFilePath =
                               storage.resolvedSettingsFilePath;
@@ -572,7 +565,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Текущее расположение данных (сейчас):',
+                                t.settingsModal.storage.currentDataLocation,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -608,9 +601,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 height: 1,
                               ),
                               _buildPathRow(
-                                isRu
-                                    ? 'Файл настроек (settings.jsonc)'
-                                    : 'Settings file (settings.jsonc)',
+                                t.settingsModal.storage.settingsFile,
                                 settingsFilePath,
                                 theme,
                               ),
@@ -619,9 +610,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 height: 1,
                               ),
                               _buildPathRow(
-                                isRu
-                                    ? 'Конфигурация хранилища (storage.json)'
-                                    : 'Storage config (storage.json)',
+                                t.settingsModal.storage.storageConfigFile,
                                 storageConfigFilePath,
                                 theme,
                               ),
@@ -631,9 +620,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                   height: 1,
                                 ),
                                 _buildPathRow(
-                                  isRu
-                                      ? 'Локальные настройки клиента'
-                                      : 'Client local settings',
+                                  t.settingsModal.storage.clientLocalSettings,
                                   clientSettingsPath,
                                   theme,
                                 ),
@@ -663,7 +650,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              'Новое расположение (куда переместятся данные после сохранения):',
+                                              t.settingsModal.storage.nextDataLocation,
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
@@ -783,9 +770,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  t.$meta.locale == AppLocale.ru
-                      ? 'Обслуживание'
-                      : 'Maintenance',
+                  t.settingsModal.storage.maintenance,
                   style: TextStyle(
                     color: theme.textPrimary,
                     fontSize: 16,
@@ -917,7 +902,11 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                         ),
                         if (cache != null)
                           Text(
-                            '${cache.entryCount} записей, ${cache.imageFileCount} картинок (${_formatBytes(cache.entryCount == 0 && cache.imageFileCount == 0 ? 0 : cache.fileSizeBytes + cache.imageFileSizeBytes)})',
+                            t.settingsModal.storage.searchCacheSummary(
+                              entries: cache.entryCount,
+                              images: cache.imageFileCount,
+                              size: _formatBytes(cache.entryCount == 0 && cache.imageFileCount == 0 ? 0 : cache.fileSizeBytes + cache.imageFileSizeBytes),
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: theme.textMuted,
@@ -1009,9 +998,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     await platformService.copyText(cleanPath);
     if (!mounted) return;
     final t = ref.read(tProvider);
-    final isRu = t.$meta.locale == AppLocale.ru;
     _toast(
-      title: isRu ? 'Путь скопирован' : 'Path copied',
+      title: t.settingsModal.storage.pathCopied,
       description: cleanPath,
       type: ToastType.success,
     );
@@ -1023,7 +1011,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     TsundokuTheme theme, {
     bool highlight = false,
   }) {
-    final isRu = ref.read(tProvider).$meta.locale == AppLocale.ru;
+    final t = ref.watch(tProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -1040,9 +1028,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
           const SizedBox(width: 16),
           Expanded(
             child: Tooltip(
-              message: isRu
-                  ? 'Нажмите, чтобы скопировать путь'
-                  : 'Click to copy path',
+              message: t.settingsModal.storage.copyPathHint,
               child: InkWell(
                 onTap: () => _copyPath(path),
                 borderRadius: BorderRadius.circular(4),

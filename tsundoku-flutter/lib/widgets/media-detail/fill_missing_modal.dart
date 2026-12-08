@@ -1,9 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/FillMissingModal.svelte`.
-///
-/// Дополнение пустых полей из внешнего источника: выбор источника
-/// (SOURCES_BY_TYPE по типу тайтла), предпросмотр «найдено/нет данных»,
-/// подтверждение onFill(source) — сам запрос делает родитель.
+/// Previews fields that a provider can fill. The caller applies confirmed changes.
 library;
 
 import 'dart:async';
@@ -22,14 +17,12 @@ import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-// Tailwind-литералы (вне ThemeExtension).
 const Color _kEmerald300 = Color(0xFF6EE7B7);
 const Color _kEmerald400 = Color(0xFF34D399);
 const Color _kSlate300 = Color(0xFFCBD5E1);
 const Color _kRose300 = Color(0xFFFDA4AF);
 const Color _kAccentSoft = Color(0xFFA5B4FC); // --color-accent-soft
 
-/// Проверка одного поля: пусто ли в тайтле и что даст источник.
 class _EmptyFieldCheck {
   final String id;
   final String label;
@@ -44,19 +37,17 @@ class _EmptyFieldCheck {
   });
 }
 
-/// Модалка дополнения данных (1-в-1 с FillMissingModal.svelte).
 class FillMissingModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final bool busy;
 
-  /// null → предпросмотр недоступен (только выбор источника).
+  /// A null media item disables the preview.
   final MediaDetail? media;
 
-  /// wire-строка типа ('game'|'movie'|...|'anime' — как TS-union).
   final String mediaType;
   final String? currentSource;
 
-  /// Сам запрос выполняет родитель (MediaDetailView/App).
+  /// The caller performs the update.
   final void Function(String source) onFill;
   final VoidCallback onClose;
 
@@ -86,7 +77,6 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
   CancelToken? _previewToken;
   String _lastPreviewKey = '';
 
-  // SOURCES_BY_TYPE — 1-в-1 с <script>.
   static const Map<String, List<String>> _sourcesByType = <String, List<String>>{
     'game': <String>['rawg', 'steam'],
     'movie': <String>['tmdb', 'kinopoisk', 'simkl'],
@@ -102,15 +92,12 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     'mangadex': 'MangaDex',
     'sociallib': 'SocialLib',
     'tmdb': 'TMDb',
-    'kinopoisk': 'Кинопоиск',
     'simkl': 'Simkl',
     'rawg': 'RAWG',
     'steam': 'Steam',
     'kitsu': 'Kitsu',
     'openlibrary': 'OpenLibrary',
   };
-
-  bool get _isRu => ref.read(i18nProvider).wire == 'ru';
 
   String get _effectiveMediaType {
     final type = widget.mediaType.toLowerCase();
@@ -145,7 +132,6 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     super.dispose();
   }
 
-  /// $effect: при открытии и пустом списке — getSources (enabled-фильтр).
   Future<void> _maybeLoadSources() async {
     if (!widget.isOpen || _sourcesLoaded) return;
     _sourcesLoaded = true;
@@ -153,11 +139,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
       final list = await ref.read(apiClientProvider).getSources();
       if (!mounted) return;
       setState(() => _sources = list.where((s) => s.isEnabled).toList());
-      // selectedValue производен от sources — $effect предпросмотра
-      // перезапускается, как только источник определён.
+      // Refresh the preview once the source list determines a selection.
       await _maybeFetchPreview();
     } catch (_) {
-      // Svelte пишет errorMessage, но рендерит фиксированную i18n-строку.
       if (mounted) setState(() => _loadError = 'failed');
     }
   }
@@ -172,9 +156,15 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
         .toList();
     if (matched.isNotEmpty) return matched;
     if (_sources.isEmpty) {
+      final t = ref.read(tProvider);
       return [
         for (final id in allowed)
-          (value: id, label: _sourceLabels[id] ?? id),
+          (
+            value: id,
+            label: id == 'kinopoisk'
+                ? t.detail.linkedSourcesKinopoisk
+                : _sourceLabels[id] ?? id,
+          ),
       ];
     }
     return const [];
@@ -198,32 +188,32 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     final media = widget.media;
     if (media == null) return const <_EmptyFieldCheck>[];
     final type = media.type.wire.toLowerCase();
-    final isRu = _isRu;
+    final t = ref.read(tProvider);
+    final labels = t.mediaDetailUi.fillMissing;
     final list = <_EmptyFieldCheck>[
       _EmptyFieldCheck(
         id: 'cover',
-        label: isRu ? 'Обложка' : 'Cover',
+        label: labels.cover,
         isEmpty: media.coverUrl == null || media.coverUrl!.isEmpty,
         getPreviewValue: (ext) =>
-            ext.coverUrl != null ? (isRu ? 'найдено' : 'found') : null,
+            ext.coverUrl != null ? labels.found : null,
       ),
       _EmptyFieldCheck(
         id: 'description',
-        label: isRu ? 'Синопсис' : 'Synopsis',
+        label: t.detail.synopsisTitle,
         isEmpty: media.description?.trim().isEmpty ?? true,
         getPreviewValue: (ext) =>
             (ext.description?.trim().isNotEmpty ?? false)
-                ? (isRu ? 'найдено' : 'found')
+                ? labels.found
                 : null,
       ),
       _EmptyFieldCheck(
         id: 'genres',
-        label: isRu ? 'Жанры' : 'Genres',
+        label: t.detail.genresLabel,
         isEmpty: media.genres == null || media.genres!.isEmpty,
         getPreviewValue: (ext) {
           final genres = ext.genres;
           if (genres != null && genres.isNotEmpty) {
-            final t = ref.read(tProvider);
             final locale = ref.read(i18nProvider);
             return formatGenresList(genres, t, locale).take(3).join(', ');
           }
@@ -236,7 +226,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     if (type == 'game') {
       list.add(_EmptyFieldCheck(
         id: 'studio',
-        label: isRu ? 'Разработчик' : 'Developer',
+        label: t.creator.developer,
         isEmpty: media.studio?.trim().isEmpty ?? true,
         getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
             ? ext.studio!.trim()
@@ -245,7 +235,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     } else if (type == 'book' || type == 'manga') {
       list.add(_EmptyFieldCheck(
         id: 'author',
-        label: isRu ? 'Автор' : 'Author',
+        label: t.creator.author,
         isEmpty: media.author?.trim().isEmpty ?? true,
         getPreviewValue: (ext) => ext.author?.trim().isNotEmpty ?? false
             ? ext.author!.trim()
@@ -254,7 +244,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     } else {
       list.add(_EmptyFieldCheck(
         id: 'studio',
-        label: isRu ? 'Студия' : 'Studio',
+        label: t.creator.studio,
         isEmpty: media.studio?.trim().isEmpty ?? true,
         getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
             ? ext.studio!.trim()
@@ -263,9 +253,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
       if (type == 'movie') {
         list.add(_EmptyFieldCheck(
           id: 'director',
-          label: isRu ? 'Режиссёр' : 'Director',
+          label: t.creator.director,
           isEmpty: media.director?.trim().isEmpty ?? true,
-          // Svelte берёт author внешнего ответа.
+          // The provider returns the director in its author field.
           getPreviewValue: (ext) => ext.author?.trim().isNotEmpty ?? false
               ? ext.author!.trim()
               : null,
@@ -276,7 +266,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     // Release Date.
     list.add(_EmptyFieldCheck(
       id: 'releaseDate',
-      label: isRu ? 'Дата выхода' : 'Release Date',
+      label: labels.release,
       isEmpty: media.releaseDate == null && media.releaseYear == null,
       getPreviewValue: (ext) =>
           ext.releaseDate ?? (ext.releaseYear?.toString()),
@@ -288,7 +278,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
         (type == 'movie' && (media.isAnime ?? false))) {
       list.add(_EmptyFieldCheck(
         id: 'endDate',
-        label: isRu ? 'Дата окончания' : 'End Date',
+        label: labels.end,
         isEmpty: media.endDate == null,
         getPreviewValue: (ext) => ext.endDate,
       ));
@@ -298,31 +288,31 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     if (type == 'movie') {
       list.add(_EmptyFieldCheck(
         id: 'duration',
-        label: isRu ? 'Хронометраж' : 'Duration',
+        label: labels.duration,
         isEmpty:
             media.durationMinutes == null || media.durationMinutes! <= 0,
         getPreviewValue: (ext) =>
             ext.runtimeMinutes != null || ext.totalCount != null
-                ? '${ext.runtimeMinutes ?? ext.totalCount} ${isRu ? "мин." : "min"}'
+                ? labels.minutes(minutes: (ext.runtimeMinutes ?? ext.totalCount)!)
                 : null,
       ));
     } else if (type == 'book') {
       list.add(_EmptyFieldCheck(
         id: 'totalPages',
-        label: isRu ? 'Количество страниц' : 'Page Count',
+        label: labels.pageCount,
         isEmpty: media.totalPages == null || media.totalPages! <= 0,
         getPreviewValue: (ext) => ext.totalCount != null
-            ? '${ext.totalCount} ${isRu ? "стр." : "p."}'
+            ? labels.pages(count: ext.totalCount!)
             : null,
       ));
     } else if (type == 'manga') {
       list.add(_EmptyFieldCheck(
         id: 'totalChapters',
-        label: isRu ? 'Количество глав' : 'Chapter Count',
+        label: labels.chapterCount,
         isEmpty: media.totalChapters == null || media.totalChapters! <= 0,
         getPreviewValue: (ext) =>
             ext.chapters != null || ext.totalCount != null
-                ? '${ext.chapters ?? ext.totalCount} ${isRu ? "гл." : "ch."}'
+                ? labels.chapters(count: (ext.chapters ?? ext.totalCount)!)
                 : null,
       ));
     }
@@ -330,10 +320,10 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     // Trailer.
     list.add(_EmptyFieldCheck(
       id: 'trailer',
-      label: isRu ? 'Трейлер' : 'Trailer',
+      label: t.detail.trailerTitle,
       isEmpty: media.trailerVideoId?.trim().isEmpty ?? true,
       getPreviewValue: (ext) => (ext.trailerVideoId?.trim().isNotEmpty ?? false)
-          ? (isRu ? 'найдено' : 'found')
+          ? labels.found
           : null,
     ));
 
@@ -341,9 +331,8 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     if (type == 'movie' || type == 'tvshow') {
       list.add(_EmptyFieldCheck(
         id: 'cast',
-        label: isRu ? 'Актёры' : 'Cast',
+        label: labels.cast,
         isEmpty: media.cast == null || media.cast!.isEmpty,
-        // В исходнике — заглушка (ext.episodes ? null : null) → всегда null.
         getPreviewValue: (ext) => null,
       ));
     }
@@ -351,8 +340,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     return list;
   }
 
-  /// $effect: предпросмотр с отменой предыдущего запроса (AbortController →
-  /// CancelToken); getExternalDetails сам глотает ошибки → null.
+  /// Cancel the previous preview request when the provider changes.
   Future<void> _maybeFetchPreview() async {
     final media = widget.media;
     final selectedValue = _selectedValue;
@@ -397,7 +385,6 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     final th = TsundokuTheme.of(context);
     final options = _options;
     final selectedValue = _selectedValue;
-    final isRu = _isRu;
 
     return TsundokuModal(
       isOpen: widget.isOpen,
@@ -487,7 +474,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
           ),
 
           // ---- Preview ----
-          _buildPreview(t, th, isRu),
+          _buildPreview(t, th),
 
           // ---- Sources load error ----
           if (_loadError != null)
@@ -612,10 +599,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     );
   }
 
-  Widget _buildPreview(Translations t, TsundokuTheme th, bool isRu) {
+  Widget _buildPreview(Translations t, TsundokuTheme th) {
     final emptyFields =
         _candidateFields.where((f) => f.isEmpty).toList();
-    // Скелетон: min(emptyFields.length || 3, 4) строк.
     final skeletonRows = (emptyFields.isEmpty ? 3 : emptyFields.length) < 4
         ? (emptyFields.isEmpty ? 3 : emptyFields.length)
         : 4;
@@ -634,8 +620,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                (isRu ? 'Предпросмотр данных' : 'Preview missing fields')
-                    .toUpperCase(),
+                t.mediaDetailUi.fillMissing.preview.toUpperCase(),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w700, // font-bold
@@ -655,7 +640,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     Text(
-                      isRu ? 'Проверка источника...' : 'Checking source...',
+                      t.mediaDetailUi.fillMissing.checking,
                       style: TextStyle(
                           fontSize: 12, color: th.textMuted), // text-muted
                     ),
@@ -689,16 +674,13 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                 color: _kEmerald400.withAlpha(26), // bg-emerald-500/10
               ),
               child: Text(
-                isRu
-                    ? '✓ Все основные поля тайтла уже заполнены.'
-                    : '✓ All main fields are already filled.',
+                t.mediaDetailUi.fillMissing.allFilled,
                 style: const TextStyle(
                     fontSize: 12, color: _kEmerald300), // text-emerald-300
               ),
             )
           else ...[
             const SizedBox(height: 12), // space-y-3
-            // max-h-52 overflow-y-auto: скролл внутри модалки.
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 208), // max-h-52
               child: TsundokuSmoothScrollView(
@@ -712,7 +694,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                           value: _previewData != null
                               ? field.getPreviewValue(_previewData!)
                               : null,
-                          isRu: isRu,
+                          t: t,
                         ),
                       ),
                   ],
@@ -726,16 +708,15 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
   }
 }
 
-/// Одна строка предпросмотра (li).
 class _PreviewRow extends StatelessWidget {
   final _EmptyFieldCheck field;
   final String? value;
-  final bool isRu;
+  final Translations t;
 
   const _PreviewRow({
     required this.field,
     required this.value,
-    required this.isRu,
+    required this.t,
   });
 
   @override
@@ -813,7 +794,7 @@ class _PreviewRow extends StatelessWidget {
                             ),
                           ),
                           TextSpan(
-                            text: ' — ${isRu ? "нет данных в источнике" : "no data in source"}',
+                            text: ' — ${t.mediaDetailUi.fillMissing.noSourceData}',
                             style: TextStyle(
                               fontSize: 11, // text-[11px]
                               color: TsundokuTheme.of(context).textMuted, // text-muted
@@ -842,7 +823,7 @@ class _PreviewRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4), // rounded
               ),
               child: Text(
-                isRu ? 'будет заполнено' : 'will fill',
+                t.mediaDetailUi.fillMissing.willFill,
                 style: const TextStyle(
                   fontSize: 10, // text-[10px]
                   fontWeight: FontWeight.w700, // font-bold
@@ -858,7 +839,6 @@ class _PreviewRow extends StatelessWidget {
 }
 
 
-/// MouseRegion-hover helper: builder получает hovered-флаг.
 class _Hover extends StatefulWidget {
   final Widget Function(BuildContext context, bool hovered) builder;
 

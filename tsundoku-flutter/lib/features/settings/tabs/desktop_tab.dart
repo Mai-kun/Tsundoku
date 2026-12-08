@@ -1,9 +1,4 @@
-/// Вкладка «Приложение» (Desktop & Подключения):
-/// - Серверы и подключения (список профилей из connections.json, переключение
-///   в 1 клик со сбросом кэшей, добавление/редактирование/удаление)
-/// - Действие при закрытии окна (Спрашивать при закрытии / В трей / Полный выход)
-/// - Сброс запомненных решений в диалогах подтверждения (confirmMemory.clear)
-/// - Кнопка завершения работы приложения (exitApp)
+/// Manage server profiles, window close behavior, remembered choices, and application exit.
 library;
 
 import 'dart:async';
@@ -181,7 +176,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
         if (mounted &&
             ref.read(serverConnectionsProvider).activeProfileId == profile.id) {
           _toast(
-            title: 'Сервер переключён',
+            title: t.serverConnect.serverSwitched,
             description: '${profile.name} (${profile.url})',
             type: ToastType.success,
           );
@@ -312,8 +307,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         Expanded(
                           child: Text(
                             editing != null
-                                ? 'Редактировать сервер'
-                                : 'Добавить сервер Tsundoku',
+                                ? t.serverConnect.editServer
+                                : t.serverConnect.addTsundokuServer,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -325,7 +320,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Название (необязательно)',
+                      t.serverConnect.nameLabel,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -338,11 +333,11 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       enabled: !isSubmitting,
                       onChanged: clearError,
                       textInputAction: TextInputAction.next,
-                      placeholder: 'Например: Домашний NAS',
+                      placeholder: t.serverConnect.nameExample,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Адрес сервера (URL:порт)',
+                      t.serverConnect.serverAddressWithPort,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -356,11 +351,11 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       enabled: !isSubmitting,
                       onChanged: clearError,
                       textInputAction: TextInputAction.next,
-                      placeholder: 'http://192.168.1.50:5000',
+                      placeholder: t.serverConnect.localUrlPlaceholder,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'API-токен (необязательно)',
+                      t.serverConnect.tokenLabel,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -375,7 +370,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => submit(),
                       obscureText: obscureToken,
-                      placeholder: 'tsk_live_...',
+                      placeholder: t.serverConnect.tokenPlaceholder,
                       suffix: GestureDetector(
                         onTap: isSubmitting
                             ? null
@@ -421,7 +416,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                               ? null
                               : () => Navigator.of(dialogCtx).pop(false),
                           child: Text(
-                            'Отмена',
+                            t.serverConnect.cancel,
                             style: TextStyle(color: theme.textMuted),
                           ),
                         ),
@@ -445,7 +440,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                                   ),
                                 )
                               : const Icon(LucideIcons.plug, size: 14),
-                          label: const Text('Подключиться и сохранить'),
+                          label: Text(t.serverConnect.connectAndSave),
                         ),
                       ],
                     ),
@@ -472,8 +467,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     setState(() => _serverDialogOpen = false);
     if (saved == true) {
       _toast(
-        title: 'Подключение сохранено',
-        description: 'Активный сервер обновлён.',
+        title: t.serverConnect.connectionSaved,
+        description: t.serverConnect.activeServerUpdated,
         type: ToastType.success,
       );
     }
@@ -587,7 +582,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Серверы и подключения',
+                            t.serverConnect.serversAndConnections,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -596,7 +591,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Подключайтесь к локальному или удалённому серверу Tsundoku. Переключение сбрасывает кэш и сразу загружает библиотеку выбранного сервера.',
+                            t.serverConnect.serversAndConnectionsDescription,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -623,8 +618,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           ? null
                           : _showServerDialog,
                       icon: const Icon(LucideIcons.plus, size: 14),
-                      label: const Text(
-                        'Добавить сервер',
+                      label: Text(t.serverConnect.addServer,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -652,7 +646,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Текущее подключение',
+                                t.serverConnect.currentConnection,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -952,13 +946,14 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }
 }
 
-class _ActiveBadge extends StatelessWidget {
+class _ActiveBadge extends ConsumerWidget {
   final TsundokuTheme theme;
 
   const _ActiveBadge({required this.theme});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -966,8 +961,7 @@ class _ActiveBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: const Color(0x6634D399)),
       ),
-      child: const Text(
-        'Активен',
+      child: Text(t.serverConnect.activeConnection,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -983,7 +977,7 @@ const _pendingIndicator = SizedBox.square(
   child: CircularProgressIndicator(strokeWidth: 2),
 );
 
-class _ServerProfileRow extends StatelessWidget {
+class _ServerProfileRow extends ConsumerWidget {
   final ServerProfile profile;
   final bool isActive;
   final bool pending;
@@ -1006,7 +1000,8 @@ class _ServerProfileRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1082,15 +1077,14 @@ class _ServerProfileRow extends StatelessWidget {
                 ),
               ),
               onPressed: onSwitch,
-              child: const Text(
-                'Переключиться',
+              child: Text(t.serverConnect.switchServer,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
           ],
           const SizedBox(width: 4),
           IconButton(
-            tooltip: 'Редактировать',
+            tooltip: t.serverConnect.edit,
             onPressed: onEdit,
             icon: Icon(
               LucideIcons.pencil,
@@ -1100,7 +1094,7 @@ class _ServerProfileRow extends StatelessWidget {
           ),
           if (canDelete)
             IconButton(
-              tooltip: 'Удалить',
+              tooltip: t.serverConnect.delete,
               onPressed: onDelete,
               icon: const Icon(
                 LucideIcons.trash2,

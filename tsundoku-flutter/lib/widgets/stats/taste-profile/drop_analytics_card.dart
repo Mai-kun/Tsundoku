@@ -8,14 +8,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/DropAnalyticsCard.svelte`.
-///
-/// Карточка «Анатомия дропа»:
-/// - Общий счетчик брошенных тайтлов
-/// - Точка невозврата (средний процент прогресса при дропе)
-/// - 3-цветный прогресс-бар (ранний <20%, в середине 20-70%, в шаге от финала >70%) с легендой
-/// - Топ причин дропа с процентными барами
-/// - Инсайт-цитата в зависимости от преобладающего паттерна дропа
 class DropAnalyticsCard extends ConsumerWidget {
   final DropAnalytics analytics;
 
@@ -28,31 +20,22 @@ class DropAnalyticsCard extends ConsumerWidget {
     return val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);
   }
 
-  static String _getInsightText(DropAnalytics analytics, bool isRu) {
+  static String _getInsightText(DropAnalytics analytics, Translations t) {
     if (analytics.totalDropped == 0) return '';
     if (analytics.earlyDropCount >= analytics.totalDropped * 0.5) {
-      return isRu
-          ? 'Большинство дропов происходит до 20% прогресса.'
-          : 'Most drops happen early, before 20% progress.';
+      return t.stats.dropInsightEarly;
     }
     if (analytics.lateDropCount >= analytics.totalDropped * 0.4) {
-      return isRu
-          ? 'Значительная доля дропов приходится на этап после 70% прогресса.'
-          : 'A large share of drops occur late, after 70% progress.';
+      return t.stats.dropInsightLate;
     }
-    return isRu
-        ? 'Дропы распределены равномерно по мере прохождения.'
-        : 'Drops are spread evenly across progress stages.';
+    return t.stats.dropInsightEven;
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final locale = ref.watch(i18nProvider);
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
-
-    final isRu = locale == Locale.ru;
 
     final earlyShare = analytics.totalDropped > 0
         ? ((analytics.earlyDropCount / analytics.totalDropped) * 100).round()
@@ -64,7 +47,7 @@ class DropAnalyticsCard extends ConsumerWidget {
         ? math.max(0, 100 - earlyShare - midShare)
         : 0;
 
-    final insightText = _getInsightText(analytics, isRu);
+    final insightText = _getInsightText(analytics, t);
 
     final avgProgressNum = analytics.averageDropProgressPercent % 1 == 0
         ? analytics.averageDropProgressPercent.toInt()
@@ -81,7 +64,6 @@ class DropAnalyticsCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -149,7 +131,6 @@ class DropAnalyticsCard extends ConsumerWidget {
             ),
           ] else ...[
             const SizedBox(height: 16),
-            // Точка невозврата
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -167,7 +148,9 @@ class DropAnalyticsCard extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      'avg ${_formatNum(analytics.averageDropProgressPercent)}%',
+                      t.stats.taste.dropAnalytics.averageProgress(
+                        value: _formatNum(analytics.averageDropProgressPercent),
+                      ),
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.bold, // font-bold
@@ -188,7 +171,6 @@ class DropAnalyticsCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // 3-цветный прогресс-бар
                 ClipRRect(
                   borderRadius: BorderRadius.circular(9999), // rounded-full
                   child: Container(
@@ -243,7 +225,6 @@ class DropAnalyticsCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
 
-                // Легенда
                 Wrap(
                   spacing: 16, // gap-x-4
                   runSpacing: 4, // gap-y-1
@@ -268,7 +249,6 @@ class DropAnalyticsCard extends ConsumerWidget {
               ],
             ),
 
-            // Топ причин дропа
             if (analytics.topReasons.isNotEmpty) ...[
               const SizedBox(height: 24), // mt-6
               Container(
@@ -298,7 +278,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                       if (i > 0) const SizedBox(height: 10), // space-y-2.5
                       _DropReasonRow(
                         stat: analytics.topReasons[i],
-                        lang: locale.wire,
+                        label: getDropReasonLabel(analytics.topReasons[i].reason, t),
                       ),
                     ],
                   ],
@@ -306,7 +286,6 @@ class DropAnalyticsCard extends ConsumerWidget {
               ),
             ],
 
-            // Сводка по распределению
             if (insightText.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
@@ -374,11 +353,11 @@ class _LegendItem extends StatelessWidget {
 
 class _DropReasonRow extends StatelessWidget {
   final DropReasonStat stat;
-  final String lang;
+  final String label;
 
   const _DropReasonRow({
     required this.stat,
-    required this.lang,
+    required this.label,
   });
 
   static String _formatNum(num val) {
@@ -387,8 +366,6 @@ class _DropReasonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = getDropReasonLabel(stat.reason, lang: lang);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

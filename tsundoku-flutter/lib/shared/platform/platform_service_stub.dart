@@ -1,6 +1,4 @@
-/// Заглушка фасада для платформ, где недоступны ни dart:io, ни
-/// dart:js_interop (не встречается среди поддерживаемых целей — Linux,
-/// Windows, Android, Web/wasm; файл нужен условному экспорту как default).
+/// Fallback for platforms without dart:io or dart:js_interop.
 library;
 
 import 'dart:typed_data';
@@ -58,5 +56,5 @@ class _UnsupportedPlatformService implements PlatformService {
   Future<void> closeWindow() async => _unsupported();
 
   Never _unsupported() => throw UnsupportedError(
-      'PlatformService недоступен на этой платформе (нет io и js_interop)');
+      'PlatformService requires dart:io or dart:js_interop.');
 }

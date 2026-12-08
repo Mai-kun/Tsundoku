@@ -1,11 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "backup").
 ///
-/// Вкладка «Резервная копия»:
-/// - Перенос конфигурации settings.jsonc (экспорт/импорт единого файла настроек)
-/// - Экспорт полного архива медиатеки (SQLite + обложки) в .zip
-/// - Экспорт таблицы данных (JSON / CSV)
-/// - Восстановление из .zip архива с подтверждением и отображением размера файла
-/// - Полный сброс медиатеки (Danger Zone) с обязательным вводом проверочного слова (УДАЛИТЬ)
+/// Import and export configuration, restore archives, and reset the library after confirmation.
 library;
 
 import 'dart:async';
@@ -256,9 +251,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       if (picked.bytes.isEmpty) {
         _toast(
           title: t.toast.actionFailed,
-          description: t.$meta.locale == AppLocale.ru
-              ? 'Выбранный архив пуст.'
-              : 'The selected archive is empty.',
+          description: t.settingsModal.backup.emptyArchive,
           type: ToastType.error,
         );
         return;
@@ -299,7 +292,6 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   }
 
   // ------------------------------------------------------------------
-  // Перенос конфигурации (settings.jsonc): экспорт и импорт единого файла.
   // ------------------------------------------------------------------
 
   Future<void> _handleExportConfig(Translations t) async {
@@ -307,8 +299,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     setState(() => _fileOperation = _FileOperation.exportConfig);
     final settings = ref.read(uiSettingsProvider.notifier);
     try {
-      // Серверный файл с комментариями — источник истины; локальный снимок —
-      // фолбэк, если сервер недоступен.
+      // Prefer the server's annotated settings file and fall back to a local snapshot when offline.
       final raw =
           await ref.read(apiClientProvider).getUnifiedSettingsRaw() ??
           UiSettingsController.composeLocalJsonc(settings.unifiedSnapshot());
@@ -455,7 +446,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    '$fileName ($sizeMb MB)',
+                                    '$fileName (${t.detail.filesSizeMb(size: sizeMb)})',
                                     style: TextStyle(
                                       fontFamily: 'monospace',
                                       fontSize: 12,
@@ -787,7 +778,6 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       runSpacing: 8,
       children: [for (final button in buttons) IntrinsicWidth(child: button)],
     );
-    final ru = t.$meta.locale == AppLocale.ru;
 
     final configuration = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -823,7 +813,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                 Text(
                   _isExportingConfig
                       ? t.settingsModal.backup.transferExporting
-                      : (ru ? 'Экспортировать' : 'Export'),
+                      : (t.settingsModal.backup.transferExport),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -848,7 +838,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                 Text(
                   _isImportingConfig
                       ? t.settingsModal.backup.transferImporting
-                      : (ru ? 'Импортировать' : 'Import'),
+                      : (t.settingsModal.backup.transferImport),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

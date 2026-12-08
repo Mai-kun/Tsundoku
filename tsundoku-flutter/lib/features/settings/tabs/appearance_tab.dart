@@ -1,8 +1,5 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "appearance").
 ///
-/// Вкладка «Внешний вид»:
-/// - Выбор иконки приложения (Основная Tsundoku / Альтернативная)
-/// - Превью акцентных тем (Coming Soon)
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +70,7 @@ class AppearanceTab extends ConsumerWidget {
               Row(
                 children: [
                   _buildLangButton(
-                    label: 'Русский',
+                    label: t.settingsModal.appearance.russianLanguageName,
                     locale: Locale.ru,
                     isSelected: currentLocale == Locale.ru,
                     onTap: () =>
@@ -82,7 +79,7 @@ class AppearanceTab extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   _buildLangButton(
-                    label: 'English',
+                    label: t.settingsModal.appearance.englishLanguageName,
                     locale: Locale.en,
                     isSelected: currentLocale == Locale.en,
                     onTap: () =>

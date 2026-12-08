@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -205,23 +207,11 @@ class ListsViewState extends ConsumerState<ListsView> {
     return Color(0xFF000000 | value);
   }
 
-  static const _ruMonths = [
-    'янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.',
-    'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'
-  ];
-  static const _enMonths = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-
   String _formatUpdatedDate(String value, Locale locale) {
     try {
-      final dt = DateTime.parse(value);
-      if (locale == Locale.ru) {
-        return '${dt.day} ${_ruMonths[dt.month - 1]} ${dt.year} г.';
-      } else {
-        return '${_enMonths[dt.month - 1]} ${dt.day}, ${dt.year}';
-      }
+      final date = DateTime.parse(value);
+      initializeDateFormatting(locale.wire);
+      return DateFormat.yMMMd(locale.wire).format(date);
     } catch (_) {
       return value;
     }
@@ -776,7 +766,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxEpisodes} эп.',
+                          t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -792,7 +782,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxDurationMinutes} мин',
+                          t.views.listMaxDuration(count: smartQuery.maxDurationMinutes!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -808,7 +798,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxPages} стр.',
+                          t.views.listMaxPages(count: smartQuery.maxPages!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -1333,7 +1323,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        '≤${smartQuery.maxEpisodes} эп.',
+                                        t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,
@@ -1350,7 +1340,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        '≤${smartQuery.maxDurationMinutes}м',
+                                        t.views.listMaxDurationCompact(count: smartQuery.maxDurationMinutes!),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,

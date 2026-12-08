@@ -1,11 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "sources").
 ///
-/// Вкладка «Источники»:
-/// - Локальные офлайн-базы (Layer 0): переиндексация, режим автономии, список баз, тумблеры, удаление дампов.
-/// - Настройки прокси: HTTP/SOCKS5, логин/пароль, мастер-тумблер, тест прокси, сохранение.
-/// - Переключатель вида (Pill tabs): Официальные API | Веб-парсеры сайтов + фильтр типов медиа.
-/// - Карточки источников: статус, привязка к прокси, тест связи, мастер-тумблер, ввод/сохранение ключей,
-///   авторизация через сессию браузера (SocialLib / Simkl).
+/// Configure offline databases, the proxy, and source connectivity and credentials.
 library;
 
 import 'dart:async';
@@ -384,7 +379,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         title: res.success
             ? t.settingsModal.sources.proxy.testOk
             : t.settingsModal.sources.proxy.testFailed,
-        description: '${res.message}${res.success ? ' (${res.latencyMs} мс)' : ''}',
+        description: res.success
+            ? '${res.message} (${t.settingsModal.sources.proxy.latency(value: res.latencyMs)})'
+            : res.message,
         type: res.success ? ToastType.success : ToastType.error,
       );
     } catch (e) {
@@ -643,24 +640,21 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           ? api.detectMangalibBrowserSession()
           : api.detectSimklBrowserSession());
       if (!mounted) return;
+      final session = t.settingsModal.sources.browserSession;
+      final provider = socialLib ? 'MangaLib' : 'Simkl';
       if (res != null && res.success) {
         await _refreshSessionSource(api, sourceId);
         if (!automatic) {
           _toast(
-            title: socialLib
-                ? 'Авторизация MangaLib успешно подхвачена из браузера'
-                : 'Авторизация Simkl успешно подхвачена из браузера',
+            title: session.detected(source: provider),
             description: t.toast.descSaved,
             type: ToastType.success,
           );
         }
       } else if (!automatic) {
         _toast(
-          title: res?.message ??
-              (socialLib ? 'Сессия не найдена в браузерах' : 'Сессия Simkl не найдена в браузерах'),
-          description: socialLib
-              ? 'Войдите на сайт lib.social в браузере и повторите попытку'
-              : 'Войдите на simkl.com в браузере и повторите попытку',
+          title: res?.message ?? session.notFound(source: provider),
+          description: session.fallbackHint(site: socialLib ? 'lib.social' : 'simkl.com'),
           type: ToastType.warning,
         );
       }
@@ -858,7 +852,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                                   border: Border.all(color: const Color(0x4D6366F1)),
                                 ),
                                 child: Text(
-                                  '$totalTitles тайтлов',
+                                  t.settingsModal.sources.offline.titleCount(count: totalTitles),
                                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFA5B4FC)),
                                 ),
                               ),
@@ -1108,7 +1102,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           Row(
             children: [
               Text(
-                '${db.totalTitles} тайтлов',
+                t.settingsModal.sources.offline.titleCount(count: db.totalTitles),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white),
               ),
               const SizedBox(width: 6),
@@ -1231,7 +1225,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         if (_proxySettings?.enabled == true && proxyReady)
-                          const TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text('Прокси включен')),
+                          TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text(t.settingsModal.sources.proxy.enabledLabel)),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -1364,7 +1358,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     size: BadgeSize.sm,
                     child: Text(
                       _proxyTestResult!.success
-                          ? '${_proxyTestResult!.message} · ${_proxyTestResult!.latencyMs} мс'
+                          ? '${_proxyTestResult!.message} · ${t.settingsModal.sources.proxy.latency(value: _proxyTestResult!.latencyMs)}'
                           : _proxyTestResult!.message,
                     ),
                   ),
@@ -1583,10 +1577,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             child: Text(t.settingsModal.sources.scraperBadge),
                           )
                         else if (source.id == 'sociallib')
-                          const TsundokuBadge(
+                          TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text('Опциональный токен (18+ / закладки)'),
+                            child: Text(t.settingsModal.sources.browserSession.socialLibTokenBadge),
                           )
                         else if (source.optionalApiKey && !source.requiresApiKey)
                           TsundokuBadge(
@@ -1605,10 +1599,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             ),
                           ),
                           if (source.id == 'simkl' && source.hasSession)
-                            const TsundokuBadge(
+                            TsundokuBadge(
                               tone: BadgeTone.success,
                               size: BadgeSize.sm,
-                              child: Text('Сессия активна'),
+                              child: Text(t.settingsModal.sources.browserSession.active),
                             ),
                         ]
                         else
@@ -1771,6 +1765,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   Widget _buildKeyForm(SourceInfo source, Translations t, TsundokuTheme theme) {
     final isLocalServer = ref.watch(serverConnectionsProvider).isLocalServer;
+    final session = t.settingsModal.sources.browserSession;
     if (source.id == 'sociallib') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1782,7 +1777,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 children: [
                   const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
                   const SizedBox(width: 6),
-                  const Text('Сессия активна: ', style: TextStyle(fontSize: 12, color: Color(0xFF34D399))),
+                  Text('${session.active}: ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
                   Text(source.maskedKey!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
                 ],
               ),
@@ -1791,7 +1786,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Ключ не требуется для поиска. Авторизация нужна только для каталога 18+ и личных закладок.',
+                session.socialLibHint,
                 style: TextStyle(fontSize: 12, color: theme.textMuted),
               ),
             ),
@@ -1808,19 +1803,19 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 icon: _detectingSocialLib
                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(LucideIcons.refreshCw, size: 13),
-                label: const Text('Подхватить сессию из браузера', style: TextStyle(fontSize: 12)),
+                label: Text(session.detect, style: const TextStyle(fontSize: 12)),
               ),
               if (isLocalServer) const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: () => setState(() => _showSocialLibManualToken = !_showSocialLibManualToken),
                 icon: const Icon(LucideIcons.key, size: 13),
-                label: const Text('Ввести токен вручную', style: TextStyle(fontSize: 12)),
+                label: Text(session.manualInput, style: const TextStyle(fontSize: 12)),
               ),
             ],
           ),
           if (_showSocialLibManualToken) ...[
             const SizedBox(height: 8),
-            _buildStandardKeyInput(source, t, theme, 'Bearer-токен (accessToken с lib.social)'),
+            _buildStandardKeyInput(source, t, theme, session.socialLibToken),
           ],
         ],
       );
@@ -1837,7 +1832,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 children: [
                   const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
                   const SizedBox(width: 6),
-                  const Text('Сессия Simkl активна: ', style: TextStyle(fontSize: 12, color: Color(0xFF34D399))),
+                  Text('${session.activeFor(source: 'Simkl')} ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
                   Text(source.maskedSession!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
                 ],
               ),
@@ -1846,7 +1841,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Авторизуйтесь на simkl.com в браузере, чтобы подхватить токен сессии автоматически.',
+                session.simklHint,
                 style: TextStyle(fontSize: 12, color: theme.textMuted),
               ),
             ),
@@ -1864,14 +1859,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(LucideIcons.refreshCw, size: 13),
                 label: Text(
-                  source.hasSession ? 'Обновить сессию из браузера' : 'Подхватить сессию из браузера',
+                  source.hasSession ? session.refresh : session.detect,
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _buildStandardKeyInput(source, t, theme, 'Client ID simkl.com'),
+          _buildStandardKeyInput(source, t, theme, session.simklClientId),
         ],
       );
     }

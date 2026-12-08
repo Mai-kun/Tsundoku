@@ -1,15 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/ToastContainer.svelte`.
-///
-/// Стек тостов bottom-right (420px): тип-бейдж (error/success/warning/info) ↔
-/// шеврон разворота (кроссфейд), заголовок, компактный ряд кнопок
-/// (undo/actions/OK) ↔ развёрнутый футер (описание + подписанные кнопки),
-/// X-закрытие; JS-driven countdown с паузой на hover и 1s-грейсом после
-/// ухода — один Timer.periodic-клок (rAF → 16ms, конвенция hold_to_delete).
-///
-/// Браузерные замены: popover Top Layer — DOM-специфика, не переносится
-/// (Flutter Overlay и так выше всего); flip/fly-переходы — AnimatedOpacity/
-/// AnimatedSize (вход), выход — мгновенный (dismiss), зафиксировано в
-/// Пояснениях.
+/// Stacks notifications and pauses the countdown while the pointer is over a toast.
 library;
 
 import 'dart:async';
@@ -118,9 +107,7 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
     for (final id in _timers.keys.toList()) {
       if (!toasts.any((t) => t.id == id)) _stopTimer(id);
     }
-    // Zero whole-tree setState: only the 2px progress bar ValueListenableBuilder repaints.
-    // Клок гасим, когда активных тостов не осталось (rAF: rafId = active ? …
-    // : 0) — cancel ДО зануления, иначе таймер утекает.
+    // Cancel the countdown timer as soon as the last active toast is gone.
     if (!active) {
       _clock?.cancel();
       _clock = null;
@@ -187,8 +174,7 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
     final t = ref.watch(tProvider);
     final toasts = ref.watch(toastStoreProvider);
 
-    // One clock per toast: registered when the toast appears, unregistered
-    // when it leaves (аналог $effect по toastStore.items).
+    // Resume the countdown after a short grace period when the pointer leaves.
     final ids = <String>{};
     for (final toast in toasts) {
       ids.add(toast.id);
@@ -236,8 +222,6 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   }
 }
 
-/// Цвета типа: badge (bg/border/text) + timer bar (1-в-1 с badgeClasses /
-/// timerBarClasses в Svelte).
 class _ToastTypeStyle {
   final Color badgeBg;
   final Color badgeBorder;
@@ -293,7 +277,6 @@ class _ToastTypeStyle {
   }
 
   IconData get icon {
-    // Inline-SVG героя иконок в Svelte → ближайшие lucide (1-в-1 формы).
     switch (_currentType) {
       case ToastType.error:
         return LucideIcons.circleAlert;
@@ -314,7 +297,6 @@ class _ToastTypeStyle {
   }
 }
 
-/// Компактный глиф кастомного действия (1-в-1 с actionIcon).
 IconData? _actionIcon(String actionId) {
   switch (actionId) {
     case 'keepStatus':
@@ -352,15 +334,13 @@ class _ToastCard extends StatelessWidget {
     required this.onRunAction,
   });
 
-  /// role="alert" карточка: rounded-xl, border-white/10, bg-[#151a26]/95,
-  /// p-3.5, shadow-2xl.
   @override
   Widget build(BuildContext context) {
     final style = _ToastTypeStyle.of(toast.type);
     final showChevron = isHovered || isExpanded;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 10), // gap-2.5 между карточками
+      padding: const EdgeInsets.only(top: 10),
       child: MouseRegion(
         onEnter: (_) => onEnter(),
         onExit: (_) => onLeave(),
@@ -371,7 +351,6 @@ class _ToastCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(color: Colors.white.withAlpha(26)), // white/10
             boxShadow: const [
-              // shadow-2xl shadow-black/50 (приближение 1-в-1 Tailwind)
               BoxShadow(
                 color: Color(0x80000000),
                 offset: Offset(0, 25),
@@ -423,8 +402,7 @@ class _ToastCard extends StatelessWidget {
                   _CloseButton(onClose: onClose, t: t),
                 ],
               ),
-              // grid-rows 0fr→1fr → AnimatedSize (карточка растёт вверх —
-              // Column снизу-вверх в стеке контейнера).
+              // Expansion grows upward from the bottom of the toast stack.
               AnimatedSize(
                 duration: const Duration(milliseconds: 250),
                 curve: const Cubic(0.16, 1, 0.3, 1), // cubic-bezier(0.16,1,0.3,1)
@@ -479,7 +457,6 @@ class _IconSlot extends StatelessWidget {
       height: 32,
       child: Stack(
         children: [
-          // Type badge (scale-75/opacity-0 при chevron).
           AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
@@ -669,8 +646,6 @@ class _SquareButtonState extends State<_SquareButton> {
   }
 }
 
-/// X-кнопка закрытия: rounded-md p-1 text-slate-400 hover:bg-white/10
-/// hover:text-white.
 class _CloseButton extends StatefulWidget {
   final VoidCallback onClose;
   final Translations t;
@@ -713,7 +688,6 @@ class _CloseButtonState extends State<_CloseButton> {
   }
 }
 
-/// Развёрнутый футер: description (max-h-40, scroll) + подписанные кнопки.
 class _ExpandedBody extends StatelessWidget {
   final ToastItem toast;
   final Translations t;
@@ -846,7 +820,7 @@ class _PillButtonState extends State<_PillButton> {
   }
 }
 
-/// Countdown-полоса 2px снизу: scaleX = remaining fraction (origin-left).
+/// The countdown bar shrinks from the right as time runs out.
 class PositionedFillBar extends StatelessWidget {
   final double fraction;
   final Color color;

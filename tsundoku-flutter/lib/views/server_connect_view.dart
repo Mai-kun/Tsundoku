@@ -5,11 +5,14 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/api/server_connections.dart';
+import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/text_field.dart';
 
@@ -42,6 +45,10 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       final conn = ref.read(serverConnectionsProvider);
       if (conn.lastConnectionError != null && _errorMessage == null) {
         setState(() => _errorMessage = conn.lastConnectionError);
+      }
+      final profile = conn.activeProfile;
+      if (profile != null && conn.lastConnectionError != null) {
+        _startEdit(profile, clearError: false);
       }
       _refreshStatuses();
     });
@@ -76,7 +83,9 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   Future<void> _handleConnectForm() async {
     final rawUrl = _urlController.text.trim();
     if (rawUrl.isEmpty) {
-      setState(() => _errorMessage = 'Укажите адрес сервера (например, http://192.168.1.50:5000).');
+      setState(
+        () => _errorMessage = ref.read(tProvider).serverConnect.enterUrl,
+      );
       return;
     }
 
@@ -98,7 +107,9 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
     setState(() => _isSubmitting = false);
     if (!result.isOnline) {
       setState(() {
-        _errorMessage = result.errorMessage ?? 'Не удалось подключиться к серверу.';
+        _errorMessage =
+            result.errorMessage ??
+            ref.read(tProvider).serverConnect.unavailable;
       });
     }
   }
@@ -117,8 +128,13 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       setState(() {
         _isSubmitting = false;
         _statuses[profile.id] = ping;
-        _errorMessage =
-            'Сервер «${profile.name}» недоступен: ${ping.errorMessage ?? 'нет ответа'}.';
+        _errorMessage = ref
+            .read(tProvider)
+            .serverConnect
+            .profileUnavailable(
+              name: profile.name,
+              reason: ping.errorMessage ?? '',
+            );
       });
       return;
     }
@@ -140,19 +156,18 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
     setState(() => _isDiscovering = false);
     if (found == null) {
       setState(() {
-        _errorMessage =
-            'Локальный сервер не найден (проверены server-instance.json и http://127.0.0.1:5000).';
+        _errorMessage = ref.read(tProvider).serverConnect.notFound;
       });
     }
   }
 
-  void _startEdit(ServerProfile profile) {
+  void _startEdit(ServerProfile profile, {bool clearError = true}) {
     setState(() {
       _editingProfileId = profile.id;
       _nameController.text = profile.name;
       _urlController.text = profile.url;
       _tokenController.text = profile.apiToken ?? '';
-      _errorMessage = null;
+      if (clearError) _errorMessage = null;
     });
   }
 
@@ -168,6 +183,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
 
   @override
   Widget build(BuildContext context) {
+    final labels = ref.watch(tProvider).serverConnect;
     final th = TsundokuTheme.of(context);
     final connState = ref.watch(serverConnectionsProvider);
     final profiles = connState.profiles;
@@ -207,7 +223,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Подключение к серверу Tsundoku',
+                              labels.title,
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
@@ -216,7 +232,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Выберите сохранённый сервер или укажите адрес удалённого узла.',
+                              labels.subtitle,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: th.textMuted,
@@ -250,7 +266,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Сохранённые серверы',
+                                  labels.savedServers,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
@@ -260,9 +276,12 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                               ),
                               TextButton.icon(
                                 onPressed: _refreshStatuses,
-                                icon: const Icon(LucideIcons.refreshCw, size: 13),
-                                label: const Text(
-                                  'Обновить статус',
+                                icon: const Icon(
+                                  LucideIcons.refreshCw,
+                                  size: 13,
+                                ),
+                                label: Text(
+                                  labels.refreshStatus,
                                   style: TextStyle(fontSize: 12),
                                 ),
                               ),
@@ -306,8 +325,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             Expanded(
                               child: Text(
                                 _editingProfileId != null
-                                    ? 'Редактировать подключение'
-                                    : 'Новое подключение',
+                                    ? labels.editConnection
+                                    : labels.newConnection,
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -318,13 +337,13 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             if (_editingProfileId != null)
                               TextButton(
                                 onPressed: _cancelEdit,
-                                child: const Text('Отмена'),
+                                child: Text(labels.cancel),
                               ),
                           ],
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Название (необязательно)',
+                          labels.nameLabel,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -334,11 +353,11 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _nameController,
-                          placeholder: 'Например: Домашний NAS',
+                          placeholder: labels.nameExample,
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Адрес сервера (URL:порт)',
+                          labels.urlLabel,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -348,12 +367,12 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _urlController,
-                          placeholder: 'http://192.168.1.50:5000',
+                          placeholder: 'https://tsundoku.example.org',
                           onSubmitted: (_) => _handleConnectForm(),
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'API-токен (необязательно)',
+                          labels.tokenLabel,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -445,43 +464,44 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                                       ),
                                     )
                                   : const Icon(LucideIcons.plug, size: 15),
-                              label: const Text(
-                                'Подключиться и сохранить',
+                              label: Text(
+                                labels.connectAndSave,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: th.textSecondary,
-                                side: BorderSide(color: th.borderSubtle),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
+                            if (!kIsWeb)
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: th.textSecondary,
+                                  side: BorderSide(color: th.borderSubtle),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
+                                onPressed: (_isSubmitting || _isDiscovering)
+                                    ? null
+                                    : _handleDiscoverLocal,
+                                icon: _isDiscovering
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(LucideIcons.radar, size: 15),
+                                label: Text(
+                                  labels.discover,
+                                  style: TextStyle(fontSize: 13),
                                 ),
                               ),
-                              onPressed: (_isSubmitting || _isDiscovering)
-                                  ? null
-                                  : _handleDiscoverLocal,
-                              icon: _isDiscovering
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(LucideIcons.radar, size: 15),
-                              label: const Text(
-                                'Искать локальный сервер',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ),
                           ],
                         ),
                       ],
@@ -497,7 +517,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
+class _ProfileCard extends ConsumerWidget {
   final ServerProfile profile;
   final bool isActive;
   final ServerPingResult? pingResult;
@@ -519,12 +539,16 @@ class _ProfileCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final labels = ref.watch(tProvider).serverConnect;
     final (Color dotColor, String statusText) = switch (pingResult?.status) {
-      ServerPingStatus.online => (const Color(0xFF34D399), 'Онлайн'),
-      ServerPingStatus.unauthorized => (const Color(0xFFFBBF24), 'Нужен токен'),
-      ServerPingStatus.offline => (const Color(0xFFF87171), 'Офлайн'),
-      null => (th.textMuted, 'Проверка…'),
+      ServerPingStatus.online => (const Color(0xFF34D399), labels.online),
+      ServerPingStatus.unauthorized => (
+        const Color(0xFFFBBF24),
+        labels.needsToken,
+      ),
+      ServerPingStatus.offline => (const Color(0xFFF87171), labels.offline),
+      null => (th.textMuted, labels.checking),
     };
 
     return Container(
@@ -614,19 +638,19 @@ class _ProfileCard extends StatelessWidget {
               ),
             ),
             onPressed: disabled ? null : onConnect,
-            child: const Text(
-              'Подключиться',
+            child: Text(
+              labels.connect,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(width: 4),
           IconButton(
-            tooltip: 'Редактировать',
+            tooltip: labels.edit,
             onPressed: disabled ? null : onEdit,
             icon: Icon(LucideIcons.pencil, size: 15, color: th.textSecondary),
           ),
           IconButton(
-            tooltip: 'Удалить',
+            tooltip: labels.delete,
             onPressed: disabled ? null : onDelete,
             icon: const Icon(
               LucideIcons.trash2,

@@ -43,6 +43,8 @@ class AppShell extends ConsumerStatefulWidget {
   /// mainRef: контроллер скролла main-области (внешнее управление прокруткой).
   final ScrollController? mainScrollController;
   final bool noPadding;
+  final bool includeGlobalOverlays;
+  final VoidCallback? onListsChanged;
 
   const AppShell({
     super.key,
@@ -53,6 +55,8 @@ class AppShell extends ConsumerStatefulWidget {
     this.slivers,
     this.mainScrollController,
     this.noPadding = false,
+    this.includeGlobalOverlays = true,
+    this.onListsChanged,
   });
 
   @override
@@ -197,8 +201,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Stack(
         children: [
           Positioned.fill(child: shell),
-          const ContextMenu(),
-          const ImageLightbox(),
+          if (widget.includeGlobalOverlays) const ContextMenu(),
+          if (widget.includeGlobalOverlays) const ImageLightbox(),
           if (listPickerMediaId != null)
             ListPicker(
               key: _listPickerKey,
@@ -206,6 +210,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               isOpen: true,
               showTrigger: false,
               onClose: () => closeListPicker(ref),
+              onChanged: widget.onListsChanged,
               onCreateList: () => setState(() => _isCreateListOpen = true),
             ),
           if (_isCreateListOpen)
@@ -216,10 +221,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                 onSaved: () {
                   setState(() => _isCreateListOpen = false);
                   _listPickerKey.currentState?.refreshLists();
+                  widget.onListsChanged?.call();
                 },
               ),
             ),
-          const ToastContainer(),
+          if (widget.includeGlobalOverlays) const ToastContainer(),
         ],
       ),
     );

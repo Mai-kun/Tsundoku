@@ -12,6 +12,7 @@ import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
@@ -222,6 +223,22 @@ class _StubAdapter implements HttpClientAdapter {
 class _NoopJobs extends JobsClientController {
   @override
   void connect() {}
+}
+
+class _LocalConnection extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState(
+    profiles: [
+      ServerProfile(
+        id: 'local',
+        name: 'Local server',
+        url: kDefaultLocalServerUrl,
+        isLocalAuto: true,
+      ),
+    ],
+    activeProfileId: 'local',
+    isInitialized: true,
+  );
 }
 
 class _FakeClosePlatformService implements PlatformService {
@@ -439,16 +456,17 @@ void main() {
 
     final api = buildStubApi();
 
-    await tester.pumpWidget(
-      TsundokuApp(
-        providerOverrides: [
-          apiClientProvider.overrideWithValue(api),
-          jobsClientProvider.overrideWith(_NoopJobs.new),
-        ],
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        TsundokuApp(
+          providerOverrides: [
+            apiClientProvider.overrideWithValue(api),
+            jobsClientProvider.overrideWith(_NoopJobs.new),
+            serverConnectionsProvider.overrideWith(_LocalConnection.new),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
     expect(fakePlatform.preventClose, isTrue);
     expect(fakePlatform.closeListener, isNotNull);
@@ -458,6 +476,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(fakePlatform.closeWindowCalls, 1);
     expect(find.byType(CloseAppModal), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
 
     // 2. Header `[⏻]` always opens CloseAppModal(forcePrompt: true) without checkbox.
     await tester.tap(find.byIcon(LucideIcons.power));
@@ -488,16 +508,17 @@ void main() {
 
     final api = buildStubApi();
 
-    await tester.pumpWidget(
-      TsundokuApp(
-        providerOverrides: [
-          apiClientProvider.overrideWithValue(api),
-          jobsClientProvider.overrideWith(_NoopJobs.new),
-        ],
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        TsundokuApp(
+          providerOverrides: [
+            apiClientProvider.overrideWithValue(api),
+            jobsClientProvider.overrideWith(_NoopJobs.new),
+            serverConnectionsProvider.overrideWith(_LocalConnection.new),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
     fakePlatform.closeListener!.call();
     await tester.pump();

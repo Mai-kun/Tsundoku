@@ -34,13 +34,17 @@ class AppExit {
     /// stopped screen не нужен. В приложении — PlatformService-фасад.
     bool Function()? isWindowClosed,
     Locale locale = Locale.ru,
+    bool shutdownServer = true,
   }) async {
-    try {
-      await api.shutdownApp();
-    } catch (_) {
-      // The server may already be down; still close the window.
+    if (shutdownServer) {
+      try {
+        await api.shutdownApp();
+      } catch (_) {
+        // The server may already be down; still close the window.
+      }
     }
     await closeWindow();
+    if (!shutdownServer) return;
     Timer(const Duration(milliseconds: 400), () {
       final closed = isWindowClosed?.call() ?? false;
       if (!closed) {

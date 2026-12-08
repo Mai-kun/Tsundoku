@@ -118,6 +118,7 @@ class JobsClientController extends Notifier<JobsState> {
 
   TsundokuApi get api => _apiOverride ?? ref.read(apiClientProvider);
 
+  @visibleForTesting
   void attachApi(TsundokuApi api) {
     _apiOverride = api;
   }

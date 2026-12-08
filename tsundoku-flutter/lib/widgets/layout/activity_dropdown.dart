@@ -135,28 +135,8 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   bool _isCancellable(JobProgress job) =>
       job.status == JobStatus.queued || job.status == JobStatus.running;
 
-  /// Контроллер сохраняется до dispose: ref в dispose недоступен.
-  late JobsClientController _jobs;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _jobs = ref.read(jobsClientProvider.notifier);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    // The queue is global and outlives any single view, so the socket is
-    // opened once on mount rather than per panel open.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _jobs.connect();
-    });
-  }
-
   @override
   void dispose() {
-    _jobs.disconnect();
     _cancelHoverClose();
     _stopRateLimitTracking();
     super.dispose();

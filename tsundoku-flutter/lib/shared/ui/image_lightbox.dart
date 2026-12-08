@@ -68,12 +68,17 @@ class ImageLightbox extends ConsumerWidget {
                                   ),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
-                                    child: TsundokuImage(
-                                      imageUrl: url,
-                                      fit: BoxFit.contain,
-                                      fullSize: true,
-                                      errorWidget:
-                                          const SizedBox(width: 200, height: 200),
+                                    child: GestureDetector(
+                                      onTap: () {},
+                                      child: TsundokuImage(
+                                        imageUrl: url,
+                                        fit: BoxFit.contain,
+                                        fullSize: true,
+                                        errorWidget: const SizedBox(
+                                          width: 200,
+                                          height: 200,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

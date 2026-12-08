@@ -6,14 +6,11 @@
 /// Cancel/Esc → onClose.
 library;
 
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/api/api.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
@@ -29,6 +26,7 @@ class CloseAppModal extends ConsumerStatefulWidget {
   /// и показывать тост (колбек-паттерн appExit, решение #10-семейства).
   final AppExit? appExit;
   final Future<void> Function() closeWindow;
+  final Future<void> Function()? beforeExit;
   final void Function({required String title, required String description})
       showToast;
 
@@ -42,6 +40,7 @@ class CloseAppModal extends ConsumerStatefulWidget {
     required this.onClose,
     required this.closeWindow,
     required this.showToast,
+    this.beforeExit,
     this.appExit,
     this.forcePrompt = false,
   });
@@ -75,27 +74,15 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   Future<void> _apply() async {
     setState(() => _isApplying = true);
     try {
+      await widget.beforeExit?.call();
+      if (!mounted) return;
       if (!widget.forcePrompt && _rememberChoice) {
         final pref = _choice == _CloseChoice.exit
             ? OnCloseActionPref.exit
             : OnCloseActionPref.tray;
-        await ref.read(uiSettingsProvider.notifier).setOnCloseAction(pref);
-        final api = widget.appExit?.api;
-        if (api != null) {
-          unawaited(
-            api
-                .getAppSettings()
-                .then((current) => api.saveAppSettings(current.copyWith(
-                      closeAction: _choice == _CloseChoice.exit
-                          ? AppCloseAction.exitAll
-                          : AppCloseAction.minimizeToTray,
-                    )))
-                .catchError((Object _) => const AppSettings(
-                      launchMode: AppLaunchMode.appWindow,
-                      closeAction: AppCloseAction.minimizeToTray,
-                    )),
-          );
-        }
+        final settings = ref.read(uiSettingsProvider.notifier);
+        await settings.setOnCloseAction(pref);
+        if (widget.appExit != null) await settings.flushUnifiedSync();
       }
       if (_choice == _CloseChoice.exit) {
         await widget.appExit?.exitApp(
@@ -120,14 +107,16 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
     final th = TsundokuTheme.of(context);
 
     return TsundokuScrollBarrier(
-      child: KeyboardListener(
+      child: Focus(
         focusNode: _focusNode,
-        onKeyEvent: (event) {
+        onKeyEvent: (_, event) {
           // svelte:window: Escape → onClose.
           if (event is KeyDownEvent &&
               event.logicalKey == LogicalKeyboardKey.escape) {
-            widget.onClose();
+            if (!_isApplying) widget.onClose();
+            return KeyEventResult.handled;
           }
+          return KeyEventResult.ignored;
         },
         child: Container(
           color: const Color(0xCC090B10), // bg-[#090b10]/80

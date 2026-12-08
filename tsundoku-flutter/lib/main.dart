@@ -99,6 +99,10 @@ Future<void> main(List<String> args) async {
       details.stack?.toString(),
     );
   };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _sendClientLog(error.toString(), stack.toString());
+    return false;
+  };
 
   await platformService.initWindow(initialGeometry: bootGeometry);
 
@@ -195,7 +199,10 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
       AppClientLogHook.api = ref.read(apiClientProvider);
       await ref
           .read(serverConnectionsProvider.notifier)
-          .resolveStartup(cliUrl: widget.cliUrl);
+          .resolveStartup(
+            cliUrl: widget.cliUrl,
+            webOrigin: kIsWeb ? widget.initialBaseUrl : null,
+          );
       if (mounted) {
         AppClientLogHook.api = ref.read(apiClientProvider);
       }

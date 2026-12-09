@@ -23,8 +23,9 @@ public static class SqliteSchemaInitializer
     /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
     /// v4: same-category franchise metadata and review tables.
     /// v5: explicit franchise confirmation and detachment of legacy auto-groups.
+    /// v6: durable timestamps for completed external relation checks.
     /// </summary>
-    private const int CurrentSchemaVersion = 5;
+    private const int CurrentSchemaVersion = 6;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -158,6 +159,13 @@ public static class SqliteSchemaInitializer
         {
             using var alterCmd = connection.CreateCommand();
             alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN FranchiseOrder INTEGER NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (!existingColumns.Contains("RelationsCheckedAt"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN RelationsCheckedAt TEXT NULL;";
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -495,6 +503,7 @@ CREATE TABLE IF NOT EXISTS MediaItems (
     LinkedSourcesJson TEXT,
     PendingMatchesJson TEXT,
     RelatedSource TEXT,
+    RelationsCheckedAt TEXT,
     AchievementsJson TEXT,
     RecommendationsJson TEXT,
     RecommendationsUpdatedAt TEXT,

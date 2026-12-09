@@ -30,6 +30,44 @@ public sealed class RateLimitTracker
     }
 
     private readonly ConcurrentDictionary<string, Window> _limits = new(StringComparer.OrdinalIgnoreCase);
+    private readonly AsyncLocal<BackgroundRequestScope?> _backgroundScope = new();
+
+    internal bool HasBackgroundQuota(string providerKey)
+    {
+        if (!_limits.TryGetValue(NormalizeKey(providerKey), out var window) ||
+            window.Remaining > DefaultSafetyReserve)
+            return true;
+
+        return (window.ResetAt ?? window.UpdatedAt.AddSeconds(60)) <= DateTime.UtcNow;
+    }
+
+    internal bool IsCheckingBackgroundQuota => _backgroundScope.Value is not null;
+
+    internal BackgroundRequestScope RestrictBackgroundRequests() => new(_backgroundScope);
+
+    internal bool CanSendBackgroundRequest(string providerKey)
+    {
+        if (_backgroundScope.Value is not { } scope || HasBackgroundQuota(providerKey)) return true;
+        scope.WasDenied = true;
+        return false;
+    }
+
+    internal sealed class BackgroundRequestScope : IDisposable
+    {
+        private readonly AsyncLocal<BackgroundRequestScope?> _current;
+        private readonly BackgroundRequestScope? _previous;
+
+        internal BackgroundRequestScope(AsyncLocal<BackgroundRequestScope?> current)
+        {
+            _current = current;
+            _previous = current.Value;
+            current.Value = this;
+        }
+
+        internal bool WasDenied { get; set; }
+
+        public void Dispose() => _current.Value = _previous;
+    }
 
     private static string NormalizeKey(string providerKey)
     {

@@ -148,6 +148,9 @@ public abstract class MediaItem
     /// </summary>
     public string? RelatedMediaJson { get; set; }
 
+    /// <summary>UTC time of the last successful relation check, including a confirmed empty result.</summary>
+    public DateTime? RelationsCheckedAt { get; set; }
+
     /// <summary>
     /// JSON array of every external source bound to this title
     /// (see LinkedSourceCatalog for the shape); null until the first binding.

@@ -31,6 +31,8 @@ public sealed record GetExternalRelationsQuery(
     string? ExternalSource = null)
 {
     public MediaItem? LibraryItem { get; init; }
+    public bool ForceRefresh { get; init; }
+    public bool IsBackgroundScan { get; init; }
 }
 
 public interface IGetExternalRelationsHandler
@@ -48,6 +50,7 @@ public sealed class GetExternalRelationsHandler(
     AppDbContext db) : IGetExternalRelationsHandler
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
+    private sealed record CheckedRelations(IReadOnlyList<ExternalRelationDto> Items, DateTime CheckedAt);
 
     public async Task<Result<IReadOnlyList<ExternalRelationDto>>> HandleAsync(
         GetExternalRelationsQuery query,
@@ -90,23 +93,42 @@ public sealed class GetExternalRelationsHandler(
         }
 
         var releaseYear = item?.ReleaseYear;
-        var cacheKey = ("external-relations", kind, type, source, externalId, title, releaseYear);
-        if (cache.TryGetValue(cacheKey, out IReadOnlyList<ExternalRelationDto>? cached) && cached is not null)
+        var save = !query.IsBackgroundScan && kind == "related" && item is not null;
+        if (save && !query.ForceRefresh && item!.RelationsCheckedAt is not null &&
+            NormalizeSource(item.RelatedSource) == source &&
+            RelatedMediaCache.TryDeserialize(item.RelatedMediaJson, item.RelatedSource, out var stored))
         {
-            return Result<IReadOnlyList<ExternalRelationDto>>.Success(cached);
+            return Result<IReadOnlyList<ExternalRelationDto>>.Success(stored);
         }
 
+        var cacheKey = ("external-relations", kind, type, source, externalId, title, releaseYear);
         try
         {
-            var related = await FetchAsync(type, source, externalId, title, releaseYear, kind, ct);
-            cache.Set(cacheKey, related, CacheDuration);
-            return Result<IReadOnlyList<ExternalRelationDto>>.Success(related);
+            if (query.ForceRefresh || !cache.TryGetValue(cacheKey, out CheckedRelations? checkedRelations) ||
+                checkedRelations is null)
+            {
+                var checkedAt = DateTime.UtcNow;
+                var related = await FetchAsync(type, source, externalId, title, releaseYear, kind, ct);
+                if (related is null)
+                {
+                    return Unconfirmed(query, source);
+                }
+
+                checkedRelations = new CheckedRelations(related, checkedAt);
+                cache.Set(cacheKey, checkedRelations, CacheDuration);
+            }
+
+            if (save)
+            {
+                await SaveCheckedAsync(item!, source, checkedRelations, ct);
+            }
+            return Result<IReadOnlyList<ExternalRelationDto>>.Success(checkedRelations.Items);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return Result<IReadOnlyList<ExternalRelationDto>>.Success([]);
+            return Unconfirmed(query, source);
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or SourceUnavailableException
             || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             var detail = ex is HttpRequestException { StatusCode: { } status }
@@ -115,6 +137,38 @@ public sealed class GetExternalRelationsHandler(
             return Result<IReadOnlyList<ExternalRelationDto>>.Failure(
                 Error.Unavailable($"Could not load relations from {source}{detail}."));
         }
+    }
+
+    private static Result<IReadOnlyList<ExternalRelationDto>> Unconfirmed(GetExternalRelationsQuery query, string source) =>
+        query.IsBackgroundScan || query.ForceRefresh
+            ? Result<IReadOnlyList<ExternalRelationDto>>.Failure(Error.NotFound($"No matching title could be checked in {source}."))
+            : Result<IReadOnlyList<ExternalRelationDto>>.Success([]);
+
+    private async Task SaveCheckedAsync(MediaItem item, string source, CheckedRelations checkedRelations, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        await db.Connection.ExecuteAsync(
+            """
+            UPDATE MediaItems
+            SET RelatedMediaJson = @json, RelatedSource = @source, RelationsCheckedAt = @checkedAt
+            WHERE Id = @id AND ExternalSource IS @externalSource AND ExternalId IS @externalId
+                AND LinkedSourcesJson IS @linkedSources AND Title = @title AND OriginalTitle IS @originalTitle
+                AND ReleaseYear IS @releaseYear
+                AND (RelationsCheckedAt IS NULL OR RelationsCheckedAt <= @checkedAt);
+            """,
+            new
+            {
+                id = item.Id.ToString().ToUpperInvariant(),
+                json = RelatedMediaCache.Serialize(checkedRelations.Items),
+                source,
+                checkedAt = checkedRelations.CheckedAt.ToString("O"),
+                externalSource = item.ExternalSource,
+                externalId = item.ExternalId,
+                linkedSources = item.LinkedSourcesJson,
+                title = item.Title,
+                originalTitle = item.OriginalTitle,
+                releaseYear = item.ReleaseYear,
+            });
     }
 
     private static string? ResolveExternalId(GetExternalRelationsQuery query, MediaItem? item, string source)
@@ -172,7 +226,7 @@ public sealed class GetExternalRelationsHandler(
             : null;
     }
 
-    private async Task<IReadOnlyList<ExternalRelationDto>> FetchAsync(
+    private async Task<IReadOnlyList<ExternalRelationDto>?> FetchAsync(
         string type, string source, string? externalId, string? title, int? releaseYear, string kind, CancellationToken ct)
     {
         var wantsRecommendations = kind == "recommendations";
@@ -181,6 +235,11 @@ public sealed class GetExternalRelationsHandler(
             var games = wantsRecommendations
                 ? await gameService.GetRecommendationsAsync(externalId, title, null, null, ct)
                 : await gameService.GetRelatedAsync(externalId, title, null, null, ct, releaseYear);
+            if (games is null)
+            {
+                return null;
+            }
+
             return [.. games.Select(game => new ExternalRelationDto(
                 wantsRecommendations ? "OTHER" : RelatedMediaCache.GameSeries,
                 new ExternalMediaDto
@@ -203,7 +262,7 @@ public sealed class GetExternalRelationsHandler(
 
         if (string.IsNullOrWhiteSpace(externalId))
         {
-            return [];
+            return null;
         }
 
         var provider = providerResolver.Resolve(type, source);
@@ -230,7 +289,7 @@ public sealed class GetExternalRelationsHandler(
 
         if (wantsRecommendations)
         {
-            return [];
+            return null;
         }
 
         return (source, provider) switch
@@ -239,7 +298,7 @@ public sealed class GetExternalRelationsHandler(
             ("kitsu", KitsuMetadataProvider kitsu) => await kitsu.GetRelationsAsync(externalId, ct),
             ("shikimori", ShikimoriMetadataProvider shikimori) => await shikimori.GetRelationsAsync(externalId, type, ct),
             ("mangaupdates", MangaUpdatesMetadataProvider mangaUpdates) => await mangaUpdates.GetRelationsAsync(externalId, ct),
-            _ => [],
+            _ => null,
         };
     }
 

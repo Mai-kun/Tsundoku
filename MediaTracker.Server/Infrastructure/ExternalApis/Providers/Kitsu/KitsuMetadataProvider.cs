@@ -507,14 +507,14 @@ public sealed class KitsuMetadataProvider(
     /// The Related tab's "load from Kitsu": the shared media-relationships table inlined with the
     /// destination titles, one request for the whole list.
     /// </summary>
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelationsAsync(
         string? externalId,
         CancellationToken ct,
         string? title = null)
     {
         if (string.IsNullOrWhiteSpace(externalId))
         {
-            return [];
+            return null;
         }
 
         var client = httpClientFactory.CreateClient(Id);
@@ -527,10 +527,11 @@ public sealed class KitsuMetadataProvider(
             var res = await client.GetFromJsonAsync(
                 url, AppJsonSerializerContext.Default.KitsuMediaRelationshipsResponse, ct);
 
-            var index = IndexIncluded(res?.Included);
+            if (res?.Data is not { } rows) return null;
+            var index = IndexIncluded(res.Included);
             var relations = new List<ExternalRelationDto>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var row in res?.Data ?? [])
+            foreach (var row in rows)
             {
                 var destination = row.Relationships is not null
                     && row.Relationships.TryGetValue("destination", out var node)
@@ -556,7 +557,7 @@ public sealed class KitsuMetadataProvider(
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return [];
+            return null;
         }
     }
 

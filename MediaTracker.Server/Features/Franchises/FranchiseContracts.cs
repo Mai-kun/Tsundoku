@@ -37,3 +37,5 @@ public sealed record FranchiseSuggestionsDto(
     int ClarificationCount);
 
 public sealed record FranchiseScanResult(int ScannedCount, int SuggestionsCreated, int RelationsUpdated);
+public sealed record FranchiseRelationCount(int UncheckedCount);
+public sealed record FranchiseRelationJob(Guid? JobId, int UncheckedCount);

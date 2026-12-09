@@ -4,13 +4,9 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
-using MediaTracker.Server.Domain.Rules;
-using MediaTracker.Server.Features.External.GetExternalRelations;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
-using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
-using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
@@ -19,7 +15,6 @@ namespace MediaTracker.Server.Features.Franchises;
 
 public sealed class FranchiseGroupingService(
     AppDbContext db,
-    IGetExternalRelationsHandler? relations = null,
     IMemoryCache? cache = null,
     ILogger<FranchiseGroupingService>? logger = null)
 {
@@ -32,16 +27,8 @@ public sealed class FranchiseGroupingService(
     public async Task<FranchiseScanResult> ScanAsync(CancellationToken ct)
     {
         var library = await db.LoadAllMediaItemsAsync(ct);
-        var updated = 0;
-        if (relations is not null)
-        {
-            foreach (var item in library)
-            {
-                if (await TryFillRelationsAsync(item, ct)) updated++;
-            }
-        }
         var suggestions = await PersistSuggestionsAsync(library, seeds: null, ct);
-        return new FranchiseScanResult(library.Count, suggestions, updated);
+        return new FranchiseScanResult(library.Count, suggestions, RelationsUpdated: 0);
     }
 
     public async Task SuggestForAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
@@ -61,66 +48,6 @@ public sealed class FranchiseGroupingService(
         {
         }
     }
-
-    private async Task<bool> TryFillRelationsAsync(MediaItem item, CancellationToken ct)
-    {
-        var type = FranchiseMatcher.Category(item);
-        var oldPayload = item.RelatedMediaJson;
-        var oldRelations = RelatedMediaCache.Deserialize(oldPayload, item.RelatedSource);
-        var seriesSource = type switch
-        {
-            "movie" when !oldRelations.Any(relation => relation.RelationType == RelatedMediaCache.Collection) => "tmdb",
-            "game" when !oldRelations.Any(relation => relation.RelationType == RelatedMediaCache.GameSeries &&
-                relation.Media.ExternalSource is { } source && MediaMerger.NormalizeSourceKey(source) == "rawg") => "rawg",
-            _ => null,
-        };
-        if (oldRelations.Count > 0 && seriesSource is null) return false;
-        var sources = LinkedSourceCatalog.GetFor(item)
-            .Select(source => MediaMerger.NormalizeSourceKey(source.Source))
-            .Where(source => SupportsRelations(type, source))
-            .Distinct(StringComparer.Ordinal).ToList();
-        if (seriesSource is not null)
-        {
-            sources.Remove(seriesSource);
-            sources.Insert(0, seriesSource);
-        }
-
-        foreach (var source in sources)
-        {
-            if (oldRelations.Count > 0 && source != seriesSource) continue;
-            var kind = source == "tmdb" && oldRelations.Count > 0 ? "series" : "related";
-            var result = await relations!.HandleAsync(
-                new GetExternalRelationsQuery(type, null, item.Title, source, kind) { LibraryItem = item }, ct);
-            if (!result.TryGetValue(out var related) || related.Count == 0) continue;
-
-            var payload = RelatedMediaCache.Serialize([.. oldRelations, .. related]);
-            var relatedSource = oldRelations.Count > 0 ? item.RelatedSource ?? source : source;
-            // A detail load or enrichment can fill the same cache while the provider request is in flight.
-            var affected = await Connection.ExecuteAsync(
-                """
-                UPDATE MediaItems SET RelatedMediaJson = @payload, RelatedSource = @relatedSource
-                WHERE Id = @id AND RelatedMediaJson IS @oldPayload
-                    AND ExternalSource IS @oldSource AND ExternalId IS @oldId
-                    AND LinkedSourcesJson IS @oldLinks;
-                """, new { id = Key(item.Id), payload, relatedSource, oldPayload, oldSource = item.ExternalSource,
-                    oldId = item.ExternalId, oldLinks = item.LinkedSourcesJson });
-            if (affected == 0) return false;
-            item.RelatedMediaJson = payload;
-            item.RelatedSource = relatedSource;
-            return true;
-        }
-        return false;
-    }
-
-    private static bool SupportsRelations(string type, string source) => (type, source) switch
-    {
-        ("anime", "anilist" or "shikimori" or "kitsu") => true,
-        ("manga", "anilist" or "shikimori" or "kitsu" or "mangadex" or "mangaupdates") => true,
-        ("book", "anilist" or "shikimori" or "kitsu") => true,
-        ("game", "rawg" or "steam") => true,
-        ("movie" or "tvshow", "tmdb") => true,
-        _ => false,
-    };
 
     private async Task<int> PersistSuggestionsAsync(
         IReadOnlyList<MediaItem> library, IReadOnlySet<Guid>? seeds, CancellationToken ct)

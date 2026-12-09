@@ -112,13 +112,13 @@ public sealed class MangaUpdatesMetadataProvider(
     /// MangaUpdates; another source's id matches nothing, and the panel stays empty instead of
     /// guessing.
     /// </summary>
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelationsAsync(
         string? externalId,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(externalId) || !long.TryParse(externalId, out _))
+        if (!long.TryParse(externalId, out var id) || id <= 0)
         {
-            return [];
+            return null;
         }
 
         var client = httpClientFactory.CreateClient(Id);
@@ -128,9 +128,10 @@ public sealed class MangaUpdatesMetadataProvider(
             var record = await client.GetFromJsonAsync(
                 $"series/{externalId}", AppJsonSerializerContext.Default.MuSeriesRecord, ct);
 
+            if (record is null || record.SeriesId != id) return null;
             var relations = new List<ExternalRelationDto>();
             var seen = new HashSet<long>();
-            foreach (var related in record?.RelatedSeries ?? [])
+            foreach (var related in record.RelatedSeries ?? [])
             {
                 if (related is null
                     || related.RelatedSeriesId <= 0
@@ -155,7 +156,7 @@ public sealed class MangaUpdatesMetadataProvider(
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return [];
+            return null;
         }
     }
 

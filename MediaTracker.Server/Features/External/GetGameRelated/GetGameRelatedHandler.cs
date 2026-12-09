@@ -9,7 +9,8 @@ public sealed record GetGameRelatedQuery(
     string? Title,
     string? ExternalSource,
     string? ExternalId,
-    Guid? MediaId = null);
+    Guid? MediaId = null,
+    bool ForceRefresh = false);
 
 public interface IGetGameRelatedHandler
 {
@@ -22,7 +23,7 @@ public sealed class GetGameRelatedHandler(IGetExternalRelationsHandler relations
     {
         var result = await relations.HandleAsync(new GetExternalRelationsQuery(
             "game", query.RawgId ?? query.ExternalId, query.Title, "rawg", "related", query.MediaId,
-            query.RawgId is null ? query.ExternalSource : "rawg"), ct);
+            query.RawgId is null ? query.ExternalSource : "rawg") { ForceRefresh = query.ForceRefresh }, ct);
         return result.Map<IReadOnlyList<GameRelatedItem>>(related => [.. related.Select(relation =>
             new GameRelatedItem(relation.Media.ExternalId, relation.Media.Title, relation.Media.CoverUrl,
                 relation.Media.ReleaseDate, relation.Media.Rating))]);

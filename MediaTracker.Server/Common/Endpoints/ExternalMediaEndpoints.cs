@@ -71,10 +71,11 @@ public static class ExternalMediaEndpoints
                 string? externalSource,
                 string? externalId,
                 Guid? mediaId,
+                bool? refresh,
                 [FromServices] IGetGameRelatedHandler handler,
                 CancellationToken ct) =>
             handler.HandleAsync(
-                new GetGameRelatedQuery(rawgId, title, externalSource, externalId, mediaId),
+                new GetGameRelatedQuery(rawgId, title, externalSource, externalId, mediaId, refresh == true),
                 ct).ToOk())
             .WithTags("Внешний поиск / External")
             .WithSummary("Связанные игры (DLC, спин-оффы, серии)");
@@ -102,10 +103,14 @@ public static class ExternalMediaEndpoints
                 string? kind,
                 Guid? mediaId,
                 string? externalSource,
+                bool? refresh,
                 [FromServices] IGetExternalRelationsHandler handler,
                 CancellationToken ct) =>
             handler.HandleAsync(
-                new GetExternalRelationsQuery(type, externalId, title, source, kind, mediaId, externalSource),
+                new GetExternalRelationsQuery(type, externalId, title, source, kind, mediaId, externalSource)
+                {
+                    ForceRefresh = refresh == true,
+                },
                 ct).ToOk())
             .WithTags("Внешний поиск / External")
             .WithSummary("Связанные тайтлы франшизы");

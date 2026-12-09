@@ -107,14 +107,14 @@ public sealed class ShikimoriMetadataProvider(
     /// Shikimori shares MyAnimeList's id space, so the id a row carries works here directly — no
     /// AniList detour, and no wrong-title matches from looking that id up elsewhere.
     /// </summary>
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelationsAsync(
         string? externalId,
         string? mediaType,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(externalId) || !long.TryParse(externalId, out _))
+        if (!long.TryParse(externalId, out var id) || id <= 0)
         {
-            return [];
+            return null;
         }
 
         // The bucket the row was added from decides the tree; an unrecognised type falls back to
@@ -141,9 +141,10 @@ public sealed class ShikimoriMetadataProvider(
             var entries = await response.Content.ReadFromJsonAsync(
                 AppJsonSerializerContext.Default.ListShikimoriRelatedEntry, ct);
 
+            if (entries is null) return null;
             var relations = new List<ExternalRelationDto>();
             var seen = new HashSet<long>();
-            foreach (var entry in entries ?? [])
+            foreach (var entry in entries)
             {
                 var target = entry?.Target;
                 if (target is null || !seen.Add(target.Id))
@@ -163,7 +164,7 @@ public sealed class ShikimoriMetadataProvider(
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return [];
+            return null;
         }
     }
 

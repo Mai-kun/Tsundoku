@@ -133,7 +133,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         // the shim replays tracked media items as full updates.
         foreach (var tracked in _trackedMediaItems)
         {
-            await UpdateMediaItemAsync(tracked, ct);
+            await UpdateMediaItemAsync(tracked, ct, writeRelationCache: true);
         }
 
         int count = 0;
@@ -396,6 +396,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         m.ReleaseDate, m.ReleaseYear, m.EndDate, m.WatchedOn, m.ReleaseStatus, m.OriginalLanguage,
         m.CountryOfOrigin, m.OriginalTitle, m.Book_Format, m.TranslationLanguage, m.Genres, m.Tags,
         m.UserPlatform, m.PendingMatchesJson, m.RelatedSource, m.RecommendationsUpdatedAt, m.IsCustomEdited,
+        m.RelationsCheckedAt,
         m.MediaType, m.Manga_Author, m.Manga_RomajiTitle, m.Manga_Format, m.CurrentVolume, m.Manga_TotalVolumes,
         m.Author, m.CurrentPage, m.TotalPages, m.CurrentChapter, m.TotalChapters, m.DurationMinutes, m.Director,
         m.Movie_IsAnime, m.Movie_Studio, m.Movie_RomajiTitle, m.Network, m.TvShow_IsAnime, m.TvShow_Studio,
@@ -465,6 +466,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs);
         public readonly int PendingMatchesJson = reader.GetOrdinal("PendingMatchesJson");
         public readonly int RelatedSource = reader.GetOrdinal("RelatedSource");
+        public readonly int RelationsCheckedAt = reader.GetOrdinal("RelationsCheckedAt");
         public readonly int AchievementsJson = OptionalOrdinal(reader, "AchievementsJson", includeDetailBlobs);
         public readonly int RecommendationsJson = OptionalOrdinal(reader, "RecommendationsJson", includeDetailBlobs);
         public readonly int RecommendationsUpdatedAt = reader.GetOrdinal("RecommendationsUpdatedAt");
@@ -568,6 +570,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             LinkedSourcesJson = ReadOptionalString(reader, ordinals.LinkedSourcesJson),
             PendingMatchesJson = reader.IsDBNull(ordinals.PendingMatchesJson) ? null : reader.GetString(ordinals.PendingMatchesJson),
             RelatedSource = reader.IsDBNull(ordinals.RelatedSource) ? null : reader.GetString(ordinals.RelatedSource),
+            RelationsCheckedAt = reader.IsDBNull(ordinals.RelationsCheckedAt) ? null : reader.GetString(ordinals.RelationsCheckedAt),
             AchievementsJson = ReadOptionalString(reader, ordinals.AchievementsJson),
             RecommendationsJson = ReadOptionalString(reader, ordinals.RecommendationsJson),
             RecommendationsUpdatedAt = ReadNullableDateTime(reader, ordinals.RecommendationsUpdatedAt),
@@ -1187,7 +1190,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 ReleaseDate, ReleaseYear, EndDate, WatchedOn, ReleaseStatus, OriginalLanguage,
                 CountryOfOrigin, OriginalTitle, CastJson, StaffJson, TranslatedSynopsis,
                 TranslationLanguage, Genres, Tags, UnlockedAchievements, UserPlatform,
-                RelatedMediaJson, LinkedSourcesJson, PendingMatchesJson, RelatedSource, AchievementsJson,
+                RelatedMediaJson, LinkedSourcesJson, PendingMatchesJson, RelatedSource, RelationsCheckedAt, AchievementsJson,
                 RecommendationsJson, RecommendationsUpdatedAt, IsCustomEdited, MediaType,
                 AltTitles,
                 Book_Format, Book_SeriesTitle,
@@ -1206,7 +1209,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 @ReleaseDate, @ReleaseYear, @EndDate, @WatchedOn, @ReleaseStatus, @OriginalLanguage,
                 @CountryOfOrigin, @OriginalTitle, @CastJson, @StaffJson, @TranslatedSynopsis,
                 @TranslationLanguage, @Genres, @Tags, @UnlockedAchievements, @UserPlatform,
-                @RelatedMediaJson, @LinkedSourcesJson, @PendingMatchesJson, @RelatedSource, @AchievementsJson,
+                @RelatedMediaJson, @LinkedSourcesJson, @PendingMatchesJson, @RelatedSource, @RelationsCheckedAt, @AchievementsJson,
                 @RecommendationsJson, @RecommendationsUpdatedAt, @IsCustomEdited, @MediaType,
                 @AltTitles,
                 @Book_Format, @Book_SeriesTitle,
@@ -1221,14 +1224,15 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             row);
     }
 
-    /// <summary>Fully updates a media item row.</summary>
-    public async Task<int> UpdateMediaItemAsync(MediaItem item, CancellationToken ct = default)
+    /// <summary>Updates a media item while preserving concurrent relation checks unless the cache was explicitly edited.</summary>
+    public async Task<int> UpdateMediaItemAsync(MediaItem item, CancellationToken ct = default, bool writeRelationCache = false)
     {
         var conn = Connection;
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
+        row.WriteRelationCache = writeRelationCache;
         var result = await conn.ExecuteAsync(
             """
             UPDATE MediaItems SET
@@ -1248,9 +1252,18 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 OriginalTitle = @OriginalTitle, CastJson = @CastJson, StaffJson = @StaffJson,
                 TranslatedSynopsis = @TranslatedSynopsis, TranslationLanguage = @TranslationLanguage,
                 Genres = @Genres, Tags = @Tags, UnlockedAchievements = @UnlockedAchievements,
-                UserPlatform = @UserPlatform, RelatedMediaJson = @RelatedMediaJson,
+                UserPlatform = @UserPlatform,
+                RelatedMediaJson = CASE WHEN @WriteRelationCache THEN @RelatedMediaJson
+                    WHEN ExternalSource IS NOT @ExternalSource OR ExternalId IS NOT @ExternalId THEN NULL
+                    ELSE RelatedMediaJson END,
                 LinkedSourcesJson = @LinkedSourcesJson,
-                PendingMatchesJson = @PendingMatchesJson, RelatedSource = @RelatedSource,
+                PendingMatchesJson = @PendingMatchesJson,
+                RelatedSource = CASE WHEN @WriteRelationCache THEN @RelatedSource
+                    WHEN ExternalSource IS NOT @ExternalSource OR ExternalId IS NOT @ExternalId THEN NULL
+                    ELSE RelatedSource END,
+                RelationsCheckedAt = CASE WHEN @WriteRelationCache THEN @RelationsCheckedAt
+                    WHEN ExternalSource IS NOT @ExternalSource OR ExternalId IS NOT @ExternalId THEN NULL
+                    ELSE RelationsCheckedAt END,
                 AchievementsJson = @AchievementsJson, RecommendationsJson = @RecommendationsJson,
                 RecommendationsUpdatedAt = @RecommendationsUpdatedAt, IsCustomEdited = @IsCustomEdited,
                 MediaType = CASE WHEN FranchiseId IS NULL THEN @MediaType ELSE MediaType END,

@@ -121,7 +121,7 @@ public sealed class MangaDexMetadataProvider(
     /// added from AniList carries a numeric id that answers nothing here, hence the title fallback
     /// using the same cascade as <see cref="GetDetailsAsync"/>.
     /// </summary>
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelationsAsync(
         string? externalId,
         CancellationToken ct,
         string? title = null)
@@ -131,11 +131,15 @@ public sealed class MangaDexMetadataProvider(
         var mangaId = await ResolveMangaIdAsync(client, externalId, title, ct);
         if (mangaId is null)
         {
-            return [];
+            return null;
         }
 
         var links = await FetchRelationEndpointAsync(client, mangaId, ct)
                     ?? await FetchInlineRelationshipsAsync(client, mangaId, ct);
+        if (links is null)
+        {
+            return null;
+        }
         if (links.Count == 0)
         {
             return [];
@@ -168,11 +172,12 @@ public sealed class MangaDexMetadataProvider(
             var res = await client.GetFromJsonAsync(
                 $"manga/{mangaId}/relation", AppJsonSerializerContext.Default.MdRelationListResponse, ct);
 
+            if (res?.Data is not { } entries) return null;
             // Order is kept as MangaDex reported it so prequels and sequels stay in reading order
             // rather than being alphabetised; the same id reached twice is only kept once.
             var links = new List<(string Id, string? Related)>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in res?.Data ?? [])
+            foreach (var entry in entries)
             {
                 var target = (entry?.Relationships ?? []).FirstOrDefault(rel =>
                     string.Equals(rel.Type, "manga", StringComparison.OrdinalIgnoreCase)
@@ -204,7 +209,7 @@ public sealed class MangaDexMetadataProvider(
     /// (<c>{"type":"manga","related":"sequel"}</c>) inside the details payload. Kept as the fallback
     /// path for answers where the relation endpoint came back unreadable.
     /// </summary>
-    private static async Task<List<(string Id, string? Related)>> FetchInlineRelationshipsAsync(
+    private static async Task<List<(string Id, string? Related)>?> FetchInlineRelationshipsAsync(
         HttpClient client,
         string mangaId,
         CancellationToken ct)
@@ -214,9 +219,11 @@ public sealed class MangaDexMetadataProvider(
             var res = await client.GetFromJsonAsync(
                 $"manga/{mangaId}?includes[]=manga", AppJsonSerializerContext.Default.MdMangaSingleResponse, ct);
 
+            if (res?.Data is not { } title || !string.Equals(title.Id, mangaId, StringComparison.OrdinalIgnoreCase))
+                return null;
             var links = new List<(string Id, string? Related)>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var rel in res?.Data?.Relationships ?? [])
+            foreach (var rel in title.Relationships ?? [])
             {
                 if (!string.Equals(rel.Type, "manga", StringComparison.OrdinalIgnoreCase)
                     || string.IsNullOrWhiteSpace(rel.Id)
@@ -236,7 +243,7 @@ public sealed class MangaDexMetadataProvider(
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return [];
+            return null;
         }
     }
 

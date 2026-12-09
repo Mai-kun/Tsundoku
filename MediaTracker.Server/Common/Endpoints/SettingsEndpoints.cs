@@ -755,7 +755,24 @@ public static class SettingsEndpoints
             [FromServices] FranchiseGroupingService franchiseService,
             CancellationToken ct) => TypedResults.Ok(await franchiseService.ScanAsync(ct)))
             .WithTags("Настройки / Settings")
-            .WithSummary("Пересканировать франшизы");
+            .WithSummary("Найти циклы по данным в библиотеке");
+
+        group.MapGet("/franchises/relations", async ([FromServices] FranchiseRelationScan scan, CancellationToken ct) =>
+            TypedResults.Ok(new FranchiseRelationCount(await scan.CountUncheckedAsync(ct))))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Посчитать тайтлы для фоновой проверки связей");
+
+        group.MapPost("/franchises/relations", async (
+            [FromServices] FranchiseRelationScan scan, [FromServices] JobManager jobs, CancellationToken ct) =>
+        {
+            var count = await scan.CountUncheckedAsync(ct);
+            var id = count == 0 ? (Guid?)null : jobs.EnqueueUnique(
+                FranchiseRelationScan.JobKind, FranchiseRelationScan.JobTitle, count,
+                (sp, token, progress) => sp.GetRequiredService<FranchiseRelationScan>().RunAsync(progress, token));
+            return TypedResults.Accepted((string?)null, new FranchiseRelationJob(id, count));
+        })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Догрузить связи из API в фоне");
 
         group.MapDelete("/offline-databases/dumps/{fileName}", (
             string fileName,

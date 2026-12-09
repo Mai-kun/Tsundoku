@@ -51,7 +51,7 @@ public sealed class UpdateMediaHandler(
         var previousProgress = GetProgressValue(item);
         var previousCategory = AggregatorTypes.Resolve(item);
 
-        MediaItemUpdater.Apply(item, request);
+        var updatesRelations = MediaItemUpdater.Apply(item, request);
         if (item.FranchiseId is not null && previousCategory != AggregatorTypes.Resolve(item))
             return Result<MediaDetailDto>.Failure(Error.Conflict("Remove the title from its franchise before changing its category."));
 
@@ -66,7 +66,7 @@ public sealed class UpdateMediaHandler(
 
         item.MarkUpdated();
 
-        await db.UpdateMediaItemAsync(item, ct);
+        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: updatesRelations);
 
         // Insert events recorded during the update.
         foreach (var evt in events)

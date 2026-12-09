@@ -62,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEncryptionService, EncryptionService>();
         services.AddSingleton<IFranchiseService, FranchiseService>();
         services.AddScoped<MediaTracker.Server.Features.Franchises.FranchiseGroupingService>();
+        services.AddScoped<MediaTracker.Server.Features.Franchises.FranchiseRelationScan>();
 
         // Singleton on both halves: the manager owns the queue the worker drains and the registry
         // both read, so a second instance would strand jobs in a channel nobody listens to.

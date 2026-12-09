@@ -121,7 +121,7 @@ public sealed partial class RawgGameService(
         return new GameAchievementsResponse(0, []);
     }
 
-    public async Task<IReadOnlyList<GameRelatedItem>> GetRelatedAsync(
+    public async Task<IReadOnlyList<GameRelatedItem>?> GetRelatedAsync(
         string? rawgId,
         string? title,
         string? externalSource,
@@ -132,19 +132,19 @@ public sealed partial class RawgGameService(
     {
         if (string.IsNullOrWhiteSpace(options.Value.RawgApiKey))
         {
-            return [];
+            return null;
         }
 
         var rawgGameId = await ResolveRawgIdAsync(
             rawgId, title, externalSource, externalId, ct, requireExactTitle: true, releaseYear);
         if (rawgGameId is null)
         {
-            return [];
+            return null;
         }
 
         var series = await GetAsync<RawgSeriesRoot>(
             $"{RawgApiUrl}/games/{Uri.EscapeDataString(rawgGameId)}/game-series?page_size=20", ct);
-        return series?.Results is { Count: > 0 } list ? Deduplicate(list, title, rawgGameId) : [];
+        return series?.Results is { } rows ? Deduplicate(rows, title, rawgGameId) : null;
     }
 
     public async Task<IReadOnlyList<GameRelatedItem>> GetRecommendationsAsync(
@@ -415,7 +415,8 @@ public sealed partial class RawgGameService(
         {
             var url =
                 $"{SteamStoreUrl}/appdetails?appids={Uri.EscapeDataString(steamAppId)}&l=english";
-            var details = await GetAsync<Dictionary<string, SteamAppDetailsRoot>>(url, ct);
+            var details = await httpClientFactory.CreateClient().GetFromJsonAsync(
+                url, AppJsonSerializerContext.GetTypeInfo<Dictionary<string, SteamAppDetailsRoot>>(), ct);
 
             if (
                 details is not null
@@ -698,7 +699,8 @@ public sealed partial class RawgGameService(
     }
 
     private Task<T?> GetAsync<T>(string url, CancellationToken ct) =>
-        httpClientFactory.CreateClient().GetFromJsonAsync(WithApiKey(url), AppJsonSerializerContext.GetTypeInfo<T>(), ct);
+        httpClientFactory.CreateClient(RawgMetadataProvider.Source.Id)
+            .GetFromJsonAsync(WithApiKey(url), AppJsonSerializerContext.GetTypeInfo<T>(), ct);
 
     private string WithApiKey(string url)
     {

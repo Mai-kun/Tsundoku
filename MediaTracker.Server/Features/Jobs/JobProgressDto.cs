@@ -12,4 +12,9 @@ public sealed record JobProgressDto(
     string CurrentStep,
     JobStatus Status,
     DateTime StartedAt,
-    string? ErrorMessage);
+    string? ErrorMessage)
+{
+    public string? Kind { get; init; }
+    public int? CompletedItems { get; init; }
+    public int? TotalItems { get; init; }
+}

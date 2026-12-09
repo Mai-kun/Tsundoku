@@ -81,9 +81,10 @@ public sealed class RelinkMediaHandler(
         // The cached relations were fetched through the old provider for a different entity id.
         item.RelatedMediaJson = null;
         item.RelatedSource = null;
+        item.RelationsCheckedAt = null;
 
         item.MarkUpdated();
-        await db.UpdateMediaItemAsync(item, ct);
+        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
         MediaListCache.Invalidate();
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);

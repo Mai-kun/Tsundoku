@@ -14,7 +14,7 @@ namespace MediaTracker.Server.Domain.Rules;
 /// </summary>
 public static class MediaItemUpdater
 {
-    public static void Apply(MediaItem item, UpdateMediaRequest request)
+    public static bool Apply(MediaItem item, UpdateMediaRequest request)
     {
         var hadManualEdits = item.IsCustomEdited;
 
@@ -54,11 +54,13 @@ public static class MediaItemUpdater
         item.WatchedOn = request.ClearWatchedOn ? null : request.WatchedOn ?? item.WatchedOn;
         item.UserPlatform = request.ClearUserPlatform ? null : request.UserPlatform ?? item.UserPlatform;
         // Older clients send flat Related entries. Keep the saved cache in the provider DTO shape.
-        if (RelatedMediaCache.TryDeserialize(
-                request.RelatedMediaJson, request.RelatedSource ?? item.RelatedSource, out var related))
+        var updatesRelations = RelatedMediaCache.TryDeserialize(
+            request.RelatedMediaJson, request.RelatedSource ?? item.RelatedSource, out var related);
+        if (updatesRelations)
         {
             item.RelatedMediaJson = RelatedMediaCache.Serialize(related);
             item.RelatedSource = request.RelatedSource ?? item.RelatedSource;
+            item.RelationsCheckedAt = null;
         }
         item.LinkedSourcesJson = request.LinkedSourcesJson ?? item.LinkedSourcesJson;
         // Written once, on the first successful provider fetch; a later refresh replaces them.
@@ -110,6 +112,7 @@ public static class MediaItemUpdater
         {
             item.IsCustomEdited = true;
         }
+        return updatesRelations;
     }
 
     private readonly record struct ManualFields(

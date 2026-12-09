@@ -9,7 +9,11 @@ public sealed record QueuedJob(
     Guid? MediaId,
     string Title,
     DateTime StartedAt,
-    Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> Work);
+    Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> Work)
+{
+    public string? Kind { get; init; }
+    public int? TotalItems { get; init; }
+}
 
 /// <summary>
 /// Runs work off the request thread and broadcasts its progress. Everything lives in memory on

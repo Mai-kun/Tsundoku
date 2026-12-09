@@ -81,6 +81,8 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(FranchiseSuggestionDto))]
 [JsonSerializable(typeof(FranchiseSuggestionsDto))]
 [JsonSerializable(typeof(FranchiseScanResult))]
+[JsonSerializable(typeof(FranchiseRelationCount))]
+[JsonSerializable(typeof(FranchiseRelationJob))]
 [JsonSerializable(typeof(FranchiseSummaryDto))]
 [JsonSerializable(typeof(FranchiseDetailsDto))]
 [JsonSerializable(typeof(FranchiseCoverDto))]

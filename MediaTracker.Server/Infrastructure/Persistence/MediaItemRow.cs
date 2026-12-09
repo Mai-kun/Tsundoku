@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 
@@ -61,6 +62,8 @@ public sealed class MediaItemRow
     public string? UnlockedAchievements { get; set; }
     public string? UserPlatform { get; set; }
     public string? RelatedMediaJson { get; set; }
+    public string? RelationsCheckedAt { get; set; }
+    public bool WriteRelationCache { get; set; }
     public string? LinkedSourcesJson { get; set; }
     public string? PendingMatchesJson { get; set; }
     public string? RelatedSource { get; set; }
@@ -223,6 +226,9 @@ public sealed class MediaItemRow
         item.UnlockedAchievements = UnlockedAchievements;
         item.UserPlatform = UserPlatform;
         item.RelatedMediaJson = RelatedMediaJson;
+        item.RelationsCheckedAt = DateTime.TryParse(RelationsCheckedAt, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var checkedAt)
+            ? checkedAt : null;
         item.LinkedSourcesJson = LinkedSourcesJson;
         item.PendingMatchesJson = PendingMatchesJson;
         item.RelatedSource = RelatedSource;
@@ -292,6 +298,7 @@ public sealed class MediaItemRow
             UnlockedAchievements = item.UnlockedAchievements,
             UserPlatform = item.UserPlatform,
             RelatedMediaJson = item.RelatedMediaJson,
+            RelationsCheckedAt = item.RelationsCheckedAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
             LinkedSourcesJson = item.LinkedSourcesJson,
             PendingMatchesJson = item.PendingMatchesJson,
             RelatedSource = item.RelatedSource,

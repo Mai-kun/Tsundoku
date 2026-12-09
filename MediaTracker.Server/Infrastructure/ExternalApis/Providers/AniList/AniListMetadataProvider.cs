@@ -198,17 +198,23 @@ public sealed partial class AniListMetadataProvider(
     /// <summary>
     /// Looks up a title in the identifier namespace supplied by the caller.
     /// </summary>
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelationsAsync(
         string? externalId,
         bool externalIdIsMal,
         string? title,
         CancellationToken ct)
     {
+        if ((!int.TryParse(externalId, out var id) || id <= 0) && string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+
         var data = await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
                 AniListGraphQlQueries.GraphQLRelationsQuery,
                 LookupVariables(externalId, externalIdIsMal, title),
                 ct);
-        var edges = data?.Media?.Relations?.Edges ?? [];
+        if (data?.Media is not { } media) return null;
+        var edges = media.Relations?.Edges ?? [];
 
         var relations = new List<ExternalRelationDto>();
         foreach (var edge in edges)

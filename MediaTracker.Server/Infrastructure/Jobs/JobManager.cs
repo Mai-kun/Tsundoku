@@ -22,6 +22,7 @@ public sealed class JobManager : IJobManager
     private readonly ConcurrentDictionary<Guid, JobProgressDto> _jobs = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _cancellations = new();
     private readonly ConcurrentDictionary<Guid, Channel<JobProgressDto>> _subscribers = new();
+    private readonly object _enqueueLock = new();
 
     public ChannelReader<QueuedJob> Reader => _queue.Reader;
     public ChannelReader<QueuedJob> HighPriorityReader => _highPriorityQueue.Reader;
@@ -31,10 +32,27 @@ public sealed class JobManager : IJobManager
         string title,
         Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
         bool highPriority = false,
-        string initialStep = "В очереди")
-    {
-        var job = new QueuedJob(Guid.NewGuid(), mediaId, title, DateTime.UtcNow, work);
+        string initialStep = "В очереди") =>
+        Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, DateTime.UtcNow, work), highPriority, initialStep);
 
+    public Guid EnqueueUnique(
+        string kind, string title, int totalItems,
+        Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work)
+    {
+        lock (_enqueueLock)
+        {
+            var active = _jobs.Values.FirstOrDefault(job =>
+                job.Kind == kind && job.Status is JobStatus.Queued or JobStatus.Running);
+            return active?.JobId ?? Enqueue(new QueuedJob(Guid.NewGuid(), null, title, DateTime.UtcNow, work)
+            {
+                Kind = kind,
+                TotalItems = totalItems,
+            }, highPriority: false, initialStep: $"0 / {totalItems}");
+        }
+    }
+
+    private Guid Enqueue(QueuedJob job, bool highPriority, string initialStep)
+    {
         _cancellations[job.JobId] = new CancellationTokenSource();
         Publish(job, 0, initialStep, JobStatus.Queued, null);
 
@@ -100,10 +118,13 @@ public sealed class JobManager : IJobManager
         string step,
         JobStatus status,
         string? error,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? completedItems = null,
+        int? totalItems = null)
     {
         try
         {
+            _jobs.TryGetValue(job.JobId, out var previous);
             var update = new JobProgressDto(
                 job.JobId,
                 job.MediaId,
@@ -112,7 +133,12 @@ public sealed class JobManager : IJobManager
                 step,
                 status,
                 job.StartedAt,
-                error);
+                error)
+            {
+                Kind = job.Kind,
+                TotalItems = totalItems ?? previous?.TotalItems ?? job.TotalItems,
+                CompletedItems = completedItems ?? previous?.CompletedItems ?? (job.TotalItems.HasValue ? 0 : null),
+            };
 
             _jobs[job.JobId] = update;
 

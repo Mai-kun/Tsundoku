@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json.Serialization.Metadata;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Features.Media.MediaContract;
@@ -11,7 +10,7 @@ namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.Tmdb;
 
 public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IOptions<ExternalApiOptions> options)
 {
-    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelatedAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>?> GetRelatedAsync(
         string? externalId,
         string? title,
         string mediaType,
@@ -21,9 +20,9 @@ public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IO
         CancellationToken ct)
     {
         var apiKey = options.Value.TmdbApiKey;
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (string.IsNullOrWhiteSpace(apiKey) || seriesOnly && mediaType != "movie")
         {
-            return [];
+            return null;
         }
 
         var client = httpClientFactory.CreateClient(TmdbMetadataProvider.Source.Id);
@@ -31,18 +30,20 @@ public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IO
         var id = await ResolveIdAsync(client, externalId, title, mediaType, keyQuery, releaseYear, ct);
         if (id is null)
         {
-            return [];
+            return null;
         }
 
         var results = new List<ExternalRelationDto>();
         if (!recommendationsOnly && mediaType == "movie")
         {
             var movie = await GetAsync(client, $"movie/{id}?{keyQuery}", AppJsonSerializerContext.Default.TmdbItem, ct);
-            if (movie?.BelongsToCollection is { Id: > 0 } collection)
+            if (movie is null || movie.Id != id.Value) return null;
+            if (movie.BelongsToCollection is { Id: > 0 } collection)
             {
                 var parts = await GetAsync(client, $"collection/{collection.Id}?{keyQuery}",
                     AppJsonSerializerContext.Default.TmdbCollection, ct);
-                AddRelations(results, parts?.Parts, RelatedMediaCache.Collection, mediaType, id.Value);
+                if (parts?.Parts is null) return null;
+                AddRelations(results, parts.Parts, RelatedMediaCache.Collection, mediaType, id.Value);
             }
         }
 
@@ -50,12 +51,14 @@ public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IO
         {
             var recommendations = await GetAsync(client, $"{mediaType}/{id}/recommendations?{keyQuery}",
                 AppJsonSerializerContext.Default.TmdbPage, ct);
-            AddRelations(results, recommendations?.Results, "SIMILAR", mediaType, id.Value);
+            if (recommendations?.Results is null) return null;
+            AddRelations(results, recommendations.Results, "SIMILAR", mediaType, id.Value);
             if (!recommendationsOnly)
             {
                 var similar = await GetAsync(client, $"{mediaType}/{id}/similar?{keyQuery}",
                     AppJsonSerializerContext.Default.TmdbPage, ct);
-                AddRelations(results, similar?.Results, "SIMILAR", mediaType, id.Value);
+                if (similar?.Results is null) return null;
+                AddRelations(results, similar.Results, "SIMILAR", mediaType, id.Value);
             }
         }
 
@@ -103,12 +106,12 @@ public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IO
 
     private static void AddRelations(
         List<ExternalRelationDto> results,
-        List<TmdbRelationItem>? items,
+        List<TmdbRelationItem> items,
         string relationType,
         string mediaType,
         long ownId)
     {
-        foreach (var item in items ?? [])
+        foreach (var item in items)
         {
             if (item.Id is not { } id || id == ownId || (item.Title ?? item.Name) is not { Length: > 0 } title)
             {
@@ -133,11 +136,6 @@ public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IO
         HttpClient client, string path, JsonTypeInfo<T> typeInfo, CancellationToken ct)
     {
         using var response = await client.GetAsync(path, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return default;
-        }
-
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync(typeInfo, ct);
     }

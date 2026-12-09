@@ -63,7 +63,8 @@ public static class LinkedSourcesEndpoints
                 request.ProvidedFields is { Count: > 0 } ? request.ProvidedFields : null));
 
             LinkedSourceCatalog.SaveFor(item, sources);
-            await db.UpdateMediaItemAsync(item, ct);
+            item.RelationsCheckedAt = null;
+            await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
 
             // A freshly bound source has data to give right now: fill the gaps from it
             // immediately, the same way the "Дополнить данные" action does.
@@ -93,7 +94,13 @@ public static class LinkedSourcesEndpoints
             }
 
             LinkedSourceCatalog.SaveFor(item, sources);
-            await db.UpdateMediaItemAsync(item, ct);
+            item.RelationsCheckedAt = null;
+            if (string.Equals(item.RelatedSource, removed.Source, StringComparison.OrdinalIgnoreCase))
+            {
+                item.RelatedMediaJson = null;
+                item.RelatedSource = null;
+            }
+            await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
             return Results.Ok(sources);
         }).WithTags("Медиа / Media").WithSummary("Отвязать внешний источник");
 

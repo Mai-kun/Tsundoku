@@ -266,9 +266,8 @@ public static class MediaEnrichmentJob
     }
 
     /// <summary>
-    /// Fills the Related cache from whatever source the item already points at. Never overwrites an
-    /// existing cache and never fails the job: a provider without a relations endpoint simply returns
-    /// an empty list, and the tab then loads on demand exactly as it did before.
+    /// Caches a successful lookup, including an empty result, for the item's relation provider.
+    /// An existing cache or an unsuccessful lookup leaves the item as it was.
     /// </summary>
     private static async Task CacheRelatedAsync(
         IServiceProvider services,
@@ -294,33 +293,38 @@ public static class MediaEnrichmentJob
                 source = "tmdb";
             }
 
+            var checkedAt = DateTime.UtcNow;
             var result = await services.GetRequiredService<IGetExternalRelationsHandler>()
                 .HandleAsync(
                     new GetExternalRelationsQuery(mediaType, item.ExternalId, item.Title, source, "related")
                     {
                         LibraryItem = item,
+                        IsBackgroundScan = true,
                     },
                     ct)
                 .ConfigureAwait(false);
 
-            if (!result.TryGetValue(out var related) || related.Count == 0)
+            if (!result.TryGetValue(out var related))
             {
                 return;
             }
 
             await db.Connection.ExecuteAsync(
                 """
-                UPDATE MediaItems SET RelatedMediaJson = @json, RelatedSource = @source
+                UPDATE MediaItems SET RelatedMediaJson = @json, RelatedSource = @source, RelationsCheckedAt = @checkedAt
                 WHERE Id = @id AND RelatedMediaJson IS NULL
-                    AND ExternalSource IS @externalSource AND ExternalId IS @externalId;
+                    AND RelationsCheckedAt IS NULL AND ExternalSource IS @externalSource AND ExternalId IS @externalId
+                    AND LinkedSourcesJson IS @linkedSources;
                 """,
                 new
                 {
                     id = item.Id.ToString().ToUpperInvariant(),
                     json = RelatedMediaCache.Serialize(related),
                     source,
+                    checkedAt = checkedAt.ToString("O"),
                     externalSource = item.ExternalSource,
                     externalId = item.ExternalId,
+                    linkedSources = item.LinkedSourcesJson,
                 });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

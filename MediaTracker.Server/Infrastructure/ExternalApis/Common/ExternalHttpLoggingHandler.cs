@@ -26,6 +26,13 @@ public sealed partial class ExternalHttpLoggingHandler(
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (rateLimitTracker is { IsCheckingBackgroundQuota: true } &&
+            !rateLimitTracker.CanSendBackgroundRequest(ResolveProvider(request.RequestUri).Key))
+        {
+            throw new HttpRequestException("Provider quota is reserved for interactive requests.",
+                null, System.Net.HttpStatusCode.ServiceUnavailable);
+        }
+
         var safeUrl = BuildSafeUrl(request.RequestUri);
         var graphqlContext = await DescribeGraphQlBodyAsync(request, cancellationToken);
         var stopwatch = Stopwatch.StartNew();
@@ -229,10 +236,7 @@ public sealed partial class ExternalHttpLoggingHandler(
             return;
         }
 
-        if (!int.TryParse(remainingHeader, out var remaining))
-        {
-            remaining = 0;
-        }
+        var hasRemaining = int.TryParse(remainingHeader, out var remaining);
 
         if (!int.TryParse(limitHeader, out var limit))
         {
@@ -248,7 +252,8 @@ public sealed partial class ExternalHttpLoggingHandler(
             return;
         }
 
-        rateLimitTracker.Update(providerKey, providerName, remaining, limit, ParseResetHeader(resetHeader));
+        if (hasRemaining)
+            rateLimitTracker.Update(providerKey, providerName, remaining, limit, ParseResetHeader(resetHeader));
     }
 
     private static string? GetHeader(HttpResponseMessage response, string headerName)

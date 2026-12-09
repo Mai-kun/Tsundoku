@@ -54,7 +54,7 @@ public sealed class ExternalRelationPipelineTests
         await db.InsertMediaItemAsync(item);
         using var http = new StubClient(request => request.AbsolutePath switch
         {
-            "/movie/7" => Json("""{"belongs_to_collection":{"id":21,"name":"Collection"}}"""),
+            "/movie/7" => Json("""{"id":7,"belongs_to_collection":{"id":21,"name":"Collection"}}"""),
             "/collection/21" => Json("""{"parts":[{"id":7,"title":"First Movie"},{"id":8,"title":"Second Movie","release_date":"2025-03-01"}]}"""),
             "/movie/7/recommendations" or "/movie/7/similar" => Json("""{"results":[]}"""),
             _ => throw new InvalidOperationException($"Unexpected request {request.AbsolutePath}")
@@ -119,6 +119,100 @@ public sealed class ExternalRelationPipelineTests
         Assert.Empty(empty.Value);
     }
 
+    [Fact]
+    public async Task CardRefreshPersistsCheckedEmptyAndThenBypassesStoredAndMemoryCaches()
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var item = new VideoGame { Title = "First Game", Platform = "PC", ExternalSource = "rawg", ExternalId = "7" };
+        await db.InsertMediaItemAsync(item);
+        var replies = new Queue<HttpResponseMessage>(
+        [
+            Json("""{"results":[]}"""),
+            Json("""{"results":[{"id":8,"name":"Second Game"}]}"""),
+            new(HttpStatusCode.TooManyRequests),
+        ]);
+        using var http = new StubClient(_ => replies.Dequeue());
+        var handler = CreateHandler(db, cache, http);
+        var query = new GetExternalRelationsQuery("game", null, null, "rawg", "related", item.Id);
+
+        Assert.Empty((await handler.HandleAsync(query, default)).Value!);
+        var stored = (await db.LoadMediaItemAsync(item.Id))!;
+        Assert.NotNull(stored.RelationsCheckedAt);
+        Assert.Equal("[]", stored.RelatedMediaJson);
+        Assert.Equal("rawg", stored.RelatedSource);
+        Assert.Equal("rawg", http.LastClientName);
+        Assert.Empty((await handler.HandleAsync(query, default)).Value!);
+        Assert.Equal(2, replies.Count);
+
+        var forced = query with { ForceRefresh = true };
+        var peer = Assert.Single((await handler.HandleAsync(forced, default)).Value!);
+        stored = (await db.LoadMediaItemAsync(item.Id))!;
+        Assert.Equal(peer.Media.ExternalId, Assert.Single(RelatedMediaCache.Deserialize(stored.RelatedMediaJson)).Media.ExternalId);
+        var lastSuccessfulCheck = stored.RelationsCheckedAt;
+        var lastSuccessfulPayload = stored.RelatedMediaJson;
+
+        Assert.Equal(ErrorType.Unavailable, (await handler.HandleAsync(forced, default)).Error?.Type);
+        stored = (await db.LoadMediaItemAsync(item.Id))!;
+        Assert.Equal(lastSuccessfulCheck, stored.RelationsCheckedAt);
+        Assert.Equal(lastSuccessfulPayload, stored.RelatedMediaJson);
+        Assert.Empty(replies);
+    }
+
+    [Fact]
+    public async Task BackgroundReturnsValidEmptiesWithoutSavingAndRejectsNotFoundOrUnresolvedTargets()
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var item = new Movie { Title = "Movie", ExternalSource = "tmdb", ExternalId = "7" };
+        var unmatched = new Movie { Title = "Unmatched", ExternalSource = "kinopoisk", ExternalId = "8" };
+        await db.InsertMediaItemAsync(item);
+        await db.InsertMediaItemAsync(unmatched);
+        var found = true;
+        using var http = new StubClient(request => request.AbsolutePath switch
+        {
+            "/movie/7" => found ? Json("""{"id":7,"belongs_to_collection":null}""") : new(HttpStatusCode.NotFound),
+            "/search/movie" => Json("""{"results":[]}"""),
+            _ => throw new InvalidOperationException($"Unexpected request {request.AbsolutePath}"),
+        });
+        var handler = CreateHandler(db, cache, http);
+        var query = new GetExternalRelationsQuery("movie", null, null, "tmdb", "series", item.Id)
+        {
+            IsBackgroundScan = true,
+        };
+        Assert.Empty((await handler.HandleAsync(query, default)).Value!);
+        Assert.Null((await db.LoadMediaItemAsync(item.Id))!.RelationsCheckedAt);
+
+        found = false;
+        Assert.Equal(ErrorType.NotFound, (await handler.HandleAsync(query with { ForceRefresh = true }, default)).Error?.Type);
+        Assert.True((await handler.HandleAsync(query with { MediaId = unmatched.Id }, default)).IsFailure);
+        Assert.Null((await db.LoadMediaItemAsync(item.Id))!.RelatedMediaJson);
+        Assert.Null((await db.LoadMediaItemAsync(unmatched.Id))!.RelationsCheckedAt);
+    }
+
+    [Fact]
+    public async Task RecommendationsAndUnsuccessfulCardRequestsDoNotWriteRelationMarker()
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var item = new Movie { Title = "Movie", ExternalSource = "tmdb", ExternalId = "7" };
+        await db.InsertMediaItemAsync(item);
+        using var http = new StubClient(request => request.AbsolutePath switch
+        {
+            "/movie/7/recommendations" => Json("""{"results":[]}"""),
+            "/movie/7" => new(HttpStatusCode.NotFound),
+            _ => throw new InvalidOperationException($"Unexpected request {request.AbsolutePath}"),
+        });
+        var handler = CreateHandler(db, cache, http);
+        var query = new GetExternalRelationsQuery("movie", null, null, "tmdb", "recommendations", item.Id);
+        Assert.Empty((await handler.HandleAsync(query, default)).Value!);
+        Assert.True((await handler.HandleAsync(query with { Kind = "related", ForceRefresh = true }, default)).IsFailure);
+        Assert.Empty((await handler.HandleAsync(query with { Kind = "related" }, default)).Value!);
+        var stored = (await db.LoadMediaItemAsync(item.Id))!;
+        Assert.Null(stored.RelationsCheckedAt);
+        Assert.Null(stored.RelatedMediaJson);
+    }
+
     private static AppDbContext CreateDb()
     {
         var db = new AppDbContext("Data Source=:memory:");
@@ -149,7 +243,13 @@ public sealed class ExternalRelationPipelineTests
             client = new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri("https://example.test/") };
         }
 
-        public HttpClient CreateClient(string name) => client;
+        public string? LastClientName { get; private set; }
+
+        public HttpClient CreateClient(string name)
+        {
+            LastClientName = name;
+            return client;
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(respond(request.RequestUri!));

@@ -64,7 +64,8 @@ public sealed class JobWorkerService(
                 {
                     completedStep = update.CurrentStep;
                 }
-                jobs.Publish(job, percent, update.CurrentStep, update.Status, update.ErrorMessage);
+                jobs.Publish(job, percent, update.CurrentStep, update.Status, update.ErrorMessage,
+                    completedItems: update.CompletedItems, totalItems: update.TotalItems);
             });
 
             await job.Work(scope.ServiceProvider, cts.Token, progress).ConfigureAwait(false);

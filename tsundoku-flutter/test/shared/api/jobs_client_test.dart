@@ -284,6 +284,46 @@ void main() {
     expect(pending.single.id, 'pm2');
   });
 
+  test('Clarification counts franchise suggestions alongside metadata matches', () async {
+    var pending = true;
+    adapter = StubAdapter((options) {
+      if (options.path == '/api/franchises/suggestions') {
+        return jsonBody({
+          'suggestions': [
+            if (pending)
+              {
+                'id': 'group-review',
+                'mediaType': 'book',
+                'memberItemIds': ['book-1', 'book-2'],
+                'memberTitles': ['Volume 1', 'Volume 2'],
+                'matchConfidence': 95,
+                'evidenceSummary': 'Matching series',
+              },
+          ],
+        });
+      }
+      if (options.path == '/api/franchises/suggestions/group-review/dismiss') {
+        pending = false;
+        return ResponseBody.fromBytes([], 204);
+      }
+      if (options.path == '/api/media/pending-matches') {
+        return jsonBody([{'id': 'metadata-review', 'title': 'A', 'type': 'manga', 'candidates': []}]);
+      }
+      return ResponseBody.fromBytes([], 404);
+    });
+    final dio = Dio()
+      ..httpClientAdapter = adapter
+      ..options.baseUrl = 'http://127.0.0.1:5150';
+    client.attachApi(TsundokuApi(dio));
+
+    await client.refreshPendingMatches();
+    expect(container.read(clarificationCountProvider), 2);
+    expect(container.read(jobsClientProvider).franchiseSuggestions.single.memberTitles, ['Volume 1', 'Volume 2']);
+    await client.resolveFranchiseSuggestion('group-review', accept: false);
+    expect(container.read(clarificationCountProvider), 1);
+    expect(container.read(pendingMatchesCountProvider), 1);
+  });
+
   test('refreshPendingMatches: stale-ответ не перезаписывает свежий', () async {
     var calls = 0;
     adapter = StubAdapter((options) {

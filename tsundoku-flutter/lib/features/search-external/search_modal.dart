@@ -284,7 +284,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     }).catchError((_) {});
 
     // Load library media to populate addedKeys
-    api.getMedia().then((items) {
+    api.getAllMediaMembers().then((items) {
       if (!mounted) return;
       final map = <String, String>{};
       for (final item in items) {

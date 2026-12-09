@@ -496,12 +496,21 @@ class UpdateInstallProgress {
 }
 
 class FranchiseReindexResult {
-  final int updatedCount;
-  const FranchiseReindexResult({required this.updatedCount});
+  final int scannedCount;
+  final int suggestionsCreated;
+  final int relationsUpdated;
+
+  const FranchiseReindexResult({
+    required this.scannedCount,
+    required this.suggestionsCreated,
+    required this.relationsUpdated,
+  });
 
   factory FranchiseReindexResult.fromJson(Map<String, dynamic> json) =>
       FranchiseReindexResult(
-        updatedCount: (json['updatedCount'] as num).toInt(),
+        scannedCount: (json['scannedCount'] as num?)?.toInt() ?? 0,
+        suggestionsCreated: (json['suggestionsCreated'] as num?)?.toInt() ?? 0,
+        relationsUpdated: (json['relationsUpdated'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -770,15 +779,38 @@ class TsundokuApi {
 
   Future<List<MediaItem>> getMedia(
       [MediaFilters filters = const MediaFilters()]) async {
-    final page = await getMediaWithCount(filters);
+    final page = await _getMediaPage(filters, includeGroupMembers: true);
     return page.items;
   }
 
+  Future<List<MediaItem>> getAllMediaMembers() async {
+    const pageSize = 500;
+    final members = <MediaItem>[];
+    for (var offset = 0;; offset += pageSize) {
+      final page = await _getMediaPage(
+        MediaFilters(limit: pageSize, offset: offset),
+        includeGroupMembers: true,
+      );
+      members.addAll(page.items);
+      if (page.items.length < pageSize ||
+          page.hasTotalCount && members.length >= page.totalCount) {
+        return members;
+      }
+    }
+  }
+
   Future<MediaListPage> getMediaWithCount(
-      [MediaFilters filters = const MediaFilters()]) async {
+          [MediaFilters filters = const MediaFilters()]) =>
+      _getMediaPage(filters);
+
+  Future<MediaListPage> _getMediaPage(
+    MediaFilters filters, {
+    bool includeGroupMembers = false,
+  }) async {
     final query = <String, dynamic>{
       'sortBy': SortBy.createdAt.wire,
       'sortOrder': SortOrder.desc.wire,
+      'includeGroupMembers': includeGroupMembers,
       ...filters.toQueryParameters(),
     };
     query.removeWhere((_, v) => v == null || v == '');
@@ -1589,12 +1621,14 @@ class TsundokuApi {
 
   Future<List<GameRelatedItem>> getGameRelated({
     String? rawgId,
+    String? mediaId,
     String? title,
     String? externalSource,
     String? externalId,
   }) {
     final query = <String, dynamic>{
       'rawgId': ?rawgId,
+      'mediaId': ?mediaId,
       'title': ?title,
       'externalSource': ?externalSource,
       'externalId': ?externalId,
@@ -1613,14 +1647,18 @@ class TsundokuApi {
   /// these are only ever fetched on request.
   Future<List<ExternalRelation>> getExternalRelations({
     String? type,
+    String? mediaId,
     String? externalId,
+    String? externalSource,
     String? title,
     required String source,
     required String kind,
   }) {
     final query = <String, dynamic>{
       'type': ?type,
+      'mediaId': ?mediaId,
       'externalId': ?externalId,
+      'externalSource': ?externalSource,
       'title': ?title,
       'source': source,
       'kind': kind,
@@ -1995,6 +2033,7 @@ class TsundokuApi {
       requestJson<FranchiseReindexResult>(
         '/api/settings/franchises/reindex',
         method: 'POST',
+        receiveTimeout: Duration.zero,
         parse: (json) =>
             FranchiseReindexResult.fromJson(json as Map<String, dynamic>),
       );

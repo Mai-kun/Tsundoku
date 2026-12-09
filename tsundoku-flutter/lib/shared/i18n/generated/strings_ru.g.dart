@@ -164,6 +164,10 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	@override String get duplicateMerge => 'Объединить источники';
 	@override String get duplicateMergeToast => 'Источники объединены: дубликат удалён, данные перенесены в существующий тайтл.';
 	@override String get findManually => 'Найти вручную';
+	@override String get franchiseSuggestions => 'Предложения по франшизам';
+	@override String get metadataMatches => 'Совпадения метаданных';
+	@override String get createFranchise => 'Сгруппировать тайтлы';
+	@override String get extendFranchise => 'Добавить во франшизу';
 	@override String get gotoReview => 'Перейти к выбору →';
 	@override String get hotkeysHint => '1–4 — выбрать · S или Space — пропустить · Delete — удалить';
 	@override String get keepAll => 'Оставить все как есть';
@@ -3718,10 +3722,11 @@ class _Translations$settingsModal$storage$ru extends Translations$settingsModal$
 	@override String get customPathPlaceholder => '/путь/к/данным';
 	@override String get dbPathLabel => 'База данных:';
 	@override String get description => 'Выберите, где приложение хранит базу данных, обложки и логи. Изменение вступает в силу после перезапуска.';
-	@override String get franchiseDoneToast => 'Франшизы успешно сопоставлены!';
+	@override String get franchiseDoneToast => 'Сканирование франшиз завершено';
 	@override String get franchiseRescanButton => 'Запустить сканирование';
-	@override String get franchiseRescanDescription => 'Автоматически объединяет сезоны, сиквелы и связанные адаптации в общие франшизы и расставляет хронологический порядок.';
+	@override String get franchiseRescanDescription => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.';
 	@override String get franchiseRescanTitle => 'Пересканировать франшизы';
+	@override String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.';
 	@override String get logsPathLabel => 'Логи:';
 	@override String get migrateLabel => 'Перенести существующие данные в новое место';
 	@override String get modeCustom => 'Свой путь';
@@ -4823,6 +4828,10 @@ extension on TranslationsRu {
 			'backgroundJobs.duplicateMerge' => 'Объединить источники',
 			'backgroundJobs.duplicateMergeToast' => 'Источники объединены: дубликат удалён, данные перенесены в существующий тайтл.',
 			'backgroundJobs.findManually' => 'Найти вручную',
+			'backgroundJobs.franchiseSuggestions' => 'Предложения по франшизам',
+			'backgroundJobs.metadataMatches' => 'Совпадения метаданных',
+			'backgroundJobs.createFranchise' => 'Сгруппировать тайтлы',
+			'backgroundJobs.extendFranchise' => 'Добавить во франшизу',
 			'backgroundJobs.gotoReview' => 'Перейти к выбору →',
 			'backgroundJobs.hotkeysHint' => '1–4 — выбрать · S или Space — пропустить · Delete — удалить',
 			'backgroundJobs.keepAll' => 'Оставить все как есть',
@@ -5296,12 +5305,12 @@ extension on TranslationsRu {
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
 			'detail.rateButton' => 'Оценить',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
+			_ => null,
+		} ?? switch (path) {
 			'detail.readMore' => 'Читать далее',
 			'detail.readingFormatLabel' => 'Формат чтения',
 			'detail.readingFormatPresets.0' => 'Электронная',
 			'detail.readingFormatPresets.1' => 'Печатная',
-			_ => null,
-		} ?? switch (path) {
 			'detail.readingFormatPresets.2' => 'Аудиокнига',
 			'detail.relatedEmpty' => 'Этот тайтл не входит ни в одну франшизу.',
 			'detail.relatedMissingTitle' => 'Название',
@@ -5810,12 +5819,12 @@ extension on TranslationsRu {
 			'importModal.steamFileTab' => 'JSON-файл',
 			'importModal.steamKeyConfigured' => '✓ API-ключ настроен на сервере',
 			'importModal.steamProfile' => 'SteamID64 или ссылка на публичный профиль',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.steamProfilePlaceholder' => 'https://steamcommunity.com/id/... или 76561198...',
 			'importModal.linkedAccountId' => ({required String id}) => 'ID: ${id}',
 			'importModal.steamProfileTab' => 'Публичный профиль',
 			'importModal.steamRequired' => 'Введите SteamID64 или ссылку на профиль.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.steamSkipShortSessions' => 'Пропускать игры с временем менее 2 часов',
 			'importModal.steamSyncAchievements' => 'Подтянуть выбитые достижения из Steam профиля',
 			'importModal.step1Text' => 'Откройте страницу своего профиля или закладок на любом сайте Lib',
@@ -6324,12 +6333,12 @@ extension on TranslationsRu {
 			'settingsModal.backup.transferExporting' => 'Экспорт…',
 			'settingsModal.backup.transferImporting' => 'Применение…',
 			'settingsModal.backup.transferImportSuccess' => 'Настройки применены',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc применён локально и на сервере.',
 			'settingsModal.backup.transferImportInvalid' => 'Файл не является корректным JSON/JSONC.',
 			'settingsModal.backup.emptyArchive' => 'Выбранный архив пуст.',
 			'settingsModal.backup.transferExport' => 'Экспортировать',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.transferImport' => 'Импортировать',
 			'settingsModal.closeBehavior.ask' => 'Спрашивать при закрытии (по умолчанию)',
 			'settingsModal.closeBehavior.askDescription' => 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.',
@@ -6494,10 +6503,11 @@ extension on TranslationsRu {
 			'settingsModal.storage.customPathPlaceholder' => '/путь/к/данным',
 			'settingsModal.storage.dbPathLabel' => 'База данных:',
 			'settingsModal.storage.description' => 'Выберите, где приложение хранит базу данных, обложки и логи. Изменение вступает в силу после перезапуска.',
-			'settingsModal.storage.franchiseDoneToast' => 'Франшизы успешно сопоставлены!',
+			'settingsModal.storage.franchiseDoneToast' => 'Сканирование франшиз завершено',
 			'settingsModal.storage.franchiseRescanButton' => 'Запустить сканирование',
-			'settingsModal.storage.franchiseRescanDescription' => 'Автоматически объединяет сезоны, сиквелы и связанные адаптации в общие франшизы и расставляет хронологический порядок.',
+			'settingsModal.storage.franchiseRescanDescription' => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Пересканировать франшизы',
+			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.',
 			'settingsModal.storage.logsPathLabel' => 'Логи:',
 			'settingsModal.storage.migrateLabel' => 'Перенести существующие данные в новое место',
 			'settingsModal.storage.modeCustom' => 'Свой путь',
@@ -6837,13 +6847,13 @@ extension on TranslationsRu {
 			'stats.taste.personas.serial_binger.traits.0' => 'Запоем по сезонам',
 			'stats.taste.personas.serial_binger.traits.1' => 'Сюжетные арки',
 			'stats.taste.personas.serial_binger.traits.2' => 'Телеман',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.tsundoku_master.description' => 'Количество запланированных тайтлов заметно превышает число завершённых.',
 			'stats.taste.personas.tsundoku_master.title' => 'Хранитель Цундоку',
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Бесконечный бэклог',
 			'stats.taste.personas.tsundoku_master.traits.1' => 'Охотник за сокровищами',
 			'stats.taste.personas.tsundoku_master.traits.2' => 'Мечтатель',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.visionary.description' => 'Научная фантастика и киберпанк лидируют среди жанров вашей коллекции.',
 			'stats.taste.personas.visionary.title' => 'Футурист-визионер',
 			'stats.taste.personas.visionary.traits.0' => 'Жанры будущего',

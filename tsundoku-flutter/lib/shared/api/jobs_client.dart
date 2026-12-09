@@ -14,6 +14,7 @@ import '../i18n/index.dart';
 import '../types/dtos.dart';
 import '../types/enums.dart';
 import 'api.dart';
+import 'franchise_suggestions.dart';
 
 /// A finished job stays visible long enough for the eye to catch the 100%
 /// before it vanishes.
@@ -50,6 +51,7 @@ enum JobsModalTab { jobs, review }
 class JobsState {
   final List<JobProgress> jobs;
   final List<PendingMatchItemDto> pendingMatches;
+  final List<FranchiseSuggestion> franchiseSuggestions;
   final bool isModalOpen;
   final JobsModalTab modalTab;
   final int settledVersion;
@@ -58,15 +60,20 @@ class JobsState {
   const JobsState({
     this.jobs = const <JobProgress>[],
     this.pendingMatches = const <PendingMatchItemDto>[],
+    this.franchiseSuggestions = const <FranchiseSuggestion>[],
     this.isModalOpen = false,
     this.modalTab = JobsModalTab.jobs,
     this.settledVersion = 0,
     this.progressVersion = 0,
   });
 
+  int get clarificationCount =>
+      pendingMatches.length + franchiseSuggestions.length;
+
   JobsState copyWith({
     List<JobProgress>? jobs,
     List<PendingMatchItemDto>? pendingMatches,
+    List<FranchiseSuggestion>? franchiseSuggestions,
     bool? isModalOpen,
     JobsModalTab? modalTab,
     int? settledVersion,
@@ -75,6 +82,7 @@ class JobsState {
       JobsState(
         jobs: jobs ?? this.jobs,
         pendingMatches: pendingMatches ?? this.pendingMatches,
+        franchiseSuggestions: franchiseSuggestions ?? this.franchiseSuggestions,
         isModalOpen: isModalOpen ?? this.isModalOpen,
         modalTab: modalTab ?? this.modalTab,
         settledVersion: settledVersion ?? this.settledVersion,
@@ -415,15 +423,47 @@ class JobsClientController extends Notifier<JobsState> {
   Future<void> refreshPendingMatches() async {
     _pendingRefreshedAt = DateTime.now().millisecondsSinceEpoch;
     final sequence = ++_pendingSequence;
-    try {
-      final items = await api.getPendingMatches();
-      // A stale response must not resurrect a title the user just resolved.
-      if (ref.mounted && sequence == _pendingSequence) {
-        state = state.copyWith(pendingMatches: items);
+    final client = api;
+
+    Future<void> refresh<T>(Future<T> request, void Function(T) apply) async {
+      try {
+        final items = await request;
+        if (ref.mounted && sequence == _pendingSequence) apply(items);
+      } catch (_) {
+        // A failed review queue refresh leaves its last successful results in place.
       }
-    } catch (_) {
-      // Leave the last review list in place when a refresh fails.
     }
+
+    await Future.wait([
+      refresh(client.getPendingMatches(), (items) {
+        state = state.copyWith(pendingMatches: items);
+      }),
+      refresh(client.getFranchiseSuggestions(), (items) {
+        state = state.copyWith(franchiseSuggestions: items);
+      }),
+    ]);
+  }
+
+  Future<bool> resolveFranchiseSuggestion(
+    String id, {
+    required bool accept,
+  }) async {
+    final client = api;
+    final generation = _connectionGeneration;
+    await client.postFranchiseSuggestionVerdict(id, accept: accept);
+    if (!ref.mounted ||
+        generation != _connectionGeneration ||
+        !identical(client, api)) {
+      return false;
+    }
+
+    state = state.copyWith(
+      franchiseSuggestions: state.franchiseSuggestions
+          .where((suggestion) => suggestion.id != id)
+          .toList(growable: false),
+    );
+    unawaited(refreshPendingMatches());
+    return true;
   }
 
   void _refreshPendingMatchesThrottled(bool force) {
@@ -583,3 +623,6 @@ final activeJobsCountProvider =
 /// `pendingCount` derived.
 final pendingMatchesCountProvider = Provider<int>(
     (ref) => ref.watch(jobsClientProvider).pendingMatches.length);
+
+final clarificationCountProvider = Provider<int>(
+    (ref) => ref.watch(jobsClientProvider).clarificationCount);

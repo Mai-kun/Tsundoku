@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/jobs_client.dart';
 import '../../../shared/api/server_restart.dart';
 import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
@@ -239,11 +240,16 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     final api = _api;
     setState(() => _franchiseRescanning = true);
     try {
-      await api.reindexFranchises();
+      final result = await api.reindexFranchises();
       if (!mounted || !identical(api, _api)) return;
+      unawaited(ref.read(jobsClientProvider.notifier).refreshPendingMatches());
       _toast(
         title: t.settingsModal.storage.franchiseDoneToast,
-        description: t.toast.descSaved,
+        description: t.settingsModal.storage.franchiseScanSummary(
+          scanned: result.scannedCount,
+          suggestions: result.suggestionsCreated,
+          relations: result.relationsUpdated,
+        ),
         type: ToastType.success,
       );
     } catch (e) {

@@ -242,6 +242,7 @@ RelatedEntry _normalizeStoredRelatedEntry(
           ?.map((r) =>
               RatingBadge(source: r.source, score: r.rating))
           .toList(),
+      description: _firstStr(media, const ['Description', 'description']),
       trailerVideoId:
           _firstStr(media, const ['TrailerVideoId', 'trailerVideoId']),
       duration:
@@ -323,34 +324,34 @@ RelatedEntry _normalizeStoredRelatedEntry(
 
 /// Serializes related entries for relatedMediaJson.
 Map<String, Object?> _relatedEntryToJson(RelatedEntry e) => <String, Object?>{
-      'id': e.id,
-      'title': e.title,
-      'originalTitle': e.originalTitle,
-      'romajiTitle': e.romajiTitle,
-      'coverUrl': e.coverUrl,
-      'bannerUrl': e.bannerUrl,
-      'type': e.type,
-      'format': e.format,
-      'year': e.year,
-      'relationType': e.relationType,
-      'rawRelationType': e.rawRelationType,
-      'score': e.score,
-      'ratings': e.ratings
-          ?.map((r) => {'source': r.source, 'rating': r.score})
-          .toList(),
-      'description': e.description,
-      'trailerVideoId': e.trailerVideoId,
-      'duration': e.duration,
-      'episodes': e.episodes,
-      'chapters': e.chapters,
-      'volumes': e.volumes,
-      'studio': e.studio,
-      'author': e.author,
-      'releaseDate': e.releaseDate,
-      'endDate': e.endDate,
-      'releaseStatus': e.releaseStatus,
-      'externalSource': e.externalSource,
-      'localItem': e.localItem?.toJson(),
+      'relationType': e.rawRelationType ?? 'OTHER',
+      'media': <String, Object?>{
+        'externalId': e.id,
+        'title': e.title,
+        'originalTitle': e.originalTitle,
+        'romajiTitle': e.romajiTitle,
+        'coverUrl': e.coverUrl,
+        'bannerUrl': e.bannerUrl,
+        'type': e.type,
+        'format': e.format,
+        'releaseYear': e.year,
+        'rating': e.score,
+        'ratings': e.ratings
+            ?.map((r) => {'source': r.source, 'rating': r.score})
+            .toList(),
+        'description': e.description,
+        'trailerVideoId': e.trailerVideoId,
+        'runtimeMinutes': e.duration,
+        'totalCount': e.episodes,
+        'chapters': e.chapters,
+        'volumes': e.volumes,
+        'studio': e.studio,
+        'author': e.author,
+        'releaseDate': e.releaseDate,
+        'endDate': e.endDate,
+        'releaseStatus': e.releaseStatus,
+        'externalSource': e.externalSource,
+      },
     };
 
 num? _firstNum(Map<String, Object?> m, List<String> keys) {
@@ -1096,7 +1097,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           all = cachedAll;
         } else {
           try {
-            all = await ref.read(apiClientProvider).getMedia();
+            all = await ref.read(apiClientProvider).getAllMediaMembers();
             libCache.set(cacheKey, all);
           } catch (_) {
             // Library list is best-effort; external relations still load.
@@ -1188,43 +1189,39 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
 
       if (source.toLowerCase().contains('rawg')) {
-        try {
-          final gameRelated = await ref.read(apiClientProvider).getGameRelated(
-                rawgId: (item.externalSource?.toLowerCase() == 'rawg')
-                    ? item.externalId
-                    : null,
-                title: item.title,
-                externalSource: item.externalSource,
-                externalId: item.externalId,
-              );
-          for (final gr in gameRelated) {
-            if (gr.id == item.externalId ||
-                gr.title.toLowerCase() == item.title.toLowerCase()) {
-              continue;
-            }
-            final dup = results.any((r) =>
-                r.id == gr.id || r.title.toLowerCase() == gr.title.toLowerCase());
-            if (dup) continue;
-            results.add(RelatedEntry(
-              id: gr.id,
-              title: gr.title,
-              coverUrl: gr.coverUrl,
-              type: 'game',
-              score: gr.score?.toDouble(),
-              releaseDate: gr.releaseDate,
-              year: _yearOf(gr.releaseDate),
-              ratings: (gr.score != null && gr.score != 0)
-                  ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
-                  : null,
-              relationType: _t.types.game,
-              rawRelationType: 'OTHER',
-            ));
-          }
-        } catch (_) {}
+        final gameRelated = await ref.read(apiClientProvider).getGameRelated(
+              mediaId: item.id,
+              title: item.title,
+              externalSource: item.externalSource,
+              externalId: item.externalId,
+            );
+        for (final gr in gameRelated) {
+          if (gr.title.toLowerCase() == item.title.toLowerCase()) continue;
+          final dup = results.any((r) =>
+              r.id == gr.id || r.title.toLowerCase() == gr.title.toLowerCase());
+          if (dup) continue;
+          results.add(RelatedEntry(
+            id: gr.id,
+            title: gr.title,
+            coverUrl: gr.coverUrl,
+            type: 'game',
+            score: gr.score?.toDouble(),
+            releaseDate: gr.releaseDate,
+            year: _yearOf(gr.releaseDate),
+            ratings: (gr.score != null && gr.score != 0)
+                ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
+                : null,
+            relationType: _t.types.game,
+            rawRelationType: 'GAME_SERIES',
+            externalSource: 'rawg',
+          ));
+        }
       } else if (isAnime(item) || item.type == MediaType.manga) {
         final rows = await ref.read(apiClientProvider).getExternalRelations(
               type: isAnime(item) ? 'anime' : 'manga',
+              mediaId: item.id,
               externalId: item.externalId,
+              externalSource: item.externalSource,
               title: readRomajiTitle(item) ?? item.title,
               source: source,
               kind: 'related',
@@ -1279,7 +1276,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         // proxied by the server.
         final rows = await ref.read(apiClientProvider).getExternalRelations(
               type: item.type.wire,
+              mediaId: item.id,
               externalId: item.externalId,
+              externalSource: item.externalSource,
               title: item.title,
               source: source,
               kind: 'related',

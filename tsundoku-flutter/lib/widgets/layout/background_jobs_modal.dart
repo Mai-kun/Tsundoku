@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/franchise_suggestions.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
@@ -417,6 +418,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   final Map<String, ManualSearchData> _manualSearches = {};
   bool _dismissingAll = false;
   bool _resolvingAll = false;
+  bool _showFranchiseSuggestions = false;
+  final Set<String> _submittingFranchiseSuggestions = {};
 
   /// A candidate cover that failed once shows the 404-tan instead of a broken image icon.
   final Map<String, bool> _candidateImgErrors = {};
@@ -486,6 +489,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   int get _pendingCount => ref.read(pendingMatchesCountProvider);
 
+  bool _isShowingFranchiseSuggestions(JobsState jobs) =>
+      jobs.franchiseSuggestions.isNotEmpty &&
+      (_showFranchiseSuggestions || jobs.pendingMatches.isEmpty);
+
   List<PendingMatchItemDto> get _visiblePending {
     final jobs = ref.read(jobsClientProvider);
     final query = _pendingQueryController.text.trim().toLowerCase();
@@ -528,7 +535,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final jobs = ref.watch(jobsClientProvider);
-    final pendingCount = ref.watch(pendingMatchesCountProvider);
+    final pendingCount = ref.watch(clarificationCountProvider);
     final activeCount = ref.watch(activeJobsCountProvider);
 
     // The review tab only exists while there is something to review; a list
@@ -537,7 +544,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     if (jobs.modalTab == JobsModalTab.review && pendingCount == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (ref.read(pendingMatchesCountProvider) == 0 &&
+        if (ref.read(clarificationCountProvider) == 0 &&
             ref.read(jobsClientProvider).modalTab == JobsModalTab.review) {
           ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.jobs);
         }
@@ -551,7 +558,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     // Every selected row gets its own search draft; a row with no candidates
     // searches itself once. Duplicate-conflict rows have no candidate list at
     // all — their verdict is merge or keep.
-    if (selectedItem != null && !_manualSearches.containsKey(selectedItem.id)) {
+    if (!_isShowingFranchiseSuggestions(jobs) &&
+        selectedItem != null &&
+        !_manualSearches.containsKey(selectedItem.id)) {
       final item = selectedItem;
       if (_autoSearchScheduled.add(item.id)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -587,7 +596,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   child: jobs.modalTab == JobsModalTab.jobs
                       ? _buildJobsTab(t, th, jobs, pendingCount)
                       : _buildReviewTab(t, th, jobs, visible, selectedItem,
-                          selectedIndex, pendingCount),
+                          selectedIndex),
                 ),
               ],
             ),
@@ -720,7 +729,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      t.backgroundJobs.banner(count: pendingCount),
+                      jobs.franchiseSuggestions.isEmpty
+                          ? t.backgroundJobs.banner(count: pendingCount)
+                          : t.backgroundJobs.pendingCount(count: pendingCount),
                       style: const TextStyle(
                         fontSize: 14, // text-sm
                         fontWeight: FontWeight.w500,
@@ -831,7 +842,139 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     List<PendingMatchItemDto> visible,
     PendingMatchItemDto? selectedItem,
     int selectedIndex,
-    int pendingCount,
+  ) {
+    if (jobs.franchiseSuggestions.isEmpty) {
+      return _buildMetadataReview(
+        t, th, jobs, visible, selectedItem, selectedIndex,
+      );
+    }
+
+    final showingGroups = _isShowingFranchiseSuggestions(jobs);
+    return Column(
+      children: [
+        if (jobs.pendingMatches.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(t.backgroundJobs.metadataMatches),
+                  selected: !showingGroups,
+                  onSelected: (_) =>
+                      setState(() => _showFranchiseSuggestions = false),
+                ),
+                ChoiceChip(
+                  label: Text(t.backgroundJobs.franchiseSuggestions),
+                  selected: showingGroups,
+                  onSelected: (_) =>
+                      setState(() => _showFranchiseSuggestions = true),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: showingGroups
+              ? _buildFranchiseReview(t, th, jobs.franchiseSuggestions)
+              : _buildMetadataReview(
+                  t, th, jobs, visible, selectedItem, selectedIndex,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFranchiseReview(
+    Translations t,
+    TsundokuTheme th,
+    List<FranchiseSuggestion> suggestions,
+  ) {
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: suggestions.length,
+      separatorBuilder: (_, _) => Divider(color: th.borderSubtle),
+      itemBuilder: (_, index) {
+        final suggestion = suggestions[index];
+        final submitting =
+            _submittingFranchiseSuggestions.contains(suggestion.id);
+        return Padding(
+          key: ValueKey(suggestion.id),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                suggestion.memberTitles.isEmpty
+                    ? t.backgroundJobs.franchiseSuggestions
+                    : suggestion.memberTitles.join(' • '),
+                style: TextStyle(
+                  color: th.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${suggestion.evidenceSummary} · ${t.backgroundJobs.matchScore(score: suggestion.matchConfidence)}',
+                style: TextStyle(color: th.textSecondary),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    style: _reviewButtonStyle(th, th.accentSoft),
+                    onPressed: submitting || suggestion.memberTitles.length < 2
+                        ? null
+                        : () => unawaited(
+                              _submitFranchiseSuggestion(suggestion.id, accept: true),
+                            ),
+                    child: Text(suggestion.targetFranchiseId == null
+                        ? t.backgroundJobs.createFranchise
+                        : t.backgroundJobs.extendFranchise),
+                  ),
+                  TextButton(
+                    style: _reviewButtonStyle(th, th.textSecondary),
+                    onPressed: submitting
+                        ? null
+                        : () => unawaited(
+                              _submitFranchiseSuggestion(suggestion.id, accept: false),
+                            ),
+                    child: Text(t.backgroundJobs.keepAsIs),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _submitFranchiseSuggestion(
+    String id, {
+    required bool accept,
+  }) async {
+    if (!_submittingFranchiseSuggestions.add(id)) return;
+    setState(() {});
+    try {
+      final applied = await ref
+          .read(jobsClientProvider.notifier)
+          .resolveFranchiseSuggestion(id, accept: accept);
+      if (mounted && applied && accept) widget.onMediaChanged?.call();
+    } catch (error) {
+      if (mounted) _errorToast(error);
+    } finally {
+      _submittingFranchiseSuggestions.remove(id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Widget _buildMetadataReview(
+    Translations t,
+    TsundokuTheme th,
+    JobsState jobs,
+    List<PendingMatchItemDto> visible,
+    PendingMatchItemDto? selectedItem,
+    int selectedIndex,
   ) {
     if (jobs.pendingMatches.isEmpty) {
       return Padding(
@@ -842,7 +985,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
     final isDesktop = MediaQuery.sizeOf(context).width >= 768;
     final bulkActionInProgress = _resolvingAll || _dismissingAll;
-    final bulkActionsEnabled = pendingCount > 0 && !bulkActionInProgress;
+    final bulkActionsEnabled = !bulkActionInProgress;
     final master = _masterList(
       t,
       th,
@@ -2001,7 +2144,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       // Weak rows stay in review on purpose: reread so they appear back in
       // the list.
       await ref.read(jobsClientProvider.notifier).refreshPendingMatches();
-      if (_pendingCount == 0) {
+      if (ref.read(clarificationCountProvider) == 0) {
         ref
             .read(jobsClientProvider.notifier)
             .setModalTab(JobsModalTab.jobs);
@@ -2052,6 +2195,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final jobs = ref.read(jobsClientProvider);
     final hw = HardwareKeyboard.instance;
     if (jobs.modalTab != JobsModalTab.review ||
+        _isShowingFranchiseSuggestions(jobs) ||
         _previewCandidate != null ||
         hw.isControlPressed ||
         hw.isMetaPressed ||

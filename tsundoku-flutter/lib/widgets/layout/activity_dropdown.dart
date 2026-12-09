@@ -178,7 +178,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
           t: t,
           th: th,
           activeCount: jobs.jobs.where(isActiveJob).length,
-          pendingCount: jobs.pendingMatches.length,
+          pendingCount: jobs.clarificationCount,
           spinning: jobs.jobs.where(isActiveJob).isNotEmpty,
           onPressed: _toggle,
         ),
@@ -327,7 +327,7 @@ class _Popover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeCount = jobs.jobs.where(isActiveJob).length;
-    final pendingCount = jobs.pendingMatches.length;
+    final pendingCount = jobs.clarificationCount;
     return Material(
       color: Colors.transparent,
       child: Container(

@@ -230,6 +230,18 @@ class Translations$backgroundJobs$en {
 	/// en: 'Find manually'
 	String get findManually => 'Find manually';
 
+	/// en: 'Franchise suggestions'
+	String get franchiseSuggestions => 'Franchise suggestions';
+
+	/// en: 'Metadata matches'
+	String get metadataMatches => 'Metadata matches';
+
+	/// en: 'Group titles'
+	String get createFranchise => 'Group titles';
+
+	/// en: 'Add to franchise'
+	String get extendFranchise => 'Add to franchise';
+
 	/// en: 'Go to review →'
 	String get gotoReview => 'Go to review →';
 
@@ -7067,17 +7079,20 @@ class Translations$settingsModal$storage$en {
 	/// en: 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.'
 	String get description => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.';
 
-	/// en: 'Franchises matched successfully!'
-	String get franchiseDoneToast => 'Franchises matched successfully!';
+	/// en: 'Franchise scan complete'
+	String get franchiseDoneToast => 'Franchise scan complete';
 
 	/// en: 'Run scan'
 	String get franchiseRescanButton => 'Run scan';
 
-	/// en: 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.'
-	String get franchiseRescanDescription => 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.';
+	/// en: 'Finds possible franchises within each category. Review the suggestions in Background Processes.'
+	String get franchiseRescanDescription => 'Finds possible franchises within each category. Review the suggestions in Background Processes.';
 
 	/// en: 'Rescan Franchises'
 	String get franchiseRescanTitle => 'Rescan Franchises';
+
+	/// en: 'Titles scanned: {scanned: num}. New suggestions: {suggestions: num}. Relations updated: {relations: num}.'
+	String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.';
 
 	/// en: 'Logs:'
 	String get logsPathLabel => 'Logs:';
@@ -8964,6 +8979,10 @@ extension on Translations {
 			'backgroundJobs.duplicateMerge' => 'Merge sources',
 			'backgroundJobs.duplicateMergeToast' => 'Sources merged: the duplicate was removed, its data moved to the existing title.',
 			'backgroundJobs.findManually' => 'Find manually',
+			'backgroundJobs.franchiseSuggestions' => 'Franchise suggestions',
+			'backgroundJobs.metadataMatches' => 'Metadata matches',
+			'backgroundJobs.createFranchise' => 'Group titles',
+			'backgroundJobs.extendFranchise' => 'Add to franchise',
 			'backgroundJobs.gotoReview' => 'Go to review →',
 			'backgroundJobs.hotkeysHint' => '1–4 — choose · S or Space — skip · Delete — delete',
 			'backgroundJobs.keepAll' => 'Keep all as is',
@@ -9437,12 +9456,12 @@ extension on Translations {
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
 			'detail.rateButton' => 'Rate',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
+			_ => null,
+		} ?? switch (path) {
 			'detail.readMore' => 'Read more',
 			'detail.readingFormatLabel' => 'Reading format',
 			'detail.readingFormatPresets.0' => 'E-book',
 			'detail.readingFormatPresets.1' => 'Print',
-			_ => null,
-		} ?? switch (path) {
 			'detail.readingFormatPresets.2' => 'Audiobook',
 			'detail.relatedEmpty' => 'This title does not belong to a franchise.',
 			'detail.relatedMissingTitle' => 'Title',
@@ -9951,12 +9970,12 @@ extension on Translations {
 			'importModal.steamFileTab' => 'JSON file',
 			'importModal.steamKeyConfigured' => '✓ API key is configured on the server',
 			'importModal.steamProfile' => 'SteamID64 or public profile URL',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.steamProfilePlaceholder' => 'https://steamcommunity.com/id/... or 76561198...',
 			'importModal.linkedAccountId' => ({required String id}) => 'ID: ${id}',
 			'importModal.steamProfileTab' => 'Public profile',
 			'importModal.steamRequired' => 'Enter a SteamID64 or profile URL.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.steamSkipShortSessions' => 'Skip games with less than 2 hours played',
 			'importModal.steamSyncAchievements' => 'Pull unlocked achievements from the Steam profile',
 			'importModal.step1Text' => 'Open your profile or bookmarks page on any Lib website',
@@ -10465,12 +10484,12 @@ extension on Translations {
 			'settingsModal.backup.transferExporting' => 'Exporting…',
 			'settingsModal.backup.transferImporting' => 'Applying…',
 			'settingsModal.backup.transferImportSuccess' => 'Settings applied',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc has been applied here and on the server.',
 			'settingsModal.backup.transferImportInvalid' => 'The file is not valid JSON/JSONC.',
 			'settingsModal.backup.emptyArchive' => 'The selected archive is empty.',
 			'settingsModal.backup.transferExport' => 'Export',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.transferImport' => 'Import',
 			'settingsModal.closeBehavior.ask' => 'Ask on close (default)',
 			'settingsModal.closeBehavior.askDescription' => 'Show a prompt when closing the window: minimize to tray or exit.',
@@ -10635,10 +10654,11 @@ extension on Translations {
 			'settingsModal.storage.customPathPlaceholder' => '/path/to/data',
 			'settingsModal.storage.dbPathLabel' => 'Database:',
 			'settingsModal.storage.description' => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.',
-			'settingsModal.storage.franchiseDoneToast' => 'Franchises matched successfully!',
+			'settingsModal.storage.franchiseDoneToast' => 'Franchise scan complete',
 			'settingsModal.storage.franchiseRescanButton' => 'Run scan',
-			'settingsModal.storage.franchiseRescanDescription' => 'Automatically groups seasons, sequels and related adaptations into franchises and arranges them in chronological order.',
+			'settingsModal.storage.franchiseRescanDescription' => 'Finds possible franchises within each category. Review the suggestions in Background Processes.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Rescan Franchises',
+			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.',
 			'settingsModal.storage.logsPathLabel' => 'Logs:',
 			'settingsModal.storage.migrateLabel' => 'Migrate existing data to new location',
 			'settingsModal.storage.modeCustom' => 'Custom path',
@@ -10978,13 +10998,13 @@ extension on Translations {
 			'stats.taste.personas.serial_binger.traits.0' => 'Season binger',
 			'stats.taste.personas.serial_binger.traits.1' => 'Complex plotlines',
 			'stats.taste.personas.serial_binger.traits.2' => 'Serial enthusiast',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.tsundoku_master.description' => 'Your planned backlog is substantially larger than your completed list.',
 			'stats.taste.personas.tsundoku_master.title' => 'Tsundoku Master',
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Infinite backlog',
 			'stats.taste.personas.tsundoku_master.traits.1' => 'Treasure hunter',
 			'stats.taste.personas.tsundoku_master.traits.2' => 'Dreamer',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.visionary.description' => 'Sci-fi and cyberpunk lead the genres in your collection.',
 			'stats.taste.personas.visionary.title' => 'Futurist Visionary',
 			'stats.taste.personas.visionary.traits.0' => 'Future genres',

@@ -113,7 +113,11 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/settings/franchises/reindex')) {
       return ResponseBody.fromString(
-        jsonEncode({'scannedCount': 15, 'updatedCount': 3}),
+        jsonEncode({
+          'scannedCount': 15,
+          'suggestionsCreated': 2,
+          'relationsUpdated': 3,
+        }),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -391,6 +395,10 @@ void main() {
       adapter.requests.any(
         (r) => r.path.contains('/api/settings/franchises/reindex'),
       ),
+      isTrue,
+    );
+    expect(
+      adapter.requests.any((r) => r.path == '/api/franchises/suggestions'),
       isTrue,
     );
 

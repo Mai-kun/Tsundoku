@@ -244,7 +244,7 @@ public class BatchImportEnrichmentTests : IDisposable
 
         var shikimoriSearches = 0;
         var aniList = new StubProvider("anilist", "AniList", _ => fromAniList,
-            (_, _) => aniListMatch with { ExternalId = "different-title", Description = "Unrelated synopsis" },
+            (_, _) => aniListMatch,
             searchReturnsFullDetails: true);
         var shikimori = new StubProvider("shikimori", "Shikimori",
             _ => Interlocked.Increment(ref shikimoriSearches) == 1 ? [shikimoriMatch] : [],
@@ -296,6 +296,98 @@ public class BatchImportEnrichmentTests : IDisposable
             }
             shikimori.SearchQueries.Should().HaveCount(queued ? 0 : 1);
         }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ResolveAllByPriority_EnrichesQueuedJormungandFromVerifiedDetails(
+        bool peerSearchReturnsFullDetails, bool primaryDetailsUnavailable)
+    {
+        await using var db = CreateDbContext();
+        var ct = CancellationToken.None;
+        var aniListMatch = new ExternalMediaDto
+        {
+            ExternalSource = "AniList", ExternalId = "12413", Title = "Jormungand",
+            Type = "anime", ReleaseYear = 2012, TotalCount = 12, Format = "TV",
+        };
+        var shikimoriMatch = aniListMatch with
+        {
+            ExternalSource = "Shikimori", ExternalId = "4242", Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand", Rating = 8.0,
+        };
+        var item = new TvShow
+        {
+            Title = "Ёрмунганд", RomajiTitle = "Jormungand", ReleaseYear = 2012, IsAnime = true,
+            Seasons = [new TvSeason { Title = "Season 1", TotalEpisodes = 12 }],
+            SyncStatus = SyncStatus.NeedsReview,
+            PendingMatchesJson = MediaJsonCache.Serialize([shikimoriMatch, aniListMatch]),
+        };
+        await db.InsertMediaItemAsync(item, ct);
+
+        var aniListDetails = aniListMatch with
+        {
+            Description = "Synopsis from AniList details", Studio = "White Fox",
+            ReleaseDate = "2012-04-10", TrailerVideoId = "jormungand-trailer",
+            Cast = [new CastMemberDto("Shizuka Itou", "Koko Hekmatyar", null)],
+            Staff = [new ExternalStaffMemberDto("Keitaro Motonaga", "Director", null)],
+        };
+        const string coverUrl = "https://example.com/jormungand.jpg";
+        const string castPhotoUrl = "https://example.com/shizuka-itou.jpg";
+        var shikimoriDetails = shikimoriMatch with
+        {
+            CoverUrl = coverUrl, Genres = ["Action"],
+            Cast = [new CastMemberDto("Shizuka Itou", "Koko Hekmatyar", castPhotoUrl)],
+        };
+        var aniList = new StubProvider("anilist", "AniList", _ => [],
+            (id, _) => id == aniListMatch.ExternalId && !primaryDetailsUnavailable ? aniListDetails : null,
+            searchReturnsFullDetails: true);
+        var shikimori = new StubProvider("shikimori", "Shikimori", _ => [],
+            (id, _) => id == shikimoriMatch.ExternalId ? shikimoriDetails : null,
+            searchReturnsFullDetails: peerSearchReturnsFullDetails);
+        using var services = BuildServiceProvider(db, ["anilist", "shikimori"],
+            new LocalCoverStubImageStorage(), aniList, shikimori);
+
+        var jobs = new CapturingJobManager();
+        var handler = new ResolveAllByPriorityHandler(db, jobs, services.GetRequiredService<ISourcePriorityService>());
+        var result = await handler.HandleAsync(ct);
+        result.ResolvedCount.Should().Be(1);
+        var job = jobs.Jobs.Should().ContainSingle(entry => entry.MediaId == item.Id).Subject;
+        aniList.DetailsCalls.Should().Be(0);
+        shikimori.DetailsCalls.Should().Be(0);
+        var progress = new Progress<JobProgressDto>();
+
+        if (primaryDetailsUnavailable)
+        {
+            Func<Task> run = () => job.Work(services, ct, progress);
+            await run.Should().ThrowAsync<InvalidOperationException>();
+            var pending = (await db.LoadMediaItemAsync(item.Id, ct))!;
+            pending.SyncStatus.Should().Be(SyncStatus.NeedsReview);
+            pending.PendingMatchesJson.Should().Be(item.PendingMatchesJson);
+            return;
+        }
+
+        await job.Work(services, ct, progress);
+        aniList.DetailsCalls.Should().Be(1);
+        shikimori.DetailsCalls.Should().Be(1);
+        aniList.SearchQueries.Should().BeEmpty();
+        shikimori.SearchQueries.Should().BeEmpty();
+
+        var saved = (await db.LoadMediaItemAsync(item.Id, ct))!;
+        saved.SyncStatus.Should().Be(SyncStatus.Ready);
+        saved.PendingMatchesJson.Should().BeNull();
+        saved.ExternalId.Should().Be(aniListMatch.ExternalId);
+        saved.Description.Should().Be(aniListDetails.Description);
+        saved.Genres.Should().Contain("action");
+        saved.CoverUrl.Should().StartWith($"/media-assets/{item.Id}/");
+        MediaJsonCache.Deserialize<CastMemberDto>(saved.CastJson).Should()
+            .ContainSingle(member => member.PhotoUrl == castPhotoUrl);
+        MediaJsonCache.Deserialize<ExternalStaffMemberDto>(saved.StaffJson).Should()
+            .ContainSingle(member => member.Name == "Keitaro Motonaga");
+        LinkedSourceCatalog.Parse(saved.LinkedSourcesJson).Should()
+            .Contain(link => link.Source == "AniList" && link.IsPrimary)
+            .And.Contain(link => link.Source == "Shikimori" && link.ExternalId == shikimoriMatch.ExternalId && !link.IsPrimary);
     }
 
     [Fact]

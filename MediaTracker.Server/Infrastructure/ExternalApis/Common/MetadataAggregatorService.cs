@@ -406,16 +406,19 @@ public sealed class MetadataAggregatorService(
                 throw new SourceUnavailableException(source, ex.Message, ex);
             }
 
-            if (providerMatches?.FirstOrDefault(candidate => HasProviderBinding(candidate, source, externalId)) is { } verified)
-            {
-                initialDetails = initialDetails is not null && HasProviderBinding(initialDetails, source, externalId)
-                    ? MergeVerifiedDetails(initialDetails, verified)
-                    : verified;
-            }
-
             if (initialDetails is null)
             {
                 return null;
+            }
+
+            if (providerMatches?.FirstOrDefault(candidate => HasProviderBinding(candidate, source, externalId)) is { } verified)
+            {
+                if (!HasProviderBinding(initialDetails, source, externalId))
+                {
+                    return null;
+                }
+
+                initialDetails = MergeVerifiedDetails(initialDetails, verified);
             }
 
             return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource, respectSafetyReserve, skipAlreadyLinkedSources, providerMatches);
@@ -859,9 +862,11 @@ public sealed class MetadataAggregatorService(
 
             if (fullMatch is null && match is not null)
             {
-                bool shouldFetchDetails = !provider.SearchReturnsFullDetails
-                    && !string.IsNullOrWhiteSpace(match.ExternalId)
-                    && (needsData || (!hasRatingFromSource && (match.Rating == null || match.Rating <= 0)));
+                // Confirmed links may come from saved search snippets, and can supply fields
+                // that the primary provider's missing-metadata check does not cover.
+                bool shouldFetchDetails = !string.IsNullOrWhiteSpace(match.ExternalId) &&
+                    (verifiedMatch is not null || (!provider.SearchReturnsFullDetails &&
+                        (needsData || (!hasRatingFromSource && (match.Rating == null || match.Rating <= 0)))));
                 if (shouldFetchDetails)
                 {
                     try

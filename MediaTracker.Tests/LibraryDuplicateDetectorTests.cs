@@ -59,6 +59,162 @@ public class LibraryDuplicateDetectorTests : IDisposable
             new ConfigurationBuilder().Build(),
             Options.Create(new ExternalApiOptions()));
 
+    [Theory]
+    [InlineData("Логин Горизонт 2", "Логин Горизонт")]
+    [InlineData("Розовая пора моей школьной жизни сплошной обман 2", "Розовая пора моей школьной жизни сплошной обман")]
+    [InlineData("Бездомный Бог 2", "Бездомный Бог")]
+    [InlineData("Очень приятно, Бог 2", "Очень приятно, Бог")]
+    [InlineData("Sword Art Online II", "Sword Art Online")]
+    [InlineData("Attack on Titan Season 3", "Attack on Titan")]
+    [InlineData("Abyss Kingdom 2nd Season", "Abyss Kingdom Сезон 3")]
+    [InlineData("Abyss Kingdom ТВ-2", "Abyss Kingdom TV-1")]
+    [InlineData("Abyss Kingdom Part 2", "Abyss Kingdom Часть 1")]
+    [InlineData("Abyss Kingdom Season 2 Cour 2", "Abyss Kingdom Season 2")]
+    [InlineData("Abyss Kingdom II Part 2", "Abyss Kingdom II")]
+    [InlineData("Abyss Kingdom II", "Abyss Kingdom I")]
+    [InlineData("Abyss Kingdom IV", "Abyss Kingdom V")]
+    [InlineData("Abyss Kingdom (OVA)", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom OVA II", "Abyss Kingdom II")]
+    [InlineData("Abyss Kingdom OAD", "Abyss Kingdom ONA")]
+    [InlineData("Abyss Kingdom Special", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom Спецвыпуск", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom: The Movie", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom (Фильм)", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom: Recap", "Abyss Kingdom")]
+    [InlineData("Abyss Kingdom: Prologue", "Abyss Kingdom")]
+    public void FindMatch_DifferentTitleStructure_IsNotADuplicate(string title, string existingTitle)
+    {
+        var existing = new TvShow { Title = existingTitle, OriginalTitle = "A shared series alias", IsAnime = true };
+        var candidate = new ParsedMediaItemDto(title, "anime", MediaStatus.Completed,
+            OriginalTitle: existing.OriginalTitle);
+
+        var index = LibraryDuplicateDetector.BuildIndex([existing]);
+
+        LibraryDuplicateDetector.FindMatch(candidate, index).Should().Be(DuplicateDetectionResult.None());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FindMatch_ExactSourceIdentity_TakesPriorityOverDifferentTitleStructure(bool asLinkedSource)
+    {
+        var existing = new TvShow { Title = "Sword Art Online", IsAnime = true };
+        if (asLinkedSource)
+            existing.LinkedSourcesJson = LinkedSourceCatalog.Serialize([new("Anixart", "42", null, true, null, null)]);
+        else
+        {
+            existing.ExternalSource = "Anixart";
+            existing.ExternalId = "42";
+        }
+        var candidate = new ParsedMediaItemDto("Sword Art Online II", "anime", MediaStatus.Completed,
+            ExternalSource: "Anixart", ExternalId: "42");
+
+        var match = LibraryDuplicateDetector.FindMatch(candidate, LibraryDuplicateDetector.BuildIndex([existing]));
+
+        match.Status.Should().Be(DuplicateStatusNames.ExactMatch);
+        match.Confidence.Should().Be(100);
+        match.MatchedItem.Should().BeSameAs(existing);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("42", "81")]
+    public void FindMatch_SimilarAnixartTitlesWithoutSharedId_AreDifferentEntries(string? firstId, string? secondId)
+    {
+        var existing = new TvShow
+        {
+            Title = "Abyss Kingdom",
+            IsAnime = true,
+            ImportSource = "Anixart",
+            ExternalSource = "Anixart",
+            ExternalId = firstId,
+        };
+        var candidate = new ParsedMediaItemDto("Abyss Kingdom: The Silent Crown", "anime", MediaStatus.Completed,
+            ExternalSource: "Anixart", ExternalId: secondId);
+
+        LibraryDuplicateDetector.FindMatch(candidate, LibraryDuplicateDetector.BuildIndex([existing]))
+            .Should().Be(DuplicateDetectionResult.None());
+    }
+
+    [Fact]
+    public void FindMatch_AnixartKeepsItsImportIdentityAfterEnrichment()
+    {
+        var existing = new TvShow
+        {
+            Title = "Log Horizon 2nd Season",
+            IsAnime = true,
+            ImportSource = "Anixart",
+            ExternalSource = "AniList",
+            ExternalId = "42",
+        };
+        var candidate = new ParsedMediaItemDto(existing.Title, "anime", MediaStatus.Completed, SourceProvider: "anixart");
+        var library = LibraryDuplicateDetector.BuildIndex([existing]);
+
+        LibraryDuplicateDetector.FindMatch(candidate, library).Status.Should().Be(DuplicateStatusNames.ExactMatch);
+        LibraryDuplicateDetector.FindMatch(candidate with { Title = "Log Horizon 2nd Season: Extra Story" }, library)
+            .Should().Be(DuplicateDetectionResult.None());
+    }
+
+    [Fact]
+    public async Task ImportCommit_AnixartCompletedExport_DoesNotCompareRowsFromTheSameExport()
+    {
+        const string sample = """
+            #,Русское название,Оригинальное название,Альтернативные названия,Добавлено в избранное,Статус просмотра,Моя оценка
+            1,Логин Горизонт,Log Horizon,,Не добавлено,Просмотрено,Не оценено
+            2,Логин Горизонт 2,Log Horizon 2nd Season,,Не добавлено,Просмотрено,Не оценено
+            3,Бездомный Бог,Noragami,,Не добавлено,Просмотрено,Не оценено
+            4,Бездомный Бог 2,Noragami Aragoto,,Не добавлено,Просмотрено,Не оценено
+            5,Abyss Kingdom,,,Не добавлено,Просмотрено,Не оценено
+            6,Abyss Kingdom: The Silent Crown,,,Не добавлено,Просмотрено,Не оценено
+            """;
+        var exportPath = Environment.GetEnvironmentVariable("TSUNDOKU_ANIXART_TEST_EXPORT");
+        var csv = exportPath is null ? sample : await File.ReadAllTextAsync(exportPath);
+        await using var db = CreateDbContext();
+        var handler = CreateHandler(db);
+
+        var preview = await handler.PreviewAsync(
+            new ImportPreviewRequest("anixart", Content: csv, FileName: "Anixart_Bookmarks.csv"),
+            CancellationToken.None);
+        preview.IsSuccess.Should().BeTrue();
+        var completed = preview.Value!.Items.Where(item => item.Status == MediaStatus.Completed).ToList();
+        completed.Should().HaveCount(exportPath is null ? 6 : 570);
+
+        var result = await handler.CommitAsync(new ImportCommitRequest(completed), CancellationToken.None);
+
+        result.ClarificationCount.Should().Be(0);
+        result.Items.Should().NotContain(item => item.ResultKind == ImportResultKinds.NeedsClarification);
+        result.Items.Should().OnlyContain(item => item.SourceListName == "Просмотрено");
+        result.ImportedCount.Should().Be(exportPath is null ? 6 : 568);
+        result.SkippedDuplicates.Should().Be(exportPath is null ? 0 : 2);
+    }
+
+    [Theory]
+    [InlineData("Anixart")]
+    [InlineData("AniList")]
+    public async Task ImportCommit_RepeatedSourceIdsAndExactTitles_AreDeduplicatedWithinTheBatch(string source)
+    {
+        await using var db = CreateDbContext();
+        var handler = CreateHandler(db);
+        var original = new ParsedMediaItemDto("Abyss Kingdom", "anime", MediaStatus.Completed, ExternalSource: source);
+        var sequel = original with { Title = "Abyss Kingdom 2", ExternalId = "42" };
+
+        var result = await handler.CommitAsync(new ImportCommitRequest([
+            original,
+            original with { Title = " ABYSS KINGDOM ", ExternalId = "17" },
+            original with { Title = "Королевство бездны", ExternalId = "17" },
+            original with { ExternalId = "18" },
+            sequel,
+            sequel with { Title = "Королевство бездны II" },
+            sequel with { ExternalId = "99" },
+            original with { Title = "Abyss Kingdom: The Silent Crown" },
+        ]), CancellationToken.None);
+
+        result.ImportedCount.Should().Be(5);
+        result.SkippedDuplicates.Should().Be(3);
+        result.ClarificationCount.Should().Be(0);
+        (await db.LoadAllMediaItemsAsync()).Should().HaveCount(5);
+    }
+
     [Fact]
     public async Task Case1_BastardViaLinkedSourcesJson_ReturnsExactMatch_PreservesScoreAndCreatesNoDuplicate()
     {

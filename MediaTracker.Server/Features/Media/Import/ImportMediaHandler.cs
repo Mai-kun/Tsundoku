@@ -1593,6 +1593,7 @@ public sealed class ImportMediaHandler(
 
         var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
         var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
+        var batchIndex = new LibraryDuplicateIndex();
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();
         var mergedToEnrich = new List<MediaItem>();
@@ -1706,8 +1707,15 @@ public sealed class ImportMediaHandler(
                 }
             }
 
+            // Only exact matches may refer to another row from this import.
+            if (detection.Status != DuplicateStatusNames.ExactMatch && !explicitMerge)
+            {
+                detection = LibraryDuplicateDetector.FindExactBatchMatch(dto, batchIndex) ?? detection;
+            }
+
             if (detection.MatchedItem is { } match)
             {
+                var existingMatch = duplicateIndex.ByItemId.ContainsKey(match.Id);
                 var applyFolderList = () =>
                 {
                     if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
@@ -1725,7 +1733,8 @@ public sealed class ImportMediaHandler(
                         HealExisting(match, dto);
                         EnsureLinkedSourceAttached(match, dto);
                         MergeAlternativeTitlesOnly(match, dto);
-                        healedMatches.Add(match);
+                        if (existingMatch) healedMatches.Add(match);
+                        else batchIndex.RefreshSources(match);
                         applyFolderList();
                         duplicateCount++;
                         skippedTitles.Add(dto.Title);
@@ -1746,8 +1755,12 @@ public sealed class ImportMediaHandler(
 
                     SafeMerge(match, dto);
                     ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
-                    healedMatches.Add(match);
-                    mergedToEnrich.Add(match);
+                    if (existingMatch)
+                    {
+                        healedMatches.Add(match);
+                        mergedToEnrich.Add(match);
+                    }
+                    else batchIndex.RefreshSources(match);
                     mergedCount++;
                     applyFolderList();
                     resultItems.Add(new ImportResultItemDto(
@@ -1798,6 +1811,7 @@ public sealed class ImportMediaHandler(
                         LibraryDuplicateDetector.CreateDuplicateConflict(match, dto, detection.Confidence, detection.MatchReason),
                         AppJsonSerializerContext.Default.DuplicateConflictDto);
                     toAdd.Add(conflictItem);
+                    batchIndex.Add(conflictItem);
                     clarificationCount++;
                     if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
                     {
@@ -1821,7 +1835,7 @@ public sealed class ImportMediaHandler(
 
             var item = CreateItem(dto);
             toAdd.Add(item);
-            duplicateIndex.Add(item);
+            batchIndex.Add(item);
             cleanImportedCount++;
             resultItems.Add(new ImportResultItemDto(
                 MediaItemId: item.Id,

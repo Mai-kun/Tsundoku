@@ -838,7 +838,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             "title" => $"m.Title {orderDir}",
             _ => $"m.CreatedAt {orderDir}"
         };
-        sb.Append(" ORDER BY ").Append(orderClause);
+        sb.Append(" ORDER BY ").Append(orderClause).Append(", m.Id ASC");
         if (!unbounded)
         {
             sb.Append(" LIMIT @limit OFFSET @offset");

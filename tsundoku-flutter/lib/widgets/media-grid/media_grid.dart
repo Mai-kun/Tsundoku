@@ -28,6 +28,7 @@ import '../../shared/types/models.dart';
 import '../../shared/utils/ui_settings.dart';
 import '../media-card/card_types.dart';
 import '../media-card/media_card.dart';
+import 'animated_media_grid.dart';
 
 /// Breakpoint-таблица virtualGrid.ts (⏭️ портирована сюда: MediaGrid — её
 /// единственный потребитель).
@@ -45,11 +46,11 @@ int columnsForWidth(double viewportWidth) {
 /// влияет (решение #37), оставлен константой для 1-в-1 документации.
 const int flatLimit = 15;
 
-const double rowGap = 16; // matches gap-4
-
 /// MediaGrid-слайверы: [loading/error/empty-боксы] + [SliverGrid].
 class MediaGrid extends ConsumerWidget {
   final List<MediaItem> items;
+  final List<MediaGridSection>? sections;
+  final Widget? emptyContent;
   final TimeBudgetMinutes? timeBudget;
   final CardTimeHint? Function(MediaItem item)? getTimeHint;
   final bool showProgress;
@@ -74,6 +75,8 @@ class MediaGrid extends ConsumerWidget {
   const MediaGrid({
     super.key,
     required this.items,
+    this.sections,
+    this.emptyContent,
     this.timeBudget,
     this.getTimeHint,
     this.showProgress = true,
@@ -157,6 +160,26 @@ class MediaGrid extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
 
     final slivers = <Widget>[];
+    final columnsCount = columnsForWidth(MediaQuery.sizeOf(context).width);
+    if (sections case final sections?) {
+      slivers.add(
+        SliverLayoutBuilder(
+          builder: (context, constraints) => AnimatedMediaGrid(
+            sections: sections,
+            columns: columnsCount,
+            width: constraints.crossAxisExtent,
+            windowStart: constraints.scrollOffset + constraints.cacheOrigin,
+            windowEnd:
+                constraints.scrollOffset +
+                constraints.cacheOrigin +
+                constraints.remainingCacheExtent,
+            cardBuilder: (item) => _card(item, t, locale, ref),
+          ),
+        ),
+      );
+      if (sections.isNotEmpty) return SliverMainAxisGroup(slivers: slivers);
+    }
+
 
     if ((loading || isInitialLoading) && items.isEmpty) {
       // Clean placeholder: a quiet empty box holds the layout without pulsing
@@ -217,6 +240,14 @@ class MediaGrid extends ConsumerWidget {
     }
 
     if (items.isEmpty && !loading && !isInitialLoading) {
+      if (emptyContent case final content?) {
+        return SliverMainAxisGroup(
+          slivers: [
+            ...slivers,
+            SliverToBoxAdapter(child: content),
+          ],
+        );
+      }
       slivers.add(SliverToBoxAdapter(
         child: Container(
           constraints: const BoxConstraints(minHeight: 288), // min-h-72
@@ -271,9 +302,6 @@ class MediaGrid extends ConsumerWidget {
 
     // Сетка: колонки из ширины ОКНА (1-в-1 с window.innerWidth — Tailwind
     // breakpoint-классы реагируют на вьюпорт, не на контейнер).
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final columnsCount = columnsForWidth(viewportWidth);
-
     Map<String, int>? indexById;
 
     slivers.add(SliverGrid(

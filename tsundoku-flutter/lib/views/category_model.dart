@@ -302,6 +302,25 @@ const List<String> baseCategories = <String>[
 /// `type Category = BaseCategory | (string & {})` — открытый строковый union.
 typedef Category = String;
 
+const defaultStatusGroupOrder = [
+  MediaStatus.inProgress,
+  MediaStatus.planned,
+  MediaStatus.completed,
+  MediaStatus.onHold,
+  MediaStatus.dropped,
+];
+
+List<MediaStatus> deserializeStatusGroupOrder(Object? value) {
+  if (value is! List) return defaultStatusGroupOrder;
+  final order = <MediaStatus>{
+    for (final name in value)
+      for (final status in defaultStatusGroupOrder)
+        if (status.name == name) status,
+    ...defaultStatusGroupOrder,
+  };
+  return List.unmodifiable(order);
+}
+
 class StatusSection {
   final MediaStatus status;
   final String title;

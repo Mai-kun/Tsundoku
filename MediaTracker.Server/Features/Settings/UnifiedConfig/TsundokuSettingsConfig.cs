@@ -215,6 +215,8 @@ public sealed class LibraryViewSettings
 
     /// <summary>Многоуровневая цепочка приоритетов сортировки библиотеки.</summary>
     public List<SortPriorityRuleSetting>? SortPriorities { get; set; }
+
+    public List<string>? StatusGroupOrder { get; set; }
 }
 
 /// <summary>Один уровень в цепочке приоритетов сортировки библиотеки.</summary>

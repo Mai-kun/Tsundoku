@@ -3,6 +3,7 @@
   "emptyHint": "Try another filter or add your first title.",
   "emptyTitle": "Nothing found",
   "filtersLabel": "Library filters",
+  "searchPlaceholder": "Search library",
   "@resultCount": "Toolbar badge showing total matching library titles ({count})",
   "resultCount": "Total: {count: num}",
   "@resultCountWithShown": "Toolbar badge showing {total} total titles and {shown} currently rendered",

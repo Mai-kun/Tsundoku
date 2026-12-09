@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
+import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
@@ -23,6 +24,7 @@ import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
+import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -314,6 +316,18 @@ void main() {
 
     // Home view by default
     expect(find.byType(HomeView), findsOneWidget);
+    final library = tester.element(find.byType(HomeView));
+    final toolbar = tester.element(find.byType(FilterBar));
+    for (final (label, category) in [('Аниме', 'anime'), ('Игры', 'game'), ('Главная', null)]) {
+      await tester.tap(find.descendant(
+        of: find.byType(Sidebar),
+        matching: find.text(label),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.element(find.byType(HomeView)), same(library));
+      expect(tester.element(find.byType(FilterBar)), same(toolbar));
+      expect(tester.widget<HomeView>(find.byType(HomeView)).selectedCategory, category);
+    }
 
     // Navigate to Stats via Sidebar
     await tester.tap(find.text('Статистика'));
@@ -762,8 +776,7 @@ class _DetailFlowAdapter extends _StubAdapter {
       Stream<Uint8List>? requestStream,
       Future<void>? cancelFuture) async {
     final path = options.path;
-    if ((path == '/api/media' || path.startsWith('/api/media?')) &&
-        options.queryParameters['status']?.toString() == '1') {
+    if (path == '/api/media' || path.startsWith('/api/media?')) {
       return ResponseBody.fromString(
         jsonEncode([
           {

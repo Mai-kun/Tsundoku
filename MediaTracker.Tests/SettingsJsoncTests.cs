@@ -206,6 +206,8 @@ public class SettingsJsoncTests : IDisposable
                 SortDescending = false,
                 DefaultGroupBy = "type",
                 HomeClampRows = false,
+                SortPriorities = [new SortPriorityRuleSetting { Criterion = "title", Direction = "asc" }],
+                StatusGroupOrder = ["planned", "completed", "inProgress", "onHold", "dropped"],
             },
         };
 

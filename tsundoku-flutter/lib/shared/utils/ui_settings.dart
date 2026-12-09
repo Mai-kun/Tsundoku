@@ -316,6 +316,7 @@ class UiSettingsState {
   final bool groupByType;
   final String sortOption;
   final List<SortRule> sortPriorities;
+  final List<MediaStatus> statusGroupOrder;
   final String statusFilter;
   final double bookPageMinutes;
   final double mangaChapterMinutes;
@@ -342,6 +343,7 @@ class UiSettingsState {
     this.groupByType = false,
     this.sortOption = 'newest',
     this.sortPriorities = defaultSortPriorities,
+    this.statusGroupOrder = defaultStatusGroupOrder,
     this.statusFilter = 'all',
     this.bookPageMinutes = defaultBookPageMinutes,
     this.mangaChapterMinutes = defaultMangaChapterMinutes,
@@ -363,6 +365,7 @@ class UiSettingsState {
     bool? groupByType,
     String? sortOption,
     List<SortRule>? sortPriorities,
+    List<MediaStatus>? statusGroupOrder,
     String? statusFilter,
     double? bookPageMinutes,
     double? mangaChapterMinutes,
@@ -377,27 +380,27 @@ class UiSettingsState {
     Map<String, int>? paceByKind,
     WindowGeometry? window,
     bool? isLoaded,
-  }) =>
-      UiSettingsState(
-        lastView: lastView ?? this.lastView,
-        groupByType: groupByType ?? this.groupByType,
-        sortOption: sortOption ?? this.sortOption,
-        sortPriorities: sortPriorities ?? this.sortPriorities,
-        statusFilter: statusFilter ?? this.statusFilter,
-        bookPageMinutes: bookPageMinutes ?? this.bookPageMinutes,
-        mangaChapterMinutes: mangaChapterMinutes ?? this.mangaChapterMinutes,
-        castSizeByCategory: castSizeByCategory ?? this.castSizeByCategory,
-        staffSizeByCategory: staffSizeByCategory ?? this.staffSizeByCategory,
-        statsScope: statsScope ?? this.statsScope,
-        onCloseAction: onCloseAction ?? this.onCloseAction,
-        voiceOptionMemory: voiceOptionMemory ?? this.voiceOptionMemory,
-        appIcon: appIcon ?? this.appIcon,
-        theme: theme ?? this.theme,
-        importPresets: importPresets ?? this.importPresets,
-        paceByKind: paceByKind ?? this.paceByKind,
-        window: window ?? this.window,
-        isLoaded: isLoaded ?? this.isLoaded,
-      );
+  }) => UiSettingsState(
+    lastView: lastView ?? this.lastView,
+    groupByType: groupByType ?? this.groupByType,
+    sortOption: sortOption ?? this.sortOption,
+    sortPriorities: sortPriorities ?? this.sortPriorities,
+    statusGroupOrder: statusGroupOrder ?? this.statusGroupOrder,
+    statusFilter: statusFilter ?? this.statusFilter,
+    bookPageMinutes: bookPageMinutes ?? this.bookPageMinutes,
+    mangaChapterMinutes: mangaChapterMinutes ?? this.mangaChapterMinutes,
+    castSizeByCategory: castSizeByCategory ?? this.castSizeByCategory,
+    staffSizeByCategory: staffSizeByCategory ?? this.staffSizeByCategory,
+    statsScope: statsScope ?? this.statsScope,
+    onCloseAction: onCloseAction ?? this.onCloseAction,
+    voiceOptionMemory: voiceOptionMemory ?? this.voiceOptionMemory,
+    appIcon: appIcon ?? this.appIcon,
+    theme: theme ?? this.theme,
+    importPresets: importPresets ?? this.importPresets,
+    paceByKind: paceByKind ?? this.paceByKind,
+    window: window ?? this.window,
+    isLoaded: isLoaded ?? this.isLoaded,
+  );
 }
 
 class UiSettingsController extends Notifier<UiSettingsState> {
@@ -512,6 +515,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       groupByType: _read<bool>(prefs, 'group_by_type', false),
       sortOption: _read<String>(prefs, 'sort_option', 'newest'),
       sortPriorities: _readSortPriorities(prefs),
+      statusGroupOrder: deserializeStatusGroupOrder(
+        prefs.getStringList('${_prefix}status_group_order'),
+      ),
       statusFilter: _read<String>(prefs, 'status_filter', 'all'),
       bookPageMinutes:
           _readStoredNumber(prefs, _bookPageMinutesKey, defaultBookPageMinutes),
@@ -645,6 +651,18 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   Future<void> setStatusFilter(String filter) async {
     state = state.copyWith(statusFilter: filter);
     await _write('status_filter', filter);
+  }
+
+  Future<void> setStatusGroupOrder(List<MediaStatus> order) async {
+    final normalized = List<MediaStatus>.unmodifiable({
+      ...order,
+      ...defaultStatusGroupOrder,
+    });
+    final names = [for (final status in normalized) status.name];
+    state = state.copyWith(statusGroupOrder: normalized);
+    _writeUnifiedLibraryView(statusGroupOrder: names);
+    final prefs = await _prefs();
+    await prefs.setStringList('${_prefix}status_group_order', names);
   }
 
   Future<void> setStatsScope(String scope) async {
@@ -1006,6 +1024,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       sortPriorities: library['sortPriorities'] is List
           ? deserializeSortPriorities(library['sortPriorities'])
           : state.sortPriorities,
+      statusGroupOrder: library['statusGroupOrder'] is List
+          ? deserializeStatusGroupOrder(library['statusGroupOrder'])
+          : state.statusGroupOrder,
       groupByType: library['defaultGroupBy'] == 'type'
           ? true
           : library['defaultGroupBy'] == 'status'
@@ -1133,6 +1154,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     bool? sortDescending,
     String? defaultGroupBy,
     List<Map<String, dynamic>>? sortPriorities,
+    List<String>? statusGroupOrder,
   }) {
     final section = _section('libraryView');
     void set(String key, Object? value) {
@@ -1143,6 +1165,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     set('sortDescending', sortDescending);
     set('defaultGroupBy', defaultGroupBy);
     if (sortPriorities != null) section['sortPriorities'] = sortPriorities;
+    if (statusGroupOrder != null) {
+      section['statusGroupOrder'] = statusGroupOrder;
+    }
     _unified['libraryView'] = section;
     _scheduleSync();
   }
@@ -1237,8 +1262,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     try {
       await _fileStore.write(composeLocalJsonc(snapshot));
       final saved = await ref.read(apiClientProvider).putUnifiedSettings(snapshot);
-      if (saved != null) {
-        // Сервер ответил нормализованным снимком — берём его как эталон.
+      if (saved != null && !_unifiedDirty) {
+        // A queued edit is newer than the server's reply to this snapshot.
         _unified = _mergeInto(_unified, saved);
       }
     } catch (_) {

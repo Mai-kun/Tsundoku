@@ -8,6 +8,8 @@
   "title": "По алфавиту",
   "updated": "По активности",
   "priorityTitle": "Приоритет сортировки",
+  "titlesTab": "Тайтлы",
+  "statusGroupsOrder": "Порядок статусов",
   "reset": "Сбросить",
   "descending": "По убыванию",
   "ascending": "По возрастанию",

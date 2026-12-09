@@ -80,9 +80,9 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       if (type == 'movie') movieItems.add(json);
       if (isAnime) animeItems.add(json);
     }
-    _allMediaJson = jsonEncode(items);
-    _moviesJson = jsonEncode(movieItems);
-    _animeJson = jsonEncode(animeItems);
+    _allMedia = items;
+    _movies = movieItems;
+    _anime = animeItems;
 
     // Full TV detail with 10 seasons * 12 eps = 120 episodes + 40 related entries
     final seasons = <Map<String, dynamic>>[];
@@ -264,9 +264,9 @@ class _Load5000StubAdapter implements HttpClientAdapter {
   }
 
   final int itemCount;
-  late final String _allMediaJson;
-  late final String _moviesJson;
-  late final String _animeJson;
+  late final List<Map<String, dynamic>> _allMedia;
+  late final List<Map<String, dynamic>> _movies;
+  late final List<Map<String, dynamic>> _anime;
   late final Map<String, String> _detailJsonById;
   late final String _statsCompletedJson;
   late final String _statsAllJson;
@@ -381,17 +381,15 @@ class _Load5000StubAdapter implements HttpClientAdapter {
     if (path.contains('/api/media')) {
       final type = qp['type']?.toString() ?? 'all';
       _bump('media:$type');
-      final body = switch (type) {
-        'movie' => _moviesJson,
-        'anime' => _animeJson,
-        _ => _allMediaJson,
+      final items = switch (type) {
+        'movie' => _movies,
+        'anime' => _anime,
+        _ => _allMedia,
       };
-      final total = switch (type) {
-        'movie' => '${itemCount ~/ 5}',
-        'anime' => '${itemCount ~/ 10}',
-        _ => '$itemCount',
-      };
-      return ok(body, {'x-total-count': [total]});
+      final offset = (qp['offset'] as int?) ?? 0;
+      final limit = (qp['limit'] as int?) ?? items.length;
+      return ok(jsonEncode(items.skip(offset).take(limit).toList()),
+          {'x-total-count': ['${items.length}']});
     }
     return ok('{}');
   }
@@ -414,6 +412,7 @@ void main() {
     final adapter = _Load5000StubAdapter(itemCount: 5000);
     final dio = Dio()
       ..options.baseUrl = 'http://127.0.0.1:5150'
+      ..transformer = SyncTransformer()
       ..httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
 
@@ -428,7 +427,10 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(homeCache.peek(homeKey), hasLength(5000));
+    final initialMediaRequests = adapter.requestCounts['media:all'];
+    expect(initialMediaRequests, 10);
     final initialHomeMs = appSw.elapsedMilliseconds;
 
     Future<int> switchNav(String label) async {
@@ -441,6 +443,8 @@ void main() {
     }
 
     final toMoviesMs = await switchNav('Фильмы');
+    expect(adapter.requestCounts['media:all'], initialMediaRequests);
+    expect(adapter.requestCounts['media:movie'], isNull);
     final toStatsMs = await switchNav('Статистика');
     final toHistoryMs = await switchNav('История');
     final toSettingsMs = await switchNav('Настройки');
@@ -448,6 +452,7 @@ void main() {
     final backToStatsMs = await switchNav('Статистика');
     final backToHomeMs = await switchNav('Главная');
     final navReqCounts = Map<String, int>.from(adapter.requestCounts);
+    expect(navReqCounts['media:movie'], isNull);
 
     // 2. StatsView standalone benchmark: initial load, tab switches, scope toggles, category toggles
     adapter.resetCounts();

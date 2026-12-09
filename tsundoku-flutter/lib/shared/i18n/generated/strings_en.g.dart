@@ -2853,6 +2853,9 @@ class Translations$library$en {
 	/// en: 'Library filters'
 	String get filtersLabel => 'Library filters';
 
+	/// en: 'Search library'
+	String get searchPlaceholder => 'Search library';
+
 	/// Toolbar badge showing total matching library titles ({count})
 	///
 	/// en: 'Total: {count: num}'
@@ -3319,6 +3322,12 @@ class Translations$sort$en {
 
 	/// en: 'Sort priority'
 	String get priorityTitle => 'Sort priority';
+
+	/// en: 'Titles'
+	String get titlesTab => 'Titles';
+
+	/// en: 'Status group order'
+	String get statusGroupsOrder => 'Status group order';
 
 	/// en: 'Reset'
 	String get reset => 'Reset';
@@ -8852,6 +8861,7 @@ extension on Translations {
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
 			'library.filtersLabel' => 'Library filters',
+			'library.searchPlaceholder' => 'Search library',
 			'library.resultCount' => ({required num count}) => 'Total: ${count}',
 			'library.resultCountWithShown' => ({required num total, required num shown}) => 'Total: ${total} (showing ${shown})',
 			'navigation.anime' => 'Anime',
@@ -9323,6 +9333,8 @@ extension on Translations {
 			'sort.title' => 'Alphabetical',
 			'sort.updated' => 'Recently active',
 			'sort.priorityTitle' => 'Sort priority',
+			'sort.titlesTab' => 'Titles',
+			'sort.statusGroupsOrder' => 'Status group order',
 			'sort.reset' => 'Reset',
 			'sort.descending' => 'Descending',
 			'sort.ascending' => 'Ascending',
@@ -9340,11 +9352,11 @@ extension on Translations {
 			'sort.shortCriteria.progress' => 'Progress',
 			'staleTriage.actionDrop' => 'Drop',
 			'staleTriage.actionFocus' => 'Focus',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.actionOnHold' => 'Pause',
 			'staleTriage.actionToPlanned' => 'To Planned',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Stale items found: ${count}',
 			'staleTriage.staleBadge' => 'inactive >180 d',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} inactive >180 d', other: '${count} inactive >180 d', ), 
@@ -9854,11 +9866,11 @@ extension on Translations {
 			'views.smartUnitPages' => 'pp.',
 			'views.smartYearFrom' => 'Year from',
 			'views.smartYearTo' => 'Year to',
+			_ => null,
+		} ?? switch (path) {
 			'views.statusPrefix' => 'Status:',
 			'views.storageMigrate' => 'Migrate existing database and covers',
 			'views.storageTitle' => 'Where to store data?',
-			_ => null,
-		} ?? switch (path) {
 			'views.tabActivity' => 'Activity',
 			'views.tabChronicle' => 'Chronicle',
 			'views.titleAdded' => 'Title added',

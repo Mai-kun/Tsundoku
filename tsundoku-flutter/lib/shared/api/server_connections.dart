@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/prefetch-details/external_detail_prefetch.dart';
 import '../../features/prefetch-details/media_detail_prefetch.dart';
-import '../../views/category_view.dart' show categoryCache, savedCategoryState;
 import '../../views/home_view.dart' show homeCache;
 import 'api.dart';
 import 'jobs_client.dart';
@@ -430,8 +429,6 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
   void clearAllInMemoryCaches() {
     homeCache.clear();
-    categoryCache.clear();
-    savedCategoryState.clear();
     ref.read(mediaDetailCacheProvider).clear();
     ref.read(externalDetailsCacheProvider).clear();
     ref.read(apiClientProvider).invalidateSourcesCache();

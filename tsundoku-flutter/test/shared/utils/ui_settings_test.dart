@@ -159,31 +159,38 @@ void main() {
     expect(container2.read(uiSettingsProvider).appIcon, 'alt');
   });
 
-  test('setSortPriorities persists priority order, enabled flags, and directions',
-      () async {
+  test('title priorities and status groups persist together', () async {
     final custom = [
       const SortRule(
-          criterion: SortCriterion.userRating,
-          enabled: true,
-          direction: SortOrder.desc),
+        criterion: SortCriterion.userRating,
+        enabled: true,
+        direction: SortOrder.desc,
+      ),
       const SortRule(
-          criterion: SortCriterion.releaseYear,
-          enabled: true,
-          direction: SortOrder.asc),
+        criterion: SortCriterion.releaseYear,
+        enabled: true,
+        direction: SortOrder.asc,
+      ),
       const SortRule(
-          criterion: SortCriterion.completedAt,
-          enabled: false,
-          direction: SortOrder.desc),
+        criterion: SortCriterion.completedAt,
+        enabled: false,
+        direction: SortOrder.desc,
+      ),
       const SortRule(
-          criterion: SortCriterion.title,
-          enabled: true,
-          direction: SortOrder.asc),
+        criterion: SortCriterion.title,
+        enabled: true,
+        direction: SortOrder.asc,
+      ),
     ];
     await ctrl.setSortPriorities(custom);
-
-    final container2 = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
+    await ctrl.setStatusGroupOrder([
+      MediaStatus.completed,
+      MediaStatus.planned,
     ]);
+
+    final container2 = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container2.dispose);
     final ctrl2 = container2.read(uiSettingsProvider.notifier);
     await ctrl2.loadPersisted();
@@ -196,6 +203,13 @@ void main() {
     expect(restored[2].criterion, SortCriterion.completedAt);
     expect(restored[2].enabled, isFalse);
     expect(restored, hasLength(SortCriterion.values.length));
+    expect(container2.read(uiSettingsProvider).statusGroupOrder, [
+      MediaStatus.completed,
+      MediaStatus.planned,
+      MediaStatus.inProgress,
+      MediaStatus.onHold,
+      MediaStatus.dropped,
+    ]);
   });
 
   test('cast/staff size: get/set с дефолтом large и сохранением в SharedPreferences', () async {

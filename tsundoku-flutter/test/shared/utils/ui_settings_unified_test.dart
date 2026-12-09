@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,11 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/utils/settings_jsonc_file_io.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   StubAdapter(this.handler);
 
   @override
@@ -82,11 +84,13 @@ void main() {
   }) buildHarness({
     Map<String, dynamic>? serverResponse,
     bool serverAlive = true,
+    Future<void> Function()? beforePutResponse,
+    Duration syncDebounce = Duration.zero,
   }) {
     final mirrorPath =
         '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';
     String? lastPut;
-    final adapter = StubAdapter((options) {
+    final adapter = StubAdapter((options) async {
       if (options.path == '/api/settings/unified') {
         if (options.method == 'PUT') {
           lastPut = options.data is String
@@ -96,6 +100,7 @@ void main() {
           final echo = data is String
               ? (jsonDecode(data) as Map<String, dynamic>)
               : (data is Map<String, dynamic> ? data : serverConfig());
+          await beforePutResponse?.call();
           return jsonBody(echo);
         }
         if (!serverAlive) return ResponseBody.fromString('', 500);
@@ -113,7 +118,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       apiClientProvider.overrideWithValue(api),
       uiSettingsProvider.overrideWith(
-        () => UiSettingsController(null, store, Duration.zero),
+        () => UiSettingsController(null, store, syncDebounce),
       ),
     ]);
     final ctrl = container.read(uiSettingsProvider.notifier);
@@ -217,6 +222,32 @@ void main() {
     expect((sent['readingAndPace'] as Map)['defaultChapterPace'], 7);
     // Серверная секция прокси доехала в PUT нетронутой.
     expect((sent['network'] as Map)['proxyUrl'], 'http://127.0.0.1:2080');
+  });
+
+  test('an in-flight settings response preserves a newer status order', () async {
+    final firstPutStarted = Completer<void>();
+    final releaseFirstPut = Completer<void>();
+    final h = buildHarness(
+      serverResponse: serverConfig(),
+      syncDebounce: const Duration(minutes: 1),
+      beforePutResponse: () async {
+        if (firstPutStarted.isCompleted) return;
+        firstPutStarted.complete();
+        await releaseFirstPut.future;
+      },
+    );
+    addTearDown(h.container.dispose);
+    await h.ctrl.loadPersisted();
+    await h.ctrl.setStatusGroupOrder([MediaStatus.completed]);
+    final firstSync = h.ctrl.flushUnifiedSync();
+    await firstPutStarted.future;
+    await h.ctrl.setStatusGroupOrder([MediaStatus.onHold]);
+    releaseFirstPut.complete();
+    await firstSync;
+    await h.ctrl.flushUnifiedSync();
+
+    final saved = (jsonDecode(h.lastPutBody()) as Map)['libraryView'] as Map;
+    expect(saved['statusGroupOrder'], ['onHold', 'inProgress', 'planned', 'completed', 'dropped']);
   });
 
   test('setImportPreset: пресеты провайдеров живут в unified-снимке', () async {

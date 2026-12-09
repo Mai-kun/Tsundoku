@@ -20,7 +20,7 @@ import 'package:tsundoku_flutter/shared/ui/image_lightbox.dart';
 import 'package:tsundoku_flutter/shared/ui/lightbox.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
-import 'package:tsundoku_flutter/views/category_view.dart';
+import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/history_view.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
@@ -583,7 +583,7 @@ void main() {
     expect(adapter.calls['sources'], 1); // cached across card opens!
   });
 
-  testWidgets('CategoryView active=false defers offscreen rebuilds', (tester) async {
+  testWidgets('An inactive library defers loading', (tester) async {
     final adapter = _CountingStubAdapter();
     await tester.pumpWidget(
       ProviderScope(
@@ -597,8 +597,8 @@ void main() {
           home: Scaffold(
             body: CustomScrollView(
               slivers: [
-                CategoryView(
-                  category: 'movie',
+                HomeView(
+                  selectedCategory: 'movie',
                   active: false,
                   refreshKey: 0,
                   onOpen: (_) {},
@@ -612,6 +612,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Chronicle Item'), findsNothing);
-    expect(adapter.calls['media:movie'], isNull);
+    expect(adapter.calls['media:all'], isNull);
   });
 }

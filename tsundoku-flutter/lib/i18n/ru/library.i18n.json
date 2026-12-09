@@ -3,6 +3,7 @@
   "emptyHint": "Попробуйте изменить фильтры или добавьте первый тайтл.",
   "emptyTitle": "Ничего не найдено",
   "filtersLabel": "Фильтры библиотеки",
+  "searchPlaceholder": "Поиск по библиотеке",
   "@resultCount": "Toolbar badge showing total matching library titles ({count})",
   "resultCount": "Всего: {count: num}",
   "@resultCountWithShown": "Toolbar badge showing {total} total titles and {shown} currently rendered",

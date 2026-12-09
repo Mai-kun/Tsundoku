@@ -277,6 +277,7 @@ internal static class SettingsSchemaComposer
         writer.WriteString("pattern", "^[a-z0-9_-]{1,32}$");
         writer.WriteEndObject();
         WriteBool(writer, "homeClampRows", "Ограничивать ряды полок на главном экране.");
+        WriteStringArray(writer, "statusGroupOrder", "Порядок групп статусов библиотеки.");
         writer.WriteEndObject();
         writer.WriteEndObject();
     }

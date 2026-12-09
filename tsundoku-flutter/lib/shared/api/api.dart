@@ -160,7 +160,12 @@ ProblemDetails readProblemDetails(Object? value) {
 class MediaListPage {
   final List<MediaItem> items;
   final int totalCount;
-  const MediaListPage({required this.items, required this.totalCount});
+  final bool hasTotalCount;
+  const MediaListPage({
+    required this.items,
+    required this.totalCount,
+    this.hasTotalCount = true,
+  });
 }
 
 class MangalibDetectResult {
@@ -788,6 +793,7 @@ class TsundokuApi {
     return MediaListPage(
       items: items,
       totalCount: header > 0 ? header : items.length,
+      hasTotalCount: header > 0,
     );
   }
 

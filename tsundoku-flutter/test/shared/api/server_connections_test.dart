@@ -12,13 +12,10 @@ import 'package:tsundoku_flutter/main.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
-import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
-import 'package:tsundoku_flutter/views/category_view.dart'
-    show SavedCategoryState, categoryCache, savedCategoryState;
 import 'package:tsundoku_flutter/views/home_view.dart'
-    show HomePayload, homeCache, homeKey;
+    show homeCache, homeKey;
 import 'package:tsundoku_flutter/views/server_connect_view.dart';
 
 class _RecordingAdapter implements HttpClientAdapter {
@@ -92,8 +89,8 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     homeCache.clear();
-    categoryCache.clear();
-    savedCategoryState.clear();
+
+
   });
 
   group('DefaultServerConnectionsStorage (connections.json + SharedPreferences fallback)', () {
@@ -278,20 +275,7 @@ void main() {
       await container.read(serverConnectionsProvider.notifier).resolveStartup();
 
       // Seed in-memory caches before switching
-      homeCache.set(
-        homeKey,
-        HomePayload(
-          inProgress: [_sampleItem('1')],
-          upNext: const [],
-          recentlyCompleted: const [],
-        ),
-      );
-      categoryCache.set('book', [_sampleItem('2')]);
-      savedCategoryState['book'] = const SavedCategoryState(
-        status: StatusFilter.all(),
-        groupBy: 'status',
-        search: 'dune',
-      );
+      homeCache.set(homeKey, [_sampleItem('1')]);
       container
           .read(mediaDetailCacheProvider)
           .set('1', _sampleDetail('1'));
@@ -305,8 +289,6 @@ void main() {
       expect(container.read(apiBaseUrlProvider), 'http://192.168.1.50:5002');
       expect(container.read(apiTokenProvider), 'tsk_live_abc');
       expect(homeCache.peek(homeKey), isNull);
-      expect(categoryCache.peek('book'), isNull);
-      expect(savedCategoryState.containsKey('book'), isFalse);
       expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
       expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
     });

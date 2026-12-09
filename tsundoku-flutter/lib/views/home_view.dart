@@ -1,15 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/views/HomeView.svelte`.
-///
-/// Главная: три секции (inProgress/planned/completed из getMedia), панель
-/// управления (группировка status/type/none, категории + вынесенные,
-/// фильтр времени с кастомным вводом, 🎲-рандомайзер, поиск, лимит секций,
-/// сортировка updated/created/oldest/rating/title), чипы активных фильтров,
-/// сводка времени, stale-бейдж → StaleBacklogModal (Фаза 5 — колбек
-/// onOpenStaleBacklog, решение #40).
-///
-/// Секции — слайверы (решение #37): вью возвращает список слайверов.
-library;
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,6 +9,7 @@ import '../entities/media/model/media_labels.dart';
 import '../entities/media/model/progress_rules.dart' show writeCardProgress;
 import '../entities/media/model/stale_triage.dart';
 import '../entities/media/model/time_budget.dart';
+import '../features/filter-and-sort/filter_bar.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
@@ -31,85 +20,34 @@ import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
 import '../shared/ui/popover_menu.dart';
-import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
-import '../shared/ui/total_badge.dart';
 import '../shared/utils/swr_cache.dart';
 import '../shared/utils/ui_settings.dart';
-import '../views/category_model.dart' show LibrarySort;
-import '../views/category_view.dart' show categoryCache;
+import '../widgets/media-grid/animated_media_grid.dart';
 import '../widgets/media-grid/media_grid.dart';
-
-class HomePayload {
-  final List<MediaItem> inProgress;
-  final List<MediaItem> upNext;
-  final List<MediaItem> recentlyCompleted;
-
-  const HomePayload({
-    required this.inProgress,
-    required this.upNext,
-    required this.recentlyCompleted,
-  });
-}
+import 'category_model.dart';
 
 const String homeKey = 'home';
-final SwrCache<HomePayload> homeCache = SwrCache<HomePayload>();
+final homeCache = SwrCache<List<MediaItem>>();
+final homeRandomPickSignal = ValueNotifier<int>(0);
 
-/// window-событие tsundoku:random-pick → сигнал-шина: App (контекст-меню
-/// desktop) инкрементит, смонтированный HomeView слушает и отвечает пулом
-/// экрана (решение #41).
-final ValueNotifier<int> homeRandomPickSignal = ValueNotifier<int>(0);
-
-/// Home-local sort: `updated` leads with last activity.
-typedef HomeSort = String;
-
-typedef HomeCategoryFilter = String;
-typedef HomeGroupingMode = String;
-
-const String homeGroupStatus = 'status';
-const String homeGroupType = 'type';
-const String homeGroupNone = 'none';
-
-IconData homeSortIcon(String sort) {
-  switch (sort) {
-    case 'updated':
-      return LucideIcons.history;
-    case 'created':
-      return LucideIcons.calendarDays;
-    case 'oldest':
-      return LucideIcons.arrowUp;
-    case 'rating':
-      return LucideIcons.star;
-    case 'title':
-      return LucideIcons.type;
-    default:
-      return LucideIcons.history;
-  }
-}
-
-IconData groupModeIcon(String mode) {
-  switch (mode) {
-    case homeGroupStatus:
-      return LucideIcons.listChecks;
-    case homeGroupType:
-      return LucideIcons.layers;
-    default:
-      return LucideIcons.layoutGrid;
-  }
-}
-
+/// The library is shared by Home, the built-in media categories, and promoted
+/// categories. Anime and promoted categories use navigation IDs because they
+/// can refine (or span) the media types stored in the library.
 class HomeView extends ConsumerStatefulWidget {
+  final Category? selectedCategory;
+  final bool active;
   final int refreshKey;
-  final void Function(MediaItem item) onOpen;
+  final ValueChanged<MediaItem> onOpen;
   final VoidCallback onMediaChanged;
-  final void Function(MediaItem item)? onEdit;
-
-  /// StaleBacklogModal (Фаза 5) — App подключит (решение #40).
+  final ValueChanged<MediaItem>? onEdit;
   final VoidCallback? onOpenStaleBacklog;
   final bool initiallyOpenTimeBudget;
 
   const HomeView({
     super.key,
+    this.selectedCategory,
+    this.active = true,
     required this.refreshKey,
     required this.onOpen,
     required this.onMediaChanged,
@@ -123,840 +61,643 @@ class HomeView extends ConsumerStatefulWidget {
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
-  List<MediaItem> _inProgress = const <MediaItem>[];
-  List<MediaItem> _upNext = const <MediaItem>[];
-  List<MediaItem> _recentlyCompleted = const <MediaItem>[];
-  bool _loading = homeCache.peek(homeKey) == null;
+  late List<MediaItem> _items = homeCache.peek(homeKey) ?? const [];
+  late bool _loading = homeCache.peek(homeKey) == null;
   Object? _loadError;
-  LibrarySort _sort = 'newest'; // persisted 'newest' → home 'updated'
-  HomeGroupingMode _groupByMode = homeGroupStatus;
+  Set<String>? _searchIds;
+  String _search = '';
+  GroupBy? _groupBy;
   int? _timeBudget;
-  bool _showAll = false;
-  String _searchQuery = '';
-  String _debouncedSearch = '';
-  HomeCategoryFilter _selectedCategory = 'all';
-  int _requestSequence = 0;
-  bool _hasLoaded = homeCache.peek(homeKey) != null;
-  Timer? _searchDebounce;
-  Timer? _skeletonTimer;
+  bool _compactHome = true;
+  bool _compactCategory = false;
+  bool _refreshing = false;
+  bool _refreshQueued = false;
+  int _searchSequence = 0;
   Timer? _stuckReloadTimer;
-  int? _prevRefreshKey;
-  int _stuckReloadRevision = -1;
-  String? _lastFetchEffectKey;
+  (int, int)? _stuckRevision;
+  List<MediaItem> _randomPool = const [];
 
-  // Memoized derived display state for 5000+ item hover/nav rebuilds.
-  List<MediaItem>? _memoSourceInProgress;
-  List<MediaItem>? _memoSourceUpNext;
-  List<MediaItem>? _memoSourceCompleted;
-  String? _memoViewKey;
-  int _memoFilteredTotal = 0;
-  int _memoTotalFitting = 0;
-  int _memoTotalFinishable = 0;
-  int _memoStaleCount = 0;
-  List<MediaItem> _memoDisplayInProgress = const <MediaItem>[];
-  List<MediaItem> _memoDisplayUpNext = const <MediaItem>[];
-  List<MediaItem> _memoDisplayCompleted = const <MediaItem>[];
-  List<({String key, String label, List<MediaItem> items})> _memoTypeGroups =
-      const <({String key, String label, List<MediaItem> items})>[];
-  List<MediaItem> _memoUnifiedList = const <MediaItem>[];
-
-  void _randomPickListener() => _pickRandomTitle();
+  Object? _viewKey;
+  List<MediaGridSection> _sections = const [];
+  Map<StatusFilter, int> _counts = const {};
+  int _shown = 0;
+  int _fits = 0;
+  int _finishable = 0;
 
   @override
   void initState() {
     super.initState();
-    homeRandomPickSignal.addListener(_randomPickListener);
-    final cached = homeCache.peek(homeKey);
-    if (cached != null) {
-      _inProgress = cached.inProgress;
-      _upNext = cached.upNext;
-      _recentlyCompleted = cached.recentlyCompleted;
+    homeRandomPickSignal.addListener(_pickRandomTitle);
+    if (widget.active) _refresh();
+  }
+
+  @override
+  void didUpdateWidget(HomeView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active &&
+        (!oldWidget.active || widget.refreshKey != oldWidget.refreshKey)) {
+      _refresh();
     }
-    // The persisted library value "newest" maps to home's "updated".
-    _sort = ref.read(uiSettingsProvider).sortOption == 'newest'
-        ? 'updated'
-        : ref.read(uiSettingsProvider).sortOption;
-    _groupByMode = ref.read(uiSettingsProvider).groupByType
-        ? homeGroupType
-        : homeGroupStatus;
   }
 
   @override
   void dispose() {
-    homeRandomPickSignal.removeListener(_randomPickListener);
-    _searchDebounce?.cancel();
-    _skeletonTimer?.cancel();
+    homeRandomPickSignal.removeListener(_pickRandomTitle);
     _stuckReloadTimer?.cancel();
     super.dispose();
   }
 
-  TimeFitResult _evaluateItem(MediaItem item, int budget) {
-    final settings = ref.read(uiSettingsProvider);
-    return evaluateTimeFit(
-      item,
-      budget,
-      settings.bookPageMinutes,
-      settings.mangaChapterMinutes,
-      locale: ref.read(i18nProvider).wire,
-    );
-  }
-
-  // TYPE_ORDER: вынесенная категория идёт сразу после родительской
-  // (book 6 → comics 6.5).
-  double _typeOrder(String key) {
-    const typeOrder = <String, double>{
-      'game': 1,
-      'anime': 2,
-      'manga': 3,
-      'movie': 4,
-      'tvshow': 5,
-      'book': 6,
-    };
-    final base = typeOrder[key];
-    if (base != null) return base;
-    final sub = ref
-        .read(navigationCategoriesProvider.notifier)
-        .promotedCategoryById(key);
-    return sub != null
-        ? (typeOrder[sub.parentType.toLowerCase()] ?? 99) + 0.5
-        : 99;
-  }
-
-  int _sortTimestamp(MediaItem item, String currentSort) {
-    if (currentSort == 'created' || currentSort == 'oldest') {
-      return DateTime.tryParse(item.createdAt)?.millisecondsSinceEpoch ?? 0;
-    }
-    return DateTime.tryParse(
-                item.lastActivityAt ?? item.updatedAt ?? item.createdAt)
-            ?.millisecondsSinceEpoch ??
-        0;
-  }
-
-  List<MediaItem> _sortItems(
-      List<MediaItem> list, bool byType, String currentSort) {
-    if (list.length <= 1) return List<MediaItem>.of(list);
-    final useTime = currentSort != 'rating' && currentSort != 'title';
-    final timestamps = useTime ? <String, int>{} : null;
-    if (timestamps != null) {
-      for (final item in list) {
-        timestamps[item.id] = _sortTimestamp(item, currentSort);
+  Future<List<MediaItem>> _loadPages({
+    String? search,
+    required bool Function() current,
+  }) async {
+    final api = ref.read(apiClientProvider);
+    const pageSize = 500;
+    final items = <String, MediaItem>{};
+    for (var offset = 0; current(); offset += pageSize) {
+      final page = await api.getMediaWithCount(
+        MediaFilters(
+          search: search,
+          sortBy: SortBy.createdAt,
+          sortOrder: SortOrder.desc,
+          limit: pageSize,
+          offset: offset,
+        ),
+      );
+      for (final item in page.items) {
+        items[item.id] = item;
+      }
+      if (page.items.length < pageSize ||
+          page.hasTotalCount && offset + pageSize >= page.totalCount) {
+        break;
       }
     }
+    return items.values.toList();
+  }
 
-    final sorted = [...list]..sort((a, b) {
-        if (byType) {
-          final typeA = _typeOrder(a.type.wire);
-          final typeB = _typeOrder(b.type.wire);
-          if (typeA != typeB) return typeA.compareTo(typeB);
-        }
-        if (currentSort == 'rating') {
-          return ((b.score ?? 0) - (a.score ?? 0)).round();
-        }
-        if (currentSort == 'title') {
-          return a.title.compareTo(b.title);
-        }
-        final ta = timestamps![a.id] ?? 0;
-        final tb = timestamps[b.id] ?? 0;
-        return currentSort == 'oldest' ? ta - tb : tb - ta;
+  Future<void> _refresh() async {
+    if (_refreshing) {
+      _refreshQueued = true;
+      return;
+    }
+
+    _refreshing = true;
+    try {
+      do {
+        _refreshQueued = false;
+        await _loadLibrary();
+      } while (mounted && widget.active && _refreshQueued);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _loadLibrary() async {
+    if (_search.trim().isNotEmpty) unawaited(_loadSearch());
+    bool current() => mounted && widget.active;
+    try {
+      final items = await _loadPages(current: current);
+      if (!mounted || !widget.active) return;
+      final reconciled = reconcileListProgress(
+        ProviderScope.containerOf(context, listen: false),
+        items,
+      );
+      setState(() {
+        _items = reconciled;
+        _loading = false;
+        _loadError = null;
+        homeCache.set(homeKey, reconciled);
       });
-    return sorted;
-  }
-
-  List<MediaItem> _sortBudgetItems(
-    List<MediaItem> list,
-    int budget,
-    bool byType,
-    String currentSort, [
-    Map<String, TimeFitResult>? fitCache,
-  ]) {
-    if (list.length <= 1) return List<MediaItem>.of(list);
-    final useTime = currentSort != 'rating' && currentSort != 'title';
-    final timestamps = useTime ? <String, int>{} : null;
-    if (timestamps != null) {
-      for (final item in list) {
-        timestamps[item.id] = _sortTimestamp(item, currentSort);
-      }
-    }
-
-    final sorted = [...list]..sort((a, b) {
-        final fitA = fitCache?[a.id] ?? _evaluateItem(a, budget);
-        final fitB = fitCache?[b.id] ?? _evaluateItem(b, budget);
-        final finishA = fitA.canFinishNow ? 1 : 0;
-        final finishB = fitB.canFinishNow ? 1 : 0;
-        if (finishA != finishB) return finishB - finishA;
-        if (byType) {
-          final typeA = _typeOrder(a.type.wire);
-          final typeB = _typeOrder(b.type.wire);
-          if (typeA != typeB) return typeA.compareTo(typeB);
-        }
-        if (currentSort == 'rating') {
-          return ((b.score ?? 0) - (a.score ?? 0)).round();
-        }
-        if (currentSort == 'title') {
-          return a.title.compareTo(b.title);
-        }
-        final ta = timestamps![a.id] ?? 0;
-        final tb = timestamps[b.id] ?? 0;
-        return currentSort == 'oldest' ? ta - tb : tb - ta;
+    } catch (error) {
+      if (!current()) return;
+      setState(() {
+        _loading = false;
+        _loadError = error;
       });
-    return sorted;
-  }
-
-  /// Компактный per-section slice: columns × полных строк (3 на десктопе,
-  /// 5 на планшете/мобайле) — как grid-математика Svelte.
-  int get _sectionColumns =>
-      columnsForWidth(MediaQuery.sizeOf(context).width);
-  int get _sectionRows => MediaQuery.sizeOf(context).width < 1024 ? 5 : 3;
-  int get _sectionLimit => _sectionColumns * _sectionRows;
-
-  bool _matchesSearch(MediaItem item, String query) =>
-      _matchesLowerNeedle(item, query.trim().toLowerCase());
-
-  bool _matchesLowerNeedle(MediaItem item, String needle) {
-    if (needle.isEmpty) return true;
-    if (item.title.toLowerCase().contains(needle)) return true;
-    final romaji = item.romajiTitle;
-    if (romaji != null && romaji.toLowerCase().contains(needle)) return true;
-    final original = item is MediaDetail ? item.originalTitle : null;
-    return original != null && original.toLowerCase().contains(needle);
-  }
-
-  bool _matchesCategory(MediaItem item) {
-    if (_selectedCategory == 'all') return true;
-    // "anime" покрывает оба анимированных вида; вынесенная категория
-    // забирает элемент из родительской группы.
-    if (_selectedCategory == 'anime') return _typeKey(item) == 'anime';
-    return item.type.wire == _selectedCategory;
-  }
-
-  String _typeKey(MediaItem media) {
-    // Вынесенная категория забирает элемент из родительской группы.
-    final categories = ref.read(navigationCategoriesProvider);
-    return promotedCategoryOfItem(media, categories)?.id ??
-        (media.type == MediaType.tvshow && (media.isAnime ?? false)
-            ? 'anime'
-            : media.type.wire);
-  }
-
-  String _typeLabel(String key) {
-    final promoted = ref
-        .read(navigationCategoriesProvider.notifier)
-        .promotedCategoryById(key);
-    if (promoted != null) return promoted.label;
-    final t = ref.read(tProvider);
-    switch (key) {
-      case 'game':
-        return t.navigation.game;
-      case 'anime':
-        return t.navigation.anime;
-      case 'manga':
-        return t.navigation.manga;
-      case 'movie':
-        return t.navigation.movie;
-      case 'tvshow':
-        return t.navigation.tvshow;
-      default:
-        return t.navigation.book;
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(tProvider);
-
-    // 200ms debounce поиска.
-    ref.listen(_homeSearchDebounceProvider, (_, _) {});
-
-    // Реактивный тихий рефетч во время и при завершении фоновых задач (в т.ч. в IndexedStack).
-    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
-      final prevActive = previous?.jobs.any(isActiveJob) ?? false;
-      final nextActive = next.jobs.any(isActiveJob);
-      final settledChanged =
-          previous != null && next.settledVersion != previous.settledVersion;
-      final progressChanged =
-          previous != null && next.progressVersion != previous.progressVersion;
-      final activeDropped = prevActive && !nextActive;
-      if (settledChanged || progressChanged || activeDropped) {
-        if (settledChanged || activeDropped) {
-          _stuckReloadTimer?.cancel();
-          _stuckReloadTimer = null;
-        }
-        homeCache.invalidate(homeKey);
-        categoryCache.clear();
-        ref.read(mediaDetailCacheProvider).clear();
-        PaintingBinding.instance.imageCache.clear();
-        _refresh();
-      }
+  void _updateSearch(String value) {
+    if (value == _search) return;
+    final queryChanged = value.trim() != _search.trim();
+    setState(() {
+      _search = value;
+      if (queryChanged) _searchIds = null;
     });
+    if (queryChanged) unawaited(_loadSearch());
+  }
 
-    // $effect(fetch) — гвард ключом зависимостей (решение #39).
-    _runFetchEffect();
-    _runStuckReloadEffect();
-
-    final localeWire = ref.watch(i18nProvider).wire;
-    final readingRates = ref.watch(uiSettingsProvider
-        .select((s) => '${s.bookPageMinutes}|${s.mangaChapterMinutes}'));
-    final settings = '$readingRates|$localeWire';
-    final navCatIds = ref
-        .read(navigationCategoriesProvider)
-        .map((c) => '${c.id}:${c.label}')
-        .join(',');
-    final needle = _debouncedSearch.trim().toLowerCase();
-    final filterAllCats = _selectedCategory == 'all';
-    final limit = _showAll ? 1 << 31 : _sectionLimit;
-    final viewKey =
-        '$needle|$_selectedCategory|$_timeBudget|$_groupByMode|$_sort|$_showAll|$limit|$settings|$navCatIds';
-
-    if (!identical(_memoSourceInProgress, _inProgress) ||
-        !identical(_memoSourceUpNext, _upNext) ||
-        !identical(_memoSourceCompleted, _recentlyCompleted) ||
-        _memoViewKey != viewKey) {
-      _memoSourceInProgress = _inProgress;
-      _memoSourceUpNext = _upNext;
-      _memoSourceCompleted = _recentlyCompleted;
-      _memoViewKey = viewKey;
-
-      List<MediaItem> filtered(List<MediaItem> list) {
-        if (needle.isEmpty && filterAllCats) return list;
-        return list
-            .where((item) =>
-                _matchesLowerNeedle(item, needle) && _matchesCategory(item))
-            .toList();
+  Future<void> _loadSearch() async {
+    final sequence = ++_searchSequence;
+    final query = _search.trim();
+    if (query.isEmpty) return;
+    bool current() => mounted && sequence == _searchSequence;
+    try {
+      final results = await _loadPages(search: query, current: current);
+      if (current()) {
+        setState(() => _searchIds = {for (final item in results) item.id});
       }
-
-      final filteredInProgress = filtered(_inProgress);
-      final filteredUpNext = filtered(_upNext);
-      final filteredRecentlyCompleted = filtered(_recentlyCompleted);
-      _memoFilteredTotal = filteredInProgress.length +
-          filteredUpNext.length +
-          filteredRecentlyCompleted.length;
-
-      var inProgressFitting = const <MediaItem>[];
-      var upNextFitting = const <MediaItem>[];
-      var totalFinishable = 0;
-      Map<String, TimeFitResult>? fitCache;
-      if (_timeBudget != null) {
-        final budget = _timeBudget!;
-        fitCache = <String, TimeFitResult>{};
-        inProgressFitting = <MediaItem>[];
-        upNextFitting = <MediaItem>[];
-        for (final item in filteredInProgress) {
-          final fit = _evaluateItem(item, budget);
-          fitCache[item.id] = fit;
-          if (fit.fits) {
-            inProgressFitting.add(item);
-            if (fit.canFinishNow) totalFinishable++;
-          }
-        }
-        for (final item in filteredUpNext) {
-          final fit = _evaluateItem(item, budget);
-          fitCache[item.id] = fit;
-          if (fit.fits) {
-            upNextFitting.add(item);
-            if (fit.canFinishNow) totalFinishable++;
-          }
-        }
-      }
-      _memoTotalFitting = inProgressFitting.length + upNextFitting.length;
-      _memoTotalFinishable = totalFinishable;
-
-      List<MediaItem> clamp(List<MediaItem> list) =>
-          list.length > limit ? list.sublist(0, limit) : list;
-
-      _memoDisplayInProgress = clamp(_timeBudget != null
-          ? _sortBudgetItems(inProgressFitting, _timeBudget!, false, _sort, fitCache)
-          : _sortItems(filteredInProgress, false, _sort));
-      _memoDisplayUpNext = clamp(_timeBudget != null
-          ? _sortBudgetItems(upNextFitting, _timeBudget!, false, _sort, fitCache)
-          : _sortItems(filteredUpNext, false, _sort));
-      _memoDisplayCompleted = _timeBudget == null
-          ? clamp(_sortItems(filteredRecentlyCompleted, false, _sort))
-          : const <MediaItem>[];
-
-      final nextTypeGroups =
-          <({String key, String label, List<MediaItem> items})>[];
-      if (_groupByMode == homeGroupType) {
-        final pool = _timeBudget != null
-            ? [...inProgressFitting, ...upNextFitting]
-            : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
-        final buckets = <String, List<MediaItem>>{};
-        for (final item in _sortItems(pool, false, _sort)) {
-          buckets.putIfAbsent(_typeKey(item), () => <MediaItem>[]).add(item);
-        }
-        final entries = buckets.entries.toList()
-          ..sort((a, b) => _typeOrder(a.key).compareTo(_typeOrder(b.key)));
-        for (final entry in entries) {
-          final items = entry.value.length > limit
-              ? entry.value.sublist(0, limit)
-              : entry.value;
-          nextTypeGroups.add((
-            key: entry.key,
-            label: _typeLabel(entry.key),
-            items: items,
-          ));
-        }
-      }
-      _memoTypeGroups = nextTypeGroups;
-
-      if (_groupByMode == homeGroupNone) {
-        final pool = _timeBudget != null
-            ? [...inProgressFitting, ...upNextFitting]
-            : [...filteredInProgress, ...filteredUpNext, ...filteredRecentlyCompleted];
-        _memoUnifiedList = clamp(_sortItems(pool, false, _sort));
-      } else {
-        _memoUnifiedList = const <MediaItem>[];
-      }
-
-      _memoStaleCount =
-          _inProgress.where((item) => isStaleInProgress(item)).length;
+    } catch (_) {
+      // The visible snapshot can still be searched locally.
     }
-
-    final filteredTotal = _memoFilteredTotal;
-    final hasActiveFilters = needle.isNotEmpty ||
-        !filterAllCats ||
-        _timeBudget != null;
-    final totalFitting = _memoTotalFitting;
-    final totalFinishable = _memoTotalFinishable;
-    final displayInProgress = _memoDisplayInProgress;
-    final displayUpNext = _memoDisplayUpNext;
-    final displayRecentlyCompleted = _memoDisplayCompleted;
-    final typeGroups = _memoTypeGroups;
-    final unifiedList = _memoUnifiedList;
-    final staleCount = _memoStaleCount;
-
-    return SliverMainAxisGroup(slivers: [
-      // Панель управления.
-      if ((!_loading && _loadError == null) ||
-          _hasLoaded ||
-          _inProgress.isNotEmpty ||
-          _upNext.isNotEmpty ||
-          _recentlyCompleted.isNotEmpty) ...[
-        SliverToBoxAdapter(
-          child: _ControlPanel(
-            state: this,
-            t: t,
-            th: TsundokuTheme.of(context),
-            filteredTotal: filteredTotal,
-            hasActiveFilters: hasActiveFilters,
-            staleCount: staleCount,
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-      ],
-
-      // Сводка при активном фильтре времени.
-      if (!_loading &&
-          _loadError == null &&
-          _timeBudget != null &&
-          totalFitting > 0) ...[
-        SliverToBoxAdapter(
-          child: _TimeBudgetSummary(
-            t: t,
-            th: TsundokuTheme.of(context),
-            totalFitting: totalFitting,
-            totalFinishable: totalFinishable,
-            onReset: () => setState(() => _timeBudget = null),
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-      ],
-
-      // Состояния + секции.
-      if (_loading &&
-          _inProgress.isEmpty &&
-          _upNext.isEmpty &&
-          _recentlyCompleted.isEmpty)
-        MediaGrid(items: const <MediaItem>[], loading: true)
-      else if (_loadError != null &&
-          _inProgress.isEmpty &&
-          _upNext.isEmpty &&
-          _recentlyCompleted.isEmpty)
-        MediaGrid(
-            items: const <MediaItem>[], error: _loadError, onRetry: _refresh)
-      else if (filteredTotal == 0)
-        MediaGrid(items: const <MediaItem>[])
-      else if (_timeBudget != null && totalFitting == 0)
-        SliverToBoxAdapter(
-          child: _TimeBudgetEmpty(
-            t: t,
-            th: TsundokuTheme.of(context),
-            label: _activeBudgetLabel(t),
-            onReset: () => setState(() => _timeBudget = null),
-          ),
-        )
-      else if (_groupByMode == homeGroupType)
-        for (var i = 0; i < typeGroups.length; i++) ...[
-          if (i > 0) const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          _homeSectionSliver(typeGroups[i].items, typeGroups[i].label,
-              t: t, staleCount: staleCount),
-        ]
-      else if (_groupByMode == homeGroupNone)
-        MediaGrid(
-          items: unifiedList,
-          timeBudget: _timeBudget,
-          onOpen: widget.onOpen,
-          onProgress: _updateProgress,
-          onProgressCommitted: widget.onMediaChanged,
-          onStatusChange: _handleStatusChange,
-          onDelete: _removeItem,
-          onEdit: widget.onEdit,
-          onEpisodeStep: _stepEpisode,
-        )
-      else ...[
-        if (displayInProgress.isNotEmpty)
-          _homeSectionSliver(
-              displayInProgress, statusLabel(MediaStatus.inProgress, t),
-              isProgressSection: true, t: t, staleCount: staleCount),
-        if (displayInProgress.isNotEmpty &&
-            (displayUpNext.isNotEmpty ||
-                (_timeBudget == null && displayRecentlyCompleted.isNotEmpty)))
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        if (displayUpNext.isNotEmpty)
-          _homeSectionSliver(displayUpNext, statusLabel(MediaStatus.planned, t),
-              t: t, staleCount: staleCount),
-        if (displayUpNext.isNotEmpty &&
-            (_timeBudget == null && displayRecentlyCompleted.isNotEmpty))
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        if (_timeBudget == null && displayRecentlyCompleted.isNotEmpty)
-          _homeSectionSliver(displayRecentlyCompleted,
-              statusLabel(MediaStatus.completed, t),
-              t: t, staleCount: staleCount),
-      ],
-      const SliverToBoxAdapter(child: SizedBox(height: 16)),
-    ]);
   }
 
-  Widget _homeSectionSliver(
-    List<MediaItem> items,
-    String title, {
-    bool isProgressSection = false,
-    required Translations t,
-    required int staleCount,
-  }) {
-    final th = TsundokuTheme.of(context);
-    return SliverMainAxisGroup(slivers: [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 16), // space-y-4
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 25, // text-[25px]
-                      fontWeight: FontWeight.w700, // font-bold
-                      letterSpacing: 0.625, // tracking-wide
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12), // gap-3
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 2), // px-2.5 py-0.5
-                    decoration: BoxDecoration(
-                      color: th.bgCard, // bg-card-hover ≈ bg-card
-                      borderRadius: BorderRadius.circular(999), // rounded-full
-                    ),
-                    child: Text(
-                      '${items.length}',
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600, // font-semibold
-                        color: th.textMuted, // text-muted
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  if (isProgressSection && staleCount > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: _StaleBadge(
-                        t: t,
-                        th: th,
-                        count: staleCount,
-                        onTap: widget.onOpenStaleBacklog,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      MediaGrid(
-        items: items,
-        timeBudget: _timeBudget,
-        forceFlat: _showAll,
-        onOpen: widget.onOpen,
-        onProgress: _updateProgress,
-        onProgressCommitted: widget.onMediaChanged,
-        onStatusChange: _handleStatusChange,
-        onDelete: _removeItem,
-        onEdit: widget.onEdit,
-        onEpisodeStep: _stepEpisode,
-      ),
-    ]);
-  }
-
-  String _activeBudgetLabel(Translations t) {
-    final budget = _timeBudget;
-    if (budget == null) return '';
-    const options = <int?>[null, 15, 30, 45, 60, 90, 120];
-    final labels = <String>[
-      t.timeBudget.options.all,
-      t.timeBudget.options.m15,
-      t.timeBudget.options.m30,
-      t.timeBudget.options.m45,
-      t.timeBudget.options.h1,
-      t.timeBudget.options.h1_5,
-      t.timeBudget.options.h2_plus,
-    ];
-    for (var i = 0; i < options.length; i++) {
-      final o = options[i];
-      if (o != null && o == budget) return labels[i];
-    }
-    return formatTimeBudgetChip(budget, locale: ref.read(i18nProvider).wire);
-  }
-
-  // ------------------------------------------------------------------
-  // Эффекты.
-  // ------------------------------------------------------------------
-
-  /// $effect(fetch) — гвард ключом (решение #39).
-  void _runFetchEffect() {
-    final promoted = ref.read(navigationCategoriesProvider);
-    final key = '${widget.refreshKey}|$_sort|$_groupByMode|'
-        '${promoted.map((p) => p.id).join(',')}';
-    if (key == _lastFetchEffectKey) return;
-    _lastFetchEffectKey = key;
-
-    if (_prevRefreshKey != null && widget.refreshKey != _prevRefreshKey) {
-      homeCache.invalidate(homeKey);
-    }
-    _prevRefreshKey = widget.refreshKey;
-    final isInitial = !_hasLoaded;
-    unawaited(_loadSections(++_requestSequence, isInitial));
-  }
-
-  /// Страховка «Синхронизации» без активных задач: тихий контрольный рефетч через 2 секунды.
-  void _runStuckReloadEffect() {
-    final jobs = ref.read(jobsClientProvider);
-    final hasActiveJobs = jobs.jobs.any(isActiveJob);
-    final hasStuck = [_inProgress, _upNext, _recentlyCompleted]
-        .any((list) => list.any((item) => item.syncStatus == SyncStatus.syncing));
-    if (hasActiveJobs || !hasStuck) {
+  void _checkStuckReload(JobsState jobs) {
+    if (jobs.jobs.any(isActiveJob) ||
+        !_items.any((item) => item.syncStatus == SyncStatus.syncing)) {
       _stuckReloadTimer?.cancel();
       _stuckReloadTimer = null;
       return;
     }
-    final revisionKey = widget.refreshKey * 100000 + jobs.settledVersion;
-    if (_stuckReloadRevision == revisionKey || _stuckReloadTimer != null) return;
+    final revision = (widget.refreshKey, jobs.settledVersion);
+    if (_stuckRevision == revision || _stuckReloadTimer != null) return;
     _stuckReloadTimer = Timer(const Duration(seconds: 2), () {
       _stuckReloadTimer = null;
-      if (!mounted) return;
-      final currentJobs = ref.read(jobsClientProvider);
-      if (currentJobs.jobs.any(isActiveJob)) return;
-      final stillStuck = [_inProgress, _upNext, _recentlyCompleted]
-          .any((list) => list.any((item) => item.syncStatus == SyncStatus.syncing));
-      if (!stillStuck) return;
-      _stuckReloadRevision = revisionKey;
-      homeCache.invalidate(homeKey);
-      _refresh();
+      if (!mounted ||
+          !widget.active ||
+          ref.read(jobsClientProvider).jobs.any(isActiveJob)) {
+        return;
+      }
+      _stuckRevision = revision;
+      unawaited(_refresh());
     });
   }
 
-  Future<void> _loadSections(int sequence, bool showLoading) async {
-    _skeletonTimer?.cancel();
-    if (showLoading &&
-        homeCache.peek(homeKey) == null &&
-        _inProgress.isEmpty &&
-        _upNext.isEmpty &&
-        _recentlyCompleted.isEmpty) {
-      _skeletonTimer = Timer(const Duration(milliseconds: 120), () {
-        if (mounted &&
-            sequence == _requestSequence &&
-            homeCache.peek(homeKey) == null &&
-            _inProgress.isEmpty &&
-            _upNext.isEmpty &&
-            _recentlyCompleted.isEmpty) {
-          setState(() => _loading = true);
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
+      if (!widget.active || previous == null) return;
+      final settled = previous.settledVersion != next.settledVersion;
+      final finished =
+          previous.jobs.any(isActiveJob) && !next.jobs.any(isActiveJob);
+      if (settled ||
+          finished ||
+          previous.progressVersion != next.progressVersion) {
+        if (settled || finished) {
+          _stuckReloadTimer?.cancel();
+          _stuckReloadTimer = null;
         }
-      });
-    }
-    setState(() => _loadError = null);
-
-    try {
-      // Compact: фиксированный щедрый пул (60) — resize не рефетчит; All —
-      // до серверного потолка (500).
-      final fetchLimit = _showAll ? 500 : 60;
-      final sortParams = _sortQuery(_sort);
-      final api = ref.read(apiClientProvider);
-      final results = await Future.wait([
-        api.getMedia(MediaFilters(
-            status: MediaStatus.inProgress,
-            limit: fetchLimit,
-            sortBy: sortParams.$1,
-            sortOrder: sortParams.$2)),
-        api.getMedia(MediaFilters(
-            status: MediaStatus.planned,
-            limit: fetchLimit,
-            sortBy: sortParams.$1,
-            sortOrder: sortParams.$2)),
-        api.getMedia(MediaFilters(
-            status: MediaStatus.completed,
-            limit: fetchLimit,
-            sortBy: sortParams.$1,
-            sortOrder: sortParams.$2)),
-      ]);
-
-      if (!mounted) return;
-      if (sequence == _requestSequence) {
-        _skeletonTimer?.cancel();
-        _hasLoaded = true;
-        final active = results[0];
-        final planned = results[1];
-        final completed = results[2];
-        final container = ProviderScope.containerOf(context, listen: false);
-        // Anti-stale: pending optimistic значения штампуются на входящие.
-        reconcileListProgress(container, active);
-        reconcileListProgress(container, planned);
-        reconcileListProgress(container, completed);
-        // recentlyCompleted сортируется локально (rating/title/oldest/finish).
-        completed.sort((left, right) {
-          if (_sort == 'rating') {
-            return ((right.score ?? 0) - (left.score ?? 0)).round();
-          }
-          if (_sort == 'title') {
-            return left.title.compareTo(right.title);
-          }
-          if (_sort == 'oldest') {
-            final leftTime = DateTime.tryParse(left.finishedAt ?? '') ??
-                DateTime.tryParse(left.createdAt) ??
-                DateTime(0);
-            final rightTime = DateTime.tryParse(right.finishedAt ?? '') ??
-                DateTime.tryParse(right.createdAt) ??
-                DateTime(0);
-            return leftTime.millisecondsSinceEpoch -
-                rightTime.millisecondsSinceEpoch;
-          }
-          final leftTime =
-              DateTime.tryParse(left.finishedAt ?? '')?.millisecondsSinceEpoch ?? 0;
-          final rightTime =
-              DateTime.tryParse(right.finishedAt ?? '')?.millisecondsSinceEpoch ?? 0;
-          return rightTime - leftTime;
-        });
-        setState(() {
-          _inProgress = active;
-          _upNext = planned;
-          _recentlyCompleted = completed;
-          homeCache.set(
-              homeKey,
-              HomePayload(
-                  inProgress: _inProgress,
-                  upNext: _upNext,
-                  recentlyCompleted: _recentlyCompleted));
-          _loading = false;
-        });
+        ref.read(mediaDetailCacheProvider).clear();
+        unawaited(_refresh());
       }
-    } catch (error) {
-      if (!mounted) return;
-      if (sequence == _requestSequence) {
-        _skeletonTimer?.cancel();
-        setState(() {
-          _loadError = error;
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  /// sortFilters: сервер знает плоские колонки; клиент досортировывает.
-  (SortBy, SortOrder) _sortQuery(String value) {
-    switch (value) {
-      case 'oldest':
-        return (SortBy.createdAt, SortOrder.asc);
-      case 'rating':
-        return (SortBy.score, SortOrder.desc);
-      case 'title':
-        return (SortBy.title, SortOrder.asc);
-      default: // updated/created → newest-first shape
-        return (SortBy.createdAt, SortOrder.desc);
-    }
-  }
-
-  void _refresh() {
-    unawaited(_loadSections(++_requestSequence, false));
-  }
-
-  Future<void> _updateProgress(String id, int currentProgress) async {
-    List<MediaItem> updateInList(List<MediaItem> list) => list.map((item) {
-          if (item.id != id) return item;
-          if (item.type == MediaType.game) {
-            return item.copyWithFields(hoursPlayed: currentProgress);
-          }
-          if (item.type == MediaType.book) {
-            final isNovel =
-                item.format == 'light_novel' || item.format == 'web_novel';
-            return isNovel
-                ? item.copyWithFields(currentChapter: currentProgress)
-                : item.copyWithFields(currentPage: currentProgress);
-          }
-          if (item.type == MediaType.manga) {
-            return item.copyWithFields(currentChapter: currentProgress);
-          }
-          return item;
-        }).toList();
-    setState(() {
-      _inProgress = updateInList(_inProgress);
-      _upNext = updateInList(_upNext);
-      _recentlyCompleted = updateInList(_recentlyCompleted);
-      homeCache.set(
-          homeKey,
-          HomePayload(
-              inProgress: _inProgress,
-              upNext: _upNext,
-              recentlyCompleted: _recentlyCompleted));
     });
-    await ref.read(apiClientProvider).setProgress(id, currentProgress);
+    if (!widget.active) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+
+    _checkStuckReload(ref.read(jobsClientProvider));
+    final settings = ref.watch(uiSettingsProvider);
+    final promoted = ref.watch(navigationCategoriesProvider);
+    final t = ref.watch(tProvider);
+    final locale = ref.watch(i18nProvider).wire;
+    final th = TsundokuTheme.of(context);
+    final status = int.tryParse(settings.statusFilter);
+    final selectedStatus = status == null
+        ? const StatusFilter.all()
+        : StatusFilter.status(status);
+    final group =
+        _groupBy ?? (settings.groupByType ? groupByType : groupByStatus);
+    final columns = columnsForWidth(MediaQuery.sizeOf(context).width);
+    final compact = widget.selectedCategory == null
+        ? _compactHome
+        : _compactCategory;
+    final limit = compact ? columns * 6 : null;
+    final viewKey = (
+      _items,
+      _search,
+      _searchIds,
+      widget.selectedCategory,
+      promoted,
+      selectedStatus,
+      group,
+      settings.sortPriorities,
+      settings.statusGroupOrder,
+      limit,
+      _timeBudget,
+      settings.bookPageMinutes,
+      settings.mangaChapterMinutes,
+      t,
+      th,
+    );
+    if (_viewKey != viewKey) {
+      _viewKey = viewKey;
+      _deriveSections(
+        t,
+        th,
+        locale,
+        settings,
+        promoted,
+        selectedStatus,
+        group,
+        limit,
+      );
+    }
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: FilterBar(
+            status: selectedStatus,
+            search: _search,
+            groupBy: group,
+            sortPriorities: settings.sortPriorities,
+            counts: _counts,
+            totalCount: _counts[const StatusFilter.all()] ?? 0,
+            shownCount: _shown,
+            onStatusChange: (value) => unawaited(
+              ref
+                  .read(uiSettingsProvider.notifier)
+                  .setStatusFilter(value.status?.toString() ?? 'all'),
+            ),
+            onGroupByChange: (value) {
+              setState(() => _groupBy = value);
+              unawaited(
+                ref
+                    .read(uiSettingsProvider.notifier)
+                    .setGroupByType(value == groupByType),
+              );
+            },
+            onSortPrioritiesChange: (value) => unawaited(
+              ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
+            ),
+            onSearchChange: _updateSearch,
+            footer: _tools(t, th, locale, limit),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        if (_timeBudget != null && _fits > 0) ...[
+          SliverToBoxAdapter(
+            child: _TimeBudgetSummary(
+              t: t,
+              th: th,
+              totalFitting: _fits,
+              totalFinishable: _finishable,
+              onReset: () => setState(() => _timeBudget = null),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        ],
+        MediaGrid(
+          items: const [],
+          sections: _sections,
+          loading: _loading,
+          error: _items.isEmpty ? _loadError : null,
+          emptyContent: _timeBudget == null
+              ? null
+              : _TimeBudgetEmpty(
+                  t: t,
+                  th: th,
+                  label: formatTimeBudgetChip(_timeBudget!, locale: locale),
+                  onReset: () => setState(() => _timeBudget = null),
+                ),
+          timeBudget: _timeBudget,
+          onRetry: _refresh,
+          onOpen: widget.onOpen,
+          onProgress: _updateProgress,
+          onProgressCommitted: widget.onMediaChanged,
+          onStatusChange: (item, status) {
+            var updated = item.copyWithFields(status: status);
+            if (item.status == MediaStatus.completed &&
+                status != MediaStatus.completed) {
+              updated = writeCardProgress(updated, 0);
+            }
+            _replaceItem(item.id, updated);
+          },
+          onDelete: _removeItem,
+          onEdit: widget.onEdit,
+          onEpisodeStep: (item, watched) => ref
+              .read(optimisticProgressProvider.notifier)
+              .reconcile(item.id, watched),
+        ),
+      ],
+    );
+  }
+
+  void _deriveSections(
+    Translations t,
+    TsundokuTheme th,
+    String locale,
+    UiSettingsState settings,
+    List<PromotedSubcategory> promoted,
+    StatusFilter status,
+    GroupBy group,
+    int? limit,
+  ) {
+    final selected = widget.selectedCategory;
+    final selectedSub = promoted.where((category) => category.id == selected).firstOrNull;
+    final needle = _search.trim().toLowerCase();
+    final matching = <MediaItem>[];
+    final counts = <StatusFilter, int>{
+      for (final status in MediaStatus.values) StatusFilter.of(status): 0,
+    };
+    final typeKeys = <String, String>{};
+    final finishes = <String>{};
+    var total = 0;
+    for (final item in _items) {
+      if (needle.isNotEmpty &&
+          !(_searchIds?.contains(item.id) ??
+              (item.title.toLowerCase().contains(needle) ||
+                  (item.romajiTitle?.toLowerCase().contains(needle) ?? false) ||
+                  (item.franchiseName?.toLowerCase().contains(needle) ??
+                      false)))) {
+        continue;
+      }
+
+      String? typeKey;
+      if (selected != null || group == groupByType) {
+        typeKey =
+            promotedCategoryOfItem(item, promoted)?.id ??
+            ((item.isAnime ?? false) ? searchTypeAnime : item.type.wire);
+        final matches = switch (selected) {
+          null => true,
+          searchTypeAnime => item.isAnime ?? false,
+          _ when selectedSub != null => matchesSubcategory(item, selectedSub),
+          _ => typeKey == selected,
+        };
+        if (!matches) continue;
+        if (selectedSub != null) typeKey = selectedSub.id;
+      }
+
+      total++;
+      final itemStatus = StatusFilter.of(item.status);
+      counts.update(itemStatus, (count) => count + 1);
+      if (!status.isAll && status != itemStatus) continue;
+      if (_timeBudget case final budget?) {
+        if (item.status != MediaStatus.inProgress &&
+            item.status != MediaStatus.planned) {
+          continue;
+        }
+        final fit = evaluateTimeFit(
+          item,
+          budget,
+          settings.bookPageMinutes,
+          settings.mangaChapterMinutes,
+          locale: locale,
+        );
+        if (!fit.fits) continue;
+        if (fit.canFinishNow) finishes.add(item.id);
+      }
+      matching.add(item);
+      if (typeKey != null) typeKeys[item.id] = typeKey;
+    }
+
+    final sorted = sortMediaItems(matching, settings.sortPriorities);
+    final ordered = finishes.isEmpty
+        ? sorted
+        : [
+            ...sorted.where((item) => finishes.contains(item.id)),
+            ...sorted.where((item) => !finishes.contains(item.id)),
+          ];
+    _counts = {...counts, const StatusFilter.all(): total};
+    _fits = _timeBudget == null ? 0 : ordered.length;
+    _finishable = finishes.length;
+    _randomPool = ordered;
+
+    List<MediaItem> clamp(List<MediaItem> items) =>
+        limit != null && items.length > limit ? items.sublist(0, limit) : items;
+    MediaGridSection section(
+      Key key,
+      String title,
+      List<MediaItem> items, {
+      bool inProgress = false,
+    }) {
+      final stale = inProgress ? items.where(isStaleInProgress).length : 0;
+      return (
+        key: key,
+        heading: Row(
+          children: [
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    color: th.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Badge(
+              backgroundColor: th.bgCard,
+              textColor: th.textMuted,
+              label: Text(
+                '${items.length}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (stale > 0 && widget.onOpenStaleBacklog != null)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: _StaleBadge(
+                    t: t,
+                    th: th,
+                    count: stale,
+                    onTap: widget.onOpenStaleBacklog,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        items: clamp(items),
+      );
+    }
+
+    if (group == groupByStatus) {
+      final buckets = <MediaStatus, List<MediaItem>>{};
+      for (final item in ordered) {
+        buckets.putIfAbsent(item.status, () => []).add(item);
+      }
+      _sections = [
+        for (final status in settings.statusGroupOrder)
+          if (buckets[status] case final items?)
+            section(
+              ValueKey(status),
+              statusLabel(status, t),
+              items,
+              inProgress: status == MediaStatus.inProgress,
+            ),
+      ];
+    } else if (group == groupByType) {
+      final buckets = <String, List<MediaItem>>{};
+      final labels = {for (final sub in promoted) sub.id: sub.label};
+      for (final item in ordered) {
+        buckets.putIfAbsent(typeKeys[item.id]!, () => []).add(item);
+      }
+      _sections = [
+        for (final entry in buckets.entries)
+          section(
+            ValueKey((group, entry.key)),
+            labels[entry.key] ?? t['navigation.${entry.key}'] as String,
+            entry.value,
+          ),
+      ];
+    } else if (group == groupByFranchise && ordered.length <= 40) {
+      _sections = [
+        for (final entry in _franchiseGroups(ordered, t).entries)
+          section(ValueKey((group, entry.key)), entry.key, entry.value),
+      ];
+    } else {
+      _sections = [
+        if (ordered.isNotEmpty)
+          (key: null, heading: null, items: clamp(ordered)),
+      ];
+    }
+    _shown = _sections.fold(0, (total, section) => total + section.items.length);
+  }
+
+  Map<String, List<MediaItem>> _franchiseGroups(
+    List<MediaItem> items,
+    Translations t,
+  ) {
+    final groups = <String, List<MediaItem>>{};
+    final prefixes = {
+      for (final item in items)
+        item.id: item.title.split(RegExp(r'[:\-/]')).first.trim(),
+    };
+    final counts = <String, int>{};
+    for (final prefix in prefixes.values) {
+      counts.update(
+        prefix.toLowerCase(),
+        (value) => value + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    final ungrouped = <MediaItem>[];
+    for (final item in items) {
+      final franchise = item.franchiseName?.trim();
+      final prefix = prefixes[item.id]!;
+      if (franchise != null && franchise.isNotEmpty) {
+        groups.putIfAbsent(franchise, () => []).add(item);
+      } else if (prefix.length >= 3 && counts[prefix.toLowerCase()]! > 1) {
+        groups.putIfAbsent(prefix, () => []).add(item);
+      } else {
+        ungrouped.add(item);
+      }
+    }
+    if (ungrouped.isNotEmpty) groups[t.grouping.noFranchise] = ungrouped;
+    return groups;
+  }
+
+  Widget _tools(Translations t, TsundokuTheme th, String locale, int? limit) =>
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TsundokuPopoverMenu<int?>(
+            id: 'library-time-budget',
+            options: [
+              PopoverOption(value: null, label: t.timeBudget.options.all),
+              PopoverOption(value: 15, label: t.timeBudget.options.m15),
+              PopoverOption(value: 30, label: t.timeBudget.options.m30),
+              PopoverOption(value: 45, label: t.timeBudget.options.m45),
+              PopoverOption(value: 60, label: t.timeBudget.options.h1),
+              PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
+              PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
+            ],
+            selected: _timeBudget,
+            onSelect: (value) => setState(() => _timeBudget = value),
+            label: t.timeBudget.filterTitle,
+            placement: PopoverPlacement.bottomStart,
+            openOnHover: true,
+            closeDelay: 220,
+            initiallyOpen: widget.initiallyOpenTimeBudget,
+            trigger: (context, ctx) => _timeBudget == null
+                ? _PanelIconButton(
+                    tooltip: t.timeBudget.filterTitle,
+                    icon: LucideIcons.clock3,
+                    th: th,
+                    showTooltip: !ctx.isOpen,
+                  )
+                : _PanelTextButton(
+                    label: formatTimeBudgetChip(_timeBudget!, locale: locale),
+                    icon: LucideIcons.clock3,
+                    th: th,
+                  ),
+          ),
+          Tooltip(
+            message: t.home.randomPick,
+            child: InkWell(
+              onTap: _pickRandomTitle,
+              borderRadius: BorderRadius.circular(8),
+              child: _PanelIconButton(
+                tooltip: '',
+                icon: LucideIcons.dices,
+                th: th,
+              ),
+            ),
+          ),
+          Tooltip(
+            message: t.home.limitTooltip,
+            child: TextButton(
+              onPressed: () => setState(() {
+                if (widget.selectedCategory == null) {
+                  _compactHome = !_compactHome;
+                } else {
+                  _compactCategory = !_compactCategory;
+                }
+              }),
+              child: Text(
+                limit?.toString() ?? t.home.limitAll,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        if (_search.trim().isNotEmpty)
+            InputChip(
+            label: Text('"${_search.trim()}"'),
+              onDeleted: () => _updateSearch(''),
+              deleteIcon: const Icon(LucideIcons.x, size: 14),
+            ),
+        ],
+      );
+
+  void _replaceItem(String id, MediaItem? updated) {
+    setState(() {
+      _items = [
+        for (final item in _items)
+          if (item.id != id) item else ?updated,
+      ];
+      homeCache.set(homeKey, _items);
+    });
+  }
+
+  Future<void> _updateProgress(String id, int value) async {
+    for (final item in _items) {
+      if (item.id == id) {
+        _replaceItem(id, writeCardProgress(item, value));
+        break;
+      }
+    }
+    await ref.read(apiClientProvider).setProgress(id, value);
   }
 
   Future<void> _removeItem(MediaItem item) async {
-    final prevInProgress = _inProgress;
-    final prevUpNext = _upNext;
-    final prevCompleted = _recentlyCompleted;
-
-    setState(() {
-      _inProgress = _inProgress.where((i) => i.id != item.id).toList();
-      _upNext = _upNext.where((i) => i.id != item.id).toList();
-      _recentlyCompleted =
-          _recentlyCompleted.where((i) => i.id != item.id).toList();
-      homeCache.set(
-          homeKey,
-          HomePayload(
-              inProgress: _inProgress,
-              upNext: _upNext,
-              recentlyCompleted: _recentlyCompleted));
-    });
-
+    _replaceItem(item.id, null);
     final t = ref.read(tProvider);
     try {
       await ref.read(apiClientProvider).deleteMedia(item.id);
       widget.onMediaChanged();
     } catch (_) {
-      setState(() {
-        _inProgress = prevInProgress;
-        _upNext = prevUpNext;
-        _recentlyCompleted = prevCompleted;
-        homeCache.set(
-            homeKey,
-            HomePayload(
-                inProgress: _inProgress,
-                upNext: _upNext,
-                recentlyCompleted: _recentlyCompleted));
-      });
+      if (!mounted) return;
+      if (!_items.any((current) => current.id == item.id)) {
+        setState(() {
+          _items = [..._items, item];
+          homeCache.set(homeKey, _items);
+        });
+      }
       showToast(
         ref,
         ToastOptions(
@@ -968,138 +709,39 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
   }
 
-  void _stepEpisode(MediaItem item, int newWatched) {
-    if (item.type != MediaType.tvshow) return;
-    // Только рефреш идентичности секций (optimistic-стор владеет значением).
-    setState(() {
-      _inProgress = [..._inProgress];
-    });
-  }
-
-  void _handleStatusChange(MediaItem item, MediaStatus newStatus) {
-    setState(() {
-      _inProgress = _inProgress.where((x) => x.id != item.id).toList();
-      _upNext = _upNext.where((x) => x.id != item.id).toList();
-      _recentlyCompleted =
-          _recentlyCompleted.where((x) => x.id != item.id).toList();
-
-      var updated = item.copyWithFields(status: newStatus);
-      if (item.status == MediaStatus.completed &&
-          newStatus != MediaStatus.completed) {
-        updated = writeCardProgress(updated, 0);
-      }
-      if (newStatus == MediaStatus.inProgress) {
-        _inProgress = [updated, ..._inProgress];
-      } else if (newStatus == MediaStatus.planned) {
-        _upNext = [updated, ..._upNext];
-      } else if (newStatus == MediaStatus.completed) {
-        _recentlyCompleted = [updated, ..._recentlyCompleted];
-      }
-      homeCache.set(
-          homeKey,
-          HomePayload(
-              inProgress: _inProgress,
-              upNext: _upNext,
-              recentlyCompleted: _recentlyCompleted));
-    });
-  }
-
-  // ------------------------------------------------------------------
-  // Публичные апдейтеры для панели (setState — protected, вызовы идут из
-  // _ControlPanel).
-  // ------------------------------------------------------------------
-  void updateGroupingMode(String value) {
-    setState(() => _groupByMode = value);
-  }
-
-  void updateCategory(String value) {
-    setState(() => _selectedCategory = value);
-  }
-
-  void updateTimeBudget(int? value) {
-    setState(() => _timeBudget = value);
-  }
-
-  void toggleShowAll() {
-    setState(() => _showAll = !_showAll);
-  }
-
-  void updateSearchQuery(String value) {
-    setState(() {
-      _searchQuery = value;
-      _debouncedSearch = value; // поиск главной без debounce в чипах
-    });
-    // 200ms debounce обновляет debouncedSearch (как $effect в Svelte).
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 200), () {
-      if (mounted) setState(() => _debouncedSearch = value);
-    });
-  }
-
-  void updateSort(String value) {
-    setState(() => _sort = value);
-    if (value == 'oldest' || value == 'rating' || value == 'title') {
-      unawaited(ref.read(uiSettingsProvider.notifier).setSortOption(value));
-    }
-  }
-
-  void resetFilters() {
-    setState(() {
-      _searchQuery = '';
-      _debouncedSearch = '';
-      _selectedCategory = 'all';
-      _timeBudget = null;
-    });
-  }
-
-  /// 🎲 «Что выбрать?»: случайный тайтл с экрана.
   void _pickRandomTitle() {
-    final pool = [..._displayInProgressSafe(), ..._upNextSafe()];
-    final source = pool.isNotEmpty ? pool : _recentlyCompleted;
-    if (source.isEmpty) {
+    final t = ref.read(tProvider);
+    final active = _randomPool
+        .where(
+          (item) =>
+              item.status == MediaStatus.inProgress ||
+              item.status == MediaStatus.planned,
+        )
+        .toList();
+    final pool = active.isEmpty ? _randomPool : active;
+    if (pool.isEmpty) {
       showToast(
         ref,
         ToastOptions(
-          title: ref.read(tProvider).home.randomEmpty,
-          description: ref.read(tProvider).toast.descNoItems,
+          title: t.home.randomEmpty,
+          description: t.toast.descNoItems,
           type: ToastType.warning,
         ),
       );
       return;
     }
-    final pick = source[math.Random().nextInt(source.length)];
+    final pick = pool[math.Random().nextInt(pool.length)];
     showToast(
       ref,
       ToastOptions(
-        title: ref
-            .read(tProvider)
-            .home.randomPickToast(title: pick.title),
-        description: ref.read(tProvider).toast.descActionDone,
+        title: t.home.randomPickToast(title: pick.title),
+        description: t.toast.descActionDone,
       ),
     );
     widget.onOpen(pick);
   }
-
-  // display-списки для рандомайзера (без пересортировки — берём текущие).
-  List<MediaItem> _displayInProgressSafe() => _inProgress
-      .where((item) =>
-          _matchesSearch(item, _debouncedSearch) && _matchesCategory(item))
-      .toList();
-  List<MediaItem> _upNextSafe() => _upNext
-      .where((item) =>
-          _matchesSearch(item, _debouncedSearch) && _matchesCategory(item))
-      .toList();
-
-  /// window-событие tsundoku:random-pick → в Dart вызывает App (контекст-меню
-  /// desktop) через GlobalKey/state — колбек [randomPick] публичный.
-  void randomPick() => _pickRandomTitle();
 }
 
-/// Провайдер-триггер поискового дебаунса (ref.listen в build — заглушка,
-/// реальный debounce в _SearchDelegate ниже).
-final _homeSearchDebounceProvider = Provider<int>((ref) => 0);
-
-/// 🕸 stale-бейдж: amber-кнопка «N устаревших».
 class _StaleBadge extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1121,12 +763,15 @@ class _StaleBadge extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: 10, vertical: 4), // px-2.5 py-1
+            horizontal: 10,
+            vertical: 4,
+          ), // px-2.5 py-1
           decoration: BoxDecoration(
             color: const Color(0x1AF59E0B), // bg-amber-500/10
             borderRadius: BorderRadius.circular(999), // rounded-full
             border: Border.all(
-                color: const Color(0x4DF59E0B)), // border-amber-500/30
+              color: const Color(0x4DF59E0B),
+            ), // border-amber-500/30
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1170,13 +815,16 @@ class _TimeBudgetSummary extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // px-4 py-2.5
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ), // px-4 py-2.5
         decoration: BoxDecoration(
           color: th.accent.withAlpha(26), // bg-accent/10
           borderRadius: BorderRadius.circular(12), // rounded-xl
           border: Border.all(
-              color: th.accent.withAlpha(77)), // border-accent/30
+            color: th.accent.withAlpha(77),
+          ), // border-accent/30
         ),
         child: Row(
           children: [
@@ -1187,13 +835,19 @@ class _TimeBudgetSummary extends StatelessWidget {
                 color: th.accent.withAlpha(51), // bg-accent/20
                 borderRadius: BorderRadius.circular(8), // rounded-lg
               ),
-              child: const Icon(LucideIcons.clock3,
-                  size: 14, color: Color(0xFFA5B4FC)),
+              child: const Icon(
+                LucideIcons.clock3,
+                size: 14,
+                color: Color(0xFFA5B4FC),
+              ),
             ),
             const SizedBox(width: 8), // gap-2
             Expanded(
               child: Text(
-                t.timeBudget.summary(fitting: totalFitting, finishable: totalFinishable),
+                t.timeBudget.summary(
+                  fitting: totalFitting,
+                  finishable: totalFinishable,
+                ),
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -1285,7 +939,9 @@ class _TimeBudgetEmpty extends StatelessWidget {
             onTap: onReset,
             child: Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 6), // px-4 py-1.5
+                horizontal: 16,
+                vertical: 6,
+              ), // px-4 py-1.5
               decoration: BoxDecoration(
                 color: th.accent, // bg-accent
                 borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -1308,331 +964,6 @@ class _TimeBudgetEmpty extends StatelessWidget {
 
 /// Панель управления главной: группировка/категории/время/рандом + счётчик +
 /// поиск/лимит/сортировка + чипы фильтров.
-class _ControlPanel extends ConsumerWidget {
-  final _HomeViewState state;
-  final Translations t;
-  final TsundokuTheme th;
-  final int filteredTotal;
-  final bool hasActiveFilters;
-  final int staleCount;
-
-  const _ControlPanel({
-    required this.state,
-    required this.t,
-    required this.th,
-    required this.filteredTotal,
-    required this.hasActiveFilters,
-    required this.staleCount,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = this.state;
-
-    final groupingOptions = <PopoverOption<String>>[
-      PopoverOption(
-          value: homeGroupStatus,
-          label: t.home.groupByStatus,
-          leading: groupModeIcon(homeGroupStatus)),
-      PopoverOption(
-          value: homeGroupType,
-          label: t.home.groupByType,
-          leading: groupModeIcon(homeGroupType)),
-      PopoverOption(
-          value: homeGroupNone,
-          label: t.home.groupNone,
-          leading: groupModeIcon(homeGroupNone)),
-    ];
-
-    final promoted = ref.watch(navigationCategoriesProvider);
-    final categoryOptions = <PopoverOption<String>>[
-      PopoverOption(value: 'all', label: t.home.allCategories),
-      for (final sub in promoted
-          .where((s) => promotedParentType(s) == 'anime'))
-        PopoverOption(value: sub.id, label: sub.label),
-      PopoverOption(value: 'anime', label: t.navigation.anime),
-      PopoverOption(value: 'manga', label: t.navigation.manga),
-      PopoverOption(value: 'game', label: t.navigation.game),
-      PopoverOption(value: 'movie', label: t.navigation.movie),
-      PopoverOption(value: 'tvshow', label: t.navigation.tvshow),
-      PopoverOption(value: 'book', label: t.navigation.book),
-      for (final sub in promoted.where((s) =>
-          ['book', 'manga', 'game', 'movie', 'tvshow']
-              .contains(promotedParentType(s))))
-        PopoverOption(value: sub.id, label: sub.label),
-    ];
-
-    final timeBudgetOptions = <PopoverOption<int?>>[
-      PopoverOption(value: null, label: t.timeBudget.options.all),
-      PopoverOption(value: 15, label: t.timeBudget.options.m15),
-      PopoverOption(value: 30, label: t.timeBudget.options.m30),
-      PopoverOption(value: 45, label: t.timeBudget.options.m45),
-      PopoverOption(value: 60, label: t.timeBudget.options.h1),
-      PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
-      PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
-    ];
-
-    final sortOptions = <PopoverOption<String>>[
-      PopoverOption(value: 'updated', label: t.sort.updated, leading: homeSortIcon('updated')),
-      PopoverOption(value: 'created', label: t.sort.created, leading: homeSortIcon('created')),
-      PopoverOption(value: 'oldest', label: t.sort.oldest, leading: homeSortIcon('oldest')),
-      PopoverOption(value: 'rating', label: t.sort.rating, leading: homeSortIcon('rating')),
-      PopoverOption(value: 'title', label: t.sort.title, leading: homeSortIcon('title')),
-    ];
-
-    String categoryLabel(String value) {
-      for (final option in categoryOptions) {
-        if (option.value == value) return option.label;
-      }
-      return value;
-    }
-
-    final pad = MediaQuery.sizeOf(context).width >= 640 ? 14.0 : 12.0;
-
-    return Container(
-      padding: EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-        color: th.bgSurface, // #12151c
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: th.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.slidersHorizontal,
-                      size: 16,
-                      color: th.textMuted,
-                    ),
-                    const SizedBox(width: 8),
-                    // Группировка.
-                    TsundokuPopoverMenu<String>(
-                      id: 'home-grouping',
-                      options: groupingOptions,
-                      selected: state._groupByMode,
-                      onSelect: (value) {
-                        state.updateGroupingMode(value);
-                        unawaited(ref
-                            .read(uiSettingsProvider.notifier)
-                            .setGroupByType(value == homeGroupType));
-                      },
-                      label: t.home.grouping,
-                      placement: PopoverPlacement.bottomStart,
-                      openOnHover: true,
-                      closeDelay: 220,
-                      trigger: (context, ctx) => _PanelIconButton(
-                        tooltip: t.home.grouping,
-                        icon: groupModeIcon(state._groupByMode),
-                        th: th,
-                        showTooltip: !ctx.isOpen,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Категории.
-                    TsundokuPopoverMenu<String>(
-                      id: 'home-category',
-                      options: categoryOptions,
-                      selected: state._selectedCategory,
-                      onSelect: (value) => state.updateCategory(value),
-                      label: t.home.categories,
-                      placement: PopoverPlacement.bottomStart,
-                      openOnHover: true,
-                      closeDelay: 220,
-                      trigger: (context, ctx) => _PanelTextButton(
-                        label: categoryLabel(state._selectedCategory),
-                        th: th,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Фильтр времени.
-                    TsundokuPopoverMenu<int?>(
-                      id: 'home-time-budget',
-                      options: timeBudgetOptions,
-                      selected: state._timeBudget,
-                      onSelect: (value) => state.updateTimeBudget(value),
-                      label: t.timeBudget.filterTitle,
-                      placement: PopoverPlacement.bottomStart,
-                      openOnHover: true,
-                      closeDelay: 220,
-                      initiallyOpen: state.widget.initiallyOpenTimeBudget,
-                      trigger: (context, ctx) => state._timeBudget != null
-                          ? _PanelTextButton(
-                              label: formatTimeBudgetChip(state._timeBudget!,
-                                  locale: ref.watch(i18nProvider).wire),
-                              icon: LucideIcons.clock3,
-                              th: th,
-                            )
-                          : _PanelIconButton(
-                              tooltip: t.timeBudget.filterTitle,
-                              icon: LucideIcons.clock3,
-                              th: th,
-                              showTooltip: !ctx.isOpen,
-                            ),
-                    ),
-                    const SizedBox(width: 8),
-                    // 🎲 Случайный тайтл.
-                    Tooltip(
-                      message: t.home.randomPick,
-                      child: GestureDetector(
-                        onTap: state.randomPick,
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: th.bgElevated,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: Colors.white.withAlpha(26)), // white/10
-                          ),
-                          child: Icon(
-                            LucideIcons.dices,
-                            size: 16,
-                            color: th.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Счётчик по центру.
-              if (!state._loading && state._loadError == null)
-                TsundokuTotalBadge(total: filteredTotal)
-              else
-                const SizedBox.shrink(),
-              // Поиск + лимит + сортировка.
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: _HomeSearchField(state: state, th: th),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Лимит секций: role="switch".
-                    Tooltip(
-                      message: t.home.limitTooltip,
-                      child: GestureDetector(
-                        onTap: state.toggleShowAll,
-                        child: Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: state._showAll
-                                ? const Color(0x336366F1) // bg-indigo-500/20
-                                : th.bgElevated,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: state._showAll
-                                  ? const Color(0x996366F1) // indigo-500/60
-                                  : Colors.white.withAlpha(26), // white/10
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              state._showAll
-                                  ? t.home.limitAll
-                                  : '${state._sectionLimit}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: state._showAll
-                                    ? const Color(0xFFA5B4FC) // indigo-300
-                                    : th.textPrimary, // text-ink
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TsundokuPopoverMenu<String>(
-                      id: 'home-sort',
-                      options: sortOptions,
-                      selected: state._sort,
-                      onSelect: (value) => state.updateSort(value),
-                      label: t.sort.label,
-                      placement: PopoverPlacement.bottomEnd,
-                      openOnHover: true,
-                      closeDelay: 220,
-                      trigger: (context, ctx) => _PanelIconButton(
-                        tooltip: t.sort.label,
-                        icon: homeSortIcon(state._sort),
-                        th: th,
-                        showTooltip: !ctx.isOpen,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          // Чипы активных фильтров.
-          if (hasActiveFilters)
-            Container(
-              margin: const EdgeInsets.only(top: 8), // pt-2
-              padding: const EdgeInsets.only(top: 8),
-              decoration: const BoxDecoration(
-                border: Border(
-                    top: BorderSide(color: Color(0x0DFFFFFF))), // white/5
-              ),
-              child: Wrap(
-                spacing: 8, // gap-2
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (state._debouncedSearch.isNotEmpty)
-                    _FilterChip(
-                      th: th,
-                      icon: LucideIcons.search,
-                      label: '"${state._debouncedSearch}"',
-                      onRemove: () => state.resetFilters(),
-                    ),
-                  if (state._selectedCategory != 'all')
-                    _FilterChip(
-                      th: th,
-                      label: categoryLabel(state._selectedCategory),
-                      accent: true,
-                      onRemove: () => state.updateCategory('all'),
-                    ),
-                  if (state._timeBudget != null)
-                    _FilterChip(
-                      th: th,
-                      label:
-                          '⏱ ${formatTimeBudgetChip(state._timeBudget!, locale: ref.watch(i18nProvider).wire)}',
-                      indigo: true,
-                      onRemove: () => state.updateTimeBudget(null),
-                    ),
-                  GestureDetector(
-                    onTap: state.resetFilters,
-                    child: Text(
-                      t.home.resetFilters,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        color: th.textMuted, // text-muted
-                        decoration: TextDecoration.underline, // underline
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Панельные кнопки: bg-field border-white/10 rounded-lg h-9 (icon 18 /
-/// text-xs font-semibold + ChevronDown).
 class _PanelIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -1661,10 +992,7 @@ class _PanelIconButton extends StatelessWidget {
       ),
     );
     if (showTooltip && tooltip.isNotEmpty) {
-      return Tooltip(
-        message: tooltip,
-        child: body,
-      );
+      return Tooltip(message: tooltip, child: body);
     }
     return body;
   }
@@ -1707,123 +1035,6 @@ class _PanelTextButton extends StatelessWidget {
             Icon(LucideIcons.chevronDown, size: 14, color: th.textMuted),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Чип фильтра с ✕.
-class _FilterChip extends StatelessWidget {
-  final TsundokuTheme th;
-  final String label;
-  final IconData? icon;
-  final bool accent;
-  final bool indigo;
-  final VoidCallback onRemove;
-
-  const _FilterChip({
-    required this.th,
-    required this.label,
-    required this.onRemove,
-    this.icon,
-    this.accent = false,
-    this.indigo = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final border = indigo
-        ? const Color(0x4D6366F1) // indigo-500/30
-        : accent
-            ? th.accent.withAlpha(77) // accent/30
-            : Colors.white.withAlpha(26); // white/10
-    final bg = indigo
-        ? const Color(0x266366F1) // indigo-500/15
-        : accent
-            ? th.accent.withAlpha(38) // accent/15
-            : Colors.white.withAlpha(13); // white/5
-    final fg = indigo
-        ? const Color(0xFFA5B4FC) // indigo-300
-        : accent
-            ? th.accentSoft // text-accent-soft
-            : const Color(0xFFCBD5E1); // text-slate-300
-
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // px-2.5 py-1
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6), // rounded-md
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: fg),
-            const SizedBox(width: 4), // gap-1
-          ],
-          Text(label, style: TextStyle(fontSize: 12, color: fg)),
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: onRemove,
-            child: Text(
-              '✕',
-              style: TextStyle(fontSize: 12, color: fg),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Поле поиска главной: 200ms debounce → debouncedSearch.
-class _HomeSearchField extends StatefulWidget {
-  final _HomeViewState state;
-  final TsundokuTheme th;
-
-  const _HomeSearchField({required this.state, required this.th});
-
-  @override
-  State<_HomeSearchField> createState() => _HomeSearchFieldState();
-}
-
-class _HomeSearchFieldState extends State<_HomeSearchField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.state._searchQuery);
-  Timer? _debounce;
-
-  @override
-  void didUpdateWidget(_HomeSearchField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.state._searchQuery != oldWidget.state._searchQuery &&
-        widget.state._searchQuery != _controller.text) {
-      _controller.text = widget.state._searchQuery;
-    }
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final th = widget.th;
-    final hint =
-        widget.state.ref.read(tProvider).home.searchPlaceholder;
-    return TsundokuTextField(
-      controller: _controller,
-      height: 36,
-      onChanged: widget.state.updateSearchQuery,
-      placeholder: hint,
-      prefixIcon: Icon(
-        LucideIcons.search,
-        size: 16,
-        color: th.textMuted,
       ),
     );
   }

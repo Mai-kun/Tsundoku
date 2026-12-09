@@ -143,7 +143,19 @@ internal static class SettingsJsoncComposer
         sb.AppendLine("        // Группировка по умолчанию: \"status\" | \"type\" | \"none\".");
         sb.AppendLine("        \"defaultGroupBy\": " + Quote(view.DefaultGroupBy) + ',');
         sb.AppendLine("        // Ограничивать ряды полок на главном экране.");
-        sb.AppendLine("        \"homeClampRows\": " + Flag(view.HomeClampRows));
+        sb.Append("        \"homeClampRows\": " + Flag(view.HomeClampRows));
+        if (view.SortPriorities is { } priorities)
+        {
+            sb.AppendLine(",");
+            sb.Append("        \"sortPriorities\": " +
+                Indent(priorities, UnifiedSettingsJsonContext.Default.ListSortPriorityRuleSetting, 8));
+        }
+        if (view.StatusGroupOrder is { } order)
+        {
+            sb.AppendLine(",");
+            sb.Append("        \"statusGroupOrder\": " + Indent(order, 8));
+        }
+        sb.AppendLine();
         sb.AppendLine("    }");
 
         sb.AppendLine("}");

@@ -1,13 +1,18 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/i18n/index.dart';
+import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
+import '../../shared/utils/ui_settings.dart';
 import '../../views/category_model.dart';
 
 const double _popoverEdge = 8;
@@ -232,7 +237,7 @@ class _SortTriggerButton extends StatelessWidget {
   }
 }
 
-class _SortPopoverPanel extends StatelessWidget {
+class _SortPopoverPanel extends ConsumerStatefulWidget {
   final List<SortRule> priorities;
   final ValueChanged<List<SortRule>> onChanged;
   final Translations t;
@@ -244,6 +249,15 @@ class _SortPopoverPanel extends StatelessWidget {
     required this.t,
     required this.th,
   });
+
+  @override
+  ConsumerState<_SortPopoverPanel> createState() => _SortPopoverPanelState();
+}
+
+class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
+  bool _showStatuses = false;
+  List<SortRule> get priorities => widget.priorities;
+  ValueChanged<List<SortRule>> get onChanged => widget.onChanged;
 
   bool get _isDefault {
     if (priorities.length != defaultSortPriorities.length) return false;
@@ -277,6 +291,12 @@ class _SortPopoverPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = widget.t;
+    final th = widget.th;
+    final order = ref.watch(
+      uiSettingsProvider.select((s) => s.statusGroupOrder),
+    );
+    final settings = ref.read(uiSettingsProvider.notifier);
     var activeRank = 0;
     final ranks = <int?>[
       for (final rule in priorities) rule.enabled ? ++activeRank : null,
@@ -301,43 +321,115 @@ class _SortPopoverPanel extends StatelessWidget {
               _SortPopoverHeader(
                 title: t.sort.priorityTitle,
                 resetLabel: t.sort.reset,
-                canReset: !_isDefault,
-                onReset: () => onChanged(defaultSortPriorities),
+                canReset: _showStatuses
+                    ? !const ListEquality<MediaStatus>().equals(
+                        order,
+                        defaultStatusGroupOrder,
+                      )
+                    : !_isDefault,
+                onReset: () {
+                  if (_showStatuses) {
+                    unawaited(
+                      settings.setStatusGroupOrder(defaultStatusGroupOrder),
+                    );
+                  } else {
+                    onChanged(defaultSortPriorities);
+                  }
+                },
                 th: th,
               ),
               const SizedBox(height: 10),
-              Container(height: 1, color: th.borderSubtle),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: false, label: Text(t.sort.titlesTab)),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(t.sort.statusGroupsOrder),
+                  ),
+                ],
+                selected: {_showStatuses},
+                onSelectionChanged: (value) =>
+                    setState(() => _showStatuses = value.single),
+              ),
               const SizedBox(height: 10),
               Flexible(
-                child: SingleChildScrollView(
-                  child: ReorderableListView.builder(
-                    shrinkWrap: true,
-                    buildDefaultDragHandles: false,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: priorities.length,
-                    onReorderItem: _handleReorder,
-                    proxyDecorator: (child, index, animation) => Material(
-                      color: th.bgElevated,
-                      elevation: 8,
-                      shadowColor: Colors.black.withAlpha(140),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(TsundokuPalette.radiusField),
-                        side: BorderSide(color: th.accent),
+                child: ReorderableListView.builder(
+                  key: ValueKey(_showStatuses),
+                  shrinkWrap: true,
+                  primary: false,
+                  buildDefaultDragHandles: false,
+                  itemExtent: 44,
+                  itemCount: _showStatuses ? order.length : priorities.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    if (_showStatuses) {
+                      final next = List<MediaStatus>.of(order);
+                      final moved = next.removeAt(oldIndex);
+                      next.insert(newIndex, moved);
+                      unawaited(settings.setStatusGroupOrder(next));
+                    } else {
+                      _handleReorder(oldIndex, newIndex);
+                    }
+                  },
+                  proxyDecorator: (child, index, animation) => Material(
+                    color: th.bgElevated,
+                    elevation: 8,
+                    shadowColor: Colors.black.withAlpha(140),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        TsundokuPalette.radiusField,
                       ),
-                      child: child,
+                      side: BorderSide(color: th.accent),
                     ),
-                    itemBuilder: (context, index) => _SortPriorityRow(
-                      key: ValueKey<SortCriterion>(priorities[index].criterion),
-                      index: index,
-                      rule: priorities[index],
-                      activeRank: ranks[index],
-                      onToggleEnabled: () => _toggleEnabled(index),
-                      onToggleDirection: () => _toggleDirection(index),
-                      t: t,
-                      th: th,
-                    ),
+                    child: child,
                   ),
+                  itemBuilder: (context, index) => _showStatuses
+                      ? ReorderableDragStartListener(
+                          key: ValueKey(order[index]),
+                          index: index,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.grab,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.gripVertical,
+                                    size: 16,
+                                    color: th.textMuted,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      statusLabel(order[index], t),
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        color: th.textPrimary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      : _SortPriorityRow(
+                          key: ValueKey<SortCriterion>(
+                            priorities[index].criterion,
+                          ),
+                          index: index,
+                          rule: priorities[index],
+                          activeRank: ranks[index],
+                          onToggleEnabled: () => _toggleEnabled(index),
+                          onToggleDirection: () => _toggleDirection(index),
+                          t: t,
+                          th: th,
+                        ),
                 ),
               ),
             ],

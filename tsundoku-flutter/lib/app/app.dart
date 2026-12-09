@@ -51,7 +51,6 @@ import '../shared/utils/app_exit.dart';
 import '../shared/utils/ui_settings.dart';
 import '../views/calendar_view.dart';
 import '../views/category_model.dart';
-import '../views/category_view.dart';
 import '../views/goals_view.dart';
 import '../views/history_view.dart';
 import '../views/home_view.dart';
@@ -127,8 +126,7 @@ class _AppRouter extends ConsumerStatefulWidget {
 class _AppRouterState extends ConsumerState<_AppRouter> {
   AppView _activeView = AppViews.home;
   AppView _renderedView = AppViews.home;
-  // ignore: unused_field
-  Category? _activeCategory; // switchView пишет; читается в категорийной ветке роутинга
+  Category? _activeCategory;
   String? _selectedMediaId; // MediaDetailView — Фаза 4
   MediaItem? _selectedMediaItem;
   String? _selectedListId;
@@ -180,11 +178,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         if (params.containsKey('view')) {
           final v = params['view']!;
           _activeView = v;
-          _renderedView = v;
-          if (_isCategory(v)) _activeCategory = v;
-          if (!_isTransientView(v) && !_cachedViewKeys.contains(v)) {
-            _cachedViewKeys.add(v);
-          }
+          switchView(v);
         }
         if (params.containsKey('mediaId')) {
           _selectedMediaId = params['mediaId'];
@@ -338,13 +332,16 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   bool _isCategory(AppView view) => _categories.contains(view);
 
+  String _cachedKey(AppView view) => _isCategory(view) ? AppViews.home : view;
+
   /// Single entry point for changing views.
   void switchView(AppView view) {
-    if (_isCategory(view)) {
-      _activeCategory = view;
+    final key = _cachedKey(view);
+    if (key == AppViews.home) {
+      _activeCategory = view == AppViews.home ? null : view;
     }
-    if (!_isTransientView(view) && !_cachedViewKeys.contains(view)) {
-      _cachedViewKeys.add(view);
+    if (!_isTransientView(view) && !_cachedViewKeys.contains(key)) {
+      _cachedViewKeys.add(key);
     }
     _renderedView = view;
   }
@@ -770,33 +767,14 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
             padding: const EdgeInsets.all(24),
             sliver: HomeView(
               key: const ValueKey('home'),
-              refreshKey: _mediaRevision,
-              onOpen: openDetail,
-              onMediaChanged: mediaChanged,
-              onOpenStaleBacklog: () =>
-                  setState(() => _isStaleBacklogOpen = true),
-              initiallyOpenTimeBudget: _initiallyOpenTimeBudget,
-            ),
-          ),
-        ],
-      );
-    }
-    if (_isCategory(viewKey)) {
-      return CustomScrollView(
-        key: ValueKey('scroll-cat-$viewKey'),
-        controller: _controllerFor(viewKey),
-        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(24),
-            sliver: CategoryView(
-              key: ValueKey(viewKey),
-              category: viewKey,
-              active: _renderedView == viewKey,
+              selectedCategory: _activeCategory,
               refreshKey: _mediaRevision,
               onOpen: openDetail,
               onMediaChanged: mediaChanged,
               onEdit: (item) => openCreate(item),
+              onOpenStaleBacklog: () =>
+                  setState(() => _isStaleBacklogOpen = true),
+              initiallyOpenTimeBudget: _initiallyOpenTimeBudget,
             ),
           ),
         ],
@@ -964,7 +942,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     final dropPrompt = ref.watch(dropPromptStateProvider);
 
     final Widget? transientView = _buildTransientView(rendered);
-    final int activeIndex = _cachedViewKeys.indexOf(rendered);
+    final int activeIndex = _cachedViewKeys.indexOf(_cachedKey(rendered));
     final Widget mainContent = Stack(
       fit: StackFit.expand,
       children: [

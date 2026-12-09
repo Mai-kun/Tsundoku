@@ -1604,6 +1604,7 @@ class _Translations$library$ru extends Translations$library$en {
 	@override String get emptyHint => 'Попробуйте изменить фильтры или добавьте первый тайтл.';
 	@override String get emptyTitle => 'Ничего не найдено';
 	@override String get filtersLabel => 'Фильтры библиотеки';
+	@override String get searchPlaceholder => 'Поиск по библиотеке';
 
 	/// Toolbar badge showing total matching library titles ({count})
 	@override String resultCount({required num count}) => 'Всего: ${count}';
@@ -1845,6 +1846,8 @@ class _Translations$sort$ru extends Translations$sort$en {
 	@override String get title => 'По алфавиту';
 	@override String get updated => 'По активности';
 	@override String get priorityTitle => 'Приоритет сортировки';
+	@override String get titlesTab => 'Тайтлы';
+	@override String get statusGroupsOrder => 'Порядок статусов';
 	@override String get reset => 'Сбросить';
 	@override String get descending => 'По убыванию';
 	@override String get ascending => 'По возрастанию';
@@ -5320,6 +5323,7 @@ extension on TranslationsRu {
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
 			'library.filtersLabel' => 'Фильтры библиотеки',
+			'library.searchPlaceholder' => 'Поиск по библиотеке',
 			'library.resultCount' => ({required num count}) => 'Всего: ${count}',
 			'library.resultCountWithShown' => ({required num total, required num shown}) => 'Всего: ${total} (показано ${shown})',
 			'navigation.anime' => 'Аниме',
@@ -5791,6 +5795,8 @@ extension on TranslationsRu {
 			'sort.title' => 'По алфавиту',
 			'sort.updated' => 'По активности',
 			'sort.priorityTitle' => 'Приоритет сортировки',
+			'sort.titlesTab' => 'Тайтлы',
+			'sort.statusGroupsOrder' => 'Порядок статусов',
 			'sort.reset' => 'Сбросить',
 			'sort.descending' => 'По убыванию',
 			'sort.ascending' => 'По возрастанию',
@@ -5808,11 +5814,11 @@ extension on TranslationsRu {
 			'sort.shortCriteria.progress' => 'Прогресс',
 			'staleTriage.actionDrop' => 'Бросить',
 			'staleTriage.actionFocus' => 'В фокус',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.actionOnHold' => 'На паузу',
 			'staleTriage.actionToPlanned' => 'В планы',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Без активности: ${days} дн. (с ${date})',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.foundCount' => ({required num count}) => 'Найдено висяков: ${count}',
 			'staleTriage.staleBadge' => 'без активности >180 дн.',
 			'staleTriage.staleCountBadge' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} без активности >180 дн.', many: '${count} без активности >180 дн.', one: '${count} без активности >180 дн.', other: '${count} без активности >180 дн.', zero: '${count} без активности >180 дн.', ), 
@@ -6322,11 +6328,11 @@ extension on TranslationsRu {
 			'views.smartUnitPages' => 'стр.',
 			'views.smartYearFrom' => 'Год от',
 			'views.smartYearTo' => 'Год до',
+			_ => null,
+		} ?? switch (path) {
 			'views.statusPrefix' => 'Статус:',
 			'views.storageMigrate' => 'Перенести текущую базу и обложки',
 			'views.storageTitle' => 'Где хранить данные?',
-			_ => null,
-		} ?? switch (path) {
 			'views.tabActivity' => 'Активность',
 			'views.tabChronicle' => 'Хроника',
 			'views.titleAdded' => 'Тайтл добавлен',

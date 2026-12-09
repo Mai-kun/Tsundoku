@@ -11,7 +11,6 @@ import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
-import 'package:tsundoku_flutter/views/category_view.dart';
 import 'package:tsundoku_flutter/views/goals_view.dart';
 import 'package:tsundoku_flutter/views/history_view.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
@@ -295,66 +294,58 @@ class _CapturingStubAdapter implements HttpClientAdapter {
         ]),
         'releaseDate': '2023-09-29',
       };
-    } else if (p.contains('/api/media') && options.queryParameters['status'] != null) {
-      final status = options.queryParameters['status'].toString();
-      if (status == '1') {
-        data = <dynamic>[
-          {
-            'id': 'm1',
-            'type': 'anime',
-            'title': 'Sousou no Frieren',
-            'status': 1,
-            'currentEpisode': 18,
-            'totalEpisodes': 28,
-            'score': 9,
-            'externalRating': 9.1,
-            'externalSource': 'anilist',
-            'releaseDate': '2023-09-29',
-            'createdAt': '2024-01-01T00:00:00Z',
-            'updatedAt': '2024-01-05T00:00:00Z',
-          },
-          {
-            'id': 'm2',
-            'type': 'game',
-            'title': 'Elden Ring',
-            'status': 1,
-            'score': 10,
-            'externalRating': 9.5,
-            'externalSource': 'steam',
-            'createdAt': '2024-01-01T00:00:00Z',
-            'updatedAt': '2024-01-04T00:00:00Z',
-          },
-        ];
-      } else if (status == '2') {
-        data = <dynamic>[
-          {
-            'id': 'm3',
-            'type': 'book',
-            'title': 'Dune',
-            'status': 2,
-            'currentPage': 320,
-            'totalPages': 600,
-            'score': 8,
-            'externalRating': 8.7,
-            'createdAt': '2024-01-01T00:00:00Z',
-            'updatedAt': '2024-01-02T00:00:00Z',
-          },
-        ];
-      } else {
-        data = <dynamic>[
-          {
-            'id': 'm4',
-            'type': 'movie',
-            'title': 'Interstellar',
-            'status': 3,
-            'score': 10,
-            'externalRating': 8.7,
-            'externalSource': 'tmdb',
-            'createdAt': '2024-01-01T00:00:00Z',
-            'updatedAt': '2024-01-03T00:00:00Z',
-          },
-        ];
-      }
+    } else if (p == '/api/media' && options.queryParameters.containsKey('offset')) {
+      data = <dynamic>[
+        {
+          'id': 'm1',
+          'type': 'tvshow',
+          'isAnime': true,
+          'title': 'Sousou no Frieren',
+          'status': 1,
+          'currentEpisode': 18,
+          'totalEpisodes': 28,
+          'score': 9,
+          'externalRating': 9.1,
+          'externalSource': 'anilist',
+          'releaseDate': '2023-09-29',
+          'createdAt': '2024-01-01T00:00:00Z',
+          'updatedAt': '2024-01-05T00:00:00Z',
+        },
+        {
+          'id': 'm2',
+          'type': 'game',
+          'title': 'Elden Ring',
+          'status': 1,
+          'score': 10,
+          'externalRating': 9.5,
+          'externalSource': 'steam',
+          'createdAt': '2024-01-01T00:00:00Z',
+          'updatedAt': '2024-01-04T00:00:00Z',
+        },
+        {
+          'id': 'm3',
+          'type': 'book',
+          'title': 'Dune',
+          'status': 2,
+          'currentPage': 320,
+          'totalPages': 600,
+          'score': 8,
+          'externalRating': 8.7,
+          'createdAt': '2024-01-01T00:00:00Z',
+          'updatedAt': '2024-01-02T00:00:00Z',
+        },
+        {
+          'id': 'm4',
+          'type': 'movie',
+          'title': 'Interstellar',
+          'status': 3,
+          'score': 10,
+          'externalRating': 8.7,
+          'externalSource': 'tmdb',
+          'createdAt': '2024-01-01T00:00:00Z',
+          'updatedAt': '2024-01-03T00:00:00Z',
+        },
+      ];
     }
     return ResponseBody.fromString(
       jsonEncode(data),
@@ -395,6 +386,7 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = _CapturingStubAdapter();
     final api = TsundokuApi(dio);
+    final category = child is HomeView ? child.selectedCategory : null;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -410,12 +402,12 @@ void main() {
             child: AppShell(
               noPadding: noPadding,
               sidebar: Sidebar(
-                activeView: 'home',
+                activeView: category ?? 'home',
                 onNavigate: (_) {},
                 onCreate: () {},
               ),
               header: Header(
-                title: 'Tsundoku',
+                title: category == 'anime' ? 'Аниме' : 'Tsundoku',
                 onSearch: () {},
               ),
               slivers: isSliver ? [child] : null,
@@ -428,6 +420,13 @@ void main() {
 
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
+    }
+    if (child is HomeView) {
+      final context = tester.element(find.byType(HomeView));
+      await tester.runAsync(() => precacheImage(
+        const AssetImage('assets/images/placeholder-404.jpg'), context,
+      ));
+      await tester.pump();
     }
 
     await expectLater(
@@ -453,8 +452,8 @@ void main() {
     await goldenScreenshot(
       tester,
       isSliver: true,
-      child: CategoryView(
-        category: 'anime',
+      child: HomeView(
+        selectedCategory: 'anime',
         refreshKey: 0,
         onOpen: (_) {},
         onMediaChanged: () {},

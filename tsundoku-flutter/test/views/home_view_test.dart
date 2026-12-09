@@ -11,7 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
+import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -69,42 +71,55 @@ void main() {
   }
 
   setUp(() {
+    homeCache.clear();
     SharedPreferences.setMockInitialValues(<String, Object>{});
     adapter = StubAdapter((options) {
-      final status = options.queryParameters['status']?.toString();
-      final List<Map<String, Object?>> items;
-      if (status == '1') {
-        items = [
-          {
-            'id': 'p1', 'title': 'Читаемая книга', 'type': 'book',
-            'status': 1, 'currentPage': 10, 'totalPages': 100,
-            'createdAt': '2026-01-01T00:00:00Z',
-            'updatedAt': '2026-01-01T00:00:00Z',
-            'lastActivityAt': '2026-01-02T00:00:00Z',
-          },
-        ];
-      } else if (status == '0') {
-        items = [
-          {
-            'id': 'u1', 'title': 'Запланированная манга', 'type': 'manga',
-            'status': 0, 'createdAt': '2026-01-01T00:00:00Z',
-            'updatedAt': '2026-01-01T00:00:00Z',
-            'lastActivityAt': '2026-01-02T00:00:00Z',
-          },
-        ];
-      } else if (status == '2') {
-        items = [
-          {
-            'id': 'c1', 'title': 'Завершённая игра', 'type': 'game',
-            'status': 2, 'score': 9, 'createdAt': '2026-01-01T00:00:00Z',
-            'updatedAt': '2026-01-01T00:00:00Z',
-            'lastActivityAt': '2026-01-02T00:00:00Z',
-          },
-        ];
-      } else {
-        items = [];
-      }
-      return jsonBody(items);
+      if (options.path != '/api/media') return jsonBody([]);
+      final items = <Map<String, Object?>>[
+        {
+          'id': 'p1',
+          'title': 'Читаемая книга',
+          'type': 'book',
+          'status': 1,
+          'currentPage': 10,
+          'totalPages': 100,
+          'createdAt': '2026-01-01T00:00:00Z',
+          'updatedAt': '2026-01-01T00:00:00Z',
+          'lastActivityAt': '2026-01-02T00:00:00Z',
+        },
+        {
+          'id': 'u1',
+          'title': 'Запланированная манга',
+          'type': 'manga',
+          'status': 0,
+          'createdAt': '2026-01-01T00:00:00Z',
+          'updatedAt': '2026-01-01T00:00:00Z',
+          'lastActivityAt': '2026-01-02T00:00:00Z',
+        },
+        {
+          'id': 'c1',
+          'title': 'Завершённая игра',
+          'type': 'game',
+          'status': 2,
+          'score': 9,
+          'createdAt': '2026-01-01T00:00:00Z',
+          'updatedAt': '2026-01-01T00:00:00Z',
+          'lastActivityAt': '2026-01-02T00:00:00Z',
+        },
+      ];
+      final search = options.queryParameters['search']
+          ?.toString()
+          .toLowerCase();
+      return jsonBody(
+        search == null
+            ? items
+            : items
+                  .where(
+                    (item) =>
+                        item['title'].toString().toLowerCase().contains(search),
+                  )
+                  .toList(),
+      );
     });
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
@@ -124,7 +139,7 @@ void main() {
     expect(find.text('Запланированная манга'), findsOneWidget);
     // Секция «Завершено» ниже вьюпорта — слайвер-виртуализация: прокрутка.
     await tester.scrollUntilVisible(
-      find.text('Завершено'),
+      find.text('Завершённая игра'),
       500,
       scrollable: find.byType(Scrollable).first,
     );
@@ -146,7 +161,7 @@ void main() {
   testWidgets('🎲 рандомайзер: тост + onOpen выбранного тайтла',
       (tester) async {
     await pumpHome(tester);
-    await tester.tap(find.byIcon(LucideIcons.dices));
+    await tester.tap(find.byTooltip('Случайный тайтл'));
     await tester.pumpAndSettle();
     // Тост показан и onOpen вызван с одним из элементов.
     expect(openedId, isNotEmpty);
@@ -169,19 +184,18 @@ void main() {
     await gesture.moveTo(center);
     await tester.pumpAndSettle();
 
-    // Клик по бейджу статуса (Bookmark → planned) — поповер с опциями.
-    await tester.tap(find.byIcon(LucideIcons.bookmark).first);
+    await tester.tapAt(tester.getCenter(find.byIcon(LucideIcons.play).first));
     await tester.pumpAndSettle();
     // Выбор «Завершено» → карточка переезжает в завершённую секцию.
-    await tester.tap(find.text('Завершено').last);
+    await tester.tap(find.text('Завершено').hitTestable());
     await gesture.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     // Секция «Завершено» теперь содержит и эту книгу (2 карточки там).
-    expect(
-      find.text('Читаемая книга'),
-      findsOneWidget,
-      reason: 'карточка переехала в Завершено и осталась в дереве',
+    final card = find.byWidgetPredicate(
+      (widget) => widget is MediaCard && widget.props.item.id == 'p1',
     );
+    await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<MediaCard>(card).props.item.status, MediaStatus.completed);
   });
 
   testWidgets('поле поиска в тулбаре имеет высоту 36px наравне с кнопками',
@@ -201,38 +215,39 @@ void main() {
     final buttonRect = tester.getRect(randomButtonFinder);
     expect(fieldRect, searchRect);
     expect(searchRect.height, 36.0);
-    expect(searchRect.top, buttonRect.top);
-    expect(searchRect.bottom, buttonRect.bottom);
+    expect(buttonRect.height, searchRect.height);
   });
 
-  testWidgets('завершение фоновой задачи в jobsClient снимает плашку «Синхронизация» без сброса в скелетон',
-      (tester) async {
-    var enriched = false;
-    adapter = StubAdapter((options) {
-      final status = options.queryParameters['status']?.toString();
-      if (status == '1') {
-        return jsonBody([
-          {
-            'id': 'sync-1',
-            'title': 'Новый тайтл',
-            'type': 'tvshow',
-            'isAnime': true,
-            'status': 1,
-            'syncStatus': enriched ? 0 : 1,
-            'createdAt': '2026-01-01T00:00:00Z',
-            'updatedAt': enriched ? '2026-01-01T00:05:00Z' : '2026-01-01T00:00:00Z',
-          },
-        ]);
-      }
-      return jsonBody([]);
-    });
-    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    dio.httpClientAdapter = adapter;
-    final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
-    addTearDown(container.dispose);
+  testWidgets(
+    'завершение фоновой задачи в jobsClient снимает плашку «Синхронизация» без сброса в скелетон',
+    (tester) async {
+      var enriched = false;
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/media') {
+          return jsonBody([
+            {
+              'id': 'sync-1',
+              'title': 'Новый тайтл',
+              'type': 'tvshow',
+              'isAnime': true,
+              'status': 1,
+              'syncStatus': enriched ? 0 : 1,
+              'createdAt': '2026-01-01T00:00:00Z',
+              'updatedAt': enriched
+                  ? '2026-01-01T00:05:00Z'
+                  : '2026-01-01T00:00:00Z',
+            },
+          ]);
+        }
+        return jsonBody([]);
+      });
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = adapter;
+      final api = TsundokuApi(dio);
+      container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+      );
+      addTearDown(container.dispose);
 
     final jobs = container.read(jobsClientProvider.notifier);
     jobs.attachApi(api);

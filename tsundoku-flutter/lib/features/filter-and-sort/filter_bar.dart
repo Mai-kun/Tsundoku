@@ -33,6 +33,7 @@ typedef GroupBy = String;
 const String groupByStatus = 'status';
 const String groupByFranchise = 'franchise';
 const String groupByAll = 'all';
+const String groupByType = 'type';
 
 /// SORT_ICONS/GROUP_ICONS (script module) — 1-в-1.
 IconData groupIcon(String group) {
@@ -43,6 +44,8 @@ IconData groupIcon(String group) {
       return LucideIcons.tag;
     case groupByAll:
       return LucideIcons.layoutGrid;
+    case groupByType:
+      return LucideIcons.layers;
     default:
       return LucideIcons.listChecks;
   }
@@ -53,6 +56,7 @@ class FilterBar extends ConsumerStatefulWidget {
   final List<SortRule> sortPriorities;
   final GroupBy groupBy;
   final String search;
+  final Widget? footer;
   final Map<StatusFilter, int> counts;
 
   /// Полный total из БД; когда показан — центрирует TotalBadge вместо
@@ -73,6 +77,7 @@ class FilterBar extends ConsumerStatefulWidget {
     this.sortPriorities = defaultSortPriorities,
     this.groupBy = groupByStatus,
     required this.search,
+    this.footer,
     this.counts = const {},
     this.totalCount,
     this.shownCount,
@@ -137,9 +142,15 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           label: t.grouping.byFranchise,
           leading: groupIcon(groupByFranchise)),
       PopoverOption(
-          value: groupByAll,
-          label: t.grouping.all,
-          leading: groupIcon(groupByAll)),
+        value: groupByType,
+        label: t.home.groupByType,
+        leading: groupIcon(groupByType),
+      ),
+      PopoverOption(
+        value: groupByAll,
+        label: t.grouping.all,
+        leading: groupIcon(groupByAll),
+      ),
     ];
 
     final statusOptions = <PopoverOption<StatusFilter>>[
@@ -148,98 +159,106 @@ class _FilterBarState extends ConsumerState<FilterBar> {
 
     final count = widget.counts[widget.status];
 
+
+    final filters = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Icon(LucideIcons.slidersHorizontal, size: 16, color: th.textMuted),
+        TsundokuPopoverMenu<String>(
+          id: 'library-group',
+          options: groupOptions,
+          selected: widget.groupBy,
+          onSelect: (value) => widget.onGroupByChange?.call(value),
+          label: t.grouping.label,
+          placement: PopoverPlacement.bottomStart,
+          openOnHover: true,
+          closeDelay: 220,
+          trigger: (context, ctx) => _IconButtonTrigger(
+            tooltip: t.grouping.label,
+            icon: groupIcon(widget.groupBy),
+            th: th,
+            showTooltip: !ctx.isOpen,
+          ),
+        ),
+        TsundokuPopoverMenu<StatusFilter>(
+          id: 'library-status',
+          options: statusOptions,
+          selected: widget.status,
+          onSelect: widget.onStatusChange,
+          label: t.status.label,
+          placement: PopoverPlacement.bottomStart,
+          openOnHover: true,
+          closeDelay: 220,
+          trigger: (context, ctx) => _StatusTrigger(
+            label: _labelForStatus(widget.status, t),
+            count: count,
+            th: th,
+            showTooltip: !ctx.isOpen,
+          ),
+        ),
+        ?widget.footer,
+      ],
+    );
+    final total = widget.totalCount == null
+        ? const SizedBox.shrink()
+        : TsundokuTotalBadge(total: widget.totalCount!, shown: widget.shownCount);
+    final searchAndSort = Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: _SearchField(
+              initial: widget.search,
+              hint: t.library.searchPlaceholder,
+              th: th,
+              onChanged: _debouncedSearch,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SortPriorityPopover(
+          priorities: widget.sortPriorities,
+          onChanged: widget.onSortPrioritiesChange,
+        ),
+      ],
+    );
     final pad = MediaQuery.sizeOf(context).width >= 640 ? 14.0 : 12.0;
 
     return Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
-        color: th.bgSurface, // #12151c
-        borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
+        color: th.bgSurface,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: th.borderSubtle),
       ),
-      child: Row(
-        children: [
-          // Левый кластер: [иконка настроек] -> [группировка] -> [статус]
-          Expanded(
-            child: Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 660) {
+            return Row(
               children: [
-                Icon(
-                  LucideIcons.slidersHorizontal, // SlidersHorizontal size={16}
-                  size: 16,
-                  color: th.textMuted, // text-muted
-                ),
-                const SizedBox(width: 8), // gap-2
-                // Группировка: icon-only, openOnHover, closeDelay 220.
-                TsundokuPopoverMenu<String>(
-                  id: 'library-group',
-                  options: groupOptions,
-                  selected: widget.groupBy,
-                  onSelect: (value) => widget.onGroupByChange?.call(value),
-                  label: t.grouping.label,
-                  placement: PopoverPlacement.bottomStart,
-                  openOnHover: true,
-                  closeDelay: 220,
-                  trigger: (context, ctx) => _IconButtonTrigger(
-                    tooltip: t.grouping.label,
-                    icon: groupIcon(widget.groupBy),
-                    th: th,
-                    showTooltip: !ctx.isOpen,
-                  ),
-                ),
-                const SizedBox(width: 8), // gap-2
-                // Статус: лейбл + счётчик-бейдж + ChevronDown.
-                TsundokuPopoverMenu<StatusFilter>(
-                  id: 'library-status',
-                  options: statusOptions,
-                  selected: widget.status,
-                  onSelect: (value) => widget.onStatusChange(value),
-                  label: t.status.label,
-                  placement: PopoverPlacement.bottomStart,
-                  openOnHover: true,
-                  closeDelay: 220,
-                  trigger: (context, ctx) => _StatusTrigger(
-                    label: _labelForStatus(widget.status, t),
-                    count: count,
-                    th: th,
-                    showTooltip: !ctx.isOpen,
-                  ),
-                ),
+                Expanded(child: filters),
+                total,
+                Expanded(child: searchAndSort),
               ],
-            ),
-          ),
-          // Центрированный счётчик (TotalBadge строго по геометрическому центру тулбара).
-          if (widget.totalCount != null)
-            TsundokuTotalBadge(
-              total: widget.totalCount!,
-              shown: widget.shownCount,
-            )
-          else
-            const SizedBox.shrink(),
-          // Правый кластер: [Поиск тайтлов 240px] + [сортировка].
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    child: _SearchField(
-                      initial: widget.search,
-                      hint: t.header.searchButton,
-                      th: th,
-                      onChanged: _debouncedSearch,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8), // gap-2
-                SortPriorityPopover(
-                  priorities: widget.sortPriorities,
-                  onChanged: widget.onSortPrioritiesChange,
-                ),
-              ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [filters, total],
+              ),
+              const SizedBox(height: 8),
+              searchAndSort,
+            ],
+          );
+        },
       ),
     );
   }

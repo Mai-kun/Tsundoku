@@ -1,0 +1,14 @@
+{
+  "groupTitle": "Группа франшизы",
+  "memberCount(param=count)": {
+    "one": "{count: num} участник",
+    "few": "{count: num} участника",
+    "many": "{count: num} участников",
+    "other": "{count: num} участника"
+  },
+  "inGroup": "В группе «{title}»",
+  "partOfGroup": "Часть группы «{title}»",
+  "manualGrouping": "Объединить в группу…",
+  "libraryResults": "Медиатека",
+  "activityDate": "Последняя активность"
+}

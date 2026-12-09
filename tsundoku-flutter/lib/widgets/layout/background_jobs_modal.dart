@@ -17,7 +17,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/franchise_counting.dart';
 import '../../shared/api/franchise_suggestions.dart';
+import '../../shared/api/franchises.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
@@ -30,6 +32,17 @@ import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
+
+final _franchiseTargetTitleProvider =
+    FutureProvider.autoDispose.family<String?, String>((ref, id) async {
+      final api = ref.watch(apiClientProvider);
+      ref.watch(franchiseRevisionProvider);
+      try {
+        return (await api.getFranchiseDetails(id)).summary.title;
+      } catch (_) {
+        return null;
+      }
+    });
 
 // ─── Чистые функции скоринга/сортировки (аналог <script module>) ────────────
 
@@ -890,55 +903,84 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     List<FranchiseSuggestion> suggestions,
   ) {
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: suggestions.length,
-      separatorBuilder: (_, _) => Divider(color: th.borderSubtle),
+      separatorBuilder: (_, _) => Divider(
+        height: 1,
+        thickness: 1,
+        color: th.borderSubtle,
+      ),
       itemBuilder: (_, index) {
         final suggestion = suggestions[index];
         final submitting =
             _submittingFranchiseSuggestions.contains(suggestion.id);
+        final targetId = suggestion.targetFranchiseId;
+        final canAccept =
+            suggestion.memberTitles.length >= (targetId == null ? 2 : 1);
+        final headingStyle = TextStyle(
+          color: th.textPrimary,
+          fontWeight: FontWeight.w600,
+        );
         return Padding(
           key: ValueKey(suggestion.id),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                suggestion.memberTitles.isEmpty
-                    ? t.backgroundJobs.franchiseSuggestions
-                    : suggestion.memberTitles.join(' • '),
-                style: TextStyle(
-                  color: th.textPrimary,
-                  fontWeight: FontWeight.w600,
+              if (targetId == null)
+                Text(t.backgroundJobs.proposedFranchise, style: headingStyle)
+              else
+                Consumer(
+                  builder: (context, ref, _) {
+                    final title =
+                        ref.watch(_franchiseTargetTitleProvider(targetId)).value;
+                    return Text(
+                      title == null || title.isEmpty
+                          ? t.backgroundJobs.existingFranchise
+                          : t.backgroundJobs.franchiseTarget(title: title),
+                      style: headingStyle,
+                    );
+                  },
                 ),
-              ),
+              const SizedBox(height: 4),
+              for (final title in suggestion.memberTitles)
+                Text(title, style: TextStyle(color: th.textPrimary)),
               const SizedBox(height: 4),
               Text(
                 '${suggestion.evidenceSummary} · ${t.backgroundJobs.matchScore(score: suggestion.matchConfidence)}',
-                style: TextStyle(color: th.textSecondary),
+                style: TextStyle(
+                  color: th.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               Wrap(
                 spacing: 8,
                 children: [
-                  TextButton(
+                  TextButton.icon(
                     style: _reviewButtonStyle(th, th.accentSoft),
-                    onPressed: submitting || suggestion.memberTitles.length < 2
+                    onPressed: submitting || !canAccept
                         ? null
                         : () => unawaited(
-                              _submitFranchiseSuggestion(suggestion.id, accept: true),
+                              _submitFranchiseSuggestion(
+                                suggestion.id,
+                                accept: true,
+                              ),
                             ),
-                    child: Text(suggestion.targetFranchiseId == null
-                        ? t.backgroundJobs.createFranchise
-                        : t.backgroundJobs.extendFranchise),
+                    icon: const Icon(LucideIcons.link2, size: 14),
+                    label: Text(t.backgroundJobs.combineFranchise),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     style: _reviewButtonStyle(th, th.textSecondary),
                     onPressed: submitting
                         ? null
                         : () => unawaited(
-                              _submitFranchiseSuggestion(suggestion.id, accept: false),
+                              _submitFranchiseSuggestion(
+                                suggestion.id,
+                                accept: false,
+                              ),
                             ),
-                    child: Text(t.backgroundJobs.keepAsIs),
+                    icon: const Icon(LucideIcons.unlink, size: 14),
+                    label: Text(t.backgroundJobs.doNotCombineFranchise),
                   ),
                 ],
               ),
@@ -956,10 +998,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     if (!_submittingFranchiseSuggestions.add(id)) return;
     setState(() {});
     try {
-      final applied = await ref
+      await ref
           .read(jobsClientProvider.notifier)
           .resolveFranchiseSuggestion(id, accept: accept);
-      if (mounted && applied && accept) widget.onMediaChanged?.call();
     } catch (error) {
       if (mounted) _errorToast(error);
     } finally {

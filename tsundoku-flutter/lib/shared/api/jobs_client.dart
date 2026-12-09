@@ -14,6 +14,7 @@ import '../i18n/index.dart';
 import '../types/dtos.dart';
 import '../types/enums.dart';
 import 'api.dart';
+import 'franchise_counting.dart';
 import 'franchise_suggestions.dart';
 
 /// A finished job stays visible long enough for the eye to catch the 100%
@@ -462,8 +463,22 @@ class JobsClientController extends Notifier<JobsState> {
           .where((suggestion) => suggestion.id != id)
           .toList(growable: false),
     );
+    if (accept) ref.read(franchiseRevisionProvider.notifier).changed();
     unawaited(refreshPendingMatches());
     return true;
+  }
+
+  Future<FranchiseReindexResult> scanFranchises() async {
+    final client = api;
+    final generation = _connectionGeneration;
+    final result = await client.reindexFranchises();
+    if (ref.mounted &&
+        generation == _connectionGeneration &&
+        identical(client, api)) {
+      ref.read(franchiseRevisionProvider.notifier).changed();
+      unawaited(refreshPendingMatches());
+    }
+    return result;
   }
 
   void _refreshPendingMatchesThrottled(bool force) {

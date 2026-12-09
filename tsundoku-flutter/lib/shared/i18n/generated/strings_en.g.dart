@@ -58,6 +58,9 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$editWorkspace$en editWorkspace = Translations$editWorkspace$en.internal(_root);
 	late final Translations$episodes$en episodes = Translations$episodes$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
+	late final Translations$franchise$en franchise = Translations$franchise$en.internal(_root);
+	late final Translations$franchiseDialog$en franchiseDialog = Translations$franchiseDialog$en.internal(_root);
+	late final Translations$franchiseNavigation$en franchiseNavigation = Translations$franchiseNavigation$en.internal(_root);
 	late final Translations$genres$en genres = Translations$genres$en.internal(_root);
 	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
 	late final Translations$grouping$en grouping = Translations$grouping$en.internal(_root);
@@ -236,11 +239,20 @@ class Translations$backgroundJobs$en {
 	/// en: 'Metadata matches'
 	String get metadataMatches => 'Metadata matches';
 
-	/// en: 'Group titles'
-	String get createFranchise => 'Group titles';
+	/// en: 'Proposed group'
+	String get proposedFranchise => 'Proposed group';
 
-	/// en: 'Add to franchise'
-	String get extendFranchise => 'Add to franchise';
+	/// en: 'Existing group'
+	String get existingFranchise => 'Existing group';
+
+	/// en: 'Add to {title}'
+	String franchiseTarget({required Object title}) => 'Add to ${title}';
+
+	/// en: 'Group together'
+	String get combineFranchise => 'Group together';
+
+	/// en: 'Keep separate'
+	String get doNotCombineFranchise => 'Keep separate';
 
 	/// en: 'Go to review →'
 	String get gotoReview => 'Go to review →';
@@ -2169,6 +2181,225 @@ class Translations$errors$en {
 
 	/// en: 'The file is not valid JSON or JSONC.'
 	String get invalidJsonc => 'The file is not valid JSON or JSONC.';
+}
+
+// Path: franchise
+class Translations$franchise$en {
+	Translations$franchise$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Edit grouping'
+	String get editGrouping => 'Edit grouping';
+
+	/// en: 'Ungroup all'
+	String get ungroup => 'Ungroup all';
+
+	/// en: 'Ungroup all titles?'
+	String get ungroupConfirm => 'Ungroup all titles?';
+
+	/// en: 'The titles will return to the library with their progress, ratings, notes, and files.'
+	String get ungroupHint => 'The titles will return to the library with their progress, ratings, notes, and files.';
+
+	/// en: 'Could not load the franchise'
+	String get loadingFailed => 'Could not load the franchise';
+
+	/// en: 'Use as group cover'
+	String get markPrimaryCover => 'Use as group cover';
+
+	/// en: 'Group cover'
+	String get primaryCover => 'Group cover';
+
+	/// en: 'Previous cover'
+	String get previousCover => 'Previous cover';
+
+	/// en: 'Next cover'
+	String get nextCover => 'Next cover';
+
+	/// en: 'Expand all'
+	String get expandAll => 'Expand all';
+
+	/// en: 'Collapse all'
+	String get collapseAll => 'Collapse all';
+
+	/// en: 'Characteristics'
+	String get characteristics => 'Characteristics';
+
+	/// en: 'Group progress'
+	String get progressTitle => 'Group progress';
+
+	/// en: 'Units tracked'
+	String get progressUnits => 'Units tracked';
+
+	/// en: 'Titles'
+	String get titles => 'Titles';
+
+	/// en: 'Hours'
+	String get hours => 'Hours';
+
+	/// en: '{current: int} of {total: int} titles completed'
+	String membersCompleted({required int current, required int total}) => '${current} of ${total} titles completed';
+
+	/// en: 'Time spent'
+	String get timeSpent => 'Time spent';
+
+	/// en: 'Decrease progress for {title: String}'
+	String decreaseProgress({required String title}) => 'Decrease progress for ${title}';
+
+	/// en: 'Increase progress for {title: String}'
+	String increaseProgress({required String title}) => 'Increase progress for ${title}';
+
+	/// en: 'Started'
+	String get startedAt => 'Started';
+
+	/// en: 'Completed'
+	String get completedAt => 'Completed';
+
+	/// en: 'Release status'
+	String get releaseStatus => 'Release status';
+
+	/// en: 'Authors'
+	String get authors => 'Authors';
+
+	/// en: 'Staff'
+	String get staff => 'Staff';
+
+	/// en: 'Cast'
+	String get cast => 'Cast';
+
+	/// en: 'Authors and staff'
+	String get people => 'Authors and staff';
+
+	/// en: 'Ratings'
+	String get ratings => 'Ratings';
+
+	/// en: 'Average personal rating'
+	String get userAverage => 'Average personal rating';
+
+	/// en: 'Personal rating override'
+	String get userOverride => 'Personal rating override';
+
+	/// en: 'Add note'
+	String get addNote => 'Add note';
+
+	/// en: 'Edit note'
+	String get editNote => 'Edit note';
+
+	/// en: 'Delete this member’s note?'
+	String get deleteNote => 'Delete this member’s note?';
+
+	/// en: 'Edit quote'
+	String get editQuote => 'Edit quote';
+
+	/// en: 'Delete this member’s quote?'
+	String get deleteQuote => 'Delete this member’s quote?';
+
+	/// en: 'Choose a title'
+	String get chooseMember => 'Choose a title';
+
+	/// en: 'Add to franchise'
+	String get addRecommendation => 'Add to franchise';
+
+	/// en: 'Stop suggesting this title'
+	String get blacklistRecommendation => 'Stop suggesting this title';
+
+	/// en: 'No member images yet'
+	String get noGallery => 'No member images yet';
+
+	/// en: 'No member files yet'
+	String get noFiles => 'No member files yet';
+}
+
+// Path: franchiseDialog
+class Translations$franchiseDialog$en {
+	Translations$franchiseDialog$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Group library items'
+	String get manualTitle => 'Group library items';
+
+	/// en: 'Edit grouping'
+	String get editTitle => 'Edit grouping';
+
+	/// en: 'New group'
+	String get newGroup => 'New group';
+
+	/// en: 'Existing group'
+	String get existingGroup => 'Existing group';
+
+	/// en: 'Group title'
+	String get groupTitle => 'Group title';
+
+	/// en: 'Search library titles'
+	String get searchItems => 'Search library titles';
+
+	/// en: 'Search groups'
+	String get searchGroups => 'Search groups';
+
+	/// en: 'No matching ungrouped titles.'
+	String get noItems => 'No matching ungrouped titles.';
+
+	/// en: 'No matching groups.'
+	String get noGroups => 'No matching groups.';
+
+	/// en: 'Create group'
+	String get createGroup => 'Create group';
+
+	/// en: 'Add to group'
+	String get addToGroup => 'Add to group';
+
+	/// en: 'Add members'
+	String get addMembers => 'Add members';
+
+	/// en: 'Remove from group'
+	String get removeMember => 'Remove from group';
+
+	/// en: 'Drag to reorder'
+	String get reorderMember => 'Drag to reorder';
+
+	/// en: 'Fewer than two titles would remain. Ungroup to return all titles to the library.'
+	String get fewMembers => 'Fewer than two titles would remain. Ungroup to return all titles to the library.';
+
+	/// en: 'Ungroup'
+	String get ungroup => 'Ungroup';
+}
+
+// Path: franchiseNavigation
+class Translations$franchiseNavigation$en {
+	Translations$franchiseNavigation$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Franchise group'
+	String get groupTitle => 'Franchise group';
+
+	/// en: '(one) {{count: num} member} (other) {{count: num} members}'
+	String memberCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} member',
+		other: '${count} members',
+	);
+
+	/// en: 'In the “{title}” group'
+	String inGroup({required Object title}) => 'In the “${title}” group';
+
+	/// en: 'Part of the “{title}” group'
+	String partOfGroup({required Object title}) => 'Part of the “${title}” group';
+
+	/// en: 'Group titles…'
+	String get manualGrouping => 'Group titles…';
+
+	/// en: 'Library'
+	String get libraryResults => 'Library';
+
+	/// en: 'Last activity'
+	String get activityDate => 'Last activity';
 }
 
 // Path: genres
@@ -7094,6 +7325,18 @@ class Translations$settingsModal$storage$en {
 	/// en: 'Titles scanned: {scanned: num}. New suggestions: {suggestions: num}. Relations updated: {relations: num}.'
 	String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.';
 
+	/// en: 'Franchise counting in statistics'
+	String get franchiseCountingTitle => 'Franchise counting in statistics';
+
+	/// en: 'Reading and watching totals always include all titles in the franchise.'
+	String get franchiseCountingDescription => 'Reading and watching totals always include all titles in the franchise.';
+
+	/// en: 'Count as one'
+	String get franchiseCountAsOne => 'Count as one';
+
+	/// en: 'Count each title separately'
+	String get franchiseCountMembers => 'Count each title separately';
+
 	/// en: 'Logs:'
 	String get logsPathLabel => 'Logs:';
 
@@ -7358,8 +7601,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'proxy offline mode databases'
 	String get networkSearchTerms => 'proxy offline mode databases';
 
-	/// en: 'storage location folder cache franchises maintenance'
-	String get storageSearchTerms => 'storage location folder cache franchises maintenance';
+	/// en: 'storage location folder cache franchises maintenance statistics counting count as one count each title separately'
+	String get storageSearchTerms => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately';
 
 	/// en: 'backup restore reset library settings JSON CSV'
 	String get backupSearchTerms => 'backup restore reset library settings JSON CSV';
@@ -8981,8 +9224,11 @@ extension on Translations {
 			'backgroundJobs.findManually' => 'Find manually',
 			'backgroundJobs.franchiseSuggestions' => 'Franchise suggestions',
 			'backgroundJobs.metadataMatches' => 'Metadata matches',
-			'backgroundJobs.createFranchise' => 'Group titles',
-			'backgroundJobs.extendFranchise' => 'Add to franchise',
+			'backgroundJobs.proposedFranchise' => 'Proposed group',
+			'backgroundJobs.existingFranchise' => 'Existing group',
+			'backgroundJobs.franchiseTarget' => ({required Object title}) => 'Add to ${title}',
+			'backgroundJobs.combineFranchise' => 'Group together',
+			'backgroundJobs.doNotCombineFranchise' => 'Keep separate',
 			'backgroundJobs.gotoReview' => 'Go to review →',
 			'backgroundJobs.hotkeysHint' => '1–4 — choose · S or Space — skip · Delete — delete',
 			'backgroundJobs.keepAll' => 'Keep all as is',
@@ -9453,11 +9699,11 @@ extension on Translations {
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
+			_ => null,
+		} ?? switch (path) {
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
 			'detail.rateButton' => 'Rate',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
-			_ => null,
-		} ?? switch (path) {
 			'detail.readMore' => 'Read more',
 			'detail.readingFormatLabel' => 'Reading format',
 			'detail.readingFormatPresets.0' => 'E-book',
@@ -9632,6 +9878,69 @@ extension on Translations {
 			'errors.requestFailed' => 'The request could not be completed.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
 			'errors.invalidJsonc' => 'The file is not valid JSON or JSONC.',
+			'franchise.editGrouping' => 'Edit grouping',
+			'franchise.ungroup' => 'Ungroup all',
+			'franchise.ungroupConfirm' => 'Ungroup all titles?',
+			'franchise.ungroupHint' => 'The titles will return to the library with their progress, ratings, notes, and files.',
+			'franchise.loadingFailed' => 'Could not load the franchise',
+			'franchise.markPrimaryCover' => 'Use as group cover',
+			'franchise.primaryCover' => 'Group cover',
+			'franchise.previousCover' => 'Previous cover',
+			'franchise.nextCover' => 'Next cover',
+			'franchise.expandAll' => 'Expand all',
+			'franchise.collapseAll' => 'Collapse all',
+			'franchise.characteristics' => 'Characteristics',
+			'franchise.progressTitle' => 'Group progress',
+			'franchise.progressUnits' => 'Units tracked',
+			'franchise.titles' => 'Titles',
+			'franchise.hours' => 'Hours',
+			'franchise.membersCompleted' => ({required int current, required int total}) => '${current} of ${total} titles completed',
+			'franchise.timeSpent' => 'Time spent',
+			'franchise.decreaseProgress' => ({required String title}) => 'Decrease progress for ${title}',
+			'franchise.increaseProgress' => ({required String title}) => 'Increase progress for ${title}',
+			'franchise.startedAt' => 'Started',
+			'franchise.completedAt' => 'Completed',
+			'franchise.releaseStatus' => 'Release status',
+			'franchise.authors' => 'Authors',
+			'franchise.staff' => 'Staff',
+			'franchise.cast' => 'Cast',
+			'franchise.people' => 'Authors and staff',
+			'franchise.ratings' => 'Ratings',
+			'franchise.userAverage' => 'Average personal rating',
+			'franchise.userOverride' => 'Personal rating override',
+			'franchise.addNote' => 'Add note',
+			'franchise.editNote' => 'Edit note',
+			'franchise.deleteNote' => 'Delete this member’s note?',
+			'franchise.editQuote' => 'Edit quote',
+			'franchise.deleteQuote' => 'Delete this member’s quote?',
+			'franchise.chooseMember' => 'Choose a title',
+			'franchise.addRecommendation' => 'Add to franchise',
+			'franchise.blacklistRecommendation' => 'Stop suggesting this title',
+			'franchise.noGallery' => 'No member images yet',
+			'franchise.noFiles' => 'No member files yet',
+			'franchiseDialog.manualTitle' => 'Group library items',
+			'franchiseDialog.editTitle' => 'Edit grouping',
+			'franchiseDialog.newGroup' => 'New group',
+			'franchiseDialog.existingGroup' => 'Existing group',
+			'franchiseDialog.groupTitle' => 'Group title',
+			'franchiseDialog.searchItems' => 'Search library titles',
+			'franchiseDialog.searchGroups' => 'Search groups',
+			'franchiseDialog.noItems' => 'No matching ungrouped titles.',
+			'franchiseDialog.noGroups' => 'No matching groups.',
+			'franchiseDialog.createGroup' => 'Create group',
+			'franchiseDialog.addToGroup' => 'Add to group',
+			'franchiseDialog.addMembers' => 'Add members',
+			'franchiseDialog.removeMember' => 'Remove from group',
+			'franchiseDialog.reorderMember' => 'Drag to reorder',
+			'franchiseDialog.fewMembers' => 'Fewer than two titles would remain. Ungroup to return all titles to the library.',
+			'franchiseDialog.ungroup' => 'Ungroup',
+			'franchiseNavigation.groupTitle' => 'Franchise group',
+			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} member', other: '${count} members', ),
+			'franchiseNavigation.inGroup' => ({required Object title}) => 'In the “${title}” group',
+			'franchiseNavigation.partOfGroup' => ({required Object title}) => 'Part of the “${title}” group',
+			'franchiseNavigation.manualGrouping' => 'Group titles…',
+			'franchiseNavigation.libraryResults' => 'Library',
+			'franchiseNavigation.activityDate' => 'Last activity',
 			'genres.genres.action' => 'Action',
 			'genres.genres.adventure' => 'Adventure',
 			'genres.genres.animals' => 'Animals',
@@ -9904,6 +10213,8 @@ extension on Translations {
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'SocialLib bearer token (eyJ…)',
 			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Sign in at lib.social',
 			'importModal.mangalibAuth.profileInputLabel' => 'MangaLib user ID or profile URL',
@@ -9970,8 +10281,6 @@ extension on Translations {
 			'importModal.steamFileTab' => 'JSON file',
 			'importModal.steamKeyConfigured' => '✓ API key is configured on the server',
 			'importModal.steamProfile' => 'SteamID64 or public profile URL',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.steamProfilePlaceholder' => 'https://steamcommunity.com/id/... or 76561198...',
 			'importModal.linkedAccountId' => ({required String id}) => 'ID: ${id}',
 			'importModal.steamProfileTab' => 'Public profile',
@@ -10418,6 +10727,8 @@ extension on Translations {
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Create token and bind to profile',
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.selfLockoutDesc' => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'No API token in active profile',
 			'settingsModal.apiTokens.title' => 'API & Access',
@@ -10484,8 +10795,6 @@ extension on Translations {
 			'settingsModal.backup.transferExporting' => 'Exporting…',
 			'settingsModal.backup.transferImporting' => 'Applying…',
 			'settingsModal.backup.transferImportSuccess' => 'Settings applied',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc has been applied here and on the server.',
 			'settingsModal.backup.transferImportInvalid' => 'The file is not valid JSON/JSONC.',
 			'settingsModal.backup.emptyArchive' => 'The selected archive is empty.',
@@ -10659,6 +10968,10 @@ extension on Translations {
 			'settingsModal.storage.franchiseRescanDescription' => 'Finds possible franchises within each category. Review the suggestions in Background Processes.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Rescan Franchises',
 			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.',
+			'settingsModal.storage.franchiseCountingTitle' => 'Franchise counting in statistics',
+			'settingsModal.storage.franchiseCountingDescription' => 'Reading and watching totals always include all titles in the franchise.',
+			'settingsModal.storage.franchiseCountAsOne' => 'Count as one',
+			'settingsModal.storage.franchiseCountMembers' => 'Count each title separately',
 			'settingsModal.storage.logsPathLabel' => 'Logs:',
 			'settingsModal.storage.migrateLabel' => 'Migrate existing data to new location',
 			'settingsModal.storage.modeCustom' => 'Custom path',
@@ -10753,7 +11066,7 @@ extension on Translations {
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
 			'settingsModal.sections.searchSearchTerms' => 'categories search order sources',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
-			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance',
+			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately',
 			'settingsModal.sections.backupSearchTerms' => 'backup restore reset library settings JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'servers connections token authorization',
 			'settingsModal.sections.desktopSearchTerms' => 'window tray quit confirmations',
@@ -10928,6 +11241,8 @@ extension on Translations {
 			'stats.taste.paradoxDrop' => 'Dropped',
 			'stats.taste.paradoxTitle' => 'Genre paradox',
 			'stats.taste.personaBadge' => 'Taste archetype',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.description' => 'Action, shounen, and thriller titles make up the core of your library.',
 			'stats.taste.personas.action_junkie.title' => 'Action Junkie',
 			'stats.taste.personas.action_junkie.traits.0' => 'High tempo',
@@ -10998,8 +11313,6 @@ extension on Translations {
 			'stats.taste.personas.serial_binger.traits.0' => 'Season binger',
 			'stats.taste.personas.serial_binger.traits.1' => 'Complex plotlines',
 			'stats.taste.personas.serial_binger.traits.2' => 'Serial enthusiast',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.tsundoku_master.description' => 'Your planned backlog is substantially larger than your completed list.',
 			'stats.taste.personas.tsundoku_master.title' => 'Tsundoku Master',
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Infinite backlog',

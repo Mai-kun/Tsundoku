@@ -1,0 +1,18 @@
+{
+  "manualTitle": "Group library items",
+  "editTitle": "Edit grouping",
+  "newGroup": "New group",
+  "existingGroup": "Existing group",
+  "groupTitle": "Group title",
+  "searchItems": "Search library titles",
+  "searchGroups": "Search groups",
+  "noItems": "No matching ungrouped titles.",
+  "noGroups": "No matching groups.",
+  "createGroup": "Create group",
+  "addToGroup": "Add to group",
+  "addMembers": "Add members",
+  "removeMember": "Remove from group",
+  "reorderMember": "Drag to reorder",
+  "fewMembers": "Fewer than two titles would remain. Ungroup to return all titles to the library.",
+  "ungroup": "Ungroup"
+}

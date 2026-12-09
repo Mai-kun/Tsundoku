@@ -1,0 +1,12 @@
+{
+  "groupTitle": "Franchise group",
+  "memberCount(param=count)": {
+    "one": "{count: num} member",
+    "other": "{count: num} members"
+  },
+  "inGroup": "In the “{title}” group",
+  "partOfGroup": "Part of the “{title}” group",
+  "manualGrouping": "Group titles…",
+  "libraryResults": "Library",
+  "activityDate": "Last activity"
+}

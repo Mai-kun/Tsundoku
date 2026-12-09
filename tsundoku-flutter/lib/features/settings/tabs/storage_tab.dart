@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/franchise_counting.dart';
 import '../../../shared/api/jobs_client.dart';
 import '../../../shared/api/server_restart.dart';
 import '../../../shared/api/server_connections.dart';
@@ -213,6 +214,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         );
         if (!mounted || !identical(api, _api)) return;
         ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+        ref.invalidate(franchiseCountingProvider);
         unawaited(_loadSearchCacheInfo());
       }
       _toast(
@@ -240,9 +242,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     final api = _api;
     setState(() => _franchiseRescanning = true);
     try {
-      final result = await api.reindexFranchises();
+      final result = await ref.read(jobsClientProvider.notifier).scanFranchises();
       if (!mounted || !identical(api, _api)) return;
-      unawaited(ref.read(jobsClientProvider.notifier).refreshPendingMatches());
       _toast(
         title: t.settingsModal.storage.franchiseDoneToast,
         description: t.settingsModal.storage.franchiseScanSummary(
@@ -263,6 +264,23 @@ class _StorageTabState extends ConsumerState<StorageTab> {
       if (mounted && identical(api, _api)) {
         setState(() => _franchiseRescanning = false);
       }
+    }
+  }
+
+  Future<void> _saveFranchiseCounting(
+    FranchiseCountingMode mode,
+    Translations t,
+  ) async {
+    final api = _api;
+    try {
+      await ref.read(franchiseCountingProvider.notifier).save(mode);
+    } catch (error) {
+      if (!mounted || !identical(api, _api)) return;
+      _toast(
+        title: t.toast.actionFailed,
+        description: errorMessage(error, t.locale),
+        type: ToastType.error,
+      );
     }
   }
 
@@ -941,6 +959,85 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          _buildFranchiseCounting(t, theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFranchiseCounting(Translations t, TsundokuTheme theme) {
+    final state = ref.watch(franchiseCountingProvider);
+    final selection = state.value;
+    final labels = t.settingsModal.storage;
+
+    ChoiceChip option(FranchiseCountingMode mode, String label) => ChoiceChip(
+      label: Text(
+        label,
+        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+      ),
+      selected: selection?.mode == mode,
+      onSelected: state.isLoading ||
+              state.hasError ||
+              selection == null ||
+              selection.saving ||
+              _isSavingStorage
+          ? null
+          : (selected) {
+              if (selected) unawaited(_saveFranchiseCounting(mode, t));
+            },
+    );
+
+    return SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            labels.franchiseCountingTitle,
+            style: TextStyle(
+              color: theme.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            labels.franchiseCountingDescription,
+            style: TextStyle(color: theme.textMuted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              option(
+                FranchiseCountingMode.groupAsOne,
+                labels.franchiseCountAsOne,
+              ),
+              option(
+                FranchiseCountingMode.countMembers,
+                labels.franchiseCountMembers,
+              ),
+              if (state.isLoading || selection?.saving == true)
+                const SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              if (state.hasError)
+                TextButton.icon(
+                  onPressed: () => ref.invalidate(franchiseCountingProvider),
+                  icon: const Icon(LucideIcons.refreshCw, size: 14),
+                  label: Text(t.common.retry),
+                ),
+            ],
+          ),
+          if (state case AsyncError(:final error))
+            Text(
+              errorMessage(error, t.locale),
+              style: TextStyle(color: theme.danger, fontSize: 12),
+            ),
         ],
       ),
     );

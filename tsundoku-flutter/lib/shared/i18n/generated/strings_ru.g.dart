@@ -56,6 +56,9 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$editWorkspace$ru editWorkspace = _Translations$editWorkspace$ru._(_root);
 	@override late final _Translations$episodes$ru episodes = _Translations$episodes$ru._(_root);
 	@override late final _Translations$errors$ru errors = _Translations$errors$ru._(_root);
+	@override late final _Translations$franchise$ru franchise = _Translations$franchise$ru._(_root);
+	@override late final _Translations$franchiseDialog$ru franchiseDialog = _Translations$franchiseDialog$ru._(_root);
+	@override late final _Translations$franchiseNavigation$ru franchiseNavigation = _Translations$franchiseNavigation$ru._(_root);
 	@override late final _Translations$genres$ru genres = _Translations$genres$ru._(_root);
 	@override late final _Translations$goals$ru goals = _Translations$goals$ru._(_root);
 	@override late final _Translations$grouping$ru grouping = _Translations$grouping$ru._(_root);
@@ -166,8 +169,11 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	@override String get findManually => 'Найти вручную';
 	@override String get franchiseSuggestions => 'Предложения по франшизам';
 	@override String get metadataMatches => 'Совпадения метаданных';
-	@override String get createFranchise => 'Сгруппировать тайтлы';
-	@override String get extendFranchise => 'Добавить во франшизу';
+	@override String get proposedFranchise => 'Предлагаемая группа';
+	@override String get existingFranchise => 'Существующая группа';
+	@override String franchiseTarget({required Object title}) => 'Добавить в «${title}»';
+	@override String get combineFranchise => 'Объединить';
+	@override String get doNotCombineFranchise => 'Не объединять';
 	@override String get gotoReview => 'Перейти к выбору →';
 	@override String get hotkeysHint => '1–4 — выбрать · S или Space — пропустить · Delete — удалить';
 	@override String get keepAll => 'Оставить все как есть';
@@ -1212,6 +1218,101 @@ class _Translations$errors$ru extends Translations$errors$en {
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
 	@override String get invalidJsonc => 'Файл не является корректным JSON/JSONC.';
+}
+
+// Path: franchise
+class _Translations$franchise$ru extends Translations$franchise$en {
+	_Translations$franchise$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get editGrouping => 'Изменить группировку';
+	@override String get ungroup => 'Разгруппировать всё';
+	@override String get ungroupConfirm => 'Разгруппировать все тайтлы?';
+	@override String get ungroupHint => 'Тайтлы вернутся в библиотеку с прогрессом, оценками, заметками и файлами.';
+	@override String get loadingFailed => 'Не удалось загрузить франшизу';
+	@override String get markPrimaryCover => 'Выбрать обложкой группы';
+	@override String get primaryCover => 'Обложка группы';
+	@override String get previousCover => 'Предыдущая обложка';
+	@override String get nextCover => 'Следующая обложка';
+	@override String get expandAll => 'Развернуть всё';
+	@override String get collapseAll => 'Свернуть всё';
+	@override String get characteristics => 'Характеристики';
+	@override String get progressTitle => 'Прогресс группы';
+	@override String get progressUnits => 'Единицы прогресса';
+	@override String get titles => 'Тайтлы';
+	@override String get hours => 'Часы';
+	@override String membersCompleted({required int current, required int total}) => 'Завершено ${current} из ${total}';
+	@override String get timeSpent => 'Затраченное время';
+	@override String decreaseProgress({required String title}) => 'Уменьшить прогресс — ${title}';
+	@override String increaseProgress({required String title}) => 'Увеличить прогресс — ${title}';
+	@override String get startedAt => 'Дата начала';
+	@override String get completedAt => 'Дата завершения';
+	@override String get releaseStatus => 'Статус выхода';
+	@override String get authors => 'Авторы';
+	@override String get staff => 'Команда';
+	@override String get cast => 'Актёры';
+	@override String get people => 'Авторы и команда';
+	@override String get ratings => 'Оценки';
+	@override String get userAverage => 'Средняя личная оценка';
+	@override String get userOverride => 'Личная оценка группы';
+	@override String get addNote => 'Добавить заметку';
+	@override String get editNote => 'Редактировать заметку';
+	@override String get deleteNote => 'Удалить заметку этого тайтла?';
+	@override String get editQuote => 'Редактировать цитату';
+	@override String get deleteQuote => 'Удалить цитату этого тайтла?';
+	@override String get chooseMember => 'Выберите тайтл';
+	@override String get addRecommendation => 'Добавить во франшизу';
+	@override String get blacklistRecommendation => 'Больше не предлагать тайтл';
+	@override String get noGallery => 'У тайтлов пока нет изображений';
+	@override String get noFiles => 'У тайтлов пока нет файлов';
+}
+
+// Path: franchiseDialog
+class _Translations$franchiseDialog$ru extends Translations$franchiseDialog$en {
+	_Translations$franchiseDialog$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get manualTitle => 'Объединить в группу';
+	@override String get editTitle => 'Редактировать группу';
+	@override String get newGroup => 'Новая группа';
+	@override String get existingGroup => 'Существующая группа';
+	@override String get groupTitle => 'Название группы';
+	@override String get searchItems => 'Поиск по библиотеке';
+	@override String get searchGroups => 'Поиск по группам';
+	@override String get noItems => 'Подходящих тайтлов без группы нет.';
+	@override String get noGroups => 'Подходящих групп нет.';
+	@override String get createGroup => 'Создать группу';
+	@override String get addToGroup => 'Добавить в группу';
+	@override String get addMembers => 'Добавить тайтлы';
+	@override String get removeMember => 'Убрать из группы';
+	@override String get reorderMember => 'Перетащите для изменения порядка';
+	@override String get fewMembers => 'В группе останется меньше двух тайтлов. Разгруппируйте её, чтобы вернуть все тайтлы в библиотеку.';
+	@override String get ungroup => 'Разгруппировать';
+}
+
+// Path: franchiseNavigation
+class _Translations$franchiseNavigation$ru extends Translations$franchiseNavigation$en {
+	_Translations$franchiseNavigation$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get groupTitle => 'Группа франшизы';
+	@override String memberCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: '${count} участник',
+		few: '${count} участника',
+		many: '${count} участников',
+		other: '${count} участника',
+	);
+	@override String inGroup({required Object title}) => 'В группе «${title}»';
+	@override String partOfGroup({required Object title}) => 'Часть группы «${title}»';
+	@override String get manualGrouping => 'Объединить в группу…';
+	@override String get libraryResults => 'Медиатека';
+	@override String get activityDate => 'Последняя активность';
 }
 
 // Path: genres
@@ -3727,6 +3828,10 @@ class _Translations$settingsModal$storage$ru extends Translations$settingsModal$
 	@override String get franchiseRescanDescription => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.';
 	@override String get franchiseRescanTitle => 'Пересканировать франшизы';
 	@override String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.';
+	@override String get franchiseCountingTitle => 'Подсчёт франшиз в статистике';
+	@override String get franchiseCountingDescription => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.';
+	@override String get franchiseCountAsOne => 'Как 1 сущность';
+	@override String get franchiseCountMembers => 'Каждый экземпляр отдельно';
 	@override String get logsPathLabel => 'Логи:';
 	@override String get migrateLabel => 'Перенести существующие данные в новое место';
 	@override String get modeCustom => 'Свой путь';
@@ -3839,7 +3944,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
 	@override String get searchSearchTerms => 'категории поиск порядок источники';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
-	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание';
+	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно';
 	@override String get backupSearchTerms => 'резервная копия восстановление сброс библиотеки настройки JSON CSV';
 	@override String get apiTokensSearchTerms => 'серверы подключение токен авторизация';
 	@override String get desktopSearchTerms => 'окно трей выход подтверждения';
@@ -4830,8 +4935,11 @@ extension on TranslationsRu {
 			'backgroundJobs.findManually' => 'Найти вручную',
 			'backgroundJobs.franchiseSuggestions' => 'Предложения по франшизам',
 			'backgroundJobs.metadataMatches' => 'Совпадения метаданных',
-			'backgroundJobs.createFranchise' => 'Сгруппировать тайтлы',
-			'backgroundJobs.extendFranchise' => 'Добавить во франшизу',
+			'backgroundJobs.proposedFranchise' => 'Предлагаемая группа',
+			'backgroundJobs.existingFranchise' => 'Существующая группа',
+			'backgroundJobs.franchiseTarget' => ({required Object title}) => 'Добавить в «${title}»',
+			'backgroundJobs.combineFranchise' => 'Объединить',
+			'backgroundJobs.doNotCombineFranchise' => 'Не объединять',
 			'backgroundJobs.gotoReview' => 'Перейти к выбору →',
 			'backgroundJobs.hotkeysHint' => '1–4 — выбрать · S или Space — пропустить · Delete — удалить',
 			'backgroundJobs.keepAll' => 'Оставить все как есть',
@@ -5302,11 +5410,11 @@ extension on TranslationsRu {
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
+			_ => null,
+		} ?? switch (path) {
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
 			'detail.rateButton' => 'Оценить',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
-			_ => null,
-		} ?? switch (path) {
 			'detail.readMore' => 'Читать далее',
 			'detail.readingFormatLabel' => 'Формат чтения',
 			'detail.readingFormatPresets.0' => 'Электронная',
@@ -5481,6 +5589,69 @@ extension on TranslationsRu {
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
 			'errors.invalidJsonc' => 'Файл не является корректным JSON/JSONC.',
+			'franchise.editGrouping' => 'Изменить группировку',
+			'franchise.ungroup' => 'Разгруппировать всё',
+			'franchise.ungroupConfirm' => 'Разгруппировать все тайтлы?',
+			'franchise.ungroupHint' => 'Тайтлы вернутся в библиотеку с прогрессом, оценками, заметками и файлами.',
+			'franchise.loadingFailed' => 'Не удалось загрузить франшизу',
+			'franchise.markPrimaryCover' => 'Выбрать обложкой группы',
+			'franchise.primaryCover' => 'Обложка группы',
+			'franchise.previousCover' => 'Предыдущая обложка',
+			'franchise.nextCover' => 'Следующая обложка',
+			'franchise.expandAll' => 'Развернуть всё',
+			'franchise.collapseAll' => 'Свернуть всё',
+			'franchise.characteristics' => 'Характеристики',
+			'franchise.progressTitle' => 'Прогресс группы',
+			'franchise.progressUnits' => 'Единицы прогресса',
+			'franchise.titles' => 'Тайтлы',
+			'franchise.hours' => 'Часы',
+			'franchise.membersCompleted' => ({required int current, required int total}) => 'Завершено ${current} из ${total}',
+			'franchise.timeSpent' => 'Затраченное время',
+			'franchise.decreaseProgress' => ({required String title}) => 'Уменьшить прогресс — ${title}',
+			'franchise.increaseProgress' => ({required String title}) => 'Увеличить прогресс — ${title}',
+			'franchise.startedAt' => 'Дата начала',
+			'franchise.completedAt' => 'Дата завершения',
+			'franchise.releaseStatus' => 'Статус выхода',
+			'franchise.authors' => 'Авторы',
+			'franchise.staff' => 'Команда',
+			'franchise.cast' => 'Актёры',
+			'franchise.people' => 'Авторы и команда',
+			'franchise.ratings' => 'Оценки',
+			'franchise.userAverage' => 'Средняя личная оценка',
+			'franchise.userOverride' => 'Личная оценка группы',
+			'franchise.addNote' => 'Добавить заметку',
+			'franchise.editNote' => 'Редактировать заметку',
+			'franchise.deleteNote' => 'Удалить заметку этого тайтла?',
+			'franchise.editQuote' => 'Редактировать цитату',
+			'franchise.deleteQuote' => 'Удалить цитату этого тайтла?',
+			'franchise.chooseMember' => 'Выберите тайтл',
+			'franchise.addRecommendation' => 'Добавить во франшизу',
+			'franchise.blacklistRecommendation' => 'Больше не предлагать тайтл',
+			'franchise.noGallery' => 'У тайтлов пока нет изображений',
+			'franchise.noFiles' => 'У тайтлов пока нет файлов',
+			'franchiseDialog.manualTitle' => 'Объединить в группу',
+			'franchiseDialog.editTitle' => 'Редактировать группу',
+			'franchiseDialog.newGroup' => 'Новая группа',
+			'franchiseDialog.existingGroup' => 'Существующая группа',
+			'franchiseDialog.groupTitle' => 'Название группы',
+			'franchiseDialog.searchItems' => 'Поиск по библиотеке',
+			'franchiseDialog.searchGroups' => 'Поиск по группам',
+			'franchiseDialog.noItems' => 'Подходящих тайтлов без группы нет.',
+			'franchiseDialog.noGroups' => 'Подходящих групп нет.',
+			'franchiseDialog.createGroup' => 'Создать группу',
+			'franchiseDialog.addToGroup' => 'Добавить в группу',
+			'franchiseDialog.addMembers' => 'Добавить тайтлы',
+			'franchiseDialog.removeMember' => 'Убрать из группы',
+			'franchiseDialog.reorderMember' => 'Перетащите для изменения порядка',
+			'franchiseDialog.fewMembers' => 'В группе останется меньше двух тайтлов. Разгруппируйте её, чтобы вернуть все тайтлы в библиотеку.',
+			'franchiseDialog.ungroup' => 'Разгруппировать',
+			'franchiseNavigation.groupTitle' => 'Группа франшизы',
+			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} участник', few: '${count} участника', many: '${count} участников', other: '${count} участника', ),
+			'franchiseNavigation.inGroup' => ({required Object title}) => 'В группе «${title}»',
+			'franchiseNavigation.partOfGroup' => ({required Object title}) => 'Часть группы «${title}»',
+			'franchiseNavigation.manualGrouping' => 'Объединить в группу…',
+			'franchiseNavigation.libraryResults' => 'Медиатека',
+			'franchiseNavigation.activityDate' => 'Последняя активность',
 			'genres.genres.action' => 'Боевик',
 			'genres.genres.adventure' => 'Приключения',
 			'genres.genres.animals' => 'Животные',
@@ -5753,6 +5924,8 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'Bearer-токен SocialLib (eyJ…)',
 			'importModal.mangalibAuth.manualTokenSave' => 'Сохранить токен',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.oneClickHint' => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Войти на lib.social',
 			'importModal.mangalibAuth.profileInputLabel' => 'ID пользователя или ссылка на профиль MangaLib',
@@ -5819,8 +5992,6 @@ extension on TranslationsRu {
 			'importModal.steamFileTab' => 'JSON-файл',
 			'importModal.steamKeyConfigured' => '✓ API-ключ настроен на сервере',
 			'importModal.steamProfile' => 'SteamID64 или ссылка на публичный профиль',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.steamProfilePlaceholder' => 'https://steamcommunity.com/id/... или 76561198...',
 			'importModal.linkedAccountId' => ({required String id}) => 'ID: ${id}',
 			'importModal.steamProfileTab' => 'Публичный профиль',
@@ -6267,6 +6438,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Создать токен и привязать к профилю',
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.selfLockoutDesc' => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'В профиле нет API-токена',
 			'settingsModal.apiTokens.title' => 'API и доступ',
@@ -6333,8 +6506,6 @@ extension on TranslationsRu {
 			'settingsModal.backup.transferExporting' => 'Экспорт…',
 			'settingsModal.backup.transferImporting' => 'Применение…',
 			'settingsModal.backup.transferImportSuccess' => 'Настройки применены',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc применён локально и на сервере.',
 			'settingsModal.backup.transferImportInvalid' => 'Файл не является корректным JSON/JSONC.',
 			'settingsModal.backup.emptyArchive' => 'Выбранный архив пуст.',
@@ -6508,6 +6679,10 @@ extension on TranslationsRu {
 			'settingsModal.storage.franchiseRescanDescription' => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Пересканировать франшизы',
 			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.',
+			'settingsModal.storage.franchiseCountingTitle' => 'Подсчёт франшиз в статистике',
+			'settingsModal.storage.franchiseCountingDescription' => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.',
+			'settingsModal.storage.franchiseCountAsOne' => 'Как 1 сущность',
+			'settingsModal.storage.franchiseCountMembers' => 'Каждый экземпляр отдельно',
 			'settingsModal.storage.logsPathLabel' => 'Логи:',
 			'settingsModal.storage.migrateLabel' => 'Перенести существующие данные в новое место',
 			'settingsModal.storage.modeCustom' => 'Свой путь',
@@ -6602,7 +6777,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
 			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
-			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание',
+			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно',
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'серверы подключение токен авторизация',
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
@@ -6777,6 +6952,8 @@ extension on TranslationsRu {
 			'stats.taste.paradoxDrop' => 'Дроп',
 			'stats.taste.paradoxTitle' => 'Парадокс жанров',
 			'stats.taste.personaBadge' => 'Архетип вкуса',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.action_junkie.description' => 'В вашей библиотеке преобладают боевики, сёнэн и триллеры.',
 			'stats.taste.personas.action_junkie.title' => 'Адреналиновый искатель',
 			'stats.taste.personas.action_junkie.traits.0' => 'Высокий темп',
@@ -6847,8 +7024,6 @@ extension on TranslationsRu {
 			'stats.taste.personas.serial_binger.traits.0' => 'Запоем по сезонам',
 			'stats.taste.personas.serial_binger.traits.1' => 'Сюжетные арки',
 			'stats.taste.personas.serial_binger.traits.2' => 'Телеман',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.tsundoku_master.description' => 'Количество запланированных тайтлов заметно превышает число завершённых.',
 			'stats.taste.personas.tsundoku_master.title' => 'Хранитель Цундоку',
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Бесконечный бэклог',

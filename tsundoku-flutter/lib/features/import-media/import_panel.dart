@@ -1055,6 +1055,41 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   Widget _buildResultBanner(Translations t, TsundokuTheme theme) {
     final res = _result!;
+    final metrics = [
+      _buildMetricCard(
+        label: t.importModal.total,
+        value: '${res.totalFound}',
+        valueColor: const Color(0xFFF1F5F9),
+        bgColor: const Color(0x99181E2C),
+        borderColor: Colors.white.withAlpha(25),
+        tab: 'all',
+      ),
+      _buildMetricCard(
+        label: t.importModal.imported,
+        value: '${res.importedCount}',
+        valueColor: const Color(0xFFA7F3D0),
+        bgColor: const Color(0x0D10B981),
+        borderColor: const Color(0x3334D399),
+        tab: 'imported',
+      ),
+      _buildMetricCard(
+        label: t.importModal.skipped,
+        value: '${res.skippedDuplicates + res.mergedCount}',
+        valueColor: const Color(0xFFF1F5F9),
+        bgColor: const Color(0x99181E2C),
+        borderColor: Colors.white.withAlpha(25),
+        tab: 'skipped',
+      ),
+      if (res.clarificationCount > 0)
+        _buildMetricCard(
+          label: t.importModal.clarificationCard,
+          value: '${res.clarificationCount}',
+          valueColor: const Color(0xFFFCD34D),
+          bgColor: const Color(0x1AF59E0B),
+          borderColor: const Color(0x4DFBBF24),
+          tab: 'clarification',
+        ),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(24), // p-6 = 24
@@ -1113,75 +1148,28 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             ],
           ),
           const SizedBox(height: 20), // mt-5 = 20
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.total,
-                  value: '${res.totalFound}',
-                  valueColor: const Color(0xFFF1F5F9),
-                  bgColor: const Color(0x99181E2C), // card/60
-                  borderColor: Colors.white.withAlpha(25), // white/10
-                  active: _activeResultTab == 'all',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'all'
-                        ? null
-                        : 'all',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12), // gap-3 = 12
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.imported,
-                  value: '${res.importedCount}',
-                  valueColor: const Color(0xFFA7F3D0), // emerald-200
-                  bgColor: const Color(0x0D10B981), // emerald-400/5
-                  borderColor: const Color(0x3334D399), // emerald-400/20
-                  active: _activeResultTab == 'imported',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'imported'
-                        ? null
-                        : 'imported',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12), // gap-3 = 12
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.skipped,
-                  value: '${res.skippedDuplicates + res.mergedCount}',
-                  valueColor: const Color(0xFFF1F5F9),
-                  bgColor: const Color(0x99181E2C), // card/60
-                  borderColor: Colors.white.withAlpha(25), // white/10
-                  active: _activeResultTab == 'skipped',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'skipped'
-                        ? null
-                        : 'skipped',
-                  ),
-                ),
-              ),
-              if (res.clarificationCount > 0) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildMetricCard(
-                    label: t.importModal.clarificationCard,
-                    value: '${res.clarificationCount}',
-                    valueColor: const Color(0xFFFCD34D),
-                    bgColor: const Color(0x1AF59E0B),
-                    borderColor: const Color(0x4DFBBF24),
-                    active: _activeResultTab == 'clarification',
-                    onTap: () => setState(
-                      () =>
-                          _activeResultTab = _activeResultTab == 'clarification'
-                          ? null
-                          : 'clarification',
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 12.0;
+              const preferredCardWidth = 184.0;
+              final width = constraints.maxWidth;
+              final fittingColumns = ((width + gap) / (preferredCardWidth + gap))
+                  .floor();
+              final columns = fittingColumns >= metrics.length
+                  ? metrics.length
+                  : fittingColumns >= 2
+                  ? 2
+                  : 1;
+              final cardWidth = (width - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final metric in metrics)
+                    SizedBox(width: cardWidth, child: metric),
+                ],
+              );
+            },
           ),
           if (_activeResultTab != null) ...[
             const SizedBox(height: 12),
@@ -1382,13 +1370,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           '→ ${t.importModal.similarToPercent(title: item.matchedLibraryTitle!, percent: item.matchPercentage ?? 50)}';
     }
 
-    final statusLabel = switch (item.status) {
-      1 => t.importModal.readingWatching,
-      2 => t.importModal.completed,
-      3 => t.importModal.onHoldWaiting,
-      4 => t.importModal.dropped,
-      _ => t.importModal.planned,
-    };
+    final statusLabel = TargetStatus.fromStatusValue(item.status).labelFor(
+      PreviewMediaKind.fromItemType(item.type),
+      t,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1518,11 +1503,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     required Color valueColor,
     required Color bgColor,
     required Color borderColor,
-    bool active = false,
-    VoidCallback? onTap,
+    required String tab,
   }) {
+    final active = _activeResultTab == tab;
     return InkWell(
-      onTap: onTap,
+      onTap: () => setState(() => _activeResultTab = active ? null : tab),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.all(14), // p-3.5 = 14
@@ -1537,36 +1522,28 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+            ),
+            const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF94A3B8),
-                    ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: valueColor,
                   ),
                 ),
-                if (onTap != null)
-                  Icon(
-                    active ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    size: 13,
-                    color: const Color(0xFF94A3B8),
-                  ),
+                Icon(
+                  active ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 13,
+                  color: const Color(0xFF94A3B8),
+                ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: valueColor,
-              ), // text-xl = 20
             ),
           ],
         ),

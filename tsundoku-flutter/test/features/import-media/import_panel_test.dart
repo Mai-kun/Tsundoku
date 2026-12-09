@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -918,6 +919,84 @@ void main() {
       expect(find.text('Bastard'), findsOneWidget);
     },
   );
+
+  testWidgets('Anixart results show the complete summaries and video status', (
+    tester,
+  ) async {
+    final anime = {
+      'title': 'Log Horizon 2',
+      'type': 'anime',
+      'status': 2,
+      'sourceListName': 'Просмотрено',
+    };
+    final adapter = _CapturingAdapter()
+      ..previewItemsOverride = [
+        {
+          ...anime,
+          'previewId': 'anixart-2',
+          'sourceProvider': 'anixart',
+          'sourceSiteName': 'Anixart',
+        },
+      ]
+      ..commitResponseOverride = {
+        'totalFound': 2,
+        'importedCount': 1,
+        'skippedDuplicates': 0,
+        'clarificationCount': 1,
+        'items': [
+          {...anime, 'resultKind': 'Imported'},
+          {
+            'title': 'Another anime',
+            'type': 'anime',
+            'status': 2,
+            'resultKind': 'NeedsClarification',
+          },
+        ],
+      };
+
+    await _pumpSubject(tester, adapter: adapter);
+    await tester.tap(find.text('Anixart'));
+    await tester.pumpAndSettle();
+    final dropZone = tester.widget<PlatformDropZone>(
+      find.byType(PlatformDropZone),
+    );
+    dropZone.onFilesDropped([
+      (
+        name: 'Anixart_Bookmarks.csv',
+        bytes: Uint8List.fromList(utf8.encode('2,Log Horizon 2')),
+        path: null,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Импортировать (1)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Успешно импортировано'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log Horizon 2'), findsOneWidget);
+    expect(find.text('Просмотрено'), findsNWidgets(2));
+    expect(find.text('Прочитано'), findsNothing);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Всего найдено',
+      'Успешно импортировано',
+      'Пропущено дубликатов',
+      'Требуют уточнения',
+    ]) {
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(label))
+            .didExceedMaxLines,
+        isFalse,
+        reason: label,
+      );
+    }
+  });
 
   testWidgets(
     'ImportPreviewModal presets, group mapping, Удалено warning, and empty reset work',

@@ -325,7 +325,7 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
 }
 
 bool isBatchImport(JobProgress job) {
-  return job.status == JobStatus.running &&
+  return !job.isFranchiseRelations && job.status == JobStatus.running &&
       (job.title.toLowerCase().contains(legacy.importJobKeyword) ||
           stepCounts(job.currentStep) != null);
 }
@@ -349,7 +349,7 @@ String? statusLabelOf(JobProgress job, Translations t) {
     case JobStatus.cancelled:
       return t.activity.cancelled;
     case JobStatus.running:
-      return job.currentStep;
+      return runningJobStep(job, t);
   }
 }
 
@@ -2471,7 +2471,7 @@ class _JobCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  job.title,
+                  jobDisplayTitle(job, t),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

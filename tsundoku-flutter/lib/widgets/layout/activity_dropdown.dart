@@ -120,7 +120,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
       case JobStatus.cancelled:
         return t.activity.cancelled;
       default:
-        return job.currentStep;
+        return runningJobStep(job, t);
     }
   }
 
@@ -555,6 +555,7 @@ class _JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fraction = (job.progressPercent / 100).clamp(0.0, 1.0).toDouble();
+    final title = jobDisplayTitle(job, t);
 
     return Container(
       margin: const EdgeInsets.only(top: 8), // space-y-2
@@ -571,7 +572,7 @@ class _JobCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  job.title,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis, // truncate
                   style: TextStyle(
@@ -582,7 +583,7 @@ class _JobCard extends StatelessWidget {
                 ),
               ),
               if (cancellable)
-                _CancelButton(t: t, title: job.title, onCancel: onCancel),
+                _CancelButton(t: t, title: title, onCancel: onCancel),
             ],
           ),
           const SizedBox(height: 8), // mt-2

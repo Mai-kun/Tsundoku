@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
@@ -82,6 +83,7 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        theme: buildTsundokuTheme(),
         home: Material(
           child: SingleChildScrollView(
             child: MediaDetailView(

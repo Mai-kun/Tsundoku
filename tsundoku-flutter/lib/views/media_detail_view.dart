@@ -394,22 +394,6 @@ List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
   }
 }
 
-/// Store the list and its provider together so the source picker opens on the provider that produced the list.
-void _persistRelated(
-    ProviderContainer container,
-    MediaDetail item,
-    List<RelatedEntry> entries,
-    String source) {
-  final payload = jsonEncode(entries.map(_relatedEntryToJson).toList());
-  unawaited(container
-      .read(apiClientProvider)
-      .updateMedia(item.id, UpdateMediaPayload(
-        relatedMediaJson: payload,
-        relatedSource: source,
-      ))
-      .then((_) {}, onError: (Object _) {}));
-}
-
 /// Achievements are an external payload that only changes when the provider
 /// updates, so they are stored on the row on first fetch and replayed on every
 /// later open.
@@ -1199,6 +1183,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               title: item.title,
               externalSource: item.externalSource,
               externalId: item.externalId,
+              forceRefresh: forceRefresh,
             );
         for (final gr in gameRelated) {
           if (gr.title.toLowerCase() == item.title.toLowerCase()) continue;
@@ -1230,6 +1215,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               title: readRomajiTitle(item) ?? item.title,
               source: source,
               kind: 'related',
+              forceRefresh: forceRefresh,
             );
 
         for (final relation in rows) {
@@ -1287,6 +1273,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               title: item.title,
               source: source,
               kind: 'related',
+              forceRefresh: forceRefresh,
             );
         for (final relation in rows) {
           final entry = _withRelationType(
@@ -1331,24 +1318,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
 
       if (sequence == _relatedSequence && mounted) {
-        setState(() => _related = results);
-        // Only the rows we actually fetched from a provider are worth keeping;
-        // the local franchise siblings are already in the database.
-        if (results.isNotEmpty && item is MediaDetail) {
-          final external = results
-              .where((entry) =>
-                  entry.localItem?.id != entry.id)
-              .toList();
-          if (external.isNotEmpty) {
-            _persistRelated(_container, item, external, source);
-            setState(() {
-              _media = _media!.copyWithFields(
-                relatedMediaJson: jsonEncode(external.map(_relatedEntryToJson).toList()),
-                relatedSource: source,
-              );
-            });
+        final external = results.where((entry) => entry.localItem?.id != entry.id);
+        setState(() {
+          _related = results;
+          if (_media case final media? when media.id == item.id) {
+            // The server stores its provider payload and check marker. This copy
+            // only keeps the displayed result in sync until the next detail load.
+            _media = media.copyWithFields(
+              relatedMediaJson: jsonEncode(external.map(_relatedEntryToJson).toList()),
+              relatedSource: source,
+            );
           }
-        }
+        });
       }
     } catch (error) {
       if (sequence == _relatedSequence && mounted) {
@@ -2299,6 +2280,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (_activeSubTab != SubTab.related) return;
     final media = _media;
     if (media == null || _autoRelatedAttemptedId == media.id) return;
+    if (_readStoredRelated(media, _t) != null) return;
     if (_related.isNotEmpty || _relatedLoading || _relatedError != null) return;
     _autoRelatedAttemptedId = media.id;
     final currentMedia = media;
@@ -2337,13 +2319,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
     if (defaultSource.isEmpty && list.isNotEmpty) {
       defaultSource = list.first.id;
-    }
-    if (defaultSource.isEmpty) {
-      defaultSource = (isAnime(currentMedia) || currentMedia.type == MediaType.manga)
-          ? 'anilist'
-          : currentMedia.type == MediaType.game
-              ? 'rawg'
-              : 'tmdb';
     }
     if (defaultSource.isNotEmpty) {
       if (mounted) {

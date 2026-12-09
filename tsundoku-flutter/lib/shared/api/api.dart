@@ -1625,6 +1625,7 @@ class TsundokuApi {
     String? title,
     String? externalSource,
     String? externalId,
+    bool forceRefresh = false,
   }) {
     final query = <String, dynamic>{
       'rawgId': ?rawgId,
@@ -1632,6 +1633,7 @@ class TsundokuApi {
       'title': ?title,
       'externalSource': ?externalSource,
       'externalId': ?externalId,
+      if (forceRefresh) 'refresh': true,
     };
     return requestJson<List<GameRelatedItem>>(
       '/api/external/games/related',
@@ -1653,6 +1655,7 @@ class TsundokuApi {
     String? title,
     required String source,
     required String kind,
+    bool forceRefresh = false,
   }) {
     final query = <String, dynamic>{
       'type': ?type,
@@ -1662,6 +1665,7 @@ class TsundokuApi {
       'title': ?title,
       'source': source,
       'kind': kind,
+      if (forceRefresh) 'refresh': true,
     };
     return requestJson<List<ExternalRelation>>(
       '/api/external/relations',

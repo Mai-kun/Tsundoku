@@ -19,7 +19,7 @@ class RelationLoadButton extends ConsumerStatefulWidget {
 
   final String? currentSource;
 
-  /// Forcing a load bypasses the 30-day cache.
+  /// Explicit loads refresh the provider cache.
   final void Function(String source, {bool force}) onLoad;
 
   const RelationLoadButton({
@@ -184,7 +184,7 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
         ),
         GestureDetector(
           onTap:
-              (widget.loading || _selected.isEmpty) ? null : () => widget.onLoad(_selected),
+              (widget.loading || _selected.isEmpty) ? null : () => widget.onLoad(_selected, force: true),
           child: Container(
             height: 32, // h-8
             padding: const EdgeInsets.symmetric(horizontal: 12), // px-3

@@ -15,6 +15,7 @@ import '../types/dtos.dart';
 import '../types/enums.dart';
 import 'api.dart';
 import 'franchise_counting.dart';
+import 'franchise_relations.dart';
 import 'franchise_suggestions.dart';
 
 /// A finished job stays visible long enough for the eye to catch the 100%
@@ -44,6 +45,17 @@ const Duration progressRefreshThrottle = Duration(milliseconds: 2500);
 bool isActiveJob(JobProgress job) =>
     job.status == JobStatus.running || job.status == JobStatus.queued;
 
+String jobDisplayTitle(JobProgress job, Translations t) =>
+    job.isFranchiseRelations ? t.backgroundJobs.franchiseRelationsJob : job.title;
+
+String runningJobStep(JobProgress job, Translations t) {
+  final completed = job.completedItems;
+  final total = job.totalItems;
+  return job.isFranchiseRelations && completed != null && total != null
+      ? t.backgroundJobs.progress(current: completed, total: total)
+      : job.currentStep;
+}
+
 /// `modalTab: "jobs" | "review"`.
 enum JobsModalTab { jobs, review }
 
@@ -70,6 +82,9 @@ class JobsState {
 
   int get clarificationCount =>
       pendingMatches.length + franchiseSuggestions.length;
+
+  JobProgress? get activeFranchiseRelations =>
+      jobs.where((job) => job.isFranchiseRelations && isActiveJob(job)).firstOrNull;
 
   JobsState copyWith({
     List<JobProgress>? jobs,
@@ -324,7 +339,10 @@ class JobsClientController extends Notifier<JobsState> {
           }
         } else if (serverJob.status != localJob.status ||
             serverJob.progressPercent != localJob.progressPercent ||
-            serverJob.currentStep != localJob.currentStep) {
+            serverJob.currentStep != localJob.currentStep ||
+            serverJob.kind != localJob.kind ||
+            serverJob.completedItems != localJob.completedItems ||
+            serverJob.totalItems != localJob.totalItems) {
           applyJson(jsonEncode(serverJob.toJson()));
         }
       }
@@ -481,6 +499,39 @@ class JobsClientController extends Notifier<JobsState> {
     return result;
   }
 
+  Future<FranchiseRelationBackfill> queueFranchiseRelationBackfill() async {
+    final client = api;
+    final generation = _connectionGeneration;
+    final result = await client.startFranchiseRelationBackfill();
+    if (!ref.mounted ||
+        generation != _connectionGeneration ||
+        !identical(client, api)) {
+      return result;
+    }
+
+    ref.invalidate(uncheckedFranchiseRelationsProvider);
+    if (result.jobId case final jobId?) {
+      if (!state.jobs.any((job) => job.jobId == jobId)) {
+        final t = ref.read(tProvider);
+        applyJson(jsonEncode(JobProgress(
+          jobId: jobId,
+          mediaId: null,
+          title: t.backgroundJobs.franchiseRelationsJob,
+          progressPercent: 0,
+          currentStep: t.activity.queued,
+          status: JobStatus.queued,
+          startedAt: DateTime.now().toUtc().toIso8601String(),
+          errorMessage: null,
+          kind: franchiseRelationsJobKind,
+          completedItems: 0,
+          totalItems: result.uncheckedCount,
+        ).toJson()));
+      }
+      startActivePolling();
+    }
+    return result;
+  }
+
   void _refreshPendingMatchesThrottled(bool force) {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (!force && now - _pendingRefreshedAt < pendingRefreshThrottle.inMilliseconds) {
@@ -565,6 +616,10 @@ class JobsClientController extends Notifier<JobsState> {
     );
 
     if (jobSettled) {
+      if (job.isFranchiseRelations) {
+        ref.invalidate(uncheckedFranchiseRelationsProvider);
+        ref.read(franchiseRevisionProvider.notifier).changed();
+      }
       for (final listener in List.of(_jobSettledListeners)) {
         try {
           listener(job);
@@ -598,7 +653,7 @@ class JobsClientController extends Notifier<JobsState> {
     // Job is now terminal: clear safety timer.
     _safetyTimers.remove(job.jobId)?.cancel();
 
-    if (settled) {
+    if (settled || (jobSettled && job.isFranchiseRelations)) {
       // Completed / failed / cancelled jobs can leave newly parked rows
       // behind.
       _refreshPendingMatchesThrottled(true);

@@ -270,6 +270,31 @@ void main() {
       expect(adapter.seen.any((o) => o.path.contains('/api/jobs/j1')), isTrue);
     });
 
+    testWidgets('shows localized franchise counts and allows cancellation', (tester) async {
+      setupApi();
+      container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
+        'jobId': 'relations-job',
+        'title': 'Fetch franchise relations',
+        'kind': 'franchise-relations',
+        'completedItems': 4,
+        'totalItems': 12,
+        'progressPercent': 34,
+        'currentStep': '4 / 12',
+        'status': 'Running',
+        'startedAt': '2026-12-10T00:00:00Z',
+      }));
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Догрузка связей франшиз'), findsOneWidget);
+      expect(find.text('Прогресс: 4 / 12'), findsOneWidget);
+      expect(find.text('34%'), findsOneWidget);
+      await tester.tap(find.text('Отменить задачу'));
+      await tester.pumpAndSettle();
+      expect(adapter.seen.any((request) =>
+        request.method == 'POST' && request.path == '/api/jobs/relations-job/cancel'), isTrue);
+    });
+
     testWidgets('banner при pending>0: gotoReview переключает таб',
         (tester) async {
       setupApi();

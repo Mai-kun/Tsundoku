@@ -49,6 +49,8 @@ enum JobStatus {
       (throw ArgumentError.value(wire, 'JobStatus', 'unknown wire value'));
 }
 
+const franchiseRelationsJobKind = 'franchise-relations';
+
 /// Job progress. startedAt stays as an ISO-8601 string until a caller needs a
 /// DateTime.
 class JobProgress {
@@ -60,6 +62,9 @@ class JobProgress {
   final JobStatus status;
   final String startedAt;
   final String? errorMessage;
+  final String? kind;
+  final int? completedItems;
+  final int? totalItems;
 
   const JobProgress({
     required this.jobId,
@@ -70,7 +75,12 @@ class JobProgress {
     required this.status,
     required this.startedAt,
     required this.errorMessage,
+    this.kind,
+    this.completedItems,
+    this.totalItems,
   });
+
+  bool get isFranchiseRelations => kind == franchiseRelationsJobKind;
 
   factory JobProgress.fromJson(Map<String, dynamic> json) => JobProgress(
         jobId: json['jobId'] as String,
@@ -81,6 +91,9 @@ class JobProgress {
         status: JobStatus.fromWire(json['status'] as String),
         startedAt: json['startedAt'] as String,
         errorMessage: json['errorMessage'] as String?,
+        kind: json['kind'] as String?,
+        completedItems: (json['completedItems'] as num?)?.toInt(),
+        totalItems: (json['totalItems'] as num?)?.toInt(),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -92,6 +105,9 @@ class JobProgress {
         'status': status.wire,
         'startedAt': startedAt,
         'errorMessage': errorMessage,
+        if (kind != null) 'kind': kind,
+        if (completedItems != null) 'completedItems': completedItems,
+        if (totalItems != null) 'totalItems': totalItems,
       };
 
   @override
@@ -104,11 +120,14 @@ class JobProgress {
       other.currentStep == currentStep &&
       other.status == status &&
       other.startedAt == startedAt &&
-      other.errorMessage == errorMessage;
+      other.errorMessage == errorMessage &&
+      other.kind == kind &&
+      other.completedItems == completedItems &&
+      other.totalItems == totalItems;
 
   @override
   int get hashCode => Object.hash(jobId, mediaId, title, progressPercent,
-      currentStep, status, startedAt, errorMessage);
+      currentStep, status, startedAt, errorMessage, kind, completedItems, totalItems);
 
   @override
   String toString() =>

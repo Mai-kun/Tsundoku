@@ -168,6 +168,7 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	@override String get duplicateMergeToast => 'Источники объединены: дубликат удалён, данные перенесены в существующий тайтл.';
 	@override String get findManually => 'Найти вручную';
 	@override String get franchiseSuggestions => 'Предложения по франшизам';
+	@override String get franchiseRelationsJob => 'Догрузка связей франшиз';
 	@override String get metadataMatches => 'Совпадения метаданных';
 	@override String get proposedFranchise => 'Предлагаемая группа';
 	@override String get existingFranchise => 'Существующая группа';
@@ -3829,11 +3830,17 @@ class _Translations$settingsModal$storage$ru extends Translations$settingsModal$
 	@override String get customPathPlaceholder => '/путь/к/данным';
 	@override String get dbPathLabel => 'База данных:';
 	@override String get description => 'Выберите, где приложение хранит базу данных, обложки и логи. Изменение вступает в силу после перезапуска.';
-	@override String get franchiseDoneToast => 'Сканирование франшиз завершено';
-	@override String get franchiseRescanButton => 'Запустить сканирование';
-	@override String get franchiseRescanDescription => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.';
-	@override String get franchiseRescanTitle => 'Пересканировать франшизы';
-	@override String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.';
+	@override String get franchiseDoneToast => 'Поиск по библиотеке завершён';
+	@override String get franchiseRescanButton => 'Быстрый поиск по библиотеке';
+	@override String get franchiseRescanDescription => 'Ищет возможные франшизы по данным библиотеки и сохранённым связям.';
+	@override String get franchiseRescanTitle => 'Предложения по франшизам';
+	@override String franchiseScanSummary({required num scanned, required num suggestions}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}.';
+	@override String get franchiseRelationsButton => 'Догрузить связи из API (в фоне)';
+	@override String get franchiseRelationsDescription => 'Проверяет тайтлы без связей из API. Ход проверки можно посмотреть в фоновых процессах.';
+	@override String franchiseUncheckedCount({required num count}) => 'Тайтлов без проверки связей: ${count}';
+	@override String get franchiseUncheckedFailed => 'Не удалось получить число непроверенных тайтлов.';
+	@override String get franchiseRelationsQueued => 'Проверка связей добавлена в очередь';
+	@override String get franchiseRelationsNothingToCheck => 'Нет тайтлов для проверки';
 	@override String get franchiseCountingTitle => 'Подсчёт франшиз в статистике';
 	@override String get franchiseCountingDescription => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.';
 	@override String get franchiseCountAsOne => 'Как 1 сущность';
@@ -3950,7 +3957,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
 	@override String get searchSearchTerms => 'категории поиск порядок источники';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
-	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно';
+	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно api связи быстрый поиск по библиотеке фоновые процессы';
 	@override String get backupSearchTerms => 'резервная копия восстановление сброс библиотеки настройки JSON CSV';
 	@override String get apiTokensSearchTerms => 'серверы подключение токен авторизация';
 	@override String get desktopSearchTerms => 'окно трей выход подтверждения';
@@ -4940,6 +4947,7 @@ extension on TranslationsRu {
 			'backgroundJobs.duplicateMergeToast' => 'Источники объединены: дубликат удалён, данные перенесены в существующий тайтл.',
 			'backgroundJobs.findManually' => 'Найти вручную',
 			'backgroundJobs.franchiseSuggestions' => 'Предложения по франшизам',
+			'backgroundJobs.franchiseRelationsJob' => 'Догрузка связей франшиз',
 			'backgroundJobs.metadataMatches' => 'Совпадения метаданных',
 			'backgroundJobs.proposedFranchise' => 'Предлагаемая группа',
 			'backgroundJobs.existingFranchise' => 'Существующая группа',
@@ -5415,9 +5423,9 @@ extension on TranslationsRu {
 			'detail.quotesDeleteConfirmBtn' => 'Удалить',
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
-			'detail.quotesSave' => 'Сохранить цитату',
 			_ => null,
 		} ?? switch (path) {
+			'detail.quotesSave' => 'Сохранить цитату',
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
 			'detail.rateButton' => 'Оценить',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
@@ -5929,9 +5937,9 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.loginShort' => 'Войти',
 			'importModal.mangalibAuth.logout' => 'Выйти',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'Bearer-токен SocialLib (eyJ…)',
-			'importModal.mangalibAuth.manualTokenSave' => 'Сохранить токен',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.manualTokenSave' => 'Сохранить токен',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
 			'importModal.mangalibAuth.oneClickHint' => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Войти на lib.social',
@@ -6443,9 +6451,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.scopesLabel' => 'Разделы API',
 			'settingsModal.apiTokens.scopesValidationError' => 'Выберите хотя бы один раздел API.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Создать токен и привязать к профилю',
-			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'В профиле нет API-токена',
@@ -6681,11 +6689,17 @@ extension on TranslationsRu {
 			'settingsModal.storage.customPathPlaceholder' => '/путь/к/данным',
 			'settingsModal.storage.dbPathLabel' => 'База данных:',
 			'settingsModal.storage.description' => 'Выберите, где приложение хранит базу данных, обложки и логи. Изменение вступает в силу после перезапуска.',
-			'settingsModal.storage.franchiseDoneToast' => 'Сканирование франшиз завершено',
-			'settingsModal.storage.franchiseRescanButton' => 'Запустить сканирование',
-			'settingsModal.storage.franchiseRescanDescription' => 'Ищет возможные франшизы внутри каждой категории. Проверьте предложения в фоновых процессах.',
-			'settingsModal.storage.franchiseRescanTitle' => 'Пересканировать франшизы',
-			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}. Обновлено связей: ${relations}.',
+			'settingsModal.storage.franchiseDoneToast' => 'Поиск по библиотеке завершён',
+			'settingsModal.storage.franchiseRescanButton' => 'Быстрый поиск по библиотеке',
+			'settingsModal.storage.franchiseRescanDescription' => 'Ищет возможные франшизы по данным библиотеки и сохранённым связям.',
+			'settingsModal.storage.franchiseRescanTitle' => 'Предложения по франшизам',
+			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}.',
+			'settingsModal.storage.franchiseRelationsButton' => 'Догрузить связи из API (в фоне)',
+			'settingsModal.storage.franchiseRelationsDescription' => 'Проверяет тайтлы без связей из API. Ход проверки можно посмотреть в фоновых процессах.',
+			'settingsModal.storage.franchiseUncheckedCount' => ({required num count}) => 'Тайтлов без проверки связей: ${count}',
+			'settingsModal.storage.franchiseUncheckedFailed' => 'Не удалось получить число непроверенных тайтлов.',
+			'settingsModal.storage.franchiseRelationsQueued' => 'Проверка связей добавлена в очередь',
+			'settingsModal.storage.franchiseRelationsNothingToCheck' => 'Нет тайтлов для проверки',
 			'settingsModal.storage.franchiseCountingTitle' => 'Подсчёт франшиз в статистике',
 			'settingsModal.storage.franchiseCountingDescription' => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.',
 			'settingsModal.storage.franchiseCountAsOne' => 'Как 1 сущность',
@@ -6784,7 +6798,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
 			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
-			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно',
+			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно api связи быстрый поиск по библиотеке фоновые процессы',
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'серверы подключение токен авторизация',
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
@@ -6951,6 +6965,8 @@ extension on TranslationsRu {
 			'stats.taste.eras.1990s' => '1990-е',
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.2020s' => '2020-е',
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',
@@ -6958,8 +6974,6 @@ extension on TranslationsRu {
 			'stats.taste.paradoxCompletion' => 'Завершение',
 			'stats.taste.paradoxDrop' => 'Дроп',
 			'stats.taste.paradoxTitle' => 'Парадокс жанров',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personaBadge' => 'Архетип вкуса',
 			'stats.taste.personas.action_junkie.description' => 'В вашей библиотеке преобладают боевики, сёнэн и триллеры.',
 			'stats.taste.personas.action_junkie.title' => 'Адреналиновый искатель',

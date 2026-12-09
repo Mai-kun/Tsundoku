@@ -28,6 +28,7 @@
   "duplicateMergeToast": "Источники объединены: дубликат удалён, данные перенесены в существующий тайтл.",
   "findManually": "Найти вручную",
   "franchiseSuggestions": "Предложения по франшизам",
+  "franchiseRelationsJob": "Догрузка связей франшиз",
   "metadataMatches": "Совпадения метаданных",
   "proposedFranchise": "Предлагаемая группа",
   "existingFranchise": "Существующая группа",

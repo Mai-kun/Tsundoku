@@ -26,6 +26,7 @@
   "duplicateMergeToast": "Sources merged: the duplicate was removed, its data moved to the existing title.",
   "findManually": "Find manually",
   "franchiseSuggestions": "Franchise suggestions",
+  "franchiseRelationsJob": "Fetch franchise relations",
   "metadataMatches": "Metadata matches",
   "proposedFranchise": "Proposed group",
   "existingFranchise": "Existing group",

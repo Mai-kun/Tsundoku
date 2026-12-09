@@ -236,6 +236,9 @@ class Translations$backgroundJobs$en {
 	/// en: 'Franchise suggestions'
 	String get franchiseSuggestions => 'Franchise suggestions';
 
+	/// en: 'Fetch franchise relations'
+	String get franchiseRelationsJob => 'Fetch franchise relations';
+
 	/// en: 'Metadata matches'
 	String get metadataMatches => 'Metadata matches';
 
@@ -7316,20 +7319,38 @@ class Translations$settingsModal$storage$en {
 	/// en: 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.'
 	String get description => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.';
 
-	/// en: 'Franchise scan complete'
-	String get franchiseDoneToast => 'Franchise scan complete';
+	/// en: 'Library search complete'
+	String get franchiseDoneToast => 'Library search complete';
 
-	/// en: 'Run scan'
-	String get franchiseRescanButton => 'Run scan';
+	/// en: 'Quick library search'
+	String get franchiseRescanButton => 'Quick library search';
 
-	/// en: 'Finds possible franchises within each category. Review the suggestions in Background Processes.'
-	String get franchiseRescanDescription => 'Finds possible franchises within each category. Review the suggestions in Background Processes.';
+	/// en: 'Finds possible franchises using library data and saved relations.'
+	String get franchiseRescanDescription => 'Finds possible franchises using library data and saved relations.';
 
-	/// en: 'Rescan Franchises'
-	String get franchiseRescanTitle => 'Rescan Franchises';
+	/// en: 'Franchise suggestions'
+	String get franchiseRescanTitle => 'Franchise suggestions';
 
-	/// en: 'Titles scanned: {scanned: num}. New suggestions: {suggestions: num}. Relations updated: {relations: num}.'
-	String franchiseScanSummary({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.';
+	/// en: 'Scanned {scanned: num} titles. New suggestions: {suggestions: num}.'
+	String franchiseScanSummary({required num scanned, required num suggestions}) => 'Scanned ${scanned} titles. New suggestions: ${suggestions}.';
+
+	/// en: 'Fetch API relations in the background'
+	String get franchiseRelationsButton => 'Fetch API relations in the background';
+
+	/// en: 'Checks titles with missing API relations in Background Processes.'
+	String get franchiseRelationsDescription => 'Checks titles with missing API relations in Background Processes.';
+
+	/// en: 'Titles awaiting a relation check: {count: num}'
+	String franchiseUncheckedCount({required num count}) => 'Titles awaiting a relation check: ${count}';
+
+	/// en: 'Could not load the number of unchecked titles.'
+	String get franchiseUncheckedFailed => 'Could not load the number of unchecked titles.';
+
+	/// en: 'Relation check queued'
+	String get franchiseRelationsQueued => 'Relation check queued';
+
+	/// en: 'No titles left to check'
+	String get franchiseRelationsNothingToCheck => 'No titles left to check';
 
 	/// en: 'Franchise counting in statistics'
 	String get franchiseCountingTitle => 'Franchise counting in statistics';
@@ -7607,8 +7628,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'proxy offline mode databases'
 	String get networkSearchTerms => 'proxy offline mode databases';
 
-	/// en: 'storage location folder cache franchises maintenance statistics counting count as one count each title separately'
-	String get storageSearchTerms => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately';
+	/// en: 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background'
+	String get storageSearchTerms => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background';
 
 	/// en: 'backup restore reset library settings JSON CSV'
 	String get backupSearchTerms => 'backup restore reset library settings JSON CSV';
@@ -9229,6 +9250,7 @@ extension on Translations {
 			'backgroundJobs.duplicateMergeToast' => 'Sources merged: the duplicate was removed, its data moved to the existing title.',
 			'backgroundJobs.findManually' => 'Find manually',
 			'backgroundJobs.franchiseSuggestions' => 'Franchise suggestions',
+			'backgroundJobs.franchiseRelationsJob' => 'Fetch franchise relations',
 			'backgroundJobs.metadataMatches' => 'Metadata matches',
 			'backgroundJobs.proposedFranchise' => 'Proposed group',
 			'backgroundJobs.existingFranchise' => 'Existing group',
@@ -9704,9 +9726,9 @@ extension on Translations {
 			'detail.quotesDeleteConfirmBtn' => 'Delete',
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
-			'detail.quotesSave' => 'Save quote',
 			_ => null,
 		} ?? switch (path) {
+			'detail.quotesSave' => 'Save quote',
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
 			'detail.rateButton' => 'Rate',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
@@ -10218,9 +10240,9 @@ extension on Translations {
 			'importModal.mangalibAuth.loginShort' => 'Sign in',
 			'importModal.mangalibAuth.logout' => 'Sign out',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'SocialLib bearer token (eyJ…)',
-			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
 			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Sign in at lib.social',
@@ -10732,9 +10754,9 @@ extension on Translations {
 			'settingsModal.apiTokens.scopesLabel' => 'API Sections',
 			'settingsModal.apiTokens.scopesValidationError' => 'Select at least one API section.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Create token and bind to profile',
-			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'No API token in active profile',
@@ -10970,11 +10992,17 @@ extension on Translations {
 			'settingsModal.storage.customPathPlaceholder' => '/path/to/data',
 			'settingsModal.storage.dbPathLabel' => 'Database:',
 			'settingsModal.storage.description' => 'Choose where the app stores the database, covers, and logs. Changes take effect after restart.',
-			'settingsModal.storage.franchiseDoneToast' => 'Franchise scan complete',
-			'settingsModal.storage.franchiseRescanButton' => 'Run scan',
-			'settingsModal.storage.franchiseRescanDescription' => 'Finds possible franchises within each category. Review the suggestions in Background Processes.',
-			'settingsModal.storage.franchiseRescanTitle' => 'Rescan Franchises',
-			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions, required num relations}) => 'Titles scanned: ${scanned}. New suggestions: ${suggestions}. Relations updated: ${relations}.',
+			'settingsModal.storage.franchiseDoneToast' => 'Library search complete',
+			'settingsModal.storage.franchiseRescanButton' => 'Quick library search',
+			'settingsModal.storage.franchiseRescanDescription' => 'Finds possible franchises using library data and saved relations.',
+			'settingsModal.storage.franchiseRescanTitle' => 'Franchise suggestions',
+			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions}) => 'Scanned ${scanned} titles. New suggestions: ${suggestions}.',
+			'settingsModal.storage.franchiseRelationsButton' => 'Fetch API relations in the background',
+			'settingsModal.storage.franchiseRelationsDescription' => 'Checks titles with missing API relations in Background Processes.',
+			'settingsModal.storage.franchiseUncheckedCount' => ({required num count}) => 'Titles awaiting a relation check: ${count}',
+			'settingsModal.storage.franchiseUncheckedFailed' => 'Could not load the number of unchecked titles.',
+			'settingsModal.storage.franchiseRelationsQueued' => 'Relation check queued',
+			'settingsModal.storage.franchiseRelationsNothingToCheck' => 'No titles left to check',
 			'settingsModal.storage.franchiseCountingTitle' => 'Franchise counting in statistics',
 			'settingsModal.storage.franchiseCountingDescription' => 'Reading and watching totals always include all titles in the franchise.',
 			'settingsModal.storage.franchiseCountAsOne' => 'Count as one',
@@ -11073,7 +11101,7 @@ extension on Translations {
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
 			'settingsModal.sections.searchSearchTerms' => 'categories search order sources',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
-			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately',
+			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background',
 			'settingsModal.sections.backupSearchTerms' => 'backup restore reset library settings JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'servers connections token authorization',
 			'settingsModal.sections.desktopSearchTerms' => 'window tray quit confirmations',
@@ -11240,6 +11268,8 @@ extension on Translations {
 			'stats.taste.eras.1990s' => '1990s',
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.2020s' => '2020s',
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',
@@ -11247,8 +11277,6 @@ extension on Translations {
 			'stats.taste.paradoxCompletion' => 'Completion',
 			'stats.taste.paradoxDrop' => 'Dropped',
 			'stats.taste.paradoxTitle' => 'Genre paradox',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personaBadge' => 'Taste archetype',
 			'stats.taste.personas.action_junkie.description' => 'Action, shounen, and thriller titles make up the core of your library.',
 			'stats.taste.personas.action_junkie.title' => 'Action Junkie',

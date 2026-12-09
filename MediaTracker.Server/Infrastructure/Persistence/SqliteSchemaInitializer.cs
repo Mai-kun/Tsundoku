@@ -22,8 +22,9 @@ public static class SqliteSchemaInitializer
     /// с локализованных названий на канонические слаги (через GenreResolver).
     /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
     /// v4: same-category franchise metadata and review tables.
+    /// v5: explicit franchise confirmation and detachment of legacy auto-groups.
     /// </summary>
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -153,6 +154,13 @@ public static class SqliteSchemaInitializer
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
+        if (!existingColumns.Contains("FranchiseOrder"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN FranchiseOrder INTEGER NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
         if (previousVersion < 3)
             await MigrateLegacyMediaAsync(connection, ct);
 
@@ -193,12 +201,6 @@ public static class SqliteSchemaInitializer
 
     }
 
-    // Movie and TV rows flagged as anime share a library category. Everything else uses its
-    // existing media discriminator. This expression also drives transactional membership validation.
-    internal const string FranchiseCategorySql = """
-        CASE WHEN Movie_IsAnime = 1 OR TvShow_IsAnime = 1 THEN 'anime' ELSE lower(MediaType) END
-        """;
-
     private static async Task MigrateFranchisesAsync(DbConnection connection, CancellationToken ct)
     {
         await using var tx = await connection.BeginTransactionAsync(ct);
@@ -219,6 +221,7 @@ public static class SqliteSchemaInitializer
             ("CustomCoverUrl", "TEXT"),
             ("UserRatingOverride", "REAL"),
             ("UpdatedAt", "TEXT"),
+            ("IsUserConfirmed", "INTEGER NOT NULL DEFAULT 0 CHECK (IsUserConfirmed IN (0, 1))"),
         ];
         foreach (var (name, definition) in columns)
         {
@@ -229,57 +232,27 @@ public static class SqliteSchemaInitializer
             await alter.ExecuteNonQueryAsync(ct);
         }
 
-        // Keep the original ID for the largest category and preserve every legacy membership,
-        // including singleton partitions. Subsequent membership edits can explicitly ungroup them.
-        var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        using (var read = connection.CreateCommand())
+        if (!existingColumns.Contains("IsUserConfirmed"))
         {
-            read.Transaction = tx;
-            read.CommandText = $"""
-                SELECT m.FranchiseId, {FranchiseCategorySql} AS Category
-                FROM MediaItems m
-                WHERE EXISTS (SELECT 1 FROM Franchises f WHERE f.Id = m.FranchiseId AND f.MediaType = '')
-                GROUP BY m.FranchiseId, Category ORDER BY COUNT(*) DESC, Category;
+            // Earlier schemas had no durable consent marker. Keep their group records for reference,
+            // return the members to the library, and let the next scan recompute old pending matches.
+            // Transfer group-level rejections to each departing item.
+            using var detach = connection.CreateCommand();
+            detach.Transaction = tx;
+            detach.CommandText = """
+                INSERT OR IGNORE INTO FranchiseSuggestionBlacklist (Id, MediaType, SourceKey, RejectedItemId, CreatedAt)
+                SELECT lower(hex(randomblob(16))), b.MediaType, 'item:' || lower(m.Id), b.RejectedItemId, b.CreatedAt
+                FROM FranchiseSuggestionBlacklist b
+                JOIN Franchises f ON b.SourceKey = 'franchise:' || lower(f.Id)
+                JOIN MediaItems m ON m.FranchiseId = f.Id
+                WHERE f.IsUserConfirmed = 0 AND m.Id <> b.RejectedItemId;
+                UPDATE MediaItems SET FranchiseId = NULL, FranchiseOrder = NULL
+                WHERE FranchiseId IN (SELECT Id FROM Franchises WHERE IsUserConfirmed = 0);
+                DELETE FROM FranchisePendingSuggestions WHERE Status = 'Pending';
                 """;
-            using var reader = await read.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                var id = reader.GetString(0);
-                if (!groups.TryGetValue(id, out var categories)) groups[id] = categories = [];
-                categories.Add(reader.GetString(1));
-            }
-        }
-
-        foreach (var (id, categories) in groups)
-        {
-            for (var index = 0; index < categories.Count; index++)
-            {
-                using var write = connection.CreateCommand();
-                write.Transaction = tx;
-                write.CommandText = index == 0
-                    ? "UPDATE Franchises SET MediaType = @type, UpdatedAt = @now WHERE Id = @id;"
-                    : $"""
-                       INSERT INTO Franchises (Id, Name, Description, CoverUrl, MediaType, UpdatedAt)
-                       SELECT @newId, Name, Description, CoverUrl, @type, @now FROM Franchises WHERE Id = @id;
-                       UPDATE MediaItems SET FranchiseId = @newId
-                       WHERE FranchiseId = @id AND ({FranchiseCategorySql}) = @type;
-                       """;
-                AddMigrationParameter(write, "@id", id);
-                AddMigrationParameter(write, "@type", categories[index]);
-                AddMigrationParameter(write, "@now", DateTime.UtcNow.ToString("O"));
-                if (index > 0) AddMigrationParameter(write, "@newId", Guid.NewGuid().ToString().ToUpperInvariant());
-                await write.ExecuteNonQueryAsync(ct);
-            }
+            await detach.ExecuteNonQueryAsync(ct);
         }
         await tx.CommitAsync(ct);
-    }
-
-    private static void AddMigrationParameter(DbCommand command, string name, string value)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.Value = value;
-        command.Parameters.Add(parameter);
     }
 
     private static async Task MigrateApiTokensColumnsAsync(DbConnection connection, CancellationToken ct)

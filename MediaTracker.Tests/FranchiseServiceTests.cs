@@ -19,9 +19,9 @@ public class FranchiseServiceTests
         return db;
     }
 
-    private static List<ExternalRelationDto> Relations(string relationType, string targetTitle) =>
+    private static List<ExternalRelationDto> Relations(string relationType, string targetTitle, string type = "manga") =>
     [
-        new(relationType, new ExternalMediaDto { ExternalId = "rel-1", Title = targetTitle, Type = "MANGA" }),
+        new(relationType, new ExternalMediaDto { ExternalId = "rel-1", Title = targetTitle, Type = type }),
     ];
 
     [Theory]
@@ -52,17 +52,20 @@ public class FranchiseServiceTests
     {
         using var db = CreateContext();
         db.MediaItems.AddRange(
-            // Season 1 added from Shikimori, in Russian — but its alt titles carry the romaji root.
-            new Manga
+            // A cached sequel link identifies the other season by its romaji title.
+            new TvShow
             {
                 Title = "Бездомный бог",
+                IsAnime = true,
                 AltTitles = MediaMetadataApplier.SerializeAltTitles(["Noragami", "Stray God"]),
+                RelatedMediaJson = RelatedMediaCache.Serialize(Relations("SEQUEL", "Noragami Aragoto", "anime")),
+                RelatedSource = "shikimori",
                 ReleaseDate = new DateTime(2014, 1, 5, 0, 0, 0, DateTimeKind.Utc),
             },
-            // Season 2 added from AniList, in English/romaji.
-            new Manga
+            new TvShow
             {
                 Title = "Noragami Aragoto",
+                IsAnime = true,
                 RomajiTitle = "Noragami Aragoto",
                 ReleaseDate = new DateTime(2015, 10, 5, 0, 0, 0, DateTimeKind.Utc),
             });
@@ -107,14 +110,14 @@ public class FranchiseServiceTests
     public async Task Scan_ShouldPreserveSeparatelyConfirmedFranchises()
     {
         using var db = CreateContext();
-        var splitA = new Franchise { Id = Guid.NewGuid(), Name = "Split A" };
-        var splitB = new Franchise { Id = Guid.NewGuid(), Name = "Split B" };
+        var splitA = new Franchise { Id = Guid.NewGuid(), Name = "Split A", MediaType = "manga", IsUserConfirmed = true };
+        var splitB = new Franchise { Id = Guid.NewGuid(), Name = "Split B", MediaType = "manga", IsUserConfirmed = true };
         await db.CreateFranchiseAsync(splitA);
         await db.CreateFranchiseAsync(splitB);
 
         db.MediaItems.AddRange(
-            new Manga { Title = "Long Series: Part 1", FranchiseId = splitA.Id },
-            new Manga { Title = "Long Series: Part 2", FranchiseId = splitB.Id });
+            new Manga { Title = "Long Series: Part 1", Author = "Author A", FranchiseId = splitA.Id },
+            new Manga { Title = "Long Series: Part 2", Author = "Author A", FranchiseId = splitB.Id });
         await db.SaveChangesAsync();
 
         (await new FranchiseGroupingService(db).ScanAsync(default)).SuggestionsCreated.Should().Be(0);
@@ -131,12 +134,13 @@ public class FranchiseServiceTests
         var existing = new Manga
         {
             Title = "Noragami",
+            Author = "Adachitoka",
             ReleaseDate = new DateTime(2014, 1, 5, 0, 0, 0, DateTimeKind.Utc),
         };
         db.MediaItems.Add(existing);
         await db.SaveChangesAsync();
 
-        var newcomer = new Manga { Title = "Noragami Aragoto", RomajiTitle = "Noragami Aragoto" };
+        var newcomer = new Manga { Title = "Noragami: Aragoto", Author = "Adachitoka" };
         await db.InsertMediaItemAsync(newcomer);
         var service = new FranchiseGroupingService(db);
         await service.SuggestForAsync([newcomer.Id], default);

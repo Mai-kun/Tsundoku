@@ -94,6 +94,7 @@ public sealed class DatabaseFieldPreservationTests
         {
             Id = Guid.NewGuid(),
             Name = $"Franchise Name {k}",
+            IsUserConfirmed = true,
             Description = $"Franchise Description {k}",
             CoverUrl = $"/franchises/{k}.webp",
         };

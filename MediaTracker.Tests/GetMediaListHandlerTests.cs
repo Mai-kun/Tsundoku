@@ -47,7 +47,7 @@ public class GetMediaListHandlerTests
         using var db = CreateContext();
         db.MediaItems.Add(new Movie { Title = "Dune" });
         db.MediaItems.Add(new Movie { Title = "Blade Runner" });
-        db.MediaItems.Add(new Book { Title = "Unrelated", Author = "Someone", Franchise = new Franchise { Name = "Dune Universe" } });
+        db.MediaItems.Add(new Book { Title = "Unrelated", Author = "Someone", Franchise = new Franchise { Name = "Dune Universe", IsUserConfirmed = true } });
         await db.SaveChangesAsync();
 
         var results = await db.LoadMediaItemsAsync(null, null, null, "Dune", null, null, default);

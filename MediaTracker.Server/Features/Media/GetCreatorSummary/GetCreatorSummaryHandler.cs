@@ -73,7 +73,8 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
         {
             var groupIds = matches.Where(item => item.FranchiseId.HasValue)
                 .Select(item => item.FranchiseId!.Value).ToHashSet();
-            var franchises = (await db.GetAllFranchisesAsync(ct)).Where(group => groupIds.Contains(group.Id)).ToList();
+            var franchises = (await db.GetAllFranchisesAsync(ct, confirmedOnly: true))
+                .Where(group => groupIds.Contains(group.Id)).ToList();
             var knownIds = franchises.Select(group => group.Id).ToHashSet();
             var allMembers = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
             var relevant = allMembers.Where(item => item.FranchiseId is { } id && knownIds.Contains(id))

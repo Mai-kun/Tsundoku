@@ -12,6 +12,8 @@ public class Franchise
 
     public string MediaType { get; set; } = "";
 
+    public bool IsUserConfirmed { get; set; }
+
     public string? CustomTitle { get; set; }
 
     public Guid? PrimaryCoverMediaId { get; set; }

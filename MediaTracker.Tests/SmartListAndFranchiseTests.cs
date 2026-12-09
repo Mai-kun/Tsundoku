@@ -2,6 +2,8 @@ using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Lists;
+using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Persistence.Franchises;
 using MediaTracker.Server.Features.Franchises;
@@ -128,9 +130,18 @@ public class SmartListAndFranchiseTests
     public async Task Scan_ShouldSuggestSiblingsAndSkipLonelyTitles()
     {
         using var db = CreateContext();
+        var first = new Movie { Title = "Mass Effect: Revelation", RelatedSource = "tmdb" };
+        var second = new Movie { Title = "Mass Effect: Ascension", ExternalSource = "tmdb", ExternalId = "22" };
+        first.RelatedMediaJson = RelatedMediaCache.Serialize(
+        [
+            new("COLLECTION", new ExternalMediaDto
+            {
+                ExternalId = "22", Title = second.Title, Type = "movie", ExternalSource = "tmdb",
+            }),
+        ]);
         db.MediaItems.AddRange(
-            new Movie { Title = "Mass Effect: Revelation" },
-            new Movie { Title = "Mass Effect: Ascension" },
+            first,
+            second,
             new Movie { Title = "One and only" });
         await db.SaveChangesAsync();
 

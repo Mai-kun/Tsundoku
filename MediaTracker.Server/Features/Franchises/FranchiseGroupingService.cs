@@ -67,19 +67,28 @@ public sealed class FranchiseGroupingService(
         var type = FranchiseMatcher.Category(item);
         var oldPayload = item.RelatedMediaJson;
         var oldRelations = RelatedMediaCache.Deserialize(oldPayload, item.RelatedSource);
-        var missingCollection = type == "movie" &&
-            !oldRelations.Any(relation => relation.RelationType == RelatedMediaCache.Collection);
-        if (oldRelations.Count > 0 && !missingCollection) return false;
+        var seriesSource = type switch
+        {
+            "movie" when !oldRelations.Any(relation => relation.RelationType == RelatedMediaCache.Collection) => "tmdb",
+            "game" when !oldRelations.Any(relation => relation.RelationType == RelatedMediaCache.GameSeries &&
+                relation.Media.ExternalSource is { } source && MediaMerger.NormalizeSourceKey(source) == "rawg") => "rawg",
+            _ => null,
+        };
+        if (oldRelations.Count > 0 && seriesSource is null) return false;
         var sources = LinkedSourceCatalog.GetFor(item)
             .Select(source => MediaMerger.NormalizeSourceKey(source.Source))
             .Where(source => SupportsRelations(type, source))
             .Distinct(StringComparer.Ordinal).ToList();
-        if (type is "game" or "movie" && sources.Count == 0)
-            sources.Add(type == "game" ? "rawg" : "tmdb");
+        if (seriesSource is not null)
+        {
+            sources.Remove(seriesSource);
+            sources.Insert(0, seriesSource);
+        }
 
         foreach (var source in sources)
         {
-            var kind = missingCollection && oldRelations.Count > 0 ? "series" : "related";
+            if (oldRelations.Count > 0 && source != seriesSource) continue;
+            var kind = source == "tmdb" && oldRelations.Count > 0 ? "series" : "related";
             var result = await relations!.HandleAsync(
                 new GetExternalRelationsQuery(type, null, item.Title, source, kind) { LibraryItem = item }, ct);
             if (!result.TryGetValue(out var related) || related.Count == 0) continue;
@@ -318,8 +327,17 @@ public sealed class FranchiseGroupingService(
         if (row is null) return Result<Guid>.Failure(Error.NotFound("Pending suggestion was not found."));
         var suggestion = row.ToDto();
         var memberships = await LoadMembershipAsync(suggestion.MemberItemIds, suggestion.TargetFranchiseId, tx);
+        var blacklist = await LoadBlacklistAsync(tx);
         if (ValidateProposal(suggestion.MemberItemIds, suggestion.TargetFranchiseId, suggestion.MediaType,
-                memberships, await LoadBlacklistAsync(tx)) is { } error) return Result<Guid>.Failure(error);
+                memberships, blacklist) is { } error) return Result<Guid>.Failure(error);
+        if (!new FranchiseMatcher(library, blacklist).SupportsProposal(
+                suggestion.TargetFranchiseId, suggestion.MediaType, suggestion.MemberItemIds))
+        {
+            await Connection.ExecuteAsync("DELETE FROM FranchisePendingSuggestions WHERE Id = @id;",
+                new { id = row.Id }, tx);
+            await tx.CommitAsync(ct);
+            return Result<Guid>.Failure(Error.Conflict("The series evidence changed. Scan again for a current suggestion."));
+        }
 
         var order = OrderWithCurrentRanks(library, suggestion.MemberItemIds.ToHashSet(), memberships);
         if (order.Count != suggestion.MemberItemIds.Count)
@@ -404,20 +422,21 @@ public sealed class FranchiseGroupingService(
     {
         await db.EnsureSchemaAsync(ct);
         using var cmd = Connection.CreateCommand();
-        cmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id;";
+        cmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1;";
         cmd.Parameters.AddWithValue("@id", Key(id));
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct) ? AppDbContext.ReadFranchise(reader) : null;
     }
 
     private async Task<bool> GroupExistsAsync(SqliteTransaction tx, Guid id) =>
-        await Connection.ExecuteScalarAsync<int>("SELECT EXISTS(SELECT 1 FROM Franchises WHERE Id = @id);",
+        await Connection.ExecuteScalarAsync<int>("SELECT EXISTS(SELECT 1 FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1);",
             new { id = Key(id) }, tx) == 1;
 
     private Task InsertGroupAsync(SqliteTransaction tx, Guid id, string type, string name, string? title) =>
         Connection.ExecuteAsync(
             """
-            INSERT INTO Franchises (Id, Name, MediaType, CustomTitle, UpdatedAt) VALUES (@id, @name, @type, @title, @now);
+            INSERT INTO Franchises (Id, Name, MediaType, CustomTitle, UpdatedAt, IsUserConfirmed)
+            VALUES (@id, @name, @type, @title, @now, 1);
             """, new { id = Key(id), name, type, title, now = Now() }, tx);
 
     private async Task DeleteGroupAsync(SqliteTransaction tx, Guid id)
@@ -474,14 +493,18 @@ public sealed class FranchiseGroupingService(
                 );
             """, new { target = Key(target), members = WriteKeys(ids) }, tx);
 
-    private const string MembershipQuery = "SELECT Id, Title, FranchiseId, FranchiseOrder, " +
-        SqliteSchemaInitializer.FranchiseCategorySql + " AS MediaType FROM MediaItems";
+    private const string MembershipQuery = """
+        SELECT m.Id, m.Title, f.Id AS FranchiseId, m.FranchiseOrder,
+            CASE WHEN m.Movie_IsAnime = 1 OR m.TvShow_IsAnime = 1 THEN 'anime' ELSE lower(m.MediaType) END AS MediaType
+        FROM MediaItems m
+        LEFT JOIN Franchises f ON f.Id = m.FranchiseId AND f.IsUserConfirmed = 1
+        """;
     private const string VisibleMembership =
         "NOT (SyncStatus = @needsReview AND substr(COALESCE(PendingMatchesJson, ''), 1, 1) = '{')";
 
     private async Task<MembershipRow[]> LoadMembershipAsync(IEnumerable<Guid> ids, Guid? target, SqliteTransaction tx) =>
         (await Connection.QueryAsync<MembershipRow>(
-            MembershipQuery + " WHERE (Id IN (SELECT value FROM json_each(@ids)) OR FranchiseId = @target) AND " + VisibleMembership,
+            MembershipQuery + " WHERE (m.Id IN (SELECT value FROM json_each(@ids)) OR f.Id = @target) AND " + VisibleMembership,
             new { ids = WriteKeys(ids), target = KeyOrNull(target), needsReview = (int)SyncStatus.NeedsReview }, tx)).ToArray();
 
     private static IReadOnlyList<Guid> OrderWithCurrentRanks(

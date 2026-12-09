@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Franchises;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -39,6 +40,7 @@ public sealed class FranchiseGroupingTests
 
         var result = await service.AcceptAsync(suggestion.Id, default);
         result.IsSuccess.Should().BeTrue();
+        (await db.GetAllFranchisesAsync()).Single(group => group.Id == result.Value).IsUserConfirmed.Should().BeTrue();
         var members = (await db.LoadAllMediaItemsAsync()).Where(item => item.FranchiseId == result.Value);
         members.OrderBy(item => item.FranchiseOrder).Select(item => item.Title)
             .Should().Equal(books.Reverse().Select(book => book.Title));
@@ -50,10 +52,10 @@ public sealed class FranchiseGroupingTests
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
         await db.Database.EnsureCreatedAsync();
-        var first = new Book { Title = "Northern Cycle: Volume 1", Author = "Author A" };
-        var second = new Book { Title = "Northern Cycle: Volume 2", Author = "Author A" };
-        var third = new Book { Title = "Northern Cycle: Volume 3", Author = "Author A" };
-        var blocked = new Book { Title = "Northern Cycle: Volume 4", Author = "Author A" };
+        var first = new Book { Id = Guid.Parse("00000003-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 1", Author = "Author A" };
+        var second = new Book { Id = Guid.Parse("00000004-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 2", Author = "Author A" };
+        var third = new Book { Id = Guid.Parse("00000001-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 3", Author = "Author A" };
+        var blocked = new Book { Id = Guid.Parse("00000002-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 4", Author = "Author A" };
         foreach (var book in new[] { first, second, third, blocked }) await db.InsertMediaItemAsync(book);
         var service = new FranchiseGroupingService(db);
         var group = (await service.CreateAsync(new([first.Id, second.Id]), default)).Value;
@@ -88,7 +90,7 @@ public sealed class FranchiseGroupingTests
         ]);
         movie.RelatedSource = "tmdb";
         var game = new VideoGame { Title = "One Game", Platform = "PC", RelatedSource = "rawg", CreatedAt = DateTime.UnixEpoch,
-            RelatedMediaJson = """[{"id":"19","title":"The Other Game","type":"game","rawRelationType":"OTHER"}]""" };
+            RelatedMediaJson = """[{"id":"19","title":"The Other Game","type":"game","rawRelationType":"GAME_SERIES"}]""" };
         var peer = new VideoGame { Title = "The Other Game", Platform = "PC", CreatedAt = DateTime.UnixEpoch };
         var adaptation = new Book { Title = "Adaptation", Author = "Author A", CreatedAt = DateTime.UnixEpoch };
         foreach (var item in new MediaItem[] { movie, sequel, game, peer, adaptation })
@@ -109,28 +111,83 @@ public sealed class FranchiseGroupingTests
     }
 
     [Fact]
-    public async Task MigrationSeparatesLegacyMixedCategoriesWithoutDeletingMembers()
+    public async Task MigrationRestoresLegacyMembersAsIndividualCards()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
         await db.Database.EnsureCreatedAsync();
-        var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Legacy mixed group" };
+        var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Siren", MediaType = "manga" };
         await db.CreateFranchiseAsync(legacy);
-        var film = new Movie { Title = "Anime Film", IsAnime = true, FranchiseId = legacy.Id };
-        var show = new TvShow { Title = "Anime Show", IsAnime = true, FranchiseId = legacy.Id };
-        var book = new Book { Title = "Book", Author = "Author A", FranchiseId = legacy.Id };
-        foreach (var item in new MediaItem[] { film, show, book }) await db.InsertMediaItemAsync(item);
+        var titles = new[]
+        {
+            "Соблазнить отца злодея", "Я вошла в семью злодея по контракту", "Меня растят злодеи",
+        };
+        var members = titles.Select((title, index) => new Manga
+        {
+            Title = title, FranchiseId = legacy.Id, FranchiseOrder = index + 1,
+            CurrentChapter = index + 5, Notes = "kept",
+        }).ToArray();
+        foreach (var item in members) await db.InsertMediaItemAsync(item);
         using (var command = db.Connection.CreateCommand())
         {
-            command.CommandText = "PRAGMA user_version = 3;";
+            command.CommandText = "ALTER TABLE Franchises DROP COLUMN IsUserConfirmed; PRAGMA user_version = 4;";
             await command.ExecuteNonQueryAsync();
         }
 
         await db.Database.EnsureCreatedAsync();
-        (await db.GetAllFranchisesAsync()).Select(group => group.MediaType).Should().BeEquivalentTo(new[] { "anime", "book" });
-        (await db.LoadMediaItemAsync(film.Id))!.FranchiseId.Should().Be(legacy.Id);
-        (await db.LoadMediaItemAsync(show.Id))!.FranchiseId.Should().Be(legacy.Id);
-        (await db.LoadMediaItemAsync(book.Id))!.FranchiseId.Should().NotBe(legacy.Id).And.NotBeNull();
+        (await db.GetAllFranchisesAsync()).Should().ContainSingle()
+            .Which.IsUserConfirmed.Should().BeFalse();
+        var list = new GetMediaListHandler(db);
+        var cards = (await list.HandleAsync(new(Type: "manga"), default)).Value;
+        cards.Select(card => card.Id).Should().BeEquivalentTo(members.Select(item => item.Id));
+        cards.Should().OnlyContain(card => !card.IsGroup && card.FranchiseId == null);
+        foreach (var original in members)
+        {
+            var stored = (Manga)(await db.LoadMediaItemAsync(original.Id))!;
+            stored.FranchiseId.Should().BeNull();
+            stored.FranchiseOrder.Should().BeNull();
+            stored.Notes.Should().Be(original.Notes);
+            stored.CurrentChapter.Should().Be(original.CurrentChapter);
+        }
+
+        var service = new FranchiseGroupingService(db);
+        (await service.DetailsAsync(legacy.Id, default)).IsSuccess.Should().BeFalse();
+        (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(0);
+        var explicitGroup = await service.CreateAsync(new(members.Select(item => item.Id).ToArray()), default);
+        explicitGroup.IsSuccess.Should().BeTrue();
+        await db.Database.EnsureCreatedAsync();
+        (await db.GetAllFranchisesAsync()).Single(group => group.Id == explicitGroup.Value)
+            .IsUserConfirmed.Should().BeTrue();
+        (await list.HandleAsync(new(Type: "manga"), default)).Value.Should().ContainSingle()
+            .Which.IsGroup.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UnconfirmedMembershipDoesNotHideCardsOrLockThemOutOfManualGrouping()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.Connection.OpenAsync();
+        await db.Database.EnsureCreatedAsync();
+        var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Dites", MediaType = "manga" };
+        await db.CreateFranchiseAsync(legacy);
+        var first = new Manga { Title = "Однажды я стала принцессой", FranchiseId = legacy.Id, FranchiseOrder = 1 };
+        var second = new Manga { Title = "Ответьте мне, мой принц", FranchiseId = legacy.Id, FranchiseOrder = 2 };
+        var third = new Manga { Title = "Northern Cycle: Part 1" };
+        var fourth = new Manga { Title = "Northern Cycle: Part 2" };
+        foreach (var item in new[] { first, second, third, fourth }) await db.InsertMediaItemAsync(item);
+        var service = new FranchiseGroupingService(db);
+        var confirmed = await service.CreateAsync(new([third.Id, fourth.Id]), default);
+        confirmed.IsSuccess.Should().BeTrue();
+
+        var list = new GetMediaListHandler(db);
+        var (cards, count) = await list.HandleWithCountAsync(new(Type: "manga"), default);
+        count.Should().Be(3);
+        cards.Where(card => !card.IsGroup).Select(card => card.Id).Should().BeEquivalentTo(new[] { first.Id, second.Id });
+        cards.Where(card => !card.IsGroup).Should().OnlyContain(card => card.FranchiseId == null);
+        cards.Where(card => card.IsGroup).Should().ContainSingle().Which.Id.Should().Be(confirmed.Value);
+        (await db.LoadMediaItemsByIdsAsync([first.Id, second.Id])).Values.Should()
+            .OnlyContain(item => item.FranchiseId == null && item.FranchiseOrder == null);
+        (await service.CreateAsync(new([first.Id, second.Id]), default)).IsSuccess.Should().BeTrue();
     }
 
     [Fact]

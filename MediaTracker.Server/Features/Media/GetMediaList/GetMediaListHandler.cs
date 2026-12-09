@@ -103,7 +103,7 @@ public sealed class GetMediaListHandler(
         if (cache is not null && cache.TryGetValue(key, out IReadOnlyList<MediaListDto>? cached))
             return cached;
 
-        var franchises = await db.GetAllFranchisesAsync(ct);
+        var franchises = await db.GetAllFranchisesAsync(ct, confirmedOnly: true);
         if (franchises.Count == 0)
         {
             // A cached null keeps the ordinary library on the SQL paging path.
@@ -116,9 +116,16 @@ public sealed class GetMediaListHandler(
             resolved.Type, null, query.IsAnime, query.Search, null, null, ct,
             includeSubcategory: resolved.Include, excludeSubcategories: resolved.Exclude,
             includeDetailBlobs: false, unbounded: true);
-        var relevantFranchiseIds = candidates.Where(item => item.FranchiseId.HasValue)
-            .Select(item => item.FranchiseId!.Value).ToHashSet();
-        var cards = candidates.Where(item => item.FranchiseId is null).Select(MediaResponseMapper.ToListDto).ToList();
+        var confirmedIds = franchises.Select(franchise => franchise.Id).ToHashSet();
+        var relevantFranchiseIds = new HashSet<Guid>();
+        var cards = new List<MediaListDto>();
+        foreach (var item in candidates)
+        {
+            if (item.FranchiseId is { } id && confirmedIds.Contains(id))
+                relevantFranchiseIds.Add(id);
+            else
+                cards.Add(MediaResponseMapper.ToListDto(item));
+        }
         if (relevantFranchiseIds.Count > 0)
         {
             // Category filters choose which groups appear. The card still summarizes all of its members.

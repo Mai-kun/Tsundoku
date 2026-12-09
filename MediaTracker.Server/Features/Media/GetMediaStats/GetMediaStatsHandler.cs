@@ -70,7 +70,7 @@ public sealed class GetMediaStatsHandler(
             "SELECT COALESCE(SUM(CurrentEpisode), 0) FROM TvSeasons");
 
         if (await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne
-            && await db.GetAllFranchisesAsync(ct) is { Count: > 0 } franchises)
+            && await db.GetAllFranchisesAsync(ct, confirmedOnly: true) is { Count: > 0 } franchises)
         {
             var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
             var titles = FranchiseStatistics.ProjectTitles(items, franchises);
@@ -184,7 +184,7 @@ public sealed class GetMediaStatsHandler(
             // simultaneous StatsView requests or tab switches never reload all MediaItems twice.
             var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
             var counted = groupAsOne
-                ? FranchiseStatistics.ProjectTitles(items, await db.GetAllFranchisesAsync(ct))
+                ? FranchiseStatistics.ProjectTitles(items, await db.GetAllFranchisesAsync(ct, confirmedOnly: true))
                 : items;
             var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
 

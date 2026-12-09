@@ -95,7 +95,7 @@ public sealed class OptimizationVerificationTests
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Database.EnsureCreatedAsync();
 
-        var franchise = new Franchise { Name = "Chronicle", Description = "Desc" };
+        var franchise = new Franchise { Name = "Chronicle", Description = "Desc", IsUserConfirmed = true };
         db.Franchises.Add(franchise);
 
         var show = new TvShow

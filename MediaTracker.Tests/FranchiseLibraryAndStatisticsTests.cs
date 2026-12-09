@@ -95,7 +95,7 @@ public sealed class FranchiseLibraryAndStatisticsTests(CustomWebApplicationFacto
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var franchise = new Franchise { Id = Guid.NewGuid(), Name = title, MediaType = "book" };
+        var franchise = new Franchise { Id = Guid.NewGuid(), Name = title, MediaType = "book", IsUserConfirmed = true };
         db.MediaItems.AddRange(
             new Book { Title = title, Author = "Author", Genres = "fantasy", CurrentPage = 36, Status = MediaStatus.InProgress, Franchise = franchise },
             new Book { Title = $"{title} 2", Author = "Author", Genres = "Fantasy", CurrentPage = 41, Status = MediaStatus.InProgress, Franchise = franchise });

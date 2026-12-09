@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Media.GetCreatorSummary;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -18,25 +20,44 @@ internal sealed record FranchiseCandidate(
     int Confidence,
     string Evidence);
 
-internal sealed partial class FranchiseMatcher(
-    IReadOnlyList<MediaItem> library,
-    IEnumerable<FranchiseBlacklistEntry> blacklist)
+internal sealed partial class FranchiseMatcher
 {
     private static readonly FranchiseService Titles = new();
-    private static readonly HashSet<string> SeriesEdges = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> GenericBases = new(StringComparer.Ordinal)
     {
-        "PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "SUMMARY",
-        "COLLECTION", "GAME_SERIES", "BOOK_SERIES", "SERIES",
+        "series", "book", "volume", "chapter", "part", "season", "anime", "manga", "manhwa",
+        "книга", "глава", "часть", "сезон", "манга", "манхва", "серия",
+        "villain", "villains", "the villain", "the villains", "злодей", "злодея", "злодеи", "злодеев",
+        "siren", "sirens", "the siren", "the sirens", "сирена", "сирены", "сирен",
+        "dites", "дети", "детей", "дитя",
     };
 
-    private readonly Dictionary<Guid, Facts> _facts = library.ToDictionary(item => item.Id, BuildFacts);
-    private readonly HashSet<(string Type, string Source, Guid Rejected)> _blacklist = blacklist
-        .Select(row => (row.MediaType, row.SourceKey, Guid.Parse(row.RejectedItemId)))
-        .ToHashSet();
+    private readonly Dictionary<Guid, Facts> _facts;
+    private readonly HashSet<(string Type, string Source, Guid Rejected)> _blacklist;
+    private readonly Dictionary<(string Category, string Name), Guid> _uniqueNames;
+    private readonly Dictionary<(string Category, string Source, string Id), Guid?> _knownIdentities;
 
-    [GeneratedRegex(@"[\s,.:;–—-]+(?:(?:vol(?:ume)?\.?|book|part|tome|cycle|том|книга|часть)\s*|#\s*)?\d+(?:\s*\([^)]*\))?\s*$",
+    public FranchiseMatcher(IReadOnlyList<MediaItem> library, IEnumerable<FranchiseBlacklistEntry> blacklist)
+    {
+        _facts = library.ToDictionary(item => item.Id, BuildFacts);
+        _blacklist = blacklist.Select(row => (row.MediaType, row.SourceKey, Guid.Parse(row.RejectedItemId))).ToHashSet();
+        _uniqueNames = _facts.Values.SelectMany(facts =>
+                facts.Names.Select(name => (facts.Category, Name: name, facts.Item.Id)))
+            .GroupBy(entry => (entry.Category, entry.Name))
+            .Where(entries => entries.Count() == 1)
+            .ToDictionary(entries => entries.Key, entries => entries.Single().Id);
+        _knownIdentities = _facts.Values.SelectMany(facts => facts.Sources.Select(identity =>
+                (facts.Category, identity.Source, identity.Id, MediaId: facts.Item.Id)))
+            .GroupBy(entry => (entry.Category, entry.Source, entry.Id))
+            .ToDictionary(entries => entries.Key, entries => entries.Count() == 1 ? (Guid?)entries.Single().MediaId : null);
+    }
+
+    [GeneratedRegex(@"[\s,.:;–—-]+(?:(?:(?:vol(?:ume)?\.?|book|part|tome|cycle|season|episode|том|книга|часть|сезон)\s*|#\s*)(?:\d+|[IVXLCDM]+)|\d{1,3}|(?-i:[IVXLCDM]+)|\d+(?:st|nd|rd|th)\s+season|final\s+season)(?:\s*\([^)]*\))?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberedTitle();
+
+    [GeneratedRegex(@":\s*(?=\S)|\s+[–—/-]\s+(?=\S)", RegexOptions.CultureInvariant)]
+    private static partial Regex SubtitleSeparator();
 
     [GeneratedRegex(@"[\p{L}\p{Nd}]+", RegexOptions.CultureInvariant)]
     private static partial Regex TitleWord();
@@ -45,12 +66,14 @@ internal sealed partial class FranchiseMatcher(
         MediaItem Item,
         string Category,
         HashSet<string> Names,
-        HashSet<string> Roots,
+        Dictionary<string, bool> Roots,
         string? Author,
         string? SeriesTitle,
-        string[] TitleWords,
         HashSet<(string Source, string Id)> Sources,
-        IReadOnlyList<ExternalRelationDto> Relations);
+        IReadOnlyList<StructuralRelation> Relations);
+
+    private sealed record StructuralRelation(
+        string Kind, string Source, string Id, int? ReleaseYear, IReadOnlyList<string> Names);
 
     private sealed record Evidence(int Confidence, string Summary);
 
@@ -87,34 +110,72 @@ internal sealed partial class FranchiseMatcher(
         } }.Concat(MediaMetadataApplier.DeserializeAltTitles(item.AltTitles))
             .OfType<string>().Where(name => !string.IsNullOrWhiteSpace(name)).ToArray();
 
-        var roots = alternatives
-            .Select(name => Titles.ExtractBaseTitle(NumberedTitle().Replace(name.Trim(), "").TrimEnd()))
-            .OfType<string>()
-            .Where(root => root.Length >= 4)
-            .ToHashSet(StringComparer.Ordinal);
+        var roots = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var name in alternatives)
+        {
+            var title = name.Trim();
+            var separator = SubtitleSeparator().Match(title);
+            var hasSubtitle = separator.Success && separator.Index > 2;
+            var prefix = hasSubtitle ? title[..separator.Index] : title;
+            var root = NumberedTitle().Replace(prefix, "");
+            AddSeriesRoot(roots, NormalizeWords(root), hasSubtitle || root != prefix);
+        }
+
+        string? seriesTitle = null;
+        if (item is Book book && !string.IsNullOrWhiteSpace(book.SeriesTitle))
+        {
+            var title = book.SeriesTitle.Trim();
+            var prefix = NumberedTitle().Replace(title, "");
+            seriesTitle = NormalizeWords(prefix);
+            if (prefix != title)
+            {
+                AddSeriesRoot(roots, seriesTitle, marked: true);
+            }
+        }
+
+        var author = item switch { Book bookItem => bookItem.Author, Manga manga => manga.Author, _ => null };
+        var authorKey = GetCreatorSummaryHandler.IsPlaceholderName(author) ? null : NormalizeWords(author!);
+        var category = Category(item);
 
         return new Facts(
             item,
-            Category(item),
+            category,
             alternatives.Select(FranchiseService.NormalizeKey).ToHashSet(StringComparer.Ordinal),
             roots,
-            item is Book book ? FranchiseService.NormalizeKey(book.Author) : null,
-            item is Book { SeriesTitle: { } series }
-                ? FranchiseService.NormalizeKey(NumberedTitle().Replace(series, "")) : null,
-            item is Book ? TitleWord().Matches(item.Title.ToLowerInvariant()).Select(word => word.Value).ToArray() : [],
+            authorKey is "неизвестен" or "неизвестно" ? null : authorKey,
+            seriesTitle,
             LinkedSourceCatalog.GetFor(item)
                 .Where(source => !string.IsNullOrWhiteSpace(source.ExternalId))
                 .Select(source => (MediaMerger.NormalizeSourceKey(source.Source), source.ExternalId.Trim().ToLowerInvariant()))
                 .ToHashSet(),
-            RelatedMediaCache.Deserialize(item.RelatedMediaJson, item.RelatedSource));
+            ReadStructuralRelations(item, category));
     }
 
-    public IEnumerable<FranchiseCandidate> Find(IReadOnlySet<Guid>? seeds)
+    private static string NormalizeWords(string value) =>
+        string.Join(' ', TitleWord().Matches(value.ToLowerInvariant()).Select(word => word.Value));
+
+    private static void AddSeriesRoot(Dictionary<string, bool> roots, string root, bool marked)
+    {
+        if (root.Length >= 4 && !GenericBases.Contains(root))
+        {
+            roots[root] = marked || roots.GetValueOrDefault(root);
+        }
+    }
+
+    public IEnumerable<FranchiseCandidate> Find(IReadOnlySet<Guid>? seeds) =>
+        FindCandidates(_facts.Values, seeds);
+
+    internal bool SupportsProposal(Guid? targetId, string category, IReadOnlyCollection<Guid> ids) =>
+        FindCandidates(ids.Distinct().Select(id => _facts.GetValueOrDefault(id)).OfType<Facts>().ToArray(), null)
+            .Any(candidate => candidate.TargetFranchiseId == targetId &&
+                candidate.MediaType == category && candidate.MemberIds.Count == ids.Count);
+
+    private IEnumerable<FranchiseCandidate> FindCandidates(IReadOnlyCollection<Facts> cohort, IReadOnlySet<Guid>? seeds)
     {
         var seededCategories = seeds is null
             ? null
-            : _facts.Values.Where(facts => seeds.Contains(facts.Item.Id)).Select(facts => facts.Category).ToHashSet();
-        foreach (var category in _facts.Values.GroupBy(facts => facts.Category))
+            : cohort.Where(facts => seeds.Contains(facts.Item.Id)).Select(facts => facts.Category).ToHashSet();
+        foreach (var category in cohort.GroupBy(facts => facts.Category))
         {
             if (seededCategories is not null && !seededCategories.Contains(category.Key)) continue;
             var items = category.OrderBy(facts => facts.Item.Id).ToArray();
@@ -140,7 +201,11 @@ internal sealed partial class FranchiseMatcher(
                     matches.Add((first.Item.Id, second.Item.Id, evidence));
             }
 
-            foreach (var edge in matches.OrderByDescending(match => match.Evidence.Confidence))
+            // With equal evidence, extend an existing group before pairing its candidates
+            // separately. Otherwise UUID order can let a rejected neighbor claim a valid member.
+            foreach (var edge in matches.OrderByDescending(match => match.Evidence.Confidence)
+                         .ThenByDescending(match => _facts[match.First].Item.FranchiseId.HasValue ||
+                             _facts[match.Second].Item.FranchiseId.HasValue))
             {
                 var first = byMember[edge.First];
                 var second = byMember[edge.Second];
@@ -171,11 +236,8 @@ internal sealed partial class FranchiseMatcher(
     {
         var category = Category(members[0]);
         var memberIds = members.Select(member => member.Id).ToHashSet();
-        var dismissedByItem = dismissed
-            .Where(suggestion => suggestion.MediaType == category &&
-                (suggestion.TargetFranchiseId == franchiseId || suggestion.MemberItemIds.Any(memberIds.Contains)))
-            .SelectMany(suggestion => suggestion.MemberItemIds.Select(id => (Id: id, Suggestion: suggestion)))
-            .ToLookup(pair => pair.Id, pair => pair.Suggestion);
+        var dismissedByItem = ValidDismissals(franchiseId, category, memberIds, dismissed)
+            .ToLookup(pair => pair.Id, pair => pair.Evidence);
         var recommendations = new List<FranchiseRecommendationDto>();
         foreach (var facts in _facts.Values)
         {
@@ -183,13 +245,30 @@ internal sealed partial class FranchiseMatcher(
                 members.Any(member => IsBlocked(member, facts.Item, category))) continue;
             var evidence = members.Select(member => Match(_facts[member.Id], facts))
                 .OfType<Evidence>().MaxBy(match => match.Confidence);
-            if (evidence is null && dismissedByItem[facts.Item.Id].MaxBy(s => s.MatchConfidence) is { } prior)
-                evidence = new Evidence(prior.MatchConfidence, prior.EvidenceSummary);
+            evidence ??= dismissedByItem[facts.Item.Id].MaxBy(match => match.Confidence);
             if (evidence is not null)
                 recommendations.Add(new(facts.Item.Id, facts.Item.Title, facts.Item.CoverUrl, evidence.Confidence, evidence.Summary));
         }
         return recommendations.OrderByDescending(recommendation => recommendation.MatchConfidence)
             .ThenBy(recommendation => recommendation.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private IEnumerable<(Guid Id, Evidence Evidence)> ValidDismissals(
+        Guid franchiseId, string category, IReadOnlySet<Guid> members, IReadOnlyList<FranchiseSuggestionDto> dismissed)
+    {
+        foreach (var prior in dismissed.Where(suggestion => suggestion.MediaType == category &&
+                     (suggestion.TargetFranchiseId == franchiseId || suggestion.MemberItemIds.Any(members.Contains))))
+        {
+            var cohort = prior.MemberItemIds.Union(members).Select(id => _facts.GetValueOrDefault(id)).OfType<Facts>().ToArray();
+            foreach (var candidate in FindCandidates(cohort, null).Where(candidate => candidate.TargetFranchiseId == franchiseId))
+            {
+                var evidence = new Evidence(candidate.Confidence, candidate.Evidence);
+                foreach (var id in candidate.MemberIds.Where(id => !members.Contains(id)))
+                {
+                    yield return (id, evidence);
+                }
+            }
+        }
     }
 
     private bool IsBlocked(MediaItem first, MediaItem second, string type) =>
@@ -199,76 +278,95 @@ internal sealed partial class FranchiseMatcher(
         _blacklist.Contains((type, ItemKey(item.Id), candidate)) ||
         item.FranchiseId is { } groupId && _blacklist.Contains((type, FranchiseKey(groupId), candidate));
 
-    private static Evidence? Match(Facts first, Facts second)
+    private Evidence? Match(Facts first, Facts second)
     {
+        if (first.Category != second.Category) return null;
+
         var relation = FindEdge(first, second) ?? FindEdge(second, first);
         if (relation is not null) return new Evidence(100, $"Provider relation: {relation}");
 
-        if (first.Category == "book")
+        if (first.Names.Overlaps(second.Names)) return null;
+        var sameAuthor = first.Author is { Length: > 0 } && first.Author == second.Author;
+        var sameSeries = first.SeriesTitle is { Length: > 0 } && first.SeriesTitle == second.SeriesTitle;
+        foreach (var (root, firstMarked) in first.Roots)
         {
-            if (first.Author is not { Length: > 0 } author || author != second.Author ||
-                author is "unknown" or "unknownauthor" or "неизвестен" or "неизвестныйавтор") return null;
-            if (first.SeriesTitle is { Length: > 0 } series && series == second.SeriesTitle)
-                return new Evidence(98, "Same author and provider series title");
-            if (first.Roots.Any(root => root.Length >= 6 && second.Roots.Contains(root)) &&
-                !first.Names.Overlaps(second.Names))
-                return new Evidence(93, "Same author and numbered or subtitled series");
-            if (!first.Names.Overlaps(second.Names) && StrongBookPrefix(first.TitleWords, second.TitleWords))
-                return new Evidence(90, "Same author and distinctive book title prefix");
-            return null;
+            if (!second.Roots.TryGetValue(root, out var secondMarked) || (!firstMarked && !secondMarked)) continue;
+            if (sameSeries && first.SeriesTitle == root)
+                return new Evidence(98, "Exact provider series title and distinct numbered or subtitled parts");
+            if (sameAuthor)
+                return new Evidence(93, "Same author and exact numbered or subtitled series base");
         }
 
-        if (first.Names.Overlaps(second.Names)) return null;
-        if (first.Roots.Any(root => root.Length >= 6 && second.Roots.Contains(root)))
-            return new Evidence(90, "Shared base title with distinct part titles");
-        if (first.Category is "anime" or "manga" &&
-            (HasTitlePrefix(first, second) || HasTitlePrefix(second, first)))
-            return new Evidence(86, "Shared title prefix across original or alternate titles");
         return null;
     }
 
-    private static bool HasTitlePrefix(Facts first, Facts second) =>
-        first.Roots.Any(root => root.Length >= 7 && second.Roots.Any(candidate =>
-            candidate.Length > root.Length && candidate.StartsWith(root, StringComparison.Ordinal)));
-
-    private static bool StrongBookPrefix(string[] first, string[] second)
+    private static IReadOnlyList<StructuralRelation> ReadStructuralRelations(MediaItem item, string category)
     {
-        var significantWords = 0;
-        var significantLength = 0;
-        for (var index = 0; index < Math.Min(first.Length, second.Length) && first[index] == second[index]; index++)
+        var result = new List<StructuralRelation>();
+        foreach (var relation in RelatedMediaCache.Deserialize(item.RelatedMediaJson, item.RelatedSource))
         {
-            var word = first[index];
-            if (word.Length < 3 || word is "the" or "and" or "with" or "book" or "книга" or "том") continue;
-            significantWords++;
-            significantLength += word.Length;
-        }
-        return significantWords >= 2 && significantLength >= 10;
-    }
-
-    private static string? FindEdge(Facts from, Facts to)
-    {
-        foreach (var relation in from.Relations)
-        {
-            if (relation.Media is not { } media) continue;
-            var source = MediaMerger.NormalizeSourceKey(media.ExternalSource ?? from.Item.RelatedSource ?? "");
-            if (!SeriesEdges.Contains(relation.RelationType) &&
-                !(from.Category == "game" && relation.RelationType.Equals("OTHER", StringComparison.OrdinalIgnoreCase) && source == "rawg"))
-                continue;
+            var media = relation.Media;
             var relatedType = media.Type?.ToLowerInvariant() switch
             {
                 "tv" => "tvshow",
-                "novel" or "ranobe" or "light_novel" => "book",
+                "novel" or "ranobe" or "light_novel" or "web_novel" => "book",
                 var type => type,
             };
-            if (!string.IsNullOrEmpty(relatedType) && relatedType != from.Category &&
-                !(from.Category == "anime" && relatedType is "tvshow" or "movie"))
+            if (!string.IsNullOrEmpty(relatedType) && relatedType != category &&
+                !(category == "anime" && relatedType is "tvshow" or "movie"))
                 continue;
-            var id = media.ExternalId?.Trim().ToLowerInvariant();
-            if (id is { Length: > 0 } && source.Length > 0 && to.Sources.Contains((source, id)))
-                return relation.RelationType;
-            if (new[] { media.Title, media.OriginalTitle, media.RomajiTitle }
-                .Select(FranchiseService.NormalizeKey).Any(name => name.Length > 0 && to.Names.Contains(name)))
-                return relation.RelationType;
+
+            var kind = relation.RelationType.Replace('-', '_').Replace(' ', '_');
+            var source = MediaMerger.NormalizeSourceKey(media.ExternalSource ?? item.RelatedSource ?? "");
+            var id = LinkedSourceCatalog.NormalizeExternalId(source, media.ExternalId).ToLowerInvariant();
+            switch (kind)
+            {
+                case "PARENT" when source == "anilist":
+                    kind = "PARENT_STORY";
+                    break;
+                case "BELONGS_TO_COLLECTION":
+                    kind = RelatedMediaCache.Collection;
+                    break;
+                case "PREQUEL" or "SEQUEL" or "PARENT_STORY" or "SIDE_STORY" or "SPIN_OFF"
+                    or "ALTERNATIVE" or "FULL_STORY" or RelatedMediaCache.Collection:
+                    break;
+                case RelatedMediaCache.GameSeries when category == "game" && relatedType == "game" && source == "rawg" &&
+                    long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var rawgId) && rawgId > 0:
+                    break;
+                default:
+                    continue;
+            }
+
+            var releaseYear = media.ReleaseYear ?? (DateOnly.TryParseExact(media.ReleaseDate, "yyyy-MM-dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var releaseDate) ? releaseDate.Year : null);
+            result.Add(new StructuralRelation(kind, source, id, releaseYear,
+                [.. new[] { media.Title, media.OriginalTitle, media.RomajiTitle }
+                    .Select(FranchiseService.NormalizeKey).Where(name => name.Length > 0).Distinct()]));
+        }
+
+        return result;
+    }
+
+    private string? FindEdge(Facts from, Facts to)
+    {
+        foreach (var relation in from.Relations)
+        {
+            if (relation is { Source.Length: > 0, Id.Length: > 0 })
+            {
+                if (_knownIdentities.TryGetValue((from.Category, relation.Source, relation.Id), out var bound))
+                {
+                    if (bound == to.Item.Id) return relation.Kind;
+                    continue;
+                }
+
+                if (to.Sources.Any(source => source.Source == relation.Source)) continue;
+            }
+
+            var targetYear = to.Item.ReleaseYear ?? to.Item.ReleaseDate?.Year;
+            if (relation.ReleaseYear is > 0 && targetYear is > 0 && relation.ReleaseYear != targetYear)
+                continue;
+            if (relation.Names.Any(name => _uniqueNames.GetValueOrDefault((from.Category, name)) == to.Item.Id))
+                return relation.Kind;
         }
         return null;
     }

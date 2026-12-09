@@ -352,7 +352,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         if (row.FranchiseId != null)
         {
             using var fcmd = conn.CreateCommand();
-            fcmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id;";
+            fcmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1;";
             fcmd.Parameters.Add(new SqliteParameter("@id", row.FranchiseId!));
             using var freader = await fcmd.ExecuteReaderAsync(ct);
             if (await freader.ReadAsync(ct))
@@ -373,7 +373,19 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             volumes = await LoadMangaVolumes(conn, idStr, ct);
         }
 
-        return row.ToEntity(franchise, seasons, volumes);
+        return ToLibraryEntity(row, franchise, seasons, volumes);
+    }
+
+    private static MediaItem ToLibraryEntity(MediaItemRow row, Franchise? franchise,
+        List<TvSeason>? seasons, List<MangaVolume>? volumes = null)
+    {
+        var item = row.ToEntity(franchise, seasons, volumes);
+        if (franchise is null)
+        {
+            item.FranchiseId = null;
+            item.FranchiseOrder = null;
+        }
+        return item;
     }
 
     private const string ListMediaItemColumns = """
@@ -737,7 +749,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             FROM MediaItems m
-            LEFT JOIN Franchises f ON m.FranchiseId = f.Id
+            LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
             WHERE 1=1
             """);
         var paramIndex = 0;
@@ -877,6 +889,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 franchises[franIdStr] = new Franchise
                 {
                     Id = franGuid,
+                    IsUserConfirmed = true,
                     Name = reader.GetString(franNameOrd),
                     Description = reader.IsDBNull(franDescOrd) ? null : reader.GetString(franDescOrd),
                     CoverUrl = reader.IsDBNull(franCoverOrd) ? null : reader.GetString(franCoverOrd),
@@ -914,7 +927,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             {
                 seasons = found;
             }
-            items.Add(row.ToEntity(franchise, seasons, null));
+            items.Add(ToLibraryEntity(row, franchise, seasons));
         }
 
         return items;
@@ -943,7 +956,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             cmd.CommandText = $"""
                 SELECT {ListMediaItemColumns}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
                 FROM MediaItems m
-                LEFT JOIN Franchises f ON m.FranchiseId = f.Id
+                LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
                 WHERE m.Id IN ({string.Join(",", chunk.Select((_, i) => $"@id{i}"))})
                 """;
             for (var i = 0; i < chunk.Length; i++)
@@ -970,6 +983,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                     franchises[franIdStr] = new Franchise
                     {
                         Id = franGuid,
+                        IsUserConfirmed = true,
                         Name = reader.GetString(franNameOrd),
                         Description = reader.IsDBNull(franDescOrd) ? null : reader.GetString(franDescOrd),
                         CoverUrl = reader.IsDBNull(franCoverOrd) ? null : reader.GetString(franCoverOrd),
@@ -1000,7 +1014,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             {
                 seasons = found;
             }
-            var entity = row.ToEntity(franchise, seasons, null);
+            var entity = ToLibraryEntity(row, franchise, seasons);
             map[entity.Id] = entity;
         }
 
@@ -1037,7 +1051,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var sb = new System.Text.StringBuilder(@"
             SELECT COUNT(*)
             FROM MediaItems m
-            LEFT JOIN Franchises f ON m.FranchiseId = f.Id
+            LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
             WHERE 1=1");
 
         if (!string.IsNullOrEmpty(mediaType))
@@ -1633,14 +1647,16 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Returns all franchises.</summary>
-    public async Task<List<Franchise>> GetAllFranchisesAsync(CancellationToken ct = default)
+    public async Task<List<Franchise>> GetAllFranchisesAsync(CancellationToken ct = default, bool confirmedOnly = false)
     {
         var conn = Connection;
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM Franchises ORDER BY Name;";
+        cmd.CommandText = confirmedOnly
+            ? "SELECT * FROM Franchises WHERE IsUserConfirmed = 1 ORDER BY Name;"
+            : "SELECT * FROM Franchises ORDER BY Name;";
         using var reader = await cmd.ExecuteReaderAsync(ct);
         var list = new List<Franchise>();
         while (await reader.ReadAsync(ct))
@@ -1660,9 +1676,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         await conn.ExecuteAsync(
             """
             INSERT INTO Franchises (Id, Name, Description, CoverUrl, MediaType, CustomTitle,
-                PrimaryCoverMediaId, CustomCoverUrl, UserRatingOverride, UpdatedAt)
+                PrimaryCoverMediaId, CustomCoverUrl, UserRatingOverride, UpdatedAt, IsUserConfirmed)
             VALUES (@Id, @Name, @Description, @CoverUrl, @MediaType, @CustomTitle,
-                @PrimaryCoverMediaId, @CustomCoverUrl, @UserRatingOverride, @UpdatedAt);
+                @PrimaryCoverMediaId, @CustomCoverUrl, @UserRatingOverride, @UpdatedAt, @IsUserConfirmed);
             """,
             new
             {
@@ -1675,6 +1691,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 PrimaryCoverMediaId = franchise.PrimaryCoverMediaId?.ToString().ToUpperInvariant(),
                 franchise.CustomCoverUrl,
                 franchise.UserRatingOverride,
+                franchise.IsUserConfirmed,
                 UpdatedAt = franchise.UpdatedAt?.ToString("O"),
             });
     }
@@ -1694,6 +1711,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             Description = Read("Description"),
             CoverUrl = Read("CoverUrl"),
             MediaType = Read("MediaType")!,
+            IsUserConfirmed = reader.GetBoolean(reader.GetOrdinal("IsUserConfirmed")),
             CustomTitle = Read("CustomTitle"),
             PrimaryCoverMediaId = Guid.TryParse(Read("PrimaryCoverMediaId"), out var cover) ? cover : null,
             CustomCoverUrl = Read("CustomCoverUrl"),

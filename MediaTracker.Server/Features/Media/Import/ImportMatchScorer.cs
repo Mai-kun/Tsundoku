@@ -72,6 +72,9 @@ public static class ImportMatchScorer
 
     private const int TiedGap = 15;
 
+    private const int ProviderConfidence = 85;
+    private const int ProviderAmbiguityGap = 10;
+
     public static int ScoreCandidate(MediaItem item, ExternalMediaDto candidate) =>
         ScoreCandidate(item, candidate, out _);
 
@@ -351,6 +354,83 @@ public static class ImportMatchScorer
             !HasHomonymConflict(match, scored) &&
             (CanAutoMatch(item, match) || HasAnimeProviderConsensus(item, match, scored));
     }
+
+    /// <summary>
+    /// Chooses the first enabled provider with a strong match. For a confident verdict,
+    /// Candidates contains the winner followed by the independently confirmed links.
+    /// </summary>
+    internal static MatchVerdict EvaluateProviderCandidates(
+        MediaItem item,
+        IReadOnlyList<ExternalMediaDto> candidates,
+        IReadOnlyList<string>? sourcePriorities)
+    {
+        var ranks = sourcePriorities is null
+            ? null
+            : BuildSourceRank(sourcePriorities.Select(ProviderKey).ToArray());
+        var providers = candidates
+            .Where(c => !string.IsNullOrWhiteSpace(c.ExternalSource) && !string.IsNullOrWhiteSpace(c.ExternalId))
+            .GroupBy(c => ProviderKey(c.ExternalSource!), StringComparer.OrdinalIgnoreCase)
+            .Where(group => ranks is null || ranks.ContainsKey(group.Key))
+            .OrderBy(group => ranks is null ? 0 : ranks[group.Key])
+            .Select(group => group.Select(candidate =>
+                new ScoredCandidate(candidate, ScoreCandidate(item, candidate, out var contradiction), contradiction))
+                .OrderByDescending(match => match.Score)
+                .DistinctBy(match => LinkedSourceCatalog.NormalizeExternalId(
+                    match.Candidate.ExternalSource, match.Candidate.ExternalId), StringComparer.OrdinalIgnoreCase)
+                .ToArray())
+            .ToArray();
+
+        if (providers.Length == 0) return MatchVerdict.NoMatch();
+
+        var eligible = providers
+            .Select(provider => provider.Where(match => !match.HasContradiction).ToArray())
+            .Where(provider => provider is [{ Score: >= ProviderConfidence }, ..])
+            .ToArray();
+        if (eligible.Length == 0 || IsClose(eligible[0]))
+        {
+            // Keep the tied runners-up even when higher-priority providers returned many weak hits.
+            var candidatesForReview = eligible.Length == 0
+                ? providers.SelectMany(group => group)
+                : eligible[0].Take(2).Concat(providers.SelectMany(group => group)).Distinct();
+            return MatchVerdict.Ambiguous(candidatesForReview.Take(12).Select(match => match.Candidate).ToArray());
+        }
+
+        var winner = eligible[0][0].Candidate;
+        var matches = new List<ExternalMediaDto> { winner };
+        foreach (var provider in eligible.Skip(1))
+        {
+            var peer = provider[0].Candidate;
+            if (!IsClose(provider) && !HasProviderMatchConflict(item, winner, peer))
+            {
+                matches.Add(peer);
+            }
+        }
+
+        return new MatchVerdict(MatchVerdictKind.Confident, winner, matches);
+
+        static bool IsClose(ScoredCandidate[] provider) =>
+            provider.Length > 1 && provider[0].Score - provider[1].Score <= ProviderAmbiguityGap;
+    }
+
+    private static bool HasProviderMatchConflict(MediaItem item, ExternalMediaDto winner, ExternalMediaDto peer)
+    {
+        if (HasVideoEnrichmentConflict(winner, peer) ||
+            (winner.ReleaseYear is > 0 && peer.ReleaseYear is > 0 &&
+                Math.Abs(winner.ReleaseYear.Value - peer.ReleaseYear.Value) > 3) ||
+            (item is Manga or Book && !AreAuthorsCompatible(winner.Author, peer.Author)))
+        {
+            return true;
+        }
+
+        var winnerFormat = ResolveCandidateMangaFormat(winner);
+        var peerFormat = ResolveCandidateMangaFormat(peer);
+        return item is Manga && winnerFormat is not null && peerFormat is not null && winnerFormat != peerFormat;
+    }
+
+    internal static string ProviderKey(string source) =>
+        source.StartsWith("offline:", StringComparison.OrdinalIgnoreCase)
+            ? "offline"
+            : MediaMerger.NormalizeSourceKey(source);
 
     private static bool HasAnimeProviderConsensus(MediaItem item, ScoredCandidate match, List<ScoredCandidate> scored)
     {

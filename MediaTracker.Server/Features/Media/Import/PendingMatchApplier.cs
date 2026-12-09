@@ -22,7 +22,8 @@ public static class PendingMatchApplier
         ExternalMediaDto match,
         IImageStorageService imageStorage,
         CancellationToken ct,
-        Action<TvSeason>? trackNewSeason = null)
+        Action<TvSeason>? trackNewSeason = null,
+        bool selectedProvider = false)
     {
         if (match is null)
         {
@@ -106,6 +107,12 @@ public static class PendingMatchApplier
             item.ExternalSource = match.ExternalSource;
         }
         item.ImportSource = preservedImportSource;
+        if (selectedProvider && !string.IsNullOrWhiteSpace(match.ExternalSource) &&
+            !string.IsNullOrWhiteSpace(match.ExternalId))
+        {
+            LinkedSourceCatalog.PromoteMatch(item, match.ExternalSource, match.ExternalId, match.Title, match.ExternalUrl);
+            LinkedSourceCatalog.ApplyContributions(item, match.SourceContributions);
+        }
 
         // 6. Update auto-refresh schedule
         AutoRefreshRules.ApplyRefreshSchedule(item, false, DateTime.UtcNow);

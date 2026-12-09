@@ -568,6 +568,31 @@ public static class LinkedSourceCatalog
         }
     }
 
+    internal static void PromoteMatch(MediaItem item, string source, string externalId, string title, string? url)
+    {
+        var sourceKey = NormalizeSourceKey(source);
+        var normalizedId = NormalizeExternalId(source, externalId);
+        var sources = GetFor(item);
+        var index = sources.FindIndex(entry => NormalizeSourceKey(entry.Source) == sourceKey);
+        var previous = index < 0 ? null : sources[index];
+        var sameBinding = previous?.ExternalId == normalizedId;
+        var primary = new LinkedSourceDto(
+            source, normalizedId, url ?? (sameBinding ? previous?.Url : null) ??
+                BuildSourcePageUrl(source, normalizedId, item),
+            true, title, CollectItemFields(item));
+
+        for (var i = 0; i < sources.Count; i++)
+        {
+            sources[i] = i == index ? primary : sources[i] with { IsPrimary = false };
+        }
+        if (index < 0)
+        {
+            sources.Add(primary);
+        }
+
+        SaveFor(item, sources);
+    }
+
     private static List<string>? MergeFields(List<string>? current, List<string>? incoming)
     {
         if (incoming is not { Count: > 0 }) return current;

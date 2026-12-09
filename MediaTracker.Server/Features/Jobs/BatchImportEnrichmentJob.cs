@@ -462,13 +462,14 @@ public static class BatchImportEnrichmentJob
         // 2. Fallback fan-out across configured providers.
         var priorities = await services.GetRequiredService<ISourcePriorityService>().GetPrioritiesAsync(type, ct);
         var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, steamTitle, type, priorities, ct);
-        var verdict = ImportMatchScorer.EvaluateCandidates(item, candidates, priorities);
+        var verdict = ImportMatchScorer.EvaluateProviderCandidates(item, candidates, priorities);
 
         switch (verdict.Kind)
         {
             case MatchVerdictKind.Confident when await ApplyWinnerAsync(
-                services, db, aggregator, imageStorage, item, verdict.Winner!, type, isSteamGame && hasPrimaryId ? primary : null, ct):
-                await CollectStrictCandidateCoversAsync(item, candidates, verdict.Winner!, imageStorage, db, ct);
+                services, db, aggregator, imageStorage, item, verdict.Winner!, verdict.Candidates,
+                type, isSteamGame && hasPrimaryId ? primary : null, ct):
+                await CollectStrictCandidateCoversAsync(item, verdict.Candidates, verdict.Winner!, imageStorage, db, ct);
                 if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                 {
                     return MatchVerdictKind.Ambiguous;
@@ -570,6 +571,7 @@ public static class BatchImportEnrichmentJob
         IImageStorageService imageStorage,
         MediaItem item,
         ExternalMediaDto winner,
+        IReadOnlyList<ExternalMediaDto> providerMatches,
         string type,
         LinkedSourceDto? ownedSteamSource,
         CancellationToken ct)
@@ -591,7 +593,8 @@ public static class BatchImportEnrichmentJob
                     targetItem: item,
                     skipSource: winner.ExternalSource,
                     respectSafetyReserve: true,
-                    skipAlreadyLinkedSources: true);
+                    skipAlreadyLinkedSources: true,
+                    providerMatches: providerMatches);
             }
         }
 
@@ -604,7 +607,8 @@ public static class BatchImportEnrichmentJob
             knownSources: ownedSteamSource is null ? null : LinkedSourceCatalog.GetFor(item),
             targetItem: item,
             respectSafetyReserve: true,
-            skipAlreadyLinkedSources: true);
+            skipAlreadyLinkedSources: true,
+            providerMatches: providerMatches);
         if (full is null)
         {
             return false;
@@ -622,20 +626,14 @@ public static class BatchImportEnrichmentJob
             {
                 ExternalId = ownedSteamSource.ExternalId,
                 ExternalSource = ownedSteamSource.Source,
+                ExternalUrl = ownedSteamSource.Url,
                 SteamAppId = ownedSteamSource.ExternalId,
                 Title = item.Title,
                 Synonyms = [.. (full.Synonyms ?? []), winner.Title],
             };
         }
 
-        var applied = await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { });
-        if (applied)
-        {
-            LinkedSourceCatalog.ApplyContributions(item, full.SourceContributions);
-            await db.UpdateMediaItemAsync(item, ct);
-        }
-
-        return applied;
+        return await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { }, selectedProvider: true);
     }
 
     private static async Task CollectStrictCandidateCoversAsync(
@@ -715,9 +713,21 @@ public static class BatchImportEnrichmentJob
 
         var russian = MediaTitleHelper.CleanRussianTitle(item.Title);
         var searchTasks = new List<(string Source, Task<IReadOnlyList<ExternalMediaDto>> Task)>();
+        var ranks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < sourcePriorities.Count; i++)
+        {
+            ranks.TryAdd(ImportMatchScorer.ProviderKey(sourcePriorities[i]), i);
+        }
+        var scheduled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        void Add(string source, Func<Task<IReadOnlyList<ExternalMediaDto>>> call) =>
-            searchTasks.Add((source, SafeSearchWithReserveAsync(rateLimiter, source, call, ct)));
+        void Add(string source, Func<Task<IReadOnlyList<ExternalMediaDto>>> call)
+        {
+            var key = ImportMatchScorer.ProviderKey(source);
+            if (ranks.ContainsKey(key) && scheduled.Add(key))
+            {
+                searchTasks.Add((source, SafeSearchWithReserveAsync(rateLimiter, source, call, ct)));
+            }
+        }
 
         if (type == "manga")
         {
@@ -820,9 +830,13 @@ public static class BatchImportEnrichmentJob
             }
         }
 
-        if (searchTasks.Count == 0)
+        foreach (var source in sourcePriorities)
         {
-            Add("", () => aggregator.SearchAsync(type, steamTitle ?? latin ?? item.Title, ct).AsTask());
+            var useRussian = ImportMatchScorer.ProviderKey(source) is "shikimori" or "sociallib" or "kinopoisk";
+            var query = useRussian && MediaTitleHelper.IsCyrillic(russian)
+                ? russian
+                : steamTitle ?? latin ?? item.Title;
+            Add(source, () => aggregator.SearchSourceAsync(type, query, source, ct));
         }
 
         var primary = await Task.WhenAll(searchTasks.Select(task => task.Task));
@@ -848,36 +862,35 @@ public static class BatchImportEnrichmentJob
 
             if (!string.IsNullOrWhiteSpace(romajiFromFallback))
             {
-                var secondary = new List<(string Source, Task<IReadOnlyList<ExternalMediaDto>> Task)>
-                {
-                    ("anilist", SafeSearchWithReserveAsync(rateLimiter, "anilist", () => aggregator.SearchSourceAsync(type, romajiFromFallback, "anilist", ct), ct)),
-                };
+                var secondary = new List<string> { "anilist" };
                 if (type == "manga")
                 {
-                    secondary.Add(("mangadex", SafeSearchWithReserveAsync(rateLimiter, "mangadex", () => aggregator.SearchSourceAsync("manga", romajiFromFallback, "mangadex", ct), ct)));
+                    secondary.Add("mangadex");
                 }
                 else if (type == "book")
                 {
-                    secondary.Add(("kitsu", SafeSearchWithReserveAsync(rateLimiter, "kitsu", () => aggregator.SearchSourceAsync("book", romajiFromFallback, "kitsu", ct), ct)));
+                    secondary.Add("kitsu");
                 }
 
-                var secondaryResults = await Task.WhenAll(secondary.Select(task => task.Task));
+                var enabledSecondary = secondary.Where(ranks.ContainsKey).ToArray();
+                var secondaryResults = await Task.WhenAll(enabledSecondary.Select(source =>
+                    SafeSearchWithReserveAsync(rateLimiter, source, () => aggregator.SearchSourceAsync(type, romajiFromFallback, source, ct), ct)));
                 for (var i = 0; i < secondaryResults.Length; i++)
                 {
                     foreach (var dto in secondaryResults[i])
                     {
                         if (!string.IsNullOrWhiteSpace(dto.ExternalId))
                         {
-                            collected.Add((secondary[i].Source, dto));
+                            collected.Add((enabledSecondary[i], dto));
                         }
                     }
                 }
             }
         }
 
-        if (collected.Count == 0 && steamTitle is null)
+        if (collected.Count == 0)
         {
-            var fallback = await aggregator.SearchAsync(type, item.Title, ct);
+            var fallback = await aggregator.SearchAsync(type, steamTitle ?? item.Title, ct);
             foreach (var dto in fallback)
             {
                 if (!string.IsNullOrWhiteSpace(dto.ExternalId))
@@ -887,28 +900,26 @@ public static class BatchImportEnrichmentJob
             }
         }
 
-        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < sourcePriorities.Count; i++)
-        {
-            rank.TryAdd(sourcePriorities[i], i);
-        }
-
         var scored = collected
             .Select(candidate =>
             {
-                var src = !string.IsNullOrWhiteSpace(candidate.Source) ? candidate.Source : candidate.Dto.ExternalSource;
+                var dto = string.IsNullOrWhiteSpace(candidate.Dto.ExternalSource)
+                    ? candidate.Dto with { ExternalSource = candidate.Source }
+                    : candidate.Dto;
+                var source = ImportMatchScorer.ProviderKey(dto.ExternalSource!);
                 return (
-                    Source: src ?? string.Empty,
-                    candidate.Dto,
-                    Score: ImportMatchScorer.ScoreCandidate(item, candidate.Dto),
-                    SourceRank: rank.TryGetValue(src ?? string.Empty, out var r) ? r : int.MaxValue
+                    Source: source,
+                    Dto: dto,
+                    Score: ImportMatchScorer.ScoreCandidate(item, dto),
+                    SourceRank: ranks.GetValueOrDefault(source, int.MaxValue)
                 );
             })
             .ToList();
 
         var capped = scored
             .GroupBy(candidate => candidate.Source, StringComparer.OrdinalIgnoreCase)
-            .SelectMany(group => group.OrderByDescending(candidate => candidate.Score).Take(4))
+            .SelectMany(group => group.OrderByDescending(candidate => candidate.Score)
+                .DistinctBy(candidate => candidate.Dto.ExternalId.Trim(), StringComparer.OrdinalIgnoreCase).Take(4))
             .ToList();
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

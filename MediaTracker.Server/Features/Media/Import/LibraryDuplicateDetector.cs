@@ -2,6 +2,7 @@ using System.Text;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.PendingMatches;
+using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 
 namespace MediaTracker.Server.Features.Media.Import;
@@ -102,6 +103,15 @@ public sealed class LibraryDuplicateIndex
         foreach (var linked in LinkedSourceCatalog.GetFor(item))
         {
             RegisterSourceAndId(indexed, linked.Source, linked.ExternalId, linked.Url);
+        }
+    }
+
+    internal void RegisterProviderMatches(MediaItem item, IReadOnlyList<ExternalMediaDto> matches)
+    {
+        Add(item);
+        foreach (var match in matches)
+        {
+            RegisterSourceAndId(ByItemId[item.Id], match.ExternalSource, match.ExternalId, match.ExternalUrl);
         }
     }
 
@@ -291,7 +301,6 @@ public static class LibraryDuplicateDetector
     /// </summary>
     public static DuplicateDetectionResult? FindLinkedSourceCollision(MediaItem enrichedItem, LibraryDuplicateIndex index)
     {
-        var itemType = LibraryDuplicateIndex.GetMediaType(enrichedItem);
         var sources = new List<(string? Source, string? ExternalId, string? Url)>
         {
             (enrichedItem.ExternalSource, enrichedItem.ExternalId, null)
@@ -301,6 +310,19 @@ public static class LibraryDuplicateDetector
             sources.Add((linked.Source, linked.ExternalId, linked.Url));
         }
 
+        return FindLinkedSourceCollision(enrichedItem, index, sources);
+    }
+
+    internal static DuplicateDetectionResult? FindProviderMatchCollision(
+        MediaItem item, LibraryDuplicateIndex index, IReadOnlyList<ExternalMediaDto> matches) =>
+        FindLinkedSourceCollision(item, index,
+            matches.Select(match => (match.ExternalSource, (string?)match.ExternalId, match.ExternalUrl)));
+
+    private static DuplicateDetectionResult? FindLinkedSourceCollision(
+        MediaItem enrichedItem, LibraryDuplicateIndex index,
+        IEnumerable<(string? Source, string? ExternalId, string? Url)> sources)
+    {
+        var itemType = LibraryDuplicateIndex.GetMediaType(enrichedItem);
         foreach (var (rawSource, rawId, rawUrl) in sources)
         {
             var normSource = NormalizeSource(rawSource);

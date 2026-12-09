@@ -276,11 +276,12 @@ public sealed class MetadataAggregatorService(
         Action<IReadOnlyList<string>>? onSources = null,
         MediaItem? targetItem = null,
         bool respectSafetyReserve = false,
-        bool skipAlreadyLinkedSources = false)
+        bool skipAlreadyLinkedSources = false,
+        IReadOnlyList<ExternalMediaDto>? providerMatches = null)
     {
         var normalizedType = MediaMerger.NormalizeMediaType(type, source);
         var cacheKey = DetailsCacheKey(normalizedType, source ?? string.Empty, externalId, title);
-        if (!respectSafetyReserve && cache.TryGetValue(cacheKey, out ExternalMediaDto? cached) && cached is not null)
+        if (providerMatches is null && !respectSafetyReserve && cache.TryGetValue(cacheKey, out ExternalMediaDto? cached) && cached is not null)
         {
             return cached;
         }
@@ -301,13 +302,13 @@ public sealed class MetadataAggregatorService(
 
         // Background enrichment passes wait for rate-limit resets and may skip already-linked sources;
         // run them directly so they don't coalesce onto a short-timeout UI details request.
-        if (respectSafetyReserve || skipAlreadyLinkedSources)
+        if (respectSafetyReserve || skipAlreadyLinkedSources || providerMatches is not null)
         {
             var bgResult = await DetailsCoreAsync(
                 normalizedType, externalId, title, source, ct,
                 knownSources, altTitles, enrichTimeout, onSources, targetItem,
-                respectSafetyReserve, skipAlreadyLinkedSources);
-            if (bgResult is not null)
+                respectSafetyReserve, skipAlreadyLinkedSources, providerMatches);
+            if (bgResult is not null && providerMatches is null)
             {
                 cache.Set(cacheKey, bgResult, CacheDuration);
             }
@@ -361,7 +362,8 @@ public sealed class MetadataAggregatorService(
         Action<IReadOnlyList<string>>? onSources = null,
         MediaItem? targetItem = null,
         bool respectSafetyReserve = false,
-        bool skipAlreadyLinkedSources = false)
+        bool skipAlreadyLinkedSources = false,
+        IReadOnlyList<ExternalMediaDto>? providerMatches = null)
     {
         if (await IsOfflineModeAsync(ct))
         {
@@ -404,12 +406,19 @@ public sealed class MetadataAggregatorService(
                 throw new SourceUnavailableException(source, ex.Message, ex);
             }
 
+            if (providerMatches?.FirstOrDefault(candidate => HasProviderBinding(candidate, source, externalId)) is { } verified)
+            {
+                initialDetails = initialDetails is not null && HasProviderBinding(initialDetails, source, externalId)
+                    ? MergeVerifiedDetails(initialDetails, verified)
+                    : verified;
+            }
+
             if (initialDetails is null)
             {
                 return null;
             }
 
-            return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource, respectSafetyReserve, skipAlreadyLinkedSources);
+            return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource, respectSafetyReserve, skipAlreadyLinkedSources, providerMatches);
         }
 
         initialDetails = null;
@@ -437,7 +446,7 @@ public sealed class MetadataAggregatorService(
 
         if (initialDetails is null) return null;
 
-        return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource, respectSafetyReserve, skipAlreadyLinkedSources);
+        return await EnrichAsync(initialDetails, normalizedType, ct, knownSources, altTitles, enrichTimeout, onSources, targetItem, initialDetails.ExternalSource, respectSafetyReserve, skipAlreadyLinkedSources, providerMatches);
     }
 
     /// <summary>
@@ -571,7 +580,8 @@ public sealed class MetadataAggregatorService(
         MediaItem? targetItem = null,
         string? skipSource = null,
         bool respectSafetyReserve = false,
-        bool skipAlreadyLinkedSources = false)
+        bool skipAlreadyLinkedSources = false,
+        IReadOnlyList<ExternalMediaDto>? providerMatches = null)
     {
         if (await IsOfflineModeAsync(ct))
         {
@@ -599,7 +609,12 @@ public sealed class MetadataAggregatorService(
             });
         }
 
-        var prioritySources = await priorityService.GetPrioritiesAsync(type, ct);
+        // A provider-priority verdict already resolved each candidate by ID. Reuse
+        // those results so another search cannot replace an approved secondary ID.
+        var verified = providerMatches?.ToDictionary(match => MediaMerger.NormalizeSourceKey(match.ExternalSource!));
+        var prioritySources = providerMatches is null
+            ? await priorityService.GetPrioritiesAsync(type, ct)
+            : providerMatches.Select(match => match.ExternalSource!).ToArray();
         var candidateSources = new List<string>();
 
         var isClassicBook = MediaMerger.IsClassicBook(current);
@@ -611,6 +626,12 @@ public sealed class MetadataAggregatorService(
             var normalizedSource = MediaMerger.NormalizeSourceKey(source);
             if (normalizedSkip is not null && normalizedSource == normalizedSkip)
             {
+                continue;
+            }
+
+            if (verified is not null)
+            {
+                candidateSources.Add(source);
                 continue;
             }
 
@@ -651,7 +672,8 @@ public sealed class MetadataAggregatorService(
 
         var queryTimeout = timeout ?? EnrichmentQueryTimeout;
         var tasks = candidateSources.Select(source =>
-            QuerySourceEnrichmentAsync(source, type, current, ratings, ct, knownSources, altTitles, queryTimeout, targetItem, respectSafetyReserve)).ToArray();
+            QuerySourceEnrichmentAsync(source, type, current, ratings, ct, knownSources, altTitles, queryTimeout,
+                targetItem, respectSafetyReserve, verified?.GetValueOrDefault(MediaMerger.NormalizeSourceKey(source)))).ToArray();
 
         SourceEnrichmentResult[] results;
         if (respectSafetyReserve)
@@ -708,10 +730,10 @@ public sealed class MetadataAggregatorService(
                 // A rating of its own is a contribution too: the label rides on the same list so a
                 // score-only source is still auto-bound with an honest "Рейтинг" entry.
                 if (addedRating) fields.Add("Рейтинг");
-                if (fields.Count > 0)
+                if (fields.Count > 0 || verified is not null)
                 {
                     contributions.Add(new SourceContributionDto(
-                        res.Rating?.Source
+                        (verified is not null ? res.MatchedMedia.ExternalSource : res.Rating?.Source)
                             ?? res.MatchedMedia.ExternalSource
                             ?? MediaMerger.GetCanonicalSourceName(source),
                         res.MatchedMedia.ExternalId,
@@ -745,7 +767,8 @@ public sealed class MetadataAggregatorService(
         IReadOnlyList<string>? altTitles,
         TimeSpan queryTimeout,
         MediaItem? targetItem = null,
-        bool respectSafetyReserve = false)
+        bool respectSafetyReserve = false,
+        ExternalMediaDto? verifiedMatch = null)
     {
         var normalizedSource = MediaMerger.NormalizeSourceKey(source);
         bool hasRatingFromSource = existingRatings.Any(r => MediaMerger.NormalizeSourceKey(r.Source) == normalizedSource);
@@ -754,7 +777,7 @@ public sealed class MetadataAggregatorService(
         var provider = providerResolver.Resolve(type, source);
         if (provider is null)
         {
-            return new SourceEnrichmentResult(source, null, null);
+            return new SourceEnrichmentResult(source, verifiedMatch, null);
         }
 
         try
@@ -778,9 +801,9 @@ public sealed class MetadataAggregatorService(
                 ?.ExternalId;
 
             ExternalMediaDto? fullMatch = null;
-            ExternalMediaDto? match = null;
+            var match = verifiedMatch;
 
-            if (!string.IsNullOrWhiteSpace(knownId))
+            if (match is null && !string.IsNullOrWhiteSpace(knownId))
             {
                 // A bound source is queried strictly by id. Falling back to a text search here would
                 // resolve a different edition — or the localized title — and overwrite the binding.
@@ -795,7 +818,7 @@ public sealed class MetadataAggregatorService(
                     return new SourceEnrichmentResult(source, null, null);
                 }
             }
-            else
+            else if (match is null)
             {
                 // Foreign providers index romaji/English, not the localized Russian title. Try the
                 // candidate spellings in the order that source actually searches, and keep trying
@@ -853,7 +876,13 @@ public sealed class MetadataAggregatorService(
                             rateLimiter,
                             source,
                             queryCts.Token);
-                        if (deeper is not null) fullMatch = deeper;
+                        if (deeper is not null &&
+                            (verifiedMatch is null || HasProviderBinding(deeper, verifiedMatch.ExternalSource!, verifiedMatch.ExternalId)))
+                        {
+                            fullMatch = verifiedMatch is null
+                                ? deeper
+                                : MergeVerifiedDetails(deeper, verifiedMatch);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -897,7 +926,7 @@ public sealed class MetadataAggregatorService(
         {
             ExternalApiLog.Failed(logger, source, ex, $"enrichment '{current.Title}'");
             logger.LogDebug(ex, "[Aggregator] Enrichment query failed for source '{Source}' and title '{Title}': {Message}", source, current.Title, ex.Message);
-            return new SourceEnrichmentResult(source, null, null);
+            return new SourceEnrichmentResult(source, verifiedMatch, null);
         }
     }
 
@@ -1025,6 +1054,21 @@ public sealed class MetadataAggregatorService(
     /// The id is the fallback label: a details request may carry no title, and an empty query in the
     /// log is the one thing that cannot be traced back to the call that caused it.
     /// </summary>
+    private static ExternalMediaDto MergeVerifiedDetails(ExternalMediaDto details, ExternalMediaDto verified) =>
+        MediaMerger.Merge(details, verified) with
+        {
+            ExternalSource = verified.ExternalSource,
+            ExternalId = verified.ExternalId,
+        };
+
+    private static bool HasProviderBinding(ExternalMediaDto candidate, string source, string externalId) =>
+        !string.IsNullOrWhiteSpace(candidate.ExternalSource) &&
+        ImportMatchScorer.ProviderKey(candidate.ExternalSource) == ImportMatchScorer.ProviderKey(source) &&
+        string.Equals(
+            LinkedSourceCatalog.NormalizeExternalId(source, candidate.ExternalId),
+            LinkedSourceCatalog.NormalizeExternalId(source, externalId),
+            StringComparison.OrdinalIgnoreCase);
+
     private static string DetailsLogLabel(string externalId, string title) =>
         !string.IsNullOrWhiteSpace(title) ? title
         : !string.IsNullOrWhiteSpace(externalId) ? $"id:{externalId}"

@@ -285,7 +285,8 @@ internal static class PendingMatchEnrichment
         string source,
         string? type,
         string? title,
-        ILogger? logger) =>
+        ILogger? logger,
+        IReadOnlyList<ExternalMediaDto>? providerMatches = null) =>
         async (sp, token, progress) =>
         {
             var scopedDb = sp.GetRequiredService<AppDbContext>();
@@ -293,12 +294,13 @@ internal static class PendingMatchEnrichment
             var imageStorage = sp.GetRequiredService<IImageStorageService>();
             var cache = sp.GetRequiredService<IMemoryCache>();
 
-            var current = await scopedDb.LoadMediaItemAsync(mediaId, token);
-
-            if (current is null) return;
+            MediaItem? current = null;
 
             try
             {
+                current = await scopedDb.LoadMediaItemAsync(mediaId, token);
+                if (current is null) return;
+
                 progress.Report(new JobProgressDto(
                     Guid.Empty, null, string.Empty, 20, "Загрузка данных выбранного совпадения", JobStatus.Running, DateTime.MinValue, null));
 
@@ -311,7 +313,8 @@ internal static class PendingMatchEnrichment
                     title ?? current.Title,
                     source,
                     token,
-                    progress);
+                    progress,
+                    providerMatches);
                 if (details is null)
                 {
                     throw new InvalidOperationException("Не удалось получить данные выбранного кандидата от источника.");
@@ -326,7 +329,8 @@ internal static class PendingMatchEnrichment
                     details,
                     imageStorage,
                     token,
-                    _ => { });
+                    _ => { },
+                    selectedProvider: providerMatches is not null);
 
                 AdvancedStatsCalculator.InvalidateCache(cache);
                 TasteProfileCalculator.InvalidateCache(cache);
@@ -336,9 +340,17 @@ internal static class PendingMatchEnrichment
             {
                 try
                 {
-                    current.SyncStatus = SyncStatus.Failed;
-                    current.MarkUpdated();
-                    await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
+                    if (providerMatches is not null)
+                    {
+                        await UpdatePendingStatusAsync(scopedDb, mediaId.ToString().ToUpperInvariant(),
+                            SyncStatus.Syncing, SyncStatus.NeedsReview, CancellationToken.None);
+                    }
+                    else if (current is not null)
+                    {
+                        current.SyncStatus = SyncStatus.Failed;
+                        current.MarkUpdated();
+                        await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
+                    }
                     MediaListCache.Invalidate();
                 }
                 catch
@@ -348,6 +360,28 @@ internal static class PendingMatchEnrichment
                 throw;
             }
         };
+
+    internal static async Task<int> UpdatePendingStatusAsync(
+        AppDbContext db, string rowId, SyncStatus previous, SyncStatus next, CancellationToken ct,
+        string? duplicateMarker = null)
+    {
+        var conn = db.Connection;
+        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE MediaItems
+            SET SyncStatus = @next, UpdatedAt = @updatedAt,
+                PendingMatchesJson = COALESCE(@duplicateMarker, PendingMatchesJson)
+            WHERE Id = @id AND SyncStatus = @previous AND PendingMatchesJson IS NOT NULL;
+            """;
+        cmd.Parameters.Add(new SqliteParameter("@id", rowId));
+        cmd.Parameters.Add(new SqliteParameter("@previous", (int)previous));
+        cmd.Parameters.Add(new SqliteParameter("@next", (int)next));
+        cmd.Parameters.Add(new SqliteParameter("@updatedAt", DateTime.UtcNow.ToString("O")));
+        cmd.Parameters.Add(new SqliteParameter("@duplicateMarker", (object?)duplicateMarker ?? DBNull.Value));
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
 
     /// <summary>
     /// A rate-limited provider (429 lands here as SourceUnavailableException) gets backoff treatment:
@@ -361,7 +395,8 @@ internal static class PendingMatchEnrichment
         string title,
         string source,
         CancellationToken ct,
-        IProgress<JobProgressDto>? progress = null)
+        IProgress<JobProgressDto>? progress = null,
+        IReadOnlyList<ExternalMediaDto>? providerMatches = null)
     {
         for (var attempt = 1; attempt <= 5; attempt++)
         {
@@ -380,7 +415,8 @@ internal static class PendingMatchEnrichment
                     });
                 }
 
-                return await aggregator.GetDetailsAsync(type, externalId, title, ct, source);
+                return await aggregator.GetDetailsAsync(type, externalId, title, ct, source,
+                    respectSafetyReserve: providerMatches is not null, providerMatches: providerMatches);
             }
             catch (SourceUnavailableException ex)
             {
@@ -428,11 +464,11 @@ public interface IResolveAllByPriorityHandler
 /// Weak or contradictory candidates stay in review. The choice queues the same background
 /// enrichment as a single pick.
 /// </summary>
-public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jobs = null) : IResolveAllByPriorityHandler
+public sealed class ResolveAllByPriorityHandler(
+    AppDbContext db,
+    IJobManager? jobs = null,
+    ISourcePriorityService? sourcePriority = null) : IResolveAllByPriorityHandler
 {
-    /// <summary>Minimum confidence a top candidate must reach to be bulk-applied automatically.</summary>
-    private const int BulkPickScore = 50;
-
     public async Task<ResolveAllByPriorityResult> HandleAsync(CancellationToken ct)
     {
         var conn = db.Connection;
@@ -454,7 +490,9 @@ public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jo
             }
         }
 
-        var queued = new List<(MediaItem Item, ExternalMediaDto Top)>();
+        var resolvedCount = 0;
+        LibraryDuplicateIndex? libraryIndex = null;
+        var prioritiesByType = new Dictionary<string, IReadOnlyList<string>>();
 
         foreach (var (rowId, item) in pending)
         {
@@ -473,54 +511,60 @@ public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jo
             var candidates = MediaJsonCache
                 .Deserialize<ExternalMediaDto>(item.PendingMatchesJson)
                 ?? [];
-            var top = candidates
-                .Where(candidate => !string.IsNullOrWhiteSpace(candidate.ExternalId))
-                .GroupBy(candidate => candidate.ExternalSource, StringComparer.OrdinalIgnoreCase)
-                .SelectMany(source => source
-                    .Select(candidate => new ScoredCandidate(candidate,
-                        ImportMatchScorer.ScoreCandidate(item, candidate, out var contradiction), contradiction))
-                    .Where(match => !match.HasContradiction && match.Score >= BulkPickScore)
-                    .OrderByDescending(match => match.Score))
-                .Select(match => match.Candidate)
-                .FirstOrDefault();
-
-            if (top is null)
+            var type = AggregatorTypes.Resolve(item);
+            if (sourcePriority is not null && !prioritiesByType.ContainsKey(type))
             {
-                // Weak or empty match: the row stays in review for a manual search or deletion.
+                prioritiesByType[type] = await sourcePriority.GetPrioritiesAsync(type, ct);
+            }
+            var verdict = ImportMatchScorer.EvaluateProviderCandidates(item, candidates, prioritiesByType.GetValueOrDefault(type));
+            if (verdict.Winner is not { } top) continue;
+
+            libraryIndex ??= LibraryDuplicateDetector.BuildIndex(await db.LoadAllMediaItemsAsync(ct));
+            var collision = LibraryDuplicateDetector.FindProviderMatchCollision(item, libraryIndex, verdict.Candidates);
+            if (collision?.MatchedItem is { } existing)
+            {
+                var marker = JsonSerializer.Serialize(
+                    LibraryDuplicateDetector.CreateDuplicateConflict(existing, item, collision.Confidence, collision.MatchReason) with
+                    {
+                        IncomingSource = top.ExternalSource,
+                        IncomingExternalId = top.ExternalId,
+                    },
+                    AppJsonSerializerContext.Default.DuplicateConflictDto);
+                await PendingMatchEnrichment.UpdatePendingStatusAsync(
+                    db, rowId, SyncStatus.NeedsReview, SyncStatus.NeedsReview, ct, marker);
+                MediaListCache.Invalidate();
                 continue;
             }
 
-            item.ImportSource ??= item.ExternalSource;
-            item.ExternalId = top.ExternalId;
-            item.ExternalSource = top.ExternalSource;
-            item.SyncStatus = SyncStatus.Syncing;
-            item.PendingMatchesJson = null;
-            item.MarkUpdated();
-            queued.Add((item, top));
-        }
-
-        foreach (var (item, _) in queued)
-        {
-            await db.UpdateMediaItemAsync(item, ct);
-        }
-
-        MediaListCache.Invalidate();
-
-        foreach (var (item, top) in queued)
-        {
-            jobs?.Enqueue(
-                item.Id,
-                item.Title,
-                PendingMatchEnrichment.CreateWork(
+            if (jobs is null)
+            {
+                item.ImportSource ??= item.ExternalSource;
+                item.ExternalId = top.ExternalId;
+                item.ExternalSource = top.ExternalSource;
+                item.PendingMatchesJson = null;
+                item.SyncStatus = SyncStatus.Syncing;
+                item.MarkUpdated();
+                await db.UpdateMediaItemAsync(item, ct);
+            }
+            else
+            {
+                // Claim the row while leaving its binding and candidates available for recovery.
+                var claimed = await PendingMatchEnrichment.UpdatePendingStatusAsync(
+                    db, rowId, SyncStatus.NeedsReview, SyncStatus.Syncing, ct);
+                if (claimed == 0) continue;
+                jobs.Enqueue(
                     item.Id,
-                    top.ExternalId!,
-                    top.ExternalSource!,
-                    top.Type,
-                    top.Title,
-                    null));
+                    item.Title,
+                    PendingMatchEnrichment.CreateWork(
+                        item.Id, top.ExternalId, top.ExternalSource!, type, top.Title, null, verdict.Candidates));
+            }
+
+            libraryIndex.RegisterProviderMatches(item, verdict.Candidates);
+            MediaListCache.Invalidate();
+            resolvedCount++;
         }
 
-        return new ResolveAllByPriorityResult(queued.Count, pending.Count - queued.Count);
+        return new ResolveAllByPriorityResult(resolvedCount, pending.Count - resolvedCount);
     }
 }
 

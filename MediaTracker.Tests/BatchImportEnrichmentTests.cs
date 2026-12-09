@@ -191,6 +191,113 @@ public class BatchImportEnrichmentTests : IDisposable
         sources.Should().Contain(link => !link.IsPrimary && link.Source == "IGDB" && link.ExternalId == "123");
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task Jormungand_UsesProviderPriorityAndLinksConfirmedMatches(
+        bool queued, bool sameProviderTie, bool libraryCollision)
+    {
+        await using var db = CreateDbContext();
+        var aniListMatch = new ExternalMediaDto
+        {
+            ExternalId = "12413", ExternalSource = "AniList", Title = "Jormungand",
+            Type = "anime", ReleaseYear = 2012, TotalCount = 12, Format = "TV",
+        };
+        var shikimoriMatch = aniListMatch with
+        {
+            ExternalId = "12413", ExternalSource = "Shikimori", Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand", Description = "Synopsis from Shikimori",
+        };
+        ExternalMediaDto[] fromAniList = sameProviderTie
+            ? [aniListMatch, aniListMatch with { ExternalId = "duplicate-entry" }]
+            : [aniListMatch];
+        var existingItem = new TvShow
+        {
+            Title = "Jormungand", IsAnime = true, ReleaseYear = 2012,
+            ExternalSource = "Kitsu", ExternalId = "1234",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize(
+                [new LinkedSourceDto("Shikimori", shikimoriMatch.ExternalId, null, false, shikimoriMatch.Title, null)]),
+        };
+        if (libraryCollision)
+        {
+            await db.InsertMediaItemAsync(existingItem, CancellationToken.None);
+        }
+
+        var item = new TvShow
+        {
+            Title = "Ёрмунганд", RomajiTitle = "Jormungand", ReleaseYear = 2012, IsAnime = true,
+            Seasons = [new TvSeason { Title = "Season 1", TotalEpisodes = 12 }],
+            SyncStatus = queued ? SyncStatus.NeedsReview : SyncStatus.Syncing,
+            ExternalSource = queued ? "Kitsu" : null,
+            ExternalId = queued ? "99" : null,
+            LinkedSourcesJson = queued
+                ? LinkedSourceCatalog.Serialize([new LinkedSourceDto("Kitsu", "99", null, true, "Jormungand", null)])
+                : null,
+            PendingMatchesJson = queued ? MediaJsonCache.Serialize([shikimoriMatch, .. fromAniList]) : null,
+        };
+        await db.InsertMediaItemAsync(item, CancellationToken.None);
+        ImportMatchScorer.ScoreCandidate(item, aniListMatch).Should().Be(100);
+        ImportMatchScorer.ScoreCandidate(item, shikimoriMatch).Should().Be(100);
+
+        var shikimoriSearches = 0;
+        var aniList = new StubProvider("anilist", "AniList", _ => fromAniList,
+            (_, _) => aniListMatch with { ExternalId = "different-title", Description = "Unrelated synopsis" },
+            searchReturnsFullDetails: true);
+        var shikimori = new StubProvider("shikimori", "Shikimori",
+            _ => Interlocked.Increment(ref shikimoriSearches) == 1 ? [shikimoriMatch] : [],
+            (_, _) => shikimoriMatch with { ExternalId = "another-title", Description = "Unrelated synopsis" });
+        using var services = BuildServiceProvider(db, ["anilist", "shikimori"], aniList, shikimori);
+        var ct = CancellationToken.None;
+        var progress = new Progress<JobProgressDto>();
+        if (queued)
+        {
+            var jobs = new CapturingJobManager();
+            var handler = new ResolveAllByPriorityHandler(db, jobs, services.GetRequiredService<ISourcePriorityService>());
+            var result = await handler.HandleAsync(ct);
+            result.ResolvedCount.Should().Be(sameProviderTie || libraryCollision ? 0 : 1);
+            foreach (var job in jobs.Jobs)
+            {
+                await job.Work(services, ct, progress);
+            }
+        }
+        else
+        {
+            await BatchImportEnrichmentJob.RunAsync(services, [item.Id], ct, progress);
+        }
+
+        var saved = (await db.LoadMediaItemAsync(item.Id, ct))!;
+        if (sameProviderTie || libraryCollision)
+        {
+            saved.SyncStatus.Should().Be(SyncStatus.NeedsReview);
+            saved.PendingMatchesJson.Should().NotBeNull();
+            if (libraryCollision)
+            {
+                var pending = await new GetPendingMatchesHandler(db).HandleAsync(ct);
+                pending.Should().ContainSingle(entry => entry.Duplicate != null &&
+                    entry.Duplicate.ExistingMediaId == existingItem.Id);
+            }
+        }
+        else
+        {
+            saved.SyncStatus.Should().Be(SyncStatus.Ready);
+            saved.PendingMatchesJson.Should().BeNull();
+            saved.ExternalSource.Should().Be("AniList");
+            saved.Description.Should().Be(shikimoriMatch.Description);
+            var linked = LinkedSourceCatalog.Parse(saved.LinkedSourcesJson);
+            linked.Should()
+                .Contain(link => link.Source == "AniList" && link.IsPrimary)
+                .And.Contain(link => link.Source == "Shikimori" && link.ExternalId == shikimoriMatch.ExternalId && !link.IsPrimary);
+            if (queued)
+            {
+                linked.Should().Contain(link => link.Source == "Kitsu" && link.ExternalId == "99" && !link.IsPrimary);
+            }
+            shikimori.SearchQueries.Should().HaveCount(queued ? 0 : 1);
+        }
+    }
+
     [Fact]
     public async Task BatchImportEnrichment_KeepsLinkedSteamGameOutOfEmptyClarificationQueue()
     {
@@ -1177,7 +1284,8 @@ public class BatchImportEnrichmentTests : IDisposable
 
         public IReadOnlyList<JobProgressDto> GetSnapshot() => [];
         public bool CancelJob(Guid jobId) => false;
-        public async IAsyncEnumerable<JobProgressDto> SubscribeAsync(CancellationToken ct)
+        public async IAsyncEnumerable<JobProgressDto> SubscribeAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             await Task.CompletedTask;
             yield break;

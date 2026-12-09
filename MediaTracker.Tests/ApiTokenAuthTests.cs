@@ -325,6 +325,32 @@ public class ApiTokenAuthTests : IClassFixture<IsolatedAuthWebApplicationFactory
         }
     }
 
+    [Fact]
+    public async Task CategoryResetBatch_RequiresResetWriteScope()
+    {
+        await SetAuthPolicyAsync("public_ip_only");
+        const string reset = "/api/settings/reset";
+        const string counts = reset + "/categories";
+        const string selection = reset + "/selected-categories";
+        const string remoteIp = "8.8.8.8";
+        var countsToken = await CreateTokenAsync(new CreateApiTokenRequest(
+            Name: "Counts", ExpiresInDays: null, CanRead: true, CanWrite: true,
+            EndpointRuleMode: "allow_list", EndpointScopes: [counts, "media"]));
+        var resetToken = await CreateTokenAsync(new CreateApiTokenRequest(
+            Name: "Reset", ExpiresInDays: null, CanRead: true, CanWrite: true,
+            EndpointRuleMode: "allow_list", EndpointScopes: [reset]));
+        var staleCounts = new Dictionary<string, int> { ["game"] = int.MaxValue, ["book"] = int.MaxValue };
+
+        using var get = await SendAsync(HttpMethod.Get, counts, countsToken.RawToken, remoteIp);
+        get.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var countsPost = await SendAsync(HttpMethod.Post, counts, countsToken.RawToken, remoteIp, JsonContent.Create(staleCounts));
+        countsPost.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        using var denied = await SendAsync(HttpMethod.Post, selection, countsToken.RawToken, remoteIp, JsonContent.Create(staleCounts));
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var allowed = await SendAsync(HttpMethod.Post, selection, resetToken.RawToken, remoteIp, JsonContent.Create(staleCounts));
+        allowed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
     private async Task SetAuthPolicyAsync(string mode, string? rawToken = null)
     {
         using var putReq = new HttpRequestMessage(HttpMethod.Put, "/api/settings/auth-policy");

@@ -17,6 +17,7 @@ public sealed record ResetDataRequest(bool KeepApiKeys = true, string? MediaType
 public interface IResetDataHandler
 {
     Task<Result> HandleAsync(ResetDataRequest request, CancellationToken ct);
+    Task<Result> ResetCategoriesAsync(Dictionary<string, int> expectedCounts, CancellationToken ct);
     Task<Dictionary<string, int>> GetCategoryCountsAsync(CancellationToken ct);
 }
 
@@ -60,11 +61,11 @@ public sealed class ResetDataHandler(
         if (request.MediaType is not null)
         {
             var category = request.MediaType.Trim().ToLowerInvariant();
-            if (category is not ("tvshow" or "movie" or "anime" or "manga" or "game" or "book"))
+            if (!IsLibraryCategory(category))
             {
                 return Result.Failure(Error.Validation("Invalid library category."));
             }
-            return await ResetCategoryAsync(category, request.ExpectedCount, ct);
+            return await DeleteCategoriesAsync([(category, request.ExpectedCount)], ct);
         }
         if (request.ExpectedCount is not null)
         {
@@ -128,43 +129,62 @@ public sealed class ResetDataHandler(
         return Result.Success();
     }
 
-    private async Task<Result> ResetCategoryAsync(string category, int? expectedCount, CancellationToken ct)
+    public Task<Result> ResetCategoriesAsync(Dictionary<string, int> expectedCounts, CancellationToken ct)
+    {
+        if (expectedCounts.Count == 0 || expectedCounts.Any(entry => !IsLibraryCategory(entry.Key) || entry.Value <= 0))
+        {
+            return Task.FromResult(Result.Failure(Error.Validation("Select library categories with positive expected counts.")));
+        }
+
+        return DeleteCategoriesAsync(expectedCounts.Select(entry => (entry.Key, (int?)entry.Value)), ct);
+    }
+
+    private static bool IsLibraryCategory(string category) =>
+        category is "tvshow" or "movie" or "anime" or "manga" or "game" or "book";
+
+    private async Task<Result> DeleteCategoriesAsync(
+        IEnumerable<(string Category, int? ExpectedCount)> categories, CancellationToken ct)
     {
         await db.EnsureSchemaAsync(ct);
         var conn = db.Connection;
         using var tx = conn.BeginTransaction();
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.Parameters.AddWithValue("@category", category);
+        var categoryParameter = cmd.Parameters.Add("@category", SqliteType.Text);
 
         var items = new List<(Guid Id, string? Cover)>();
-        cmd.CommandText = $"SELECT Id, CoverUrl FROM MediaItems WHERE ({CategoryExpression}) = @category;";
-        using (var reader = await cmd.ExecuteReaderAsync(ct))
+        foreach (var (category, expectedCount) in categories)
         {
-            while (await reader.ReadAsync(ct))
+            categoryParameter.Value = category;
+            var startCount = items.Count;
+            cmd.CommandText = $"SELECT Id, CoverUrl FROM MediaItems WHERE ({CategoryExpression}) = @category;";
+            using (var reader = await cmd.ExecuteReaderAsync(ct))
             {
-                items.Add((Guid.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : reader.GetString(1)));
+                while (await reader.ReadAsync(ct))
+                {
+                    items.Add((Guid.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : reader.GetString(1)));
+                }
             }
-        }
 
-        if (expectedCount.HasValue && expectedCount.Value != items.Count)
-        {
-            return Result.Failure(Error.Conflict("The category count changed. Refresh the count and confirm again."));
-        }
+            if (expectedCount.HasValue && expectedCount.Value != items.Count - startCount)
+            {
+                return Result.Failure(Error.Conflict("A category count changed. Refresh the counts and confirm again."));
+            }
 
-        foreach (var (table, key) in new[]
-        {
-            ("CustomListItems", "MediaItemId"),
-            ("Events", "MediaId"),
-            ("TvSeasons", "TvShowId"),
-            ("MangaVolumes", "MangaId"),
-        })
-        {
-            cmd.CommandText = $"DELETE FROM {table} WHERE {key} IN (SELECT Id FROM MediaItems WHERE ({CategoryExpression}) = @category);";
+            foreach (var (table, key) in new[]
+            {
+                ("CustomListItems", "MediaItemId"),
+                ("Events", "MediaId"),
+                ("TvSeasons", "TvShowId"),
+                ("MangaVolumes", "MangaId"),
+            })
+            {
+                cmd.CommandText = $"DELETE FROM {table} WHERE {key} IN (SELECT Id FROM MediaItems WHERE ({CategoryExpression}) = @category);";
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+            cmd.CommandText = $"DELETE FROM MediaItems WHERE ({CategoryExpression}) = @category;";
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        cmd.CommandText = $"DELETE FROM MediaItems WHERE ({CategoryExpression}) = @category;";
-        await cmd.ExecuteNonQueryAsync(ct);
         tx.Commit();
 
         MediaListCache.Invalidate();

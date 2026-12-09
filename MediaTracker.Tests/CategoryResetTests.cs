@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Settings.ResetData;
@@ -21,7 +22,9 @@ public sealed class CategoryResetTests
     [InlineData("manga", 1)]
     [InlineData("game", 1)]
     [InlineData("book", 1)]
-    public async Task ResetCategory_DeletesOnlyThatCategoryAndItsOwnedAssets(string category, int expectedCount)
+    [InlineData("game", 1, "book")]
+    public async Task ResetCategories_DeleteOnlySelectedTitlesAndTheirOwnedAssets(
+        string category, int expectedCount, string? additionalCategory = null)
     {
         var root = Path.Combine(Path.GetTempPath(), $"tsundoku_category_reset_{Guid.NewGuid():N}");
         try
@@ -61,20 +64,34 @@ public sealed class CategoryResetTests
                 new ImageStorageService(http, paths, NullLogger<ImageStorageService>.Instance));
 
             (await handler.GetCategoryCountsAsync(CancellationToken.None))[category].Should().Be(expectedCount);
-            var stale = await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount + 1), CancellationToken.None);
-            stale.IsSuccess.Should().BeFalse();
-            var result = await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount), CancellationToken.None);
+            var stale = additionalCategory is null
+                ? await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount + 1), CancellationToken.None)
+                : await handler.ResetCategoriesAsync(new() { [category] = expectedCount, [additionalCategory] = 2 }, CancellationToken.None);
+            stale.Error!.Type.Should().Be(ErrorType.Conflict);
+            (await db.Events.CountAsync()).Should().Be(entries.Length);
+            (await db.GetCustomListItemsAsync(list.Id, CancellationToken.None)).Should().HaveCount(entries.Length);
+            (await handler.GetCategoryCountsAsync(CancellationToken.None))[category].Should().Be(expectedCount);
+            foreach (var (_, item) in entries)
+            {
+                Directory.Exists(Path.Combine(paths.MediaDirectory, item.Id.ToString())).Should().BeTrue();
+            }
+
+            var result = additionalCategory is null
+                ? await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount), CancellationToken.None)
+                : await handler.ResetCategoriesAsync(new() { [category] = expectedCount, [additionalCategory] = 1 }, CancellationToken.None);
 
             result.IsSuccess.Should().BeTrue();
             options.Value.SteamApiKey.Should().Be("configured");
-            (await db.Events.CountAsync()).Should().Be(entries.Length - expectedCount);
+            var remainingCount = entries.Length - expectedCount - (additionalCategory is null ? 0 : 1);
+            (await db.Events.CountAsync()).Should().Be(remainingCount);
             var members = await db.GetCustomListItemsAsync(list.Id, CancellationToken.None);
-            members.Should().HaveCount(entries.Length - expectedCount);
+            members.Should().HaveCount(remainingCount);
             foreach (var (type, item) in entries)
             {
+                var deleted = type == category || type == additionalCategory;
                 var stored = await db.LoadMediaItemAsync(item.Id, CancellationToken.None);
-                (stored is null).Should().Be(type == category);
-                Directory.Exists(Path.Combine(paths.MediaDirectory, item.Id.ToString())).Should().Be(type != category);
+                (stored is null).Should().Be(deleted);
+                Directory.Exists(Path.Combine(paths.MediaDirectory, item.Id.ToString())).Should().Be(!deleted);
             }
         }
         finally

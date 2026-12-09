@@ -63,6 +63,15 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Количество тайтлов для сброса категорий");
 
+        // Keep writes outside the existing counts-only API token scope.
+        group.MapPost("/reset/selected-categories", (
+                Dictionary<string, int> expectedCounts,
+                [FromServices] IResetDataHandler handler, CancellationToken ct) =>
+            handler.ResetCategoriesAsync(expectedCounts, ct).ToNoContent())
+            .WithTags("Настройки / Settings")
+            .WithSummary("Сброс выбранных категорий медиатеки")
+            .WithDescription("Принимает ожидаемое количество тайтлов для каждой выбранной категории и удаляет их в одной транзакции.");
+
         group.MapGet("/sources", ([FromServices] IGetSourcesHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToOk())
             .WithTags("Настройки / Settings")

@@ -151,7 +151,10 @@ public sealed class GetPendingMatchesHandler(AppDbContext db) : IGetPendingMatch
             TotalCount = Total(item),
             CountryOfOrigin = item.CountryOfOrigin,
             MangaFormat = item switch { Manga manga => manga.Format, _ => null },
-            Candidates = candidates,
+            Candidates = [.. candidates.Select(candidate => candidate with
+            {
+                MatchScore = ImportMatchScorer.ScoreCandidate(item, candidate),
+            })],
             Duplicate = conflict,
         };
     }
@@ -421,10 +424,9 @@ public interface IResolveAllByPriorityHandler
 }
 
 /// <summary>
-/// "Pick every review row's top candidate": the queued candidate lists are ranked by the scorer, so
-/// the first entry IS the best match. Rows whose best candidate scores below the bulk threshold stay
-/// in review on purpose — a 10-20 score is a wrong-title trap, not a preference question. Each kept
-/// row goes to the same background enrichment as a single pick; the request only records the choices.
+/// Picks a candidate for each review row using the saved source order and current match scores.
+/// Weak or contradictory candidates stay in review. The choice queues the same background
+/// enrichment as a single pick.
 /// </summary>
 public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jobs = null) : IResolveAllByPriorityHandler
 {
@@ -442,16 +444,19 @@ public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jo
             WHERE SyncStatus = @syncStatus;
             """;
         cmd.Parameters.Add(new SqliteParameter("@syncStatus", (int)SyncStatus.NeedsReview));
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var pending = new List<MediaItem>();
-        while (await reader.ReadAsync(ct))
+        var pending = new List<(string RowId, MediaItem Item)>();
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
-            pending.Add(AppDbContext.ReadMediaItemRow(reader).ToEntity());
+            while (await reader.ReadAsync(ct))
+            {
+                var row = AppDbContext.ReadMediaItemRow(reader);
+                pending.Add((row.Id, row.ToEntity()));
+            }
         }
 
         var queued = new List<(MediaItem Item, ExternalMediaDto Top)>();
 
-        foreach (var item in pending)
+        foreach (var (rowId, item) in pending)
         {
             // A duplicate-conflict row carries a marker object, not a candidate list: its verdict is
             // merge-vs-keep, which the bulk "pick the best candidate" pass must not touch.
@@ -460,11 +465,26 @@ public sealed class ResolveAllByPriorityHandler(AppDbContext db, IJobManager? jo
                 continue;
             }
 
-            var top = MediaJsonCache
-                .Deserialize<ExternalMediaDto>(item.PendingMatchesJson)
-                ?.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate.ExternalId));
+            if (item is TvShow show)
+            {
+                show.Seasons = await AppDbContext.LoadTvSeasons(conn, rowId, ct);
+            }
 
-            if (top is null || ImportMatchScorer.ScoreCandidate(item, top) < BulkPickScore)
+            var candidates = MediaJsonCache
+                .Deserialize<ExternalMediaDto>(item.PendingMatchesJson)
+                ?? [];
+            var top = candidates
+                .Where(candidate => !string.IsNullOrWhiteSpace(candidate.ExternalId))
+                .GroupBy(candidate => candidate.ExternalSource, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(source => source
+                    .Select(candidate => new ScoredCandidate(candidate,
+                        ImportMatchScorer.ScoreCandidate(item, candidate, out var contradiction), contradiction))
+                    .Where(match => !match.HasContradiction && match.Score >= BulkPickScore)
+                    .OrderByDescending(match => match.Score))
+                .Select(match => match.Candidate)
+                .FirstOrDefault();
+
+            if (top is null)
             {
                 // Weak or empty match: the row stays in review for a manual search or deletion.
                 continue;

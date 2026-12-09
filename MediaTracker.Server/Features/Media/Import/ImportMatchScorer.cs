@@ -78,6 +78,7 @@ public static class ImportMatchScorer
     public static int ScoreCandidate(MediaItem item, ExternalMediaDto candidate, out bool hasContradiction)
     {
         hasContradiction = false;
+        var isVideo = item is TvShow or Movie;
 
         // Author Guard: If both specify author and they are incompatible, hard contradiction (score = 0)
         var rawItemAuthor = ItemAuthor(item);
@@ -87,14 +88,14 @@ public static class ImportMatchScorer
             hasContradiction = true;
         }
 
-        // Year Guard: If release year difference exceeds 3 years and not 100% title match, hard contradiction (score = 0)
-        if (item.ReleaseYear is > 0 && candidate.ReleaseYear is > 0)
+        var yearDiff = item.ReleaseYear is > 0 && candidate.ReleaseYear is > 0
+            ? Math.Abs(item.ReleaseYear.Value - candidate.ReleaseYear.Value)
+            : (int?)null;
+
+        // Keep the hard year guard for non-video matches such as book editions.
+        if (yearDiff > 3 && !isVideo && !Is100PercentTitleMatch(item, candidate))
         {
-            var yearDiff = Math.Abs(item.ReleaseYear.Value - candidate.ReleaseYear.Value);
-            if (yearDiff > 3 && !Is100PercentTitleMatch(item, candidate))
-            {
-                hasContradiction = true;
-            }
+            hasContradiction = true;
         }
 
         // Isolation Guard: classic books must not match Asian light novel/manga providers unless 100% title and author match
@@ -146,29 +147,37 @@ public static class ImportMatchScorer
             best = SimilarTitleBonus;
         }
 
+        var sameExternalId = HasSameExternalId(item, candidate);
+        var relatedTitle = !sameExternalId && isVideo &&
+            HasExtendedPrimaryTitle(itemTitles, candidate);
+        if (sameExternalId)
+        {
+            best = ExactTitleBonus;
+        }
+        else if (relatedTitle)
+        {
+            // Providers sometimes attach the original series' full name as a sequel synonym.
+            best = SimilarTitleBonus + 10;
+        }
+
         if (best == 0)
         {
             return 0;
         }
 
         var total = best;
+        var videoCeiling = 100;
 
         // 1. Release Year
-        if (item.ReleaseYear is > 0 && candidate.ReleaseYear is > 0)
+        if (yearDiff is <= 1)
         {
-            var diff = Math.Abs(item.ReleaseYear.Value - candidate.ReleaseYear.Value);
-            if (diff <= 1)
-            {
-                total += SameYearBonus;
-            }
-            else if (diff > 3)
-            {
-                total -= DivergentYearPenalty;
-            }
-            else
-            {
-                total -= DivergentYearPenalty;
-            }
+            total += SameYearBonus;
+        }
+        else if (yearDiff is not null)
+        {
+            if (isVideo) videoCeiling -= DivergentYearPenalty;
+            else total -= DivergentYearPenalty;
+            hasContradiction = yearDiff > 3;
         }
         else if (best >= ExactTitleBonus)
         {
@@ -178,16 +187,7 @@ public static class ImportMatchScorer
         // 2. Author / Studio
         if (!string.IsNullOrWhiteSpace(rawItemAuthor) && candAuthorKnown)
         {
-            var authorMatches = AuthorMatches(item, candidate);
-            if (authorMatches)
-            {
-                total += AuthorBonus;
-            }
-            else
-            {
-                hasContradiction = true;
-                return 0;
-            }
+            total += AuthorBonus;
         }
         else if (best >= ExactTitleBonus)
         {
@@ -197,6 +197,7 @@ public static class ImportMatchScorer
         // 3. Chapter / Page / Episode Counts
         var itemCount = ItemCount(item);
         var candCount = CandidateCount(candidate);
+        var countMismatch = false;
         if (itemCount is > 0 && candCount is > 0)
         {
             var minCount = Math.Min(itemCount.Value, candCount.Value);
@@ -208,8 +209,7 @@ public static class ImportMatchScorer
             }
             else if (ratio < 0.6)
             {
-                total -= 30;
-                hasContradiction = true;
+                countMismatch = true;
             }
         }
         else if (best >= ExactTitleBonus)
@@ -217,29 +217,45 @@ public static class ImportMatchScorer
             total += LengthBonus;
         }
 
+        // A movie's one episode and its movie format usually describe the same
+        // difference. Apply a single penalty even when both fields say so.
+        var formatMismatch = HasVideoFormatMismatch(item, candidate, itemCount);
+        if (countMismatch || formatMismatch)
+        {
+            if (isVideo) videoCeiling -= 30;
+            else total -= 30;
+            hasContradiction = true;
+        }
+
         // 4. Format / Country Mismatch (manhwa vs manga / KR vs JP)
         var itemFormat = ResolveItemMangaFormat(item);
         var candFormat = ResolveCandidateMangaFormat(candidate);
-        var formatMismatch = (itemFormat is "manhwa" && candFormat is "manga")
+        var mangaFormatMismatch = (itemFormat is "manhwa" && candFormat is "manga")
                           || (itemFormat is "manga" && candFormat is "manhwa");
 
-        if (!formatMismatch && !string.IsNullOrWhiteSpace(item.CountryOfOrigin) && !string.IsNullOrWhiteSpace(candidate.CountryOfOrigin))
+        if (!mangaFormatMismatch && !string.IsNullOrWhiteSpace(item.CountryOfOrigin) && !string.IsNullOrWhiteSpace(candidate.CountryOfOrigin))
         {
             var itemCountry = item.CountryOfOrigin.Trim().ToUpperInvariant();
             var candCountry = candidate.CountryOfOrigin.Trim().ToUpperInvariant();
             if ((itemCountry == "KR" && candCountry == "JP") || (itemCountry == "JP" && candCountry == "KR"))
             {
-                formatMismatch = true;
+                mangaFormatMismatch = true;
             }
         }
 
-        if (formatMismatch)
+        if (mangaFormatMismatch)
         {
             total -= 20;
             hasContradiction = true;
         }
 
-        return Math.Clamp(total, 0, 100);
+        hasContradiction |= relatedTitle;
+        var corroborated = yearDiff is <= 1 && (itemCount is not > 0 || candCount is not > 0
+            ? item is not (TvShow or Movie)
+            : CountsAreClose(itemCount, candCount));
+        var perfect = best == ExactTitleBonus && !hasContradiction &&
+            (sameExternalId || corroborated);
+        return Math.Clamp(total, 0, Math.Min(videoCeiling, perfect ? 100 : relatedTitle ? 65 : 95));
     }
 
     /// <summary>
@@ -281,7 +297,7 @@ public static class ImportMatchScorer
         // Победа приоритетного источника при автовыборе: кандидат из первого источника в
         // настройках (например, AniList) с надёжным баллом (>= 60) автоматически побеждает любого
         // кандидата из более низких источников (например, Shikimori), если удовлетворяет защитному барьеру.
-        if (primary is not null && primary.Score >= ConfidentAloneScore && CanAutoMatch(item, primary) && !HasHomonymConflict(primary, scored))
+        if (primary is not null && primary.Score >= ConfidentAloneScore && CanChoose(primary))
         {
             return MatchVerdict.Confident(primary.Candidate);
         }
@@ -314,7 +330,7 @@ public static class ImportMatchScorer
             if (tieBroken is not null)
             {
                 var winnerScored = ranked[0].Candidate == tieBroken ? ranked[0] : ranked[1];
-                if (CanAutoMatch(item, winnerScored) && !HasHomonymConflict(winnerScored, scored))
+                if (CanChoose(winnerScored))
                 {
                     return MatchVerdict.Confident(tieBroken);
                 }
@@ -324,13 +340,95 @@ public static class ImportMatchScorer
         }
 
         var aloneButStrong = best.Score >= ConfidentAloneScore && best.Score - runnerUp >= NearMissGap;
-        if ((best.Score >= ConfidentScore || aloneButStrong) && CanAutoMatch(item, best) && !HasHomonymConflict(best, scored))
+        if ((best.Score >= ConfidentScore || aloneButStrong) && CanChoose(best))
         {
             return MatchVerdict.Confident(best.Candidate);
         }
 
         return MatchVerdict.Ambiguous(TakeTopCandidates(ranked, 12));
+
+        bool CanChoose(ScoredCandidate match) =>
+            !HasHomonymConflict(match, scored) &&
+            (CanAutoMatch(item, match) || HasAnimeProviderConsensus(item, match, scored));
     }
+
+    private static bool HasAnimeProviderConsensus(MediaItem item, ScoredCandidate match, List<ScoredCandidate> scored)
+    {
+        var candidate = match.Candidate;
+        return item is TvShow { IsAnime: true } &&
+            !match.HasContradiction &&
+            match.Score >= ConfidentScore &&
+            Is100PercentTitleMatch(item, candidate) &&
+            candidate.ReleaseYear is > 0 &&
+            CandidateCount(candidate) is > 0 &&
+            VideoFormat(candidate) is { } format &&
+            scored.Any(other => !other.HasContradiction &&
+                other.Score >= ConfidentScore &&
+                AreMirroredCopies(candidate, other.Candidate) &&
+                candidate.ReleaseYear == other.Candidate.ReleaseYear &&
+                CandidateCount(candidate) == CandidateCount(other.Candidate) &&
+                format == VideoFormat(other.Candidate) &&
+                PrimaryTitles(candidate).Any(a => PrimaryTitles(other.Candidate)
+                    .Any(b => Is100PercentTitleMatch(a, b))));
+    }
+
+    private static IEnumerable<string?> PrimaryTitles(ExternalMediaDto candidate)
+    {
+        yield return candidate.Title;
+        yield return candidate.RomajiTitle;
+    }
+
+    private static bool HasExtendedPrimaryTitle(IEnumerable<string?> itemTitles, ExternalMediaDto candidate)
+    {
+        var targets = itemTitles.Select(NormalizeTitle).OfType<string>().ToArray();
+        var primary = PrimaryTitles(candidate).Select(NormalizeTitle).OfType<string>().ToArray();
+        return !primary.Any(targets.Contains) &&
+            targets.Any(target => target.Length >= 5 && primary.Any(title =>
+                title.Length > target.Length && title.StartsWith(target, StringComparison.Ordinal)));
+    }
+
+    private static string? VideoFormat(ExternalMediaDto candidate) =>
+        candidate.Format?.Trim().ToUpperInvariant() switch
+        {
+            "TV" or "TV_SHORT" => "tv",
+            "MOVIE" => "movie",
+            _ => candidate.Type.ToLowerInvariant() switch
+            {
+                "tvshow" => "tv",
+                "movie" => "movie",
+                _ => null,
+            },
+        };
+
+    internal static bool HasVideoEnrichmentConflict(ExternalMediaDto current, ExternalMediaDto candidate)
+    {
+        if (current.Type is not ("anime" or "tvshow" or "movie"))
+        {
+            return false;
+        }
+
+        var currentFormat = VideoFormat(current);
+        var candidateFormat = VideoFormat(candidate);
+        var currentCount = CandidateCount(current);
+        var candidateCount = CandidateCount(candidate);
+        return (currentFormat is not null && candidateFormat is not null && currentFormat != candidateFormat) ||
+            (current.ReleaseYear is > 0 && candidate.ReleaseYear is > 0 &&
+                Math.Abs(current.ReleaseYear.Value - candidate.ReleaseYear.Value) > 3) ||
+            (currentCount is > 0 && candidateCount is > 0 &&
+                Math.Min(currentCount.Value, candidateCount.Value) < 0.6 * Math.Max(currentCount.Value, candidateCount.Value)) ||
+            HasExtendedPrimaryTitle(CandidateTitles(current), candidate) ||
+            HasExtendedPrimaryTitle(CandidateTitles(candidate), current);
+    }
+
+    private static bool HasVideoFormatMismatch(MediaItem item, ExternalMediaDto candidate, int? count) =>
+        (item, VideoFormat(candidate)) switch
+        {
+            (Movie, "tv") => true,
+            (TvShow { IsAnime: false }, "movie") => true,
+            // Anime imports use TvShow even for a film when the source has no format.
+            (TvShow, "movie") => count is > 1,
+            _ => false,
+        };
 
     private static ExternalMediaDto[] TakeTopCandidates(List<ScoredCandidate> ranked, int maxCount)
     {
@@ -675,20 +773,14 @@ public static class ImportMatchScorer
             return true;
         }
 
-        if (!string.IsNullOrWhiteSpace(item.ExternalId) &&
-            !string.IsNullOrWhiteSpace(candidate.ExternalId) &&
-            string.Equals(item.ExternalId.Trim(), candidate.ExternalId.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(item.ExternalSource) ||
-                string.IsNullOrWhiteSpace(candidate.ExternalSource) ||
-                string.Equals(item.ExternalSource.Trim(), candidate.ExternalSource.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return HasSameExternalId(item, candidate);
     }
+
+    private static bool HasSameExternalId(MediaItem item, ExternalMediaDto candidate) =>
+        !string.IsNullOrWhiteSpace(item.ExternalId) &&
+        !string.IsNullOrWhiteSpace(item.ExternalSource) &&
+        string.Equals(item.ExternalId.Trim(), candidate.ExternalId.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(item.ExternalSource.Trim(), candidate.ExternalSource?.Trim(), StringComparison.OrdinalIgnoreCase);
 
     internal static bool CanAutoMatch(MediaItem item, ScoredCandidate scored)
     {
@@ -699,7 +791,7 @@ public static class ImportMatchScorer
 
         // Substring containment without strict similarity must not auto-match
         var maxSim = MaxTitleSimilarity(item, scored.Candidate);
-        if (maxSim < 0.88)
+        if (maxSim < 0.88 && !HasSameExternalId(item, scored.Candidate))
         {
             return false;
         }

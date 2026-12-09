@@ -2163,6 +2163,7 @@ class ExternalMedia {
   final List<String>? synonyms;
   /// Set client-side when the entry was resolved from a pasted direct link.
   final bool? isDirectUrl;
+  final int? matchScore;
 
   const ExternalMedia({
     required this.externalId,
@@ -2198,6 +2199,7 @@ class ExternalMedia {
     required this.tags,
     required this.synonyms,
     required this.isDirectUrl,
+    this.matchScore,
   });
 
   factory ExternalMedia.fromJson(Map<String, dynamic> json) => ExternalMedia(
@@ -2238,6 +2240,7 @@ class ExternalMedia {
         tags: _strOrList(json['tags']),
         synonyms: (json['synonyms'] as List<Object?>?)?.cast<String>().toList(),
         isDirectUrl: _bool(json['isDirectUrl']),
+        matchScore: _int(json['matchScore']),
       );
 
   @override
@@ -2287,6 +2290,7 @@ class ExternalMedia {
     List<String>? tags,
     List<String>? synonyms,
     bool? isDirectUrl,
+    int? matchScore,
   }) =>
       ExternalMedia(
         externalId: externalId ?? this.externalId,
@@ -2322,6 +2326,7 @@ class ExternalMedia {
         tags: tags ?? this.tags,
         synonyms: synonyms ?? this.synonyms,
         isDirectUrl: isDirectUrl ?? this.isDirectUrl,
+        matchScore: matchScore ?? this.matchScore,
       );
 }
 

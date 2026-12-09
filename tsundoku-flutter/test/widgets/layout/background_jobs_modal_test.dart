@@ -132,7 +132,7 @@ void main() {
       expect(extractRussian('Фрирен'), 'Фрирен');
     });
 
-    test('scoreCandidate: direct-url 100, точное совпадение, клампы', () {
+    test('scoreCandidate does not award points for a pasted URL alone', () {
       final item =
           PendingMatchItemDto.fromJson(pendingJson({}) as Map<String, dynamic>);
       final exact = ExternalMedia.fromJson(
@@ -145,7 +145,7 @@ void main() {
         'title': 'Совсем другое название',
         'isDirectUrl': true,
       } as Map<String, dynamic>);
-      expect(scoreCandidate(item, direct), 100);
+      expect(scoreCandidate(item, direct), 0);
 
       final noMatch = ExternalMedia.fromJson({
         ...candidateJson('anilist', 'a1'),
@@ -165,6 +165,41 @@ void main() {
           sortCandidates([kitsu, anilist], item, const {});
       expect(sorted.first.externalSource, 'anilist'); // приоритет выше
     });
+
+    test(
+      'a movie subtitle and shared alias do not score as the original series',
+      () {
+        final item = PendingMatchItemDto.fromJson(<String, dynamic>{
+          'id': 'black-butler',
+          'title': 'Тёмный Дворецкий',
+          'romajiTitle': 'Kuroshitsuji',
+          'type': 'tvshow',
+          'isAnime': true,
+          'releaseYear': 2008,
+          'totalCount': 24,
+        });
+        final original = ExternalMedia.fromJson(<String, dynamic>{
+          ...candidateJson('anilist', '3588'),
+          'title': 'Black Butler',
+          'romajiTitle': 'Kuroshitsuji',
+          'releaseYear': 2008,
+          'totalCount': 24,
+          'format': 'TV',
+          'type': 'anime',
+        });
+        final sequel = original.copyWith(
+          title: 'Black Butler: Book of the Atlantic',
+          romajiTitle: 'Kuroshitsuji Movie: Book of the Atlantic',
+          synonyms: ['Kuroshitsuji'],
+          releaseYear: 2017,
+          totalCount: 1,
+          format: 'MOVIE',
+        );
+        expect(scoreCandidate(item, original), 100);
+        expect(scoreCandidate(item, sequel), inInclusiveRange(45, 60));
+        expect(scoreCandidate(item, sequel.copyWith(matchScore: 41)), 41);
+      },
+    );
 
     test('stepCounts/etaMinutes/isBatchImport', () {
       final counts = stepCounts('[12/377] Title (авто)');

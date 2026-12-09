@@ -130,6 +130,40 @@ public class PendingMatchesTests
     }
 
     [Fact]
+    public async Task ResolveAllByPriority_ShouldRescorePreviouslyQueuedAnimeCandidates()
+    {
+        using var db = CreateContext();
+        var series = Candidate("3588", "Black Butler", "AniList") with
+        {
+            Type = "anime", RomajiTitle = "Kuroshitsuji", Format = "TV",
+            ReleaseYear = 2008, TotalCount = 24,
+        };
+        var sequel = series with
+        {
+            ExternalId = "21502", Title = "Black Butler: Book of the Atlantic",
+            RomajiTitle = "Kuroshitsuji Movie: Book of the Atlantic", Synonyms = ["Kuroshitsuji"],
+            Format = "MOVIE", ReleaseYear = 2017, TotalCount = 1,
+        };
+        var item = new TvShow
+        {
+            Title = "Тёмный Дворецкий",
+            RomajiTitle = "Kuroshitsuji",
+            IsAnime = true,
+            SyncStatus = SyncStatus.NeedsReview,
+            PendingMatchesJson = MediaJsonCache.Serialize([sequel, series]),
+        };
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+
+        var review = await new GetPendingMatchesHandler(db).HandleAsync(CancellationToken.None);
+        review.Single().Candidates.Select(candidate => candidate.MatchScore).Should().Equal(50, 95);
+        var result = await new ResolveAllByPriorityHandler(db).HandleAsync(CancellationToken.None);
+
+        result.ResolvedCount.Should().Be(1);
+        (await db.MediaItems.SingleAsync(m => m.Id == item.Id)).ExternalId.Should().Be(series.ExternalId);
+    }
+
+    [Fact]
     public async Task DismissMatch_ShouldResetRowToReady()
     {
         using var db = CreateContext();

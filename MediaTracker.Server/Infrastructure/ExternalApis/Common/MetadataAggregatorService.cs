@@ -923,6 +923,11 @@ public sealed class MetadataAggregatorService(
 
         foreach (var candidate in search)
         {
+            if (ImportMatchScorer.HasVideoEnrichmentConflict(current, candidate))
+            {
+                continue;
+            }
+
             // 1. Isolation Guard: classic books must not auto-enrich from Asian novel/manga providers
             // unless there is a 100% match on BOTH title AND author
             if (isClassicBook && isAsianSource)

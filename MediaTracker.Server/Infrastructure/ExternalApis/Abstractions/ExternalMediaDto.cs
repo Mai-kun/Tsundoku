@@ -171,6 +171,8 @@ public sealed record ExternalMediaDto
     /// <summary>Provider's own format label (MANGA, NOVEL, TV, MOVIE...). Null when it reports none.</summary>
     public string? Format { get; init; }
 
+    public int? MatchScore { get; init; }
+
     public int? RuntimeMinutes { get; init; }
 
     public required string Type { get; init; }

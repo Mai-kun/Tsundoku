@@ -339,6 +339,7 @@ public sealed class ShikimoriMetadataProvider(
             // vocabulary here so stored rows never carry a provider-specific spelling again.
             ReleaseStatus = ReleaseStatusRules.NormalizeStatus(item.Status),
             Type = resolvedType,
+            Format = resolvedType == "anime" ? item.Kind : null,
             MangaFormat = mangaFormat,
             TotalCount = resolvedType == "anime" ? item.Episodes : (item.Chapters is > 0 ? item.Chapters : item.Volumes),
             Chapters = item.Chapters,

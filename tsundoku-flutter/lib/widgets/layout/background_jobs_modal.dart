@@ -85,10 +85,9 @@ String _norm(String? s) =>
     _cleanSuffix(s).toLowerCase().replaceAll(_nonAlnumNormRe, '');
 
 /// Скоринг кандидата 0..100: точное/частичное совпадение названий,
-/// direct-url (100), год, автор/студия, количество, manhwa/manga-миссматч.
+/// год, автор/студия, количество, manhwa/manga-миссматч.
 int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
-  // A candidate the user pinned by pasting a direct link is the exact answer, not a guess.
-  if (cand.isDirectUrl ?? false) return 100;
+  if (cand.matchScore case final score?) return score;
 
   final targets = <String?>[
     item.title,
@@ -117,6 +116,24 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
     }
   }
 
+  final isVideo =
+      item.type == 'tvshow' || item.type == 'movie' || item.type == 'anime';
+  final primary = [
+    cand.title,
+    cand.romajiTitle,
+  ].map(_norm).where((title) => title.isNotEmpty);
+  final relatedTitle =
+      isVideo && !primary.any(targets.contains) &&
+      targets.any(
+        (target) =>
+            target.length >= 5 &&
+            primary.any(
+              (title) =>
+                  title.length > target.length && title.startsWith(target),
+            ),
+      );
+  if (relatedTitle) best = 50;
+
   // Direct search result base score >= 40% (eliminates false 0% for API
   // matches with shared query tokens).
   if (best == 0) {
@@ -142,13 +159,19 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   if (best == 0) return 0;
 
   var total = best;
+  var videoCeiling = 100;
 
   // 1. Release Year
-  if (item.releaseYear != null && cand.releaseYear != null) {
-    final diff = (item.releaseYear! - cand.releaseYear!).abs();
+  final yearDifference =
+      (item.releaseYear ?? 0) > 0 && (cand.releaseYear ?? 0) > 0
+      ? (item.releaseYear! - cand.releaseYear!).abs()
+      : null;
+  if (yearDifference case final diff?) {
     if (diff <= 1) {
       total += 20;
-    } else if (diff > 2) {
+    } else if (isVideo) {
+      videoCeiling -= 25;
+    } else {
       total -= 25;
     }
   } else if (best >= 60) {
@@ -173,15 +196,32 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   // 3. Chapter / Page / Episode Counts
   final ic = item.totalCount ?? 0;
   final cc = cand.totalCount ?? cand.chapters ?? 0;
+  final countRatio = ic > 0 && cc > 0
+      ? math.min(ic, cc) / math.max(ic, cc)
+      : null;
   if (ic > 0 && cc > 0) {
-    final ratio = math.min(ic, cc) / math.max(ic, cc);
-    if (ratio >= 0.8) {
+    if (countRatio! >= 0.8) {
       total += 10;
-    } else if (ratio < 0.6) {
-      total -= 30;
     }
   } else if (best >= 60) {
     total += 10;
+  }
+
+  final format = cand.format?.trim().toLowerCase();
+  final series =
+      format == 'tv' || format == 'tv_short' || cand.type == 'tvshow';
+  final movie = format == 'movie' || cand.type == 'movie';
+  final videoMismatch =
+      item.type == 'movie' && series ||
+      (item.type == 'tvshow' || item.type == 'anime') &&
+          movie &&
+          (ic > 1 || item.type == 'tvshow' && item.isAnime == false);
+  if ((countRatio ?? 1) < 0.6 || videoMismatch) {
+    if (isVideo) {
+      videoCeiling -= 30;
+    } else {
+      total -= 30;
+    }
   }
 
   // 4. Format / Country Mismatch (manhwa vs manga / KR vs JP)
@@ -217,7 +257,14 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
     total -= 20;
   }
 
-  return math.min(100, math.max(0, total));
+  final corroborated =
+      yearDifference != null &&
+      yearDifference <= 1 &&
+      (countRatio != null ? countRatio >= 0.8 : !isVideo);
+  final perfect =
+      best == 60 && corroborated && !videoMismatch && !formatMismatch;
+  final titleCeiling = perfect ? 100 : (relatedTitle ? 65 : 95);
+  return total.clamp(0, math.min(videoCeiling, titleCeiling));
 }
 
 /// Сортировка по приоритетам источников (сервер → дефолт), внутри
@@ -1710,7 +1757,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         maxWidth: 140, // max-w-[140px] truncate
                       ),
                     // Семантическая шкала совпадения: >=80 success, 50..79 warning, <50 neutral.
-                    Builder(builder: (context) {
+                    if (candidate.isDirectUrl == true)
+                      _metaPill(th, t.searchModal.foundViaDirectLink)
+                    else
+                      Builder(builder: (context) {
                       final matchColors = _matchScoreColors(match, th);
                       return Tooltip(
                         message: t.backgroundJobs.matchScore(score: match),
@@ -1941,7 +1991,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  /// Поиск: direct-URL → точный тайтл (100%), http-ссылка → ошибка домена,
+  /// Поиск: direct-URL → тайтл по идентификатору, http-ссылка → ошибка домена,
   /// иначе — топ-3 приоритетных источников с per-source подменой языка.
   Future<void> _runSearch(PendingMatchItemDto item) async {
     if (item.duplicate != null) return;

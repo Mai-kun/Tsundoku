@@ -455,6 +455,60 @@ public class CalculatorsTests
         verdict.Winner?.ExternalId.Should().Be("manhwa-leviathan");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ImportMatchScorer_DistinguishesBlackButlerFromMovieSequel(bool hasImportMetadata)
+    {
+        var item = new TvShow
+        {
+            Title = "Тёмный Дворецкий",
+            RomajiTitle = "Kuroshitsuji",
+            IsAnime = true,
+            ExternalSource = "Anixart",
+            ReleaseYear = hasImportMetadata ? 2008 : null,
+            Seasons = hasImportMetadata
+                ? [new TvSeason { Title = "Season 1", TotalEpisodes = 24 }]
+                : [],
+        };
+        var original = new ExternalMediaDto
+        {
+            ExternalId = "3588",
+            ExternalSource = "anilist",
+            Title = "Black Butler",
+            RomajiTitle = "Kuroshitsuji",
+            ReleaseYear = 2008,
+            TotalCount = 24,
+            Format = "TV",
+            Studio = "A-1 Pictures",
+            Type = "anime",
+        };
+        var shikimori = original with
+        {
+            ExternalSource = "shikimori",
+            Title = "Тёмный дворецкий",
+            Format = "tv",
+        };
+        var sequel = original with
+        {
+            ExternalId = "21502",
+            Title = "Black Butler: Book of the Atlantic",
+            RomajiTitle = "Kuroshitsuji Movie: Book of the Atlantic",
+            Synonyms = ["Black Butler", "Kuroshitsuji"],
+            ReleaseYear = 2017,
+            TotalCount = 1,
+            Format = "MOVIE",
+        };
+
+        var originalScore = ImportMatchScorer.ScoreCandidate(item, original);
+        originalScore.Should().BeInRange(hasImportMetadata ? 95 : 75, 100);
+        var sequelScore = ImportMatchScorer.ScoreCandidate(item, sequel);
+        sequelScore.Should().BeInRange(45, 60).And.BeLessThan(originalScore - 20);
+        var verdict = ImportMatchScorer.EvaluateCandidates(item, [sequel, original, shikimori], ["anilist", "shikimori"]);
+        verdict.Kind.Should().Be(MatchVerdictKind.Confident);
+        verdict.Winner.Should().Be(original);
+    }
+
     [Fact]
     public void ImportMatchScorer_BareTitleOnlyWithoutConfirmation_ShouldBeAmbiguous()
     {

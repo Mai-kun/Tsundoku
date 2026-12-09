@@ -649,7 +649,7 @@ public static class RefactorSelfCheck
         var healedManga = healedMangaRow as Manga;
         AssertEqual(failures, "https://s4.anilist.co/cover/12345.jpg", healedMangaRow?.CoverUrl, "Healed manga has cover");
         AssertEqual(failures, "A great story about royal academy", healedMangaRow?.Description, "Healed manga has description");
-        AssertEqual(failures, "Action, Fantasy, School", healedMangaRow?.Genres, "Healed manga has genres");
+        AssertEqual(failures, "action, fantasy, school", healedMangaRow?.Genres, "Healed manga has canonical genre slugs");
         AssertEqual(failures, "Geul Jangi", healedManga?.Author, "Healed manga has author");
         AssertEqual(failures, "Demon King Romaji", healedManga?.RomajiTitle, "Healed manga has romaji");
         AssertEqual(failures, "RELEASING", healedMangaRow?.ReleaseStatus, "Healed manga has release status");
@@ -3829,17 +3829,17 @@ public static class RefactorSelfCheck
 
         // Radar: Action (game + movie) is the top genre with two tracked titles.
         AssertEqual(failures, 4, profile.GenreRadar.Count, "taste radar axes count");
-        AssertEqual(failures, "Action", profile.GenreRadar[0].Genre, "taste radar top genre");
+        AssertEqual(failures, "action", profile.GenreRadar[0].Genre, "taste radar top genre slug");
         AssertEqual(failures, 100.0, profile.GenreRadar[0].VolumeScore, "taste radar top volume score");
         AssertEqual(failures, 3.0, profile.GenreRadar[0].AverageScore, "taste radar top average score");
 
         // Paradox: Drama (2 completed of 2) finishes, Action (1 dropped of 2) is abandoned halfway.
         AssertEqual(failures, 2, profile.GenreParadox.Count, "taste paradox genres");
-        AssertEqual(failures, "Action", profile.GenreParadox[0].Genre, "taste paradox action genre");
+        AssertEqual(failures, "action", profile.GenreParadox[0].Genre, "taste paradox action genre slug");
         AssertEqual(failures, 2, profile.GenreParadox[0].Total, "taste paradox action total");
         AssertEqual(failures, 0.0, profile.GenreParadox[0].CompletionRate, "taste paradox action completion");
         AssertEqual(failures, 50.0, profile.GenreParadox[0].DropRate, "taste paradox action drop");
-        AssertEqual(failures, "Drama", profile.GenreParadox[1].Genre, "taste paradox drama genre");
+        AssertEqual(failures, "drama", profile.GenreParadox[1].Genre, "taste paradox drama genre slug");
         AssertEqual(failures, 100.0, profile.GenreParadox[1].CompletionRate, "taste paradox drama completion");
 
         // Golden era: favorites are the three completed movies; 1995 vs 2015 both map to their own decade.
@@ -4256,7 +4256,7 @@ public static class RefactorSelfCheck
 
         AssertTrue(failures, stats.CurrentStreakDays >= 2, "stats CurrentStreakDays");
         AssertTrue(failures, stats.TopGenres.Count > 0, "stats TopGenres not empty");
-        AssertEqual(failures, "Action", stats.TopGenres[0].Genre, "stats TopGenres first is Action");
+        AssertEqual(failures, "action", stats.TopGenres[0].Genre, "stats TopGenres first is the action slug");
         AssertEqual(failures, 3, stats.TopGenres[0].Count, "stats TopGenres Action count");
     }
 

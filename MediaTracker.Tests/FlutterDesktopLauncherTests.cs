@@ -79,8 +79,10 @@ public class FlutterDesktopLauncherTests
         }
     }
 
-    [Fact]
-    public void FindFlutterUiBinary_ShouldResolveInWindowsDevRidOutputLayout()
+    [Theory]
+    [InlineData("Debug", "Release")]
+    [InlineData("Release", "Debug")]
+    public void FindFlutterUiBinary_ShouldPreferMatchingWindowsConfiguration(string configuration, string fallback)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -88,18 +90,27 @@ public class FlutterDesktopLauncherTests
         }
 
         var repoRoot = Path.Combine(Path.GetTempPath(), "tsundoku_win_dev_" + Guid.NewGuid());
-        var serverBinDir = Path.Combine(repoRoot, "MediaTracker.Server", "bin", "Debug", "net10.0", "win-x64");
-        var flutterRunnerDir = Path.Combine(repoRoot, "tsundoku-flutter", "build", "windows", "x64", "runner", "Debug");
+        var serverBinDir = Path.Combine(repoRoot, "MediaTracker.Server", "bin", configuration, "net10.0", "win-x64");
+        var flutterRunnerDir = Path.Combine(repoRoot, "tsundoku-flutter", "build", "windows", "x64", "runner");
+        var primaryDir = Path.Combine(flutterRunnerDir, configuration);
+        var fallbackDir = Path.Combine(flutterRunnerDir, fallback);
         Directory.CreateDirectory(serverBinDir);
-        Directory.CreateDirectory(flutterRunnerDir);
+        Directory.CreateDirectory(primaryDir);
+        Directory.CreateDirectory(fallbackDir);
 
         try
         {
-            var fakeBinaryPath = Path.Combine(flutterRunnerDir, "tsundoku_flutter.exe");
+            var fakeBinaryPath = Path.Combine(primaryDir, "tsundoku_flutter.exe");
+            var fallbackBinaryPath = Path.Combine(fallbackDir, "tsundoku_flutter.exe");
             File.WriteAllText(fakeBinaryPath, "MZ");
+            File.WriteAllText(fallbackBinaryPath, "MZ");
 
             var resolved = BrowserLauncher.FindFlutterUiBinary(baseDir: serverBinDir, contentRoot: serverBinDir);
             resolved.Should().Be(Path.GetFullPath(fakeBinaryPath));
+
+            File.Delete(fakeBinaryPath);
+            BrowserLauncher.FindFlutterUiBinary(baseDir: serverBinDir, contentRoot: serverBinDir)
+                .Should().Be(Path.GetFullPath(fallbackBinaryPath));
         }
         finally
         {

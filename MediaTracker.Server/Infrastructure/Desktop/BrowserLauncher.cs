@@ -134,8 +134,10 @@ public static class BrowserLauncher
         }
 
         // 5. Development mode (dotnet run / IDE): look in tsundoku-flutter build folders
+        var isDebugOutput = !string.IsNullOrEmpty(baseDir) &&
+            baseDir.Contains(Path.Combine("bin", "Debug"), StringComparison.OrdinalIgnoreCase);
         var isDev = !string.IsNullOrEmpty(baseDir) && (
-            baseDir.Contains(Path.Combine("bin", "Debug"), StringComparison.OrdinalIgnoreCase) ||
+            isDebugOutput ||
             baseDir.Contains(Path.Combine("bin", "Release"), StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase));
@@ -157,8 +159,9 @@ public static class BrowserLauncher
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Release", binaryName));
-                    candidates.Add(Path.Combine(devRoot, "build", "windows", "x64", "runner", "Debug", binaryName));
+                    var runner = Path.Combine(devRoot, "build", "windows", "x64", "runner");
+                    candidates.Add(Path.Combine(runner, isDebugOutput ? "Debug" : "Release", binaryName));
+                    candidates.Add(Path.Combine(runner, isDebugOutput ? "Release" : "Debug", binaryName));
                 }
                 else
                 {

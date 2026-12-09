@@ -91,7 +91,7 @@ public sealed class UpdateSeasonProgressHandler(
         else
         {
             await db.Connection.ExecuteAsync(
-                "UPDATE MediaItems SET LastActivityAt = @now WHERE Id = @id",
+                $"UPDATE MediaItems SET {AppDbContext.ProgressActivityColumns} WHERE Id = @id",
                 new { now = DateTime.UtcNow, id = season.TvShowId });
         }
 
@@ -106,8 +106,7 @@ public sealed class UpdateSeasonProgressHandler(
 
     /// <summary>
     /// Applies rule 1 to the parent show: a 0 → 1 move of the aggregated watched total promotes it
-    /// to InProgress. Every other season change only refreshes LastActivityAt — the show's status
-    /// and timestamps stay exactly as the user set them.
+    /// to InProgress. Every season change refreshes the show's activity for library sorting.
     /// </summary>
     private static async Task TouchShowAsync(AppDbContext db, Guid tvShowId, bool totalMovedZeroToOne, CancellationToken ct)
     {
@@ -122,9 +121,9 @@ public sealed class UpdateSeasonProgressHandler(
         {
             var now = DateTime.UtcNow;
             await db.Connection.ExecuteAsync(
-                """
+                $"""
                 UPDATE MediaItems SET Status = @inProgress, StartedAt = COALESCE(StartedAt, @now),
-                    FinishedAt = NULL, LastActivityAt = @now WHERE Id = @id
+                    FinishedAt = NULL, {AppDbContext.ProgressActivityColumns} WHERE Id = @id
                 """,
                 new { inProgress = (int)MediaStatus.InProgress, now, id = showIdStr });
 
@@ -140,7 +139,7 @@ public sealed class UpdateSeasonProgressHandler(
         }
 
         await db.Connection.ExecuteAsync(
-            "UPDATE MediaItems SET LastActivityAt = @now WHERE Id = @id",
+            $"UPDATE MediaItems SET {AppDbContext.ProgressActivityColumns} WHERE Id = @id",
             new { now = DateTime.UtcNow, id = showIdStr });
     }
 }

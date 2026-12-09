@@ -14,6 +14,10 @@ namespace MediaTracker.Server.Infrastructure.Persistence;
 
 public sealed class AppDbContext : IDisposable, IAsyncDisposable
 {
+    // Group cards use the member's UpdatedAt to sort live progress activity.
+    internal const string ProgressActivityColumns =
+        "LastActivityAt = @now, UpdatedAt = CASE WHEN FranchiseId IS NOT NULL THEN @now ELSE UpdatedAt END";
+
     static AppDbContext()
     {
         // Ensure Dapper type handlers (Guid as TEXT, DateTime as ISO 8601) are registered
@@ -825,6 +829,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         {
             "completedat" or "finishedat" =>
                 $"CASE WHEN COALESCE(m.FinishedAt, m.LastActivityAt) IS NULL THEN 1 ELSE 0 END ASC, COALESCE(m.FinishedAt, m.LastActivityAt) {orderDir}, m.Title ASC",
+            "sortactivitydate" or "updatedat" =>
+                $"COALESCE(m.LastActivityAt, m.FinishedAt, m.UpdatedAt) {orderDir}, m.Title ASC",
+            "searchrelevance" when !string.IsNullOrEmpty(search) =>
+                """
+                CASE WHEN contains_ci(m.Title, @search) = 1 AND length(m.Title) = length(@search) THEN 0
+                     WHEN contains_ci(m.Title, @search) = 1 THEN 1 ELSE 2 END ASC, m.CreatedAt DESC
+                """,
             "score" or "userrating" =>
                 $"CASE WHEN m.Score IS NULL THEN 1 ELSE 0 END ASC, m.Score {orderDir}, m.Title ASC",
             "releaseyear" =>

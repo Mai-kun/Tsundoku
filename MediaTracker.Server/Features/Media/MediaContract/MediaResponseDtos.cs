@@ -69,6 +69,8 @@ public record MediaListDto
 
     public int? MemberCount { get; init; }
 
+    public IReadOnlyDictionary<int, int>? MemberStatusCounts { get; init; }
+
     public IReadOnlyList<string>? CoverUrls { get; init; }
 
     public DateTime? CompletedAt { get; init; }
@@ -76,6 +78,10 @@ public record MediaListDto
     public DateTime? SortActivityDate { get; init; }
 
     public double? UserRating { get; init; }
+
+    public long? SumCurrent { get; init; }
+
+    public long? SumTotal { get; init; }
 
     public string? Platform { get; init; }
 

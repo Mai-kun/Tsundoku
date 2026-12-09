@@ -13,7 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Media.UpdateProgress;
 
-public sealed record UpdateProgressCommand(Guid Id, int CurrentProgress);
+public sealed record UpdateProgressCommand(Guid Id, int CurrentProgress, string? BookUnit = null);
 
 public interface IUpdateProgressHandler
 {
@@ -28,7 +28,7 @@ public sealed class UpdateProgressHandler(
     public async Task<Result> HandleAsync(UpdateProgressCommand command, CancellationToken ct)
     {
         var validation = await validator.ValidateAsync(
-            new UpdateProgressRequest { CurrentProgress = command.CurrentProgress },
+            new UpdateProgressRequest { CurrentProgress = command.CurrentProgress, BookUnit = command.BookUnit },
             ct);
 
         if (validation.ToError() is { } validationError)
@@ -41,7 +41,11 @@ public sealed class UpdateProgressHandler(
 
         var idStr = command.Id.ToString().ToUpperInvariant();
         var item = await db.Connection.QueryFirstOrDefaultAsync<MediaItemRow>(
-            "SELECT Id, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters, Book_Format, HoursPlayed FROM MediaItems WHERE Id = @id",
+            """
+            SELECT Id, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
+                CurrentVolume, Manga_TotalVolumes, Book_Format, HoursPlayed
+            FROM MediaItems WHERE Id = @id
+            """,
             new { id = idStr });
         if (item is null)
         {
@@ -52,33 +56,17 @@ public sealed class UpdateProgressHandler(
         {
             var isNovel = string.Equals(item.Book_Format, "light_novel", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(item.Book_Format, "web_novel", StringComparison.OrdinalIgnoreCase);
-
-            if (isNovel)
+            var unit = command.BookUnit ?? (isNovel ? "chapters" : "pages");
+            var (counter, old, total, suffix) = unit switch
             {
-                var old = item.CurrentChapter ?? 0;
-                var next = item.TotalChapters is > 0 && progress > item.TotalChapters.Value ? item.TotalChapters.Value : progress;
-                await WriteProgressAsync(
-                    db, command.Id, idStr,
-                    counterSet: "CurrentChapter = @next",
-                    previousStatus: (MediaStatus)item.Status,
-                    oldProgress: old,
-                    newProgress: next,
-                    now, ct);
-                await RecordProgressAsync(db, command.Id, $"{old} гл.", $"{next} гл.", ct);
-            }
-            else
-            {
-                var old = item.CurrentPage ?? 0;
-                var next = item.TotalPages > 0 && progress > item.TotalPages ? item.TotalPages.Value : progress;
-                await WriteProgressAsync(
-                    db, command.Id, idStr,
-                    counterSet: "CurrentPage = @next",
-                    previousStatus: (MediaStatus)item.Status,
-                    oldProgress: old,
-                    newProgress: next,
-                    now, ct);
-                await RecordProgressAsync(db, command.Id, $"{item.CurrentPage} стр.", $"{next} стр.", ct);
-            }
+                "chapters" => ("CurrentChapter", item.CurrentChapter ?? 0, item.TotalChapters, "гл."),
+                "volumes" => ("CurrentVolume", item.CurrentVolume ?? 0, item.Manga_TotalVolumes, "т."),
+                _ => ("CurrentPage", item.CurrentPage ?? 0, item.TotalPages, "стр."),
+            };
+            var next = total is > 0 ? Math.Min(progress, total.Value) : progress;
+            await WriteProgressAsync(db, command.Id, idStr, $"{counter} = @next",
+                (MediaStatus)item.Status, old, next, now, ct);
+            await RecordProgressAsync(db, command.Id, $"{old} {suffix}", $"{next} {suffix}", ct);
             // The list projection carries CurrentPage/CurrentChapter/HoursPlayed; a stale cached
             // list would roll the card's optimistic value back on the post-commit refetch.
             MediaListCache.Invalidate();
@@ -86,6 +74,9 @@ public sealed class UpdateProgressHandler(
             TasteProfileCalculator.InvalidateCache(cache);
             return Result.Success();
         }
+
+        if (command.BookUnit is not null)
+            return Result.Failure(Error.Validation("BookUnit applies only to books."));
 
         if (string.Equals(item.MediaType, SqliteSchemaInitializer.MediaTypes.Manga, StringComparison.OrdinalIgnoreCase))
         {
@@ -145,8 +136,8 @@ public sealed class UpdateProgressHandler(
     {
         var promotes = ProgressStepperRules.PromotesToInProgress(oldProgress, newProgress);
         var sql = promotes
-            ? $"UPDATE MediaItems SET {counterSet}, LastActivityAt = @now, Status = @inProgress, StartedAt = COALESCE(StartedAt, @now), FinishedAt = NULL WHERE Id = @id"
-            : $"UPDATE MediaItems SET {counterSet}, LastActivityAt = @now WHERE Id = @id";
+            ? $"UPDATE MediaItems SET {counterSet}, {AppDbContext.ProgressActivityColumns}, Status = @inProgress, StartedAt = COALESCE(StartedAt, @now), FinishedAt = NULL WHERE Id = @id"
+            : $"UPDATE MediaItems SET {counterSet}, {AppDbContext.ProgressActivityColumns} WHERE Id = @id";
 
         await db.Connection.ExecuteAsync(sql, new { next = next ?? newProgress, now, id = idStr, inProgress = (int)MediaStatus.InProgress });
 

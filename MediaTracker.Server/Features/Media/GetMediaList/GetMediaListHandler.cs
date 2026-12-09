@@ -152,6 +152,8 @@ public sealed class GetMediaListHandler(
             FranchiseName = summary.Title,
             IsGroup = true,
             MemberCount = summary.MemberCount,
+            MemberStatusCounts = members.GroupBy(item => (int)item.Status)
+                .ToDictionary(status => status.Key, status => status.Count()),
             Type = anime && members.Any(member => member is TvShow) ? "tvshow" : MediaResponseMapper.GetType(first),
             IsAnime = anime,
             Title = summary.Title,
@@ -175,6 +177,8 @@ public sealed class GetMediaListHandler(
             UpdatedAt = members.Max(member => member.UpdatedAt),
             Score = summary.UserRating is { } score ? (int)Math.Round(score, MidpointRounding.AwayFromZero) : null,
             UserRating = summary.UserRating,
+            SumCurrent = summary.SumCurrent,
+            SumTotal = summary.SumTotal,
             CurrentPage = first is Book ? members.OfType<Book>().Sum(member => member.CurrentPage) : null,
             TotalPages = first is Book ? summary.TotalPages : null,
             CurrentChapter = first switch
@@ -197,13 +201,14 @@ public sealed class GetMediaListHandler(
     {
         return sortBy?.Trim().ToLowerInvariant() switch
         {
-            "completedat" or "finishedat" => Order(cards, item => item.FinishedAt ?? item.LastActivityAt, asc),
+            "completedat" or "finishedat" => Order(cards, item => item.FinishedAt ?? item.SortActivityDate ?? item.LastActivityAt, asc),
             "score" or "userrating" => Order(cards, item => item.UserRating ?? item.Score, asc),
             "releaseyear" => Order(cards, item => item.ReleaseYear is > 0 ? item.ReleaseYear : null, asc),
-            "progress" => Order(cards, item => item.CurrentChapter ?? item.CurrentPage ?? item.HoursPlayed ?? 0, asc),
+            "progress" => Order(cards, item => item.SumCurrent ?? item.CurrentChapter ?? item.CurrentPage ??
+                item.HoursPlayed ?? item.TotalEpisodesWatched ?? 0, asc),
             "title" => Order(cards, item => item.Title, asc),
             "updatedat" or "sortactivitydate" => Order(cards,
-                item => item.SortActivityDate ?? item.LastActivityAt ?? item.UpdatedAt, asc),
+                item => item.SortActivityDate ?? item.LastActivityAt ?? item.FinishedAt ?? item.UpdatedAt, asc),
             _ => Order(cards, item => item.CreatedAt, asc),
         };
     }

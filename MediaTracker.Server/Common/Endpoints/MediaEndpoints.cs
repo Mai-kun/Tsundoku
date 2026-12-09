@@ -360,7 +360,7 @@ public static class MediaEndpoints
                 UpdateProgressRequest request,
                 [FromServices] IUpdateProgressHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(new UpdateProgressCommand(id, request.CurrentProgress), ct).ToNoContent())
+            handler.HandleAsync(new UpdateProgressCommand(id, request.CurrentProgress, request.BookUnit), ct).ToNoContent())
             .WithTags("Медиатека / Media")
             .WithSummary("Обновить прогресс (страницы, главы, часы)")
             .WithDescription("Принимает абсолютное число: текущую страницу книги, главу манги или наигранные часы игры. Фиксирует событие в истории.");

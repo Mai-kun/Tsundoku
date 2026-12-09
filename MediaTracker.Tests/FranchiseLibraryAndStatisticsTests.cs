@@ -26,6 +26,8 @@ public sealed class FranchiseLibraryAndStatisticsTests(CustomWebApplicationFacto
         Assert.True(group.GetProperty("isGroup").GetBoolean());
         Assert.Equal(franchiseId, group.GetProperty("franchiseId").GetGuid());
         Assert.Equal(2, group.GetProperty("memberCount").GetInt32());
+        Assert.Equal(2, group.GetProperty("memberStatusCounts").GetProperty("1").GetInt32());
+        Assert.Equal(77, group.GetProperty("sumCurrent").GetInt64());
 
         using var filteredPage = await client.GetAsync($"/api/media?search={title}&includeGroupMembers=false");
         Assert.Equal("1", Assert.Single(filteredPage.Headers.GetValues("X-Total-Count")));
@@ -39,6 +41,9 @@ public sealed class FranchiseLibraryAndStatisticsTests(CustomWebApplicationFacto
             Assert.Equal(franchiseId, member.GetProperty("franchiseId").GetGuid());
             Assert.Equal(title, member.GetProperty("franchiseTitle").GetString());
         });
+        using var exactTitleFirst = JsonDocument.Parse(await client.GetStringAsync(
+            $"/api/media?search={title}&includeGroupMembers=true&sortBy=searchRelevance&limit=1"));
+        Assert.Equal(title, exactTitleFirst.RootElement[0].GetProperty("title").GetString());
 
         using var settings = JsonDocument.Parse(await client.GetStringAsync("/api/settings"));
         Assert.Equal("GroupAsOne", settings.RootElement.GetProperty("franchiseCountingMode").GetString());
@@ -62,6 +67,22 @@ public sealed class FranchiseLibraryAndStatisticsTests(CustomWebApplicationFacto
         Assert.Equal(2, CountOfFirst(members, "topAuthors"));
         using var memberBasics = JsonDocument.Parse(await client.GetStringAsync("/api/media/stats"));
         Assert.Equal(2, memberBasics.RootElement.GetProperty("inProgressItems").GetInt32());
+
+        var firstMember = searchDocument.RootElement[0].GetProperty("id").GetGuid();
+        using var stepped = await client.PutAsJsonAsync($"/api/media/{firstMember}/progress", new { currentProgress = 50 });
+        stepped.EnsureSuccessStatusCode();
+        using var updated = JsonDocument.Parse(await client.GetStringAsync("/api/media?type=book"));
+        Assert.True(updated.RootElement[0].GetProperty("sortActivityDate").GetDateTime() >
+            group.GetProperty("sortActivityDate").GetDateTime());
+        using var planned = await client.PutAsJsonAsync($"/api/media/{firstMember}/status", new { status = MediaStatus.Planned });
+        planned.EnsureSuccessStatusCode();
+        using var startedVolume = await client.PutAsJsonAsync($"/api/media/{firstMember}/progress",
+            new { currentProgress = 1, bookUnit = "volumes" });
+        startedVolume.EnsureSuccessStatusCode();
+        using var child = JsonDocument.Parse(await client.GetStringAsync($"/api/media/{firstMember}"));
+        Assert.Equal(1, child.RootElement.GetProperty("currentVolume").GetInt32());
+        Assert.Equal(50, child.RootElement.GetProperty("currentPage").GetInt32());
+        Assert.Equal((int)MediaStatus.InProgress, child.RootElement.GetProperty("status").GetInt32());
     }
 
     private static async Task<JsonDocument> ReadStatisticsAsync(HttpClient client) =>
@@ -76,7 +97,7 @@ public sealed class FranchiseLibraryAndStatisticsTests(CustomWebApplicationFacto
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var franchise = new Franchise { Id = Guid.NewGuid(), Name = title, MediaType = "book" };
         db.MediaItems.AddRange(
-            new Book { Title = $"{title} 1", Author = "Author", Genres = "fantasy", CurrentPage = 36, Status = MediaStatus.InProgress, Franchise = franchise },
+            new Book { Title = title, Author = "Author", Genres = "fantasy", CurrentPage = 36, Status = MediaStatus.InProgress, Franchise = franchise },
             new Book { Title = $"{title} 2", Author = "Author", Genres = "Fantasy", CurrentPage = 41, Status = MediaStatus.InProgress, Franchise = franchise });
         await db.SaveChangesAsync();
         return franchise.Id;

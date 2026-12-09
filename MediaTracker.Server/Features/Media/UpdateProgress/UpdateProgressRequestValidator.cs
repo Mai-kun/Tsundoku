@@ -8,5 +8,8 @@ public sealed class UpdateProgressRequestValidator : AbstractValidator<UpdatePro
     {
         RuleFor(x => x.CurrentProgress)
             .GreaterThanOrEqualTo(0);
+        RuleFor(x => x.BookUnit)
+            .Must(unit => unit is null or "pages" or "chapters" or "volumes")
+            .WithMessage("BookUnit must be pages, chapters, or volumes.");
     }
 }

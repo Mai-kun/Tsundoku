@@ -81,7 +81,7 @@ Future<void> main(List<String> args) async {
   final cliUrl = parseCliUrl(args);
   final initialUrl = parseBaseUrl(args);
   final prefs = await SharedPreferences.getInstance();
-  final initialVersion = resolveInitialAppVersion(prefs);
+  final initialVersion = await resolveInitialAppVersion();
   final initialLocale =
       prefs.getString(app_i18n.storageKey) == app_i18n.Locale.en.wire
           ? app_i18n.Locale.en
@@ -106,7 +106,7 @@ Future<void> main(List<String> args) async {
     overrides: [
       apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(initialUrl)),
       appVersionProvider
-          .overrideWith(() => AppVersionController(initialVersion, prefs)),
+          .overrideWith(() => AppVersionController(initialVersion)),
       uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
       app_i18n.i18nProvider
           .overrideWith(() => app_i18n.I18nController(initialLocale)),

@@ -44,48 +44,19 @@ while [ "$#" -gt 0 ]; do
 done
 
 VERSION_FILE="$ROOT/VERSION"
-if [ -n "$CLI_VERSION" ]; then
-  VERSION="$(printf '%s' "$CLI_VERSION" | tr -d '\r[:space:]')"
-  VERSION="${VERSION#v}"
-  if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$'; then
-    echo "ОШИБКА: некорректный формат --version '$CLI_VERSION' (ожидается X.Y.Z)" >&2
-    exit 2
-  fi
-  printf '%s\n' "$VERSION" > "$VERSION_FILE"
-elif [ -n "${VERSION:-}" ]; then
-  VERSION="$(printf '%s' "$VERSION" | tr -d '\r[:space:]')"
-  VERSION="${VERSION#v}"
-else
+VERSION="${CLI_VERSION:-${VERSION:-}}"
+if [ -z "$VERSION" ]; then
   if [ ! -f "$VERSION_FILE" ]; then
     echo "ОШИБКА: корневой файл VERSION не найден: $VERSION_FILE" >&2
     exit 1
   fi
-  FILE_VERSION="$(tr -d '\r[:space:]' < "$VERSION_FILE")"
-  CALC_VERSION="$FILE_VERSION"
-
-  if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    LAST_TAG="$(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
-    if [ -n "$LAST_TAG" ]; then
-      LAST_VERSION="${LAST_TAG#v}"
-      COMMIT_COUNT="$(git rev-list --count "${LAST_TAG}..HEAD" 2>/dev/null || echo 0)"
-      if [ "$COMMIT_COUNT" -gt 0 ]; then
-        COMMIT_BODIES="$(git log "${LAST_TAG}..HEAD" --pretty=format:"%B" | tr -d '\r')"
-        COMMIT_SUBJECTS="$(git log "${LAST_TAG}..HEAD" --pretty=format:"%s" | tr -d '\r')"
-        IFS='.' read -r MAJOR MINOR PATCH <<< "$LAST_VERSION"
-        if printf '%s\n' "$COMMIT_BODIES" | grep -q "BREAKING CHANGE" || printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '!:'; then
-          CALC_VERSION="$((MAJOR + 1)).0.0"
-        elif printf '%s\n' "$COMMIT_SUBJECTS" | grep -qE '^feat(\(.+\))?:'; then
-          CALC_VERSION="${MAJOR}.$((MINOR + 1)).0"
-        else
-          CALC_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
-        fi
-      else
-        CALC_VERSION="$LAST_VERSION"
-      fi
-    fi
-  fi
-
-  VERSION="$(printf '%s\n%s\n' "$FILE_VERSION" "$CALC_VERSION" | sort -V | tail -n1)"
+  VERSION="$(cat "$VERSION_FILE")"
+fi
+VERSION="$(printf '%s' "$VERSION" | tr -d '\r[:space:]')"
+VERSION="${VERSION#v}"
+if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$'; then
+  echo "ОШИБКА: некорректная версия '$VERSION' (ожидается X.Y.Z)" >&2
+  exit 2
 fi
 
 if [ -z "$TARGET" ]; then
@@ -138,39 +109,32 @@ if ! command -v flutter >/dev/null 2>&1; then
 fi
 
 echo "==> Цель сборки: $TARGET | Версия: $VERSION"
+echo "==> Исходники UI: $ROOT/tsundoku-flutter ($(git rev-parse --short HEAD 2>/dev/null || true))"
 
-if [ "$TARGET" = "windows" ] && command -v taskkill.exe >/dev/null 2>&1; then
-  MSYS_NO_PATHCONV=1 taskkill.exe /F /IM Tsundoku.exe >/dev/null 2>&1 || true
-  MSYS_NO_PATHCONV=1 taskkill.exe /F /IM tsundoku_flutter.exe >/dev/null 2>&1 || true
-fi
-
-echo "==> Очистка dist/..."
-rm -rf dist && mkdir -p dist/Tsundoku-Portable
-
-echo "==> Синхронизация версии ($VERSION) в tsundoku-flutter/pubspec.yaml..."
-sed -E "s/^(version:[[:space:]]*)[^\r]*(\r?)$/\1${VERSION}+1\2/" tsundoku-flutter/pubspec.yaml > tsundoku-flutter/pubspec.yaml.tmp
-mv tsundoku-flutter/pubspec.yaml.tmp tsundoku-flutter/pubspec.yaml
+# Assemble both binaries before replacing any installed build files.
+PORTABLE_DIR="$ROOT/dist/Tsundoku-Portable"
+mkdir -p "$ROOT/dist"
+STAGE_DIR="$(mktemp -d "$ROOT/dist/.tsundoku-build.XXXXXX")"
+trap 'rm -rf -- "$STAGE_DIR"' EXIT
 
 # 1. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Windows Release)..."
   (cd tsundoku-flutter && flutter build windows --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
-  mkdir -p dist/Tsundoku-Portable/ui
-  cp -r tsundoku-flutter/build/windows/x64/runner/Release/* dist/Tsundoku-Portable/ui/
-  if [ ! -f dist/Tsundoku-Portable/ui/tsundoku_flutter.exe ]; then
-    echo "ОШИБКА: dist/Tsundoku-Portable/ui/tsundoku_flutter.exe не найден — Desktop UI не собрался?" >&2
+  cp -r tsundoku-flutter/build/windows/x64/runner/Release "$STAGE_DIR/ui"
+  if [ ! -s "$STAGE_DIR/ui/tsundoku_flutter.exe" ] || [ ! -s "$STAGE_DIR/ui/data/app.so" ]; then
+    echo "ОШИБКА: сборка Windows не содержит tsundoku_flutter.exe или data/app.so" >&2
     exit 1
   fi
 else
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
   (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
-  mkdir -p dist/Tsundoku-Portable/ui
-  cp -r tsundoku-flutter/build/linux/x64/release/bundle/* dist/Tsundoku-Portable/ui/
-  chmod +x dist/Tsundoku-Portable/ui/tsundoku_flutter
-  if [ ! -f dist/Tsundoku-Portable/ui/tsundoku_flutter ]; then
-    echo "ОШИБКА: dist/Tsundoku-Portable/ui/tsundoku_flutter не найден — Desktop UI не собрался?" >&2
+  cp -r tsundoku-flutter/build/linux/x64/release/bundle "$STAGE_DIR/ui"
+  if [ ! -s "$STAGE_DIR/ui/tsundoku_flutter" ]; then
+    echo "ОШИБКА: сборка Linux не содержит tsundoku_flutter" >&2
     exit 1
   fi
+  chmod +x "$STAGE_DIR/ui/tsundoku_flutter"
 fi
 
 # 2. Актуальная OpenAPI-схема: генерация идёт на обычной (не-AOT) Release-сборке —
@@ -186,25 +150,45 @@ else
   SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
   [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/linux-x64/Tsundoku.dll"
 fi
-dotnet "$SERVER_DLL" --export-openapi dist/Tsundoku-Portable/openapi.json
+dotnet "$SERVER_DLL" --export-openapi "$STAGE_DIR/openapi.json"
 
 # 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
 if [ "$TARGET" = "windows" ]; then
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r win-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r win-x64 -p:Version="$VERSION" -o dist/Tsundoku-Portable
-  if [ ! -f dist/Tsundoku-Portable/Tsundoku.exe ]; then
-    echo "ОШИБКА: dist/Tsundoku-Portable/Tsundoku.exe не найден." >&2
+  dotnet publish MediaTracker.Server -c Release -r win-x64 -p:Version="$VERSION" -o "$STAGE_DIR"
+  if [ ! -s "$STAGE_DIR/Tsundoku.exe" ]; then
+    echo "ОШИБКА: публикация Windows не содержит Tsundoku.exe" >&2
     exit 1
   fi
 else
   echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r linux-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r linux-x64 -p:Version="$VERSION" -o dist/Tsundoku-Portable
-  chmod +x dist/Tsundoku-Portable/Tsundoku
+  dotnet publish MediaTracker.Server -c Release -r linux-x64 -p:Version="$VERSION" -o "$STAGE_DIR"
+  chmod +x "$STAGE_DIR/Tsundoku"
 
   # Нативные библиотеки (.so кодеков и sqlite) не должны мусорить в корне портативной папки:
   # складываем их в lib/. Бинарник ищет их там через RUNPATH $ORIGIN/lib.
-  mkdir -p dist/Tsundoku-Portable/lib
-  mv dist/Tsundoku-Portable/*.so* dist/Tsundoku-Portable/lib/ 2>/dev/null || true
+  mkdir -p "$STAGE_DIR/lib"
+  mv "$STAGE_DIR"/*.so* "$STAGE_DIR/lib/" 2>/dev/null || true
+fi
+
+# Keep portable databases and settings when replacing the shipped files.
+mkdir -p "$PORTABLE_DIR"
+if [ -e "$PORTABLE_DIR/ui" ]; then
+  mv -- "$PORTABLE_DIR/ui" "$STAGE_DIR/.previous-ui"
+fi
+install_bundle() {
+  local artifact
+  for artifact in "$STAGE_DIR"/*; do
+    case "${artifact##*/}" in ui|data) continue ;; esac
+    cp -r -- "$artifact" "$PORTABLE_DIR/" || return 1
+  done
+  mv -- "$STAGE_DIR/ui" "$PORTABLE_DIR/ui"
+}
+if ! install_bundle; then
+  if [ -e "$STAGE_DIR/.previous-ui" ]; then
+    mv -- "$STAGE_DIR/.previous-ui" "$PORTABLE_DIR/ui"
+  fi
+  exit 1
 fi
 
 if [ "$TARGET" = "windows" ]; then
@@ -230,7 +214,7 @@ Terminal=false
 StartupWMClass=tsundoku_flutter
 DESKTOP
 
-APPDIR="$ROOT/dist/Tsundoku.AppDir"
+APPDIR="$STAGE_DIR/Tsundoku.AppDir"
 APPIMAGE_OUT="$ROOT/dist/Tsundoku.AppImage"
 mkdir -p "$APPDIR/bin"
 cp dist/Tsundoku-Portable/Tsundoku "$APPDIR/bin/Tsundoku"
@@ -321,9 +305,7 @@ else
   ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$APPIMAGE_OUT"
 fi
 chmod +x "$APPIMAGE_OUT"
-rm -rf "$APPDIR"
-
-stray="$(find dist -mindepth 1 -maxdepth 1 ! -name 'Tsundoku.AppImage' ! -name 'Tsundoku-Portable')"
+stray="$(find dist -mindepth 1 -maxdepth 1 ! -name 'Tsundoku.AppImage' ! -name 'Tsundoku-Portable' ! -name "${STAGE_DIR##*/}")"
 if [ -n "$stray" ]; then
   echo "ПРЕДУПРЕЖДЕНИЕ: посторонние файлы в корне dist/:" >&2
   echo "$stray" >&2

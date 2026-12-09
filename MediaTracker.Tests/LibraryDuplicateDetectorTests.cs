@@ -682,70 +682,79 @@ public class LibraryDuplicateDetectorTests : IDisposable
     }
 
     [Fact]
-    public async Task RealDataDevDb_All6AniListTitles_DetectedAgainstMangaLibLibrary()
+    public async Task AniListImports_AreMatchedAgainstSeededMangaLibLibrary()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        string? dbPath = null;
-        while (dir is not null)
+        await using var db = CreateDbContext();
+        (string LibraryTitle, string ImportTitle, string AniListId, string? LinkedAniListId, string ExpectedStatus)[] cases =
+        [
+            ("Стеклянный сад", "Glass Orchard", "900101", "900101", DuplicateStatusNames.ExactMatch),
+            ("Механический риф", "Clockwork Reef", "900102", "900102", DuplicateStatusNames.ExactMatch),
+            ("Атлас бумажных фонарей", "Paper Lantern Atlas", "900103", null, DuplicateStatusNames.ProbableDuplicate),
+            ("Midnight Weather Archive", "Midnight Weather Archive", "900104", null, DuplicateStatusNames.ProbableDuplicate),
+            ("Copper Comet", "Copper Comet", "900105", "900205", DuplicateStatusNames.NoMatch),
+            ("Winter Telegraph", "Winter Telegraph", "900106", "900206", DuplicateStatusNames.NoMatch),
+        ];
+
+        foreach (var (libraryTitle, importTitle, aniListId, linkedAniListId, _) in cases)
         {
-            var candidate = Path.Combine(dir.FullName, "data-dev", "tracker.db");
-            if (File.Exists(candidate))
+            var existing = new Manga
             {
-                dbPath = candidate;
-                break;
+                Title = libraryTitle,
+                ExternalSource = "MangaLib",
+                ExternalId = $"1{aniListId}--fixture",
+                ImportSource = "MangaLib",
+            };
+            if (linkedAniListId is not null)
+            {
+                existing.LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                    new LinkedSourceDto("AniList", linkedAniListId, null, false, importTitle, null),
+                ]);
             }
-            dir = dir.Parent;
+            if (libraryTitle != importTitle)
+            {
+                MediaMetadataApplier.UpdateAltTitles(existing, importTitle);
+            }
+
+            await db.InsertMediaItemAsync(existing);
+            await db.InsertMediaItemAsync(new Manga
+            {
+                Title = importTitle,
+                ExternalSource = "AniList",
+                ExternalId = aniListId,
+                ImportSource = "AniList",
+            });
         }
 
-        if (dbPath is null)
-        {
-            return;
-        }
+        var allItems = await db.LoadAllMediaItemsAsync();
+        var aniListItems = allItems.Where(item => item.ImportSource == "AniList").ToList();
+        var baseLibrary = allItems.Where(item => item.ImportSource == "MangaLib").ToList();
 
-        using var devDb = new AppDbContext($"Data Source={dbPath};Mode=ReadOnly");
-        var allItems = await devDb.LoadAllMediaItemsAsync();
-        var anilistItems = allItems
-            .Where(i => string.Equals(i.ImportSource, "AniList", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        var baseLibrary = allItems
-            .Where(i => !string.Equals(i.ImportSource, "AniList", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        anilistItems.Should().HaveCount(6);
+        aniListItems.Should().HaveCount(cases.Length);
+        baseLibrary.Should().HaveCount(cases.Length);
         var index = LibraryDuplicateDetector.BuildIndex(baseLibrary);
 
-        foreach (var ani in anilistItems)
+        foreach (var (libraryTitle, importTitle, aniListId, _, expectedStatus) in cases)
         {
-            var manga = ani as Manga;
-            var dto = new ParsedMediaItemDto(
-                Title: ani.Title,
-                Type: LibraryDuplicateIndex.GetMediaType(ani),
-                Status: ani.Status,
-                Score: ani.Score,
-                CurrentProgress: manga?.CurrentChapter,
-                TotalCount: manga?.TotalChapters,
-                Author: manga?.Author,
-                ReleaseYear: ani.ReleaseYear,
-                ExternalId: ani.ExternalId,
-                ExternalSource: "AniList",
-                RomajiTitle: manga?.RomajiTitle,
-                OriginalTitle: ani.OriginalTitle,
-                SourceProvider: "anilist",
-                AlternativeTitles: MediaMetadataApplier.DeserializeAltTitles(ani.AltTitles));
+            var imported = aniListItems.Single(item => item.ExternalId == aniListId);
+            var candidate = new ParsedMediaItemDto(
+                Title: imported.Title,
+                Type: LibraryDuplicateIndex.GetMediaType(imported),
+                Status: imported.Status,
+                ExternalId: imported.ExternalId,
+                ExternalSource: imported.ExternalSource,
+                SourceProvider: "anilist");
 
-            var detection = LibraryDuplicateDetector.FindMatch(dto, index);
-            if (ani.ExternalId is "179017" or "133038")
+            var detection = LibraryDuplicateDetector.FindMatch(candidate, index);
+            detection.Status.Should().Be(expectedStatus, "the expected verdict for '{0}'", importTitle);
+            if (expectedStatus == DuplicateStatusNames.NoMatch)
             {
-                // In data-dev/tracker.db, these two rows already have a matching MangaLib card holding a
-                // DIFFERENT AniList ID in LinkedSourcesJson (145538 != 179017, 154905 != 133038).
-                // With the Same-Source ID Conflict guard, conflicting AniList IDs must return NoMatch (0%).
-                detection.Status.Should().Be(DuplicateStatusNames.NoMatch);
                 detection.Confidence.Should().Be(0);
+                detection.MatchedItem.Should().BeNull();
             }
             else
             {
-                detection.Status.Should().NotBe(DuplicateStatusNames.NoMatch,
-                    $"'{ani.Title}' should be detected against existing MangaLib library");
+                var existing = baseLibrary.Single(item => item.Title == libraryTitle);
+                (detection.MatchedItem?.Id).Should().Be(existing.Id);
                 detection.Confidence.Should().BeGreaterThanOrEqualTo(60);
             }
         }

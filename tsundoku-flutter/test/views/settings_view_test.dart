@@ -431,6 +431,28 @@ void main() {
     );
   });
 
+  testWidgets('franchise counting is indexed in Settings search', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildTestSubject());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Поиск по настройкам'),
+      'каждый экземпляр отдельно',
+    );
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.state<SettingsViewState>(find.byType(SettingsView)).activeTab,
+      SettingsTab.storage,
+    );
+    expect(find.text('Подсчёт франшиз в статистике'), findsOneWidget);
+  });
+
   testWidgets(
     'renders every settings panel at 360x800 without layout overflow',
     (tester) async {

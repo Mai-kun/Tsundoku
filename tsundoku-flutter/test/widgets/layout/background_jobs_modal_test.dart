@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
@@ -118,7 +120,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: BackgroundJobsModal()),
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: const BackgroundJobsModal(),
+        ),
       ),
     );
     await tester.pump();
@@ -283,6 +288,69 @@ void main() {
   });
 
   group('widget: review master-detail', () {
+    testWidgets('extends an existing group with one title and dismisses a new group',
+        (tester) async {
+      final suggestions = [
+        {
+          'id': 'existing-suggestion',
+          'targetFranchiseId': 'group-1',
+          'memberTitles': ['Third volume'],
+          'matchConfidence': 100,
+          'evidenceSummary': 'Series record',
+        },
+        {
+          'id': 'new-suggestion',
+          'memberTitles': ['Volume A', 'Volume B'],
+          'matchConfidence': 95,
+          'evidenceSummary': 'Series record',
+        },
+      ];
+      handler = (options) {
+        switch (options.path) {
+          case '/api/media/pending-matches':
+            return jsonBody([]);
+          case '/api/franchises/suggestions':
+            return jsonBody({'suggestions': suggestions});
+          case '/api/franchises/group-1/details':
+            return jsonBody({
+              'summary': {'franchiseId': 'group-1', 'title': 'Saga'},
+              'progress': <String, Object?>{},
+            });
+          case '/api/franchises/suggestions/existing-suggestion/accept':
+            suggestions.removeWhere((item) => item['id'] == 'existing-suggestion');
+            return jsonBody(null, 204);
+          case '/api/franchises/suggestions/new-suggestion/dismiss':
+            suggestions.removeWhere((item) => item['id'] == 'new-suggestion');
+            return jsonBody(null, 204);
+          default:
+            return jsonBody(<String, Object?>{});
+        }
+      };
+      setupApi();
+      final jobs = container.read(jobsClientProvider.notifier);
+      await tester.runAsync(jobs.refreshPendingMatches);
+      jobs.setModalTab(JobsModalTab.review);
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Добавить в «Saga»'), findsOneWidget);
+      expect(find.text('Third volume'), findsOneWidget);
+      expect(find.text('Предлагаемая группа'), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('existing-suggestion')),
+        matching: find.text('Объединить'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Third volume'), findsNothing);
+      expect(container.read(franchiseRevisionProvider), 1);
+
+      await tester.tap(find.text('Не объединять'));
+      await tester.pumpAndSettle();
+      expect(find.text('Volume A'), findsNothing);
+      expect(container.read(franchiseRevisionProvider), 1);
+      expect(container.read(clarificationCountProvider), 0);
+    });
+
     testWidgets('Steam review searches the base title and shows hours',
         (tester) async {
       handler = (options) => options.path == '/api/external/search'

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/storage_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
@@ -24,6 +25,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   Completer<int>? clearCacheGate;
   int storageStatus = 200;
   int cacheEntryCount = 42;
+  String franchiseCountingMode = 'GroupAsOne';
 
   @override
   Future<ResponseBody> fetch(
@@ -33,6 +35,21 @@ class _CapturingAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final path = options.path;
+
+    if (path == '/api/settings') {
+      if (options.method == 'PUT') {
+        franchiseCountingMode =
+            (options.data as Map<String, dynamic>)['franchiseCountingMode']
+                as String;
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'franchiseCountingMode': franchiseCountingMode}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
 
     if (path.contains('/api/settings/storage')) {
       if (options.method == 'POST') {
@@ -161,6 +178,36 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  testWidgets('franchise counting mode loads and saves from Storage', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    final api = TsundokuApi(Dio()..httpClientAdapter = adapter);
+    final container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
+    addTearDown(container.dispose);
+    await tester.binding.setSurfaceSize(const Size(1440, 1700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(container: container));
+    await tester.pumpAndSettle();
+
+    final group = find.widgetWithText(ChoiceChip, 'Как 1 сущность');
+    final members = find.widgetWithText(ChoiceChip, 'Каждый экземпляр отдельно');
+    expect(tester.widget<ChoiceChip>(group).selected, isTrue);
+    await tester.ensureVisible(members);
+    await tester.tap(members);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<ChoiceChip>(members).selected, isTrue);
+    expect(adapter.franchiseCountingMode, 'CountMembers');
+    expect(container.read(franchiseRevisionProvider), 1);
+    expect(
+      adapter.requests.where((r) => r.path == '/api/settings').map((r) => r.method),
+      ['GET', 'PUT'],
+    );
+  });
+
   testWidgets(
     'maintenance stays usable during a failed storage load and storage can retry',
     (tester) async {
@@ -179,6 +226,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         adapter.requests.any((r) => r.path.contains('/franchises/reindex')),
+        isTrue,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(StorageTab)),
+        listen: false,
+      );
+      expect(container.read(franchiseRevisionProvider), 1);
+      expect(
+        adapter.requests.any((r) => r.path == '/api/franchises/suggestions'),
         isTrue,
       );
 

@@ -11,13 +11,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
 class _FakeSearchAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> searchResults;
+  final List<Map<String, dynamic>> librarySearchResults;
   final List<RequestOptions> requests = [];
 
-  _FakeSearchAdapter({this.searchResults = const []});
+  _FakeSearchAdapter({
+    this.searchResults = const [],
+    this.librarySearchResults = const [],
+  });
 
   @override
   Future<ResponseBody> fetch(
@@ -51,7 +56,9 @@ class _FakeSearchAdapter implements HttpClientAdapter {
     }
 
     if (path.endsWith('/api/media') && options.method == 'GET') {
-      return _jsonResponse([]);
+      return _jsonResponse(
+        options.queryParameters.containsKey('search') ? librarySearchResults : [],
+      );
     }
 
     if (path.endsWith('/api/media') && options.method == 'POST') {
@@ -121,6 +128,7 @@ Widget _buildSubject({
       apiClientProvider.overrideWithValue(api),
     ],
     child: MaterialApp(
+      theme: buildTsundokuTheme(),
       home: Scaffold(
         body: SearchModal(
           isOpen: isOpen,
@@ -147,6 +155,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Поиск тайтлов'), findsNothing);
+  });
+
+  testWidgets('Quick Search labels a group member and opens the child ID', (tester) async {
+    String? opened;
+    final adapter = _FakeSearchAdapter(librarySearchResults: [{
+      'id': '0e926cb5-7df0-44aa-a885-a6eae9c8b32e',
+      'status': 1,
+      'type': 'book',
+      'title': 'Cradle, volume 1',
+      'createdAt': '2026-01-01T00:00:00Z',
+      'franchiseId': 'c222168e-4615-4e31-b805-b2a7f00a9a87',
+      'franchiseTitle': 'Cradle',
+    }]);
+    await tester.pumpWidget(_buildSubject(
+      adapter: adapter,
+      initialType: 'book',
+      initialQuery: 'Cradle',
+      onNavigateToMedia: (id) => opened = id,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('В группе «Cradle»'), findsOneWidget);
+    await tester.tap(find.text('Cradle, volume 1'));
+    expect(opened, '0e926cb5-7df0-44aa-a885-a6eae9c8b32e');
+    final request = adapter.requests.singleWhere(
+      (call) => call.path == '/api/media' && call.queryParameters['search'] == 'Cradle',
+    );
+    expect(request.queryParameters['includeGroupMembers'], isTrue);
   });
 
   testWidgets('renders header, inputs and empty query placeholder',

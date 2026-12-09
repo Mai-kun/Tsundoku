@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
@@ -13,6 +14,7 @@ import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
@@ -23,6 +25,8 @@ import 'package:tsundoku_flutter/views/history_view.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/lists_view.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
+import 'package:tsundoku_flutter/views/franchise_group_detail_view.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
@@ -303,6 +307,88 @@ class _FakeClosePlatformService implements PlatformService {
 }
 
 void main() {
+  testWidgets('group and child routes honor mouse and keyboard history and count members',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final oldPlatform = platformService;
+    platformService = _FakeClosePlatformService();
+    addTearDown(() => platformService = oldPlatform);
+
+    final dio = Dio()..httpClientAdapter = _FranchiseFlowAdapter();
+    await tester.pumpWidget(TsundokuApp(providerOverrides: [
+      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      jobsClientProvider.overrideWith(_NoopJobs.new),
+    ]));
+    await tester.pumpAndSettle();
+    final filters = find.byType(FilterBar);
+    expect(tester.widget<FilterBar>(filters).totalCount, 1);
+    final container = ProviderScope.containerOf(tester.element(filters));
+    final saving = container.read(franchiseCountingProvider.notifier)
+        .save(FranchiseCountingMode.countMembers);
+    await tester.pumpAndSettle();
+    await saving;
+    final bar = tester.widget<FilterBar>(filters);
+    expect(bar.totalCount, 2);
+    expect(bar.counts[StatusFilter.of(MediaStatus.completed)], 1);
+    expect(bar.counts[StatusFilter.of(MediaStatus.planned)], 1);
+
+    Future<void> settleGroup(String tab) async {
+      final page = find.byType(FranchiseGroupDetailView);
+      expect(page, findsOneWidget);
+      expect(tester.widget<FranchiseGroupDetailView>(page).initialTab, tab);
+      // The loading placeholder itself does not schedule animation frames.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('Cradle cycle'), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Cradle cycle').first);
+    await tester.pumpAndSettle();
+    await settleGroup('overview');
+
+    Future<void> mouse(int button) async {
+      await tester.sendEventToBinding(PointerDownEvent(
+        position: const Offset(400, 300),
+        buttons: button,
+      ));
+      await tester.sendEventToBinding(
+          const PointerUpEvent(position: Offset(400, 300)));
+      await tester.pumpAndSettle();
+    }
+
+    await mouse(kBackMouseButton);
+    expect(find.byType(FranchiseGroupDetailView), findsNothing);
+    await mouse(kForwardMouseButton);
+    await settleGroup('overview');
+    await tester.tap(find.text('Связанное'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cradle One'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    expect(find.text('Часть группы «Cradle cycle»'), findsOneWidget);
+
+    Future<void> altArrow(LogicalKeyboardKey arrow) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyDownEvent(arrow);
+      await tester.sendKeyUpEvent(arrow);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await altArrow(LogicalKeyboardKey.arrowLeft);
+    await settleGroup('related');
+    expect(find.text('Cradle One'), findsOneWidget);
+    await altArrow(LogicalKeyboardKey.arrowRight);
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    await tester.tap(find.text('Часть группы «Cradle cycle»'));
+    await tester.pumpAndSettle();
+    await settleGroup('overview');
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -859,6 +945,69 @@ class _DetailFlowAdapter extends _StubAdapter {
           'x-total-count': ['1'],
         },
       );
+    }
+    return super.fetch(options, requestStream, cancelFuture);
+  }
+}
+
+class _FranchiseFlowAdapter extends _StubAdapter {
+  static const groupId = 'c222168e-4615-4e31-b805-b2a7f00a9a87';
+  static const childId = '0e926cb5-7df0-44aa-a885-a6eae9c8b32e';
+  static const child = {
+    'id': childId,
+    'type': 'book',
+    'title': 'Cradle One',
+    'status': 2,
+    'createdAt': '2026-01-01T00:00:00Z',
+    'franchiseId': groupId,
+    'franchiseTitle': 'Cradle cycle',
+  };
+  String mode = 'GroupAsOne';
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    ResponseBody json(Object data) => ResponseBody.fromString(
+        jsonEncode(data), 200,
+        headers: {Headers.contentTypeHeader: ['application/json']});
+
+    switch (options.path) {
+      case '/api/settings':
+        if (options.method == 'PUT') {
+          mode = (options.data as Map<String, dynamic>)['franchiseCountingMode'] as String;
+        }
+        return json({'franchiseCountingMode': mode});
+      case '/api/media':
+        return json([
+          {
+            ...child,
+            'id': groupId,
+            'title': 'Cradle cycle',
+            'status': 1,
+            'isGroup': true,
+            'memberCount': 2,
+            'memberStatusCounts': {'0': 1, '2': 1},
+          }
+        ]);
+      case '/api/franchises/$groupId/details':
+        return json({
+          'summary': {
+            'franchiseId': groupId,
+            'title': 'Cradle cycle',
+            'mediaType': 'book',
+            'memberCount': 2,
+            'completionStatus': 1,
+          },
+          'progress': {'completedMembers': 1, 'totalMembers': 2},
+          'members': [child, {
+            ...child,
+            'id': '447abe46-ad85-40ad-995d-30834ed56190',
+            'title': 'Cradle Two',
+            'status': 0,
+          }],
+        });
+      case '/api/media/$childId':
+        return json(child);
     }
     return super.fetch(options, requestStream, cancelFuture);
   }

@@ -107,6 +107,30 @@ void main() {
         ['tvshow', 'movie', 'anime', 'manga', 'game', 'book']);
   });
 
+  test('group activity, decimal rating and total progress sort with titles', () {
+    final ordinary = item('regular', 1).copyWithFields(
+      hoursPlayed: 23, score: 9, lastActivityAt: '2026-03-01T00:00:00Z',
+    );
+    final group = MediaItem.fromJson({
+      'id': 'group',
+      'title': 'Long cycle',
+      'type': 'game',
+      'status': 1,
+      'createdAt': '2026-01-01T00:00:00Z',
+      'isGroup': true,
+      'sortActivityDate': '2026-04-01T00:00:00Z',
+      'score': 9,
+      'userRating': 8.7,
+      'sumCurrent': 30,
+    });
+    MediaItem first(SortCriterion criterion) => sortMediaItems([ordinary, group], [
+      SortRule(criterion: criterion, enabled: true, direction: SortOrder.desc),
+    ]).first;
+    expect(first(SortCriterion.activityDate), same(group));
+    expect(first(SortCriterion.userRating), same(ordinary));
+    expect(first(SortCriterion.progress), same(group));
+  });
+
   group('multi-level cascade sort (SortCriterion / sortMediaItems)', () {
     MediaItem media({
       required String id,

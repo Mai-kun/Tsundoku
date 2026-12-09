@@ -6571,37 +6571,41 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Keep configured API keys'
 	String get keepApiKeys => 'Keep configured API keys';
 
-	/// en: 'Reset media library...'
-	String get resetButton => 'Reset media library...';
+	/// en: 'Reset data...'
+	String get resetButton => 'Reset data...';
 
-	/// en: 'Confirm full deletion'
-	String get resetConfirmButton => 'Confirm full deletion';
+	/// en: 'Delete entire library'
+	String get resetConfirmButton => 'Delete entire library';
 
-	/// en: 'Factory reset'
-	String get resetConfirmTitle => 'Factory reset';
-
-	/// en: 'Permanently deletes all titles, collections, activity history, and saved covers.'
-	String get resetDescription => 'Permanently deletes all titles, collections, activity history, and saved covers.';
+	/// en: 'Permanently delete selected categories or clear the entire library.'
+	String get resetDescription => 'Permanently delete selected categories or clear the entire library.';
 
 	/// en: 'Media library reset successfully'
 	String get resetSuccess => 'Media library reset successfully';
 
-	/// en: 'Delete all titles in {category: String}?'
-	String resetCategoryTitle({required String category}) => 'Delete all titles in ${category}?';
+	/// en: 'Selected categories cleared'
+	String get resetCategoriesSuccess => 'Selected categories cleared';
 
-	/// en: 'Titles to permanently delete — {count: num}'
-	String resetCategoryWarning({required num count}) => 'Titles to permanently delete — ${count}';
+	/// en: 'Update the server to delete several categories at once.'
+	String get resetBatchRequiresUpdate => 'Update the server to delete several categories at once.';
 
-	/// en: '{category: String} cleared'
-	String resetCategorySuccess({required String category}) => '${category} cleared';
+	/// en: 'What to delete'
+	String get resetScope => 'What to delete';
 
-	late final Translations$settingsModal$backup$resetCategories$en resetCategories = Translations$settingsModal$backup$resetCategories$en.internal(_root);
+	/// en: 'Selected categories'
+	String get resetScopeCategories => 'Selected categories';
+
+	/// en: 'Entire library'
+	String get resetScopeLibrary => 'Entire library';
+
+	/// en: 'Delete selected ({count: int})'
+	String resetSelectedButton({required int count}) => 'Delete selected (${count})';
 
 	/// en: 'Reset Media Library'
 	String get resetTitle => 'Reset Media Library';
 
-	/// en: 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.'
-	String get resetWarning => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.';
+	/// en: 'Permanently deletes all titles, lists, activity history, and covers.'
+	String get resetWarning => 'Permanently deletes all titles, lists, activity history, and covers.';
 
 	/// en: 'Resetting media library...'
 	String get resetting => 'Resetting media library...';
@@ -6627,8 +6631,8 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Backup and Restore'
 	String get title => 'Backup and Restore';
 
-	/// en: 'Type the confirmation word to confirm deletion:'
-	String get typeToConfirm => 'Type the confirmation word to confirm deletion:';
+	/// en: 'Type the confirmation word: {word: String}'
+	String typeToConfirm({required String word}) => 'Type the confirmation word: ${word}';
 
 	/// en: 'Configuration Transfer (settings.jsonc)'
 	String get transferTitle => 'Configuration Transfer (settings.jsonc)';
@@ -7761,33 +7765,6 @@ class Translations$settingsModal$apiTokens$scopes$en {
 
 	/// en: 'System & logs'
 	String get system => 'System & logs';
-}
-
-// Path: settingsModal.backup.resetCategories
-class Translations$settingsModal$backup$resetCategories$en {
-	Translations$settingsModal$backup$resetCategories$en.internal(this._root);
-
-	final Translations _root; // ignore: unused_field
-
-	// Translations
-
-	/// en: 'Delete all TV series'
-	String get tvshow => 'Delete all TV series';
-
-	/// en: 'Delete all movies'
-	String get movie => 'Delete all movies';
-
-	/// en: 'Delete all anime'
-	String get anime => 'Delete all anime';
-
-	/// en: 'Delete all manga'
-	String get manga => 'Delete all manga';
-
-	/// en: 'Delete all games'
-	String get game => 'Delete all games';
-
-	/// en: 'Delete all books'
-	String get book => 'Delete all books';
 }
 
 // Path: settingsModal.search.navCategories
@@ -10443,22 +10420,18 @@ extension on Translations {
 			'settingsModal.backup.exporting' => 'Creating archive...',
 			'settingsModal.backup.exportingTable' => 'Exporting...',
 			'settingsModal.backup.keepApiKeys' => 'Keep configured API keys',
-			'settingsModal.backup.resetButton' => 'Reset media library...',
-			'settingsModal.backup.resetConfirmButton' => 'Confirm full deletion',
-			'settingsModal.backup.resetConfirmTitle' => 'Factory reset',
-			'settingsModal.backup.resetDescription' => 'Permanently deletes all titles, collections, activity history, and saved covers.',
+			'settingsModal.backup.resetButton' => 'Reset data...',
+			'settingsModal.backup.resetConfirmButton' => 'Delete entire library',
+			'settingsModal.backup.resetDescription' => 'Permanently delete selected categories or clear the entire library.',
 			'settingsModal.backup.resetSuccess' => 'Media library reset successfully',
-			'settingsModal.backup.resetCategoryTitle' => ({required String category}) => 'Delete all titles in ${category}?',
-			'settingsModal.backup.resetCategoryWarning' => ({required num count}) => 'Titles to permanently delete — ${count}',
-			'settingsModal.backup.resetCategorySuccess' => ({required String category}) => '${category} cleared',
-			'settingsModal.backup.resetCategories.tvshow' => 'Delete all TV series',
-			'settingsModal.backup.resetCategories.movie' => 'Delete all movies',
-			'settingsModal.backup.resetCategories.anime' => 'Delete all anime',
-			'settingsModal.backup.resetCategories.manga' => 'Delete all manga',
-			'settingsModal.backup.resetCategories.game' => 'Delete all games',
-			'settingsModal.backup.resetCategories.book' => 'Delete all books',
+			'settingsModal.backup.resetCategoriesSuccess' => 'Selected categories cleared',
+			'settingsModal.backup.resetBatchRequiresUpdate' => 'Update the server to delete several categories at once.',
+			'settingsModal.backup.resetScope' => 'What to delete',
+			'settingsModal.backup.resetScopeCategories' => 'Selected categories',
+			'settingsModal.backup.resetScopeLibrary' => 'Entire library',
+			'settingsModal.backup.resetSelectedButton' => ({required int count}) => 'Delete selected (${count})',
 			'settingsModal.backup.resetTitle' => 'Reset Media Library',
-			'settingsModal.backup.resetWarning' => 'This will permanently delete your entire media library, lists, activity history, and cover files. This action cannot be undone.',
+			'settingsModal.backup.resetWarning' => 'Permanently deletes all titles, lists, activity history, and covers.',
 			'settingsModal.backup.resetting' => 'Resetting media library...',
 			'settingsModal.backup.restoreDescription' => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.',
 			'settingsModal.backup.restoreSuccess' => 'Database restored successfully. The page will reload...',
@@ -10467,7 +10440,7 @@ extension on Translations {
 			'settingsModal.backup.selectFileButton' => 'Restore from file...',
 			'settingsModal.backup.selectedFileLabel' => 'Selected file:',
 			'settingsModal.backup.title' => 'Backup and Restore',
-			'settingsModal.backup.typeToConfirm' => 'Type the confirmation word to confirm deletion:',
+			'settingsModal.backup.typeToConfirm' => ({required String word}) => 'Type the confirmation word: ${word}',
 			'settingsModal.backup.transferTitle' => 'Configuration Transfer (settings.jsonc)',
 			'settingsModal.backup.transferDescription' => 'One file with all app settings: window, appearance, import presets, pace, sources and proxies. Export it to move your setup to another device (including your phone), or import a file you saved earlier.',
 			'settingsModal.backup.transferExportButton' => 'Export settings.jsonc',
@@ -10477,12 +10450,12 @@ extension on Translations {
 			'settingsModal.backup.transferImportSuccess' => 'Settings applied',
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc has been applied here and on the server.',
 			'settingsModal.backup.transferImportInvalid' => 'The file is not valid JSON/JSONC.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.emptyArchive' => 'The selected archive is empty.',
 			'settingsModal.backup.transferExport' => 'Export',
 			'settingsModal.backup.transferImport' => 'Import',
 			'settingsModal.closeBehavior.ask' => 'Ask on close (default)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.closeBehavior.askDescription' => 'Show a prompt when closing the window: minimize to tray or exit.',
 			'settingsModal.closeBehavior.description' => 'Choose how Tsundoku behaves when the interface window is closed',
 			'settingsModal.closeBehavior.exit' => 'Full exit',
@@ -10991,12 +10964,12 @@ extension on Translations {
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Infinite backlog',
 			'stats.taste.personas.tsundoku_master.traits.1' => 'Treasure hunter',
 			'stats.taste.personas.tsundoku_master.traits.2' => 'Dreamer',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.visionary.description' => 'Sci-fi and cyberpunk lead the genres in your collection.',
 			'stats.taste.personas.visionary.title' => 'Futurist Visionary',
 			'stats.taste.personas.visionary.traits.0' => 'Future genres',
 			'stats.taste.personas.visionary.traits.1' => 'Tech and space',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.visionary.traits.2' => 'Expansive horizons',
 			'stats.taste.radarHint' => 'Area — the genre\'s share of your library, ★ — your average score',
 			'stats.taste.radarTitle' => 'Taste radar',

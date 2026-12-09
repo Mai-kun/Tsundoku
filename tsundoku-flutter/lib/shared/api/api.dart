@@ -1800,6 +1800,19 @@ class TsundokuApi {
         body: {'mediaType': category, 'expectedCount': expectedCount},
       );
 
+  Future<void> resetMediaCategories(Map<String, int> expectedCounts) {
+    if (expectedCounts.length == 1) {
+      final category = expectedCounts.entries.single;
+      return resetMediaCategory(category.key, category.value);
+    }
+
+    return requestVoid(
+      '/api/settings/reset/selected-categories',
+      method: 'POST',
+      body: expectedCounts,
+    );
+  }
+
   Future<ApiTokensResponse> getApiTokensWithPolicy() =>
       requestJson<ApiTokensResponse>(
         '/api/settings/api-tokens',

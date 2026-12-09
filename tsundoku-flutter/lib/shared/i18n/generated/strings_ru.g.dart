@@ -3461,17 +3461,18 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get exporting => 'Создание архива...';
 	@override String get exportingTable => 'Экспорт...';
 	@override String get keepApiKeys => 'Сохранить настроенные API-ключи';
-	@override String get resetButton => 'Сбросить медиатеку...';
-	@override String get resetConfirmButton => 'Подтвердить полное удаление';
-	@override String get resetConfirmTitle => 'Полный сброс данных';
-	@override String get resetDescription => 'Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.';
+	@override String get resetButton => 'Сбросить данные...';
+	@override String get resetConfirmButton => 'Удалить всю медиатеку';
+	@override String get resetDescription => 'Безвозвратно удалите выбранные категории или очистите всю медиатеку.';
 	@override String get resetSuccess => 'Медиатека успешно очищена';
-	@override String resetCategoryTitle({required String category}) => 'Удалить все тайтлы в категории «${category}»?';
-	@override String resetCategoryWarning({required num count}) => 'Безвозвратно будет удалено тайтлов — ${count}';
-	@override String resetCategorySuccess({required String category}) => 'Категория «${category}» очищена';
-	@override late final _Translations$settingsModal$backup$resetCategories$ru resetCategories = _Translations$settingsModal$backup$resetCategories$ru._(_root);
+	@override String get resetCategoriesSuccess => 'Выбранные категории очищены';
+	@override String get resetBatchRequiresUpdate => 'Обновите сервер, чтобы удалить несколько категорий за один раз.';
+	@override String get resetScope => 'Что удалить';
+	@override String get resetScopeCategories => 'Отдельные категории';
+	@override String get resetScopeLibrary => 'Вся медиатека';
+	@override String resetSelectedButton({required int count}) => 'Удалить выбранное (${count})';
 	@override String get resetTitle => 'Сброс медиатеки';
-	@override String get resetWarning => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.';
+	@override String get resetWarning => 'Безвозвратно удаляет все тайтлы, списки, историю и обложки.';
 	@override String get resetting => 'Очистка медиатеки...';
 	@override String get restoreDescription => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.';
 	@override String get restoreSuccess => 'База данных успешно восстановлена. Страница будет перезагружена...';
@@ -3480,7 +3481,7 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get selectFileButton => 'Восстановить из файла...';
 	@override String get selectedFileLabel => 'Выбранный файл:';
 	@override String get title => 'Резервное копирование и восстановление';
-	@override String get typeToConfirm => 'Введите проверочное слово, чтобы подтвердить удаление:';
+	@override String typeToConfirm({required String word}) => 'Введите проверочное слово: ${word}';
 	@override String get transferTitle => 'Перенос конфигурации (settings.jsonc)';
 	@override String get transferDescription => 'Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.';
 	@override String get transferExportButton => 'Экспортировать settings.jsonc';
@@ -4069,21 +4070,6 @@ class _Translations$settingsModal$apiTokens$scopes$ru extends Translations$setti
 	@override String get seasons => 'Сезоны и серии';
 	@override String get settings => 'Настройки';
 	@override String get system => 'Система и логи';
-}
-
-// Path: settingsModal.backup.resetCategories
-class _Translations$settingsModal$backup$resetCategories$ru extends Translations$settingsModal$backup$resetCategories$en {
-	_Translations$settingsModal$backup$resetCategories$ru._(TranslationsRu root) : this._root = root, super.internal(root);
-
-	final TranslationsRu _root; // ignore: unused_field
-
-	// Translations
-	@override String get tvshow => 'Удалить все сериалы';
-	@override String get movie => 'Удалить все фильмы';
-	@override String get anime => 'Удалить всё аниме';
-	@override String get manga => 'Удалить всю мангу';
-	@override String get game => 'Удалить все игры';
-	@override String get book => 'Удалить все книги';
 }
 
 // Path: settingsModal.search.navCategories
@@ -6301,22 +6287,18 @@ extension on TranslationsRu {
 			'settingsModal.backup.exporting' => 'Создание архива...',
 			'settingsModal.backup.exportingTable' => 'Экспорт...',
 			'settingsModal.backup.keepApiKeys' => 'Сохранить настроенные API-ключи',
-			'settingsModal.backup.resetButton' => 'Сбросить медиатеку...',
-			'settingsModal.backup.resetConfirmButton' => 'Подтвердить полное удаление',
-			'settingsModal.backup.resetConfirmTitle' => 'Полный сброс данных',
-			'settingsModal.backup.resetDescription' => 'Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.',
+			'settingsModal.backup.resetButton' => 'Сбросить данные...',
+			'settingsModal.backup.resetConfirmButton' => 'Удалить всю медиатеку',
+			'settingsModal.backup.resetDescription' => 'Безвозвратно удалите выбранные категории или очистите всю медиатеку.',
 			'settingsModal.backup.resetSuccess' => 'Медиатека успешно очищена',
-			'settingsModal.backup.resetCategoryTitle' => ({required String category}) => 'Удалить все тайтлы в категории «${category}»?',
-			'settingsModal.backup.resetCategoryWarning' => ({required num count}) => 'Безвозвратно будет удалено тайтлов — ${count}',
-			'settingsModal.backup.resetCategorySuccess' => ({required String category}) => 'Категория «${category}» очищена',
-			'settingsModal.backup.resetCategories.tvshow' => 'Удалить все сериалы',
-			'settingsModal.backup.resetCategories.movie' => 'Удалить все фильмы',
-			'settingsModal.backup.resetCategories.anime' => 'Удалить всё аниме',
-			'settingsModal.backup.resetCategories.manga' => 'Удалить всю мангу',
-			'settingsModal.backup.resetCategories.game' => 'Удалить все игры',
-			'settingsModal.backup.resetCategories.book' => 'Удалить все книги',
+			'settingsModal.backup.resetCategoriesSuccess' => 'Выбранные категории очищены',
+			'settingsModal.backup.resetBatchRequiresUpdate' => 'Обновите сервер, чтобы удалить несколько категорий за один раз.',
+			'settingsModal.backup.resetScope' => 'Что удалить',
+			'settingsModal.backup.resetScopeCategories' => 'Отдельные категории',
+			'settingsModal.backup.resetScopeLibrary' => 'Вся медиатека',
+			'settingsModal.backup.resetSelectedButton' => ({required int count}) => 'Удалить выбранное (${count})',
 			'settingsModal.backup.resetTitle' => 'Сброс медиатеки',
-			'settingsModal.backup.resetWarning' => 'Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.',
+			'settingsModal.backup.resetWarning' => 'Безвозвратно удаляет все тайтлы, списки, историю и обложки.',
 			'settingsModal.backup.resetting' => 'Очистка медиатеки...',
 			'settingsModal.backup.restoreDescription' => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.',
 			'settingsModal.backup.restoreSuccess' => 'База данных успешно восстановлена. Страница будет перезагружена...',
@@ -6325,7 +6307,7 @@ extension on TranslationsRu {
 			'settingsModal.backup.selectFileButton' => 'Восстановить из файла...',
 			'settingsModal.backup.selectedFileLabel' => 'Выбранный файл:',
 			'settingsModal.backup.title' => 'Резервное копирование и восстановление',
-			'settingsModal.backup.typeToConfirm' => 'Введите проверочное слово, чтобы подтвердить удаление:',
+			'settingsModal.backup.typeToConfirm' => ({required String word}) => 'Введите проверочное слово: ${word}',
 			'settingsModal.backup.transferTitle' => 'Перенос конфигурации (settings.jsonc)',
 			'settingsModal.backup.transferDescription' => 'Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.',
 			'settingsModal.backup.transferExportButton' => 'Экспортировать settings.jsonc',
@@ -6335,12 +6317,12 @@ extension on TranslationsRu {
 			'settingsModal.backup.transferImportSuccess' => 'Настройки применены',
 			'settingsModal.backup.transferImportSuccessDesc' => 'settings.jsonc применён локально и на сервере.',
 			'settingsModal.backup.transferImportInvalid' => 'Файл не является корректным JSON/JSONC.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.backup.emptyArchive' => 'Выбранный архив пуст.',
 			'settingsModal.backup.transferExport' => 'Экспортировать',
 			'settingsModal.backup.transferImport' => 'Импортировать',
 			'settingsModal.closeBehavior.ask' => 'Спрашивать при закрытии (по умолчанию)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.closeBehavior.askDescription' => 'При закрытии окна крестиком показывать выбор: свернуть в трей или выйти.',
 			'settingsModal.closeBehavior.description' => 'Выберите, как Tsundoku должен вести себя при закрытии окна интерфейса',
 			'settingsModal.closeBehavior.exit' => 'Полный выход',
@@ -6849,12 +6831,12 @@ extension on TranslationsRu {
 			'stats.taste.personas.tsundoku_master.traits.0' => 'Бесконечный бэклог',
 			'stats.taste.personas.tsundoku_master.traits.1' => 'Охотник за сокровищами',
 			'stats.taste.personas.tsundoku_master.traits.2' => 'Мечтатель',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.personas.visionary.description' => 'Научная фантастика и киберпанк лидируют среди жанров вашей коллекции.',
 			'stats.taste.personas.visionary.title' => 'Футурист-визионер',
 			'stats.taste.personas.visionary.traits.0' => 'Жанры будущего',
 			'stats.taste.personas.visionary.traits.1' => 'Технологии и космос',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.personas.visionary.traits.2' => 'Широкий горизонт',
 			'stats.taste.radarHint' => 'Площадь — доля жанра в библиотеке, ★ — средняя ваша оценка',
 			'stats.taste.radarTitle' => 'Радар вкуса',

@@ -10,6 +10,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/network_activity.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/utils/app_version.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
@@ -371,7 +372,9 @@ void main() {
       (tester) async {
     final gate = Completer<void>();
     final adapter = _CapturingAdapter()..checkGate = gate;
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: [
+      appVersionProvider.overrideWith(() => AppVersionController('0.9.0')),
+    ]);
     addTearDown(container.dispose);
 
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
@@ -385,10 +388,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Exactly 1 spinner on screen (inside the button), initialized app version shown
-    // without '0.1.0' flicker, and global networkActivity stays 0.
+    // The check button shows one spinner while the installed version is visible
+    // and global network activity stays at zero.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Версия: 0.3.3'), findsOneWidget);
+    expect(find.text('Версия: 0.9.0'), findsOneWidget);
     expect(find.text('Версия: 0.1.0'), findsNothing);
     expect(container.read(networkActivityProvider), 0);
     expect(container.read(networkActivityLoadingProvider), isFalse);

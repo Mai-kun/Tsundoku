@@ -765,7 +765,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         children: [
           if (_showsNetwork) ...[
             _buildOfflineDatabasesBlock(t, theme, ref.watch(offlineModeProvider)),
-            const SizedBox(height: 16),
+            const Divider(height: 32),
             _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
           ],
           if (widget.section == SourcesTabSection.all)
@@ -1186,187 +1186,179 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildProxyBlock(Translations t, TsundokuTheme theme, bool proxyReady) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.borderSubtle),
+              ),
+              alignment: Alignment.center,
+              child: Icon(LucideIcons.globe, size: 20, color: theme.accentSoft),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        t.settingsModal.sources.proxy.title,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      if (_proxySettings?.enabled == true && proxyReady)
+                        TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text(t.settingsModal.sources.proxy.enabledLabel)),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t.settingsModal.sources.proxy.description,
+                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _buildSwitch(
+              value: _proxyEnabled,
+              activeColor: theme.accent,
+              disabled: _proxySettings == null,
+              onChanged: (val) => setState(() => _proxyEnabled = val),
+            ),
+          ],
+        ),
+        if (_proxyLoadError case final error?)
+          _buildLoadError(error, t, _loadProxySettings)
+        else if (_proxySettings == null)
+          const LinearProgressIndicator()
+        else ...[
+          const SizedBox(height: 16),
+          Text(
+            t.settingsModal.sources.proxy.urlLabel,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          TsundokuTextField(
+            controller: _proxyUrlController,
+            onChanged: (_) => _editProxy(),
+            placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
+          ),
+          const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.borderSubtle),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.settingsModal.sources.proxy.usernameLabel,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    TsundokuTextField(
+                      controller: _proxyUsernameController,
+                      onChanged: (_) => _editProxy(),
+                    ),
+                  ],
                 ),
-                alignment: Alignment.center,
-                child: Icon(LucideIcons.globe, size: 20, color: theme.accentSoft),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          t.settingsModal.sources.proxy.title,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        if (_proxySettings?.enabled == true && proxyReady)
-                          TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text(t.settingsModal.sources.proxy.enabledLabel)),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
                     Text(
-                      t.settingsModal.sources.proxy.description,
-                      style: TextStyle(fontSize: 12, color: theme.textMuted),
+                      t.settingsModal.sources.proxy.passwordLabel,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    TsundokuTextField(
+                      controller: _proxyPasswordController,
+                      obscureText: true,
+                      onChanged: (_) => _editProxy(password: true),
+                      placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              _buildSwitch(
-                value: _proxyEnabled,
-                activeColor: theme.accent,
-                disabled: _proxySettings == null,
-                onChanged: (val) => setState(() => _proxyEnabled = val),
-              ),
             ],
           ),
-          if (_proxyLoadError case final error?)
-            _buildLoadError(error, t, _loadProxySettings)
-          else if (_proxySettings == null)
-            const LinearProgressIndicator()
-          else ...[
-            const SizedBox(height: 16),
-            Text(
-              t.settingsModal.sources.proxy.urlLabel,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+          if (_proxySettings?.hasPassword == true && !_proxyPasswordDirty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.settingsModal.sources.proxy.passwordStoredHint,
+                style: TextStyle(fontSize: 10, color: theme.textMuted),
+              ),
             ),
-            const SizedBox(height: 6),
-            TsundokuTextField(
-              controller: _proxyUrlController,
-              onChanged: (_) => _editProxy(),
-              placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.settingsModal.sources.proxy.usernameLabel,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
-                      ),
-                      const SizedBox(height: 6),
-                      TsundokuTextField(
-                        controller: _proxyUsernameController,
-                        onChanged: (_) => _editProxy(),
-                      ),
-                    ],
-                  ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _testingProxy || _savingProxy || !proxyReady ? null : () => _handleTestProxy(t),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.settingsModal.sources.proxy.passwordLabel,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
-                      ),
-                      const SizedBox(height: 6),
-                      TsundokuTextField(
-                        controller: _proxyPasswordController,
-                        obscureText: true,
-                        onChanged: (_) => _editProxy(password: true),
-                        placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (_proxySettings?.hasPassword == true && !_proxyPasswordDirty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  t.settingsModal.sources.proxy.passwordStoredHint,
-                  style: TextStyle(fontSize: 10, color: theme.textMuted),
+                icon: _testingProxy
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.refreshCw, size: 13),
+                label: Text(
+                  _testingProxy
+                      ? t.settingsModal.sources.proxy.testing
+                      : t.settingsModal.sources.proxy.testButton,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _testingProxy || _savingProxy || !proxyReady ? null : () => _handleTestProxy(t),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
-                  icon: _testingProxy
-                      ? const SizedBox(
-                          width: 13,
-                          height: 13,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(LucideIcons.refreshCw, size: 13),
-                  label: Text(
-                    _testingProxy
-                        ? t.settingsModal.sources.proxy.testing
-                        : t.settingsModal.sources.proxy.testButton,
-                    style: const TextStyle(fontSize: 12),
+              ElevatedButton.icon(
+                onPressed: _proxyMutationBusy || !_hasProxyEdits ? null : () => _handleSaveProxy(t),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                icon: const Icon(LucideIcons.check, size: 13),
+                label: Text(
+                  _savingProxy
+                      ? t.settingsModal.sources.proxy.saving
+                      : t.settingsModal.sources.proxy.saveButton,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (_proxyTestResult != null)
+                TsundokuBadge(
+                  tone: _proxyTestResult!.success ? BadgeTone.success : BadgeTone.danger,
+                  size: BadgeSize.sm,
+                  child: Text(
+                    _proxyTestResult!.success
+                        ? '${_proxyTestResult!.message} · ${t.settingsModal.sources.proxy.latency(value: _proxyTestResult!.latencyMs)}'
+                        : _proxyTestResult!.message,
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: _proxyMutationBusy || !_hasProxyEdits ? null : () => _handleSaveProxy(t),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.accent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
-                  icon: const Icon(LucideIcons.check, size: 13),
-                  label: Text(
-                    _savingProxy
-                        ? t.settingsModal.sources.proxy.saving
-                        : t.settingsModal.sources.proxy.saveButton,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                if (_proxyTestResult != null)
-                  TsundokuBadge(
-                    tone: _proxyTestResult!.success ? BadgeTone.success : BadgeTone.danger,
-                    size: BadgeSize.sm,
-                    child: Text(
-                      _proxyTestResult!.success
-                          ? '${_proxyTestResult!.message} · ${t.settingsModal.sources.proxy.latency(value: _proxyTestResult!.latencyMs)}'
-                          : _proxyTestResult!.message,
-                    ),
-                  ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 

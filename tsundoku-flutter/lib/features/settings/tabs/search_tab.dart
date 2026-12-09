@@ -523,9 +523,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.section != SearchTabSection.sidebar) ...[
-            SettingsCard(child: _buildCategoryOrderSection(t, theme)),
-            const SizedBox(height: 16),
-            SettingsCard(child: _buildSourcePrioritySection(t, theme)),
+            _buildCategoryOrderSection(t, theme),
+            const Divider(height: 32),
+            _buildSourcePrioritySection(t, theme),
           ],
           if (widget.section == SearchTabSection.all)
             const SizedBox(height: 28),
@@ -995,69 +995,63 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         .toList();
     final isTwoColumns = MediaQuery.sizeOf(context).width >= 1024;
 
-    return Container(
-      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.only(top: 20),
-      decoration: widget.embedded ? null : const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            t.settingsModal.search.sourcePriorityTitle,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            t.settingsModal.search.sourcePriorityHint,
-            style: TextStyle(fontSize: 12, color: theme.textMuted),
-          ),
-          const SizedBox(height: 16),
-          if (_priorityLoading)
-            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-          else if (_priorityError case final error?)
-            _buildLoadError(error, t, _loadPriority)
-          else if (isTwoColumns) ...[
-            for (int i = 0; i < priorityEntries.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _buildSourcePriorityCategoryBlock(
-                      priorityEntries[i].key,
-                      priorityEntries[i].value,
-                      t,
-                      theme,
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          t.settingsModal.search.sourcePriorityTitle,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          t.settingsModal.search.sourcePriorityHint,
+          style: TextStyle(fontSize: 12, color: theme.textMuted),
+        ),
+        const SizedBox(height: 16),
+        if (_priorityLoading)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else if (_priorityError case final error?)
+          _buildLoadError(error, t, _loadPriority)
+        else if (isTwoColumns) ...[
+          for (int i = 0; i < priorityEntries.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 20),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _buildSourcePriorityCategoryBlock(
+                    priorityEntries[i].key,
+                    priorityEntries[i].value,
+                    t,
+                    theme,
                   ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: i + 1 < priorityEntries.length
-                        ? _buildSourcePriorityCategoryBlock(
-                            priorityEntries[i + 1].key,
-                            priorityEntries[i + 1].value,
-                            t,
-                            theme,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-            ],
-          ] else ...[
-            for (int i = 0; i < priorityEntries.length; i++) ...[
-              if (i > 0) const SizedBox(height: 20),
-              _buildSourcePriorityCategoryBlock(
-                priorityEntries[i].key,
-                priorityEntries[i].value,
-                t,
-                theme,
-              ),
-            ],
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: i + 1 < priorityEntries.length
+                      ? _buildSourcePriorityCategoryBlock(
+                          priorityEntries[i + 1].key,
+                          priorityEntries[i + 1].value,
+                          t,
+                          theme,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ],
+        ] else ...[
+          for (int i = 0; i < priorityEntries.length; i++) ...[
+            if (i > 0) const SizedBox(height: 20),
+            _buildSourcePriorityCategoryBlock(
+              priorityEntries[i].key,
+              priorityEntries[i].value,
+              t,
+              theme,
+            ),
           ],
         ],
-      ),
+      ],
     );
   }
 

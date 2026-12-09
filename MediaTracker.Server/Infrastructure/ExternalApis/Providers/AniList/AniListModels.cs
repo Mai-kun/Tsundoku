@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
@@ -6,6 +7,7 @@ internal interface IAniListEnvelope<TData>
     where TData : class
 {
     TData? Data { get; }
+    JsonElement? Errors { get; }
 }
 
 internal sealed record AniListSearchResponse(AniListData? Data);
@@ -20,7 +22,7 @@ internal sealed record AniListStudioPayload(string? Name, AniListCreatorMediaCon
 internal sealed record AniListStaffPayload(AniListName? Name, AniListCreatorMediaConnection? StaffMedia);
 internal sealed record AniListCreatorMediaConnection(List<AniListMedia>? Nodes);
 
-internal sealed record AniListRelationsResponse(AniListRelationsData? Data)
+internal sealed record AniListRelationsResponse(AniListRelationsData? Data, JsonElement? Errors = null)
     : IAniListEnvelope<AniListRelationsData>;
 
 internal sealed record AniListRelationsData(AniListRelationsPayload? Media);
@@ -31,7 +33,7 @@ internal sealed record AniListRelationEdges(List<AniListRelationEdge?>? Edges);
 
 internal sealed record AniListRelationEdge(string? RelationType, AniListMedia? Node);
 
-internal sealed record AniListRecommendationsResponse(AniListRecommendationsData? Data)
+internal sealed record AniListRecommendationsResponse(AniListRecommendationsData? Data, JsonElement? Errors = null)
     : IAniListEnvelope<AniListRecommendationsData>;
 
 internal sealed record AniListRecommendationsData(AniListRecommendationsPayload? Media);

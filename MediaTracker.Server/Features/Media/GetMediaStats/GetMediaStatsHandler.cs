@@ -7,6 +7,7 @@ using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
@@ -53,12 +54,14 @@ public sealed class GetMediaStatsHandler(
                 SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) as Completed,
                 SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) as InProgress,
                 SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) as Planned,
+                SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) as OnHold,
+                SUM(CASE WHEN Status = 4 THEN 1 ELSE 0 END) as Dropped,
                 SUM(CASE WHEN Status = 2 AND MediaType = 'Game' THEN 1 ELSE 0 END) as CompletedGames,
                 SUM(CASE WHEN Status = 2 AND MediaType = 'Book'{bookExclusion} THEN 1 ELSE 0 END) as CompletedBooks,
                 SUM(CASE WHEN Status = 2 AND MediaType = 'Movie' THEN 1 ELSE 0 END) as CompletedMovies,
                 SUM(CASE WHEN MediaType = 'Game' THEN COALESCE(HoursPlayed, 0) ELSE 0 END) as TotalHoursPlayed,
                 SUM(CASE WHEN MediaType = 'Book' THEN COALESCE(CurrentPage, 0) ELSE 0 END) as TotalPagesRead,
-                SUM(CASE WHEN MediaType = 'Manga' THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead
+                SUM(CASE WHEN MediaType IN ('Manga', 'Book') THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead
             FROM MediaItems
             """,
             parameters);
@@ -66,12 +69,40 @@ public sealed class GetMediaStatsHandler(
         var totalEpisodesWatched = await conn.ExecuteScalarAsync<int?>(
             "SELECT COALESCE(SUM(CurrentEpisode), 0) FROM TvSeasons");
 
+        if (await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne
+            && await db.GetAllFranchisesAsync(ct) is { Count: > 0 } franchises)
+        {
+            var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+            var titles = FranchiseStatistics.ProjectTitles(items, franchises);
+            var completed = titles.Where(item => item.Status == MediaStatus.Completed).ToArray();
+            HashSet<Guid>? visibleBooks = null;
+            if (bookSubcategories.Count > 0)
+            {
+                var matchingBooks = await db.LoadMediaItemsAsync("book", null, null, null, null, null, ct,
+                    excludeSubcategories: bookSubcategories, includeDetailBlobs: false, unbounded: true);
+                visibleBooks = matchingBooks.Select(item => item.FranchiseId ?? item.Id).ToHashSet();
+            }
+
+            totals ??= new MediaStatsRow();
+            totals.Total = titles.Count;
+            totals.Completed = completed.Length;
+            totals.InProgress = titles.Count(item => item.Status == MediaStatus.InProgress);
+            totals.Planned = titles.Count(item => item.Status == MediaStatus.Planned);
+            totals.CompletedGames = completed.Count(item => item is VideoGame);
+            totals.CompletedBooks = completed.Count(item => item is Book && (visibleBooks?.Contains(item.Id) ?? true));
+            totals.CompletedMovies = completed.Count(item => item is Movie);
+            totals.OnHold = titles.Count(item => item.Status == MediaStatus.OnHold);
+            totals.Dropped = titles.Count(item => item.Status == MediaStatus.Dropped);
+        }
+
         var stats = new MediaStatsDto
         {
             TotalItems = totals?.Total ?? 0L,
             CompletedItems = totals?.Completed ?? 0,
             InProgressItems = totals?.InProgress ?? 0,
             PlannedItems = totals?.Planned ?? 0,
+            OnHoldItems = totals?.OnHold ?? 0,
+            DroppedItems = totals?.Dropped ?? 0,
             CompletedGamesCount = totals?.CompletedGames ?? 0,
             CompletedBooksCount = totals?.CompletedBooks ?? 0,
             CompletedMoviesCount = totals?.CompletedMovies ?? 0,
@@ -119,8 +150,14 @@ public sealed class GetMediaStatsHandler(
         bool needTasteProfile,
         CancellationToken ct)
     {
+        var groupAsOne = await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne;
         var advKey = onlyCompleted ? AdvancedStatsCalculator.CacheKeyCompleted : AdvancedStatsCalculator.CacheKeyAll;
         var tpKey = onlyCompleted ? TasteProfileCalculator.CacheKeyCompleted : TasteProfileCalculator.CacheKeyAll;
+        if (!groupAsOne)
+        {
+            advKey += ":members";
+            tpKey += ":members";
+        }
 
         if (cache.TryGetValue(advKey, out AdvancedStatsDto? cachedStats) && cachedStats is not null)
         {
@@ -146,6 +183,9 @@ public sealed class GetMediaStatsHandler(
             // Compute both AdvancedStats and TasteProfile from a single 5000+ item DB load so
             // simultaneous StatsView requests or tab switches never reload all MediaItems twice.
             var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+            var counted = groupAsOne
+                ? FranchiseStatistics.ProjectTitles(items, await db.GetAllFranchisesAsync(ct))
+                : items;
             var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
 
             if (!hasStats)
@@ -157,7 +197,8 @@ public sealed class GetMediaStatsHandler(
                     events: events,
                     bookPageMinutes: bookMinutes,
                     mangaChapterMinutes: mangaMinutes,
-                    onlyCompleted: onlyCompleted);
+                    onlyCompleted: onlyCompleted,
+                    countedTitles: counted);
                 cache.Set(advKey, cachedStats, TimeSpan.FromMinutes(5));
             }
 
@@ -168,7 +209,8 @@ public sealed class GetMediaStatsHandler(
                     cachedStats!,
                     bookMinutes,
                     mangaMinutes,
-                    onlyCompleted: onlyCompleted);
+                    onlyCompleted: onlyCompleted,
+                    countedTitles: counted);
                 cache.Set(tpKey, cachedProfile, TimeSpan.FromMinutes(5));
             }
 
@@ -252,6 +294,8 @@ public sealed class MediaStatsRow
     public int? Completed { get; set; }
     public int? InProgress { get; set; }
     public int? Planned { get; set; }
+    public int? OnHold { get; set; }
+    public int? Dropped { get; set; }
     public int? CompletedGames { get; set; }
     public int? CompletedBooks { get; set; }
     public int? CompletedMovies { get; set; }

@@ -7,6 +7,7 @@ using System.Text.Json.Serialization.Metadata;
 using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.Storage;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.ApiTokens;
 using MediaTracker.Server.Features.Settings.GetCategoryOrder;
 using MediaTracker.Server.Features.Settings.GenreQuarantine;
@@ -29,7 +30,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.Persistence;
-using MediaTracker.Server.Infrastructure.Persistence.Franchises;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -47,6 +48,26 @@ public static class SettingsEndpoints
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/settings");
+
+        group.MapGet("/", async ([FromServices] AppDbContext db, CancellationToken ct) =>
+            Results.Ok(new FranchiseCountingSettingsDto(await FranchiseCountingSettings.ReadAsync(db, ct))))
+            .WithTags("Настройки / Settings")
+            .WithSummary("Режим подсчёта франшиз");
+
+        group.MapPut("/", async (
+            FranchiseCountingSettingsDto request, [FromServices] AppDbContext db, CancellationToken ct) =>
+        {
+            if (!FranchiseCountingSettings.IsValid(request.FranchiseCountingMode))
+            {
+                return Results.BadRequest(new ApiErrorDetail(
+                    "franchiseCountingMode must be 'GroupAsOne' or 'CountMembers'."));
+            }
+
+            await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
+            return Results.Ok(request);
+        })
+            .WithTags("Настройки / Settings")
+            .WithSummary("Сохранить режим подсчёта франшиз");
 
         group.MapPost("/reset", (
                 ResetDataRequest request,
@@ -83,7 +104,8 @@ public static class SettingsEndpoints
                     ?? BrowserLauncher.DefaultLaunchMode;
                 var closeAction = await AppSettingStore.ReadAsync(db, BrowserLauncher.CloseActionKey, ct)
                     ?? BrowserLauncher.DefaultCloseAction;
-                return Results.Ok(new AppSettingsDto(launchMode, closeAction));
+                return Results.Ok(new AppSettingsDto(launchMode, closeAction,
+                    await FranchiseCountingSettings.ReadAsync(db, ct)));
             })
             .WithTags("Настройки / Settings")
             .WithSummary("Режим запуска интерфейса и действие при закрытии окна");
@@ -105,10 +127,20 @@ public static class SettingsEndpoints
                         "closeAction must be 'minimize_to_tray' or 'exit_all'."));
                 }
 
+                if (request.FranchiseCountingMode is { } mode && !FranchiseCountingSettings.IsValid(mode))
+                {
+                    return Results.BadRequest(new ApiErrorDetail(
+                        "franchiseCountingMode must be 'GroupAsOne' or 'CountMembers'."));
+                }
+
                 await AppSettingStore.SetAsync(db, BrowserLauncher.LaunchModeKey, request.LaunchMode, ct);
                 await AppSettingStore.SetAsync(db, BrowserLauncher.CloseActionKey, request.CloseAction, ct);
+                if (request.FranchiseCountingMode is not null)
+                {
+                    await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
+                }
                 BrowserLauncher.ApplySettings(request.LaunchMode, request.CloseAction);
-                return Results.Ok(request);
+                return Results.Ok(request with { FranchiseCountingMode = await FranchiseCountingSettings.ReadAsync(db, ct) });
             })
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить режим запуска интерфейса и действие при закрытии окна");
@@ -720,14 +752,8 @@ public static class SettingsEndpoints
             .WithSummary("Переиндексировать офлайн-дампы");
 
         group.MapPost("/franchises/reindex", async (
-            [FromServices] AppDbContext db,
-            [FromServices] IFranchiseService franchiseService,
-            CancellationToken ct) =>
-        {
-            var updatedCount = await franchiseService.AutoBackfillFranchisesAsync(db, ct);
-            MediaListCache.Invalidate();
-            return Results.Ok(new FranchiseReindexResponse(updatedCount));
-        })
+            [FromServices] FranchiseGroupingService franchiseService,
+            CancellationToken ct) => TypedResults.Ok(await franchiseService.ScanAsync(ct)))
             .WithTags("Настройки / Settings")
             .WithSummary("Пересканировать франшизы");
 
@@ -994,14 +1020,13 @@ public static class SettingsEndpoints
 public sealed record OfflineModeResponse(bool OfflineMode, bool HasDatabases);
 public sealed record UpdateOfflineModeRequest(bool OfflineMode);
 public sealed record StorageRequest(string Mode, string? CustomPath, bool MigrateExistingData);
-public sealed record AppSettingsDto(string LaunchMode, string CloseAction);
+public sealed record AppSettingsDto(string LaunchMode, string CloseAction, string? FranchiseCountingMode = null);
 public sealed record ToggleSourceRequest(bool Enabled);
 public sealed record UpdateKeyRequest(string? ApiKey);
 
 /// <summary>AOT-safe response for the franchise rescan: anonymous types have no source-gen JSON
 /// metadata, so the first click on "Пересканировать франшизы" died in the serializer under
 /// NativeAOT before this record replaced it.</summary>
-public sealed record FranchiseReindexResponse(int UpdatedCount);
 
 /// <summary>
 /// One flat library row in the privacy-first export. The column names are exactly the aliases

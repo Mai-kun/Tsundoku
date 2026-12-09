@@ -10,6 +10,10 @@ public sealed record MediaStatsDto
 
     public int PlannedItems { get; init; }
 
+    public int OnHoldItems { get; init; }
+
+    public int DroppedItems { get; init; }
+
     public int TotalHoursPlayed { get; init; }
 
     public int TotalPagesRead { get; init; }

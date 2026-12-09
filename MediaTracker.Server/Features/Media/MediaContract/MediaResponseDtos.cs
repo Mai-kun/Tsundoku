@@ -61,7 +61,21 @@ public record MediaListDto
 
     public string? FranchiseName { get; init; }
 
+    public string? FranchiseTitle => FranchiseName;
+
     public int? FranchiseOrder { get; init; }
+
+    public bool IsGroup { get; init; }
+
+    public int? MemberCount { get; init; }
+
+    public IReadOnlyList<string>? CoverUrls { get; init; }
+
+    public DateTime? CompletedAt { get; init; }
+
+    public DateTime? SortActivityDate { get; init; }
+
+    public double? UserRating { get; init; }
 
     public string? Platform { get; init; }
 
@@ -507,7 +521,7 @@ public static class MediaResponseMapper
         CreatedAt = item.CreatedAt,
         UpdatedAt = item.UpdatedAt,
         FranchiseId = item.FranchiseId,
-        FranchiseName = item.Franchise?.Name,
+        FranchiseName = item.Franchise?.CustomTitle ?? item.Franchise?.Name,
         FranchiseOrder = item.FranchiseOrder,
         ExternalId = item.ExternalId,
         ExternalSource = item.ExternalSource,

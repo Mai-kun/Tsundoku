@@ -13,4 +13,5 @@ public sealed record GetMediaListQuery(
     int? Limit = null,
     int? Offset = null,
     /// <summary>Id вынесенной подкатегории навигации ("comics"); тип берётся из её конфигурации.</summary>
-    string? SubId = null);
+    string? SubId = null,
+    bool? IncludeGroupMembers = null);

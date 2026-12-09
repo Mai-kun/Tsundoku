@@ -1,10 +1,8 @@
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.External.GetExternalRelations;
+using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.MediaContract;
-using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
-using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Tmdb;
 using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Media.GetRecommendations;
@@ -31,8 +29,7 @@ public interface IGetRecommendationsHandler
 /// </summary>
 public sealed class GetRecommendationsHandler(
     AppDbContext db,
-    IGetExternalRelationsHandler relations,
-    TmdbRelationService tmdbRelations) : IGetRecommendationsHandler
+    IGetExternalRelationsHandler relations) : IGetRecommendationsHandler
 {
     public async Task<Result<IReadOnlyList<ExternalRecommendationDto>>> HandleAsync(
         GetRecommendationsCommand command,
@@ -56,8 +53,15 @@ public sealed class GetRecommendationsHandler(
                 MediaJsonCache.Deserialize<ExternalRecommendationDto>(item.RecommendationsJson));
         }
 
-        var mediaType = ResolveMediaType(item);
-        var recommendations = await FetchAsync(item, command.Source, mediaType, ct);
+        var fetched = await relations.HandleAsync(
+            new GetExternalRelationsQuery(AggregatorTypes.Resolve(item), item.ExternalId, item.Title,
+                command.Source, "recommendations") { LibraryItem = item }, ct);
+        if (!fetched.TryGetValue(out var found))
+        {
+            return Result<IReadOnlyList<ExternalRecommendationDto>>.Failure(fetched.Error!);
+        }
+
+        IReadOnlyList<ExternalRecommendationDto> recommendations = [.. found.Select(ToRecommendation)];
 
         // An empty result is stored too. Without the timestamp it would leave the row looking never
         // fetched, and every later open would re-ask a source that has nothing to give.
@@ -65,66 +69,6 @@ public sealed class GetRecommendationsHandler(
         await db.UpdateMediaItemAsync(item, ct);
 
         return Result<IReadOnlyList<ExternalRecommendationDto>>.Success(recommendations);
-    }
-
-    /// <summary>
-    /// Which provider family answers this item. There is no anime entity type in this model: an anime is
-    /// a Movie or TvShow flagged <c>IsAnime</c>, so the raw type alone would send every anime to TMDb and
-    /// leave AniList unreachable for the one source that is actually best at it. This mirrors the bucket
-    /// the client derives when it lists the sources for an item.
-    /// </summary>
-    private static string ResolveMediaType(MediaItem item) =>
-        item is Movie { IsAnime: true } or TvShow { IsAnime: true }
-            ? "anime"
-            : MediaResponseMapper.GetType(item);
-
-    private async Task<IReadOnlyList<ExternalRecommendationDto>> FetchAsync(
-        MediaItem item,
-        string? source,
-        string mediaType,
-        CancellationToken ct)
-    {
-        // anime/manga go to AniList and films/series to TMDb, the same split the Related tab uses;
-        // games have no AniList/TMDb equivalent and are answered by the relations handler's RAWG branch.
-        if (mediaType is "anime" or "manga")
-        {
-            var result = await relations.HandleAsync(
-                new GetExternalRelationsQuery(
-                    mediaType,
-                    item.ExternalId,
-                    item.Title,
-                    source,
-                    "recommendations"),
-                ct);
-
-            return result.TryGetValue(out var found)
-                ? [.. found.Select(ToRecommendation)]
-                : [];
-        }
-
-        if (mediaType is "movie" or "tvshow")
-        {
-            var items = await tmdbRelations.GetRecommendationsAsync(
-                item.ExternalId,
-                item.Title,
-                mediaType == "movie" ? "movie" : "tv",
-                ct);
-
-            return [.. items.Select(item => new ExternalRecommendationDto(
-                item.Id,
-                item.Title,
-                item.CoverUrl,
-                item.Score,
-                "TMDb"))];
-        }
-
-        var games = await relations.HandleAsync(
-            new GetExternalRelationsQuery(mediaType, item.ExternalId, item.Title, source, "recommendations"),
-            ct);
-
-        return games.TryGetValue(out var foundGames)
-            ? [.. foundGames.Select(ToRecommendation)]
-            : [];
     }
 
     private static ExternalRecommendationDto ToRecommendation(ExternalRelationDto relation) =>

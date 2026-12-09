@@ -393,7 +393,7 @@ public class DomainRulesCoverageTests
             WatchedOn = "Kinopoisk",
             UserPlatform = "Readmanga",
             FranchiseOrder = 3,
-            RelatedMediaJson = "rel",
+            RelatedMediaJson = """[{"id":"rel","title":"Related Title","type":"manga","rawRelationType":"SEQUEL"}]""",
             RelatedSource = "anilist",
             AchievementsJson = "ach2",
             RecommendationsJson = "rec",
@@ -423,8 +423,8 @@ public class DomainRulesCoverageTests
         manga.UnlockedAchievements.Should().Be("ach");
         manga.WatchedOn.Should().Be("Kinopoisk");
         manga.UserPlatform.Should().Be("Readmanga");
-        manga.FranchiseOrder.Should().Be(3);
-        manga.RelatedMediaJson.Should().Be("rel");
+        manga.FranchiseOrder.Should().BeNull();
+        manga.RelatedMediaJson.Should().Contain("\"media\":");
         manga.RelatedSource.Should().Be("anilist");
         manga.AchievementsJson.Should().Be("ach2");
         manga.RecommendationsJson.Should().Be("rec");

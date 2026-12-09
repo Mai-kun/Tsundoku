@@ -7,6 +7,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.CreateMedia;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -34,7 +35,8 @@ public sealed class CreateMediaHandler(
     IImageStorageService imageStorage,
     IFranchiseService franchiseService,
     IJobManager jobs,
-    IMemoryCache cache) : ICreateMediaHandler
+    IMemoryCache cache,
+    FranchiseGroupingService? grouping = null) : ICreateMediaHandler
 {
     public async Task<Result<MediaDetailDto>> HandleAsync(CreateMediaCommand command, CancellationToken ct)
     {
@@ -87,8 +89,6 @@ public sealed class CreateMediaHandler(
 
         MediaCollectionSeeder.SeedPlaceholderSeasons(item, request);
 
-        await franchiseService.LinkFranchiseOnCreateAsync(db, item, request.FranchiseName, ct);
-
         item.LastActivityAt = DateTime.UtcNow;
 
         await db.InsertMediaItemAsync(item, ct);
@@ -106,6 +106,9 @@ public sealed class CreateMediaHandler(
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);
         MediaListCache.Invalidate();
+
+        if (grouping is not null && duplicate is null)
+            await grouping.SuggestForAsync([item.Id], ct);
 
         if (deferEnrichment)
         {

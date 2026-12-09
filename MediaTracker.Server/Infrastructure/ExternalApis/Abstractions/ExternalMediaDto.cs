@@ -123,6 +123,8 @@ public sealed record ExternalRelationDto(string RelationType, ExternalMediaDto M
 
 public sealed record ExternalMediaDto
 {
+    public string? SeriesTitle { get; init; }
+
     public required string ExternalId { get; init; }
 
     public required string Title { get; init; }

@@ -135,6 +135,7 @@ public static class MediaMerger
             Volumes = primary.Volumes is > 0 ? primary.Volumes : fallback.Volumes,
             TotalCount = primary.TotalCount is > 0 ? primary.TotalCount : fallback.TotalCount,
             Author = FirstNonEmpty(primary.Author, fallback.Author),
+            SeriesTitle = FirstNonEmpty(primary.SeriesTitle, fallback.SeriesTitle),
             Studio = FirstNonEmpty(primary.Studio, fallback.Studio),
             // Cast and trailer come only from the sources that track them (TMDb, AniList); the IMDb
             // suggestion endpoint has neither, so the primary side was always null and the merge used

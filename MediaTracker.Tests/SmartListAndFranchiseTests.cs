@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Lists;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Persistence.Franchises;
+using MediaTracker.Server.Features.Franchises;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -124,7 +125,7 @@ public class SmartListAndFranchiseTests
         new FranchiseService().InferFranchiseName(title).Should().Be(expected);
 
     [Fact]
-    public async Task AutoBackfill_ShouldGroupSiblingsAndSkipLonelyTitles()
+    public async Task Scan_ShouldSuggestSiblingsAndSkipLonelyTitles()
     {
         using var db = CreateContext();
         db.MediaItems.AddRange(
@@ -133,7 +134,10 @@ public class SmartListAndFranchiseTests
             new Movie { Title = "One and only" });
         await db.SaveChangesAsync();
 
-        await new FranchiseService().AutoBackfillFranchisesAsync(db);
+        var service = new FranchiseGroupingService(db);
+        await service.ScanAsync(default);
+        var suggestion = (await service.GetSuggestionsAsync(default)).Suggestions.Single();
+        (await service.AcceptAsync(suggestion.Id, default)).IsSuccess.Should().BeTrue();
 
         var franchise = db.Franchises.FirstOrDefault(f => f.Name.StartsWith("Mass Effect"));
         franchise.Should().NotBeNull();
@@ -142,41 +146,35 @@ public class SmartListAndFranchiseTests
     }
 
     [Fact]
-    public async Task LinkFranchiseOnCreate_ShouldReuseExistingFranchise()
+    public async Task NewTitleSuggestion_CanTargetAnExistingFranchise()
     {
         using var db = CreateContext();
-        var existing = new Franchise { Name = "Naruto" };
-        db.Franchises.Add(existing);
+        var first = new Manga { Title = "Naruto: Part 1", Author = "Kishimoto" };
+        var second = new Manga { Title = "Naruto: Part 2", Author = "Kishimoto" };
+        db.MediaItems.AddRange(first, second);
+        await db.SaveChangesAsync();
+
+        var service = new FranchiseGroupingService(db);
+        var selected = await service.CreateAsync(new([first.Id, second.Id]), default);
+        selected.IsSuccess.Should().BeTrue();
         var item = new Manga { Title = "Naruto: Side Story", Author = "Kishimoto" };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
-
-        await new FranchiseService().LinkFranchiseOnCreateAsync(db, item, null);
-
-        item.FranchiseId.Should().Be(existing.Id);
-
-        // Empty input is a no-op
-        var orphan = new Movie { Title = "Random" };
-        db.MediaItems.Add(orphan);
-        await db.SaveChangesAsync();
-        db.ChangeTracker.Clear();
-        var reloaded = db.MediaItems.Single(m => m.Id == orphan.Id);
-        await new FranchiseService().LinkFranchiseOnCreateAsync(db, reloaded, "   ");
-        reloaded.FranchiseId.Should().BeNull();
+        await db.InsertMediaItemAsync(item);
+        await service.SuggestForAsync([item.Id], default);
+        (await service.GetSuggestionsAsync(default)).Suggestions.Single().TargetFranchiseId.Should().Be(selected.Value);
+        (await db.LoadMediaItemAsync(item.Id))!.FranchiseId.Should().BeNull();
     }
 
     [Fact]
-    public async Task LinkFranchiseOnCreate_ShouldCreateFranchise_WhenRequestedName()
+    public async Task CreateFranchise_PersistsRequestedCustomTitle()
     {
         using var db = CreateContext();
-        var item = new Movie { Title = "Inception" };
-        db.MediaItems.Add(item);
+        var first = new Movie { Title = "Inception" };
+        var second = new Movie { Title = "Interstellar" };
+        db.MediaItems.AddRange(first, second);
         await db.SaveChangesAsync();
 
-        await new FranchiseService().LinkFranchiseOnCreateAsync(db, item, "Nolan Universe");
-
-        item.FranchiseId.Should().NotBeNull();
-        await db.SaveChangesAsync();
-        db.Franchises.Should().Contain(f => f.Name == "Nolan Universe");
+        var service = new FranchiseGroupingService(db);
+        (await service.CreateAsync(new([first.Id, second.Id], "Nolan Universe"), default)).IsSuccess.Should().BeTrue();
+        (await db.GetAllFranchisesAsync()).Should().Contain(f => f.CustomTitle == "Nolan Universe");
     }
 }

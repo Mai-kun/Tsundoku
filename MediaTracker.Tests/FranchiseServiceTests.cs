@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -47,7 +48,7 @@ public class FranchiseServiceTests
         new FranchiseService().ExtractBaseTitle(title).Should().Be(expected);
 
     [Fact]
-    public async Task AutoBackfill_ShouldMergeCrossLanguageSeasonsInChronologicalOrder()
+    public async Task Accept_ShouldGroupSuggestedCrossLanguagePartsInChronologicalOrder()
     {
         using var db = CreateContext();
         db.MediaItems.AddRange(
@@ -67,12 +68,13 @@ public class FranchiseServiceTests
             });
         await db.SaveChangesAsync();
 
-        var updated = await new FranchiseService().AutoBackfillFranchisesAsync(db);
-
-        updated.Should().Be(2);
+        var service = new FranchiseGroupingService(db);
+        (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(1);
+        var pending = (await service.GetSuggestionsAsync(default)).Suggestions.Single();
+        (await service.AcceptAsync(pending.Id, default)).IsSuccess.Should().BeTrue();
         var franchises = await db.GetAllFranchisesAsync();
         franchises.Should().ContainSingle(f => f.Name == "Noragami");
-        var franchise = franchises.Single(f => f.Name == "Noragami");
+        var franchise = franchises.Single();
 
         var first = db.MediaItems.Single(m => m.Title == "Бездомный бог");
         var second = db.MediaItems.Single(m => m.Title == "Noragami Aragoto");
@@ -83,7 +85,7 @@ public class FranchiseServiceTests
     }
 
     [Fact]
-    public async Task AutoBackfill_ShouldOrderPartsBySequelGraph()
+    public async Task Scan_ShouldUseCachedSequelGraphAcrossUnrelatedTitles()
     {
         using var db = CreateContext();
         db.MediaItems.AddRange(
@@ -95,18 +97,14 @@ public class FranchiseServiceTests
             new Manga { Title = "Beta Saga" });
         await db.SaveChangesAsync();
 
-        await new FranchiseService().AutoBackfillFranchisesAsync(db);
-
-        db.MediaItems.Single(m => m.Title == "Alpha Saga").FranchiseOrder.Should().Be(1);
-        db.MediaItems.Single(m => m.Title == "Beta Saga").FranchiseOrder.Should().Be(2);
-
-        var franchiseId = db.MediaItems.Single(m => m.Title == "Alpha Saga").FranchiseId;
-        franchiseId.Should().NotBeNull();
-        db.MediaItems.Single(m => m.Title == "Beta Saga").FranchiseId.Should().Be(franchiseId);
+        var service = new FranchiseGroupingService(db);
+        (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(1);
+        (await service.GetSuggestionsAsync(default)).Suggestions.Single().MatchConfidence.Should().Be(100);
+        db.MediaItems.ToList().Should().OnlyContain(item => item.FranchiseId == null);
     }
 
     [Fact]
-    public async Task AutoBackfill_ShouldMergeSplitFranchisesIntoOne()
+    public async Task Scan_ShouldPreserveSeparatelyConfirmedFranchises()
     {
         using var db = CreateContext();
         var splitA = new Franchise { Id = Guid.NewGuid(), Name = "Split A" };
@@ -119,16 +117,15 @@ public class FranchiseServiceTests
             new Manga { Title = "Long Series: Part 2", FranchiseId = splitB.Id });
         await db.SaveChangesAsync();
 
-        await new FranchiseService().AutoBackfillFranchisesAsync(db);
+        (await new FranchiseGroupingService(db).ScanAsync(default)).SuggestionsCreated.Should().Be(0);
 
         var items = db.MediaItems.ToList();
-        items.Should().OnlyContain(m => m.FranchiseId == items[0].FranchiseId);
-        // The merged franchises collapse into a single surviving row.
-        (await db.GetAllFranchisesAsync()).Should().ContainSingle();
+        items.Select(item => item.FranchiseId).Should().BeEquivalentTo(new Guid?[] { splitA.Id, splitB.Id });
+        (await db.GetAllFranchisesAsync()).Should().HaveCount(2);
     }
 
     [Fact]
-    public async Task LinkFranchiseOnCreate_ShouldJoinRelativesFranchise()
+    public async Task AddingNewTitle_ShouldSuggestWithoutGroupingIt()
     {
         using var db = CreateContext();
         var existing = new Manga
@@ -140,14 +137,11 @@ public class FranchiseServiceTests
         await db.SaveChangesAsync();
 
         var newcomer = new Manga { Title = "Noragami Aragoto", RomajiTitle = "Noragami Aragoto" };
-        await new FranchiseService().LinkFranchiseOnCreateAsync(db, newcomer, null);
-
-        // The service mutates the persisted rows, so assert against what the database now holds.
-        var rows = (await db.LoadMediaItemsAsync(null, null, null, null, null, null, CancellationToken.None)).ToList();
-        var existingRow = rows.Single(m => m.Title == "Noragami");
-        newcomer.FranchiseId.Should().NotBeNull();
-        existingRow.FranchiseId.Should().Be(newcomer.FranchiseId);
-        newcomer.FranchiseOrder.Should().Be(2);
-        existingRow.FranchiseOrder.Should().Be(1);
+        await db.InsertMediaItemAsync(newcomer);
+        var service = new FranchiseGroupingService(db);
+        await service.SuggestForAsync([newcomer.Id], default);
+        (await service.GetSuggestionsAsync(default)).Suggestions.Single().MemberItemIds
+            .Should().BeEquivalentTo(new[] { existing.Id, newcomer.Id });
+        (await db.LoadAllMediaItemsAsync()).Should().OnlyContain(item => item.FranchiseId == null);
     }
 }

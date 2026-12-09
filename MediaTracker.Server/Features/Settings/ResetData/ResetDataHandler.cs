@@ -87,6 +87,8 @@ public sealed class ResetDataHandler(
             await conn.ExecuteAsync("DELETE FROM MangaVolumes;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM Goals;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM UnknownGenreTags;", transaction: tx);
+            await conn.ExecuteAsync("DELETE FROM FranchisePendingSuggestions;", transaction: tx);
+            await conn.ExecuteAsync("DELETE FROM FranchiseSuggestionBlacklist;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM MediaItems;", transaction: tx);
             await conn.ExecuteAsync("DELETE FROM Franchises;", transaction: tx);
 

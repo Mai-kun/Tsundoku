@@ -1,6 +1,14 @@
+using System.Data;
+using System.Net;
+using System.Text.Json;
+using Dapper;
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis;
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Rules;
+using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Kitsu;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaDex;
@@ -8,6 +16,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaUpdates;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Shikimori;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Tmdb;
+using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.External.GetExternalRelations;
@@ -17,7 +26,12 @@ public sealed record GetExternalRelationsQuery(
     string? ExternalId,
     string? Title,
     string? Source,
-    string? Kind);
+    string? Kind,
+    Guid? MediaId = null,
+    string? ExternalSource = null)
+{
+    public MediaItem? LibraryItem { get; init; }
+}
 
 public interface IGetExternalRelationsHandler
 {
@@ -26,18 +40,12 @@ public interface IGetExternalRelationsHandler
         CancellationToken ct);
 }
 
-/// <summary>
-/// One endpoint behind the "load related from [source]" dropdown. Games go to RAWG, films and series
-/// to TMDb, and anime/manga to AniList — except the sources that answer relations natively
-/// (MangaDex, Kitsu, Shikimori, MangaUpdates), which are caught before the AniList catch-all because
-/// they own id spaces AniList cannot resolve. Every source answers in the same shape so the tab
-/// maps one type instead of one per provider.
-/// </summary>
 public sealed class GetExternalRelationsHandler(
     RawgGameService gameService,
     TmdbRelationService tmdbRelations,
     IMetadataProviderResolver providerResolver,
-    IMemoryCache cache) : IGetExternalRelationsHandler
+    IMemoryCache cache,
+    AppDbContext db) : IGetExternalRelationsHandler
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
 
@@ -45,182 +53,220 @@ public sealed class GetExternalRelationsHandler(
         GetExternalRelationsQuery query,
         CancellationToken ct)
     {
-        var wantsRecommendations = string.Equals(
-            query.Kind,
-            "recommendations",
-            StringComparison.OrdinalIgnoreCase);
+        var source = NormalizeSource(query.Source);
+        var type = NormalizeType(query.Type, source);
+        var item = query.LibraryItem;
+        if (item is null && query.MediaId is { } mediaId)
+        {
+            item = await db.LoadMediaItemAsync(mediaId, ct);
+            if (item is null)
+            {
+                return Result<IReadOnlyList<ExternalRelationDto>>.Failure(Error.NotFound("Library item was not found."));
+            }
+        }
 
-        // Relations/recommendations are pure upstream reads: a 10-minute cache keeps re-opening the
-        // Related tab (and duplicated panel fetches) from re-paying the AniList rate limit.
-        var cacheKey = $"ext-relations:{(wantsRecommendations ? "recs" : "rel")}:{query.Type?.ToLowerInvariant()}:{query.Source?.ToLowerInvariant()}:{query.ExternalId}:{query.Title?.ToLowerInvariant()}";
+        item ??= await FindLegacyItemAsync(query, type, ct);
+        if (item is not null)
+        {
+            type = AggregatorTypes.Resolve(item);
+        }
+
+        var kind = query.Kind?.Trim().ToLowerInvariant() ?? "related";
+        source = source.Length == 0 ? DefaultSource(type) : source;
+        if (source == "steam" && type == "game")
+        {
+            source = "rawg";
+        }
+
+        var externalId = ResolveExternalId(query, item, source);
+        var title = item?.Title ?? query.Title;
+        if (source == "rawg")
+        {
+            title = SteamTitleRules.CleanSteamTitle(title);
+        }
+        else if (source == "tmdb")
+        {
+            title = string.IsNullOrWhiteSpace(item?.OriginalTitle) ? title?.Trim() : item.OriginalTitle.Trim();
+        }
+
+        var releaseYear = item?.ReleaseYear;
+        var cacheKey = ("external-relations", kind, type, source, externalId, title, releaseYear);
         if (cache.TryGetValue(cacheKey, out IReadOnlyList<ExternalRelationDto>? cached) && cached is not null)
         {
             return Result<IReadOnlyList<ExternalRelationDto>>.Success(cached);
         }
 
-        var result = await FetchUncachedAsync(query, wantsRecommendations, ct);
-        cache.Set(cacheKey, result, CacheDuration);
-        return Result<IReadOnlyList<ExternalRelationDto>>.Success(result);
+        try
+        {
+            var related = await FetchAsync(type, source, externalId, title, releaseYear, kind, ct);
+            cache.Set(cacheKey, related, CacheDuration);
+            return Result<IReadOnlyList<ExternalRelationDto>>.Success(related);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return Result<IReadOnlyList<ExternalRelationDto>>.Success([]);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+            || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            var detail = ex is HttpRequestException { StatusCode: { } status }
+                ? $" (HTTP {(int)status})"
+                : string.Empty;
+            return Result<IReadOnlyList<ExternalRelationDto>>.Failure(
+                Error.Unavailable($"Could not load relations from {source}{detail}."));
+        }
     }
 
-    private async Task<IReadOnlyList<ExternalRelationDto>> FetchUncachedAsync(
-        GetExternalRelationsQuery query, bool wantsRecommendations, CancellationToken ct)
+    private static string? ResolveExternalId(GetExternalRelationsQuery query, MediaItem? item, string source)
     {
-        // MangaDex has to be caught before the AniList branch below: for a manga it would otherwise
-        // swallow the pick and look a MangaDex uuid up on AniList, where it matches nothing.
-        // Recommendations stay with AniList — MangaDex has no recommendations endpoint, and the
-        // relations list is not a recommendation feed.
-        if (!wantsRecommendations && Mentions(query.Source, MangaDexMetadataProvider.Source.Id))
+        if (item is not null)
         {
-            if (providerResolver.Resolve(query.Type ?? "manga", MangaDexMetadataProvider.Source.Id)
-                is not MangaDexMetadataProvider mangaDex)
+            var linked = LinkedSourceCatalog.GetFor(item).FirstOrDefault(candidate =>
+                candidate.ExternalId.Length > 0 && NormalizeSource(candidate.Source) == source);
+            if (linked is not null)
             {
-                return [];
+                return linked.ExternalId;
             }
 
-            var relations = await mangaDex.GetRelationsAsync(
-                query.ExternalId, ct, query.Title);
-
-            return [.. relations];
+            return NormalizeSource(item.ExternalSource) == source
+                ? LinkedSourceCatalog.NormalizeExternalId(source, item.ExternalId)
+                : null;
         }
 
-        // Kitsu is caught before the AniList catch-all too: its id space is its own, and its
-        // media-relationships table answers the whole relation list in one request.
-        if (!wantsRecommendations && Mentions(query.Source, KitsuMetadataProvider.Source.Id))
-        {
-            var kitsuType = query.Type is "anime" ? "anime" : "manga";
-            if (providerResolver.Resolve(kitsuType, KitsuMetadataProvider.Source.Id)
-                is not KitsuMetadataProvider kitsu)
-            {
-                return [];
-            }
+        return NormalizeSource(query.ExternalSource) == source
+            ? LinkedSourceCatalog.NormalizeExternalId(source, query.ExternalId)
+            : null;
+    }
 
-            return await kitsu.GetRelationsAsync(query.ExternalId, ct, query.Title);
+    /// <summary>Older detail clients send the card's title and primary ID without identifying its source.</summary>
+    private async Task<MediaItem?> FindLegacyItemAsync(GetExternalRelationsQuery query, string type, CancellationToken ct)
+    {
+        if (query.MediaId is not null || string.IsNullOrWhiteSpace(query.Title))
+        {
+            return null;
         }
 
-        // Shikimori is caught before the AniList catch-all too: it serves its own /related tree
-        // (animes, mangas, ranobe) with the neighbour inlined in every row, and its ids share
-        // MyAnimeList's space — the AniList detour answered relations Shikimori hosts natively,
-        // with one more upstream in the path and nothing to show for it.
-        if (!wantsRecommendations && Mentions(query.Source, ShikimoriMetadataProvider.Source.Id))
+        var conn = db.Connection;
+        if (conn.State != ConnectionState.Open)
         {
-            if (providerResolver.Resolve(query.Type ?? "anime", ShikimoriMetadataProvider.Source.Id)
-                is not ShikimoriMetadataProvider shikimori)
-            {
-                return [];
-            }
-
-            return await shikimori.GetRelationsAsync(query.ExternalId, query.Type, ct);
+            await conn.OpenAsync(ct);
         }
 
-        // MangaUpdates carries its relations inline in the series details answer and owns its id
-        // space, so the AniList catch-all below would look those ids up on the wrong site entirely.
-        if (!wantsRecommendations && Mentions(query.Source, MangaUpdatesMetadataProvider.Source.Id))
+        var matches = (await conn.QueryAsync<string>("""
+            SELECT Id FROM MediaItems
+            WHERE (CASE WHEN Movie_IsAnime = 1 OR TvShow_IsAnime = 1 THEN 'anime' ELSE lower(MediaType) END) = @type
+              AND (@externalId IS NULL OR ExternalId = @externalId)
+              AND (@title = Title COLLATE NOCASE OR @title = OriginalTitle COLLATE NOCASE
+                   OR @title = Manga_RomajiTitle COLLATE NOCASE OR @title = Movie_RomajiTitle COLLATE NOCASE
+                   OR @title = TvShow_RomajiTitle COLLATE NOCASE)
+            LIMIT 2;
+            """, new
         {
-            if (providerResolver.Resolve(query.Type ?? "manga", MangaUpdatesMetadataProvider.Source.Id)
-                is not MangaUpdatesMetadataProvider mangaUpdates)
-            {
-                return [];
-            }
+            externalId = string.IsNullOrWhiteSpace(query.ExternalId) ? null : query.ExternalId,
+            title = query.Title.Trim(),
+            type,
+        })).ToList();
 
-            return await mangaUpdates.GetRelationsAsync(query.ExternalId, ct);
+        return matches is [var match] && Guid.TryParse(match, out var id)
+            ? await db.LoadMediaItemAsync(id, ct)
+            : null;
+    }
+
+    private async Task<IReadOnlyList<ExternalRelationDto>> FetchAsync(
+        string type, string source, string? externalId, string? title, int? releaseYear, string kind, CancellationToken ct)
+    {
+        var wantsRecommendations = kind == "recommendations";
+        if (source == "rawg" && type == "game")
+        {
+            var games = wantsRecommendations
+                ? await gameService.GetRecommendationsAsync(externalId, title, null, null, ct)
+                : await gameService.GetRelatedAsync(externalId, title, null, null, ct, releaseYear);
+            return [.. games.Select(game => new ExternalRelationDto(
+                wantsRecommendations ? "OTHER" : RelatedMediaCache.GameSeries,
+                new ExternalMediaDto
+                {
+                    ExternalId = game.Id,
+                    Title = game.Title,
+                    CoverUrl = game.CoverUrl,
+                    ReleaseDate = game.ReleaseDate,
+                    Rating = game.Score,
+                    Type = "game",
+                    ExternalSource = "rawg",
+                }))];
         }
 
-        var isAnimeOrManga = query.Type is "anime" or "manga"
-            || Mentions(query.Source, "anilist")
-            || Mentions(query.Source, "shikimori");
-
-        // The frontend sends the bucket it used to pick sources from, so a film flagged as anime lands
-        // on AniList exactly like it did when the browser issued the query itself.
-        if (isAnimeOrManga && !Mentions(query.Source, MangaDexMetadataProvider.Source.Id))
+        if (source == "tmdb" && type is "movie" or "tvshow")
         {
-            var resolvedType = query.Type is "manga" ? "manga" : "anime";
-            if (providerResolver.Resolve(resolvedType, AniListMetadataProvider.Source.Id)
-                is not AniListMetadataProvider aniList)
-            {
-                return [];
-            }
+            return await tmdbRelations.GetRelatedAsync(externalId, title, type == "tvshow" ? "tv" : type,
+                wantsRecommendations, kind == "series", releaseYear, ct);
+        }
 
-            // Every anime/manga source in the dropdown stores someone else's id: Shikimori stores
-            // MyAnimeList ids, so only a literal AniList pick is an AniList id. A MAL-shaped id sent
-            // as an AniList id silently matches the wrong title.
-            var idIsMal = !Mentions(query.Source, AniListMetadataProvider.Source.Id);
+        if (string.IsNullOrWhiteSpace(externalId))
+        {
+            return [];
+        }
 
+        var provider = providerResolver.Resolve(type, source);
+        if (provider is AniListMetadataProvider aniList && source == "anilist")
+        {
             if (wantsRecommendations)
             {
-                var recommendations = await aniList.GetRecommendationsAsync(
-                    query.ExternalId, idIsMal, query.Title, ct);
-
-                return [.. recommendations.Select(ToRelation)];
+                var recommendations = await aniList.GetRecommendationsAsync(externalId, false, null, ct);
+                return [.. recommendations.Select(recommendation => new ExternalRelationDto(
+                    "OTHER",
+                    new ExternalMediaDto
+                    {
+                        ExternalId = recommendation.Id,
+                        Title = recommendation.Title,
+                        CoverUrl = recommendation.CoverUrl,
+                        Rating = recommendation.Rating,
+                        Type = type,
+                        ExternalSource = recommendation.Source,
+                    }))];
             }
 
-            return await aniList.GetRelationsAsync(query.ExternalId, idIsMal, query.Title, ct);
+            return await aniList.GetRelationsAsync(externalId, false, null, ct);
         }
 
-        // The source is an explicit user pick, so an unrecognised one is an empty result rather than
-        // a silent substitution from some other provider.
-        if (Mentions(query.Source, "rawg") || Mentions(query.Source, "steam"))
+        if (wantsRecommendations)
         {
-            var items = wantsRecommendations
-                ? await gameService.GetRecommendationsAsync(
-                    null, query.Title, query.Source, query.ExternalId, ct)
-                : await gameService.GetRelatedAsync(
-                    null, query.Title, query.Source, query.ExternalId, ct);
-
-            return [.. items.Select(item => ToRelation(item, "OTHER", "game", query.Source))];
+            return [];
         }
 
-        if (Mentions(query.Source, "tmdb") || Mentions(query.Source, "movie database"))
+        return (source, provider) switch
         {
-            var mediaType = query.Type == "movie" ? "movie" : "tv";
-            var items = wantsRecommendations
-                ? await tmdbRelations.GetRecommendationsAsync(query.ExternalId, query.Title, mediaType, ct)
-                : await tmdbRelations.GetRelatedAsync(query.ExternalId, query.Title, mediaType, ct);
-
-            return [.. items.Select(item => ToRelation(item, "SIMILAR", mediaType, query.Source))];
-        }
-
-        return [];
+            ("mangadex", MangaDexMetadataProvider mangaDex) => await mangaDex.GetRelationsAsync(externalId, ct),
+            ("kitsu", KitsuMetadataProvider kitsu) => await kitsu.GetRelationsAsync(externalId, ct),
+            ("shikimori", ShikimoriMetadataProvider shikimori) => await shikimori.GetRelationsAsync(externalId, type, ct),
+            ("mangaupdates", MangaUpdatesMetadataProvider mangaUpdates) => await mangaUpdates.GetRelationsAsync(externalId, ct),
+            _ => [],
+        };
     }
 
-    /// <summary>
-    /// RAWG and TMDb only report an id, a title and a poster. That is not a deficiency to paper over
-    /// here: the fields the tab cannot fill stay null and the tab already tolerates that.
-    /// </summary>
-    /// <summary>
-    /// AniList's recommendation list and its relation list describe the same kind of row, so a
-    /// recommendation is lifted into the shared relation shape rather than adding a second shape the
-    /// client has to special-case.
-    /// </summary>
-    private static ExternalRelationDto ToRelation(ExternalRecommendationDto recommendation) =>
-        new(
-            "OTHER",
-            new ExternalMediaDto
-            {
-                ExternalId = recommendation.Id,
-                Title = recommendation.Title,
-                CoverUrl = recommendation.CoverUrl,
-                Rating = recommendation.Rating,
-                Type = "anime",
-                ExternalSource = recommendation.Source,
-            });
+    private static string NormalizeSource(string? source) =>
+        string.IsNullOrWhiteSpace(source) ? string.Empty : MediaMerger.NormalizeSourceKey(source);
 
-    private static ExternalRelationDto ToRelation(
-        GameRelatedItem item,
-        string relationType,
-        string type,
-        string? source) =>
-        new(relationType, new ExternalMediaDto
+    private static string NormalizeType(string? type, string source) => type?.Trim().ToLowerInvariant() switch
+    {
+        "games" => "game",
+        "movies" => "movie",
+        "tvseries" or "tv" => "tvshow",
+        "books" or "lightnovel" or "ranobe" => "book",
+        null or "" => source switch
         {
-            ExternalId = item.Id,
-            Title = item.Title,
-            CoverUrl = item.CoverUrl,
-            ReleaseDate = item.ReleaseDate,
-            Rating = item.Score,
-            Type = type,
-            ExternalSource = source,
-        });
+            "rawg" or "steam" => "game",
+            "mangadex" or "mangaupdates" => "manga",
+            "tmdb" => "movie",
+            _ => "anime",
+        },
+        var value => value,
+    };
 
-    private static bool Mentions(string? source, string fragment) =>
-        source?.Contains(fragment, StringComparison.OrdinalIgnoreCase) is true;
+    private static string DefaultSource(string type) => type switch
+    {
+        "anime" or "manga" => "anilist",
+        "movie" or "tvshow" => "tmdb",
+        "game" => "rawg",
+        _ => string.Empty,
+    };
 }

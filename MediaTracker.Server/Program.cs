@@ -16,7 +16,6 @@ using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.Logging;
 using MediaTracker.Server.Infrastructure.Persistence;
-using MediaTracker.Server.Infrastructure.Persistence.Franchises;
 using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Infrastructure.Storage;
 using MediaTracker.Server.SelfChecks;
@@ -539,7 +538,6 @@ try
         enableDesktopShell ? "desktop (tray + native ui)" : "headless");
 
     // Headless Kestrel service: kick off the backfill concurrently instead of blocking startup.
-    StartBackgroundFranchiseBackfill(app);
     StartBackgroundOfflineDatabaseImports(app);
     if (enableDesktopShell)
     {
@@ -687,6 +685,7 @@ static AppPaths CreateAppPaths(CommandLineOptions options, bool isDevelopment)
 static void MapAllEndpoints(WebApplication app, DesktopLinks links, AppPaths appPaths)
 {
     app.MapMediaEndpoints();
+    app.MapFranchiseEndpoints();
     app.MapListEndpoints();
     app.MapSeasonEndpoints();
     app.MapExternalMediaEndpoints();
@@ -736,25 +735,6 @@ static async Task InitializeDatabaseAsync(WebApplication app)
     // External cover URLs are kept as the fallback until ImageStorageService successfully downloads
     // and saves a local WebP variant. Nullifying them on startup would wipe covers that can never be
     // restored (offline restart, in-progress import), so this is intentionally not done here.
-}
-
-static void StartBackgroundFranchiseBackfill(WebApplication app)
-{
-    // Fire-and-forget so Kestrel starts listening immediately.
-    _ = Task.Run(async () =>
-    {
-        try
-        {
-            using var bgScope = app.Services.CreateScope();
-            var bgDb = bgScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var bgFranchise = bgScope.ServiceProvider.GetRequiredService<IFranchiseService>();
-            await bgFranchise.AutoBackfillFranchisesAsync(bgDb);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Background franchise auto-backfill failed");
-        }
-    });
 }
 
 static void StartBackgroundOfflineDatabaseImports(WebApplication app)

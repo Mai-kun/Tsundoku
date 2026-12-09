@@ -25,7 +25,10 @@ internal sealed record TmdbItem(
     [property: JsonPropertyName("genres")] List<TmdbNamedItem>? Genres,
     [property: JsonPropertyName("original_language")] string? OriginalLanguage,
     [property: JsonPropertyName("credits")] TmdbCredits? Credits,
-    [property: JsonPropertyName("videos")] TmdbVideos? Videos);
+    [property: JsonPropertyName("videos")] TmdbVideos? Videos,
+    [property: JsonPropertyName("belongs_to_collection")] TmdbNamedItem? BelongsToCollection = null);
+
+internal sealed record TmdbCollection(List<TmdbRelationItem>? Parts);
 
 internal sealed record TmdbVideos([property: JsonPropertyName("results")] List<TmdbVideo>? Results);
 
@@ -62,6 +65,12 @@ internal sealed class TmdbRelationItem
 
     [JsonPropertyName("title")]
     public string? Title { get; set; }
+
+    [JsonPropertyName("original_title")]
+    public string? OriginalTitle { get; set; }
+
+    [JsonPropertyName("original_name")]
+    public string? OriginalName { get; set; }
 
     [JsonPropertyName("poster_path")]
     public string? PosterPath { get; set; }

@@ -6,6 +6,8 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RelinkMedia;
 using MediaTracker.Server.Features.External.TranslateText;
+using MediaTracker.Server.Features.Franchises;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Goals;
 using MediaTracker.Server.Features.History.GetHistoryEvents;
 using MediaTracker.Server.Features.Jobs;
@@ -72,6 +74,28 @@ namespace MediaTracker.Server.Common.Json;
     NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 // --- Minimal API: media contract ---
 [JsonSerializable(typeof(MediaListDto))]
+[JsonSerializable(typeof(Guid[]))]
+[JsonSerializable(typeof(CreateFranchiseRequest))]
+[JsonSerializable(typeof(UpdateFranchiseRequest))]
+[JsonSerializable(typeof(FranchiseIdDto))]
+[JsonSerializable(typeof(FranchiseSuggestionDto))]
+[JsonSerializable(typeof(FranchiseSuggestionsDto))]
+[JsonSerializable(typeof(FranchiseScanResult))]
+[JsonSerializable(typeof(FranchiseSummaryDto))]
+[JsonSerializable(typeof(FranchiseDetailsDto))]
+[JsonSerializable(typeof(FranchiseCoverDto))]
+[JsonSerializable(typeof(FranchiseSynopsisDto))]
+[JsonSerializable(typeof(FranchiseMemberProgressDto))]
+[JsonSerializable(typeof(FranchiseProgressDto))]
+[JsonSerializable(typeof(FranchiseQuoteDto))]
+[JsonSerializable(typeof(FranchiseNoteDto))]
+[JsonSerializable(typeof(FranchiseFileDto))]
+[JsonSerializable(typeof(FranchiseGalleryDto))]
+[JsonSerializable(typeof(FranchiseExternalRatingDto))]
+[JsonSerializable(typeof(FranchiseRecommendationDto))]
+[JsonSerializable(typeof(FranchiseCountingSettingsDto))]
+[JsonSerializable(typeof(AuthorStatDto))]
+[JsonSerializable(typeof(TmdbCollection))]
 [JsonSerializable(typeof(MediaDetailDto))]
 [JsonSerializable(typeof(IReadOnlyList<MediaListDto>))]
 [JsonSerializable(typeof(List<MediaListDto>))]
@@ -214,7 +238,6 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(StoragePathsDto))]
 [JsonSerializable(typeof(StorageInfoResponse))]
 [JsonSerializable(typeof(StorageRestartResponse))]
-[JsonSerializable(typeof(MediaTracker.Server.Common.Endpoints.FranchiseReindexResponse))]
 [JsonSerializable(typeof(OfflineDatabaseStatusDto))]
 [JsonSerializable(typeof(IReadOnlyList<OfflineDatabaseStatusDto>))]
 [JsonSerializable(typeof(List<OfflineDatabaseStatusDto>))]

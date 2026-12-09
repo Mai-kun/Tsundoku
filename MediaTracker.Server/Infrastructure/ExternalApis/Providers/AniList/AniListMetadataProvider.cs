@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Rules;
@@ -195,9 +196,7 @@ public sealed partial class AniListMetadataProvider(
     }
 
     /// <summary>
-    /// Related titles for this provider's own id, falling back to a MAL id and then to a title search.
-    /// AniList resolves ids far more reliably than search, so the id wins and search is the last resort
-    /// rather than the first — the same order the client used before this moved server-side.
+    /// Looks up a title in the identifier namespace supplied by the caller.
     /// </summary>
     public async Task<IReadOnlyList<ExternalRelationDto>> GetRelationsAsync(
         string? externalId,
@@ -205,18 +204,11 @@ public sealed partial class AniListMetadataProvider(
         string? title,
         CancellationToken ct)
     {
-        var edges = (await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
+        var data = await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
                 AniListGraphQlQueries.GraphQLRelationsQuery,
                 LookupVariables(externalId, externalIdIsMal, title),
-                ct)
-            ?? (externalIdIsMal ? null : await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
-                AniListGraphQlQueries.GraphQLRelationsQuery,
-                LookupVariables(externalId, true, title),
-                ct))
-            ?? await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
-                AniListGraphQlQueries.GraphQLRelationsQuery,
-                SearchOnly(title),
-                ct))?.Media?.Relations?.Edges ?? [];
+                ct);
+        var edges = data?.Media?.Relations?.Edges ?? [];
 
         var relations = new List<ExternalRelationDto>();
         foreach (var edge in edges)
@@ -228,7 +220,8 @@ public sealed partial class AniListMetadataProvider(
 
             relations.Add(new ExternalRelationDto(
                 edge.RelationType ?? "OTHER",
-                MapItem(node, NormalizeType(node.Type))));
+                MapItem(node, string.Equals(node.Format, "NOVEL", StringComparison.OrdinalIgnoreCase)
+                    ? "book" : NormalizeType(node.Type))));
         }
 
         return relations;
@@ -244,18 +237,11 @@ public sealed partial class AniListMetadataProvider(
         string? title,
         CancellationToken ct)
     {
-        var nodes = (await QueryAsync<AniListRecommendationsResponse, AniListRecommendationsData>(
+        var data = await QueryAsync<AniListRecommendationsResponse, AniListRecommendationsData>(
                 AniListGraphQlQueries.GraphQLRecommendationsQuery,
                 LookupVariables(externalId, externalIdIsMal, title),
-                ct)
-            ?? (externalIdIsMal ? null : await QueryAsync<AniListRecommendationsResponse, AniListRecommendationsData>(
-                AniListGraphQlQueries.GraphQLRecommendationsQuery,
-                LookupVariables(externalId, true, title),
-                ct))
-            ?? await QueryAsync<AniListRecommendationsResponse, AniListRecommendationsData>(
-                AniListGraphQlQueries.GraphQLRecommendationsQuery,
-                SearchOnly(title),
-                ct))?.Media?.Recommendations?.Nodes ?? [];
+                ct);
+        var nodes = data?.Media?.Recommendations?.Nodes ?? [];
 
         return
         [
@@ -305,23 +291,15 @@ public sealed partial class AniListMetadataProvider(
         !string.IsNullOrWhiteSpace(node.Title?.English ?? node.Title?.Romaji ?? node.Title?.Native);
 
     /// <summary>
-    /// The id lookup wins when the row carries one; <c>search</c> is always sent alongside it so a miss
-    /// can be retried by title instead of reporting the title as having nothing.
+    /// The id lookup wins when the row carries one; title search is independent.
     /// </summary>
     private AniListVariables LookupVariables(string? externalId, bool externalIdIsMal, string? title) =>
         int.TryParse(externalId, out var numeric)
             ? externalIdIsMal
-                ? new AniListVariables(GraphQlType, Search: title, IdMal: numeric)
-                : new AniListVariables(GraphQlType, Search: title, Id: numeric)
+                ? new AniListVariables(GraphQlType, IdMal: numeric)
+                : new AniListVariables(GraphQlType, Id: numeric)
             : new AniListVariables(GraphQlType, Search: title);
 
-    private AniListVariables SearchOnly(string? title) => new(GraphQlType, Search: title);
-
-    /// <summary>
-    /// One GraphQL round trip, or null when the provider could not be reached. AniList answers 200 with
-    /// an <c>errors</c> array for a rejected query, so failures are reported as "no data" rather than as
-    /// exceptions for each caller to catch — the same trade-off the rating enrichment above already makes.
-    /// </summary>
     private async Task<TData?> QueryAsync<TResponse, TData>(
         string query,
         AniListVariables variables,
@@ -329,22 +307,28 @@ public sealed partial class AniListMetadataProvider(
         where TResponse : class, IAniListEnvelope<TData>
         where TData : class
     {
-        try
-        {
-            using var response = await httpClientFactory.CreateClient(Id).PostAsJsonAsync(
-                "",
-                new AniListGraphQlPayload(query, variables),
-                AppJsonSerializerContext.Default.AniListGraphQlPayload,
-                ct);
-
-            return response.IsSuccessStatusCode
-                ? (await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.GetTypeInfo<TResponse>(), ct))?.Data
-                : null;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        using var response = await httpClientFactory.CreateClient(Id).PostAsJsonAsync(
+            "", new AniListGraphQlPayload(query, variables), AppJsonSerializerContext.Default.AniListGraphQlPayload, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
+
+        IsRateLimited(response);
+        response.EnsureSuccessStatusCode();
+        var envelope = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.GetTypeInfo<TResponse>(), ct);
+        if (envelope?.Errors is { ValueKind: JsonValueKind.Array } errors
+            && errors.EnumerateArray().Any(error =>
+                error.ValueKind != JsonValueKind.Object
+                || !error.TryGetProperty("status", out var status)
+                || status.ValueKind != JsonValueKind.Number
+                || !status.TryGetInt32(out var code)
+                || code != 404))
+        {
+            throw new HttpRequestException("AniList rejected the GraphQL relation query.");
+        }
+
+        return envelope?.Data;
     }
 
     private static string ResolveItemType(AniListMedia item, string fallbackType)

@@ -763,12 +763,12 @@ public sealed class DatabaseFieldPreservationTests
         await SeedFullCatalogAsync(db);
         var handler = new GetMediaListHandler(db);
 
-        var movies = await handler.HandleAsync(new GetMediaListQuery(Type: "movie"), CancellationToken.None);
-        var games = await handler.HandleAsync(new GetMediaListQuery(Type: "game"), CancellationToken.None);
-        var books = await handler.HandleAsync(new GetMediaListQuery(Type: "book"), CancellationToken.None);
-        var manga = await handler.HandleAsync(new GetMediaListQuery(Type: "manga"), CancellationToken.None);
-        var shows = await handler.HandleAsync(new GetMediaListQuery(Type: "tvshow"), CancellationToken.None);
-        var unknown = await handler.HandleAsync(new GetMediaListQuery(Type: "nonsense"), CancellationToken.None);
+        var movies = await handler.HandleAsync(new GetMediaListQuery(Type: "movie", IncludeGroupMembers: true), CancellationToken.None);
+        var games = await handler.HandleAsync(new GetMediaListQuery(Type: "game", IncludeGroupMembers: true), CancellationToken.None);
+        var books = await handler.HandleAsync(new GetMediaListQuery(Type: "book", IncludeGroupMembers: true), CancellationToken.None);
+        var manga = await handler.HandleAsync(new GetMediaListQuery(Type: "manga", IncludeGroupMembers: true), CancellationToken.None);
+        var shows = await handler.HandleAsync(new GetMediaListQuery(Type: "tvshow", IncludeGroupMembers: true), CancellationToken.None);
+        var unknown = await handler.HandleAsync(new GetMediaListQuery(Type: "nonsense", IncludeGroupMembers: true), CancellationToken.None);
 
         Assert.All(movies.Value, item => Assert.Equal("movie", item.Type));
         Assert.All(games.Value, item => Assert.Equal("game", item.Type));
@@ -786,9 +786,9 @@ public sealed class DatabaseFieldPreservationTests
         var handler = new GetMediaListHandler(db);
 
         var inProgress = await handler.HandleAsync(
-            new GetMediaListQuery(Status: MediaStatus.InProgress), CancellationToken.None);
-        var anime = await handler.HandleAsync(new GetMediaListQuery(IsAnime: true), CancellationToken.None);
-        var notAnime = await handler.HandleAsync(new GetMediaListQuery(IsAnime: false), CancellationToken.None);
+            new GetMediaListQuery(Status: MediaStatus.InProgress, IncludeGroupMembers: true), CancellationToken.None);
+        var anime = await handler.HandleAsync(new GetMediaListQuery(IsAnime: true, IncludeGroupMembers: true), CancellationToken.None);
+        var notAnime = await handler.HandleAsync(new GetMediaListQuery(IsAnime: false, IncludeGroupMembers: true), CancellationToken.None);
 
         Assert.All(inProgress.Value, item => Assert.Equal(MediaStatus.InProgress, item.Status));
         Assert.All(anime.Value, item => Assert.True(item.IsAnime));
@@ -824,11 +824,11 @@ public sealed class DatabaseFieldPreservationTests
         var handler = new GetMediaListHandler(db);
 
         var byScoreAsc = await handler.HandleAsync(
-            new GetMediaListQuery(SortBy: "score", SortOrder: "asc"), CancellationToken.None);
+            new GetMediaListQuery(SortBy: "score", SortOrder: "asc", IncludeGroupMembers: true), CancellationToken.None);
         var byScoreDesc = await handler.HandleAsync(
-            new GetMediaListQuery(SortBy: "score", SortOrder: "desc"), CancellationToken.None);
+            new GetMediaListQuery(SortBy: "score", SortOrder: "desc", IncludeGroupMembers: true), CancellationToken.None);
         var byTitleAsc = await handler.HandleAsync(
-            new GetMediaListQuery(SortBy: "title", SortOrder: "asc"), CancellationToken.None);
+            new GetMediaListQuery(SortBy: "title", SortOrder: "asc", IncludeGroupMembers: true), CancellationToken.None);
         Assert.True(byTitleAsc.IsSuccess);
         Assert.NotNull(byTitleAsc.Value);
 
@@ -895,8 +895,8 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal("Created Notes", dto.Notes);
         Assert.Equal("Created Description", dto.Description);
         Assert.Equal("created-trailer", dto.TrailerVideoId);
-        Assert.Equal("Created Franchise", dto.FranchiseName);
-        Assert.Equal(2, dto.FranchiseOrder);
+        Assert.Null(dto.FranchiseName);
+        Assert.Null(dto.FranchiseOrder);
         Assert.Equal(96, dto.DurationMinutes);
         Assert.Equal("Created Director", dto.Director);
         Assert.True(dto.IsAnime);
@@ -915,7 +915,7 @@ public sealed class DatabaseFieldPreservationTests
 
         var stored = await db.Movies.SingleAsync(m => m.Title == "Created Movie");
         Assert.Equal(dto.Id, stored.Id);
-        Assert.Equal("Created Franchise", (await db.Franchises.SingleAsync()).Name);
+        Assert.Empty(await db.GetAllFranchisesAsync());
         var events = await db.Events.ToListAsync();
         Assert.Single(events, e => e.MediaId == stored.Id && e.Type == MediaEventType.Added);
     }
@@ -1006,7 +1006,6 @@ public sealed class DatabaseFieldPreservationTests
         var handler = new UpdateMediaHandler(
             db,
             new UpdateMediaRequestValidator(),
-            new FranchiseService(),
             new MemoryCache(new MemoryCacheOptions()));
 
         var request = new UpdateMediaRequest
@@ -1057,11 +1056,11 @@ public sealed class DatabaseFieldPreservationTests
         // RomajiTitle в MediaItemUpdater применяется только к манге: у фильма значение
         // остаётся тем, что записал сид, — это фиксирует текущее поведение обновления.
         Assert.Equal($"Movie Romaji {k}", dto.RomajiTitle);
-        Assert.Equal(request.RelatedMediaJson, dto.RelatedMediaJson);
+        Assert.Equal("rel-1", RelatedMediaCache.Deserialize(dto.RelatedMediaJson).Single().Media.ExternalId);
         Assert.Equal("tmdb", dto.RelatedSource);
         Assert.Equal(request.RecommendationsJson, dto.RecommendationsJson);
         Assert.Equal(request.AchievementsJson, dto.AchievementsJson);
-        Assert.Equal("Updated Franchise", dto.FranchiseName);
+        Assert.Equal($"Franchise Name {k}", dto.FranchiseName);
         Assert.True(dto.IsCustomEdited);
 
         var stored = await db.Movies.SingleAsync(m => m.Id == catalog.Movie.Id);
@@ -1081,7 +1080,6 @@ public sealed class DatabaseFieldPreservationTests
         var handler = new UpdateMediaHandler(
             db,
             new UpdateMediaRequestValidator(),
-            new FranchiseService(),
             new MemoryCache(new MemoryCacheOptions()));
 
         var result = await handler.HandleAsync(new UpdateMediaCommand(catalog.Movie.Id, new UpdateMediaRequest
@@ -1105,7 +1103,6 @@ public sealed class DatabaseFieldPreservationTests
         var handler = new UpdateMediaHandler(
             db,
             new UpdateMediaRequestValidator(),
-            new FranchiseService(),
             new MemoryCache(new MemoryCacheOptions()));
 
         var result = await handler.HandleAsync(

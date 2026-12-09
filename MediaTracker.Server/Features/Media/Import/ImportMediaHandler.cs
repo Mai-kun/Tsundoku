@@ -27,6 +27,8 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
+using MediaTracker.Server.Features.Franchises;
+
 namespace MediaTracker.Server.Features.Media.Import;
 
 public sealed class ImportMediaHandler(
@@ -36,7 +38,8 @@ public sealed class ImportMediaHandler(
     IOptions<ExternalApiOptions> apiOptions,
     IEncryptionService? encryption = null,
     IJobManager? jobs = null,
-    AppPaths? appPaths = null)
+    AppPaths? appPaths = null,
+    FranchiseGroupingService? grouping = null)
 {
     public async Task<Result<ImportPreviewResponseDto>> PreviewFileAsync(ImportFileRequest request, CancellationToken ct)
     {
@@ -2004,6 +2007,12 @@ public sealed class ImportMediaHandler(
         }
 
         var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
+        if (grouping is not null)
+        {
+            await grouping.SuggestForAsync(toAdd.Concat(healedMatches)
+                .Where(item => item.SyncStatus != SyncStatus.NeedsReview)
+                .Select(item => item.Id).Distinct().ToArray(), ct);
+        }
         return new ImportResultDto(
             totalFound,
             cleanImportedCount,

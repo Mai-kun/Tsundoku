@@ -554,11 +554,7 @@ public sealed class KitsuMetadataProvider(
 
             return relations;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             return [];
         }

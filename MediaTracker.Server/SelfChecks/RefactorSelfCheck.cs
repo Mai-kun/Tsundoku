@@ -1577,20 +1577,25 @@ public static class RefactorSelfCheck
 
         MediaItemUpdater.Apply(
             item,
-            new UpdateMediaRequest { RelatedMediaJson = "[{\"id\":\"7\"}]", RelatedSource = "MangaDex" });
+            new UpdateMediaRequest
+            {
+                RelatedMediaJson = """[{"id":"7","title":"Noragami Stories","type":"manga","rawRelationType":"SIDE_STORY"}]""",
+                RelatedSource = "MangaDex",
+            });
 
+        var storedRelation = MediaJsonCache.Deserialize<ExternalRelationDto>(item.RelatedMediaJson).SingleOrDefault();
         AssertEqual(
             failures,
-            "[{\"id\":\"7\"}]",
-            item.RelatedMediaJson,
-            "the related payload is stored on the entity"
+            "7",
+            storedRelation?.Media.ExternalId,
+            "the flat related payload is stored in the normalized provider shape"
         );
         AssertEqual(failures, "MangaDex", item.RelatedSource, "the related source is stored on the entity");
 
         var dto = MediaResponseMapper.ToDetailDto(item);
         AssertEqual(
             failures,
-            "[{\"id\":\"7\"}]",
+            item.RelatedMediaJson,
             dto.RelatedMediaJson,
             "the detail payload carries the cached related titles"
         );

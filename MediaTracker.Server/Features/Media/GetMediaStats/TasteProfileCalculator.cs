@@ -18,6 +18,8 @@ public static class TasteProfileCalculator
         cache.Remove(CacheKey);
         cache.Remove(CacheKeyCompleted);
         cache.Remove(CacheKeyAll);
+        cache.Remove(CacheKeyCompleted + ":members");
+        cache.Remove(CacheKeyAll + ":members");
     }
 
     private static readonly string[] EraKeys = ["pre-1980", "1980s", "1990s", "2000s", "2010s", "2020s"];
@@ -27,19 +29,21 @@ public static class TasteProfileCalculator
         AdvancedStatsDto advancedStats,
         double bookPageMinutes = 1.5,
         double mangaChapterMinutes = 6.0,
-        bool onlyCompleted = true)
+        bool onlyCompleted = true,
+        IReadOnlyCollection<MediaItem>? countedTitles = null)
     {
-        var (genreItems, allTrackedGenreItems) = BuildGenreIndices(items, onlyCompleted);
+        var titles = countedTitles ?? items;
+        var (genreItems, allTrackedGenreItems) = BuildGenreIndices(titles, onlyCompleted);
 
         return new TasteProfileDto
         {
-            Persona = BuildPersona(items, advancedStats, genreItems, onlyCompleted),
-            SunkCost = CalculateSunkCost(items, advancedStats, bookPageMinutes, mangaChapterMinutes, onlyCompleted),
-            Divergence = CalculateDivergence(items, onlyCompleted),
+            Persona = BuildPersona(titles, advancedStats, genreItems, onlyCompleted),
+            SunkCost = CalculateSunkCost(items, titles, advancedStats, bookPageMinutes, mangaChapterMinutes, onlyCompleted),
+            Divergence = CalculateDivergence(titles, onlyCompleted),
             GenreParadox = BuildGenreParadox(allTrackedGenreItems),
-            EraAffinity = BuildEraAffinity(items, onlyCompleted),
+            EraAffinity = BuildEraAffinity(titles, onlyCompleted),
             GenreRadar = BuildGenreRadar(genreItems),
-            DropAnalytics = CalculateDropAnalytics(items),
+            DropAnalytics = CalculateDropAnalytics(titles),
         };
     }
 
@@ -57,12 +61,14 @@ public static class TasteProfileCalculator
             }
 
             var isCompleted = item.Status == MediaStatus.Completed;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var rawGenre in GenreNormalizer.EnumerateGenreSpans(item.Genres))
             {
                 // Широкая статистика вкуса: поджанр засчитывается и своим слагом, и родителям
                 // (киберпанк подпитывает sci_fi, махо-сёдзё — fantasy).
                 foreach (var slug in GenreResolver.WithParents(GenreResolver.Resolve(rawGenre.Span)))
                 {
+                    if (!seen.Add(slug)) continue;
                     if (!allTracked.TryGetValue(slug, out var trackedAll))
                     {
                         trackedAll = [];
@@ -89,6 +95,7 @@ public static class TasteProfileCalculator
     /// <summary>"Lost time syndrome": hours sunk into titles rated ≤5 or dropped outright.</summary>
     private static SunkCostDto CalculateSunkCost(
         IReadOnlyCollection<MediaItem> items,
+        IReadOnlyCollection<MediaItem> titles,
         AdvancedStatsDto advancedStats,
         double bookPageMinutes,
         double mangaChapterMinutes,
@@ -96,16 +103,11 @@ public static class TasteProfileCalculator
     {
         var breakdown = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         double lowScoreHours = 0;
-        var lowScoreCount = 0;
+        var lowScoreCount = titles.Count(item => IsLowScoreOrDropped(item, onlyCompleted));
 
         foreach (var item in items)
         {
-            var isMatch = onlyCompleted
-                ? item.Status == MediaStatus.Completed && item.Score is <= 5
-                : ((item.Score is <= 5 && item.Status != MediaStatus.Planned) || item.Status == MediaStatus.Dropped);
-            if (!isMatch) continue;
-
-            lowScoreCount++;
+            if (!IsLowScoreOrDropped(item, onlyCompleted)) continue;
             var hours = CalculateItemHours(item, bookPageMinutes, mangaChapterMinutes, onlyCompleted);
             if (hours > 0)
             {
@@ -132,6 +134,11 @@ public static class TasteProfileCalculator
             roundedBreakdown);
     }
 
+    private static bool IsLowScoreOrDropped(MediaItem item, bool onlyCompleted) =>
+        onlyCompleted
+            ? item.Status == MediaStatus.Completed && item.Score is <= 5
+            : (item.Score is <= 5 && item.Status != MediaStatus.Planned) || item.Status == MediaStatus.Dropped;
+
     // Mirrors the AdvancedStatsCalculator hour formulas so the sunk cost share is consistent with
     // the totals shown on the "Summary" tab: games (raw hours unless planned), movies (duration with
     // a 90-minute fallback once completed), shows (watched episodes × episode duration, 24/45-minute
@@ -144,7 +151,7 @@ public static class TasteProfileCalculator
             : 0,
         TvShow show => CalculateShowHours(show, onlyCompleted),
         Book book => (onlyCompleted ? book.Status == MediaStatus.Completed : book.Status != MediaStatus.Planned)
-            ? CalculateBookPages(book) * bookPageMinutes / 60.0
+            ? AdvancedStatsCalculator.GetBookVolume(book, bookPageMinutes, mangaChapterMinutes).Minutes / 60.0
             : 0,
         Manga manga => CalculateMangaChapters(manga, mangaChapterMinutes, onlyCompleted),
         _ => 0,
@@ -166,12 +173,6 @@ public static class TasteProfileCalculator
         var duration = show.EpisodeDurationMinutes is > 0 ? show.EpisodeDurationMinutes.Value : show.IsAnime ? 24 : 45;
         return episodesWatched * duration / 60.0;
     }
-
-    private static double CalculateBookPages(Book book) => book.Status == MediaStatus.Completed
-        ? book.TotalPages > 0
-            ? book.TotalPages
-            : book.CurrentPage > 0 ? book.CurrentPage : 300
-        : book.CurrentPage;
 
     private static double CalculateMangaChapters(Manga manga, double mangaChapterMinutes, bool onlyCompleted)
     {

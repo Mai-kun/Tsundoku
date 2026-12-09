@@ -21,8 +21,9 @@ public static class SqliteSchemaInitializer
     /// v2: таблица карантина жанров UnknownGenreTags + перевод MediaItems.Genres
     /// с локализованных названий на канонические слаги (через GenreResolver).
     /// v3: гранулярные права ApiTokens (CanRead, CanWrite, CanDelete, EndpointRuleMode, EndpointScopesJson).
+    /// v4: same-category franchise metadata and review tables.
     /// </summary>
-    private const int CurrentSchemaVersion = 3;
+    private const int CurrentSchemaVersion = 4;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -52,7 +53,8 @@ public static class SqliteSchemaInitializer
         // value proves the tables, columns and indexes are in place. Skips the ~40 DDL statements
         // and the table_info scan this connection would otherwise redo on every schema check.
         // New/legacy databases report 0 and take the full path below.
-        if (await ReadSchemaVersionAsync(connection, ct) == CurrentSchemaVersion)
+        var previousVersion = await ReadSchemaVersionAsync(connection, ct);
+        if (previousVersion == CurrentSchemaVersion)
         {
             return;
         }
@@ -61,7 +63,7 @@ public static class SqliteSchemaInitializer
         cmd.CommandText = SchemaSql;
         await cmd.ExecuteNonQueryAsync(ct);
 
-        await MigrateAsync(connection, ct);
+        await MigrateAsync(connection, previousVersion, ct);
 
         // Stamped only after the DDL and migrations succeeded: a failure leaves version 0, so the
         // next start simply retries the full path instead of trusting a half-applied schema.
@@ -82,7 +84,7 @@ public static class SqliteSchemaInitializer
     /// IF NOT EXISTS cannot touch an already-materialised table, so each added column is checked for
     /// with PRAGMA table_info and appended with ALTER TABLE when missing.
     /// </summary>
-    private static async Task MigrateAsync(DbConnection connection, CancellationToken ct)
+    private static async Task MigrateAsync(DbConnection connection, int previousVersion, CancellationToken ct)
     {
         var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var infoCmd = connection.CreateCommand())
@@ -116,6 +118,13 @@ public static class SqliteSchemaInitializer
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
+        if (!existingColumns.Contains("Book_SeriesTitle"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN Book_SeriesTitle TEXT NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
         if (!existingColumns.Contains("LinkedSourcesJson"))
         {
             using var alterCmd = connection.CreateCommand();
@@ -144,6 +153,15 @@ public static class SqliteSchemaInitializer
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
+        if (previousVersion < 3)
+            await MigrateLegacyMediaAsync(connection, ct);
+
+        await MigrateApiTokensColumnsAsync(connection, ct);
+        await MigrateFranchisesAsync(connection, ct);
+    }
+
+    private static async Task MigrateLegacyMediaAsync(DbConnection connection, CancellationToken ct)
+    {
         using (var cleanupCmd = connection.CreateCommand())
         {
             cleanupCmd.CommandText = @"
@@ -173,7 +191,95 @@ public static class SqliteSchemaInitializer
         // канонические латинские слаги ("action, adventure"). Пользовательские теги сохраняются.
         await MigrateGenresToCanonicalSlugsAsync(connection, ct);
 
-        await MigrateApiTokensColumnsAsync(connection, ct);
+    }
+
+    // Movie and TV rows flagged as anime share a library category. Everything else uses its
+    // existing media discriminator. This expression also drives transactional membership validation.
+    internal const string FranchiseCategorySql = """
+        CASE WHEN Movie_IsAnime = 1 OR TvShow_IsAnime = 1 THEN 'anime' ELSE lower(MediaType) END
+        """;
+
+    private static async Task MigrateFranchisesAsync(DbConnection connection, CancellationToken ct)
+    {
+        await using var tx = await connection.BeginTransactionAsync(ct);
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = connection.CreateCommand())
+        {
+            info.Transaction = tx;
+            info.CommandText = "PRAGMA table_info(Franchises);";
+            using var reader = await info.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) existingColumns.Add(reader.GetString(1));
+        }
+
+        (string Name, string Definition)[] columns =
+        [
+            ("MediaType", "TEXT NOT NULL DEFAULT ''"),
+            ("CustomTitle", "TEXT"),
+            ("PrimaryCoverMediaId", "TEXT"),
+            ("CustomCoverUrl", "TEXT"),
+            ("UserRatingOverride", "REAL"),
+            ("UpdatedAt", "TEXT"),
+        ];
+        foreach (var (name, definition) in columns)
+        {
+            if (existingColumns.Contains(name)) continue;
+            using var alter = connection.CreateCommand();
+            alter.Transaction = tx;
+            alter.CommandText = $"ALTER TABLE Franchises ADD COLUMN {name} {definition};";
+            await alter.ExecuteNonQueryAsync(ct);
+        }
+
+        // Keep the original ID for the largest category and preserve every legacy membership,
+        // including singleton partitions. Subsequent membership edits can explicitly ungroup them.
+        var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        using (var read = connection.CreateCommand())
+        {
+            read.Transaction = tx;
+            read.CommandText = $"""
+                SELECT m.FranchiseId, {FranchiseCategorySql} AS Category
+                FROM MediaItems m
+                WHERE EXISTS (SELECT 1 FROM Franchises f WHERE f.Id = m.FranchiseId AND f.MediaType = '')
+                GROUP BY m.FranchiseId, Category ORDER BY COUNT(*) DESC, Category;
+                """;
+            using var reader = await read.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var id = reader.GetString(0);
+                if (!groups.TryGetValue(id, out var categories)) groups[id] = categories = [];
+                categories.Add(reader.GetString(1));
+            }
+        }
+
+        foreach (var (id, categories) in groups)
+        {
+            for (var index = 0; index < categories.Count; index++)
+            {
+                using var write = connection.CreateCommand();
+                write.Transaction = tx;
+                write.CommandText = index == 0
+                    ? "UPDATE Franchises SET MediaType = @type, UpdatedAt = @now WHERE Id = @id;"
+                    : $"""
+                       INSERT INTO Franchises (Id, Name, Description, CoverUrl, MediaType, UpdatedAt)
+                       SELECT @newId, Name, Description, CoverUrl, @type, @now FROM Franchises WHERE Id = @id;
+                       UPDATE MediaItems SET FranchiseId = @newId
+                       WHERE FranchiseId = @id AND ({FranchiseCategorySql}) = @type;
+                       """;
+                AddMigrationParameter(write, "@id", id);
+                AddMigrationParameter(write, "@type", categories[index]);
+                AddMigrationParameter(write, "@now", DateTime.UtcNow.ToString("O"));
+                if (index > 0) AddMigrationParameter(write, "@newId", Guid.NewGuid().ToString().ToUpperInvariant());
+                await write.ExecuteNonQueryAsync(ct);
+            }
+        }
+        await tx.CommitAsync(ct);
+    }
+
+    private static void AddMigrationParameter(DbCommand command, string name, string value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 
     private static async Task MigrateApiTokensColumnsAsync(DbConnection connection, CancellationToken ct)
@@ -330,6 +436,28 @@ CREATE TABLE IF NOT EXISTS Franchises (
     CoverUrl TEXT
 );
 
+CREATE TABLE IF NOT EXISTS FranchisePendingSuggestions (
+    Id TEXT PRIMARY KEY NOT NULL,
+    TargetFranchiseId TEXT REFERENCES Franchises (Id) ON DELETE CASCADE,
+    MediaType TEXT NOT NULL,
+    MemberItemIdsJson TEXT NOT NULL,
+    MatchConfidence INTEGER NOT NULL CHECK (MatchConfidence BETWEEN 0 AND 100),
+    EvidenceSummary TEXT NOT NULL,
+    Status TEXT NOT NULL CHECK (Status IN ('Pending', 'Dismissed')),
+    CreatedAt TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS IX_FranchisePendingSuggestions_Members
+    ON FranchisePendingSuggestions (MediaType, ifnull(TargetFranchiseId, ''), MemberItemIdsJson);
+
+CREATE TABLE IF NOT EXISTS FranchiseSuggestionBlacklist (
+    Id TEXT PRIMARY KEY NOT NULL,
+    MediaType TEXT NOT NULL,
+    SourceKey TEXT NOT NULL,
+    RejectedItemId TEXT NOT NULL REFERENCES MediaItems (Id) ON DELETE CASCADE,
+    CreatedAt TEXT NOT NULL,
+    UNIQUE (MediaType, SourceKey, RejectedItemId)
+);
+
 CREATE TABLE IF NOT EXISTS Settings (
     Key TEXT NOT NULL PRIMARY KEY,
     Value TEXT NOT NULL,
@@ -380,6 +508,7 @@ CREATE TABLE IF NOT EXISTS MediaItems (
     OriginalTitle TEXT,
     AltTitles TEXT,
     Book_Format TEXT,
+    Book_SeriesTitle TEXT,
     Isbn TEXT NULL,
     CastJson TEXT,
     StaffJson TEXT,

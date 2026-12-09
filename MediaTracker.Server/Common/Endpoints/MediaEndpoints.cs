@@ -252,6 +252,7 @@ public static class MediaEndpoints
                 int? limit,
                 int? offset,
                 string? sub,
+                bool? includeGroupMembers,
                 CancellationToken ct) =>
             {
                 // Неизвестная вынесенная категория — честный 404, а не пустая выборка.
@@ -261,7 +262,8 @@ public static class MediaEndpoints
                 }
 
                 var (items, totalCount) = await handler.HandleWithCountAsync(
-                    new GetMediaListQuery(type, status, isAnime, search, sortBy, sortOrder, limit, offset, sub),
+                    new GetMediaListQuery(type, status, isAnime, search, sortBy, sortOrder, limit, offset, sub,
+                        includeGroupMembers),
                     ct);
 
                 // True DB-side total behind the limit/offset window, so the UI can

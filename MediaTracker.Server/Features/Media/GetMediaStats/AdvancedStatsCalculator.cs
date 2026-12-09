@@ -15,6 +15,8 @@ public static class AdvancedStatsCalculator
         cache.Remove(CacheKey);
         cache.Remove(CacheKeyCompleted);
         cache.Remove(CacheKeyAll);
+        cache.Remove(CacheKeyCompleted + ":members");
+        cache.Remove(CacheKeyAll + ":members");
     }
 
     private static readonly string[] MediaTypeKeys = ["game", "movie", "series", "anime", "manga", "book"];
@@ -25,11 +27,13 @@ public static class AdvancedStatsCalculator
         IEnumerable<MediaEvent>? events = null,
         double bookPageMinutes = 1.5,
         double mangaChapterMinutes = 6.0,
-        bool onlyCompleted = true)
+        bool onlyCompleted = true,
+        IReadOnlyCollection<MediaItem>? countedTitles = null)
     {
         var refTime = now ?? DateTime.UtcNow;
+        var titles = countedTitles ?? items;
 
-        var totalTitles = items.Count;
+        var totalTitles = titles.Count;
         var completedTitles = 0;
 
         double gameHours = 0;
@@ -81,11 +85,10 @@ public static class AdvancedStatsCalculator
 
         Dictionary<DateOnly, int>? fallbackFinishes = null;
 
-        // Single pass over items computes play/watch/read hours, scores, streaks, monthly bins, and genre stats together.
+        // Reading, viewing and activity volume come from the original items in either counting mode.
         foreach (var item in items)
         {
             var isCompleted = item.Status == MediaStatus.Completed;
-            if (isCompleted) completedTitles++;
 
             switch (item)
             {
@@ -140,11 +143,10 @@ public static class AdvancedStatsCalculator
                 {
                     if (!onlyCompleted || isCompleted)
                     {
-                        var pagesRead = isCompleted
-                            ? (book.TotalPages > 0 ? book.TotalPages : (book.CurrentPage > 0 ? book.CurrentPage : 300))
-                            : book.CurrentPage;
-                        totalPagesRead += pagesRead;
-                        bookHours += (pagesRead * bookPageMinutes) / 60.0;
+                        var volume = GetBookVolume(book, bookPageMinutes, mangaChapterMinutes);
+                        totalPagesRead += volume.Pages;
+                        totalChaptersRead += volume.Chapters;
+                        bookHours += volume.Minutes / 60.0;
                     }
                     break;
                 }
@@ -180,12 +182,6 @@ public static class AdvancedStatsCalculator
                 var finishedDate = DateOnly.FromDateTime(finishedAt);
                 activeDates.Add(finishedDate);
 
-                var monthIndex = (finishedAt.Year * 12 + finishedAt.Month) - monthBaseYm;
-                if ((uint)monthIndex < 12u)
-                {
-                    monthCounts[monthIndex]++;
-                }
-
                 if (isCompleted && finishedDate >= activityStart && finishedDate <= activityEnd && !dailyActivity.ContainsKey(finishedDate))
                 {
                     fallbackFinishes ??= new Dictionary<DateOnly, int>();
@@ -196,6 +192,20 @@ public static class AdvancedStatsCalculator
             if (item.UpdatedAt != default)
             {
                 activeDates.Add(DateOnly.FromDateTime(item.UpdatedAt));
+            }
+        }
+
+        foreach (var item in titles)
+        {
+            var isCompleted = item.Status == MediaStatus.Completed;
+            if (isCompleted) completedTitles++;
+            if (item.FinishedAt is { } finishedAt)
+            {
+                var monthIndex = (finishedAt.Year * 12 + finishedAt.Month) - monthBaseYm;
+                if ((uint)monthIndex < 12u)
+                {
+                    monthCounts[monthIndex]++;
+                }
             }
 
             var scopeEligible = !onlyCompleted || isCompleted;
@@ -221,11 +231,13 @@ public static class AdvancedStatsCalculator
                     genreCountsByType[typeName] = typeCounts;
                 }
 
-                // Resolve once per item's genres and feed both overall and per-type histograms.
+                // Multiple aliases on a title still contribute only one count for a canonical slug.
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var genreMem in GenreNormalizer.EnumerateGenreSpans(item.Genres))
                 {
                     foreach (var slug in GenreResolver.Resolve(genreMem.Span))
                     {
+                        if (!seen.Add(slug)) continue;
                         genreCounts[slug] = genreCounts.GetValueOrDefault(slug) + 1;
                         totalGenreOccurrences++;
                         typeCounts[slug] = typeCounts.GetValueOrDefault(slug) + 1;
@@ -321,6 +333,7 @@ public static class AdvancedStatsCalculator
             CompletedTitles = completedTitles,
             CompletionRatePercent = completionRate,
             TotalHours = Math.Round(totalHours, 1, MidpointRounding.AwayFromZero),
+            TotalMinutes = Math.Round(totalHours * 60, 1, MidpointRounding.AwayFromZero),
             TotalDays = Math.Round(totalDays, 1, MidpointRounding.AwayFromZero),
             GameHours = Math.Round(gameHours, 1, MidpointRounding.AwayFromZero),
             MovieHours = Math.Round(movieHours, 1, MidpointRounding.AwayFromZero),
@@ -339,6 +352,7 @@ public static class AdvancedStatsCalculator
             CurrentStreakDays = currentStreakDays,
             MonthlyCompletions = monthlyCompletions,
             TopGenres = topGenres,
+            TopAuthors = FranchiseStatistics.CountAuthors(items, titles, onlyCompleted),
             TopGenresByType = topGenresByType,
             DailyActivity = dailyActivityDto,
         };
@@ -375,4 +389,19 @@ public static class AdvancedStatsCalculator
         TvShow show => show.IsAnime ? "anime" : "series",
         _ => "other",
     };
+
+    internal static (int Pages, int Chapters, double Minutes) GetBookVolume(
+        Book book, double bookPageMinutes, double mangaChapterMinutes)
+    {
+        var completed = book.Status == MediaStatus.Completed;
+        var pages = completed && book.TotalPages > 0 ? book.TotalPages : book.CurrentPage;
+        var chapters = completed && book.TotalChapters is > 0 ? book.TotalChapters.Value : book.CurrentChapter ?? 0;
+        var volumes = completed && book.TotalVolumes is > 0 ? book.TotalVolumes.Value : book.CurrentVolume ?? 0;
+        if (pages > 0) return (pages, chapters, pages * bookPageMinutes);
+        if (chapters > 0) return (0, chapters, chapters * mangaChapterMinutes);
+        if (volumes > 0) return (0, 0, volumes * 50.0);
+        return completed && book.Format is not ("light_novel" or "web_novel")
+            ? (300, 0, 300 * bookPageMinutes)
+            : (0, 0, 0);
+    }
 }

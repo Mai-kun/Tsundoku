@@ -529,6 +529,7 @@ public static class MediaMetadataApplier
                 }
 
                 modified |= SetIfBlank(book.Author, external.Author, value => book.Author = value);
+                modified |= SetIfBlank(book.SeriesTitle, external.SeriesTitle, value => book.SeriesTitle = value);
                 modified |= SetIfBlank(book.Isbn, external.Isbn, value => book.Isbn = value);
                 modified |= SetIfBlank(book.Publisher, external.Studio, value => book.Publisher = value);
                 break;
@@ -770,6 +771,7 @@ public static class MediaMetadataApplier
                     book.TotalPages = PreserveAtLeast(external.TotalCount.Value, book.TotalPages, book.CurrentPage, book.Status);
                 }
                 if (!string.IsNullOrWhiteSpace(external.Author)) book.Author = external.Author;
+                if (!string.IsNullOrWhiteSpace(external.SeriesTitle)) book.SeriesTitle = external.SeriesTitle;
                 if (!string.IsNullOrWhiteSpace(external.Isbn)) book.Isbn = external.Isbn;
                 if (!string.IsNullOrWhiteSpace(external.Studio)) book.Publisher = external.Studio;
                 break;

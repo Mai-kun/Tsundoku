@@ -3,6 +3,7 @@ using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using MediaTracker.Server.Features.Media.MediaContract;
 
 namespace MediaTracker.Server.Domain.Rules;
 
@@ -52,11 +53,14 @@ public static class MediaItemUpdater
         item.UnlockedAchievements = request.UnlockedAchievements ?? item.UnlockedAchievements;
         item.WatchedOn = request.ClearWatchedOn ? null : request.WatchedOn ?? item.WatchedOn;
         item.UserPlatform = request.ClearUserPlatform ? null : request.UserPlatform ?? item.UserPlatform;
-        item.FranchiseOrder = request.FranchiseOrder ?? item.FranchiseOrder;
-        // Both are written together by the client: one pick of a source replaces the cached list.
-        item.RelatedMediaJson = request.RelatedMediaJson ?? item.RelatedMediaJson;
+        // Older clients send flat Related entries. Keep the saved cache in the provider DTO shape.
+        if (RelatedMediaCache.TryDeserialize(
+                request.RelatedMediaJson, request.RelatedSource ?? item.RelatedSource, out var related))
+        {
+            item.RelatedMediaJson = RelatedMediaCache.Serialize(related);
+            item.RelatedSource = request.RelatedSource ?? item.RelatedSource;
+        }
         item.LinkedSourcesJson = request.LinkedSourcesJson ?? item.LinkedSourcesJson;
-        item.RelatedSource = request.RelatedSource ?? item.RelatedSource;
         // Written once, on the first successful provider fetch; a later refresh replaces them.
         item.AchievementsJson = request.AchievementsJson ?? item.AchievementsJson;
         item.RecommendationsJson = request.RecommendationsJson ?? item.RecommendationsJson;

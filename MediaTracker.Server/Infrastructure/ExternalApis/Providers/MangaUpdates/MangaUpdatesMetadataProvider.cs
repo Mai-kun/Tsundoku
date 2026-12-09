@@ -1,3 +1,4 @@
+using System.Net;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
@@ -152,13 +153,8 @@ public sealed class MangaUpdatesMetadataProvider(
 
             return relations;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            throw;
-        }
-        catch
-        {
-            // A failed details call leaves the tab empty rather than erroring over decoration.
             return [];
         }
     }

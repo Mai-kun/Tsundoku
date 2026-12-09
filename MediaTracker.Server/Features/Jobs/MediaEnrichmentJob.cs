@@ -1,5 +1,4 @@
-using System.Text.Json;
-using MediaTracker.Server.Common.Json;
+using Dapper;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
@@ -7,13 +6,13 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External;
 using MediaTracker.Server.Features.External.GetExternalRelations;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
-using MediaTracker.Server.Infrastructure.Persistence.Franchises;
 using MediaTracker.Server.Infrastructure.Storage;
 
 namespace MediaTracker.Server.Features.Jobs;
@@ -150,17 +149,12 @@ public static class MediaEnrichmentJob
             AdvancedStatsCalculator.InvalidateCache(services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
             TasteProfileCalculator.InvalidateCache(services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
 
-            // Last, and outside the metadata write: the Related tab is the one panel whose content is
-            // not in the database, so leaving it to the first manual "load related" meant a freshly
-            // added title showed an empty tab until the user picked a source by hand.
-            await CacheRelatedAsync(services, item, jobCts.Token).ConfigureAwait(false);
-
-            if (item is VideoGame)
+            // Save available provider evidence before proposing a franchise.
+            await CacheRelatedAsync(services, db, item, jobCts.Token).ConfigureAwait(false);
+            if (services.GetService<FranchiseGroupingService>() is { } grouping)
             {
-                await LinkGameFranchiseAsync(services, db, item, jobCts.Token).ConfigureAwait(false);
+                await grouping.SuggestForAsync([item.Id], jobCts.Token).ConfigureAwait(false);
             }
-
-            await db.UpdateMediaItemAsync(item, jobCts.Token).ConfigureAwait(false);
             await GameAchievementEnrichment.SyncAsync(
                 services, db, item, jobCts.Token, external?.SteamAppId, includeRawg: true).ConfigureAwait(false);
 
@@ -278,6 +272,7 @@ public static class MediaEnrichmentJob
     /// </summary>
     private static async Task CacheRelatedAsync(
         IServiceProvider services,
+        AppDbContext db,
         MediaItem item,
         CancellationToken ct)
     {
@@ -288,14 +283,23 @@ public static class MediaEnrichmentJob
 
         try
         {
+            var source = MediaMerger.NormalizeSourceKey(item.ExternalSource);
+            var mediaType = AggregatorTypes.Resolve(item);
+            if (mediaType == "game")
+            {
+                source = "rawg";
+            }
+            else if (mediaType is "movie" or "tvshow")
+            {
+                source = "tmdb";
+            }
+
             var result = await services.GetRequiredService<IGetExternalRelationsHandler>()
                 .HandleAsync(
-                    new GetExternalRelationsQuery(
-                        AggregatorTypes.Resolve(item),
-                        item.ExternalId,
-                        item.Title,
-                        item.ExternalSource,
-                        "related"),
+                    new GetExternalRelationsQuery(mediaType, item.ExternalId, item.Title, source, "related")
+                    {
+                        LibraryItem = item,
+                    },
                     ct)
                 .ConfigureAwait(false);
 
@@ -304,49 +308,24 @@ public static class MediaEnrichmentJob
                 return;
             }
 
-            item.RelatedMediaJson = JsonSerializer.Serialize(related, AppJsonSerializerContext.Default.IReadOnlyListExternalRelationDto);
-            item.RelatedSource = item.ExternalSource;
-            item.MarkUpdated();
-            await services.GetRequiredService<AppDbContext>()
-                .UpdateMediaItemAsync(item, CancellationToken.None)
-                .ConfigureAwait(false);
+            await db.Connection.ExecuteAsync(
+                """
+                UPDATE MediaItems SET RelatedMediaJson = @json, RelatedSource = @source
+                WHERE Id = @id AND RelatedMediaJson IS NULL
+                    AND ExternalSource IS @externalSource AND ExternalId IS @externalId;
+                """,
+                new
+                {
+                    id = item.Id.ToString().ToUpperInvariant(),
+                    json = RelatedMediaCache.Serialize(related),
+                    source,
+                    externalSource = item.ExternalSource,
+                    externalId = item.ExternalId,
+                });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A missing relations endpoint is the normal case for most providers, not an error.
-        }
-    }
-
-    /// <summary>
-    /// RAWG's <c>game-series</c> rows (cached into RelatedMediaJson by <see cref="CacheRelatedAsync"/>)
-    /// are franchise evidence for games: titles sharing a series join one franchise with a
-    /// chronological order. The FranchiseService does the matching and refuses lone titles.
-    /// </summary>
-    private static async Task LinkGameFranchiseAsync(
-        IServiceProvider services,
-        AppDbContext db,
-        MediaItem item,
-        CancellationToken ct)
-    {
-        try
-        {
-            if (item.FranchiseId is not null) return;
-
-            var series = (MediaJsonCache.Deserialize<ExternalRelationDto>(item.RelatedMediaJson) ?? [])
-                .Where(r => r.Media is not null
-                    && string.Equals(r.Media.Type, "game", StringComparison.OrdinalIgnoreCase)
-                    && r.Media.ExternalSource is not null)
-                .Select(r => r)
-                .ToList();
-            if (series.Count == 0) return;
-
-            await services.GetRequiredService<IFranchiseService>()
-                .LinkGameSeriesAsync(db, item, series, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A missed franchise link is cosmetic; the enrichment must not fail over it.
         }
     }
 

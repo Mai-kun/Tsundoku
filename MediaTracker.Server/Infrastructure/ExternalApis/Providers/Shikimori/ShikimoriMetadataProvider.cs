@@ -137,6 +137,7 @@ public sealed class ShikimoriMetadataProvider(
         try
         {
             using var response = await SendWithFailoverAsync(domain => BuildGetRequest(domain, endpoint), ct);
+            response.EnsureSuccessStatusCode();
             var entries = await response.Content.ReadFromJsonAsync(
                 AppJsonSerializerContext.Default.ListShikimoriRelatedEntry, ct);
 
@@ -160,13 +161,8 @@ public sealed class ShikimoriMetadataProvider(
 
             return relations;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            throw;
-        }
-        catch
-        {
-            // An unreadable mirror answer is a missing panel, not an error the tab should show.
             return [];
         }
     }
@@ -222,7 +218,7 @@ public sealed class ShikimoriMetadataProvider(
 
             response.Dispose();
             failure = new HttpRequestException(
-                $"Shikimori mirror '{active}' answered {(int)response.StatusCode}.");
+                $"Shikimori mirror '{active}' answered {(int)response.StatusCode}.", null, response.StatusCode);
         }
         catch (Exception ex) when (IsTransientNetworkError(ex, ct))
         {

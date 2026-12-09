@@ -4,7 +4,7 @@ using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
-using MediaTracker.Server.Infrastructure.Persistence.Franchises;
+using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -26,7 +26,6 @@ public interface IUpdateMediaHandler
 public sealed class UpdateMediaHandler(
     AppDbContext db,
     IValidator<UpdateMediaRequest> validator,
-    IFranchiseService franchiseService,
     IMemoryCache cache) : IUpdateMediaHandler
 {
     public async Task<Result<MediaDetailDto>> HandleAsync(UpdateMediaCommand command, CancellationToken ct)
@@ -50,9 +49,11 @@ public sealed class UpdateMediaHandler(
         var previousScore = item.Score;
         var previousAchievements = item.UnlockedAchievements;
         var previousProgress = GetProgressValue(item);
+        var previousCategory = AggregatorTypes.Resolve(item);
 
         MediaItemUpdater.Apply(item, request);
-        await franchiseService.LinkFranchiseOnUpdateAsync(db, item, request.FranchiseId, request.FranchiseName, ct);
+        if (item.FranchiseId is not null && previousCategory != AggregatorTypes.Resolve(item))
+            return Result<MediaDetailDto>.Failure(Error.Conflict("Remove the title from its franchise before changing its category."));
 
         var events = new List<MediaEvent>();
         RecordEvents(item, previousStatus, previousScore, previousAchievements, previousProgress, events, command.Id);

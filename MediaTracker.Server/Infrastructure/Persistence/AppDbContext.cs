@@ -353,13 +353,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             using var freader = await fcmd.ExecuteReaderAsync(ct);
             if (await freader.ReadAsync(ct))
             {
-                franchise = new Franchise
-                {
-                    Id = Guid.Parse(freader.GetString(freader.GetOrdinal("Id"))),
-                    Name = freader.GetString(freader.GetOrdinal("Name")),
-                    Description = freader.IsDBNull(freader.GetOrdinal("Description")) ? null : freader.GetString(freader.GetOrdinal("Description")),
-                    CoverUrl = freader.IsDBNull(freader.GetOrdinal("CoverUrl")) ? null : freader.GetString(freader.GetOrdinal("CoverUrl")),
-                };
+                franchise = ReadFranchise(freader);
             }
         }
 
@@ -441,6 +435,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int OriginalTitle = reader.GetOrdinal("OriginalTitle");
         public readonly int AltTitles = OptionalOrdinal(reader, "AltTitles", includeDetailBlobs);
         public readonly int Book_Format = reader.GetOrdinal("Book_Format");
+        public readonly int Book_SeriesTitle = OptionalOrdinal(reader, "Book_SeriesTitle", includeDetailBlobs);
         public readonly int Isbn = OptionalOrdinal(reader, "Isbn", includeDetailBlobs);
         public readonly int CastJson = OptionalOrdinal(reader, "CastJson", includeDetailBlobs);
         public readonly int StaffJson = OptionalOrdinal(reader, "StaffJson", includeDetailBlobs);
@@ -543,6 +538,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             OriginalTitle = reader.IsDBNull(ordinals.OriginalTitle) ? null : reader.GetString(ordinals.OriginalTitle),
             AltTitles = ReadOptionalString(reader, ordinals.AltTitles),
             Book_Format = reader.IsDBNull(ordinals.Book_Format) ? null : reader.GetString(ordinals.Book_Format),
+            Book_SeriesTitle = ReadOptionalString(reader, ordinals.Book_SeriesTitle),
             Isbn = ReadOptionalString(reader, ordinals.Isbn),
             CastJson = ReadOptionalString(reader, ordinals.CastJson),
             StaffJson = ReadOptionalString(reader, ordinals.StaffJson),
@@ -735,7 +731,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var cmd = conn.CreateCommand();
         var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns;
         var sb = new System.Text.StringBuilder($"""
-            SELECT {selectCols}, f.Name as FranchiseName, f.Description as FranchiseDescription, f.CoverUrl as FranchiseCoverUrl
+            SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             FROM MediaItems m
             LEFT JOIN Franchises f ON m.FranchiseId = f.Id
             WHERE 1=1
@@ -812,7 +808,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(f.Name, @search) = 1)");
+            sb.Append(" OR contains_ci(COALESCE(f.CustomTitle, f.Name), @search) = 1)");
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
 
@@ -934,7 +930,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"""
-                SELECT {ListMediaItemColumns}, f.Name as FranchiseName, f.Description as FranchiseDescription, f.CoverUrl as FranchiseCoverUrl
+                SELECT {ListMediaItemColumns}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
                 FROM MediaItems m
                 LEFT JOIN Franchises f ON m.FranchiseId = f.Id
                 WHERE m.Id IN ({string.Join(",", chunk.Select((_, i) => $"@id{i}"))})
@@ -1075,7 +1071,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(f.Name, @search) = 1)");
+            sb.Append(" OR contains_ci(COALESCE(f.CustomTitle, f.Name), @search) = 1)");
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
 
@@ -1169,7 +1165,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 RelatedMediaJson, LinkedSourcesJson, PendingMatchesJson, RelatedSource, AchievementsJson,
                 RecommendationsJson, RecommendationsUpdatedAt, IsCustomEdited, MediaType,
                 AltTitles,
-                Book_Format,
+                Book_Format, Book_SeriesTitle,
                 Isbn,
                 Author, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
                 Manga_Author, Manga_RomajiTitle, Manga_Format, CurrentVolume, Manga_TotalVolumes,
@@ -1188,7 +1184,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 @RelatedMediaJson, @LinkedSourcesJson, @PendingMatchesJson, @RelatedSource, @AchievementsJson,
                 @RecommendationsJson, @RecommendationsUpdatedAt, @IsCustomEdited, @MediaType,
                 @AltTitles,
-                @Book_Format,
+                @Book_Format, @Book_SeriesTitle,
                 @Isbn,
                 @Author, @CurrentPage, @TotalPages, @CurrentChapter, @TotalChapters,
                 @Manga_Author, @Manga_RomajiTitle, @Manga_Format, @CurrentVolume, @Manga_TotalVolumes,
@@ -1217,7 +1213,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 Description = @Description, TrailerVideoId = @TrailerVideoId, CoverUrl = @CoverUrl,
                 CoversJson = @CoversJson, AttachmentsJson = @AttachmentsJson, GalleryJson = @GalleryJson,
                 CreatorImageUrl = @CreatorImageUrl, SyncStatus = @SyncStatus, UpdatedAt = @UpdatedAt,
-                FranchiseId = @FranchiseId, FranchiseOrder = @FranchiseOrder, ExternalId = @ExternalId,
+                ExternalId = @ExternalId,
                 ExternalSource = @ExternalSource, ImportSource = @ImportSource, ExternalRating = @ExternalRating,
                 ExternalRatingVotes = @ExternalRatingVotes, ExternalRatingsJson = @ExternalRatingsJson,
                 NextAutoRefreshAt = @NextAutoRefreshAt, AutoRefreshIntervalDays = @AutoRefreshIntervalDays,
@@ -1232,18 +1228,21 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 PendingMatchesJson = @PendingMatchesJson, RelatedSource = @RelatedSource,
                 AchievementsJson = @AchievementsJson, RecommendationsJson = @RecommendationsJson,
                 RecommendationsUpdatedAt = @RecommendationsUpdatedAt, IsCustomEdited = @IsCustomEdited,
-                MediaType = @MediaType, Author = @Author, CurrentPage = @CurrentPage,
+                MediaType = CASE WHEN FranchiseId IS NULL THEN @MediaType ELSE MediaType END,
+                Author = @Author, CurrentPage = @CurrentPage,
                 TotalPages = @TotalPages, CurrentChapter = @CurrentChapter, TotalChapters = @TotalChapters,
                 Manga_Author = @Manga_Author, Manga_RomajiTitle = @Manga_RomajiTitle,
                 Manga_Format = @Manga_Format, CurrentVolume = @CurrentVolume,
                 Manga_TotalVolumes = @Manga_TotalVolumes, DurationMinutes = @DurationMinutes,
-                Director = @Director, Movie_IsAnime = @Movie_IsAnime, Movie_Studio = @Movie_Studio,
+                Director = @Director, Movie_IsAnime = CASE WHEN FranchiseId IS NULL THEN @Movie_IsAnime ELSE Movie_IsAnime END,
+                Movie_Studio = @Movie_Studio,
                 Movie_RomajiTitle = @Movie_RomajiTitle, Network = @Network,
-                TvShow_IsAnime = @TvShow_IsAnime, TvShow_Studio = @TvShow_Studio,
+                TvShow_IsAnime = CASE WHEN FranchiseId IS NULL THEN @TvShow_IsAnime ELSE TvShow_IsAnime END,
+                TvShow_Studio = @TvShow_Studio,
                 TvShow_RomajiTitle = @TvShow_RomajiTitle,
                 TvShow_EpisodeDurationMinutes = @TvShow_EpisodeDurationMinutes,
                 Platform = @Platform, HoursPlayed = @HoursPlayed, Studio = @Studio,
-                AltTitles = @AltTitles, Book_Format = @Book_Format, Isbn = @Isbn
+                AltTitles = @AltTitles, Book_Format = @Book_Format, Book_SeriesTitle = @Book_SeriesTitle, Isbn = @Isbn
             WHERE Id = @Id;
             """,
             row);
@@ -1619,13 +1618,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct)) return null;
 
-        return new Franchise
-        {
-            Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-            Name = reader.GetString(reader.GetOrdinal("Name")),
-            Description = reader.IsDBNull(reader.GetOrdinal("Description")) ? null : reader.GetString(reader.GetOrdinal("Description")),
-            CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-        };
+        return ReadFranchise(reader);
     }
 
     /// <summary>Returns all franchises.</summary>
@@ -1641,13 +1634,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var list = new List<Franchise>();
         while (await reader.ReadAsync(ct))
         {
-            list.Add(new Franchise
-            {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                Name = reader.GetString(reader.GetOrdinal("Name")),
-                Description = reader.IsDBNull(reader.GetOrdinal("Description")) ? null : reader.GetString(reader.GetOrdinal("Description")),
-                CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-            });
+            list.Add(ReadFranchise(reader));
         }
         return list;
     }
@@ -1661,8 +1648,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         await conn.ExecuteAsync(
             """
-            INSERT INTO Franchises (Id, Name, Description, CoverUrl)
-            VALUES (@Id, @Name, @Description, @CoverUrl);
+            INSERT INTO Franchises (Id, Name, Description, CoverUrl, MediaType, CustomTitle,
+                PrimaryCoverMediaId, CustomCoverUrl, UserRatingOverride, UpdatedAt)
+            VALUES (@Id, @Name, @Description, @CoverUrl, @MediaType, @CustomTitle,
+                @PrimaryCoverMediaId, @CustomCoverUrl, @UserRatingOverride, @UpdatedAt);
             """,
             new
             {
@@ -1670,7 +1659,38 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 franchise.Name,
                 Description = (object?)franchise.Description ?? DBNull.Value,
                 CoverUrl = (object?)franchise.CoverUrl ?? DBNull.Value,
+                franchise.MediaType,
+                franchise.CustomTitle,
+                PrimaryCoverMediaId = franchise.PrimaryCoverMediaId?.ToString().ToUpperInvariant(),
+                franchise.CustomCoverUrl,
+                franchise.UserRatingOverride,
+                UpdatedAt = franchise.UpdatedAt?.ToString("O"),
             });
+    }
+
+    internal static Franchise ReadFranchise(DbDataReader reader)
+    {
+        string? Read(string column)
+        {
+            var ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+        }
+
+        return new Franchise
+        {
+            Id = Guid.Parse(Read("Id")!),
+            Name = Read("Name")!,
+            Description = Read("Description"),
+            CoverUrl = Read("CoverUrl"),
+            MediaType = Read("MediaType")!,
+            CustomTitle = Read("CustomTitle"),
+            PrimaryCoverMediaId = Guid.TryParse(Read("PrimaryCoverMediaId"), out var cover) ? cover : null,
+            CustomCoverUrl = Read("CustomCoverUrl"),
+            UserRatingOverride = reader.IsDBNull(reader.GetOrdinal("UserRatingOverride"))
+                ? null : reader.GetDouble(reader.GetOrdinal("UserRatingOverride")),
+            UpdatedAt = DateTime.TryParse(Read("UpdatedAt"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var updated)
+                ? updated : null,
+        };
     }
 
     // ------------------------------------------------------------------

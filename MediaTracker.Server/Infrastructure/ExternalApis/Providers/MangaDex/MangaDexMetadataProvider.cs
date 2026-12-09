@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Rules;
@@ -127,47 +128,28 @@ public sealed class MangaDexMetadataProvider(
     {
         var client = httpClientFactory.CreateClient(Id);
 
-        try
+        var mangaId = await ResolveMangaIdAsync(client, externalId, title, ct);
+        if (mangaId is null)
         {
-            var mangaId = await ResolveMangaIdAsync(client, externalId, title, ct);
-            if (mangaId is null)
-            {
-                return [];
-            }
-
-            var links = await FetchRelationEndpointAsync(client, mangaId, ct)
-                        ?? await FetchInlineRelationshipsAsync(client, mangaId, ct);
-
-            if (links.Count == 0)
-            {
-                return [];
-            }
-
-            var details = await GetMangaByIdsAsync(
-                client, links.Select(l => l.Id).ToList(), ct);
-            var stats = await GetBatchStatisticsAsync(
-                client, [.. links.Select(l => l.Id)], ct);
-
-            var relations = new List<ExternalRelationDto>(links.Count);
-            foreach (var (id, related) in links)
-            {
-                if (!details.TryGetValue(id, out var manga)
-                    || manga.Attributes?.Title is not { Count: > 0 })
-                {
-                    continue;
-                }
-
-                relations.Add(new ExternalRelationDto(
-                    MapRelationType(related),
-                    MapItem(manga, stats.GetValueOrDefault(id))));
-            }
-
-            return relations;
+            return [];
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+
+        var links = await FetchRelationEndpointAsync(client, mangaId, ct)
+                    ?? await FetchInlineRelationshipsAsync(client, mangaId, ct);
+        if (links.Count == 0)
         {
-            throw;
+            return [];
         }
+
+        var ids = links.Select(link => link.Id).ToList();
+        var details = await GetMangaByIdsAsync(client, ids, ct);
+        var stats = await GetBatchStatisticsAsync(client, ids, ct);
+
+        return [.. links
+            .Where(link => details.TryGetValue(link.Id, out var manga) && manga.Attributes?.Title is { Count: > 0 })
+            .Select(link => new ExternalRelationDto(
+                MapRelationType(link.Related),
+                MapItem(details[link.Id], stats.GetValueOrDefault(link.Id))))];
     }
 
     /// <summary>
@@ -210,9 +192,9 @@ public sealed class MangaDexMetadataProvider(
         {
             throw;
         }
-        catch
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            // A failed relation call is unusable, not empty: null sends the caller to the fallback.
+            // Some mirrors only support the inline relationship shape.
             return null;
         }
     }
@@ -252,7 +234,7 @@ public sealed class MangaDexMetadataProvider(
         {
             throw;
         }
-        catch
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             return [];
         }
@@ -329,31 +311,20 @@ public sealed class MangaDexMetadataProvider(
     {
         var found = new Dictionary<string, MdMangaData>(StringComparer.OrdinalIgnoreCase);
 
-        try
+        const int chunkSize = 50;
+        foreach (var chunk in ids.Chunk(chunkSize))
         {
-            const int chunkSize = 50;
-            for (var offset = 0; offset < ids.Count; offset += chunkSize)
-            {
-                var chunk = ids.Skip(offset).Take(chunkSize).ToList();
-                var query = string.Join("&", chunk.Select(id => $"ids[]={id}"));
-                var res = await client.GetFromJsonAsync($"manga?{query}&includes[]=cover_art&limit={chunkSize}", AppJsonSerializerContext.Default.MdMangaListResponse, ct);
+            var query = string.Join("&", chunk.Select(id => $"ids[]={Uri.EscapeDataString(id)}"));
+            var res = await client.GetFromJsonAsync(
+                $"manga?{query}&includes[]=cover_art&limit={chunkSize}", AppJsonSerializerContext.Default.MdMangaListResponse, ct);
 
-                foreach (var manga in res?.Data ?? [])
+            foreach (var manga in res?.Data ?? [])
+            {
+                if (!string.IsNullOrWhiteSpace(manga.Id))
                 {
-                    if (!string.IsNullOrWhiteSpace(manga.Id))
-                    {
-                        found[manga.Id] = manga;
-                    }
+                    found[manga.Id] = manga;
                 }
             }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            // Covers and ratings are decoration: without them the relation rows still render.
         }
 
         return found;
@@ -368,9 +339,13 @@ public sealed class MangaDexMetadataProvider(
 
         try
         {
-            var query = string.Join("&", ids.Select(id => $"manga[]={id}"));
+            var query = string.Join("&", ids.Select(id => $"manga[]={Uri.EscapeDataString(id)}"));
             var res = await client.GetFromJsonAsync($"statistics/manga?{query}", AppJsonSerializerContext.Default.MdStatisticsResponse, ct);
             return res?.Statistics ?? [];
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

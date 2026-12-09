@@ -78,6 +78,7 @@ public sealed class MediaItemRow
     public int? CurrentChapter { get; set; }
     public int? TotalChapters { get; set; }
     public string? Book_Format { get; set; }
+    public string? Book_SeriesTitle { get; set; }
 
     // Manga-specific (prefixed)
     public string? Manga_Author { get; set; }
@@ -128,6 +129,7 @@ public sealed class MediaItemRow
                 TotalPages = TotalPages ?? 0,
                 CurrentPage = CurrentPage ?? 0,
                 Format = Book_Format,
+                SeriesTitle = Book_SeriesTitle,
                 CurrentChapter = CurrentChapter,
                 TotalChapters = TotalChapters,
                 CurrentVolume = CurrentVolume,
@@ -315,6 +317,7 @@ public sealed class MediaItemRow
             TotalChapters = item is Manga m3 ? m3.TotalChapters : item is Book bTotChap ? bTotChap.TotalChapters : null,
             CurrentVolume = item is Manga m4 ? m4.CurrentVolume : item is Book bVol ? bVol.CurrentVolume : null,
             Book_Format = item is Book bFmt ? bFmt.Format : null,
+            Book_SeriesTitle = (item as Book)?.SeriesTitle,
             Manga_Author = item is Manga m5 ? m5.Author : null,
             Manga_RomajiTitle = item is Manga m6 ? m6.RomajiTitle : null,
             Manga_Format = item is Manga m7 ? m7.Format : null,

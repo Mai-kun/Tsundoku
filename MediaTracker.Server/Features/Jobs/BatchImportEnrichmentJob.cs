@@ -186,6 +186,12 @@ public static class BatchImportEnrichmentJob
         {
             // Guarantee that no item from this batch ever remains stuck in Syncing after finish, error, or cancellation.
             await ResetStuckSyncingAsync(services, allIds);
+            if (!ct.IsCancellationRequested)
+            {
+                using var reviewScope = services.CreateScope();
+                if (reviewScope.ServiceProvider.GetService<MediaTracker.Server.Features.Franchises.FranchiseGroupingService>() is { } grouping)
+                    await grouping.SuggestForAsync(allIds, ct);
+            }
             EvictStatsCaches(services);
             MediaListCache.Invalidate();
         }

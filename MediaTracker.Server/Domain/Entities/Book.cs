@@ -8,6 +8,8 @@ public class Book : MediaItem
 
     public string? Isbn { get; set; }
 
+    public string? SeriesTitle { get; set; }
+
     /// <summary>book / light_novel / web_novel / comics / ebook / audiobook — см. BookFormFields</summary>
     public string? Format { get; set; }
 

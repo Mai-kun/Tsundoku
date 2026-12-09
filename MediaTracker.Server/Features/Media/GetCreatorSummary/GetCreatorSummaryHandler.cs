@@ -1,7 +1,9 @@
 using System.Data;
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Media.GetCreatorSummary;
@@ -64,28 +66,36 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
             _ => []
         };
 
-        var totalCount = 0;
+        var matches = rows.Select(row => row.ToEntity()).ToArray();
+        IReadOnlyCollection<MediaItem> counted = matches;
+        if (role == "author" && matches.Any(item => item.FranchiseId is not null)
+            && await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne)
+        {
+            var groupIds = matches.Where(item => item.FranchiseId.HasValue)
+                .Select(item => item.FranchiseId!.Value).ToHashSet();
+            var franchises = (await db.GetAllFranchisesAsync(ct)).Where(group => groupIds.Contains(group.Id)).ToList();
+            var knownIds = franchises.Select(group => group.Id).ToHashSet();
+            var allMembers = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+            var relevant = allMembers.Where(item => item.FranchiseId is { } id && knownIds.Contains(id))
+                .Concat(matches.Where(item => item.FranchiseId is not { } id || !knownIds.Contains(id))).ToArray();
+            counted = FranchiseStatistics.ProjectTitles(relevant, franchises);
+        }
+
         var completedCount = 0;
         var scoreSum = 0.0;
         var scoreCount = 0;
-        var candidates = new List<MediaItem>();
 
-        foreach (var row in rows)
+        foreach (var item in counted)
         {
-            var item = row.ToEntity();
-            totalCount++;
             if (item.Status == MediaStatus.Completed) completedCount++;
             if (item.Score is { } s)
             {
                 scoreSum += s;
                 scoreCount++;
             }
-            if (item.Id != excludeId)
-            {
-                candidates.Add(item);
-            }
         }
 
+        var candidates = matches.Where(item => item.Id != excludeId).ToList();
         candidates.Sort(static (a, b) =>
         {
             var hasCompare = b.Score.HasValue.CompareTo(a.Score.HasValue);
@@ -104,7 +114,7 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
         return new CreatorSummaryDto(
             name,
             role,
-            totalCount,
+            counted.Count,
             completedCount,
             scoreCount > 0 ? Math.Round(scoreSum / scoreCount, 1) : null,
             others);

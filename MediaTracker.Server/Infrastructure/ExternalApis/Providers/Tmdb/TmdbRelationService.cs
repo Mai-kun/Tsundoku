@@ -1,132 +1,144 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Serialization.Metadata;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.Tmdb;
 
-/// <summary>
-/// TMDb's own "what to watch next" endpoints. The app had relations for games (RAWG) and for
-/// anime/manga (AniList, called straight from the client) but nothing for films and series, so the
-/// source dropdown on those two tabs had nothing behind it.
-/// </summary>
-public sealed class TmdbRelationService(
-    IHttpClientFactory httpClientFactory,
-    IOptions<ExternalApiOptions> options,
-    ILogger<TmdbRelationService> logger)
+public sealed class TmdbRelationService(IHttpClientFactory httpClientFactory, IOptions<ExternalApiOptions> options)
 {
-    private string ApiKey => options.Value.TmdbApiKey ?? string.Empty;
-
-    /// <summary>Related = the title's own recommendations plus the "similar" pool, de-duplicated.</summary>
-    public async Task<IReadOnlyList<GameRelatedItem>> GetRelatedAsync(
+    public async Task<IReadOnlyList<ExternalRelationDto>> GetRelatedAsync(
         string? externalId,
         string? title,
         string mediaType,
+        bool recommendationsOnly,
+        bool seriesOnly,
+        int? releaseYear,
         CancellationToken ct)
     {
-        var id = await ResolveIdAsync(externalId, title, mediaType, ct);
+        var apiKey = options.Value.TmdbApiKey;
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return [];
+        }
+
+        var client = httpClientFactory.CreateClient(TmdbMetadataProvider.Source.Id);
+        var keyQuery = $"api_key={Uri.EscapeDataString(apiKey)}";
+        var id = await ResolveIdAsync(client, externalId, title, mediaType, keyQuery, releaseYear, ct);
         if (id is null)
         {
             return [];
         }
 
-        var pool = await FetchAsync(id, mediaType, "recommendations", ct);
-        pool.AddRange(await FetchAsync(id, mediaType, "similar", ct));
-        return pool
-            .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
-            .ToList();
-    }
-
-    /// <summary>Recommendations are the recommendation pool only; "similar" is a different relationship.</summary>
-    public Task<IReadOnlyList<GameRelatedItem>> GetRecommendationsAsync(
-        string? externalId,
-        string? title,
-        string mediaType,
-        CancellationToken ct) =>
-        ResolveAndFetchAsync(externalId, title, mediaType, "recommendations", ct);
-
-    private async Task<IReadOnlyList<GameRelatedItem>> ResolveAndFetchAsync(
-        string? externalId,
-        string? title,
-        string mediaType,
-        string path,
-        CancellationToken ct)
-    {
-        var id = await ResolveIdAsync(externalId, title, mediaType, ct);
-        return id is null ? [] : await FetchAsync(id, mediaType, path, ct);
-    }
-
-    private async Task<string?> ResolveIdAsync(
-        string? externalId,
-        string? title,
-        string mediaType,
-        CancellationToken ct)
-    {
-        if (long.TryParse(externalId, out var numeric))
+        var results = new List<ExternalRelationDto>();
+        if (!recommendationsOnly && mediaType == "movie")
         {
-            return numeric.ToString();
+            var movie = await GetAsync(client, $"movie/{id}?{keyQuery}", AppJsonSerializerContext.Default.TmdbItem, ct);
+            if (movie?.BelongsToCollection is { Id: > 0 } collection)
+            {
+                var parts = await GetAsync(client, $"collection/{collection.Id}?{keyQuery}",
+                    AppJsonSerializerContext.Default.TmdbCollection, ct);
+                AddRelations(results, parts?.Parts, RelatedMediaCache.Collection, mediaType, id.Value);
+            }
         }
 
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(ApiKey))
+        if (!seriesOnly)
+        {
+            var recommendations = await GetAsync(client, $"{mediaType}/{id}/recommendations?{keyQuery}",
+                AppJsonSerializerContext.Default.TmdbPage, ct);
+            AddRelations(results, recommendations?.Results, "SIMILAR", mediaType, id.Value);
+            if (!recommendationsOnly)
+            {
+                var similar = await GetAsync(client, $"{mediaType}/{id}/similar?{keyQuery}",
+                    AppJsonSerializerContext.Default.TmdbPage, ct);
+                AddRelations(results, similar?.Results, "SIMILAR", mediaType, id.Value);
+            }
+        }
+
+        return [.. results.DistinctBy(relation => relation.Media.ExternalId)];
+    }
+
+    private static async Task<long?> ResolveIdAsync(
+        HttpClient client,
+        string? externalId,
+        string? title,
+        string mediaType,
+        string keyQuery,
+        int? releaseYear,
+        CancellationToken ct)
+    {
+        if (long.TryParse(externalId, NumberStyles.None, CultureInfo.InvariantCulture, out var numeric) && numeric > 0)
+        {
+            return numeric;
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
         {
             return null;
         }
 
-        // A TMDb caller's id only means something to TMDb, and this endpoint is also reachable from an
-        // item matched by a different source, so a non-numeric id falls back to a title search.
-        var searchPath = mediaType == "movie" ? "search/movie" : "search/tv";
-        try
-        {
-            var search = await httpClientFactory
-                .CreateClient(TmdbMetadataProvider.Source.Id)
-                .GetFromJsonAsync($"{searchPath}?query={Uri.EscapeDataString(title)}&api_key={Uri.EscapeDataString(ApiKey)}", AppJsonSerializerContext.Default.TmdbPage,
-                    ct);
+        var cleanTitle = title.Trim();
+        var search = await GetAsync(client, $"search/{mediaType}?query={Uri.EscapeDataString(cleanTitle)}&{keyQuery}",
+            AppJsonSerializerContext.Default.TmdbPage, ct);
+        var ids = (search?.Results ?? [])
+            .Where(item => Matches(item.Title, cleanTitle) || Matches(item.Name, cleanTitle)
+                || Matches(item.OriginalTitle, cleanTitle) || Matches(item.OriginalName, cleanTitle))
+            .Where(item => releaseYear is not > 0
+                || DateOnly.TryParseExact(item.ReleaseDate ?? item.FirstAirDate, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) && date.Year == releaseYear)
+            .Select(item => item.Id)
+            .OfType<long>()
+            .Distinct()
+            .Take(2)
+            .ToArray();
+        return ids is [var match] ? match : null;
+    }
 
-            return search?.Results?.FirstOrDefault()?.Id?.ToString();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    private static bool Matches(string? candidate, string title) =>
+        string.Equals(candidate?.Trim(), title, StringComparison.OrdinalIgnoreCase);
+
+    private static void AddRelations(
+        List<ExternalRelationDto> results,
+        List<TmdbRelationItem>? items,
+        string relationType,
+        string mediaType,
+        long ownId)
+    {
+        foreach (var item in items ?? [])
         {
-            logger.LogDebug(ex, "TMDb relation lookup could not resolve '{Title}'", title);
-            return null;
+            if (item.Id is not { } id || id == ownId || (item.Title ?? item.Name) is not { Length: > 0 } title)
+            {
+                continue;
+            }
+
+            results.Add(new ExternalRelationDto(relationType, new ExternalMediaDto
+            {
+                ExternalId = id.ToString(CultureInfo.InvariantCulture),
+                Title = title,
+                OriginalTitle = item.OriginalTitle ?? item.OriginalName,
+                Type = mediaType == "tv" ? "tvshow" : mediaType,
+                ExternalSource = TmdbMetadataProvider.Source.Id,
+                CoverUrl = item.PosterPath is null ? null : $"https://image.tmdb.org/t/p/w500{item.PosterPath}",
+                ReleaseDate = item.ReleaseDate ?? item.FirstAirDate,
+                Rating = item.VoteAverage is > 0 ? Math.Round(item.VoteAverage.Value * 2.0, 1) : null,
+            }));
         }
     }
 
-    private async Task<List<GameRelatedItem>> FetchAsync(
-        string id,
-        string mediaType,
-        string path,
-        CancellationToken ct)
+    private static async Task<T?> GetAsync<T>(
+        HttpClient client, string path, JsonTypeInfo<T> typeInfo, CancellationToken ct)
     {
-        try
+        using var response = await client.GetAsync(path, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            var root = await httpClientFactory
-                .CreateClient(TmdbMetadataProvider.Source.Id)
-                .GetFromJsonAsync($"{mediaType}/{id}/{path}?api_key={Uri.EscapeDataString(ApiKey)}", AppJsonSerializerContext.Default.TmdbPage,
-                    ct);
+            return default;
+        }
 
-            return
-            [
-                .. (root?.Results ?? [])
-                    .Select(item => (Item: item, Title: item.Title ?? item.Name))
-                    .Where(entry => !string.IsNullOrWhiteSpace(entry.Title) && entry.Item.Id is not null)
-                    .Select(entry => new GameRelatedItem(
-                        entry.Item.Id!.Value.ToString(),
-                        entry.Title!,
-                        entry.Item.PosterPath is null
-                            ? null
-                            : $"https://image.tmdb.org/t/p/w500{entry.Item.PosterPath}",
-                        entry.Item.ReleaseDate ?? entry.Item.FirstAirDate,
-                        // TMDb rates 0-10, the UI shows 0-20.
-                        entry.Item.VoteAverage is > 0
-                            ? Math.Round(entry.Item.VoteAverage.Value * 2.0, 1)
-                            : null))
-            ];
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogDebug(ex, "TMDb '{Path}' failed for {MediaType}/{Id}", path, mediaType, id);
-            return [];
-        }
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync(typeInfo, ct);
     }
 }

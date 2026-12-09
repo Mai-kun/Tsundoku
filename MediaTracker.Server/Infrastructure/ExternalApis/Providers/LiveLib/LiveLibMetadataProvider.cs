@@ -218,6 +218,7 @@ public sealed partial class LiveLibMetadataProvider(
             ExternalSource = "LiveLib",
             Title = details.Title ?? "Unknown Book",
             Author = details.Author,
+            SeriesTitle = details.Series,
             CoverUrl = details.CoverUrl,
             // og:description carries a leading "- " dash on LiveLib pages; strip it once here.
             Description = details.Description?.TrimStart('-', ' '),

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -125,7 +126,8 @@ public sealed partial class RawgGameService(
         string? title,
         string? externalSource,
         string? externalId,
-        CancellationToken ct
+        CancellationToken ct,
+        int? releaseYear = null
     )
     {
         if (string.IsNullOrWhiteSpace(options.Value.RawgApiKey))
@@ -133,37 +135,16 @@ public sealed partial class RawgGameService(
             return [];
         }
 
-        try
+        var rawgGameId = await ResolveRawgIdAsync(
+            rawgId, title, externalSource, externalId, ct, requireExactTitle: true, releaseYear);
+        if (rawgGameId is null)
         {
-            var rawgGameId = await ResolveRawgIdAsync(
-                rawgId,
-                title,
-                externalSource,
-                externalId,
-                ct
-            );
-            if (rawgGameId is null)
-            {
-                return [];
-            }
-
-            var series = await GetAsync<RawgSeriesRoot>(
-                $"{RawgApiUrl}/games/{rawgGameId}/game-series?page_size=20",
-                ct
-            );
-            return series?.Results is { Count: > 0 } list
-                ? Deduplicate(list, title, rawgGameId)
-                : [];
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "RAWG series lookup failed for '{Title}'", title);
             return [];
         }
+
+        var series = await GetAsync<RawgSeriesRoot>(
+            $"{RawgApiUrl}/games/{Uri.EscapeDataString(rawgGameId)}/game-series?page_size=20", ct);
+        return series?.Results is { Count: > 0 } list ? Deduplicate(list, title, rawgGameId) : [];
     }
 
     public async Task<IReadOnlyList<GameRelatedItem>> GetRecommendationsAsync(
@@ -238,7 +219,9 @@ public sealed partial class RawgGameService(
         string? title,
         string? externalSource,
         string? externalId,
-        CancellationToken ct
+        CancellationToken ct,
+        bool requireExactTitle = false,
+        int? releaseYear = null
     )
     {
         if (!string.IsNullOrWhiteSpace(rawgId))
@@ -259,11 +242,24 @@ public sealed partial class RawgGameService(
             return null;
         }
 
+        var cleaned = title.Trim();
         var search = await GetAsync<RawgSearchRoot>(
-            $"{RawgApiUrl}/games?search={Uri.EscapeDataString(title)}&page_size=1",
-            ct
-        );
-        return search?.Results is { Count: > 0 } ? search.Results[0].Id.ToString() : null;
+            $"{RawgApiUrl}/games?search={Uri.EscapeDataString(cleaned)}&page_size={(requireExactTitle ? 10 : 1)}", ct);
+        if (!requireExactTitle)
+        {
+            return search?.Results?.FirstOrDefault()?.Id.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var ids = (search?.Results ?? [])
+            .Where(candidate => string.Equals(candidate.Name?.Trim(), cleaned, StringComparison.OrdinalIgnoreCase))
+            .Where(candidate => releaseYear is not > 0
+                || DateOnly.TryParseExact(candidate.Released, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var date) && date.Year == releaseYear)
+            .Select(candidate => candidate.Id)
+            .Distinct()
+            .Take(2)
+            .ToArray();
+        return ids is [var match] ? match.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     /// <summary>Loads the official definition list and joins global rates by API name.</summary>

@@ -9,6 +9,7 @@ using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -83,13 +84,21 @@ public sealed class GetMediaStatsHandler(
         return Result<MediaStatsDto>.Success(stats);
     }
 
-    private sealed class ScopeLocks
+    private sealed class ScopeGates
     {
-        public readonly SemaphoreSlim Completed = new(1, 1);
-        public readonly SemaphoreSlim All = new(1, 1);
+        public readonly Channel<bool> Completed = CreateGate();
+        public readonly Channel<bool> All = CreateGate();
+
+        private static Channel<bool> CreateGate()
+        {
+            // Each cache scope has one permit shared by all request handlers.
+            var gate = Channel.CreateBounded<bool>(1);
+            gate.Writer.TryWrite(true);
+            return gate;
+        }
     }
 
-    private static readonly ConditionalWeakTable<IMemoryCache, ScopeLocks> _locksByCache = new();
+    private static readonly ConditionalWeakTable<IMemoryCache, ScopeGates> _gatesByCache = new();
 
     public async Task<Result<AdvancedStatsDto>> HandleAdvancedAsync(string? scope = "completed", CancellationToken ct = default)
     {
@@ -122,9 +131,9 @@ public sealed class GetMediaStatsHandler(
             }
         }
 
-        var locks = _locksByCache.GetOrCreateValue(cache);
-        var scopeLock = onlyCompleted ? locks.Completed : locks.All;
-        await scopeLock.WaitAsync(ct);
+        var gates = _gatesByCache.GetOrCreateValue(cache);
+        var gate = onlyCompleted ? gates.Completed : gates.All;
+        await gate.Reader.ReadAsync(ct);
         try
         {
             var hasStats = cache.TryGetValue(advKey, out cachedStats) && cachedStats is not null;
@@ -167,7 +176,7 @@ public sealed class GetMediaStatsHandler(
         }
         finally
         {
-            scopeLock.Release();
+            gate.Writer.TryWrite(true);
         }
     }
 

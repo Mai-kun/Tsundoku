@@ -29,7 +29,7 @@ class _CapturingAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  testWidgets('ImportTab renders embedded ImportPanel with all providers', (tester) async {
+  testWidgets('ImportTab shows enabled providers and the AniList profile form', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -50,11 +50,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('MangaLib'), findsOneWidget);
-    expect(find.text('MyAnimeList'), findsOneWidget);
-    expect(find.text('Steam'), findsOneWidget);
-    expect(find.text('Свой файл'), findsOneWidget);
+    for (final provider in ['AniList', 'MangaLib', 'Steam', 'Anixart', 'Свой файл']) {
+      expect(find.text(provider), findsOneWidget);
+    }
+    for (final provider in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
+      expect(find.text(provider), findsNothing);
+    }
 
     // No duplicate submit button next to AniList username input
     expect(find.text('Начать импорт'), findsOneWidget);
@@ -62,12 +63,14 @@ void main() {
 
     // Clean section headers without decorative numbering
     expect(find.text('Выберите источник'), findsOneWidget);
-    expect(find.text('Файл или профиль'), findsOneWidget);
+    expect(find.text('По никнейму профиля'), findsOneWidget);
+    expect(find.text('Никнейм AniList'), findsOneWidget);
+    expect(find.text('Загрузить JSON-файл'), findsNothing);
     expect(find.textContaining('1. '), findsNothing);
     expect(find.textContaining('2. '), findsNothing);
 
     // Provider subtitles allow 2 lines without ellipsis truncation
-    final subtitleText = tester.widget<Text>(find.text('JSON или профиль пользователя'));
+    final subtitleText = tester.widget<Text>(find.text('Профиль пользователя'));
     expect(subtitleText.maxLines, 2);
     expect(subtitleText.overflow, isNull);
   });

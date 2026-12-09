@@ -121,7 +121,7 @@ class _ToggleChipState extends State<_ToggleChip> {
                 color: widget.active
                     ? widget.activeColor // bg-accent
                     : _hovered
-                        ? Colors.white.withAlpha(13) // hover:bg-white/5
+                        ? widget.th.bgHover
                         : Colors.transparent,
               ),
               child: Icon(

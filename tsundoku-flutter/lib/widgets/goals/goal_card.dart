@@ -50,7 +50,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
           color: theme.bgCard,
           border: Border.all(
             color: _hovered
-                ? Colors.white.withAlpha(51) // hover:border-white/20
+                ? theme.borderHover
                 : Colors.white.withAlpha(20), // border-white/[0.08]
           ),
           borderRadius: BorderRadius.circular(12), // rounded-xl

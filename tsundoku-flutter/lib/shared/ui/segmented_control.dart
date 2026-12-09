@@ -163,7 +163,7 @@ class _TsundokuSegmentedControlState<T>
               color: !hasMeasuredPill && isSelected
                   ? actBg
                   : isHovered
-                      ? Colors.white.withValues(alpha: 0.05)
+                      ? Theme.of(context).hoverColor
                       : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               boxShadow: !hasMeasuredPill && isSelected

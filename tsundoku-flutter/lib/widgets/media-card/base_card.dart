@@ -469,9 +469,8 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                 color: th.bgCanvas, // bg-canvas
                 borderRadius: borderRadius, // rounded-xl
                 border: Border.all(
-                  // border-white/5 idle, white/15 hover
                   color: _hovered
-                      ? Colors.white.withAlpha(36)
+                      ? TsundokuTheme.of(context).borderHover
                       : Colors.white.withAlpha(13),
                 ),
                 boxShadow: [

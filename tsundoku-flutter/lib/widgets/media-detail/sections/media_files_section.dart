@@ -390,7 +390,7 @@ class _FileRowState extends State<_FileRow> {
           borderRadius: BorderRadius.circular(12), // rounded-xl
           border: Border.all(
             color: _hovered
-                ? Colors.white.withAlpha(26) // hover:border-white/10
+                ? TsundokuTheme.of(context).borderHover
                 : Colors.white.withAlpha(13), // border-white/5
           ),
           color: const Color(0xFF151A26), // bg-[#151a26]
@@ -506,7 +506,7 @@ class _FileIconButtonState extends State<_FileIconButton> {
                 color: _hovered
                     ? (widget.danger
                         ? const Color(0x1AF43F5E) // hover:bg-rose-500/10
-                        : Colors.white.withAlpha(26)) // hover:bg-white/10
+                        : Theme.of(context).hoverColor)
                     : Colors.white.withAlpha(8), // bg-white/[0.03]
               ),
               child: Center(

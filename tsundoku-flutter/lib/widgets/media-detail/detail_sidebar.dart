@@ -620,7 +620,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                 BorderRadius.circular(8), // rounded-lg
                             border: Border.all(
                               color: btnHovered
-                                  ? Colors.white.withAlpha(102) // /40
+                                  ? TsundokuTheme.of(context).borderHover
                                   : Colors.white.withAlpha(51), // white/20
                             ),
                             color: btnHovered
@@ -852,7 +852,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
             border: Border.all(
               color: hovered
-                  ? Colors.white.withAlpha(31) // hover:border-white/[0.12]
+                  ? TsundokuTheme.of(context).borderHover
                   : Colors.white.withAlpha(15), // /[0.06]
             ),
             color: hovered ? _kPanelRaised : th.bgSurface, // panel-line
@@ -1922,7 +1922,7 @@ class _ScoreButton extends StatelessWidget {
             color: selected
                 ? th.chartBlue // bg-chart-blue
                 : (hovered
-                    ? Colors.white.withAlpha(38) // hover:white/15
+                    ? th.bgHover
                     : Colors.white.withAlpha(13)), // bg-white/5
           ),
           child: Text(
@@ -2209,7 +2209,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                             color: Colors.transparent,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(6),
-                              hoverColor: Colors.white.withAlpha(15),
+                              hoverColor: Theme.of(context).hoverColor,
                               onTap: () {
                                 state._commitComboValue(value);
                                 _controller.text = value;

@@ -1162,7 +1162,7 @@ class ListsViewState extends ConsumerState<ListsView> {
               color: tokens.bgCard,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isHovered ? Colors.white.withAlpha(38) : Colors.white.withAlpha(18),
+                color: isHovered ? TsundokuTheme.of(context).borderHover : Colors.white.withAlpha(18),
               ),
             ),
             clipBehavior: Clip.antiAlias,

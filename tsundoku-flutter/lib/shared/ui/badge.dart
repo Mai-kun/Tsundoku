@@ -18,10 +18,9 @@ enum BadgeSize { xs, sm }
     BadgeTone tone, TsundokuTheme th) {
   switch (tone) {
     case BadgeTone.neutral:
-      // border-subtle bg-hover text-secondary
       return (
         border: th.borderSubtle,
-        background: th.bgHover,
+        background: TsundokuPalette.subtleSurface,
         text: th.textSecondary,
       );
     case BadgeTone.accent:

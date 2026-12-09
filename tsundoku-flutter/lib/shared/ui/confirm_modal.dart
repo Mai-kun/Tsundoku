@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/index.dart';
+import '../theme/tsundoku_theme.dart';
 import '../theme/tsundoku_tokens.dart';
 import 'button.dart';
 import 'confirm_dialog.dart';
@@ -221,7 +222,7 @@ class _ConfirmBody extends ConsumerWidget {
               margin: const EdgeInsets.only(top: 16), // mt-4
               padding: const EdgeInsets.all(6), // p-1.5
               decoration: BoxDecoration(
-                color: th.bgHover.withAlpha(153), // bg-hover/60
+                color: TsundokuPalette.subtleSurface.withAlpha(153),
                 borderRadius: BorderRadius.circular(8), // rounded-lg
               ),
               child: Column(

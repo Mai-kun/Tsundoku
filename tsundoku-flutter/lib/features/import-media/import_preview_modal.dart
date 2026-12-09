@@ -1146,6 +1146,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                           style: FilledButton.styleFrom(
                             backgroundColor: _cAc,
                             foregroundColor: Colors.white,
+                            overlayColor: _cAc2,
                             minimumSize: const Size(0, 36),
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             shape: RoundedRectangleBorder(
@@ -2186,6 +2187,7 @@ class _Footer extends ConsumerWidget {
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     foregroundColor: _cTx,
+                    overlayColor: _cAc2,
                     side: const BorderSide(color: _cLine),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -2202,6 +2204,7 @@ class _Footer extends ConsumerWidget {
                     backgroundColor: _cAc,
                     disabledBackgroundColor: _cAc.withValues(alpha: 0.4),
                     foregroundColor: Colors.white,
+                    overlayColor: _cAc2,
                     disabledForegroundColor: Colors.white.withValues(
                       alpha: 0.55,
                     ),

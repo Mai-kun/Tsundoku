@@ -704,7 +704,7 @@ class _PageNavButtonState extends State<_PageNavButton> {
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: Border.all(color: Colors.white.withAlpha(26)), // /10
             color: _hovered && !widget.disabled
-                ? Colors.white.withAlpha(26) // hover:bg-white/10
+                ? widget.th.bgHover
                 : Colors.transparent,
           ),
           child: Row(
@@ -783,7 +783,7 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
             color: widget.active
                 ? widget.th.accentBright // bg-accent-bright
                 : _hovered
-                    ? Colors.white.withAlpha(26) // hover:bg-white/10
+                    ? widget.th.bgHover
                     : Colors.transparent,
             border: widget.active
                 ? null

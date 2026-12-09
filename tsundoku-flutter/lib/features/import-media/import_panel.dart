@@ -1670,7 +1670,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             color: isSelected
                                 ? pTheme.accent.withValues(alpha: 0.40)
                                 : hovered
-                                ? Colors.white.withAlpha(56)
+                                ? pTheme.accent.withAlpha(102)
                                 : Colors.white.withAlpha(25),
                             width: 1.0,
                           ),

@@ -44,7 +44,6 @@ IconData? getContextMenuIcon(String? name) =>
 const Color _menuBg = Color(0xFF181B24);
 const Color _menuBorder = Color(0x1AFFFFFF);
 const Color _itemText = Color(0xFFE8EAED);
-const Color _itemHover = Color(0x14FFFFFF); // rgba(255,255,255,0.08)
 const Color _iconColor = Color(0xFF94A3B8);
 const Color _iconHover = Color(0xFFF1F5F9);
 const Color _dangerText = Color(0xFFFB7185); // text-rose-400
@@ -541,7 +540,7 @@ class _MenuItemButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = danger ? _dangerText : (active ? _iconHover : _itemText);
-    final hoverBg = danger ? _dangerHoverBg : _itemHover;
+    final hoverBg = danger ? _dangerHoverBg : Theme.of(context).hoverColor;
     final hoverText = danger ? _dangerHoverText : _iconHover;
 
     return Opacity(

@@ -659,7 +659,7 @@ class _HoverCloseButtonState extends State<_HoverCloseButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
               color: _hovered
-                  ? Colors.white.withAlpha(13) // hover:bg-white/5
+                  ? th.bgHover
                   : Colors.transparent,
             ),
             child: Icon(
@@ -876,7 +876,7 @@ class _FileChooseFieldState extends State<_FileChooseField> {
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(
               color: _hovered
-                  ? Colors.white.withAlpha(51) // hover:border-white/20
+                  ? TsundokuTheme.of(context).borderHover
                   : Colors.white.withAlpha(26), // border-white/10
             ),
             color: _kInputBg,

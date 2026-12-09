@@ -515,7 +515,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: hovered && !widget.busy
-                                  ? Colors.white.withValues(alpha: 0.24)
+                                  ? th.borderHover
                                   : th.borderStrong,
                             ),
                             color: hovered && !widget.busy

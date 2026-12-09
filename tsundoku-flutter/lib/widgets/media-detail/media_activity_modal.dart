@@ -595,7 +595,7 @@ class _ActivityCloseButtonState extends State<_ActivityCloseButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
               color: _hovered
-                  ? Colors.white.withAlpha(13) // hover:bg-white/5
+                  ? Theme.of(context).hoverColor
                   : Colors.transparent,
             ),
             child: Icon(

@@ -3,6 +3,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/i18n/index.dart';
@@ -144,9 +145,8 @@ class _StepButtonState extends State<_StepButton> {
                       : const Color(0xE61A202C), // bg-[#1a202c]/90
               borderRadius: BorderRadius.circular(6), // rounded-md
               border: Border.all(
-                // hover:border-white/20 → border-white/10
                 color: hovered
-                    ? Colors.white.withAlpha(51)
+                    ? TsundokuTheme.of(context).borderHover
                     : Colors.white.withAlpha(26),
               ),
               boxShadow: const [

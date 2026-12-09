@@ -262,7 +262,7 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
                 border: Border.all(
                     color: Colors.white.withAlpha(21)), // /[0.08]
                 color: _hovered
-                    ? Colors.white.withAlpha(21) // hover:bg-white/[0.08]
+                    ? Theme.of(context).hoverColor
                     : Colors.white.withAlpha(10), // bg-white/[0.04]
               ),
               child: Row(

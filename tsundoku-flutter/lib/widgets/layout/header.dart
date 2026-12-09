@@ -10,6 +10,7 @@ import '../../shared/api/jobs_client.dart';
 import '../../shared/api/network_activity.dart';
 import '../../shared/api/offline_mode.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
@@ -328,7 +329,11 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
         height: 40, // Button h-10 (md)
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          color: _hovered || widget.isOpen ? th.bgHover : Colors.transparent,
+          color: _hovered
+              ? th.bgHover
+              : widget.isOpen
+                  ? TsundokuPalette.subtleSurface
+                  : Colors.transparent,
         ),
         child: Row(
           children: [

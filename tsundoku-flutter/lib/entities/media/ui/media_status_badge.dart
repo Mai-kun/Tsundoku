@@ -156,7 +156,7 @@ class _StatusTriggerState extends State<_StatusTrigger> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: _hovered
-              ? Color.alphaBlend(Colors.white.withAlpha(30), colors.background)
+              ? Color.alphaBlend(Theme.of(context).hoverColor, colors.background)
               : colors.background,
           shape: BoxShape.circle,
           border: Border.all(color: colors.border),

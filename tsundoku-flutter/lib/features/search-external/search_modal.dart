@@ -1147,7 +1147,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                     IconButton(
                       icon: const Icon(LucideIcons.x, size: 18),
                       color: const Color(0xFF94A3B8),
-                      hoverColor: const Color(0x1AFFFFFF),
+                      hoverColor: Theme.of(context).hoverColor,
                       tooltip: t.searchModal.close,
                       onPressed: widget.onClose,
                     ),

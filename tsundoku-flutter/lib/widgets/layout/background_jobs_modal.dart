@@ -2301,7 +2301,7 @@ class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               color: _hovered
-                  ? Colors.white.withAlpha(26) // hover:bg-white/10
+                  ? Theme.of(context).hoverColor
                   : Colors.transparent,
             ),
             child: Icon(

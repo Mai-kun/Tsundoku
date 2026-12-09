@@ -396,7 +396,7 @@ class _MenuOptionButton<T> extends StatelessWidget {
         child: InkWell(
           onTap: () => onSelect(option.value),
           borderRadius: BorderRadius.circular(4),
-          hoverColor: const Color(0x0DFFFFFF), // hover:bg-white/5
+          hoverColor: th.bgHover,
           child: Container(
             padding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // px-3 py-1.5
@@ -413,7 +413,7 @@ class _MenuOptionButton<T> extends StatelessWidget {
       child: InkWell(
         onTap: () => onSelect(option.value),
         borderRadius: BorderRadius.circular(2), // rounded-sm = 2px
-        hoverColor: const Color(0x0DFFFFFF), // hover:bg-white/5
+        hoverColor: th.bgHover,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
           child: Row(

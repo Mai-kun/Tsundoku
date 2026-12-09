@@ -571,8 +571,7 @@ class _CompactButtons extends StatelessWidget {
   }
 }
 
-/// size-7 rounded-lg border-white/10 bg-white/5 text-slate-300
-/// hover:bg-white/10 hover:text-white.
+/// A compact toast action that can use a provider-specific background.
 class _SquareButton extends StatefulWidget {
   final double size;
   final String semanticLabel;
@@ -608,7 +607,7 @@ class _SquareButtonState extends State<_SquareButton> {
     final hovered = _hovered;
     final bg = widget.background ?? Colors.white.withAlpha(13); // bg-white/5
     final hoverBg =
-        widget.hoverBackground ?? Colors.white.withAlpha(26); // hover:bg-white/10
+        widget.hoverBackground ?? Theme.of(context).hoverColor;
     final fg = widget.iconColor ??
         (hovered ? Colors.white : const Color(0xFFCBD5E1)); // text-slate-300
 
@@ -671,7 +670,7 @@ class _CloseButtonState extends State<_CloseButton> {
           child: Container(
             padding: const EdgeInsets.all(4), // p-1
             decoration: BoxDecoration(
-              color: _hovered ? Colors.white.withAlpha(26) : Colors.transparent,
+              color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
               borderRadius: BorderRadius.circular(6), // rounded-md
             ),
             child: Icon(
@@ -763,8 +762,7 @@ class _ExpandedBody extends StatelessWidget {
   }
 }
 
-/// rounded-md border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium
-/// text-slate-200 hover:bg-white/10 hover:text-white; filled → bg-indigo-600.
+/// A toast action with an accent fill for the primary action.
 class _PillButton extends StatefulWidget {
   final String label;
   final bool filled;
@@ -798,7 +796,9 @@ class _PillButtonState extends State<_PillButton> {
                 ? (_hovered
                     ? const Color(0xFF6366F1) // hover:bg-indigo-500
                     : const Color(0xFF4F46E5)) // bg-indigo-600
-                : (_hovered ? Colors.white.withAlpha(26) : Colors.white.withAlpha(13)),
+                : (_hovered
+                    ? Theme.of(context).hoverColor
+                    : Colors.white.withAlpha(13)),
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: widget.filled
                 ? null

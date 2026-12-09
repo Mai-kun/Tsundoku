@@ -181,7 +181,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                     : Colors.white.withAlpha(26), // border-white/10
               ),
               color: _hoveredQuote
-                  ? Colors.white.withAlpha(8) // hover:bg-white/[0.03]
+                  ? th.bgHover
                   : th.bgSurface.withAlpha(128), // panel-line/50
             ),
             child: Column(
@@ -526,7 +526,7 @@ class _CancelButtonState extends State<_CancelButton> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             color: _hovered
-                ? Colors.white.withAlpha(13) // hover:bg-white/[0.05]
+                ? Theme.of(context).hoverColor
                 : Colors.transparent,
           ),
           child: Text(
@@ -613,7 +613,7 @@ class _QuoteCardState extends State<_QuoteCard> {
               ? widget.th.borderStrong
               : Colors.white.withValues(alpha: 0.07),
         ),
-        color: Colors.white.withValues(alpha: _hovered ? 0.04 : 0.02),
+        color: _hovered ? widget.th.bgHover : Colors.white.withValues(alpha: 0.02),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

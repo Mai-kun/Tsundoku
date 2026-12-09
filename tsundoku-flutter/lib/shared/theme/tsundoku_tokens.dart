@@ -109,6 +109,9 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   final Color borderSubtle;
   final Color borderStrong;
 
+  /// The stronger edge tint uses two layers of the hover surface color.
+  Color get borderHover => Color.alphaBlend(bgHover, bgHover);
+
   // --- Text ---
   final Color textPrimary;
   final Color textSecondary;
@@ -252,7 +255,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     bgCard: Color(0xFF151A26),
     bgElevated: Color(0xFF171B24),
     bgOverlay: Color(0xFF181B24),
-    bgHover: Color.fromRGBO(255, 255, 255, 0.06),
+    bgHover: Color(0x40516E96),
     bgActive: Color.fromRGBO(255, 255, 255, 0.1),
     // --- Borders ---
     borderSubtle: Color.fromRGBO(255, 255, 255, 0.06),

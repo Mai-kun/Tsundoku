@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/ui/badge.dart';
@@ -254,7 +255,7 @@ class _IconButtonTrigger extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: !showTooltip ? th.bgHover : th.bgElevated,
+          color: !showTooltip ? TsundokuPalette.subtleSurface : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: !showTooltip
@@ -297,7 +298,7 @@ class _StatusTrigger extends StatelessWidget {
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: open ? th.bgHover : th.bgElevated,
+          color: open ? TsundokuPalette.subtleSurface : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: open ? th.accent.withAlpha(102) : Colors.white.withAlpha(26)),

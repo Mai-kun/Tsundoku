@@ -1071,11 +1071,11 @@ class _QuietButtonState extends State<_QuietButton> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: enabled && _hovered
-                      ? Colors.white.withAlpha(56)
+                      ? TsundokuTheme.of(context).borderHover
                       : Colors.white.withAlpha(26),
                 ),
                 color: enabled && _hovered
-                    ? Colors.white.withAlpha(15)
+                    ? Theme.of(context).hoverColor
                     : Colors.transparent,
               ),
               child: Center(
@@ -1364,13 +1364,13 @@ class _PaceChipState extends State<_PaceChip> {
                   color: selected
                       ? widget.accent.chipActiveBorder
                       : _hovered
-                          ? Colors.white.withAlpha(56)
+                          ? TsundokuTheme.of(context).borderHover
                           : Colors.white.withAlpha(26),
                 ),
                 color: selected
                     ? widget.accent.chipActiveBg
                     : _hovered
-                        ? Colors.white.withAlpha(13)
+                        ? Theme.of(context).hoverColor
                         : Colors.transparent,
               ),
               child: Row(

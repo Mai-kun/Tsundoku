@@ -253,7 +253,7 @@ class _EditButtonState extends State<_EditButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
               color: _hovered
-                  ? Colors.white.withAlpha(15) // hover:bg-white/[0.06]
+                  ? th.bgHover
                   : Colors.transparent,
             ),
             child: Row(
@@ -324,7 +324,7 @@ class _StatusPillState extends State<_StatusPill> {
             color: widget.selected
                 ? widget.selectedBg
                 : _hovered
-                    ? Colors.white.withAlpha(26) // hover:bg-white/10
+                    ? Theme.of(context).hoverColor
                     : Colors.white.withAlpha(8), // bg-white/[0.03]
             border: widget.selected
                 ? Border.all(color: widget.selectedRing, width: 1) // ring-1

@@ -100,7 +100,7 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(
               color: _hovered
-                  ? Colors.white.withAlpha(38)
+                  ? TsundokuTheme.of(context).borderHover
                   : Colors.white.withAlpha(26),
             ),
             color: th.bgSurface.withAlpha(128), // panel-line/50
@@ -178,7 +178,7 @@ class _EditNotesButtonState extends State<_EditNotesButton> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             color: _hovered
-                ? Colors.white.withAlpha(13) // hover:bg-white/[0.05]
+                ? Theme.of(context).hoverColor
                 : Colors.transparent,
           ),
           child: Row(

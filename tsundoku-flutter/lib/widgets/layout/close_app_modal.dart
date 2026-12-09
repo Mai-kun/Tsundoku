@@ -336,7 +336,7 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
               color: selected
                   ? widget.selectedBorder
                   : hovered
-                      ? Colors.white.withAlpha(51) // hover:border-white/20
+                      ? widget.th.borderHover
                       : Colors.white.withAlpha(26), // border-white/10
             ),
             boxShadow: selected
@@ -397,7 +397,7 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
 }
 
 /// Cancel: rounded-lg border-white/10 px-4 py-2 text-sm font-medium
-/// text-slate-300 hover:bg-white/5 hover:text-white.
+/// muted text with hover feedback.
 class _CancelButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -427,7 +427,7 @@ class _CancelButtonState extends State<_CancelButton> {
           padding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
           decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withAlpha(13) : Colors.transparent,
+            color: _hovered ? widget.th.bgHover : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(color: Colors.white.withAlpha(26)), // white/10
           ),

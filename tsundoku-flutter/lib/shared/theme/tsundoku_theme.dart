@@ -23,6 +23,7 @@ abstract final class TsundokuPalette {
   static const double radiusBox = 12.0;
 
   // Fixed application palette colors.
+  static const Color subtleSurface = Color.fromRGBO(255, 255, 255, 0.06);
   static const Color cardHover = Color(0xFF1A1E28);
   static const Color panel = Color(0xFF1A1E28);
   static const Color panelRaised = Color(0xFF1A1E28);
@@ -95,6 +96,21 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
     outline: tokens.borderStrong,
     outlineVariant: tokens.borderSubtle,
   );
+  final hoverOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.hovered) &&
+        !states.contains(WidgetState.disabled) &&
+        !states.contains(WidgetState.pressed)) {
+      return tokens.bgHover;
+    }
+    return null;
+  });
+  final checkboxHover = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.selected) ||
+        states.contains(WidgetState.error)) {
+      return null;
+    }
+    return hoverOverlay.resolve(states);
+  });
 
   return ThemeData(
     useMaterial3: true,
@@ -173,6 +189,25 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         splashFactory: NoSplash.splashFactory,
         overlayColor: Colors.transparent,
       ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      overlayColor: checkboxHover,
+      side: WidgetStateBorderSide.resolveWith((states) {
+        // Theme interpolation resolves the idle border before blending it.
+        if (states.isEmpty) {
+          return BorderSide(width: 2, color: colorScheme.onSurfaceVariant);
+        }
+        if (checkboxHover.resolve(states) != null &&
+            !states.contains(WidgetState.focused)) {
+          return BorderSide(width: 2, color: tokens.accentSoft);
+        }
+        return null;
+      }),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      dayOverlayColor: hoverOverlay,
+      yearOverlayColor: hoverOverlay,
+      rangeSelectionOverlayColor: hoverOverlay,
     ),
 
     // Use the panel radius for cards.

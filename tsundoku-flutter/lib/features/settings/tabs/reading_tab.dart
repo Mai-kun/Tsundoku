@@ -281,7 +281,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(8),
-          hoverColor: Colors.white.withAlpha(12),
+          hoverColor: Theme.of(context).hoverColor,
           child: Center(
             child: Icon(icon, size: 14, color: theme.textSecondary),
           ),

@@ -1059,9 +1059,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       padding: const EdgeInsets.all(12),
       borderRadius: 12,
       color: const Color(0x08FFFFFF),
-      hoverColor: const Color(0x0DFFFFFF),
+      hoverColor: Theme.of(context).hoverColor,
       borderColor: const Color(0x1AFFFFFF),
-      hoverBorderColor: const Color(0x33FFFFFF),
+      hoverBorderColor: TsundokuTheme.of(context).borderHover,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1536,7 +1536,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       padding: const EdgeInsets.all(16),
       borderRadius: 12,
       color: const Color(0x05FFFFFF),
-      hoverColor: const Color(0x0AFFFFFF),
+      hoverColor: Theme.of(context).hoverColor,
       borderColor: sTheme.border,
       hoverBorderColor: sTheme.accent.withValues(alpha: 0.45),
       child: Column(

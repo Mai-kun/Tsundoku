@@ -385,7 +385,7 @@ class _CreateListButtonState extends State<_CreateListButton> {
           padding: const EdgeInsets.symmetric(
               horizontal: 10, vertical: 6), // px-2.5 py-1.5
           decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withAlpha(13) : Colors.transparent,
+            color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
           ),
           child: Row(

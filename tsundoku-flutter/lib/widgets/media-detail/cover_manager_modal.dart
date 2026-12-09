@@ -1,8 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/CoverManagerModal.svelte`.
-///
-/// Управление обложками: добавление по URL/файлом (за фасадом §1.3), загрузка
-/// обложек томов (manga), выбор активной, удаление с inline-подтверждением.
+/// Manages active covers, volume covers, and gallery uploads.
 library;
 
 import 'dart:async';
@@ -24,7 +20,6 @@ import '../../shared/ui/toast.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-// Tailwind-литералы (вне ThemeExtension — как в детальных секциях).
 const Color _kIndigo600 = Color(0xFF4F46E5);
 const Color _kIndigo500 = Color(0xFF6366F1);
 const Color _kIndigo300 = Color(0xFFA5B4FC);
@@ -39,13 +34,11 @@ const Color _kInputBg = Color(0xFF1C202B); // bg-[#1c202b]
 
 enum _AddMode { url, file }
 
-/// Модалка обложек (1-в-1 с CoverManagerModal.svelte).
 class CoverManagerModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final MediaDetail media;
   final VoidCallback onClose;
 
-  /// Родитель (MediaDetailView/App) подменяет detail на обновлённый.
   final void Function(MediaDetail updated) onUpdate;
 
   const CoverManagerModal({
@@ -75,7 +68,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
   @override
   void initState() {
     super.initState();
-    // disabled={busy} на input'ах — пересборка на каждую букву URL.
     _urlController.addListener(_onUrlChanged);
   }
 
@@ -89,7 +81,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
     super.dispose();
   }
 
-  // isActiveCover: сравнение до query-string или вхождение id.
+  // Compare cover URLs without their query string, or match the cover ID.
   bool _isActiveCover(MediaCoverItem cover) {
     final coverUrl = widget.media.coverUrl;
     if (coverUrl == null || coverUrl.isEmpty) return false;
@@ -252,8 +244,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
     }
   }
 
-  /// `<img src>` в браузере резолвится от origin; абсолютные URL — как есть
-  /// (решение #25).
   String _resolveImage(String src) {
     final baseUrl = ref.watch(apiBaseUrlProvider);
     return src.startsWith('/') ? '$baseUrl$src' : src;
@@ -271,11 +261,9 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       size: ModalSize.lg,
       contentPadding: EdgeInsets.zero,
       child: ConstrainedBox(
-        // max-h-[85vh]: панель сжимается под контент, но не выше 85vh.
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        // stretch: блочные дочерние элементы CSS-колонки на всю ширину.
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,38 +287,43 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           bottom: BorderSide(color: Color(0x14FFFFFF)), // border-white/[0.08]
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 16),
       child: Row(
         children: [
-          Icon(LucideIcons.image, size: 18, color: _kIndigo300), // accent-soft
-          const SizedBox(width: 8), // gap-2
-          Flexible(
-            child: Text(
-              t.coversModal.title,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16, // text-base
-                fontWeight: FontWeight.w700, // font-bold
-                color: Colors.white,
-              ),
+          Expanded(
+            child: Row(
+              children: [
+                Icon(LucideIcons.image, size: 18, color: _kIndigo300),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    t.coversModal.title,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (covers.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(26),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${covers.length}',
+                      style: const TextStyle(fontSize: 12, color: _kSlate300),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (covers.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(26), // bg-white/10
-                borderRadius: BorderRadius.circular(999), // rounded-full
-              ),
-              child: Text(
-                '${covers.length}',
-                style: const TextStyle(
-                    fontSize: 12, color: _kSlate300), // text-xs text-slate-300
-              ),
-            ),
-          ],
-          const Spacer(),
+          const SizedBox(width: 8),
           _HoverCloseButton(onClose: widget.onClose, label: t.coversModal.close),
         ],
       ),
@@ -352,7 +345,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Ряд 1: переключатель режима + manga-кнопка + setAsActive.
           Padding(
             padding: const EdgeInsets.only(bottom: 12), // pb-3
             child: Row(
@@ -403,7 +395,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                   ),
                 ),
                 const SizedBox(width: 12), // gap-3
-                // setAsActive: чекбокс + подпись (text-xs text-slate-300).
                 GestureDetector(
                   onTap: () => setState(() => _setAsActive = !_setAsActive),
                   child: Row(
@@ -422,7 +413,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                             color: Color(0x33FFFFFF), // border-white/20
                             width: 1,
                           ),
-                          // bg-white/10 в unchecked-состоянии.
                           fillColor: WidgetStateProperty.resolveWith((states) =>
                               states.contains(WidgetState.selected)
                                   ? _kIndigo600
@@ -445,7 +435,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             ),
           ),
 
-          // Ряд 2: форма добавления.
           if (_addMode == _AddMode.url) ...[
             Row(
               children: [
@@ -514,7 +503,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             ),
           ],
 
-          // Ошибка (role=alert).
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8), // mt-2
@@ -534,7 +522,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
   Widget _buildGallery(Translations t, List<MediaCoverItem> covers) {
     final coverUrl = widget.media.coverUrl;
     final vw = MediaQuery.sizeOf(context).width;
-    // grid-cols-2 sm:grid-cols-3 md:grid-cols-4 — брейкпоинты вьюпорта.
     final columns = vw >= 768 ? 4 : vw >= 640 ? 3 : 2;
 
     if (covers.isEmpty && (coverUrl == null || coverUrl.isEmpty)) {
@@ -569,8 +556,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
 
     final tiles = <Widget>[
       if (covers.isEmpty && coverUrl != null && coverUrl.isNotEmpty)
-        // Fallback: массив пуст, но есть легаси-обложка — одна активная
-        // плитка с full-size rendition.
+        // Show the current cover even when there are no gallery records.
         _CoverTile(
           imageUrl: _resolveImage(fullSizeCoverUrl(coverUrl)),
           alt: widget.media.title,
@@ -584,8 +570,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           deleteConfirmLabel: t.coversModal.deleteShortConfirm,
           deleteButtonLabel: t.coversModal.deleteConfirmBtn,
           cancelButtonLabel: t.coversModal.cancel,
-          onSelect: null, // активная не выбирается
-          onRequestDelete: null, // легаси-обложка не удаляется из галереи
+          onSelect: null,
+          onRequestDelete: null, // The active cover fallback is not a gallery entry.
           onCancelDelete: () {},
           onDelete: () {},
         )
@@ -620,7 +606,6 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
         padding: const EdgeInsets.all(16), // p-4
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // gap-4 = 16px; ширина плитки из остатка.
             final tileWidth =
                 (constraints.maxWidth - 16 * (columns - 1)) / columns;
             return Wrap(
@@ -674,7 +659,7 @@ class _HoverCloseButtonState extends State<_HoverCloseButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
               color: _hovered
-                  ? Colors.white.withAlpha(13) // hover:bg-white/5
+                  ? th.bgHover
                   : Colors.transparent,
             ),
             child: Icon(
@@ -689,8 +674,6 @@ class _HoverCloseButtonState extends State<_HoverCloseButton> {
     );
   }
 }
-
-// ---- Segment toggle button (URL / Файл) ----
 
 class _SegmentButton extends StatefulWidget {
   final IconData icon;
@@ -760,8 +743,6 @@ class _SegmentButtonState extends State<_SegmentButton> {
     );
   }
 }
-
-// ---- Manga «Обложки томов» ----
 
 class _FetchVolumesButton extends StatefulWidget {
   final String label;
@@ -862,8 +843,6 @@ class _FetchVolumesButtonState extends State<_FetchVolumesButton> {
   }
 }
 
-// ---- Файловое поле «Выберите изображение» ----
-
 class _FileChooseField extends StatefulWidget {
   final String label;
   final bool busy;
@@ -888,7 +867,6 @@ class _FileChooseFieldState extends State<_FileChooseField> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        // input disabled={busy}: тап ничего не делает при busy.
         onTap: widget.busy ? null : () => unawaited(widget.onPick()),
         child: Container(
           height: 36, // h-9
@@ -898,7 +876,7 @@ class _FileChooseFieldState extends State<_FileChooseField> {
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(
               color: _hovered
-                  ? Colors.white.withAlpha(51) // hover:border-white/20
+                  ? TsundokuTheme.of(context).borderHover
                   : Colors.white.withAlpha(26), // border-white/10
             ),
             color: _kInputBg,
@@ -914,8 +892,6 @@ class _FileChooseFieldState extends State<_FileChooseField> {
     );
   }
 }
-
-// ---- Primary submit-кнопка (indigo-600) ----
 
 class _AddSubmitButton extends StatefulWidget {
   final String label;
@@ -943,8 +919,6 @@ class _AddSubmitButtonState extends State<_AddSubmitButton> {
 
   @override
   Widget build(BuildContext context) {
-    // disabled={busy || !urlInput.trim()} гвардится в обработчике; визуально —
-    // opacity-50 при busy.
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -1002,8 +976,6 @@ class _AddSubmitButtonState extends State<_AddSubmitButton> {
     );
   }
 }
-
-// ---- Плитка обложки ----
 
 class _CoverTile extends StatefulWidget {
   final String imageUrl;
@@ -1083,8 +1055,8 @@ class _CoverTileState extends State<_CoverTile> {
           if (!active)
             Positioned.fill(
               child: GestureDetector(
-                // SizedBox.expand не «клеймит» хиты (deferToChild) —
-                // opaque: вся плитка кликабельна, как <button> в Svelte.
+                // Use opaque hit testing so empty areas of the cover tile are still
+                // clickable.
                 behavior: HitTestBehavior.opaque,
                 onTap: busy ? null : widget.onSelect,
                 child: const SizedBox.expand(),
@@ -1182,8 +1154,8 @@ class _CoverTileState extends State<_CoverTile> {
                 button: true,
                 label: widget.deleteLabel, // title/aria-label
                 child: GestureDetector(
-                  // stopPropagation — вложенный GestureDetector выигрывает
-                  // арену, whole-image select не срабатывает.
+                  // The nested action handles the tap without selecting the entire cover
+                  // tile.
                   onTap: busy ? null : widget.onRequestDelete,
                   child: AnimatedOpacity(
                     opacity: _hovered ? 1 : 0,
@@ -1238,8 +1210,6 @@ class _CoverTileState extends State<_CoverTile> {
                         ),
                       ),
                       const SizedBox(height: 8), // gap-2
-                      // Wrap: на узких плитках кнопки переносятся (Svelte-flex
-                      // переполнялся бы так же — перенос прагматичнее).
                       Wrap(
                         alignment: WrapAlignment.center,
                         spacing: 8, // gap-2
@@ -1364,7 +1334,6 @@ class _CoverTileState extends State<_CoverTile> {
           ),
           boxShadow: active
               ? const [
-                  // ring-2 ring-emerald-500/40 — спред 2, без blur.
                   BoxShadow(
                     color: Color(0x6610B981),
                     blurRadius: 0,
@@ -1374,7 +1343,7 @@ class _CoverTileState extends State<_CoverTile> {
               : const [],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10), // 12 - 2 (border внутри)
+          borderRadius: BorderRadius.circular(10),
           child: tile,
         ),
       ),

@@ -1,7 +1,6 @@
-/// Управление профилями подключений к серверам Tsundoku (`connections.json`
-/// рядом с UI-бинарником + fallback в `SharedPreferences`), автопоиск
-/// локального сервера (`server-instance.json` + `http://127.0.0.1:5000`) и
-/// горячее переключение между серверами со сбросом всех in-memory кэшей.
+/// Manages connection profiles, local server discovery, and server switching.
+/// Switching clears in-memory caches. Profiles use connections.json with a
+/// SharedPreferences fallback.
 library;
 
 import 'dart:convert';
@@ -9,11 +8,17 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/prefetch-details/external_detail_prefetch.dart';
 import '../../features/prefetch-details/media_detail_prefetch.dart';
+import '../../features/update-progress/optimistic_progress.dart';
 import '../../views/home_view.dart' show homeCache;
+import '../i18n/index.dart';
+import '../ui/toast.dart';
+import '../utils/progress_debounce.dart';
+import '../utils/ui_settings.dart';
 import 'api.dart';
 import 'jobs_client.dart';
 import 'navigation_categories.dart';
@@ -25,8 +30,10 @@ const String kConnectionsPrefsKey = 'tsundoku_server_connections';
 String normalizeServerUrl(String raw) {
   var value = raw.trim();
   if (value.isEmpty) return '';
-  if (!value.startsWith('http://') && !value.startsWith('https://')) {
-    value = 'http://$value';
+  if (!RegExp(r'^[a-z][a-z0-9+.-]*://', caseSensitive: false).hasMatch(value)) {
+    final host = Uri.tryParse('https://$value')?.host.toLowerCase() ?? '';
+    final scheme = isLoopbackServerHost(host) ? 'http' : 'https';
+    value = '$scheme://$value';
   }
   return value.replaceAll(RegExp(r'/+$'), '');
 }
@@ -37,18 +44,20 @@ bool isValidServerUrl(String raw) {
   final uri = Uri.tryParse(normalized);
   return uri != null &&
       (uri.scheme == 'http' || uri.scheme == 'https') &&
-      uri.host.isNotEmpty;
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty;
 }
 
 String defaultProfileNameForUrl(String url) {
+  final labels = t.serverConnect;
   final uri = Uri.tryParse(normalizeServerUrl(url));
-  if (uri == null || uri.host.isEmpty) return 'Сервер Tsundoku';
+  if (uri == null || uri.host.isEmpty) return labels.serverName;
   final host = uri.host.toLowerCase();
-  if (host == '127.0.0.1' || host == 'localhost' || host == '::1') {
+  if (isLoopbackServerHost(host)) {
     if (!uri.hasPort || uri.port == 5000) {
-      return 'Локальный сервер';
+      return labels.localServer;
     }
-    return 'Порт ${uri.port}';
+    return labels.localPort(port: uri.port);
   }
   return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
 }
@@ -86,14 +95,14 @@ class ServerProfile {
     );
   }
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'url': url,
-        if (apiToken != null && apiToken!.trim().isNotEmpty)
-          'apiToken': apiToken!.trim(),
-        'isLocalAuto': isLocalAuto,
-      };
+  Map<String, dynamic> toJson({bool includeToken = true}) => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'url': url,
+    if (includeToken && apiToken != null && apiToken!.trim().isNotEmpty)
+      'apiToken': apiToken!.trim(),
+    'isLocalAuto': isLocalAuto,
+  };
 
   ServerProfile copyWith({
     String? id,
@@ -160,10 +169,12 @@ class ServerConnectionsData {
     );
   }
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'activeProfileId': activeProfileId,
-        'profiles': profiles.map((p) => p.toJson()).toList(),
-      };
+  Map<String, dynamic> toJson({bool includeTokens = true}) => <String, dynamic>{
+    'activeProfileId': activeProfileId,
+    'profiles': profiles
+        .map((p) => p.toJson(includeToken: includeTokens))
+        .toList(),
+  };
 }
 
 enum ServerPingStatus { online, unauthorized, offline }
@@ -190,18 +201,25 @@ Future<ServerPingResult> defaultServerPinger(
   HttpClientAdapter? adapter,
   Duration timeout = const Duration(milliseconds: 2000),
 }) async {
+  final labels = t.serverConnect;
   final normalized = normalizeServerUrl(url);
   if (!isValidServerUrl(normalized)) {
-    return const ServerPingResult(
-      ServerPingStatus.offline,
-      'Некорректный URL сервера',
-    );
+    return ServerPingResult(ServerPingStatus.offline, labels.enterUrl);
   }
 
+  if (apiToken != null &&
+      apiToken.trim().isNotEmpty &&
+      !serverUrlAllowsToken(normalized)) {
+    return ServerPingResult(
+      ServerPingStatus.unauthorized,
+      labels.insecureToken,
+    );
+  }
   final headers = TsundokuApi.authHeadersForToken(apiToken);
   final dio = Dio(BaseOptions(
     baseUrl: normalized,
     headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+    followRedirects: headers.isEmpty,
     connectTimeout: timeout,
     receiveTimeout: timeout,
     sendTimeout: timeout,
@@ -212,28 +230,9 @@ Future<ServerPingResult> defaultServerPinger(
   }
 
   try {
-    var response = await dio.fetch<dynamic>(RequestOptions(
-      baseUrl: normalized,
-      path: '/api/settings/sources',
-      method: 'GET',
-      headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
-      connectTimeout: timeout,
-      receiveTimeout: timeout,
-      sendTimeout: timeout,
-      validateStatus: (_) => true,
-    ));
-
+    var response = await dio.get<dynamic>('/api/settings/sources');
     if (response.statusCode == 404) {
-      response = await dio.fetch<dynamic>(RequestOptions(
-        baseUrl: normalized,
-        path: '/api/system/sources',
-        method: 'GET',
-        headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
-        connectTimeout: timeout,
-        receiveTimeout: timeout,
-        sendTimeout: timeout,
-        validateStatus: (_) => true,
-      ));
+      response = await dio.get<dynamic>('/api/system/sources');
     }
 
     final code = response.statusCode ?? 0;
@@ -241,20 +240,17 @@ Future<ServerPingResult> defaultServerPinger(
       return const ServerPingResult(ServerPingStatus.online);
     }
     if (code == 401 || code == 403) {
-      return const ServerPingResult(
+      return ServerPingResult(
         ServerPingStatus.unauthorized,
-        'Требуется действительный API-токен (401)',
+        labels.tokenRequired,
       );
     }
     return ServerPingResult(
       ServerPingStatus.offline,
-      'Сервер вернул код $code',
+      labels.serverStatusCode(code: code),
     );
   } catch (e) {
-    return ServerPingResult(
-      ServerPingStatus.offline,
-      'Сервер недоступен',
-    );
+    return ServerPingResult(ServerPingStatus.offline, labels.unavailable);
   } finally {
     dio.close(force: true);
   }
@@ -278,45 +274,103 @@ class DefaultServerConnectionsStorage implements ServerConnectionsStorage {
   Future<SharedPreferences> _prefs() async =>
       prefsOverride ?? await SharedPreferences.getInstance();
 
+  static const _vault = FlutterSecureStorage();
+  static const _tokenPrefix = 'tsundoku.profile.';
+  static final _sessionTokens = <String, String>{};
+
+  String _tokenKey(ServerProfile profile) =>
+      '$_tokenPrefix${Uri.encodeComponent(profile.id)}/${Uri.encodeComponent(profile.url)}';
+
+  ServerConnectionsData? _decode(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic>
+          ? ServerConnectionsData.fromJson(decoded)
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _loadToken(ServerProfile profile) async {
+    final key = _tokenKey(profile);
+    if (_sessionTokens.containsKey(key)) return _sessionTokens[key];
+    if (kIsWeb) return null;
+    try {
+      return await _vault.read(key: key);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<ServerConnectionsData?> load() async {
-    final fileContent =
-        await readConnectionsJsonFile(customPath: customFilePath);
-    if (fileContent != null && fileContent.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(fileContent);
-        if (decoded is Map<String, dynamic>) {
-          return ServerConnectionsData.fromJson(decoded);
-        }
-      } catch (_) {
-        // Fall through to SharedPreferences fallback
-      }
-    }
+    final file = _decode(
+      await readConnectionsJsonFile(customPath: customFilePath),
+    );
+    final prefs = _decode((await _prefs()).getString(kConnectionsPrefsKey));
+    final stored = file ?? prefs;
+    if (stored == null) return null;
 
-    try {
-      final prefs = await _prefs();
-      final raw = prefs.getString(kConnectionsPrefsKey);
-      if (raw == null || raw.trim().isEmpty) return null;
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        return ServerConnectionsData.fromJson(decoded);
-      }
-    } catch (_) {
-      // Malformed prefs
-    }
-    return null;
+    final profiles = <ServerProfile>[
+      for (final profile in stored.profiles)
+        profile.copyWith(
+          apiToken: profile.apiToken ?? await _loadToken(profile),
+        ),
+    ];
+    final result = ServerConnectionsData(
+      profiles: profiles,
+      activeProfileId: stored.activeProfileId,
+    );
+    final legacyTokens =
+        (file?.profiles.any((p) => p.apiToken != null) ?? false) ||
+        (prefs?.profiles.any((p) => p.apiToken != null) ?? false);
+    if (legacyTokens) await save(result);
+    return result;
   }
 
   @override
   Future<void> save(ServerConnectionsData data) async {
-    final encoded =
-        const JsonEncoder.withIndent('  ').convert(data.toJson());
+    final liveKeys = <String>{};
+    for (final profile in data.profiles) {
+      final key = _tokenKey(profile);
+      final token = profile.apiToken;
+      if (token == null) {
+        _sessionTokens.remove(key);
+        continue;
+      }
+      liveKeys.add(key);
+      _sessionTokens[key] = token;
+      if (!kIsWeb) {
+        try {
+          await _vault.write(key: key, value: token);
+        } catch (_) {
+          // A locked/unavailable keyring keeps the credential in this session.
+        }
+      }
+    }
+    _sessionTokens.removeWhere((key, _) => !liveKeys.contains(key));
+    if (!kIsWeb) {
+      try {
+        for (final key in (await _vault.readAll()).keys) {
+          if (key.startsWith(_tokenPrefix) && !liveKeys.contains(key)) {
+            await _vault.delete(key: key);
+          }
+        }
+      } catch (_) {
+        // The metadata can still be saved when the OS keyring is unavailable.
+      }
+    }
+
+    final encoded = const JsonEncoder.withIndent('  ')
+        .convert(data.toJson(includeTokens: false));
     await writeConnectionsJsonFile(encoded, customPath: customFilePath);
     try {
       final prefs = await _prefs();
       await prefs.setString(kConnectionsPrefsKey, encoded);
     } catch (_) {
-      // Ignore prefs errors in constrained environments
+      // Ignore prefs errors in constrained environments.
     }
   }
 
@@ -367,6 +421,8 @@ class ServerConnectionsState {
     }
     return profiles.first;
   }
+
+  bool get isLocalServer => !kIsWeb && (activeProfile?.isLocalAuto ?? false);
 
   ServerConnectionsState copyWith({
     List<ServerProfile>? profiles,
@@ -424,46 +480,58 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
   void _applyConnectionProviders(ServerProfile profile) {
     ref.read(apiBaseUrlProvider.notifier).set(profile.url);
-    ref.read(apiTokenProvider.notifier).set(profile.apiToken);
+    ref
+        .read(apiTokenProvider.notifier)
+        .set(serverUrlAllowsToken(profile.url) ? profile.apiToken : null);
   }
 
   void clearAllInMemoryCaches() {
     homeCache.clear();
     ref.read(mediaDetailCacheProvider).clear();
     ref.read(externalDetailsCacheProvider).clear();
+    ref.invalidate(optimisticProgressProvider);
+    ref.invalidate(toastStoreProvider);
     ref.read(apiClientProvider).invalidateSourcesCache();
     ref.read(jobsClientProvider.notifier).reset();
     ref.read(navigationCategoriesProvider.notifier).reset();
+    ref.read(uiSettingsProvider.notifier).resetUnified();
     ref.read(serverSessionEpochProvider.notifier).bump();
   }
 
-  Future<void> resolveStartup({String? cliUrl}) async {
+  Future<void> resolveStartup({String? cliUrl, String? webOrigin}) async {
     final stored = await _storage.load();
     final existingProfiles =
         List<ServerProfile>.from(stored?.profiles ?? const <ServerProfile>[]);
     String? activeId = stored?.activeProfileId;
 
-    // 1. CLI --url <addr> (запуск сервером): подключиться и обновить «Локальный сервер».
+    // 1. Connect to the URL supplied by the server on the command line.
     if (cliUrl != null && cliUrl.trim().isNotEmpty) {
       final normalized = normalizeServerUrl(cliUrl);
+      final isLocal =
+          isLoopbackServerHost(Uri.parse(normalized).host) ||
+          (await _storage.discoverLocalUrls()).contains(normalized);
       final localIdx = existingProfiles.indexWhere(
-        (p) => p.isLocalAuto || p.url == normalized,
+        (p) => (isLocal && p.isLocalAuto) || p.url == normalized,
       );
       final ServerProfile localProfile;
       if (localIdx >= 0) {
         final prev = existingProfiles[localIdx];
         localProfile = prev.copyWith(
-          name: prev.name.isNotEmpty ? prev.name : 'Локальный сервер',
+          name: prev.name.isNotEmpty
+              ? prev.name
+              : ref.read(tProvider).serverConnect.localServer,
           url: normalized,
-          isLocalAuto: true,
+          isLocalAuto: isLocal,
         );
         existingProfiles[localIdx] = localProfile;
       } else {
         localProfile = ServerProfile(
           id: 'local-auto',
-          name: 'Локальный сервер',
+          name: isLocal
+              ? ref.read(tProvider).serverConnect.localServer
+              : defaultProfileNameForUrl(normalized),
           url: normalized,
-          isLocalAuto: true,
+          isLocalAuto: isLocal,
         );
         existingProfiles.insert(0, localProfile);
       }
@@ -481,7 +549,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       return;
     }
 
-    // 2. Прямой запуск UI: если есть сохранённые профили, проверяем активный.
+    // 2. When launched directly, check the active saved profile first.
     if (existingProfiles.isNotEmpty) {
       ServerProfile active = existingProfiles.first;
       if (activeId != null) {
@@ -517,14 +585,37 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       return;
     }
 
-    // 3. Первый запуск без профилей: автопоиск через server-instance.json и 127.0.0.1:5000.
+    if (webOrigin != null && isValidServerUrl(webOrigin)) {
+      final normalized = normalizeServerUrl(webOrigin);
+      final ping = await _pinger(normalized);
+      final profile = ServerProfile(
+        id: 'web-origin',
+        name: defaultProfileNameForUrl(normalized),
+        url: normalized,
+      );
+      if (ping.isOnline) {
+        _applyConnectionProviders(profile);
+      }
+      if (ping.isOnline || ping.isUnauthorized) {
+        state = ServerConnectionsState(
+          profiles: [profile],
+          activeProfileId: profile.id,
+          isInitialized: true,
+          needsServerSelection: !ping.isOnline,
+          lastConnectionError: ping.errorMessage,
+        );
+        return;
+      }
+    }
+
+    // 3. Without profiles, try server-instance.json and 127.0.0.1:5000.
     final discoveredUrls = await _storage.discoverLocalUrls();
     for (final candidate in discoveredUrls) {
       final ping = await _pinger(candidate);
       if (ping.isOnline) {
         final localProfile = ServerProfile(
           id: 'local-auto',
-          name: 'Локальный сервер',
+          name: ref.read(tProvider).serverConnect.localServer,
           url: candidate,
           isLocalAuto: true,
         );
@@ -542,7 +633,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       }
     }
 
-    // 4. Ничего не найдено — показать экран выбора сервера.
+    // 4. Show the server picker if discovery fails.
     state = const ServerConnectionsState(
       profiles: <ServerProfile>[],
       activeProfileId: null,
@@ -561,14 +652,21 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   }) async {
     final normalized = normalizeServerUrl(url);
     if (!isValidServerUrl(normalized)) {
-      return const ServerPingResult(
+      return ServerPingResult(
         ServerPingStatus.offline,
-        'Укажите корректный адрес вида http://192.168.1.50:5000',
+        ref.read(tProvider).serverConnect.enterUrl,
       );
     }
 
-    final cleanToken =
-        (apiToken == null || apiToken.trim().isEmpty) ? null : apiToken.trim();
+    final cleanToken = (apiToken == null || apiToken.trim().isEmpty)
+        ? null
+        : apiToken.trim();
+    if (cleanToken != null && !serverUrlAllowsToken(normalized)) {
+      return ServerPingResult(
+        ServerPingStatus.unauthorized,
+        ref.read(tProvider).serverConnect.insecureToken,
+      );
+    }
     final ping = skipPing
         ? const ServerPingResult(ServerPingStatus.online)
         : await _pinger(normalized, apiToken: cleanToken);
@@ -592,6 +690,8 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         name: cleanName,
         url: normalized,
         apiToken: cleanToken,
+        isLocalAuto:
+            list[editIdx].isLocalAuto && list[editIdx].url == normalized,
       );
       list[editIdx] = saved;
     } else {
@@ -619,6 +719,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         state.activeProfile?.url != saved.url ||
         state.activeProfile?.apiToken != saved.apiToken;
 
+    if (changedServer) await flushPendingProgressWrites();
     await _persist(list, saved.id);
     _applyConnectionProviders(saved);
     if (changedServer && state.isInitialized && !state.needsServerSelection) {
@@ -645,6 +746,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     }
     if (target == null) return;
 
+    await flushPendingProgressWrites();
     await _persist(state.profiles, target.id);
     _applyConnectionProviders(target);
     clearAllInMemoryCaches();
@@ -659,8 +761,13 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   Future<void> setActiveProfileApiToken(String? apiToken) async {
     final active = state.activeProfile;
     if (active == null) return;
-    final cleanToken =
-        (apiToken == null || apiToken.trim().isEmpty) ? null : apiToken.trim();
+    final cleanToken = (apiToken == null || apiToken.trim().isEmpty)
+        ? null
+        : apiToken.trim();
+    if (cleanToken != null && !serverUrlAllowsToken(active.url)) {
+      throw StateError(ref.read(tProvider).serverConnect.insecureToken);
+    }
+    if (active.apiToken == cleanToken) return;
     final updated = active.copyWith(apiToken: cleanToken);
     final nextProfiles = state.profiles
         .map((p) => p.id == active.id ? updated : p)
@@ -674,13 +781,26 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     final nextProfiles =
         state.profiles.where((p) => p.id != profileId).toList();
     String? nextActive = state.activeProfileId;
-    if (nextActive == profileId) {
+    final deletedActive = state.activeProfile?.id == profileId;
+    if (deletedActive) {
+      await flushPendingProgressWrites();
       nextActive = nextProfiles.isNotEmpty ? nextProfiles.first.id : null;
     }
     await _persist(nextProfiles, nextActive);
+    if (deletedActive) {
+      if (nextProfiles.isNotEmpty) {
+        _applyConnectionProviders(nextProfiles.first);
+      } else {
+        ref.read(apiBaseUrlProvider.notifier).set(kDefaultLocalServerUrl);
+        ref.read(apiTokenProvider.notifier).set(null);
+      }
+      clearAllInMemoryCaches();
+    }
     state = state.copyWith(
       profiles: nextProfiles,
       activeProfileId: nextActive,
+      needsServerSelection: deletedActive ? nextActive == null : null,
+      lastConnectionError: deletedActive ? null : state.lastConnectionError,
     );
   }
 
@@ -703,13 +823,14 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         } else {
           localProfile = ServerProfile(
             id: 'local-auto',
-            name: 'Локальный сервер',
+            name: ref.read(tProvider).serverConnect.localServer,
             url: candidate,
             isLocalAuto: true,
           );
           list.insert(0, localProfile);
         }
 
+        await flushPendingProgressWrites();
         await _persist(list, localProfile.id);
         _applyConnectionProviders(localProfile);
         if (state.isInitialized && !state.needsServerSelection) {

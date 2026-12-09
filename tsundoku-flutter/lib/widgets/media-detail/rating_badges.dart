@@ -1,16 +1,11 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/ratingBadges.ts`.
-///
-/// Единый список бейджей для трёх потребителей рейтингов (шапка библиотеки,
-/// превью related, search-превью). Два поведения, которые раньше дублировались
-/// трижды: score 0 = «спрошено, рейтинга нет» (плейсхолдер, не «источник
-/// отсутствует»), выключенные источники выбрасываются целиком.
+/// Builds provider badges for library cards and previews. A score of zero means the provider
+/// responded without a rating.
 library;
 
 import '../../shared/types/index.dart' show SourceInfo;
 import 'detail_types.dart';
 
-/// Источники по категориям, когда список включённых источников ещё не
-/// загружен (или недоступен) — шапка всё равно показывает ожидаемые бейджи.
+/// Expected providers by category when the configured list is unavailable.
 const Map<String, List<String>> kCategoryExpectedSources = {
   'anime': ['AniList'],
   'manga': ['AniList', 'MangaDex', 'MangaUpdates'],
@@ -20,7 +15,6 @@ const Map<String, List<String>> kCategoryExpectedSources = {
   'book': ['OpenLibrary'],
 };
 
-/// Сырой рейтинг от источника (Svelte-интерфейс RawRating).
 class RawRating {
   final String source;
   final double? rating;
@@ -35,7 +29,6 @@ class RawRating {
   });
 }
 
-/// Fallback одиночного score (Svelte: fallback-объект в RatingBadgeInput).
 class FallbackRating {
   final String source;
   final double score;
@@ -48,27 +41,24 @@ class FallbackRating {
   });
 }
 
-/// Вход buildRatingBadges (Svelte-интерфейс RatingBadgeInput).
 class RatingBadgeInput {
-  /// Рейтинги, уже пришедшие от источников, в порядке провайдера.
+  /// Ratings in the provider response order.
   final List<RawRating> ratings;
 
-  /// Fallback одиночного score для источников с одним числом вместо списка.
-  /// Используется, только когда [ratings] пуст.
+  /// Single-score fallback used when the ratings list is empty.
   final FallbackRating? fallback;
 
-  /// Категория агрегатора — решает, каких источников «не хватает».
+  /// Media category used to determine expected providers.
   final String category;
   final List<SourceInfo> availableSources;
 
-  /// Используется, когда [availableSources] пуст.
+  /// Used when the configured provider list is empty.
   final List<String>? fallbackSources;
 
-  /// Добавлять ли плейсхолдеры для ожидаемых источников, которые не ответили.
+  /// Whether to add placeholders for providers that did not respond.
   final bool includeMissing;
 
-  /// Когда задан — бейджи рендерятся ТОЛЬКО для источников, привязанных к
-  /// тайтлу.
+  /// When supplied, restrict ratings to providers linked to the title.
   final List<String>? linkedSources;
 
   const RatingBadgeInput({
@@ -89,8 +79,8 @@ bool matchesSource(String s1, String s2) {
   return a.contains(b) || b.contains(a);
 }
 
-/// Список бейджей: рейтинги (дедуп) → fallback → linkedSources-фильтр →
-/// плейсхолдеры ожидаемых источников.
+/// Deduplicates ratings, applies the fallback, then fills missing badges for expected
+/// providers.
 List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
   final results = <RatingBadge>[];
   final seen = <String>{};
@@ -104,8 +94,7 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
   for (final r in input.ratings) {
     final src = r.source.trim();
     if (src.isEmpty || disabledSources.contains(src.toLowerCase())) continue;
-    // SocialLib — зонт над MangaLib/AnimeLib/RanobeLib: per-site бейджи несут
-    // score, а сама зонт-строка бейджем рейтинга не рендерится.
+    // Show ratings for individual SocialLib sites rather than the umbrella service.
     if (src.toLowerCase().contains('sociallib')) continue;
     final key = src.toLowerCase();
     if (seen.contains(key)) continue;
@@ -121,8 +110,7 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
   if (results.isEmpty &&
       input.fallback != null &&
       !disabledSources.contains(input.fallback!.source.toLowerCase())) {
-    // Зонт-бейдж не рендерится и как fallback одиночного score: точное имя
-    // сайта («MangaLib») предпочтительнее, а голый SocialLib не всплывает.
+    // A single-score fallback must also identify a concrete SocialLib site.
     if (input.fallback!.source.toLowerCase().contains('sociallib')) {
       return results;
     }
@@ -184,11 +172,9 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
 
   for (final exp in expected) {
     final expNorm = exp.toLowerCase();
-    // Правило зонта для «ожидаем, но не ответили»-плейсхолдеров: SocialLib не
-    // получает пустой бейдж, даже если в настройках он включён.
+    // Do not show a placeholder for the SocialLib umbrella service.
     if (expNorm.contains('sociallib')) continue;
-    // Имена провайдеров варьируются («MyAnimeList» vs «MAL») — матч по
-    // вхождению в обе стороны.
+    // Match provider aliases by containment in either direction.
     final found = seen.any((s) => s.contains(expNorm) || expNorm.contains(s));
     if (!found) {
       seen.add(expNorm);

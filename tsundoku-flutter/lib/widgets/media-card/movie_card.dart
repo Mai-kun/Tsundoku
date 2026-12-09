@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/MovieCard.svelte`.
-///
-/// Карточка фильма: подзаголовок — режиссёр (или types.movie); hover-степпер
-/// 0/1 — переключение просмотрено/не-просмотрено через createCardStatus
-/// (film has no episode/page counter: watched is a single 0/1 toggle).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +49,6 @@ class _MovieCardState extends ConsumerState<MovieCard> {
 
     void toggleWatched(int delta) {
       if ((delta > 0) == watched) return;
-      // void status.changeStatus(...) — fire-and-forget 1-в-1.
       changeStatus(delta > 0 ? MediaStatus.completed : MediaStatus.planned);
     }
 

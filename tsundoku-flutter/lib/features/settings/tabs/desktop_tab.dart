@@ -1,9 +1,4 @@
-/// Вкладка «Приложение» (Desktop & Подключения):
-/// - Серверы и подключения (список профилей из connections.json, переключение
-///   в 1 клик со сбросом кэшей, добавление/редактирование/удаление)
-/// - Действие при закрытии окна (Спрашивать при закрытии / В трей / Полный выход)
-/// - Сброс запомненных решений в диалогах подтверждения (confirmMemory.clear)
-/// - Кнопка завершения работы приложения (exitApp)
+/// Manage server profiles, window close behavior, remembered choices, and application exit.
 library;
 
 import 'dart:async';
@@ -20,11 +15,20 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../settings_layout.dart';
+
+enum DesktopTabSection { all, servers, window, exit }
 
 class DesktopTab extends ConsumerStatefulWidget {
-  const DesktopTab({super.key});
+  const DesktopTab({
+    super.key,
+    this.embedded = false,
+    this.section = DesktopTabSection.all,
+  });
+
+  final bool embedded;
+  final DesktopTabSection section;
 
   @override
   ConsumerState<DesktopTab> createState() => _DesktopTabState();
@@ -32,14 +36,37 @@ class DesktopTab extends ConsumerStatefulWidget {
 
 class _DesktopTabState extends ConsumerState<DesktopTab> {
   bool _saving = false;
+  bool _exiting = false;
+  bool _serverDialogOpen = false;
+  String? _pendingProfileId;
+  bool _clearingMemory = false;
+  int _memoryRead = 0;
   int _confirmMemoryCount = 0;
+
+  bool get _hasWindowSection =>
+      widget.section == DesktopTabSection.all ||
+      widget.section == DesktopTabSection.window;
+
+  bool get _serverBusy => _serverDialogOpen || _pendingProfileId != null;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadConfirmMemory();
-    });
+    if (_hasWindowSection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _hasWindowSection) unawaited(_loadConfirmMemory());
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_hasWindowSection &&
+        oldWidget.section != DesktopTabSection.all &&
+        oldWidget.section != DesktopTabSection.window) {
+      unawaited(_loadConfirmMemory());
+    }
   }
 
   void _toast({
@@ -47,78 +74,206 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     required String description,
     ToastType type = ToastType.info,
   }) {
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   Future<void> _loadConfirmMemory() async {
-    final count =
-        await ref.read(confirmDialogProvider.notifier).rememberedCount();
-    if (mounted) setState(() => _confirmMemoryCount = count);
+    final request = ++_memoryRead;
+    try {
+      final count = await ref
+          .read(confirmDialogProvider.notifier)
+          .rememberedCount();
+      if (mounted && request == _memoryRead && !_clearingMemory) {
+        setState(() => _confirmMemoryCount = count);
+      }
+    } catch (_) {
+      // Keep the last count if preferences are temporarily unavailable.
+    }
   }
 
   Future<void> _selectCloseAction(OnCloseActionPref pref) async {
-    if (_saving) return;
+    final previous = ref.read(uiSettingsProvider).onCloseAction;
+    if (_saving || pref == previous) return;
     setState(() => _saving = true);
 
     final t = ref.read(tProvider);
+    final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
+    final settings = ref.read(uiSettingsProvider.notifier);
+    final api = isLocalServer ? ref.read(apiClientProvider) : null;
     try {
-      await ref.read(uiSettingsProvider.notifier).setOnCloseAction(pref);
+      await settings.setOnCloseAction(pref, syncToServer: isLocalServer);
 
       // Best-effort sync to server so tray/window-exit backend behavior stays aligned.
       final backendAction = pref == OnCloseActionPref.exit
           ? AppCloseAction.exitAll
           : AppCloseAction.minimizeToTray;
-      unawaited(
-        ref
-            .read(apiClientProvider)
-            .saveAppSettings(AppSettings(
-              launchMode: AppLaunchMode.appWindow,
-              closeAction: backendAction,
-            ))
-            .catchError((Object _) => AppSettings(
+      if (api != null) {
+        unawaited(
+          api
+              .saveAppSettings(
+                AppSettings(
                   launchMode: AppLaunchMode.appWindow,
                   closeAction: backendAction,
-                )),
-      );
+                ),
+              )
+              .catchError(
+                (Object _) => AppSettings(
+                  launchMode: AppLaunchMode.appWindow,
+                  closeAction: backendAction,
+                ),
+              ),
+        );
+      }
 
-      _toast(
-        title: t.settingsModal.closeBehavior.savedToast,
-        description: t.toast.descSaved,
-        type: ToastType.success,
-      );
+      if (mounted) {
+        _toast(
+          title: t.settingsModal.closeBehavior.savedToast,
+          description: t.toast.descSaved,
+          type: ToastType.success,
+        );
+      }
+    } catch (error) {
+      try {
+        await settings.setOnCloseAction(previous, syncToServer: isLocalServer);
+      } catch (_) {
+        // The controller applies the rollback to in-memory state before I/O.
+      }
+      if (mounted) _showError(error, t);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _switchServer(ServerProfile profile) async {
-    await ref
-        .read(serverConnectionsProvider.notifier)
-        .switchToProfile(profile.id);
+  void _showError(Object error, Translations t) {
     _toast(
-      title: 'Сервер переключён',
-      description: '${profile.name} (${profile.url})',
-      type: ToastType.success,
+      title: t.toast.actionFailed,
+      description: errorMessage(error, t.locale),
+      type: ToastType.error,
     );
   }
 
+  Future<void> _updateServer(
+    ServerProfile profile, {
+    bool delete = false,
+  }) async {
+    if (_serverBusy || _exiting) return;
+    final current = ref.read(serverConnectionsProvider);
+    if (delete
+        ? current.profiles.length < 2
+        : current.activeProfile?.id == profile.id) {
+      return;
+    }
+    final connections = ref.read(serverConnectionsProvider.notifier);
+    final t = ref.read(tProvider);
+    setState(() => _pendingProfileId = profile.id);
+    try {
+      if (delete) {
+        await connections.deleteProfile(profile.id);
+      } else {
+        await connections.switchToProfile(profile.id);
+        if (mounted &&
+            ref.read(serverConnectionsProvider).activeProfileId == profile.id) {
+          _toast(
+            title: t.serverConnect.serverSwitched,
+            description: '${profile.name} (${profile.url})',
+            type: ToastType.success,
+          );
+        }
+      }
+    } catch (error) {
+      if (mounted) _showError(error, t);
+    } finally {
+      if (mounted) setState(() => _pendingProfileId = null);
+    }
+  }
+
   Future<void> _showServerDialog({ServerProfile? editing}) async {
+    if (_serverBusy || _exiting) return;
+    setState(() => _serverDialogOpen = true);
     final nameCtrl = TextEditingController(text: editing?.name ?? '');
     final urlCtrl = TextEditingController(text: editing?.url ?? '');
     final tokenCtrl = TextEditingController(text: editing?.apiToken ?? '');
     final theme = TsundokuTheme.of(context);
+    final t = ref.read(tProvider);
+    final navigator = Navigator.of(context, rootNavigator: true);
     var isSubmitting = false;
     var obscureToken = true;
     String? errorMsg;
 
-    final saved = await showDialog<bool>(
+    final route = DialogRoute<bool>(
       context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
       barrierColor: const Color(0xCC090B10),
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return Dialog(
+          void clearError(String _) {
+            if (errorMsg != null) setDialogState(() => errorMsg = null);
+          }
+
+          Future<void> submit() async {
+            if (isSubmitting || !mounted) return;
+            final url = normalizeServerUrl(urlCtrl.text);
+            final name = nameCtrl.text.trim();
+            final token = tokenCtrl.text.trim();
+            if (!isValidServerUrl(url)) {
+              setDialogState(() => errorMsg = t.serverConnect.enterUrl);
+              return;
+            }
+            if (token.isNotEmpty && !serverUrlAllowsToken(url)) {
+              setDialogState(() => errorMsg = t.serverConnect.insecureToken);
+              return;
+            }
+
+            final active = ref.read(serverConnectionsProvider).activeProfile;
+            final sameConnection =
+                editing != null &&
+                active != null &&
+                active.id == editing.id &&
+                active.url == url &&
+                (active.apiToken ?? '') == token;
+            if (sameConnection &&
+                active.name ==
+                    (name.isEmpty ? defaultProfileNameForUrl(url) : name)) {
+              Navigator.of(dialogCtx).pop(false);
+              return;
+            }
+
+            setDialogState(() {
+              isSubmitting = true;
+              errorMsg = null;
+            });
+            try {
+              final res = await ref
+                  .read(serverConnectionsProvider.notifier)
+                  .connectAndSaveProfile(
+                    url: url,
+                    name: name,
+                    apiToken: token,
+                    editingProfileId: editing?.id,
+                    skipPing: sameConnection,
+                  );
+              if (!context.mounted) return;
+              if (res.isOnline) {
+                Navigator.of(dialogCtx).pop(true);
+              } else {
+                setDialogState(() {
+                  isSubmitting = false;
+                  errorMsg = res.errorMessage ?? t.errors.connectionError;
+                });
+              }
+            } catch (error) {
+              if (context.mounted) {
+                setDialogState(() {
+                  isSubmitting = false;
+                  errorMsg = errorMessage(error, t.locale);
+                });
+              }
+            }
+          }
+
+          final dialog = Dialog(
             backgroundColor: const Color(0xFF151A26),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -152,8 +307,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         Expanded(
                           child: Text(
                             editing != null
-                                ? 'Редактировать сервер'
-                                : 'Добавить сервер Tsundoku',
+                                ? t.serverConnect.editServer
+                                : t.serverConnect.addTsundokuServer,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -165,7 +320,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Название (необязательно)',
+                      t.serverConnect.nameLabel,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -175,11 +330,14 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: nameCtrl,
-                      placeholder: 'Например: Домашний NAS',
+                      enabled: !isSubmitting,
+                      onChanged: clearError,
+                      textInputAction: TextInputAction.next,
+                      placeholder: t.serverConnect.nameExample,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Адрес сервера (URL:порт)',
+                      t.serverConnect.serverAddressWithPort,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -189,11 +347,15 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: urlCtrl,
-                      placeholder: 'http://192.168.1.50:5000',
+                      autofocus: editing == null,
+                      enabled: !isSubmitting,
+                      onChanged: clearError,
+                      textInputAction: TextInputAction.next,
+                      placeholder: t.serverConnect.localUrlPlaceholder,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'API-токен (необязательно)',
+                      t.serverConnect.tokenLabel,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -203,17 +365,22 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: tokenCtrl,
+                      enabled: !isSubmitting,
+                      onChanged: clearError,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => submit(),
                       obscureText: obscureToken,
-                      placeholder: 'tsk_live_...',
+                      placeholder: t.serverConnect.tokenPlaceholder,
                       suffix: GestureDetector(
-                        onTap: () => setDialogState(
-                            () => obscureToken = !obscureToken),
+                        onTap: isSubmitting
+                            ? null
+                            : () => setDialogState(
+                                () => obscureToken = !obscureToken,
+                              ),
                         child: Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: Icon(
-                            obscureToken
-                                ? LucideIcons.eye
-                                : LucideIcons.eyeOff,
+                            obscureToken ? LucideIcons.eye : LucideIcons.eyeOff,
                             size: 16,
                             color: theme.textMuted,
                           ),
@@ -249,7 +416,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                               ? null
                               : () => Navigator.of(dialogCtx).pop(false),
                           child: Text(
-                            'Отмена',
+                            t.serverConnect.cancel,
                             style: TextStyle(color: theme.textMuted),
                           ),
                         ),
@@ -262,38 +429,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
-                          onPressed: isSubmitting
-                              ? null
-                              : () async {
-                                  final rawUrl = urlCtrl.text.trim();
-                                  if (rawUrl.isEmpty) {
-                                    setDialogState(() => errorMsg =
-                                        'Укажите адрес сервера.');
-                                    return;
-                                  }
-                                  setDialogState(() {
-                                    isSubmitting = true;
-                                    errorMsg = null;
-                                  });
-                                  final res = await ref
-                                      .read(serverConnectionsProvider.notifier)
-                                      .connectAndSaveProfile(
-                                        url: rawUrl,
-                                        name: nameCtrl.text.trim(),
-                                        apiToken: tokenCtrl.text.trim(),
-                                        editingProfileId: editing?.id,
-                                      );
-                                  if (!context.mounted) return;
-                                  if (res.isOnline) {
-                                    Navigator.of(dialogCtx).pop(true);
-                                  } else {
-                                    setDialogState(() {
-                                      isSubmitting = false;
-                                      errorMsg = res.errorMessage ??
-                                          'Не удалось подключиться к серверу.';
-                                    });
-                                  }
-                                },
+                          onPressed: isSubmitting ? null : submit,
                           icon: isSubmitting
                               ? const SizedBox(
                                   width: 14,
@@ -304,7 +440,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                                   ),
                                 )
                               : const Icon(LucideIcons.plug, size: 14),
-                          label: const Text('Подключиться и сохранить'),
+                          label: Text(t.serverConnect.connectAndSave),
                         ),
                       ],
                     ),
@@ -313,305 +449,432 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               ),
             ),
           );
+          return PopScope(canPop: !isSubmitting, child: dialog);
         },
       ),
     );
 
-    nameCtrl.dispose();
-    urlCtrl.dispose();
-    tokenCtrl.dispose();
+    final saved = await navigator.push<bool>(route);
+    unawaited(
+      route.completed.whenComplete(() {
+        nameCtrl.dispose();
+        urlCtrl.dispose();
+        tokenCtrl.dispose();
+      }),
+    );
 
-    if (saved == true && mounted) {
+    if (!mounted) return;
+    setState(() => _serverDialogOpen = false);
+    if (saved == true) {
       _toast(
-        title: 'Подключение сохранено',
-        description: 'Активный сервер обновлён.',
+        title: t.serverConnect.connectionSaved,
+        description: t.serverConnect.activeServerUpdated,
         type: ToastType.success,
       );
     }
   }
 
   Future<void> _clearConfirmMemory() async {
+    if (_clearingMemory || _confirmMemoryCount == 0) return;
     final t = ref.read(tProvider);
-    await ref.read(confirmDialogProvider.notifier).clearMemory();
-    await _loadConfirmMemory();
-    _toast(
-      title: t.settingsModal.confirmMemory.clearedTitle,
-      description: t.settingsModal.confirmMemory.clearedDesc,
-      type: ToastType.success,
-    );
+    setState(() {
+      _clearingMemory = true;
+      _memoryRead++;
+    });
+    try {
+      final confirmations = ref.read(confirmDialogProvider.notifier);
+      await confirmations.clearMemory();
+      final count = await confirmations.rememberedCount();
+      if (!mounted) return;
+      setState(() => _confirmMemoryCount = count);
+      if (count != 0) {
+        _toast(
+          title: t.toast.actionFailed,
+          description: t.errors.requestFailed,
+          type: ToastType.error,
+        );
+        return;
+      }
+      _toast(
+        title: t.settingsModal.confirmMemory.clearedTitle,
+        description: t.settingsModal.confirmMemory.clearedDesc,
+        type: ToastType.success,
+      );
+    } catch (error) {
+      if (mounted) _showError(error, t);
+    } finally {
+      if (mounted) setState(() => _clearingMemory = false);
+    }
   }
 
   Future<void> _handleExitApp() async {
+    if (_exiting || _serverBusy) return;
+    final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
+    final t = ref.read(tProvider);
+    setState(() => _exiting = true);
     try {
-      await ref.read(apiClientProvider).shutdownApp();
-    } catch (_) {}
-    await platformService.closeWindow();
+      if (isLocalServer) {
+        try {
+          await ref.read(apiClientProvider).shutdownApp();
+        } catch (_) {}
+      }
+      await platformService.closeWindow();
+    } catch (error) {
+      if (mounted) _showError(error, t);
+    } finally {
+      if (mounted) setState(() => _exiting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final onCloseAction =
-        ref.watch(uiSettingsProvider.select((s) => s.onCloseAction));
-    final connState = ref.watch(serverConnectionsProvider);
-    final currentBaseUrl = ref.watch(apiBaseUrlProvider);
+    final hasServers =
+        widget.section == DesktopTabSection.all ||
+        widget.section == DesktopTabSection.servers;
+    final hasExit =
+        widget.section == DesktopTabSection.all ||
+        widget.section == DesktopTabSection.exit;
+    final onCloseAction = _hasWindowSection
+        ? ref.watch(uiSettingsProvider.select((state) => state.onCloseAction))
+        : null;
+    final (profiles, activeId) = hasServers
+        ? ref.watch(
+            serverConnectionsProvider.select(
+              (state) => (state.profiles, state.activeProfile?.id),
+            ),
+          )
+        : (const <ServerProfile>[], null);
+    final currentBaseUrl = hasServers && profiles.isEmpty
+        ? ref.watch(apiBaseUrlProvider)
+        : '';
+    final localServer =
+        hasExit &&
+        ref.watch(
+          serverConnectionsProvider.select((state) => state.isLocalServer),
+        );
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Servers & Connections Section
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Серверы и подключения',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Подключайтесь к локальному или удалённому серверу Tsundoku. Переключение сбрасывает кэш и сразу загружает библиотеку выбранного сервера.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    onPressed: () => _showServerDialog(),
-                    icon: const Icon(LucideIcons.plus, size: 14),
-                    label: const Text(
-                      'Добавить сервер',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (connState.profiles.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: theme.bgSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: theme.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.server, size: 16, color: theme.accent),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Текущее подключение',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: theme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              currentBaseUrl,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.textMuted,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _ActiveBadge(theme: theme),
-                    ],
-                  ),
-                )
-              else
-                Column(
-                  children: [
-                    for (var i = 0; i < connState.profiles.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 10),
-                      _ServerProfileRow(
-                        profile: connState.profiles[i],
-                        isActive:
-                            connState.profiles[i].id == connState.activeProfileId,
-                        theme: theme,
-                        onSwitch: () => _switchServer(connState.profiles[i]),
-                        onEdit: () =>
-                            _showServerDialog(editing: connState.profiles[i]),
-                        onDelete: connState.profiles.length > 1
-                            ? () => ref
-                                .read(serverConnectionsProvider.notifier)
-                                .deleteProfile(connState.profiles[i].id)
-                            : null,
-                      ),
-                    ],
-                  ],
-                ),
-              const SizedBox(height: 24),
+    if (_hasWindowSection) {
+      ref.listen(confirmDialogProvider.select((state) => state.memoryVersion), (
+        _,
+        _,
+      ) {
+        if (!_clearingMemory) unawaited(_loadConfirmMemory());
+      });
+    }
 
-              // 2. Close Action Section (3 radio options, default 'ask')
-              Text(
-                t.settingsModal.closeBehavior.title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                t.settingsModal.closeBehavior.description,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: theme.textMuted,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              _buildRadioOption(
-                title: t.settingsModal.closeBehavior.ask,
-                description: t.settingsModal.closeBehavior.askDescription,
-                isSelected: onCloseAction == OnCloseActionPref.ask,
-                onTap: () => _selectCloseAction(OnCloseActionPref.ask),
-                theme: theme,
-              ),
-              const SizedBox(height: 10),
-              _buildRadioOption(
-                title: t.settingsModal.closeBehavior.tray,
-                description: t.settingsModal.closeBehavior.trayDescription,
-                isSelected: onCloseAction == OnCloseActionPref.tray,
-                onTap: () => _selectCloseAction(OnCloseActionPref.tray),
-                theme: theme,
-              ),
-              const SizedBox(height: 10),
-              _buildRadioOption(
-                title: t.settingsModal.closeBehavior.exit,
-                description: t.settingsModal.closeBehavior.exitDescription,
-                isSelected: onCloseAction == OnCloseActionPref.exit,
-                onTap: () => _selectCloseAction(OnCloseActionPref.exit),
-                theme: theme,
-              ),
-              const SizedBox(height: 24),
-
-              // 3. Confirm Memory Section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: theme.bgSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: theme.borderSubtle),
-                ),
-                child: Column(
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasServers)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Servers & Connections Section
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      t.settingsModal.confirmMemory.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textPrimary,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.serverConnect.serversAndConnections,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.serverConnect.serversAndConnectionsDescription,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      t.settingsModal.confirmMemory.hint(count: _confirmMemoryCount),
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: theme.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.textSecondary,
-                        side: BorderSide(color: theme.borderSubtle),
+                    const SizedBox(width: 16),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.accent,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: 14,
                           vertical: 10,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      onPressed:
-                          _confirmMemoryCount > 0 ? _clearConfirmMemory : null,
-                      icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                      label: Text(
-                        t.settingsModal.confirmMemory.clear,
-                        style: const TextStyle(fontSize: 13),
+                      onPressed: _serverBusy || _exiting
+                          ? null
+                          : _showServerDialog,
+                      icon: const Icon(LucideIcons.plus, size: 14),
+                      label: Text(t.serverConnect.addServer,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 20),
+                const SizedBox(height: 14),
+                if (profiles.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: theme.bgSurface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: theme.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.server, size: 16, color: theme.accent),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.serverConnect.currentConnection,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                currentBaseUrl,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.textMuted,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _ActiveBadge(theme: theme),
+                      ],
+                    ),
+                  )
+                else
+                  Column(
+                    children: [
+                      for (var i = 0; i < profiles.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        _ServerProfileRow(
+                          key: ValueKey(profiles[i].id),
+                          profile: profiles[i],
+                          isActive: profiles[i].id == activeId,
+                          pending: profiles[i].id == _pendingProfileId,
+                          canDelete: profiles.length > 1,
+                          theme: theme,
+                          onSwitch: _serverBusy || _exiting
+                              ? null
+                              : () => _updateServer(profiles[i]),
+                          onEdit: _serverBusy || _exiting
+                              ? null
+                              : () => _showServerDialog(editing: profiles[i]),
+                          onDelete: _serverBusy || _exiting
+                              ? null
+                              : () => _updateServer(profiles[i], delete: true),
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
+          if (widget.section == DesktopTabSection.all)
+            const SizedBox(height: 16),
+          if (_hasWindowSection)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 2. Close Action Section (3 radio options, default 'ask')
+                Text(
+                  t.settingsModal.closeBehavior.title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  t.settingsModal.closeBehavior.description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: theme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 14),
 
-              // 4. Exit App Button
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade900.withAlpha(80),
-                  foregroundColor: const Color(0xFFFCA5A5),
-                  side: const BorderSide(color: Color(0x66EF4444)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 12,
+                _buildRadioOption(
+                  title: t.settingsModal.closeBehavior.ask,
+                  description: t.settingsModal.closeBehavior.askDescription,
+                  isSelected: onCloseAction == OnCloseActionPref.ask,
+                  onTap: _saving
+                      ? null
+                      : () => _selectCloseAction(OnCloseActionPref.ask),
+                  theme: theme,
+                ),
+                const SizedBox(height: 10),
+                _buildRadioOption(
+                  title: t.settingsModal.closeBehavior.tray,
+                  description: t.settingsModal.closeBehavior.trayDescription,
+                  isSelected: onCloseAction == OnCloseActionPref.tray,
+                  onTap: _saving
+                      ? null
+                      : () => _selectCloseAction(OnCloseActionPref.tray),
+                  theme: theme,
+                ),
+                const SizedBox(height: 10),
+                _buildRadioOption(
+                  title: t.settingsModal.closeBehavior.exit,
+                  description: t.settingsModal.closeBehavior.exitDescription,
+                  isSelected: onCloseAction == OnCloseActionPref.exit,
+                  onTap: _saving
+                      ? null
+                      : () => _selectCloseAction(OnCloseActionPref.exit),
+                  theme: theme,
+                ),
+                const SizedBox(height: 24),
+
+                // 3. Confirm Memory Section
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: theme.bgSurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: theme.borderSubtle),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.settingsModal.confirmMemory.title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.settingsModal.confirmMemory.hint(
+                          count: _confirmMemoryCount,
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: theme.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.textSecondary,
+                          side: BorderSide(color: theme.borderSubtle),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: _confirmMemoryCount > 0 && !_clearingMemory
+                            ? _clearConfirmMemory
+                            : null,
+                        icon: _clearingMemory
+                            ? _pendingIndicator
+                            : const Icon(LucideIcons.rotateCcw, size: 14),
+                        label: Text(
+                          t.settingsModal.confirmMemory.clear,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                onPressed: _handleExitApp,
-                icon: const Icon(LucideIcons.x, size: 15),
-                label: Text(
-                  t.settingsModal.exitApp.button,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+              ],
+            ),
+          if (widget.section == DesktopTabSection.all)
+            const SizedBox(height: 16),
+          if (hasExit)
+            SettingsCard(
+              danger: true,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.settingsModal.exitApp.title,
+                          style: TextStyle(
+                            color: theme.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (localServer)
+                          Text(
+                            t.settingsModal.exitApp.description,
+                            style: TextStyle(
+                              color: theme.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade900.withAlpha(80),
+                      foregroundColor: const Color(0xFFFCA5A5),
+                      side: const BorderSide(color: Color(0x66EF4444)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: _exiting || _serverBusy ? null : _handleExitApp,
+                    icon: _exiting
+                        ? _pendingIndicator
+                        : const Icon(LucideIcons.x, size: 15),
+                    label: Text(
+                      localServer
+                          ? t.settingsModal.exitApp.button
+                          : t.settingsModal.exitApp.closeClient,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -683,13 +946,14 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }
 }
 
-class _ActiveBadge extends StatelessWidget {
+class _ActiveBadge extends ConsumerWidget {
   final TsundokuTheme theme;
 
   const _ActiveBadge({required this.theme});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -697,8 +961,7 @@ class _ActiveBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: const Color(0x6634D399)),
       ),
-      child: const Text(
-        'Активен',
+      child: Text(t.serverConnect.activeConnection,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -709,17 +972,27 @@ class _ActiveBadge extends StatelessWidget {
   }
 }
 
-class _ServerProfileRow extends StatelessWidget {
+const _pendingIndicator = SizedBox.square(
+  dimension: 14,
+  child: CircularProgressIndicator(strokeWidth: 2),
+);
+
+class _ServerProfileRow extends ConsumerWidget {
   final ServerProfile profile;
   final bool isActive;
+  final bool pending;
+  final bool canDelete;
   final TsundokuTheme theme;
-  final VoidCallback onSwitch;
-  final VoidCallback onEdit;
+  final VoidCallback? onSwitch;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   const _ServerProfileRow({
+    super.key,
     required this.profile,
     required this.isActive,
+    required this.pending,
+    required this.canDelete,
     required this.theme,
     required this.onSwitch,
     required this.onEdit,
@@ -727,7 +1000,8 @@ class _ServerProfileRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -740,11 +1014,14 @@ class _ServerProfileRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            LucideIcons.server,
-            size: 16,
-            color: isActive ? theme.accent : theme.textMuted,
-          ),
+          if (pending)
+            _pendingIndicator
+          else
+            Icon(
+              LucideIcons.server,
+              size: 16,
+              color: isActive ? theme.accent : theme.textMuted,
+            ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -800,15 +1077,14 @@ class _ServerProfileRow extends StatelessWidget {
                 ),
               ),
               onPressed: onSwitch,
-              child: const Text(
-                'Переключиться',
+              child: Text(t.serverConnect.switchServer,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
           ],
           const SizedBox(width: 4),
           IconButton(
-            tooltip: 'Редактировать',
+            tooltip: t.serverConnect.edit,
             onPressed: onEdit,
             icon: Icon(
               LucideIcons.pencil,
@@ -816,9 +1092,9 @@ class _ServerProfileRow extends StatelessWidget {
               color: theme.textSecondary,
             ),
           ),
-          if (onDelete != null)
+          if (canDelete)
             IconButton(
-              tooltip: 'Удалить',
+              tooltip: t.serverConnect.delete,
               onPressed: onDelete,
               icon: const Icon(
                 LucideIcons.trash2,

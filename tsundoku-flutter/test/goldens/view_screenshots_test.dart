@@ -155,16 +155,8 @@ class _CapturingStubAdapter implements HttpClientAdapter {
         'maskedPassword': null,
         'proxiedSources': <String>[],
       };
-    } else if (p.contains('/api/settings/search-priorities')) {
-      data = <String, dynamic>{
-        'priorities': {
-          'anime': ['anilist', 'shikimori', 'kitsu'],
-          'manga': ['mangadex', 'anilist', 'kitsu'],
-          'game': ['steam', 'rawg'],
-          'movie': ['tmdb', 'imdb'],
-          'book': ['openlibrary', 'googlebooks'],
-        },
-      };
+    } else if (p.contains('/api/settings/source-priority')) {
+      data = <String, dynamic>{};
     } else if (p.contains('/stats/advanced')) {
       data = <String, dynamic>{
         'totalTitles': 50,
@@ -402,13 +394,14 @@ void main() {
             child: AppShell(
               noPadding: noPadding,
               sidebar: Sidebar(
-                activeView: category ?? 'home',
+                activeView: child is SettingsView ? 'settings' : category ?? 'home',
                 onNavigate: (_) {},
                 onCreate: () {},
               ),
               header: Header(
                 title: category == 'anime' ? 'Аниме' : 'Tsundoku',
                 onSearch: () {},
+                showSearchShortcut: child is! SettingsView,
               ),
               slivers: isSliver ? [child] : null,
               child: !isSliver ? child : null,

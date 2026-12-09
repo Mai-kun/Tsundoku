@@ -48,11 +48,15 @@ void main() {
   testWidgets('hero: тайтл с числами (ru-локаль, пробелы), подзаголовок',
       (tester) async {
     await pumpBanner(tester);
-    expect(find.textContaining('Вы провели 2,500 ч. за 1,234 тайтлами.'),
-        findsNothing); // ru-локаль: пробелы
-    expect(find.textContaining('Вы провели 2 500 ч. за 1 234 тайтлами.'),
-        findsOneWidget);
-    expect(find.textContaining('104 дн.'), findsOneWidget);
+    expect(
+      find.textContaining('Вы провели 2,500 ч. за 1,234 тайтлами.'),
+      findsNothing,
+    ); // ru-локаль: пробелы
+    expect(
+      find.textContaining('Вы провели 2 500,4 ч. за 1 234 тайтлами.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('104,2 дн.'), findsOneWidget);
   });
 
   testWidgets('три метрики: стрик, средний балл, завершения', (tester) async {

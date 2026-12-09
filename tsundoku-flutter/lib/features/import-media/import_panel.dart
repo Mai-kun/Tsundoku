@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -13,6 +14,7 @@ import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -23,39 +25,41 @@ import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 enum ImportProvider {
-  anilist('anilist', 'AniList', 'AL', 'Профиль пользователя'),
-  mangalib('mangalib', 'MangaLib', 'ML', 'MangaLib / AnimeLib / RanobeLib'),
-  mal('mal', 'MyAnimeList', 'MAL', 'XML / JSON'),
-  shikimori('shikimori', 'Shikimori', 'SH', 'XML / JSON'),
-  letterboxd('letterboxd', 'Letterboxd', 'L', 'Movie CSV'),
-  goodreads('goodreads', 'Goodreads', 'G', 'Book CSV'),
-  steam('steam', 'Steam', 'S', 'Games / Profile'),
-  anixart('anixart', 'Anixart', 'AX', 'Экспорт аниме в CSV'),
-  custom('custom', 'Свой файл', '{ }', 'Универсальный JSON / CSV');
+  anilist('anilist', 'AniList', 'AL'),
+  mangalib('mangalib', 'MangaLib', 'ML'),
+  mal('mal', 'MyAnimeList', 'MAL'),
+  shikimori('shikimori', 'Shikimori', 'SH'),
+  letterboxd('letterboxd', 'Letterboxd', 'L'),
+  goodreads('goodreads', 'Goodreads', 'G'),
+  steam('steam', 'Steam', 'S'),
+  anixart('anixart', 'Anixart', 'AX'),
+  custom('custom', '', '{ }');
 
-  static const List<ImportProvider> visibleProviders = <ImportProvider>[
-    ImportProvider.anilist,
-    ImportProvider.mangalib,
-    // Временно скрытые источники импорта (можно легко вернуть позже):
-    // ImportProvider.mal,
-    // ImportProvider.shikimori,
-    // ImportProvider.letterboxd,
-    // ImportProvider.goodreads,
-    ImportProvider.steam,
-    ImportProvider.anixart,
-    ImportProvider.custom,
-  ];
+  static const visibleProviders = [anilist, mangalib, steam, anixart, custom];
 
   final String id;
   final String label;
   final String iconText;
-  final String subtitle;
+  const ImportProvider(this.id, this.label, this.iconText);
 
-  const ImportProvider(this.id, this.label, this.iconText, this.subtitle);
+  String labelFor(Translations t) =>
+      this == custom ? t.importModal.customTitle : label;
+
+  String subtitleFor(Translations t) => switch (this) {
+    anilist => t.importModal.subtitleAnilist,
+    mangalib => t.importModal.subtitleMangalib,
+    mal => 'XML / JSON / GZ',
+    shikimori => 'XML / JSON',
+    letterboxd || goodreads => 'CSV',
+    steam => t.importModal.subtitleSteam,
+    anixart => t.importModal.subtitleAnixart,
+    custom => t.importModal.subtitleCustom,
+  };
 }
 
 class ImportPanel extends ConsumerStatefulWidget {
@@ -103,14 +107,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       TextEditingController();
   final List<int> _mangalibSites = <int>[1, 5, 3, 2, 4];
   static const _socialLibSites = [
-    (id: 1, name: 'MangaLib', tag: 'Манга', type: 'manga'),
-    (id: 5, name: 'AnimeLib', tag: 'Аниме', type: 'anime'),
-    (id: 3, name: 'RanobeLib', tag: 'Ранобэ', type: 'book'),
-    (id: 2, name: 'SlashLib / YaoiLib', tag: 'Слэш', type: 'manga'),
-    (id: 4, name: 'HentaiLib', tag: '18+', type: 'manga'),
+    (id: 1, name: 'MangaLib'),
+    (id: 5, name: 'AnimeLib'),
+    (id: 3, name: 'RanobeLib'),
+    (id: 2, name: 'SlashLib / YaoiLib'),
+    (id: 4, name: 'HentaiLib'),
   ];
-  final bool _mangalibIncludeCustomFolders = true;
+  final _mangalibTokenController = TextEditingController();
+  final _mangalibJsonController = TextEditingController();
+  bool _mangalibIncludeCustomFolders = true;
   bool _mangalibDetectBusy = false;
+  bool _mangalibTokenBusy = false;
+  final Map<String, bool> _mangalibFolderLists = {};
+
+  bool _anixartCreateFavorites = true;
 
   // Common options
   bool _skipDuplicates = true;
@@ -118,7 +128,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   String _listMode = 'new'; // 'new' | 'existing'
   String? _targetListId;
   final TextEditingController _newListNameController = TextEditingController();
-  final Set<int> _selectedStatuses = <int>{1, 2, 4, 6, 5};
 
   // Template state
   bool _showTemplate = false;
@@ -150,38 +159,44 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   // State
   List<CustomListSummary> _lists = const <CustomListSummary>[];
+  bool _listsLoading = false;
+  bool _listsFailed = false;
+  DateTime? _listsCheckedAt;
+  bool _steamSourceLoading = false;
+  DateTime? _steamSourceCheckedAt;
+  bool _mangalibStatusRequested = false;
+  bool _filePickerOpen = false;
+  int _fileSelectionRevision = 0;
+  TextEditingController? _profileController;
+  String _observedProfileText = '';
   bool _busy = false;
   String? _error;
   ImportPreviewResponseDto? _preview;
   ImportResultDto? _result;
+  String? _dumpUrl;
+  String? _dumpFileName;
   String? _activeResultTab;
   bool _templateCopied = false;
 
-  /// Дебаунс сохранения пресета при вводе никнейма/профиля.
+  /// Debounce preset writes while the user edits a source profile.
   Timer? _presetSaveTimer;
+  static const _lookupFreshness = Duration(seconds: 30);
+
+  bool _isFresh(DateTime? checkedAt) =>
+      checkedAt != null &&
+      DateTime.now().difference(checkedAt) < _lookupFreshness;
 
   @override
   void initState() {
     super.initState();
-    // Восстановление пресета провайдера по умолчанию (до первого build —
-    // без setState): настройки каждого провайдера живут в settings.importPresets.
+    // Restore the default source's saved settings before the first build.
     _applyPresetToFields(ImportProvider.anilist);
-    _anilistUsernameController.addListener(_onTextFieldChanged);
-    _mangalibProfileController.addListener(_onTextFieldChanged);
-    _steamProfileController.addListener(_onTextFieldChanged);
-    _loadListsAndSources();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await ref
-          .read(mangalibAuthProvider.notifier)
-          .readMangalibStatus(autoDetectIfMissing: true);
-      if (!mounted) return;
-      if (_sanitizeProfileInput(_mangalibProfileController.text) == null &&
-          _mangalibProfileController.text.isNotEmpty) {
-        _mangalibProfileController.clear();
-      }
-      _syncMangalibProfileFromAuth(ref.read(mangalibAuthProvider).userId);
-    });
+    _observeProfileText();
+    if (_addToList && _listMode == 'existing') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_ensureLists());
+      });
+    }
   }
 
   void _syncMangalibProfileFromAuth(Object? authUserId) {
@@ -195,38 +210,52 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   @override
   void dispose() {
     _presetSaveTimer?.cancel();
+    _profileController?.removeListener(_onTextFieldChanged);
     _anilistUsernameController.dispose();
     _steamProfileController.dispose();
     _steamApiKeyController.dispose();
     _mangalibProfileController.dispose();
+    _mangalibTokenController.dispose();
+    _mangalibJsonController.dispose();
     _newListNameController.dispose();
     super.dispose();
   }
 
   // ------------------------------------------------------------------
-  // Пресеты импорта: восстановление и сохранение (settings.importPresets).
   // ------------------------------------------------------------------
 
+  void _observeProfileText() {
+    _profileController?.removeListener(_onTextFieldChanged);
+    _profileController = switch (_provider) {
+      ImportProvider.anilist => _anilistUsernameController,
+      ImportProvider.mangalib => _mangalibProfileController,
+      ImportProvider.steam => _steamProfileController,
+      _ => null,
+    };
+    _observedProfileText = _profileController?.text.trim() ?? '';
+    _profileController?.addListener(_onTextFieldChanged);
+  }
+
   void _onTextFieldChanged() {
-    // Ввод никнейма/ID — пишем пресет дебаунсом, чтобы не дёргать файл
-    // на каждый символ.
+    final text = _profileController?.text.trim() ?? '';
+    if (text == _observedProfileText) return;
+    _observedProfileText = text;
+    if (_error != null && !_busy) setState(() => _error = null);
+    // Debounce writes while typing instead of updating the file on every keystroke.
     _presetSaveTimer?.cancel();
     _presetSaveTimer = Timer(const Duration(milliseconds: 500), () {
       if (mounted) _persistPreset();
     });
   }
 
-  List<String> _statusesAsStrings() =>
-      _selectedStatuses.map((id) => '$id').toList()..sort();
-
-  /// Кладёт текущие поля выбранного провайдера в settings.importPresets.
+  /// Save the selected source's fields in its import preset.
   void _persistPreset() {
+    _presetSaveTimer?.cancel();
     final notifier = ref.read(uiSettingsProvider.notifier);
     final existing = notifier.getImportPreset(_provider.id);
     final targetListId = _addToList && _listMode == 'existing'
         ? _targetListId
         : null;
-    final statuses = _statusesAsStrings();
 
     ImportPreset next;
     switch (_provider) {
@@ -234,7 +263,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         next = existing.copyWith(
           mode: _anilistMode == 'profile' ? 'profile' : 'file',
           lastUsername: _anilistUsernameController.text.trim(),
-          selectedLists: statuses,
           skipDuplicates: _skipDuplicates,
           addToList: _addToList,
           targetListId: targetListId,
@@ -248,7 +276,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         next = existing.copyWith(
           mode: _mangalibMode == 'collector' ? 'collector' : 'file',
           lastUsername: mangalibInput,
-          selectedLists: statuses,
           selectedSites: _mangalibSites.map((id) => '$id').toList()..sort(),
           skipDuplicates: _skipDuplicates,
           addToList: _addToList,
@@ -261,7 +288,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         next = existing.copyWith(
           mode: _steamMode == 'profile' ? 'profile' : 'file',
           lastUsername: _steamProfileController.text.trim(),
-          selectedLists: statuses,
           skipDuplicates: _skipDuplicates,
           addToList: _addToList,
           targetListId: targetListId,
@@ -278,7 +304,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       case ImportProvider.custom:
         next = existing.copyWith(
           mode: 'file',
-          selectedLists: statuses,
           skipDuplicates: _skipDuplicates,
           addToList: _addToList,
           targetListId: targetListId,
@@ -288,17 +313,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     unawaited(notifier.setImportPreset(_provider.id, next));
   }
 
-  /// Восстанавливает поля провайдера из settings.importPresets (если пресет
-  /// уже сохранялся — иначе остаются дефолты виджета).
+  /// Restore saved fields for a source, or keep the widget defaults if it has no preset.
   void _applyPresetToFields(ImportProvider provider) {
     final presets = ref.read(uiSettingsProvider).importPresets;
     final preset = presets[provider.id];
+    _skipDuplicates = preset?.skipDuplicates ?? true;
+    _addToList = preset?.addToList ?? false;
+    _targetListId = preset?.targetListId;
+    _listMode = _targetListId == null ? 'new' : 'existing';
     if (preset == null) return;
-
-    final statuses = preset.selectedLists
-        .map((s) => int.tryParse(s))
-        .whereType<int>()
-        .toSet();
 
     switch (provider) {
       case ImportProvider.anilist:
@@ -307,13 +330,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         if (username != null) {
           _anilistUsernameController.text = username;
         }
-        if (statuses.isNotEmpty) {
-          _selectedStatuses
-            ..clear()
-            ..addAll(statuses);
-        }
       case ImportProvider.mangalib:
         _mangalibMode = preset.mode == 'file' ? 'file' : 'collector';
+        _mangalibIncludeCustomFolders = preset.includeCustomFolders ?? true;
         final profile = _sanitizeProfileInput(preset.lastUsername);
         if (profile != null) {
           _mangalibProfileController.text = profile;
@@ -332,11 +351,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               ..addAll(sites);
           }
         }
-        if (statuses.isNotEmpty) {
-          _selectedStatuses
-            ..clear()
-            ..addAll(statuses);
-        }
       case ImportProvider.steam:
         _steamMode = preset.mode == 'file' ? 'file' : 'profile';
         final profile = preset.lastUsername;
@@ -351,46 +365,81 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         if (syncAchievements != null) {
           _steamSyncAchievements = syncAchievements;
         }
-        if (statuses.isNotEmpty) {
-          _selectedStatuses
-            ..clear()
-            ..addAll(statuses);
-        }
       case ImportProvider.mal:
       case ImportProvider.shikimori:
       case ImportProvider.letterboxd:
       case ImportProvider.goodreads:
       case ImportProvider.anixart:
       case ImportProvider.custom:
-        if (statuses.isNotEmpty) {
-          _selectedStatuses
-            ..clear()
-            ..addAll(statuses);
-        }
-    }
-
-    _skipDuplicates = preset.skipDuplicates;
-    _addToList = preset.addToList;
-    if (preset.targetListId != null) {
-      _listMode = 'existing';
-      _targetListId = preset.targetListId;
+        break;
     }
   }
 
-  Future<void> _loadListsAndSources() async {
+  Future<void> _ensureLists() async {
+    if (_listsLoading || _isFresh(_listsCheckedAt)) return;
+    final api = ref.read(apiClientProvider);
+    setState(() {
+      _listsLoading = true;
+      _listsFailed = false;
+    });
     try {
-      final api = ref.read(apiClientProvider);
-      final results = await Future.wait([api.getLists(), api.getSources()]);
-      if (mounted) {
-        setState(() {
-          _lists = results[0] as List<CustomListSummary>;
-          final sources = results[1] as List<SourceInfo>;
-          final steamSource = sources.where((s) => s.id == 'steam').firstOrNull;
-          _steamKeyConfigured = steamSource?.hasKey ?? false;
-        });
+      final lists = await api.getLists();
+      if (!mounted || !identical(api, ref.read(apiClientProvider))) return;
+      setState(() {
+        _lists = lists;
+        _listsCheckedAt = DateTime.now();
+        if (!lists.any((list) => list.id == _targetListId)) {
+          _targetListId = null;
+        }
+      });
+    } catch (_) {
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
+        setState(() => _listsFailed = true);
+      }
+    } finally {
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
+        setState(() => _listsLoading = false);
+      }
+    }
+  }
+
+  Future<void> _ensureSteamSource() async {
+    if (_steamSourceLoading || _isFresh(_steamSourceCheckedAt)) return;
+    final api = ref.read(apiClientProvider);
+    _steamSourceLoading = true;
+    try {
+      final status = await api.getSourceKeyStatus('steam');
+      if (!mounted || !identical(api, ref.read(apiClientProvider))) return;
+      _steamSourceCheckedAt = DateTime.now();
+      if (_steamKeyConfigured != status.hasKey) {
+        setState(() => _steamKeyConfigured = status.hasKey);
       }
     } catch (_) {
-      // non-blocking
+      // A manual key remains available if settings cannot be fetched.
+    } finally {
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
+        _steamSourceLoading = false;
+      }
+    }
+  }
+
+  void _loadProviderDetails() {
+    if (_provider == ImportProvider.steam && _steamMode == 'profile') {
+      unawaited(_ensureSteamSource());
+    }
+    if (_provider == ImportProvider.mangalib &&
+        _mangalibMode == 'collector' &&
+        !_mangalibStatusRequested) {
+      _mangalibStatusRequested = true;
+      unawaited(
+        ref
+            .read(mangalibAuthProvider.notifier)
+            .readMangalibStatus(
+              autoDetectIfMissing: ref
+                  .read(serverConnectionsProvider)
+                  .isLocalServer,
+            ),
+      );
     }
   }
 
@@ -399,9 +448,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       case ImportProvider.mangalib:
         return const ['json'];
       case ImportProvider.mal:
-        return const ['xml', 'gz'];
+        return const ['xml', 'json', 'gz'];
       case ImportProvider.shikimori:
-        return const ['json', 'csv'];
+        return const ['xml', 'json'];
       case ImportProvider.letterboxd:
       case ImportProvider.goodreads:
       case ImportProvider.anixart:
@@ -411,23 +460,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
-  String get _fileAccept {
-    switch (_provider) {
-      case ImportProvider.mal:
-      case ImportProvider.shikimori:
-        return '.xml,.json';
-      case ImportProvider.letterboxd:
-      case ImportProvider.goodreads:
-      case ImportProvider.anixart:
-        return '.csv';
-      case ImportProvider.steam:
-      case ImportProvider.anilist:
-        return '.json';
-      case ImportProvider.mangalib:
-      case ImportProvider.custom:
-        return '.json,.csv';
-    }
-  }
+  String get _fileAccept => _allowedExtensions.map((ext) => '.$ext').join(', ');
 
   String _getHelpText(Translations t) {
     switch (_provider) {
@@ -453,13 +486,39 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _pickFile() async {
-    final picked = await platformService.pickFile();
-    if (picked != null && mounted) {
-      setState(() {
-        _file = picked;
-        _error = null;
-      });
+    if (_filePickerOpen || _busy) return;
+    final revision = _fileSelectionRevision;
+    setState(() => _filePickerOpen = true);
+    try {
+      final picked = await platformService.pickFile();
+      if (picked != null && mounted && revision == _fileSelectionRevision) {
+        _acceptFile(picked);
+      }
+    } catch (error) {
+      if (mounted && revision == _fileSelectionRevision) {
+        setState(
+          () =>
+              _error = TsundokuApi.errorMessage(error, ref.read(i18nProvider)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _filePickerOpen = false);
     }
+  }
+
+  void _acceptFile(({String name, Uint8List bytes}) file) {
+    if (_busy) return;
+    final extension = file.name.split('.').last.toLowerCase();
+    setState(() {
+      _dragging = false;
+      if (!_allowedExtensions.contains(extension)) {
+        _error = ref.read(tProvider).importModal.invalidFile;
+        return;
+      }
+      _fileSelectionRevision++;
+      _file = file;
+      _error = null;
+    });
   }
 
   Future<void> _copyTemplate(String content) async {
@@ -481,6 +540,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _detectMangalibBrowser() async {
+    if (!ref.read(serverConnectionsProvider).isLocalServer) return;
     setState(() {
       _mangalibDetectBusy = true;
       _error = null;
@@ -517,6 +577,82 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
+  Future<void> _saveMangalibToken() async {
+    setState(() => _mangalibTokenBusy = true);
+    try {
+      final saved = await ref
+          .read(mangalibAuthProvider.notifier)
+          .saveMangalibToken(_mangalibTokenController.text);
+      if (mounted && saved) _mangalibTokenController.clear();
+    } finally {
+      if (mounted) setState(() => _mangalibTokenBusy = false);
+    }
+  }
+
+  Future<void> _disconnectMangalib() async {
+    setState(() => _mangalibTokenBusy = true);
+    try {
+      final disconnected = await ref
+          .read(mangalibAuthProvider.notifier)
+          .disconnectMangalib();
+      if (mounted && disconnected) _mangalibProfileController.clear();
+    } finally {
+      if (mounted) setState(() => _mangalibTokenBusy = false);
+    }
+  }
+
+  Future<void> _importPastedMangalibJson(Translations t) async {
+    final raw = _mangalibJsonController.text.trim();
+    try {
+      final json = jsonDecode(raw);
+      if (json is! Map && json is! List) throw const FormatException();
+    } on FormatException {
+      setState(() => _error = t.importModal.invalidFile);
+      return;
+    }
+
+    setState(() {
+      _file = (
+        name: 'tsundoku-sociallib.json',
+        bytes: Uint8List.fromList(utf8.encode(raw)),
+      );
+    });
+    await _runImport();
+  }
+
+  Future<void> _downloadDump(Translations t) async {
+    try {
+      final name = _dumpFileName ?? _file?.name ?? 'tsundoku-sociallib.json';
+      final bytes = _dumpFileName == null
+          ? _file?.bytes
+          : (await ref
+                    .read(apiClientProvider)
+                    .dio
+                    .get<List<int>>(
+                      '/api/media/import/dump/${Uri.encodeComponent(name)}',
+                      options: Options(responseType: ResponseType.bytes),
+                    ))
+                .data;
+      if (bytes != null) {
+        await platformService.saveFile(
+          suggestedName: name,
+          bytes: Uint8List.fromList(bytes),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showToast(
+          ref,
+          ToastOptions(
+            title: t.toast.actionFailed,
+            description: errorMessage(error, t.locale),
+            type: ToastType.error,
+          ),
+        );
+      }
+    }
+  }
+
   void _toggleMangalibSite(int id) {
     setState(() {
       if (_mangalibSites.contains(id)) {
@@ -531,12 +667,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _runImport() async {
-    if (_busy) return;
+    if (_busy || _preview != null) return;
     final t = ref.read(tProvider);
-    // Фиксируем пресет прямо перед импортом: никнейм мог быть введён
-    // меньше 500 мс назад (дебаунс сохранения ещё не сработал).
-    _presetSaveTimer?.cancel();
-    _persistPreset();
 
     final anilistProfile =
         _provider == ImportProvider.anilist && _anilistMode == 'profile';
@@ -552,7 +684,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     } else if (steamProfile) {
       if (_steamProfileController.text.trim().isEmpty) {
-        setState(() => _error = 'Укажите Steam ID или ссылку на профиль.');
+        setState(() => _error = t.importModal.steamRequired);
         return;
       }
     } else if (mangalibCollector) {
@@ -570,12 +702,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     } else {
       if (_file == null) {
-        setState(() => _error = 'Выберите файл для импорта.');
+        setState(() => _error = t.importModal.selectFileError);
         return;
       }
       final ext = _file!.name.split('.').last.toLowerCase();
       if (!_allowedExtensions.contains(ext)) {
-        setState(() => _error = 'Неподдерживаемый формат файла: .$ext');
+        setState(() => _error = t.importModal.invalidFile);
         return;
       }
     }
@@ -587,17 +719,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     if (_addToList &&
         _listMode == 'new' &&
         _newListNameController.text.trim().isEmpty) {
-      setState(() => _error = 'Укажите название нового списка.');
-      return;
+      _newListNameController.text = t.importModal.defaultList(
+        provider: _provider.labelFor(t),
+      );
     }
 
+    _persistPreset();
+    final api = ref.read(apiClientProvider);
     setState(() {
       _busy = true;
       _error = null;
     });
 
     try {
-      final api = ref.read(apiClientProvider);
       ImportPreviewResponseDto preview;
       if (anilistProfile) {
         preview = await api.previewImportProfile(
@@ -610,6 +744,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         final val = _steamProfileController.text.trim();
         final isNumeric = RegExp(r'^\d+$').hasMatch(val);
         final apiKey = _steamApiKeyController.text.trim();
+        final saveKey = _saveSteamKey && apiKey.isNotEmpty;
         preview = await api.previewImportProfile(
           ImportPreviewRequest(
             provider: 'steam',
@@ -620,8 +755,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
         );
 
-        if (_saveSteamKey && apiKey.isNotEmpty) {
-          await api.saveSourceKey('steam', apiKey);
+        if (saveKey && mounted && identical(api, ref.read(apiClientProvider))) {
+          unawaited(_storeSteamKey(api, apiKey));
         }
       } else if (mangalibCollector) {
         final auth = ref.read(mangalibAuthProvider);
@@ -634,25 +769,31 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ImportPreviewRequest(
             provider: 'mangalib',
             profileUrlOrId: idOrUrl,
-            siteIds: _mangalibSites,
+            siteIds: List<int>.of(_mangalibSites),
             includeCustomFolders: _mangalibIncludeCustomFolders,
+            saveDump: true,
           ),
         );
       } else {
         final formData = FormData.fromMap(<String, dynamic>{
           'file': MultipartFile.fromBytes(_file!.bytes, filename: _file!.name),
           'provider': _provider.id,
+          if (_provider == ImportProvider.anixart) ...{
+            'customFolderStatus': 'planned',
+            'createCustomLists': '$_anixartCreateFavorites',
+          },
         });
         preview = await api.previewImportFile(formData);
       }
 
-      if (mounted) {
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
         setState(() {
           _preview = preview;
+          _mangalibFolderLists.clear();
         });
       }
     } catch (caught) {
-      if (mounted) {
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
         final msg = TsundokuApi.errorMessage(caught, ref.read(i18nProvider));
         setState(() {
           _error = msg;
@@ -665,6 +806,33 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
+  Future<void> _storeSteamKey(TsundokuApi api, String key) async {
+    try {
+      final status = await api.saveSourceKey('steam', key);
+      if (mounted && identical(api, ref.read(apiClientProvider))) {
+        setState(() {
+          _steamSourceCheckedAt = DateTime.now();
+          _steamKeyConfigured = status.hasKey;
+        });
+      }
+    } catch (error) {
+      if (!mounted || !identical(api, ref.read(apiClientProvider))) return;
+      final t = ref.read(tProvider);
+      ref
+          .read(toastStoreProvider.notifier)
+          .show(
+            ToastOptions(
+              title: t.toast.actionFailed,
+              description: TsundokuApi.errorMessage(
+                error,
+                ref.read(i18nProvider),
+              ),
+              type: ToastType.error,
+            ),
+          );
+    }
+  }
+
   Future<void> _commitPreviewSelection(
     List<ParsedMediaItemDto> selectedItems, {
     int? totalPreviewCount,
@@ -672,7 +840,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }) async {
     final api = ref.read(apiClientProvider);
     final steamId64 = _preview?.steamId64;
-    final steamApiKey = steamId64 == null ? '' : _steamApiKeyController.text.trim();
+    final steamApiKey = steamId64 == null
+        ? ''
+        : _steamApiKeyController.text.trim();
     final targetListId = _addToList && _listMode == 'existing'
         ? _targetListId
         : null;
@@ -680,6 +850,20 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         ? _newListNameController.text.trim()
         : null;
 
+    final customFolders = <String, Map<String, Object>>{};
+    if (_provider == ImportProvider.mangalib) {
+      for (final item in selectedItems) {
+        final folder = item.folderName?.trim();
+        if (item.isCustomFolder == true &&
+            folder != null &&
+            folder.isNotEmpty) {
+          customFolders[folder] = {
+            'status': item.status.toString(),
+            'createList': _mangalibFolderLists[folder] ?? true,
+          };
+        }
+      }
+    }
     final res = await api.commitImport(
       ImportCommitRequest(
         items: selectedItems,
@@ -691,11 +875,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         steamId64: steamId64,
         steamApiKey: steamApiKey.isEmpty ? null : steamApiKey,
         syncSteamPlayer: steamId64 == null || _steamSyncAchievements,
+        createCustomLists: _provider == ImportProvider.anixart
+            ? _anixartCreateFavorites
+            : _provider == ImportProvider.mangalib,
+        customFolderConfigs: customFolders.isEmpty
+            ? null
+            : jsonEncode(customFolders),
       ),
     );
 
-    if (mounted) {
+    if (mounted && identical(api, ref.read(apiClientProvider))) {
       setState(() {
+        _dumpUrl = _preview?.dumpUrl ?? res.dumpUrl;
+        _dumpFileName = _preview?.dumpFileName ?? res.dumpFileName;
         _preview = null;
         _result = res;
         _activeResultTab = res.clarificationCount > 0 ? 'clarification' : null;
@@ -704,7 +896,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       jobsNotifier.startActivePolling();
       unawaited(jobsNotifier.refreshPendingMatches());
       widget.onImportCompleted?.call();
-      _loadListsAndSources();
+      _listsCheckedAt = null;
     }
   }
 
@@ -713,9 +905,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       _preview = null;
       _result = null;
       _file = null;
+      _dumpUrl = null;
+      _dumpFileName = null;
       _error = null;
       _activeResultTab = null;
     });
+    if (_addToList && _listMode == 'existing') unawaited(_ensureLists());
   }
 
   @override
@@ -724,6 +919,21 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final theme = TsundokuTheme.of(context);
     ref.listen<MangalibAuthState>(mangalibAuthProvider, (_, next) {
       _syncMangalibProfileFromAuth(next.userId);
+    });
+    ref.listen(apiClientProvider, (_, _) {
+      setState(() {
+        _lists = const [];
+        _listsCheckedAt = null;
+        _steamSourceCheckedAt = null;
+        _listsLoading = _listsFailed = false;
+        _steamSourceLoading = _steamKeyConfigured = false;
+        _mangalibStatusRequested = false;
+        _targetListId = null;
+        _fileSelectionRevision++;
+        _preview = null;
+      });
+      _loadProviderDetails();
+      if (_addToList && _listMode == 'existing') unawaited(_ensureLists());
     });
 
     return Stack(
@@ -832,6 +1042,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             isOpen: _preview != null,
             preview: _preview,
             initialSkipDuplicates: _skipDuplicates,
+            onCustomListChanged: _provider == ImportProvider.mangalib
+                ? (name, create) => _mangalibFolderLists[name] = create
+                : null,
             onClose: () => setState(() => _preview = null),
             onConfirmCommit: _commitPreviewSelection,
           ),
@@ -842,6 +1055,41 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   Widget _buildResultBanner(Translations t, TsundokuTheme theme) {
     final res = _result!;
+    final metrics = [
+      _buildMetricCard(
+        label: t.importModal.total,
+        value: '${res.totalFound}',
+        valueColor: const Color(0xFFF1F5F9),
+        bgColor: const Color(0x99181E2C),
+        borderColor: Colors.white.withAlpha(25),
+        tab: 'all',
+      ),
+      _buildMetricCard(
+        label: t.importModal.imported,
+        value: '${res.importedCount}',
+        valueColor: const Color(0xFFA7F3D0),
+        bgColor: const Color(0x0D10B981),
+        borderColor: const Color(0x3334D399),
+        tab: 'imported',
+      ),
+      _buildMetricCard(
+        label: t.importModal.skipped,
+        value: '${res.skippedDuplicates + res.mergedCount}',
+        valueColor: const Color(0xFFF1F5F9),
+        bgColor: const Color(0x99181E2C),
+        borderColor: Colors.white.withAlpha(25),
+        tab: 'skipped',
+      ),
+      if (res.clarificationCount > 0)
+        _buildMetricCard(
+          label: t.importModal.clarificationCard,
+          value: '${res.clarificationCount}',
+          valueColor: const Color(0xFFFCD34D),
+          bgColor: const Color(0x1AF59E0B),
+          borderColor: const Color(0x4DFBBF24),
+          tab: 'clarification',
+        ),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(24), // p-6 = 24
@@ -889,7 +1137,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                   ),
                   Text(
-                    _provider.label,
+                    _provider.labelFor(t),
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xCC6EE7B7), // emerald-300/80
@@ -900,75 +1148,28 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             ],
           ),
           const SizedBox(height: 20), // mt-5 = 20
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.total,
-                  value: '${res.totalFound}',
-                  valueColor: const Color(0xFFF1F5F9),
-                  bgColor: const Color(0x99181E2C), // card/60
-                  borderColor: Colors.white.withAlpha(25), // white/10
-                  active: _activeResultTab == 'all',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'all'
-                        ? null
-                        : 'all',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12), // gap-3 = 12
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.imported,
-                  value: '${res.importedCount}',
-                  valueColor: const Color(0xFFA7F3D0), // emerald-200
-                  bgColor: const Color(0x0D10B981), // emerald-400/5
-                  borderColor: const Color(0x3334D399), // emerald-400/20
-                  active: _activeResultTab == 'imported',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'imported'
-                        ? null
-                        : 'imported',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12), // gap-3 = 12
-              Expanded(
-                child: _buildMetricCard(
-                  label: t.importModal.skipped,
-                  value: '${res.skippedDuplicates + res.mergedCount}',
-                  valueColor: const Color(0xFFF1F5F9),
-                  bgColor: const Color(0x99181E2C), // card/60
-                  borderColor: Colors.white.withAlpha(25), // white/10
-                  active: _activeResultTab == 'skipped',
-                  onTap: () => setState(
-                    () => _activeResultTab = _activeResultTab == 'skipped'
-                        ? null
-                        : 'skipped',
-                  ),
-                ),
-              ),
-              if (res.clarificationCount > 0) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildMetricCard(
-                    label: t.importModal.clarificationCard,
-                    value: '${res.clarificationCount}',
-                    valueColor: const Color(0xFFFCD34D),
-                    bgColor: const Color(0x1AF59E0B),
-                    borderColor: const Color(0x4DFBBF24),
-                    active: _activeResultTab == 'clarification',
-                    onTap: () => setState(
-                      () =>
-                          _activeResultTab = _activeResultTab == 'clarification'
-                          ? null
-                          : 'clarification',
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 12.0;
+              const preferredCardWidth = 184.0;
+              final width = constraints.maxWidth;
+              final fittingColumns = ((width + gap) / (preferredCardWidth + gap))
+                  .floor();
+              final columns = fittingColumns >= metrics.length
+                  ? metrics.length
+                  : fittingColumns >= 2
+                  ? 2
+                  : 1;
+              final cardWidth = (width - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final metric in metrics)
+                    SizedBox(width: cardWidth, child: metric),
+                ],
+              );
+            },
           ),
           if (_activeResultTab != null) ...[
             const SizedBox(height: 12),
@@ -1025,6 +1226,23 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       .read(jobsClientProvider.notifier)
                       .openModal(JobsModalTab.review),
                   child: Text(t.importModal.openClarify),
+                ),
+              if (res.importedCount > 0 || res.mergedCount > 0)
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.md,
+                  onPressed: () => ref
+                      .read(jobsClientProvider.notifier)
+                      .openModal(JobsModalTab.jobs),
+                  child: Text(t.importModal.openJobs),
+                ),
+              if (_provider == ImportProvider.mangalib &&
+                  (_dumpUrl != null || _file != null))
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.md,
+                  onPressed: () => _downloadDump(t),
+                  child: Text(t.importModal.downloadBookmarksDump),
                 ),
               TsundokuButton(
                 variant: ButtonVariant.secondary,
@@ -1152,13 +1370,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           '→ ${t.importModal.similarToPercent(title: item.matchedLibraryTitle!, percent: item.matchPercentage ?? 50)}';
     }
 
-    final statusLabel = switch (item.status) {
-      1 => t.importModal.readingWatching,
-      2 => t.importModal.completed,
-      3 => t.importModal.onHoldWaiting,
-      4 => t.importModal.dropped,
-      _ => t.importModal.planned,
-    };
+    final statusLabel = TargetStatus.fromStatusValue(item.status).labelFor(
+      PreviewMediaKind.fromItemType(item.type),
+      t,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1288,11 +1503,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     required Color valueColor,
     required Color bgColor,
     required Color borderColor,
-    bool active = false,
-    VoidCallback? onTap,
+    required String tab,
   }) {
+    final active = _activeResultTab == tab;
     return InkWell(
-      onTap: onTap,
+      onTap: () => setState(() => _activeResultTab = active ? null : tab),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.all(14), // p-3.5 = 14
@@ -1307,36 +1522,28 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+            ),
+            const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF94A3B8),
-                    ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: valueColor,
                   ),
                 ),
-                if (onTap != null)
-                  Icon(
-                    active ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    size: 13,
-                    color: const Color(0xFF94A3B8),
-                  ),
+                Icon(
+                  active ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 13,
+                  color: const Color(0xFF94A3B8),
+                ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: valueColor,
-              ), // text-xl = 20
             ),
           ],
         ),
@@ -1373,6 +1580,33 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
+  void _selectImportProvider(ImportProvider provider, Translations t) {
+    if (provider == _provider || _busy || _preview != null) return;
+    if (_presetSaveTimer?.isActive == true) {
+      _persistPreset();
+    }
+    final oldDefault = t.importModal.defaultList(
+      provider: _provider.labelFor(t),
+    );
+    _profileController?.removeListener(_onTextFieldChanged);
+    setState(() {
+      _provider = provider;
+      _fileSelectionRevision++;
+      _file = null;
+      _error = null;
+      if (_newListNameController.text.isEmpty ||
+          _newListNameController.text == oldDefault) {
+        _newListNameController.text = t.importModal.defaultList(
+          provider: provider.labelFor(t),
+        );
+      }
+      _applyPresetToFields(provider);
+    });
+    _observeProfileText();
+    _loadProviderDetails();
+    if (_addToList && _listMode == 'existing') unawaited(_ensureLists());
+  }
+
   Widget _buildProviderSelector(TsundokuTheme theme, Translations t) {
     final curTheme = theme.sourceTheme(_provider.id);
 
@@ -1386,8 +1620,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 840
-                ? 4
+            final cols = constraints.maxWidth >= 640
+                ? 3
                 : (constraints.maxWidth >= 420 ? 2 : 1);
 
             return GridView.builder(
@@ -1412,16 +1646,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     onEnter: (_) => setCardState(() => hovered = true),
                     onExit: (_) => setCardState(() => hovered = false),
                     child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _provider = p;
-                          _file = null;
-                          _error = null;
-                        });
-                        // Выбор провайдера: восстановить его сохранённый пресет
-                        // (галочки списков, сайты, режим, никнейм).
-                        _applyPresetToFields(p);
-                      },
+                      onTap: () => _selectImportProvider(p, t),
                       splashFactory: NoSplash.splashFactory,
                       overlayColor: const WidgetStatePropertyAll(
                         Colors.transparent,
@@ -1445,7 +1670,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                             color: isSelected
                                 ? pTheme.accent.withValues(alpha: 0.40)
                                 : hovered
-                                ? Colors.white.withAlpha(56)
+                                ? pTheme.accent.withAlpha(102)
                                 : Colors.white.withAlpha(25),
                             width: 1.0,
                           ),
@@ -1485,7 +1710,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    p.label,
+                                    p.labelFor(t),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -1496,7 +1721,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    p.subtitle,
+                                    p.subtitleFor(t),
                                     maxLines: 2,
                                     softWrap: true,
                                     style: TextStyle(
@@ -1600,10 +1825,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           children: [
             Expanded(
               child: _buildTabPill(
-                label: 'Steam профиль',
+                label: t.importModal.steamProfileTab,
                 active: _steamMode == 'profile',
                 onTap: () {
-                  setState(() => _steamMode = 'profile');
+                  if (_steamMode == 'profile' || _busy) return;
+                  setState(() {
+                    _steamMode = 'profile';
+                    _fileSelectionRevision++;
+                  });
+                  _loadProviderDetails();
                   _persistPreset();
                 },
                 st: st,
@@ -1612,10 +1842,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             const SizedBox(width: 8),
             Expanded(
               child: _buildTabPill(
-                label: 'Файл',
+                label: t.importModal.steamFileTab,
                 active: _steamMode == 'file',
                 onTap: () {
-                  setState(() => _steamMode = 'file');
+                  if (_steamMode == 'file' || _busy) return;
+                  setState(() {
+                    _steamMode = 'file';
+                    _fileSelectionRevision++;
+                  });
                   _persistPreset();
                 },
                 st: st,
@@ -1629,7 +1863,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Steam ID или ссылка на профиль',
+                t.importModal.steamProfile,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1639,11 +1873,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const SizedBox(height: 6),
               TsundokuTextField(
                 controller: _steamProfileController,
-                placeholder: 'https://steamcommunity.com/id/... or 76561198...',
+                placeholder: t.importModal.steamProfilePlaceholder,
               ),
               const SizedBox(height: 14),
               Text(
-                'Steam Web API Key (опционально)',
+                t.importModal.steamApiKey,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1655,7 +1889,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 controller: _steamApiKeyController,
                 obscureText: true,
                 placeholder: _steamKeyConfigured
-                    ? 'Ключ уже сохранён на сервере'
+                    ? t.importModal.steamKeyConfigured
                     : '••••••••••••••••••••••••••••••••',
               ),
               const SizedBox(height: 6),
@@ -1719,7 +1953,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               ],
               const SizedBox(height: 12),
               _buildCheckboxRow(
-                label: 'Сохранить ключ Steam в настройках',
+                label: t.importModal.saveSteamKey,
                 value: _saveSteamKey,
                 accentColor: st.accent,
                 onChanged: (v) => setState(() => _saveSteamKey = v ?? false),
@@ -1728,7 +1962,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               Divider(color: Colors.white.withAlpha(15), height: 1),
               const SizedBox(height: 10),
               _buildCheckboxRow(
-                label: 'Пропускать игры с временем < 2 часов',
+                label: t.importModal.steamSkipShortSessions,
                 value: _steamSkipShortSessions,
                 accentColor: st.accent,
                 onChanged: (v) {
@@ -1737,7 +1971,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 },
               ),
               _buildCheckboxRow(
-                label: 'Синхронизировать достижения',
+                label: t.importModal.steamSyncAchievements,
                 value: _steamSyncAchievements,
                 accentColor: st.accent,
                 onChanged: (v) {
@@ -1770,6 +2004,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   Widget _buildMangaLibBody(Translations t, TsundokuTheme theme) {
     final mangalibAuth = ref.watch(mangalibAuthProvider);
     final st = theme.sourceTheme('mangalib');
+    final siteTags = {
+      1: t.importModal.mangaLibSub,
+      5: t.importModal.animeLibSub,
+      3: t.importModal.ranobeLibSub,
+      2: t.importModal.slashLibSub,
+      4: t.importModal.hentaiLibSub,
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1782,16 +2023,22 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
         // 1. Mode switcher: Collector vs File
         TsundokuSegmentedControl<String>(
+          animateSelection: false,
           value: _mangalibMode,
           options: [
             SegmentedOption(
               value: 'collector',
               label: t.importModal.instantCollector,
             ),
-            SegmentedOption(value: 'file', label: t.importModal.fileJsonCsv),
+            SegmentedOption(value: 'file', label: t.importModal.jsonFile),
           ],
           onChanged: (val) {
-            setState(() => _mangalibMode = val);
+            if (_mangalibMode == val || _busy) return;
+            setState(() {
+              _mangalibMode = val;
+              _fileSelectionRevision++;
+            });
+            _loadProviderDetails();
             _persistPreset();
           },
         ),
@@ -1802,6 +2049,24 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           _buildMangaLibCollectorCard(mangalibAuth, t, theme),
         ] else ...[
           _buildFileDropArea(hint: t.importModal.supportsMangaLibFiles, st: st),
+          ExpansionTile(
+            title: Text(t.importModal.pasteBookmarks),
+            children: [
+              TsundokuTextField(
+                controller: _mangalibJsonController,
+                multiline: true,
+                maxLines: 5,
+                placeholder: t.importModal.pasteBookmarksHint,
+              ),
+              const SizedBox(height: 8),
+              TsundokuButton(
+                variant: ButtonVariant.secondary,
+                size: ButtonSize.sm,
+                onPressed: _busy ? null : () => _importPastedMangalibJson(t),
+                child: Text(t.importModal.start),
+              ),
+            ],
+          ),
         ],
         const SizedBox(height: 16),
 
@@ -1912,7 +2177,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                                     ),
                                   ),
                                   Text(
-                                    site.tag,
+                                    siteTags[site.id]!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1933,6 +2198,19 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             ),
           ],
         ),
+        if (_mangalibMode == 'collector')
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: _buildCheckboxRow(
+              label: t.importModal.customFolders,
+              value: _mangalibIncludeCustomFolders,
+              accentColor: st.accent,
+              onChanged: (value) {
+                setState(() => _mangalibIncludeCustomFolders = value ?? true);
+                _persistPreset();
+              },
+            ),
+          ),
       ],
     );
   }
@@ -1944,6 +2222,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   ) {
     final validUserId = normalizePositiveUserId(mangalibAuth.userId);
     final authCopy = t.importModal.mangalibAuth;
+    final isLocalServer = ref.watch(serverConnectionsProvider).isLocalServer;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1974,7 +2253,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       ),
                       if (validUserId != null)
                         Text(
-                          '· ID: $validUserId',
+                          '· ${t.importModal.linkedAccountId(id: validUserId.toString())}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontFamily: 'monospace',
@@ -2005,19 +2284,35 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 ],
               );
 
-              final refreshAction = TsundokuButton(
-                variant: ButtonVariant.secondary,
-                size: ButtonSize.sm,
-                onPressed: _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                loading: _mangalibDetectBusy,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.refreshCw, size: 13),
-                    const SizedBox(width: 6),
-                    Text(authCopy.refreshSession),
-                  ],
-                ),
+              final refreshAction = Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (isLocalServer)
+                    TsundokuButton(
+                      variant: ButtonVariant.secondary,
+                      size: ButtonSize.sm,
+                      onPressed: _mangalibDetectBusy
+                          ? null
+                          : _detectMangalibBrowser,
+                      loading: _mangalibDetectBusy,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.refreshCw, size: 13),
+                          const SizedBox(width: 6),
+                          Text(authCopy.refreshSession),
+                        ],
+                      ),
+                    ),
+                  TsundokuButton(
+                    variant: ButtonVariant.secondary,
+                    size: ButtonSize.sm,
+                    onPressed: _mangalibTokenBusy ? null : _disconnectMangalib,
+                    loading: _mangalibTokenBusy,
+                    child: Text(authCopy.logout),
+                  ),
+                ],
               );
 
               if (constraints.maxWidth >= 560) {
@@ -2076,20 +2371,50 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   placeholder: authCopy.profileInputPlaceholder,
                 ),
               ),
-              const SizedBox(width: 8),
+              if (isLocalServer) const SizedBox(width: 8),
+              if (isLocalServer)
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.md,
+                  onPressed: _mangalibDetectBusy
+                      ? null
+                      : _detectMangalibBrowser,
+                  loading: _mangalibDetectBusy,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.refreshCw, size: 14),
+                      const SizedBox(width: 6),
+                      Text(authCopy.detectFromBrowser),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (!mangalibAuth.connected) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => platformService.openExternalUrl(
+              'https://auth.lib.social/auth/login',
+            ),
+            child: Text(authCopy.openLoginPage),
+          ),
+          ExpansionTile(
+            title: Text(authCopy.manualTokenTitle),
+            children: [
+              TsundokuTextField(
+                controller: _mangalibTokenController,
+                obscureText: true,
+                placeholder: authCopy.manualTokenPlaceholder,
+              ),
+              const SizedBox(height: 8),
               TsundokuButton(
                 variant: ButtonVariant.secondary,
-                size: ButtonSize.md,
-                onPressed: _mangalibDetectBusy ? null : _detectMangalibBrowser,
-                loading: _mangalibDetectBusy,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.refreshCw, size: 14),
-                    const SizedBox(width: 6),
-                    Text(authCopy.detectFromBrowser),
-                  ],
-                ),
+                size: ButtonSize.sm,
+                loading: _mangalibTokenBusy,
+                onPressed: _mangalibTokenBusy ? null : _saveMangalibToken,
+                child: Text(authCopy.manualTokenSave),
               ),
             ],
           ),
@@ -2118,6 +2443,16 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           _getHelpText(t),
           style: TextStyle(fontSize: 12, color: theme.textMuted, height: 1.5),
         ),
+        if (_provider == ImportProvider.anixart) ...[
+          const SizedBox(height: 12),
+          _buildCheckboxRow(
+            label: t.importModal.anixartFavoritesCheckbox,
+            value: _anixartCreateFavorites,
+            accentColor: st.accent,
+            onChanged: (value) =>
+                setState(() => _anixartCreateFavorites = value ?? true),
+          ),
+        ],
         if (_provider == ImportProvider.custom) ...[
           const SizedBox(height: 12),
           Container(
@@ -2226,13 +2561,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectableText(
-                            _templateJson,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              color: Color(0xFF6EE7B7),
-                              height: 1.4,
+                          child: const SelectionArea(
+                            child: Text(
+                              _templateJson,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                color: Color(0xFF6EE7B7),
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ),
@@ -2275,12 +2612,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectableText(
-                            _templateCsv,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              color: Color(0xFF6EE7B7),
+                          child: const SelectionArea(
+                            child: Text(
+                              _templateCsv,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                color: Color(0xFF6EE7B7),
+                              ),
                             ),
                           ),
                         ),
@@ -2324,15 +2663,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       },
       onFilesDropped: (files) {
         if (files.isNotEmpty && mounted) {
-          setState(() {
-            _file = (name: files.first.name, bytes: files.first.bytes);
-            _error = null;
-          });
+          _acceptFile((name: files.first.name, bytes: files.first.bytes));
         }
       },
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: _pickFile,
+        onTap: _filePickerOpen || _busy ? null : _pickFile,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(24), // p-6 = 24
@@ -2341,7 +2677,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: borderColor, width: 2),
           ),
-          child: hasFile
+          child: _filePickerOpen
+              ? const Center(
+                  child: SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : hasFile
               ? Column(
                   children: [
                     Container(
@@ -2369,18 +2712,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${(_file!.bytes.length / 1024).toStringAsFixed(1)} KB',
+                      t.detail.filesSizeKb(size: (_file!.bytes.length / 1024).toStringAsFixed(1)),
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                     const SizedBox(height: 12),
                     TsundokuButton(
                       variant: ButtonVariant.secondary,
                       size: ButtonSize.sm,
-                      onPressed: () {
-                        setState(() {
-                          _file = null;
-                        });
-                      },
+                      onPressed: _busy ? null : _pickFile,
                       child: Text(t.importModal.changeFile),
                     ),
                   ],
@@ -2453,6 +2792,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           accentColor: st.accent,
           onChanged: (v) {
             setState(() => _addToList = v ?? false);
+            if (_addToList && _newListNameController.text.isEmpty) {
+              _newListNameController.text = t.importModal.defaultList(
+                provider: _provider.labelFor(t),
+              );
+            }
+            if (_addToList && _listMode == 'existing') {
+              unawaited(_ensureLists());
+            }
             _persistPreset();
           },
         ),
@@ -2475,6 +2822,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       label: t.importModal.newList,
                       active: _listMode == 'new',
                       onTap: () {
+                        if (_listMode == 'new') return;
                         setState(() => _listMode = 'new');
                         _persistPreset();
                       },
@@ -2485,7 +2833,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       label: t.importModal.existingList,
                       active: _listMode == 'existing',
                       onTap: () {
+                        if (_listMode == 'existing') return;
                         setState(() => _listMode = 'existing');
+                        unawaited(_ensureLists());
                         _persistPreset();
                       },
                       st: st,
@@ -2495,7 +2845,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 const SizedBox(height: 12),
                 if (_listMode == 'new') ...[
                   Text(
-                    'Название нового списка',
+                    t.importModal.newListName,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -2506,7 +2856,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   TsundokuTextField(
                     controller: _newListNameController,
                     placeholder: t.importModal.defaultList(
-                      provider: _provider.label,
+                      provider: _provider.labelFor(t),
                     ),
                   ),
                 ] else ...[
@@ -2519,8 +2869,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  if (_listsLoading)
+                    const LinearProgressIndicator(minHeight: 2),
+                  if (_listsFailed)
+                    TextButton(
+                      onPressed: _ensureLists,
+                      child: Text(t.common.retry),
+                    ),
                   DropdownButtonFormField<String>(
-                    initialValue: _targetListId,
+                    key: ValueKey((_provider, _listsCheckedAt, _targetListId)),
+                    initialValue: _lists.any((list) => list.id == _targetListId)
+                        ? _targetListId
+                        : null,
                     dropdownColor: const Color(0xFF1E2230),
                     style: const TextStyle(fontSize: 13, color: Colors.white),
                     decoration: InputDecoration(
@@ -2555,10 +2915,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                         child: Text(l.name),
                       );
                     }).toList(),
-                    onChanged: (val) {
-                      setState(() => _targetListId = val);
-                      _persistPreset();
-                    },
+                    onTap: _ensureLists,
+                    onChanged: _lists.isEmpty
+                        ? null
+                        : (val) {
+                            setState(() => _targetListId = val);
+                            _persistPreset();
+                          },
                   ),
                 ],
               ],
@@ -2651,6 +3014,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }) {
     return InkWell(
       borderRadius: BorderRadius.circular(6),
+      hoverColor: Colors.transparent,
       onTap: () => onChanged(!value),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2661,6 +3025,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               width: 24,
               child: Checkbox(
                 value: value,
+                overlayColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.hovered)
+                      ? Colors.transparent
+                      : null,
+                ),
                 activeColor: accentColor ?? const Color(0xFF6366F1),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),

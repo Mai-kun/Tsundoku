@@ -434,23 +434,27 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildTsundokuTheme(),
-          home: const Scaffold(body: SettingsView()),
+          home: const Scaffold(
+            body: SettingsView(initialTab: SettingsTab.sources),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    final initialSourcesState = tester.state(find.byType(SourcesTab));
     final initialSourcesCalls = adapter.calls['sources'] ?? 0;
 
-    await tester.tap(find.text('Поиск').first);
+    await tester.tap(find.text('Приоритет и порядок'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchTab), findsOneWidget);
     expect(find.byType(SourcesTab, skipOffstage: false), findsOneWidget);
 
-    await tester.tap(find.text('Источники').first);
+    await tester.tap(find.text('Провайдеры'));
     await tester.pumpAndSettle();
     expect(find.byType(SourcesTab), findsOneWidget);
     // Re-visiting SourcesTab keeps mounted instance without duplicate fetch burst.
-    expect(adapter.calls['sources'], initialSourcesCalls);
+    expect(tester.state(find.byType(SourcesTab)), same(initialSourcesState));
+    expect(adapter.calls['sources'] ?? 0, initialSourcesCalls);
   });
 
   testWidgets(

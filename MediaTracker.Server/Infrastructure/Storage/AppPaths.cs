@@ -143,12 +143,10 @@ public sealed class AppPaths
 
     public string DatabaseFilePath { get; }
 
-    public string SettingsJsoncPath => IsDevSandboxEnabled
-        ? Path.Combine(DataDirectory, "settings.jsonc")
-        : Path.Combine(GetAppDirectory(), "settings.jsonc");
+    public string SettingsJsoncPath => Path.Combine(DataDirectory, "settings.jsonc");
 
     public string ServerInstanceFilePath => Path.Combine(
-        IsDevSandboxEnabled
+        IsDevSandboxEnabled || _hasExplicitDataDir
             ? DataDirectory
             : string.Equals(StorageMode, "portable", StringComparison.OrdinalIgnoreCase)
                 ? DataDirectory
@@ -291,7 +289,7 @@ public sealed class AppPaths
             return true;
         }
 
-        return FindRepoRoot() is not null;
+        return false;
 #endif
     }
 
@@ -440,7 +438,7 @@ public sealed class AppPaths
 
     public static AppPaths Create(CommandLineOptions options, bool isDevelopment, bool? isDevSandbox = null)
     {
-        var effectiveDevSandbox = isDevSandbox ?? AppPaths.IsDevSandbox;
+        var effectiveDevSandbox = isDevSandbox ?? (options.IsDevMode || AppPaths.IsDevSandbox);
         string dataDirectory;
         var appDir = GetAppDirectory();
         var hasExplicitDir = false;
@@ -586,10 +584,13 @@ public sealed class AppPaths
     }
 
     public static void WriteServerInstance(int port, int? pid = null, IEnumerable<string>? paths = null)
+        => WriteServerInstance($"http://127.0.0.1:{port}", pid, paths);
+
+    public static void WriteServerInstance(string url, int? pid = null, IEnumerable<string>? paths = null)
     {
-        var info = new ServerInstanceInfo($"http://127.0.0.1:{port}", pid ?? Environment.ProcessId);
+        var info = new ServerInstanceInfo(url, pid ?? Environment.ProcessId);
         var json = JsonSerializer.Serialize(info, AppJsonSerializerContext.Default.ServerInstanceInfo);
-        foreach (var path in paths ?? GetServerInstancePaths())
+        foreach (var path in paths ?? GetServerInstancePaths().Take(1))
         {
             try
             {

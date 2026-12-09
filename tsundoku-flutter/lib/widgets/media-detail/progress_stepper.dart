@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/ProgressStepper.svelte`.
-///
-/// Тонкая обёртка над ProgressCard дляgeneric-прогресса: label как unit,
-/// акцент темы, без времени (minsPerUnit = null), pace-опции пустые.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +7,6 @@ import '../../../shared/i18n/index.dart';
 import 'detail_types.dart';
 import 'sections/progress_card.dart';
 
-/// Универсальный степпер прогресса (episodes/chapters/pages).
 class ProgressStepper extends ConsumerWidget {
   final ProgressInfo progress;
   final int value;

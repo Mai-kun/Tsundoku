@@ -1,10 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/CastSection.svelte`.
-///
-/// Три режима раскладки cast: сэйю-группировка (аниме, new payload),
-/// персонажи (манга), плоский легаси. Portrait-сетка главных (целые ряды —
-/// anti-orphan), overflow/secondary строки, reveal-фото сэйю (radial clip),
-/// lightbox по клику на фото, PeopleSizeToggle.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,7 +72,6 @@ class _CastEntry {
   });
 }
 
-/// Секция каста (1-в-1 с CastSection.svelte).
 class CastSection extends ConsumerStatefulWidget {
   final MediaDetail media;
 
@@ -166,7 +158,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
       );
     }
 
-    // Manga (и любые payload с чистыми персонажами): карточка на персонажа.
     if (_isManga) {
       return _CastDisplay(
         title: t.detail.charactersTitle,
@@ -186,7 +177,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
       );
     }
 
-    // Legacy flat layout: «актёр + сыгранная роль».
     return _CastDisplay(
       title: t.detail.castTitle,
       voiceMode: false,
@@ -224,7 +214,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
       voicePhotoUrl: null,
       role: member.role,
       isMain: member.isMain,
-      // Роль уже видна бейджем; дублирование текстом — шум.
       sub: sub != null && sub != member.role ? sub : null,
     );
   }
@@ -332,7 +321,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
           ),
           const SizedBox(height: 12), // space-y-3
           if (portraitEntries.isNotEmpty)
-            // Portrait-сетка главных: только целые ряды (anti-orphan rule).
             LayoutBuilder(
               builder: (context, constraints) {
                 // grid grid-cols-3 with wider horizontal spacing
@@ -373,7 +361,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                       entry: overflowEntries[i],
                       large: large,
                       th: th,
-                      isRu: ref.read(i18nProvider).wire == 'ru',
                     ),
                   ],
                   AnimatedSize(
@@ -404,7 +391,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                                     entry: supporting[i],
                                     large: large,
                                     th: th,
-                                    isRu: ref.read(i18nProvider).wire == 'ru',
                                   ),
                                 ],
                               ],
@@ -415,14 +401,12 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 ],
               )
             else
-              // Flat payloads (манга, книги, без сэйю): две компактные колонки.
               LayoutBuilder(
                 builder: (context, constraints) {
-                  // В правой колонке OverviewTab ширина блока ~380-450px на десктопе,
-                  // поэтому проверяем ширину вьюпорта (>= 640px), как в CreatorSection.
+                  // Use the viewport width and available column capacity when choosing the
+                  // grid layout.
                   final isTwoCol = MediaQuery.sizeOf(context).width >= 640 &&
                       constraints.maxWidth >= 260;
-                  final isRu = ref.read(i18nProvider).wire == 'ru';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -432,7 +416,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                           isTwoCol: isTwoCol,
                           large: large,
                           th: th,
-                          isRu: isRu,
                         ),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 200),
@@ -451,7 +434,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                                     isTwoCol: isTwoCol,
                                     large: large,
                                     th: th,
-                                    isRu: isRu,
                                   ),
                                 )
                               : const SizedBox.shrink(),
@@ -472,7 +454,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
     required bool isTwoCol,
     required bool large,
     required TsundokuTheme th,
-    required bool isRu,
   }) {
     if (!isTwoCol) {
       return Column(
@@ -480,7 +461,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
         children: [
           for (var i = 0; i < entries.length; i++) ...[
             if (i > 0) const SizedBox(height: 8),
-            _RowEntry(entry: entries[i], large: large, th: th, isRu: isRu),
+            _RowEntry(entry: entries[i], large: large, th: th),
           ],
         ],
       );
@@ -499,7 +480,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                   entry: entries[row * 2],
                   large: large,
                   th: th,
-                  isRu: isRu,
                 ),
               ),
               const SizedBox(width: 16),
@@ -509,7 +489,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
                         entry: entries[row * 2 + 1],
                         large: large,
                         th: th,
-                        isRu: isRu,
                       )
                     : const SizedBox.shrink(),
               ),
@@ -521,7 +500,6 @@ class _CastSectionState extends ConsumerState<CastSection> {
   }
 }
 
-/// Шеврон сворачивания secondary: голая иконка с rotate-180.
 class _CollapseChevron extends StatefulWidget {
   final bool collapsed;
   final String showLabel;
@@ -581,7 +559,6 @@ class _CollapseChevronState extends State<_CollapseChevron> {
   }
 }
 
-/// Portrait-карточка главного персонажа: aspect 2/3 + reveal сэйю-фото.
 class _PortraitCard extends StatelessWidget {
   final _CastEntry entry;
   final bool large;
@@ -645,7 +622,6 @@ class _PortraitCard extends StatelessWidget {
                   else
                     _portraitPlaceholder(th),
                   if (hasVoicePhoto)
-                    // Radial reveal сэйю-фото (clip-circle из угла аватара).
                     AnimatedOpacity(
                       duration: const Duration(milliseconds: 200),
                       curve: Curves.easeOutCubic,
@@ -749,18 +725,15 @@ class _PortraitCard extends StatelessWidget {
   }
 }
 
-/// Строка персонажа/актёра: фото + имя + роль-бейдж (+ сэйю справа).
-class _RowEntry extends StatelessWidget {
+class _RowEntry extends ConsumerWidget {
   final _CastEntry entry;
   final bool large;
   final TsundokuTheme th;
-  final bool isRu;
 
   const _RowEntry({
     required this.entry,
     required this.large,
     required this.th,
-    required this.isRu,
   });
 
   Widget _rowPlaceholder(double width, double height, TsundokuTheme th) =>
@@ -776,15 +749,15 @@ class _RowEntry extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) {
-    final ref = ProviderScope.containerOf(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
     final double photoH = large ? 96 : 52; // h-24 / size-13
     final double photoW = large ? 64 : 52; // w-20 / size-13
     final hasPhoto = !isPlaceholderImageUrl(entry.photoUrl);
     final hasVoicePhoto = !isPlaceholderImageUrl(entry.voicePhotoUrl);
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: large ? 6 : 4), // py-2.5 / py-2 без лишних зазоров
+      padding: EdgeInsets.symmetric(vertical: large ? 6 : 4),
       child: Row(
         children: [
           if (hasPhoto)
@@ -838,7 +811,6 @@ class _RowEntry extends StatelessWidget {
             ),
           ),
           if (entry.sub != null)
-            // Balanced pair: сэйю справа с собственным портретом.
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -858,7 +830,7 @@ class _RowEntry extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      isRu ? 'сэйю' : 'voice',
+                      t.mediaDetailUi.voice,
                       style: TextStyle(
                         fontSize: 10, // text-[10px]
                         fontWeight: FontWeight.w600, // font-semibold
@@ -903,7 +875,6 @@ class _RowEntry extends StatelessWidget {
   }
 }
 
-/// Бейдж роли: MAIN — accent-обработка; остальное — нейтральный.
 class _RoleBadge extends StatelessWidget {
   final String role;
   final bool isMain;
@@ -923,7 +894,7 @@ class _RoleBadge extends StatelessWidget {
               : Colors.white.withAlpha(26), // border-white/10
         ),
         color: isMain
-            ? const Color(0x334F46E5) // bg-accent/15 мягкий полупрозрачный индиго
+            ? const Color(0x334F46E5)
             : Colors.white.withAlpha(10), // bg-white/[0.04]
       ),
       child: Text(

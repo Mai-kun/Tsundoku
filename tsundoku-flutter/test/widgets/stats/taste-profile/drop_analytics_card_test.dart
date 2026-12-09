@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Анатомия дропа'), findsOneWidget);
     expect(find.text('Всего брошено: 10'), findsOneWidget);
     expect(find.text('ТОЧКА НЕВОЗВРАТА'), findsOneWidget);
-    expect(find.text('avg 15%'), findsOneWidget);
+    expect(find.text('ср. 15%'), findsOneWidget);
     expect(
       find.text('В среднем вы бросаете произведения на 15% пути'),
       findsOneWidget,
@@ -173,6 +173,7 @@ void main() {
     expect(find.text('Drop Analysis'), findsOneWidget);
     expect(find.text('Total dropped: 5'), findsOneWidget);
     expect(find.text('POINT OF NO RETURN'), findsOneWidget);
+    expect(find.text('avg 12%'), findsOneWidget);
     expect(
       find.text('On average, you drop titles at 12% of progress'),
       findsOneWidget,

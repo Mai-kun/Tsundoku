@@ -1,13 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/Header.svelte`.
-///
-/// Шапка: фиксированный заголовок (w-56 truncate), строго центрированный
-/// поиск (Button secondary w-[28rem]/sm:w-[32rem] + kbd Ctrl K) с офлайн-
-/// бейджем и ActivityDropdown справа от поиска; правый кластер — спиннер
-/// обновления (networkActivity || activeJobs), селектор языка (PopoverMenu,
-/// bottom-end), Power-кнопка.
-///
-/// Absolute-центрирование через Stack; hover-border accent-line и focus-ring
-/// — стили Tailwind-классов, покрываются базовым secondary-вариантом Button.
 library;
 
 import 'dart:async';
@@ -20,6 +10,7 @@ import '../../shared/api/jobs_client.dart';
 import '../../shared/api/network_activity.dart';
 import '../../shared/api/offline_mode.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
@@ -29,12 +20,14 @@ class Header extends ConsumerWidget {
   final String title;
   final VoidCallback onSearch;
   final VoidCallback? onExitClick;
+  final bool showSearchShortcut;
 
   const Header({
     super.key,
     required this.title,
     required this.onSearch,
     this.onExitClick,
+    this.showSearchShortcut = true,
   });
 
   @override
@@ -63,7 +56,6 @@ class Header extends ConsumerWidget {
           children: [
           Row(
             children: [
-              // Заголовок: w-56 min-w-0 shrink-0 truncate.
               SizedBox(
                 width: 224, // w-56
                 child: Text(
@@ -79,7 +71,6 @@ class Header extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              // Правый кластер: [спиннер] -> [язык] -> [power].
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -147,12 +138,12 @@ class Header extends ConsumerWidget {
             ],
           ),
 
-          // Строго центрированный поиск (absolute left-1/2 -translate-x-1/2).
           _CenteredSearch(
             t: t,
             th: th,
             isOffline: isOffline,
             onSearch: onSearch,
+            showSearchShortcut: showSearchShortcut,
           ),
         ],
       ),
@@ -161,23 +152,25 @@ class Header extends ConsumerWidget {
 }
 }
 
-/// Центральный поиск: офлайн-бейдж + Button secondary 28rem/32rem + kbd
-/// Ctrl K; ActivityDropdown прижат справа (absolute left-full ml-2.5).
 class _CenteredSearch extends ConsumerWidget {
   final Translations t;
   final TsundokuTheme th;
   final bool isOffline;
   final VoidCallback onSearch;
+  final bool showSearchShortcut;
 
   const _CenteredSearch({
     required this.t,
     required this.th,
     required this.isOffline,
     required this.onSearch,
+    required this.showSearchShortcut,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final searchTooltip =
+        showSearchShortcut ? t.header.searchTooltip : t.header.searchButton;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -217,13 +210,12 @@ class _CenteredSearch extends ConsumerWidget {
               ),
             ),
           ),
-        // Кнопка поиска: hidden sm:flex w-[28rem] sm:w-[32rem]; на <640 — icon-only.
         Builder(
           builder: (context) {
             final compact = MediaQuery.sizeOf(context).width < 640; // sm:
             if (compact) {
               return Tooltip(
-                message: t.header.searchTooltip,
+                message: searchTooltip,
                 child: TsundokuButton(
                   variant: ButtonVariant.secondary,
                   size: ButtonSize.icon,
@@ -241,7 +233,7 @@ class _CenteredSearch extends ConsumerWidget {
                 ? 512.0 // sm:w-[32rem] (lg ≥1024)
                 : 448.0; // w-[28rem]
             return Tooltip(
-              message: t.header.searchTooltip,
+              message: searchTooltip,
               child: SizedBox(
                 width: width,
                 child: TsundokuButton(
@@ -271,7 +263,7 @@ class _CenteredSearch extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      Container(
+                      if (showSearchShortcut) Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2), // px-1.5 py-0.5
                         decoration: BoxDecoration(
@@ -281,7 +273,7 @@ class _CenteredSearch extends ConsumerWidget {
                               color: Colors.white.withAlpha(20)), // white/[0.08]
                         ),
                         child: Text(
-                          'Ctrl K',
+                          t.common.searchShortcut,
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 10, // text-[10px]
@@ -297,7 +289,6 @@ class _CenteredSearch extends ConsumerWidget {
             );
           },
         ),
-        // ActivityDropdown справа от поиска (absolute left-full ml-2.5).
         Padding(
           padding: const EdgeInsets.only(left: 10), // ml-2.5
           child: const ActivityDropdown(),
@@ -338,7 +329,11 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
         height: 40, // Button h-10 (md)
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          color: _hovered || widget.isOpen ? th.bgHover : Colors.transparent,
+          color: _hovered
+              ? th.bgHover
+              : widget.isOpen
+                  ? TsundokuPalette.subtleSurface
+                  : Colors.transparent,
         ),
         child: Row(
           children: [

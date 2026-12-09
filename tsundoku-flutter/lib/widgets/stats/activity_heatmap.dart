@@ -1,7 +1,4 @@
-/// Порт `mediatracker-ui/src/widgets/stats/ActivityHeatmap.svelte`.
-///
-/// Годовая тепловая карта активности: 53 недели × 7 дней, Monday-offset
-/// заполнение, 5 уровней интенсивности, легенда и итоговые счётчики.
+/// Shows daily activity in a 53-week grid starting on Monday.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +10,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
-/// Один день сетки (или заполнитель до понедельника первой недели).
 class _Cell {
   final DateTime? date;
   final String? iso;
@@ -23,7 +19,6 @@ class _Cell {
   static const _Cell empty = _Cell(null, null, 0);
 }
 
-/// Уровень интенсивности (1-в-1 с Svelte intensity()).
 Color _intensity(num count, Color accentBright) {
   if (count == 0) return Colors.white.withAlpha(10); // bg-white/[0.04]
   if (count <= 2) return accentBright.withAlpha((255 * 0.35).round());
@@ -33,10 +28,10 @@ Color _intensity(num count, Color accentBright) {
 }
 
 class ActivityHeatmap extends ConsumerWidget {
-  /// `Record<string, number>` — ISO yyyy-MM-dd → количество действий.
+  /// Counts activity by ISO calendar date.
   final Map<String, num> dailyActivity;
 
-  /// Инъекция «сегодня» для детерминированных тестов; null → DateTime.now().
+  /// Allows deterministic tests to supply the current date.
   final DateTime? today;
 
   const ActivityHeatmap({super.key, required this.dailyActivity, this.today});
@@ -57,11 +52,11 @@ class ActivityHeatmap extends ConsumerWidget {
     final today = DateTime(now.year, now.month, now.day);
     final days = <_Cell>[];
     for (var i = 0; i < 365; i++) {
-      final date = today.subtract(Duration(days: 364 - i));
+      final date = DateTime(today.year, today.month, today.day - 364 + i);
       final iso = _isoDay(date);
       days.add(_Cell(date, iso, dailyActivity[iso] ?? 0));
     }
-    // JS getDay(): 0=воскресенье; смещение до понедельника.
+    // Offset the first week to start on Monday.
     final mondayOffset = (days.first.date!.weekday % 7 + 6) % 7;
     return [
       ...List.filled(mondayOffset, _Cell.empty),

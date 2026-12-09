@@ -13,6 +13,8 @@ void main() {
   final ruT = translationsFor(ru);
   final enT = translationsFor(en);
 
+  ProviderLink? ruProviderLink(MediaItem item) => providerLink(item, ruT);
+
   Map<String, Object?> baseJson([Map<String, Object?>? extra]) =>
       {
         'id': 'm1',
@@ -97,27 +99,29 @@ void main() {
           },
         ],
       });
-      expect(providerLink(detail)!.url, 'https://www.kinopoisk.ru/film/123/');
+      expect(ruProviderLink(detail)!.url, 'https://www.kinopoisk.ru/film/123/');
     });
 
     test('kinopoisk с id / без id', () {
-      expect(providerLink(item({'externalSource': 'kinopoisk', 'externalId': '42'}))!.url,
-          'https://www.kinopoisk.ru/film/42/');
-      expect(providerLink(item({'externalSource': 'kinopoisk'})), isNull);
+      final movie = item({'externalSource': 'kinopoisk', 'externalId': '42'});
+      expect(ruProviderLink(movie)!.url, 'https://www.kinopoisk.ru/film/42/');
+      expect(providerLink(movie, enT)!.name, 'Kinopoisk');
+      expect(ruProviderLink(movie)!.name, 'Кинопоиск');
+      expect(ruProviderLink(item({'externalSource': 'kinopoisk'})), isNull);
     });
 
     test('tmdb: tv для сериала/аниме, movie для остальных', () {
-      expect(providerLink(item({'externalSource': 'tmdb', 'externalId': '9'}))!.url,
+      expect(ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9'}))!.url,
           'https://www.themoviedb.org/movie/9');
       expect(
-          providerLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow'}))!
+          ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow'}))!
               .url,
           'https://www.themoviedb.org/tv/9');
       expect(
-          providerLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow', 'isAnime': true}))!
+          ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow', 'isAnime': true}))!
               .url,
           'https://www.themoviedb.org/tv/9');
-      expect(providerLink(item({'externalSource': 'tmdb'})), isNull);
+      expect(ruProviderLink(item({'externalSource': 'tmdb'})), isNull);
     });
 
     test('rawg: slug-id и search-фолбэк, slug с диакритикой', () {
@@ -127,43 +131,43 @@ void main() {
         'externalSource': 'rawg',
         'externalId': '1234',
       });
-      expect(providerLink(game)!.url, 'https://rawg.io/games/pokemon-sword-1234');
+      expect(ruProviderLink(game)!.url, 'https://rawg.io/games/pokemon-sword-1234');
       final gameNoId = item({
         'type': 'game',
         'title': 'Elden Ring',
         'externalSource': 'rawg',
       });
-      expect(providerLink(gameNoId)!.url,
+      expect(ruProviderLink(gameNoId)!.url,
           'https://rawg.io/search?q=${Uri.encodeComponent('Elden Ring')}');
     });
 
     test('lib-источники: mangadex/ranobelib/mangalib/animelib/slashlib', () {
       expect(
-          providerLink(item({'externalSource': 'mangadex', 'externalId': 'a1'}))!.url,
+          ruProviderLink(item({'externalSource': 'mangadex', 'externalId': 'a1'}))!.url,
           'https://mangadex.org/title/a1');
       expect(
-          providerLink(item({'externalSource': 'ranobelib', 'externalId': 'r1'}))!.url,
+          ruProviderLink(item({'externalSource': 'ranobelib', 'externalId': 'r1'}))!.url,
           'https://ranobelib.me/ru/r1');
       expect(
-          providerLink(item({'externalSource': 'mangalib', 'externalId': 'm1'}))!.url,
+          ruProviderLink(item({'externalSource': 'mangalib', 'externalId': 'm1'}))!.url,
           'https://mangalib.me/ru/m1');
       // animelib — через buildAnimelibUrl: префиксы ru/anime/ зачищаются,
       // результат канонический (v5.animelib.org).
       expect(
-          providerLink(item({'externalSource': 'animelib', 'externalId': '1234'}))!.url,
+          ruProviderLink(item({'externalSource': 'animelib', 'externalId': '1234'}))!.url,
           'https://v5.animelib.org/ru/anime/1234');
       expect(
-          providerLink(item({'externalSource': 'animelib', 'externalId': 'ru/anime/8231'}))!.url,
+          ruProviderLink(item({'externalSource': 'animelib', 'externalId': 'ru/anime/8231'}))!.url,
           'https://v5.animelib.org/ru/anime/8231');
       expect(
-          providerLink(item({'externalSource': 'slashlib', 'externalId': 's1'}))!.url,
+          ruProviderLink(item({'externalSource': 'slashlib', 'externalId': 's1'}))!.url,
           'https://slashlib.me/ru/s1');
     });
 
     test('sociallib: anime → animelib, book → ranobelib, остальное → mangalib',
         () {
       expect(
-          providerLink(item({
+          ruProviderLink(item({
             'externalSource': 'sociallib',
             'externalId': '7',
             'type': 'tvshow',
@@ -171,34 +175,34 @@ void main() {
           }))!.url,
           'https://v5.animelib.org/ru/anime/7');
       expect(
-          providerLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'book'}))!
+          ruProviderLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'book'}))!
               .url,
           'https://ranobelib.me/ru/7');
       expect(
-          providerLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'manga'}))!
+          ruProviderLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'manga'}))!
               .url,
           'https://mangalib.me/ru/7');
-      expect(providerLink(item({'externalSource': 'sociallib'})), isNull);
+      expect(ruProviderLink(item({'externalSource': 'sociallib'})), isNull);
     });
 
     test('shikimori: animes/mangas', () {
       expect(
-          providerLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'tvshow'}))!
+          ruProviderLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'tvshow'}))!
               .url,
           'https://shikimori.io/animes/99');
       expect(
-          providerLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'manga'}))!
+          ruProviderLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'manga'}))!
               .url,
           'https://shikimori.io/mangas/99');
     });
 
     test('anilist: manga для манги/ранобэ, anime для аниме', () {
       expect(
-          providerLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'manga'}))!
+          ruProviderLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'manga'}))!
               .url,
           'https://anilist.co/manga/5');
       expect(
-          providerLink(item({
+          ruProviderLink(item({
             'externalSource': 'anilist',
             'externalId': '5',
             'type': 'book',
@@ -206,7 +210,7 @@ void main() {
           }))!.url,
           'https://anilist.co/manga/5');
       expect(
-          providerLink(item({
+          ruProviderLink(item({
             'externalSource': 'anilist',
             'externalId': '5',
             'type': 'tvshow',
@@ -214,77 +218,46 @@ void main() {
           }))!.url,
           'https://anilist.co/anime/5');
       expect(
-          providerLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'book'}))!
+          ruProviderLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'book'}))!
               .url,
           'https://anilist.co/manga/5');
-      expect(providerLink(item({'externalSource': 'anilist'})), isNull);
+      expect(ruProviderLink(item({'externalSource': 'anilist'})), isNull);
     });
 
     test('mal/jikan: id → /anime/<id>, без id → дом', () {
       expect(
-          providerLink(item({'externalSource': 'myanimelist', 'externalId': '1'}))!.url,
+          ruProviderLink(item({'externalSource': 'myanimelist', 'externalId': '1'}))!.url,
           'https://myanimelist.net/anime/1');
-      expect(providerLink(item({'externalSource': 'jikan'}))!.url,
+      expect(ruProviderLink(item({'externalSource': 'jikan'}))!.url,
           'https://myanimelist.net');
     });
 
     test('openlibrary: сырой id с ведущим слэшем и без', () {
       expect(
-          providerLink(item({'externalSource': 'openlibrary', 'externalId': '/OL123M'}))!.url,
+          ruProviderLink(item({'externalSource': 'openlibrary', 'externalId': '/OL123M'}))!.url,
           'https://openlibrary.org/OL123M');
       expect(
-          providerLink(item({'externalSource': 'openlibrary', 'externalId': 'OL123M'}))!.url,
+          ruProviderLink(item({'externalSource': 'openlibrary', 'externalId': 'OL123M'}))!.url,
           'https://openlibrary.org/OL123M');
     });
 
     test('igdb: только с id (slug от title)', () {
       expect(
-          providerLink(item({
+          ruProviderLink(item({
             'type': 'game',
             'title': 'The Witcher 3: Wild Hunt',
             'externalSource': 'igdb',
             'externalId': '100',
           }))!.url,
           'https://www.igdb.com/games/the-witcher-3-wild-hunt');
-      expect(providerLink(item({'externalSource': 'igdb'})), isNull);
+      expect(ruProviderLink(item({'externalSource': 'igdb'})), isNull);
     });
 
     test('steam + неизвестный источник → null', () {
       expect(
-          providerLink(item({'externalSource': 'steam', 'externalId': '570'}))!.url,
+          ruProviderLink(item({'externalSource': 'steam', 'externalId': '570'}))!.url,
           'https://store.steampowered.com/app/570');
-      expect(providerLink(item({'externalSource': 'unheard-source'})), isNull);
-    });
-  });
-
-  group('tags', () {
-    test('game: userPlatform приоритетен, пустой → platform', () {
-      expect(tags(item({'type': 'game', 'userPlatform': ' Steam ', 'platform': 'PC'}), ruT),
-          ['Игра', 'Steam']);
-      expect(tags(item({'type': 'game', 'platform': 'PC'}), ruT), ['Игра', 'PC']);
-      expect(tags(item({'type': 'game'}), ruT), ['Игра']);
-    });
-
-    test('book/manga: автор; movie: студия+режиссёр; tvshow: студия+сеть',
-        () {
-      expect(tags(item({'author': 'Толкин'}), ruT), ['Книга', 'Толкин']);
-      expect(
-          tags(
-              item({
-                'type': 'movie',
-                'studio': 'Warner',
-                'director': 'Villeneuve',
-              }),
-              ruT),
-          ['Фильм', 'Warner', 'Villeneuve']);
-      expect(
-          tags(item({'type': 'tvshow', 'studio': 'MAPPA', 'network': 'BS11'}), ruT),
-          ['Сериал', 'MAPPA', 'BS11']);
-    });
-
-    test('пустые строки отфильтрованы, дубликаты удалены', () {
-      expect(tags(item({'type': 'movie', 'studio': '', 'director': ''}), ruT),
-          ['Фильм']);
+      expect(ruProviderLink(item({'externalSource': 'unheard-source'})), isNull);
     });
   });
 

@@ -1,16 +1,11 @@
 /// Tsundoku (MediaTracker) — Flutter UI entry point.
 ///
-/// 1:1 port of `mediatracker-ui/src/app/main.ts`: монтирование App + клиентский
-/// лог-репортинг (FlutterError.onError → /api/logs/client).
+/// Mounts the app and forwards Flutter errors to `/api/logs/client`.
 ///
-/// Ключевые константы архитектуры:
-/// - Бэкенд `MediaTracker.Server` (.NET NativeAOT) независим: сам решает,
-///   запускать ли UI-бинарь (`--url http://127.0.0.1:{port}`) или работать
-///   headless (`--no-ui`). UI сам никогда сервер не поднимает.
-/// - При прямом запуске UI проверяет сохранённые профили (`connections.json`),
-///   выполняет автопоиск локального сервера (`server-instance.json` и
-///   `127.0.0.1:5000`), а если ничего не найдено — показывает [ServerConnectView].
-/// - Прямой `import 'dart:io'` в виджетах/провайдерах запрещён.
+/// The NativeAOT server launches the UI with `--url` or runs with `--no-ui`.
+/// A standalone UI launch checks saved profiles, `server-instance.json`, and
+/// `127.0.0.1:5000` before showing [ServerConnectView]. The UI never starts a
+/// server. Widgets and providers use the platform facade for I/O.
 library;
 
 import 'dart:async';
@@ -38,7 +33,7 @@ import 'views/server_connect_view.dart';
 export 'app/app.dart' show TsundokuApp;
 export 'shared/platform/dev_tools.dart' show buildDebugAgentationOverlay;
 
-/// Извлекает явный `--url` из CLI-аргументов или возвращает `null`, если не передан.
+/// Returns the explicit `--url` argument, if supplied.
 String? parseCliUrl(List<String> args) {
   for (int i = 0; i < args.length; i++) {
     final arg = args[i];
@@ -53,7 +48,7 @@ String? parseCliUrl(List<String> args) {
   return null;
 }
 
-/// Извлекает базовый URL API из CLI-аргументов или окружения с desktop fallback.
+/// Resolves the API URL from arguments or the environment, with a desktop fallback.
 String parseBaseUrl(List<String> args) {
   final cli = parseCliUrl(args);
   if (cli != null) return cli;
@@ -88,8 +83,8 @@ Future<void> main(List<String> args) async {
           : app_i18n.Locale.ru;
   await app_i18n.LocaleSettings.setLocale(initialLocale.appLocale);
 
-  // Восстановление геометрии окна из локального settings.jsonc (офлайн-зеркало
-  // единых настроек): размер/позиция клампятся под мониторы в initWindow.
+  // Restore window geometry from the local settings mirror. initWindow clamps
+  // the saved position and size to the available displays.
   final bootGeometry = await readBootWindowGeometry();
 
   FlutterError.onError = (details) {
@@ -98,6 +93,10 @@ Future<void> main(List<String> args) async {
       details.exceptionAsString(),
       details.stack?.toString(),
     );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _sendClientLog(error.toString(), stack.toString());
+    return false;
   };
 
   await platformService.initWindow(initialGeometry: bootGeometry);
@@ -114,12 +113,12 @@ Future<void> main(List<String> args) async {
     child: TsundokuRoot(
       cliUrl: cliUrl,
       initialBaseUrl: initialUrl,
+      debugOverlayBuilder: buildDebugAgentationOverlay(),
     ),
   ));
 }
 
-/// Читает settings.window из локального settings.jsonc (если файл есть).
-/// Сбой чтения/разбора — дефолт (1440×900 по центру).
+/// Reads the local window settings, falling back to a centered 1440 × 900 window.
 Future<WindowGeometry?> readBootWindowGeometry() async {
   try {
     final raw = await createSettingsJsoncFileStore().read();
@@ -128,7 +127,7 @@ Future<WindowGeometry?> readBootWindowGeometry() async {
     if (parsed is! Map<String, dynamic>) return null;
     final window = parsed['window'];
     if (window is! Map<String, dynamic>) return null;
-    // Нет ни размера, ни позиции — дефолтный показ (центр).
+    // Let the platform center the window when there is no saved geometry.
     if (window['width'] == null && window['x'] == null) return null;
     return WindowGeometry.fromJson(window);
   } catch (_) {
@@ -142,7 +141,7 @@ void _sendClientLog(String message, String? stack) {
   unawaited(api.sendClientLog(message, stack));
 }
 
-/// Хук: App прикрепляет живой TsundokuApi для клиентских логов.
+/// The app attaches its live API client to send client logs.
 class AppClientLogHook {
   AppClientLogHook._();
 
@@ -152,11 +151,13 @@ class AppClientLogHook {
 class TsundokuRoot extends StatelessWidget {
   final String? cliUrl;
   final String initialBaseUrl;
+  final TransitionBuilder? debugOverlayBuilder;
 
   const TsundokuRoot({
     super.key,
     this.cliUrl,
     this.initialBaseUrl = kDefaultLocalServerUrl,
+    this.debugOverlayBuilder,
   });
 
   @override
@@ -164,19 +165,21 @@ class TsundokuRoot extends StatelessWidget {
     return _ApiBootstrap(
       cliUrl: cliUrl,
       initialBaseUrl: initialBaseUrl,
+      debugOverlayBuilder: debugOverlayBuilder,
     );
   }
 }
 
-/// Инициализирует профили подключений при старте и выбирает: [ServerConnectView]
-/// или основное приложение [TsundokuApp].
+/// Loads connection profiles and selects [ServerConnectView] or [TsundokuApp].
 class _ApiBootstrap extends ConsumerStatefulWidget {
   final String? cliUrl;
   final String initialBaseUrl;
+  final TransitionBuilder? debugOverlayBuilder;
 
   const _ApiBootstrap({
     required this.cliUrl,
     required this.initialBaseUrl,
+    required this.debugOverlayBuilder,
   });
 
   @override
@@ -195,7 +198,10 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
       AppClientLogHook.api = ref.read(apiClientProvider);
       await ref
           .read(serverConnectionsProvider.notifier)
-          .resolveStartup(cliUrl: widget.cliUrl);
+          .resolveStartup(
+            cliUrl: widget.cliUrl,
+            webOrigin: kIsWeb ? widget.initialBaseUrl : null,
+          );
       if (mounted) {
         AppClientLogHook.api = ref.read(apiClientProvider);
       }
@@ -215,6 +221,7 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
         title: 'Tsundoku',
         debugShowCheckedModeBanner: false,
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        builder: widget.debugOverlayBuilder,
         home: const Scaffold(
           backgroundColor: Color(0xFF0D0F14),
           body: Center(
@@ -229,12 +236,13 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
         title: 'Tsundoku',
         debugShowCheckedModeBanner: false,
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        builder: widget.debugOverlayBuilder,
         home: const ServerConnectView(),
       );
     }
 
     return TsundokuApp(
-      debugOverlayBuilder: kDebugMode ? buildDebugAgentationOverlay() : null,
+      debugOverlayBuilder: widget.debugOverlayBuilder,
     );
   }
 }

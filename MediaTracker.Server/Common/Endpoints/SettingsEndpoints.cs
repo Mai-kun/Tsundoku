@@ -63,6 +63,15 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Количество тайтлов для сброса категорий");
 
+        // Keep writes outside the existing counts-only API token scope.
+        group.MapPost("/reset/selected-categories", (
+                Dictionary<string, int> expectedCounts,
+                [FromServices] IResetDataHandler handler, CancellationToken ct) =>
+            handler.ResetCategoriesAsync(expectedCounts, ct).ToNoContent())
+            .WithTags("Настройки / Settings")
+            .WithSummary("Сброс выбранных категорий медиатеки")
+            .WithDescription("Принимает ожидаемое количество тайтлов для каждой выбранной категории и удаляет их в одной транзакции.");
+
         group.MapGet("/sources", ([FromServices] IGetSourcesHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToOk())
             .WithTags("Настройки / Settings")
@@ -324,10 +333,10 @@ public static class SettingsEndpoints
                         $"authRequirementMode must be one of: {string.Join(", ", MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.All)}."));
                 }
 
-                var updated = store.Current.Clone();
-                updated.Network.AuthRequirementMode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
+                var mode = MediaTracker.Server.Infrastructure.Security.AuthRequirementModes.NormalizeOrDefault(
                     request.AuthRequirementMode);
-                var result = await store.SaveAsync(updated, ct);
+                using var patch = JsonDocument.Parse($$$"""{"network":{"authRequirementMode":"{{{mode}}}"}}""");
+                var result = await store.PatchAsync(patch.RootElement, merge: true, ct);
                 return result.TryGetValue(out var saved)
                     ? Results.Ok(new AuthPolicyDto(saved.Network.AuthRequirementMode))
                     : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
@@ -439,7 +448,7 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Проверка обновлений");
 
-        group.MapGet("/storage", ([FromServices] AppPaths appPaths) =>
+        group.MapGet("/storage", ([FromServices] AppPaths appPaths, [FromServices] IUnifiedSettingsService settings) =>
         {
             var config = appPaths.GetOrRecreateStorageConfig();
             var defaultDir = AppPaths.GetSystemDataRoot();
@@ -465,7 +474,7 @@ public static class SettingsEndpoints
                 portablePaths,
                 customPaths,
                 appPaths.IsDevSandboxEnabled,
-                appPaths.SettingsJsoncPath,
+                settings.SettingsFilePath,
                 AppPaths.GetStorageConfigPath(appPaths.IsDevSandboxEnabled)));
         }).WithTags("Настройки / Settings").WithSummary("Получить настройки хранилища");
 
@@ -519,6 +528,12 @@ public static class SettingsEndpoints
                     Directory.CreateDirectory(targetLayout.MediaDirectory);
                     Directory.CreateDirectory(targetLayout.CoversDirectory);
                     Directory.CreateDirectory(targetLayout.LogsDirectory);
+
+                    if (File.Exists(currentPaths.SettingsJsoncPath))
+                    {
+                        File.Copy(currentPaths.SettingsJsoncPath,
+                            Path.Combine(targetLayout.RootDirectory, SettingsJsoncStore.SettingsFileName), overwrite: true);
+                    }
 
                     // 1. Database: flush WAL into main DB file and release all pooled SQLite handles
                     //    before copying on Windows so no frames or file locks block migration.
@@ -799,7 +814,7 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Очистить карантин жанровых тегов");
 
-        // Единый портативный файл настроек settings.jsonc рядом с исполняемым файлом: типизированный
+        // Единый портативный файл настроек settings.jsonc в каталоге данных: типизированный
         // снимок, атомарная запись с восстановлением комментариев и перенос между устройствами.
         group.MapGet("/unified", ([FromServices] IUnifiedSettingsService store) =>
             Results.Ok(store.Current))
@@ -820,20 +835,21 @@ public static class SettingsEndpoints
             .WithSummary("Заменить весь файл настроек (валидация + атомарная запись settings.jsonc)");
 
         group.MapPatch("/unified", async (
-                UnifiedSettingsPatch request,
+                JsonElement request,
+                HttpRequest httpRequest,
                 [FromServices] IUnifiedSettingsService store,
                 CancellationToken ct) =>
             {
-                // PATCH — частичное обновление: секция null = не трогать, заданная секция
-                // заменяется целиком. $schema в патче не участвует.
-                var merged = store.Current.ApplyPatch(request);
-                var result = await store.SaveAsync(merged, ct);
+                var mediaType = httpRequest.ContentType?.Split(';', 2)[0].Trim();
+                var merge = string.Equals(mediaType, "application/merge-patch+json", StringComparison.OrdinalIgnoreCase);
+                var result = await store.PatchAsync(request, merge, ct);
                 return result.TryGetValue(out var saved)
                     ? Results.Ok(saved)
                     : Results.BadRequest(new ApiErrorDetail(result.Error!.Message));
             })
             .WithTags("Настройки / Settings")
-            .WithSummary("Обновить выбранные секции настроек (остальные сохраняются)");
+            .Accepts<JsonElement>("application/json", "application/merge-patch+json")
+            .WithSummary("Обновить секции настроек или отдельные поля через application/merge-patch+json");
 
         group.MapGet("/unified/raw", ([FromServices] IUnifiedSettingsService store) =>
             Results.Text(store.ReadRawText(), contentType: "application/json; charset=utf-8"))

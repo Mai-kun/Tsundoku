@@ -1,10 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/ContextMenu.svelte`.
-///
-/// Глобальное контекстное меню поверх Navigator: позиционирование с флипом
-/// (x/y flip у краёв, clamp 8px), сабменю (flyout слева при нехватке места),
-/// hold-to-delete через HoldToDeleteController, Esc/scroll/outside-close.
-/// Иконки — lucide_icons_flutter (Icons.ts ⏭️). Позиция fixed z-99999 →
-/// Overlay Portal (решение #10). i18n holdToDelete — через tProvider.
+/// Global context menu. It flips at viewport edges, places submenus on the
+/// available side, supports hold-to-delete, and closes on escape, scroll, or
+/// an outside press.
 library;
 
 import 'dart:math' as math;
@@ -19,7 +15,7 @@ import 'context_menu_controller.dart';
 import 'hold_to_delete.dart';
 import 'tsundoku_scroll.dart';
 
-/// Мост имя-иконки → IconData 1-в-1 с map из исходника.
+/// Maps configured icon names to their Lucide icons.
 const Map<String, IconData> contextMenuIcons = <String, IconData>{
   'edit': LucideIcons.pencil,
   'status': LucideIcons.listChecks,
@@ -44,11 +40,10 @@ const Map<String, IconData> contextMenuIcons = <String, IconData>{
 IconData? getContextMenuIcon(String? name) =>
     name == null ? null : contextMenuIcons[name];
 
-/// CSS-цвета контекстного меню 1-в-1 (.context-menu*).
+/// Context menu palette.
 const Color _menuBg = Color(0xFF181B24);
 const Color _menuBorder = Color(0x1AFFFFFF);
 const Color _itemText = Color(0xFFE8EAED);
-const Color _itemHover = Color(0x14FFFFFF); // rgba(255,255,255,0.08)
 const Color _iconColor = Color(0xFF94A3B8);
 const Color _iconHover = Color(0xFFF1F5F9);
 const Color _dangerText = Color(0xFFFB7185); // text-rose-400
@@ -57,8 +52,7 @@ const Color _dangerHoverText = Color(0xFFFDA4AF);
 const Color _chevronColor = Color(0xFF64748B);
 const Color _separatorColor = Color(0x14FFFFFF);
 
-/// Глобальное контекстное меню; монтируется в AppShell (Фаза 3) поверх всех
-/// view. Показ управляется [contextMenuStoreProvider].
+/// Global overlay controlled by [contextMenuStoreProvider].
 class ContextMenu extends ConsumerStatefulWidget {
   const ContextMenu({super.key});
 
@@ -68,7 +62,7 @@ class ContextMenu extends ConsumerStatefulWidget {
 
 class _ContextMenuState extends ConsumerState<ContextMenu>
     with SingleTickerProviderStateMixin {
-  String? _expandedSubmenu;
+  ({MenuItem item, Rect anchor})? _submenu;
   OverlayEntry? _overlayEntry;
 
   late final AnimationController _animController = AnimationController(
@@ -86,8 +80,8 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     end: Offset.zero,
   ).animate(_fadeAnim);
 
-  // Hold-to-delete: один общий контроллер с замыканиями на state (актуальный
-  // heldItem читается в момент завершения холда — 1-в-1 с исходником).
+  // Read the active menu item when the hold completes so the controller never
+  // acts on a stale item.
   MenuItem? _heldItem;
   String? _heldItemId;
   String? _hintItemId;
@@ -162,7 +156,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     _heldItem = null;
     _heldItemId = null;
     _hintItemId = null;
-    _expandedSubmenu = null;
+    _submenu = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncOverlayEntry();
@@ -179,70 +173,90 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
   Widget _buildMenuOverlay(BuildContext context, ContextMenuState state) {
     final t = ref.watch(tProvider);
+    final submenu = _submenu;
+
+    Widget panel(List<MenuItem> items) => _MenuPanel(
+      items: items,
+      deletingLabel: t.holdToDelete.deleting,
+      hintLabel: t.holdToDelete.hint,
+      expandedSubmenu: submenu?.item.id,
+      onSubmenuToggle: (item, triggerContext) {
+        final overlay = context.findRenderObject()! as RenderBox;
+        final trigger = triggerContext.findRenderObject()! as RenderBox;
+        final origin = trigger.localToGlobal(Offset.zero, ancestor: overlay);
+        setState(() {
+          _submenu = submenu?.item.id == item.id
+              ? null
+              : (item: item, anchor: origin & trigger.size);
+        });
+        _overlayEntry?.markNeedsBuild();
+      },
+      onClose: _closeMenu,
+      heldItemId: _heldItemId,
+      hintItemId: _hintItemId,
+      menuHold: _menuHold,
+      onHoldStart: (item) {
+        setState(() {
+          _heldItem = item;
+          _heldItemId = item.id;
+        });
+        _overlayEntry?.markNeedsBuild();
+        _menuHold.press();
+      },
+      onHoldRelease: _menuHold.release,
+    );
+
     return TsundokuScrollBarrier(
-      child: Stack(
-        children: [
-          // Outside close: pointerdown вне меню — как исходник (capture).
-          Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (_) => _closeMenu(),
-            child: const SizedBox.expand(),
-          ),
-          Positioned.fill(
-            child: CustomSingleChildLayout(
-              delegate: _ContextMenuLayoutDelegate(
-                tapPosition: Offset(state.x, state.y),
+      child: KeyboardListener(
+        focusNode: _panelFocusNode,
+        autofocus: true,
+        onKeyEvent: (event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            _closeMenu();
+          }
+        },
+        child: ListenableBuilder(
+          listenable: _menuHold.changes,
+          builder: (context, _) => Stack(
+            children: [
+              // Close when the pointer starts outside the menu.
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _closeMenu(),
+                child: const SizedBox.expand(),
               ),
-              child: FadeTransition(
-                opacity: _fadeAnim,
-                child: SlideTransition(
-                  position: _slideAnim,
-                  child: ScaleTransition(
-                    scale: _scaleAnim,
-                    alignment: Alignment.topLeft,
-                    child: ListenableBuilder(
-                      listenable: _menuHold.changes,
-                      child: const SizedBox.shrink(),
-                      builder: (context, _) => _MenuPanel(
-                        focusNode: _panelFocusNode,
-                        items: state.items,
-                        deletingLabel: t.holdToDelete.deleting,
-                        hintLabel: t.holdToDelete.hint,
-                        title: t.contextMenu.title,
-                        onEscape: _closeMenu,
-                        expandedSubmenu: _expandedSubmenu,
-                        onSubmenuToggle: (id) {
-                          setState(() {
-                            _expandedSubmenu =
-                                _expandedSubmenu == id ? null : id;
-                          });
-                          _overlayEntry?.markNeedsBuild();
-                        },
-                        onSubmenuClose: () {
-                          setState(() => _expandedSubmenu = null);
-                          _closeMenu();
-                        },
-                        heldItemId: _heldItemId,
-                        hintItemId: _hintItemId,
-                        menuHold: _menuHold,
-                        heldItem: _heldItem,
-                        onHoldStart: (item) {
-                          setState(() {
-                            _heldItem = item;
-                            _heldItemId = item.id;
-                          });
-                          _overlayEntry?.markNeedsBuild();
-                          _menuHold.press();
-                        },
-                        onHoldRelease: () => _menuHold.release(),
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _ContextMenuLayoutDelegate(
+                    tapPosition: Offset(state.x, state.y),
+                  ),
+                  child: FadeTransition(
+                    opacity: _fadeAnim,
+                    child: SlideTransition(
+                      position: _slideAnim,
+                      child: ScaleTransition(
+                        scale: _scaleAnim,
+                        alignment: Alignment.topLeft,
+                        child: panel(state.items),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+              if (submenu != null)
+                Positioned.fill(
+                  child: CustomSingleChildLayout(
+                    delegate: _ContextMenuLayoutDelegate(
+                      tapPosition: Offset.zero,
+                      anchor: submenu.anchor,
+                    ),
+                    child: panel(submenu.item.children!),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -273,8 +287,9 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
 class _ContextMenuLayoutDelegate extends SingleChildLayoutDelegate {
   final Offset tapPosition;
+  final Rect? anchor;
 
-  const _ContextMenuLayoutDelegate({required this.tapPosition});
+  const _ContextMenuLayoutDelegate({required this.tapPosition, this.anchor});
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -286,64 +301,81 @@ class _ContextMenuLayoutDelegate extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
+    final anchor = this.anchor;
+    if (anchor != null) {
+      const gap = 14.0;
+      const margin = 12.0;
+      final right = anchor.right + gap;
+      final left = anchor.left - gap - childSize.width;
+      var x = anchor.left;
+      var y = anchor.top - 7;
+      if (right + childSize.width <= size.width - margin) {
+        x = right;
+      } else if (left >= margin) {
+        x = left;
+      } else {
+        y = anchor.bottom + gap;
+        if (y + childSize.height > size.height - margin) {
+          y = anchor.top - gap - childSize.height;
+        }
+      }
+      return Offset(
+        x.clamp(
+          margin,
+          math.max(margin, size.width - childSize.width - margin),
+        ),
+        y.clamp(
+          margin,
+          math.max(margin, size.height - childSize.height - margin),
+        ),
+      );
+    }
+
     var dx = tapPosition.dx;
     if (dx + childSize.width + 16 > size.width) {
       dx = tapPosition.dx - childSize.width;
     }
-    dx = dx.clamp(
-      12.0,
-      math.max(12.0, size.width - childSize.width - 16.0),
-    );
+    dx = dx.clamp(12.0, math.max(12.0, size.width - childSize.width - 16.0));
 
     var dy = tapPosition.dy;
     if (dy + childSize.height + 16 > size.height) {
       dy = tapPosition.dy - childSize.height;
     }
-    dy = dy.clamp(
-      12.0,
-      math.max(12.0, size.height - childSize.height - 16.0),
-    );
+    dy = dy.clamp(12.0, math.max(12.0, size.height - childSize.height - 16.0));
 
     return Offset(dx, dy);
   }
 
   @override
   bool shouldRelayout(covariant _ContextMenuLayoutDelegate oldDelegate) =>
-      oldDelegate.tapPosition != tapPosition;
+      oldDelegate.tapPosition != tapPosition || oldDelegate.anchor != anchor;
 }
 
-/// Панель меню (items/подменю/hold) — отдельный виджет.
+/// Renders menu items, submenus, and hold feedback.
 class _MenuPanel extends StatelessWidget {
-  final FocusNode focusNode;
   final List<MenuItem> items;
   final String deletingLabel;
   final String hintLabel;
-  final String title;
-  final VoidCallback onEscape;
   final String? expandedSubmenu;
-  final void Function(String id) onSubmenuToggle;
-  final void Function() onSubmenuClose;
+  final void Function(MenuItem item, BuildContext triggerContext)
+  onSubmenuToggle;
+  final VoidCallback onClose;
   final String? heldItemId;
   final String? hintItemId;
   final HoldToDeleteController menuHold;
-  final MenuItem? heldItem;
   final void Function(MenuItem item) onHoldStart;
   final void Function() onHoldRelease;
 
   const _MenuPanel({
-    required this.focusNode,
     required this.items,
     required this.deletingLabel,
     required this.hintLabel,
-    required this.title,
-    required this.onEscape,
     required this.expandedSubmenu,
     required this.onSubmenuToggle,
-    required this.onSubmenuClose,
+    required this.onClose,
     required this.heldItemId,
     required this.hintItemId,
     required this.menuHold,
-    required this.heldItem,
     required this.onHoldStart,
     required this.onHoldRelease,
   });
@@ -351,17 +383,17 @@ class _MenuPanel extends StatelessWidget {
   double _computePanelWidth(BuildContext context) {
     const double minWidth = 248.0;
     const double maxWidth = 340.0;
-    const double horizontalChrome = 34.0; // outer padding 6*2 + item padding 10*2 + border 2
+    const double horizontalChrome =
+        34.0; // outer padding 6*2 + item padding 10*2 + border 2
     const double buffer = 8.0;
 
     final direction = Directionality.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final textStyle = DefaultTextStyle.of(context)
-        .style
+    final textStyle = DefaultTextStyle.of(context).style
         .merge(const TextStyle(fontSize: 13));
 
     double maxNeeded = minWidth;
-    void measureItem(MenuItem item, {bool isSubmenuChild = false}) {
+    void measureItem(MenuItem item) {
       if (item.kind == 'separator') return;
       final label = item.label ?? '';
       if (label.isEmpty) return;
@@ -372,15 +404,10 @@ class _MenuPanel extends StatelessWidget {
         textScaler: scaler,
       )..layout();
       final iconSpace = item.icon != null ? 25.0 : 0.0;
-      final chevronSpace =
-          (item.children?.isNotEmpty ?? false) ? 16.0 : 0.0;
-      final indentSpace = isSubmenuChild ? 12.0 : 0.0;
-      final needed = painter.width +
-          iconSpace +
-          chevronSpace +
-          indentSpace +
-          horizontalChrome +
-          buffer;
+      final chevronSpace = (item.children?.isNotEmpty ?? false) ? 16.0 : 0.0;
+      final needed =
+          painter.width + iconSpace + chevronSpace + horizontalChrome + buffer;
+      painter.dispose();
       if (needed > maxNeeded) {
         maxNeeded = needed;
       }
@@ -388,11 +415,6 @@ class _MenuPanel extends StatelessWidget {
 
     for (final item in items) {
       measureItem(item);
-      if (item.children != null && expandedSubmenu == item.id) {
-        for (final sub in item.children!) {
-          measureItem(sub, isSubmenuChild: true);
-        }
-      }
     }
     return maxNeeded.clamp(minWidth, maxWidth);
   }
@@ -400,75 +422,57 @@ class _MenuPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final panelWidth = _computePanelWidth(context);
-    return KeyboardListener(
-      focusNode: focusNode,
-      onKeyEvent: (event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
-          onEscape();
-        }
-      },
-      child: Container(
-        // .context-menu: bg/border/radius/padding/min-max/shadow/шрифт 1-в-1.
-        width: panelWidth,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: _menuBg,
-          border: Border.all(color: _menuBorder),
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0xCC000000), offset: Offset(0, 20), blurRadius: 48),
-            BoxShadow(color: Color(0x0DFFFFFF)),
-          ],
-        ),
-        constraints: const BoxConstraints(minWidth: 248, maxWidth: 340),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final item in items)
-                if (item.kind == 'separator')
-                  const _Separator()
-                else
-                  _buildItem(context, item),
-            ],
+    return Container(
+      // Use the shared context menu palette and geometry.
+      width: panelWidth,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: _menuBg,
+        border: Border.all(color: _menuBorder),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xCC000000),
+            offset: Offset(0, 20),
+            blurRadius: 48,
           ),
+          BoxShadow(color: Color(0x0DFFFFFF)),
+        ],
+      ),
+      constraints: const BoxConstraints(minWidth: 248, maxWidth: 340),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final item in items)
+              if (item.kind == 'separator')
+                const _Separator()
+              else
+                _buildItem(item),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildItem(BuildContext context, MenuItem item) {
+  Widget _buildItem(MenuItem item) {
     final icon = getContextMenuIcon(item.icon);
     final isSubmenu = (item.children?.isNotEmpty ?? false);
     final isExpanded = isSubmenu && expandedSubmenu == item.id;
     final isDanger = item.kind == 'danger';
 
     if (isSubmenu) {
-      return _SubmenuWrapper(
-        isExpanded: isExpanded,
-        trigger: _MenuItemButton(
+      return Builder(
+        builder: (context) => _MenuItemButton(
           label: item.label ?? '',
           icon: icon,
           danger: isDanger,
           disabled: item.disabled,
           active: isExpanded,
           showChevron: true,
-          onTap: () => onSubmenuToggle(item.id),
+          onTap: () => onSubmenuToggle(item, context),
         ),
-        children: [
-          for (final sub in item.children ?? const <MenuItem>[])
-            _MenuItemButton(
-              label: sub.label ?? '',
-              isSubmenuChild: true,
-              onTap: () {
-                sub.action?.call();
-                onSubmenuClose();
-              },
-            ),
-        ],
       );
     }
 
@@ -495,7 +499,7 @@ class _MenuPanel extends StatelessWidget {
       disabled: item.disabled,
       onTap: () {
         item.action?.call();
-        onSubmenuClose();
+        onClose();
       },
     );
   }
@@ -521,7 +525,6 @@ class _MenuItemButton extends StatelessWidget {
   final bool disabled;
   final bool active;
   final bool showChevron;
-  final bool isSubmenuChild;
   final VoidCallback? onTap;
 
   const _MenuItemButton({
@@ -532,13 +535,12 @@ class _MenuItemButton extends StatelessWidget {
     this.disabled = false,
     this.active = false,
     this.showChevron = false,
-    this.isSubmenuChild = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final textColor = danger ? _dangerText : (active ? _iconHover : _itemText);
-    final hoverBg = danger ? _dangerHoverBg : _itemHover;
+    final hoverBg = danger ? _dangerHoverBg : Theme.of(context).hoverColor;
     final hoverText = danger ? _dangerHoverText : _iconHover;
 
     return Opacity(
@@ -554,17 +556,17 @@ class _MenuItemButton extends StatelessWidget {
                 ? SystemMouseCursors.basic
                 : SystemMouseCursors.click,
             child: Padding(
-              // padding: 7px 10px (или 6px 10px для подменю):
-              padding: EdgeInsets.symmetric(
-                  vertical: isSubmenuChild ? 6 : 7, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
               child: Row(
                 children: [
                   if (icon != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: Icon(icon,
-                          size: 15,
-                          color: danger || active ? hoverText : _iconColor),
+                      child: Icon(
+                        icon,
+                        size: 15,
+                        color: danger || active ? hoverText : _iconColor,
+                      ),
                     ),
                   Expanded(
                     child: _EllipsisTooltipText(
@@ -573,48 +575,17 @@ class _MenuItemButton extends StatelessWidget {
                     ),
                   ),
                   if (showChevron)
-                    const Icon(Icons.chevron_right,
-                        size: 14, color: _chevronColor),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 14,
+                      color: _chevronColor,
+                    ),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SubmenuWrapper extends StatelessWidget {
-  final bool isExpanded;
-  final Widget trigger;
-  final List<Widget> children;
-
-  const _SubmenuWrapper({
-    required this.isExpanded,
-    required this.trigger,
-    required this.children,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        trigger,
-        // Решение #24: inline-раскрытие подменю вместо absolute-flyout —
-        // flyout с точными viewport-координатами отложен до Фазы 2 сетки.
-        if (isExpanded)
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-      ],
     );
   }
 }
@@ -659,7 +630,8 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: Stack(
           children: [
-            // hold fill: bg-danger/30 origin-left (всегда в дереве, чтобы не сбивать slot у MouseRegion/Listener).
+            // Keep the fill in the tree to preserve the pointer and listener
+            // slots.
             Positioned.fill(
               child: IgnorePointer(
                 child: FractionallySizedBox(
@@ -714,7 +686,7 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
   }
 }
 
-/// Показывает tooltip после 3 секунд наведения, только если текст обрезается.
+/// Shows a tooltip after three seconds only when the text is truncated.
 class _EllipsisTooltipText extends StatelessWidget {
   final String label;
   final TextStyle style;

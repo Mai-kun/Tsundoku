@@ -1,5 +1,4 @@
-/// Дефолтная (не встречается на поддерживаемых целях) заглушка зеркала
-/// настроек: локального файла нет, синхронизация идёт через сервер и prefs.
+/// Fallback mirror implementation for platforms without a local file.
 library;
 
 import 'settings_jsonc_file_types.dart';

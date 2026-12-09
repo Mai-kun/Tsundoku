@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,11 +13,14 @@ import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
-import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 
 class _FakePlatformService implements PlatformService {
   final List<({String suggestedName, Uint8List bytes})> savedFiles = [];
   ({String name, Uint8List bytes})? pickedFileToReturn;
+  Completer<void>? pickGate;
+  Completer<void>? saveGate;
+  int pickCalls = 0;
 
   @override
   Future<void> saveFile({
@@ -23,10 +28,13 @@ class _FakePlatformService implements PlatformService {
     required Uint8List bytes,
   }) async {
     savedFiles.add((suggestedName: suggestedName, bytes: bytes));
+    await saveGate?.future;
   }
 
   @override
   Future<({String name, Uint8List bytes})?> pickFile() async {
+    pickCalls++;
+    await pickGate?.future;
     return pickedFileToReturn;
   }
 
@@ -68,8 +76,11 @@ class _FakePlatformService implements PlatformService {
 }
 
 class _CapturingAdapter implements HttpClientAdapter {
+  _CapturingAdapter({this.supportsBatchReset = true});
+
+  final bool supportsBatchReset;
   final List<RequestOptions> requests = [];
-  int gameCount = 3;
+  final counts = {'game': 3, 'book': 1};
 
   @override
   Future<ResponseBody> fetch(
@@ -85,7 +96,9 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromBytes(
         bytes,
         200,
-        headers: {Headers.contentTypeHeader: ['application/zip']},
+        headers: {
+          Headers.contentTypeHeader: ['application/zip'],
+        },
       );
     }
 
@@ -94,7 +107,9 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromBytes(
         bytes,
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -103,7 +118,9 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromBytes(
         bytes,
         200,
-        headers: {Headers.contentTypeHeader: ['text/csv']},
+        headers: {
+          Headers.contentTypeHeader: ['text/csv'],
+        },
       );
     }
 
@@ -111,44 +128,72 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         '{}',
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
+    }
+
+    if (path == '/api/settings/reset/selected-categories') {
+      if (!supportsBatchReset) return ResponseBody.fromString('', 404);
+      counts.removeWhere((key, _) => (options.data as Map).containsKey(key));
+      return ResponseBody.fromString('', 204);
     }
 
     if (path == '/api/settings/reset/categories') {
       return ResponseBody.fromString(
-        jsonEncode({'game': gameCount, 'book': 1}),
+        jsonEncode(counts),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path == '/api/settings/reset') {
-      if ((options.data as Map?)?['mediaType'] == 'game') gameCount = 0;
+      final category = (options.data as Map?)?['mediaType'];
+      counts.remove(category);
       return ResponseBody.fromString(
         '{}',
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
-    return ResponseBody.fromString('{}', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
   void close({bool force = false}) {}
 }
 
-Widget _buildSubject({_CapturingAdapter? adapter}) {
+Widget _buildSubject({
+  _CapturingAdapter? adapter,
+  bool embedded = false,
+  double textScale = 1,
+}) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      home: const Scaffold(
-        body: Stack(children: [BackupTab(), ConfirmModal()]),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: embedded
+            ? const SingleChildScrollView(child: BackupTab(embedded: true))
+            : const BackupTab(),
       ),
     ),
   );
@@ -166,6 +211,75 @@ void main() {
 
   tearDown(() {
     platformService = prevPlatform;
+  });
+
+  testWidgets(
+    'pending restore picker is single-flight and blocks reset until cancellation',
+    (tester) async {
+      final gate = Completer<void>();
+      fakePlatform.pickGate = gate;
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject());
+      await tester.pumpAndSettle();
+
+      final restore = find.widgetWithText(
+        TsundokuButton,
+        'Восстановить из файла...',
+      );
+      final reset = find.widgetWithText(TsundokuButton, 'Сбросить данные...');
+      await tester.tap(restore);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.widget<TsundokuButton>(restore).loading, isTrue);
+      expect(tester.widget<TsundokuButton>(reset).onPressed, isNull);
+      await tester.tap(restore);
+      expect(fakePlatform.pickCalls, 1);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TsundokuButton>(reset).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('empty restore file skips confirmation and upload', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    fakePlatform.pickedFileToReturn = (name: 'empty.zip', bytes: Uint8List(0));
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Восстановить из файла...'));
+    await tester.pumpAndSettle();
+    expect(find.text('Подтверждение восстановления'), findsNothing);
+    expect(
+      adapter.requests.where((r) => r.path.contains('/backup/restore')),
+      isEmpty,
+    );
+  });
+
+  testWidgets('a pending save dialog prevents competing export requests', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    final gate = Completer<void>();
+    fakePlatform.saveGate = gate;
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скачать резервную копию'));
+    await tester.pump();
+    final json = find.widgetWithText(TsundokuButton, 'Скачать JSON');
+    expect(tester.widget<TsundokuButton>(json).onPressed, isNull);
+    expect(
+      adapter.requests.where((r) => r.path.contains('/export/json')),
+      isEmpty,
+    );
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TsundokuButton>(json).onPressed, isNotNull);
   });
 
   testWidgets('BackupTab renders all 4 sections', (tester) async {
@@ -186,48 +300,87 @@ void main() {
     expect(find.text('Восстановить из файла...'), findsOneWidget);
 
     expect(find.text('Сброс медиатеки'), findsOneWidget);
-    expect(find.text('Сбросить медиатеку...'), findsOneWidget);
+    expect(find.text('Сбросить данные...'), findsOneWidget);
 
     expect(find.textContaining('ОПАСНАЯ ЗОНА'), findsNothing);
 
-    final jsonBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Скачать JSON'));
-    final csvBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Скачать CSV'));
-    final restoreBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Восстановить из файла...'));
-    final resetBtn = tester.widget<TsundokuButton>(find.widgetWithText(TsundokuButton, 'Сбросить медиатеку...'));
+    final jsonBtn = tester.widget<TsundokuButton>(
+      find.widgetWithText(TsundokuButton, 'Скачать JSON'),
+    );
+    final csvBtn = tester.widget<TsundokuButton>(
+      find.widgetWithText(TsundokuButton, 'Скачать CSV'),
+    );
+    final restoreBtn = tester.widget<TsundokuButton>(
+      find.widgetWithText(TsundokuButton, 'Восстановить из файла...'),
+    );
+    final resetBtn = tester.widget<TsundokuButton>(
+      find.widgetWithText(TsundokuButton, 'Сбросить данные...'),
+    );
     expect(jsonBtn.variant, ButtonVariant.secondary);
     expect(csvBtn.variant, ButtonVariant.secondary);
     expect(restoreBtn.variant, ButtonVariant.secondary);
     expect(resetBtn.variant, ButtonVariant.danger);
   });
 
-  testWidgets('BackupTab export buttons trigger download API requests and platform save', (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'BackupTab export buttons trigger download API requests and platform save',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    // 1. Export backup
-    await tester.tap(find.text('Скачать резервную копию'));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/backup/export')), isTrue);
-    expect(fakePlatform.savedFiles.any((f) => f.suggestedName.startsWith('tsundoku-backup-')), isTrue);
+      // 1. Export backup
+      await tester.tap(find.text('Скачать резервную копию'));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.any(
+          (r) => r.path.contains('/api/settings/backup/export'),
+        ),
+        isTrue,
+      );
+      expect(
+        fakePlatform.savedFiles.any(
+          (f) => f.suggestedName.startsWith('tsundoku-backup-'),
+        ),
+        isTrue,
+      );
 
-    // 2. Export JSON
-    await tester.tap(find.text('Скачать JSON'));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/export/json')), isTrue);
-    expect(fakePlatform.savedFiles.any((f) => f.suggestedName.endsWith('.json')), isTrue);
+      // 2. Export JSON
+      await tester.tap(find.text('Скачать JSON'));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.any(
+          (r) => r.path.contains('/api/settings/export/json'),
+        ),
+        isTrue,
+      );
+      expect(
+        fakePlatform.savedFiles.any((f) => f.suggestedName.endsWith('.json')),
+        isTrue,
+      );
 
-    // 3. Export CSV
-    await tester.tap(find.text('Скачать CSV'));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/export/csv')), isTrue);
-    expect(fakePlatform.savedFiles.any((f) => f.suggestedName.endsWith('.csv')), isTrue);
-  });
+      // 3. Export CSV
+      await tester.tap(find.text('Скачать CSV'));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.any(
+          (r) => r.path.contains('/api/settings/export/csv'),
+        ),
+        isTrue,
+      );
+      expect(
+        fakePlatform.savedFiles.any((f) => f.suggestedName.endsWith('.csv')),
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('BackupTab restore flow confirms and calls restore API', (tester) async {
+  testWidgets('BackupTab restore flow confirms and calls restore API', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     fakePlatform.pickedFileToReturn = (
       name: 'tsundoku-mybackup.zip',
@@ -253,74 +406,173 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify restore request was dispatched
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/backup/restore')), isTrue);
+    expect(
+      adapter.requests.any(
+        (r) => r.path.contains('/api/settings/backup/restore'),
+      ),
+      isTrue,
+    );
   });
 
-  testWidgets('BackupTab reset dialog requires confirmation word before submitting', (tester) async {
+  testWidgets(
+    'full reset requires confirmation on a narrow screen with larger text',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _buildSubject(adapter: adapter, embedded: true, textScale: 1.4),
+      );
+      await tester.pumpAndSettle();
+
+      final openReset = find.text('Сбросить данные...');
+      await tester.ensureVisible(openReset);
+      await tester.tap(openReset);
+      await tester.pumpAndSettle();
+
+      final scopeLabel = tester.getRect(find.text('Отдельные категории'));
+      expect(scopeLabel.left, greaterThanOrEqualTo(16));
+      expect(scopeLabel.right, lessThanOrEqualTo(304));
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Вся медиатека'));
+      await tester.pumpAndSettle();
+      expect(find.text('Игры'), findsNothing);
+      await tester.tap(find.text('Сохранить настроенные API-ключи'));
+
+      final confirmButtonFinder = find.widgetWithText(
+        FilledButton,
+        'Удалить всю медиатеку',
+      );
+      FilledButton btn = tester.widget<FilledButton>(confirmButtonFinder);
+      expect(btn.onPressed, isNull);
+
+      // Enter wrong word
+      await tester.enterText(find.byType(TextField), 'НЕ ТО');
+      await tester.pumpAndSettle();
+      btn = tester.widget<FilledButton>(confirmButtonFinder);
+      expect(btn.onPressed, isNull);
+
+      // Enter correct confirmation word
+      await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
+      await tester.pumpAndSettle();
+      btn = tester.widget<FilledButton>(confirmButtonFinder);
+      expect(btn.onPressed, isNotNull);
+
+      // Tap confirm
+      await tester.tap(confirmButtonFinder);
+      await tester.pumpAndSettle();
+
+      // Verify reset request was sent
+      final request = adapter.requests.where((r) => r.method == 'POST').single;
+      expect(request.path, '/api/settings/reset');
+      expect(request.data, {'keepApiKeys': false});
+    },
+  );
+
+  testWidgets('one selected category can still be reset on an older server', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
 
-    // Open Reset Dialog
-    await tester.tap(find.text('Сбросить медиатеку...'));
+    await tester.tap(find.text('Сбросить данные...'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Игры'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить выбранное (3)'));
     await tester.pumpAndSettle();
 
-    // Verify modal elements
-    expect(find.text('Полный сброс данных'), findsOneWidget);
-    expect(find.text('Подтвердить полное удаление'), findsOneWidget);
-
-    // Button should be disabled initially (not matching УДАЛИТЬ)
-    final confirmButtonFinder = find.widgetWithText(ElevatedButton, 'Подтвердить полное удаление');
-    ElevatedButton btn = tester.widget<ElevatedButton>(confirmButtonFinder);
-    expect(btn.onPressed, isNull);
-
-    // Enter wrong word
-    await tester.enterText(find.byType(TextField), 'НЕ ТО');
-    await tester.pumpAndSettle();
-    btn = tester.widget<ElevatedButton>(confirmButtonFinder);
-    expect(btn.onPressed, isNull);
-
-    // Enter correct confirmation word
-    await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
-    await tester.pumpAndSettle();
-    btn = tester.widget<ElevatedButton>(confirmButtonFinder);
-    expect(btn.onPressed, isNotNull);
-
-    // Tap confirm
-    await tester.tap(confirmButtonFinder);
-    await tester.pumpAndSettle();
-
-    // Verify reset request was sent
-    expect(adapter.requests.any((r) => r.path == '/api/settings/reset' && r.method == 'POST'), isTrue);
-  });
-
-  testWidgets('category reset confirms the count and sends only the selected category',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
-
-    final games = find.text('Удалить все игры');
-    await tester.tap(games);
-    await tester.pumpAndSettle();
-    expect(find.text('Удалить все тайтлы в категории «Игры»?'), findsOneWidget);
-    expect(find.text('Безвозвратно будет удалено тайтлов — 3'), findsOneWidget);
-    await tester.tap(find.text('Отмена'));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
-
-    await tester.tap(games);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Удалить'));
-    await tester.pumpAndSettle();
     final request = adapter.requests.where((r) => r.method == 'POST').single;
     expect(request.path, '/api/settings/reset');
     expect(request.data, {'mediaType': 'game', 'expectedCount': 3});
-    expect(adapter.requests.where((r) => r.path == '/api/settings/reset/categories').length, greaterThan(1));
   });
+
+  testWidgets(
+    'multi-category reset on an older server explains the required update',
+    (tester) async {
+      final adapter = _CapturingAdapter(supportsBatchReset: false);
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BackupTab)),
+      );
+
+      await tester.tap(find.text('Сбросить данные...'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Игры'));
+      await tester.tap(find.text('Книги'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить выбранное (4)'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(toastStoreProvider).single.description,
+        'Обновите сервер, чтобы удалить несколько категорий за один раз.',
+      );
+      expect(adapter.requests.where((r) => r.method == 'POST').length, 1);
+    },
+  );
+
+  testWidgets(
+    'embedded reset selects multiple nonempty categories on a narrow screen',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter, embedded: true));
+      await tester.pumpAndSettle();
+
+      final openReset = find.text('Сбросить данные...');
+      expect(find.byType(ExpansionTile), findsNothing);
+      await tester.ensureVisible(openReset);
+      await tester.tap(openReset);
+      await tester.pumpAndSettle();
+
+      final games = find.text('Игры');
+      final books = find.text('Книги');
+      final empty = find.widgetWithText(OutlinedButton, 'Сериалы');
+      final delete = find.widgetWithText(FilledButton, 'Удалить выбранное (4)');
+      expect(tester.getTopLeft(games).dy, tester.getTopLeft(books).dy);
+      expect(tester.widget<OutlinedButton>(empty).onPressed, isNull);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await tester.tap(games);
+      await tester.tap(books);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(delete).onPressed, isNotNull);
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+
+      await tester.tap(openReset);
+      await tester.pumpAndSettle();
+      await tester.tap(games);
+      await tester.tap(books);
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      final request = adapter.requests.where((r) => r.method == 'POST').single;
+      expect(request.path, '/api/settings/reset/selected-categories');
+      expect(request.data, {'game': 3, 'book': 1});
+
+      await tester.tap(openReset);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Игры'))
+            .onPressed,
+        isNull,
+      );
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,10 @@ import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
+import '../shared/ui/button.dart';
 import '../shared/ui/popover_menu.dart';
+import '../shared/ui/segmented_control.dart';
+import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/utils/swr_cache.dart';
 import '../shared/utils/ui_settings.dart';
@@ -30,6 +34,7 @@ import 'category_model.dart';
 const String homeKey = 'home';
 final homeCache = SwrCache<List<MediaItem>>();
 final homeRandomPickSignal = ValueNotifier<int>(0);
+final homeSearchSignal = ValueNotifier<String?>(null);
 
 /// The library is shared by Home, the built-in media categories, and promoted
 /// categories. Anime and promoted categories use navigation IDs because they
@@ -88,7 +93,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void initState() {
     super.initState();
     homeRandomPickSignal.addListener(_pickRandomTitle);
+    homeSearchSignal.addListener(_useSearchSignal);
     if (widget.active) _refresh();
+    _useSearchSignal();
   }
 
   @override
@@ -98,11 +105,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
         (!oldWidget.active || widget.refreshKey != oldWidget.refreshKey)) {
       _refresh();
     }
+    if (widget.active && !oldWidget.active) _useSearchSignal();
   }
 
   @override
   void dispose() {
     homeRandomPickSignal.removeListener(_pickRandomTitle);
+    homeSearchSignal.removeListener(_useSearchSignal);
     _stuckReloadTimer?.cancel();
     super.dispose();
   }
@@ -187,11 +196,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
     if (queryChanged) unawaited(_loadSearch());
   }
 
+  void _useSearchSignal() {
+    final query = homeSearchSignal.value;
+    if (!widget.active || query == null) return;
+    homeSearchSignal.value = null;
+    _updateSearch(query);
+  }
+
   Future<void> _loadSearch() async {
     final sequence = ++_searchSequence;
     final query = _search.trim();
     if (query.isEmpty) return;
-    bool current() => mounted && sequence == _searchSequence;
+    bool current() => mounted && widget.active && sequence == _searchSequence;
     try {
       final results = await _loadPages(search: query, current: current);
       if (current()) {
@@ -249,7 +265,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final settings = ref.watch(uiSettingsProvider);
     final promoted = ref.watch(navigationCategoriesProvider);
     final t = ref.watch(tProvider);
-    final locale = ref.watch(i18nProvider).wire;
     final th = TsundokuTheme.of(context);
     final status = int.tryParse(settings.statusFilter);
     final selectedStatus = status == null
@@ -284,7 +299,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _deriveSections(
         t,
         th,
-        locale,
         settings,
         promoted,
         selectedStatus,
@@ -321,7 +335,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
             ),
             onSearchChange: _updateSearch,
-            footer: _tools(t, th, locale, limit),
+            footer: _tools(t, th, limit),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -347,7 +361,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               : _TimeBudgetEmpty(
                   t: t,
                   th: th,
-                  label: formatTimeBudgetChip(_timeBudget!, locale: locale),
+                  label: formatTimeBudgetChip(_timeBudget!, t: t),
                   onReset: () => setState(() => _timeBudget = null),
                 ),
           timeBudget: _timeBudget,
@@ -376,7 +390,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void _deriveSections(
     Translations t,
     TsundokuTheme th,
-    String locale,
     UiSettingsState settings,
     List<PromotedSubcategory> promoted,
     StatusFilter status,
@@ -432,7 +445,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           budget,
           settings.bookPageMinutes,
           settings.mangaChapterMinutes,
-          locale: locale,
+          t: t,
         );
         if (!fit.fits) continue;
         if (fit.canFinishNow) finishes.add(item.id);
@@ -587,7 +600,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return groups;
   }
 
-  Widget _tools(Translations t, TsundokuTheme th, String locale, int? limit) =>
+  Widget _tools(Translations t, TsundokuTheme th, int? limit) =>
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -611,6 +624,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
             openOnHover: true,
             closeDelay: 220,
             initiallyOpen: widget.initiallyOpenTimeBudget,
+            footer: (_, footer) => _CustomTimeBudget(
+              t: t,
+              onApply: (value) {
+                setState(() => _timeBudget = value);
+                footer.close();
+              },
+            ),
             trigger: (context, ctx) => _timeBudget == null
                 ? _PanelIconButton(
                     tooltip: t.timeBudget.filterTitle,
@@ -619,7 +639,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     showTooltip: !ctx.isOpen,
                   )
                 : _PanelTextButton(
-                    label: formatTimeBudgetChip(_timeBudget!, locale: locale),
+                    label: formatTimeBudgetChip(_timeBudget!, t: t),
                     icon: LucideIcons.clock3,
                     th: th,
                   ),
@@ -665,6 +685,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       );
 
   void _replaceItem(String id, MediaItem? updated) {
+    if (!mounted) return;
     setState(() {
       _items = [
         for (final item in _items)
@@ -962,8 +983,66 @@ class _TimeBudgetEmpty extends StatelessWidget {
   }
 }
 
-/// Панель управления главной: группировка/категории/время/рандом + счётчик +
-/// поиск/лимит/сортировка + чипы фильтров.
+class _CustomTimeBudget extends StatefulWidget {
+  final Translations t;
+  final ValueChanged<int> onApply;
+
+  const _CustomTimeBudget({required this.t, required this.onApply});
+
+  @override
+  State<_CustomTimeBudget> createState() => _CustomTimeBudgetState();
+}
+
+class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
+  int? _amount;
+  int _minutesPerUnit = 1;
+
+  void _apply() {
+    final amount = _amount;
+    if (amount != null && amount > 0) widget.onApply(amount * _minutesPerUnit);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: TsundokuTextField(
+              placeholder: widget.t.timeBudget.customTimePlaceholder,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (value) =>
+                  setState(() => _amount = int.tryParse(value)),
+              onSubmitted: (_) => _apply(),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TsundokuSegmentedControl<int>(
+            value: _minutesPerUnit,
+            options: [
+              SegmentedOption(value: 1, label: widget.t.timeBudget.unitMin),
+              SegmentedOption(value: 60, label: widget.t.timeBudget.unitHours),
+            ],
+            onChanged: (value) => setState(() => _minutesPerUnit = value),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      TsundokuButton(
+        size: ButtonSize.sm,
+        onPressed: (_amount ?? 0) > 0 ? _apply : null,
+        child: Text(widget.t.timeBudget.applyCustomTime),
+      ),
+    ],
+  );
+}
+
 class _PanelIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;

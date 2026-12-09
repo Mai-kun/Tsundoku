@@ -1,5 +1,5 @@
-/// Desktop/Android `dart:io` хранилище `connections.json` рядом с UI-бинарником
-/// и чтение `server-instance.json` для автопоиска локального сервера.
+/// Stores connections.json next to the executable and reads
+/// server-instance.json for discovery.
 library;
 
 import 'dart:convert';

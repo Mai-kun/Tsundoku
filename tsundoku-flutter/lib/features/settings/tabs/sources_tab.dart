@@ -1,12 +1,9 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "sources").
 ///
-/// Вкладка «Источники»:
-/// - Локальные офлайн-базы (Layer 0): переиндексация, режим автономии, список баз, тумблеры, удаление дампов.
-/// - Настройки прокси: HTTP/SOCKS5, логин/пароль, мастер-тумблер, тест прокси, сохранение.
-/// - Переключатель вида (Pill tabs): Официальные API | Веб-парсеры сайтов + фильтр типов медиа.
-/// - Карточки источников: статус, привязка к прокси, тест связи, мастер-тумблер, ввод/сохранение ключей,
-///   авторизация через сессию браузера (SocialLib / Simkl).
+/// Configure offline databases, the proxy, and source connectivity and credentials.
 library;
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/offline_mode.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
@@ -24,12 +22,22 @@ import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
+import '../settings_layout.dart';
+
+enum SourcesTabSection { all, providers, network }
 
 class SourcesTab extends ConsumerStatefulWidget {
   final void Function(String sourceId, String? type)? onTestSearch;
 
-  const SourcesTab({super.key, this.onTestSearch});
+  final bool embedded;
+  final SourcesTabSection section;
+
+  const SourcesTab({
+    super.key,
+    this.onTestSearch,
+    this.embedded = false,
+    this.section = SourcesTabSection.all,
+  });
 
   @override
   ConsumerState<SourcesTab> createState() => _SourcesTabState();
@@ -39,9 +47,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   // Offline Databases State
   OfflineDatabasesSummaryDto? _offlineSummary;
   bool _offlineLoading = false;
+  String? _offlineLoadError;
   bool _offlineReindexing = false;
   bool _offlineModeToggling = false;
-  String _offlineDbToggling = '';
   String _deletingDump = '';
 
   // Proxy Settings State
@@ -51,11 +59,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   final TextEditingController _proxyUsernameController = TextEditingController();
   final TextEditingController _proxyPasswordController = TextEditingController();
   bool _proxyPasswordDirty = false;
+  int _proxyPasswordRevision = 0;
+  int _proxyTestRevision = 0;
   bool _savingProxy = false;
   bool _testingProxy = false;
   ProxyTestResult? _proxyTestResult;
   String? _proxyLoadError;
-  String _togglingProxySource = '';
+  ({String id, bool value})? _pendingProxied;
 
   // Sources State
   List<SourceInfo> _sources = [];
@@ -63,8 +73,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   String? _sourcesError;
   String _sourceKindFilter = 'api'; // 'api' | 'scraper'
   String _selectedTypeFilter = 'all'; // 'all' | 'anime' | 'manga' | ...
-  String _togglingSource = '';
-  String _testingSource = '';
+  final _pendingEnabled = <String, bool>{};
+  final _testingSources = <String>{};
   final Map<String, ConnectionTestResult> _testResults = {};
   String _savingKey = '';
   final Map<String, TextEditingController> _keyControllers = {};
@@ -75,12 +85,29 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   bool _showSocialLibManualToken = false;
   bool _detectingSimkl = false;
   bool _autoDetectAttempted = false;
+  bool _providersStarted = false;
+  bool _networkStarted = false;
+
+  bool get _showsProviders => widget.section != SourcesTabSection.network;
+  bool get _showsNetwork => widget.section != SourcesTabSection.providers;
+  bool get _proxyMutationBusy => _savingProxy || _pendingProxied != null;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadAll();
+      if (!mounted) return;
+      unawaited(_loadProxySettings());
+      _loadVisibleSection();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant SourcesTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section == widget.section) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadVisibleSection();
     });
   }
 
@@ -95,12 +122,22 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     super.dispose();
   }
 
-  Future<void> _loadAll() async {
-    await Future.wait([
-      _loadOfflineDatabases(),
-      _loadProxySettings(),
-      _loadSources(),
-    ]);
+  void _loadVisibleSection() {
+    if (_showsNetwork && !_networkStarted) {
+      _networkStarted = true;
+      unawaited(_loadOfflineDatabases());
+      if (!ref.read(offlineModeProvider).loading) {
+        unawaited(ref.read(offlineModeProvider.notifier).init());
+      }
+    }
+    if (_showsProviders && !_providersStarted) {
+      _providersStarted = true;
+      if (_sources.isEmpty) {
+        unawaited(_loadSources());
+      } else {
+        _startBrowserDetection(_sources);
+      }
+    }
   }
 
   TextEditingController _getKeyController(String sourceId) {
@@ -108,6 +145,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   void _toast({required String title, required String description, ToastType type = ToastType.info}) {
+    if (!mounted) return;
     ref.read(toastStoreProvider.notifier).show(
           ToastOptions(title: title, description: description, type: type),
         );
@@ -116,16 +154,26 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   // ── Offline Databases ────────────────────────────────────────────────────────
 
   Future<void> _loadOfflineDatabases() async {
-    if (!mounted) return;
-    setState(() => _offlineLoading = true);
+    if (!mounted || _offlineLoading) return;
+    setState(() {
+      _offlineLoading = true;
+      _offlineLoadError = null;
+    });
     try {
       final summary = await ref.read(apiClientProvider).getOfflineDatabases();
       if (mounted) {
         setState(() => _offlineSummary = summary);
+        final needsSourceStatus = summary.databases.any((db) =>
+          db.isActive && !_sources.any((source) => source.id == 'offline:${db.fileName}'),
+        );
+        if (needsSourceStatus && (!_showsProviders || _sources.isNotEmpty)) {
+          unawaited(_loadSources(forceRefresh: _sources.isNotEmpty));
+        }
       }
-      await ref.read(offlineModeProvider.notifier).init();
-    } catch (_) {
-      // Ignore background init failure.
+    } catch (e) {
+      if (mounted) {
+        setState(() => _offlineLoadError = errorMessage(e, ref.read(i18nProvider)));
+      }
     } finally {
       if (mounted) {
         setState(() => _offlineLoading = false);
@@ -134,7 +182,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleReindexOffline(Translations t) async {
-    if (_offlineReindexing) return;
+    if (_offlineReindexing || _offlineLoading) return;
     setState(() => _offlineReindexing = true);
     try {
       await ref.read(apiClientProvider).reindexOfflineDatabases();
@@ -147,7 +195,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -158,40 +206,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleToggleOfflineMode(Translations t) async {
-    if (_offlineModeToggling) return;
-    setState(() => _offlineModeToggling = true);
     final offlineState = ref.read(offlineModeProvider);
+    if (_offlineModeToggling || offlineState.loading) return;
+    setState(() => _offlineModeToggling = true);
     try {
       await ref.read(offlineModeProvider.notifier).toggle(!offlineState.isOffline);
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
       if (mounted) {
         setState(() => _offlineModeToggling = false);
-      }
-    }
-  }
-
-  Future<void> _handleToggleOfflineDb(String fileName, bool enabled, Translations t) async {
-    if (_offlineDbToggling.isNotEmpty) return;
-    setState(() => _offlineDbToggling = fileName);
-    try {
-      await ref.read(apiClientProvider).toggleSourceEnabled('offline:$fileName', enabled);
-      await _loadOfflineDatabases();
-      await _loadSources();
-    } catch (e) {
-      _toast(
-        title: t.toast.actionFailed,
-        description: e.toString(),
-        type: ToastType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _offlineDbToggling = '');
       }
     }
   }
@@ -207,7 +235,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted || _deletingDump.isNotEmpty) return;
 
     setState(() => _deletingDump = db.fileName);
     try {
@@ -221,7 +249,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -233,9 +261,34 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   // ── Proxy Settings ──────────────────────────────────────────────────────────
 
+  String get _proxyUrl => _proxyUrlController.text.trim();
+
+  String? get _proxyUsername {
+    final username = _proxyUsernameController.text.trim();
+    return username.isEmpty ? null : username;
+  }
+
+  bool get _hasProxyEdits =>
+      _proxySettings != null &&
+      (_proxyEnabled != _proxySettings!.enabled ||
+          _proxyUrl != _proxySettings!.proxyUrl ||
+          _proxyUsername != _proxySettings!.username ||
+          _proxyPasswordDirty);
+
+  void _editProxy({bool password = false}) {
+    setState(() {
+      if (password) {
+        _proxyPasswordDirty = true;
+        _proxyPasswordRevision++;
+      }
+      _proxyTestRevision++;
+      _proxyTestResult = null;
+    });
+  }
+
   Future<void> _loadProxySettings() async {
+    if (_proxyLoadError != null) setState(() => _proxyLoadError = null);
     try {
-      _proxyLoadError = null;
       final settings = await ref.read(apiClientProvider).getProxySettings();
       if (!mounted) return;
       setState(() {
@@ -248,42 +301,44 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _proxyLoadError = e.toString());
+        setState(() => _proxyLoadError = errorMessage(e, ref.read(i18nProvider)));
       }
     }
   }
 
   Future<void> _handleSaveProxy(Translations t) async {
+    if (_proxyMutationBusy || !_hasProxyEdits) return;
+    final input = SaveProxySettingsInput(
+      enabled: _proxyEnabled,
+      proxyUrl: _proxyUrl,
+      username: _proxyUsername,
+      password: _proxyPasswordDirty ? _proxyPasswordController.text : null,
+      proxiedSources: _proxySettings!.proxiedSources,
+    );
+    final passwordRevision = _proxyPasswordRevision;
     setState(() => _savingProxy = true);
     try {
-      final res = await ref.read(apiClientProvider).saveProxySettings(
-            SaveProxySettingsInput(
-              enabled: _proxyEnabled,
-              proxyUrl: _proxyUrlController.text.trim(),
-              username: _proxyUsernameController.text.trim().isEmpty
-                  ? null
-                  : _proxyUsernameController.text.trim(),
-              password: _proxyPasswordDirty ? _proxyPasswordController.text : null,
-              proxiedSources: _proxySettings?.proxiedSources ?? const [],
-            ),
-          );
+      final res = await ref.read(apiClientProvider).saveProxySettings(input);
       if (mounted) {
         setState(() {
           _proxySettings = ProxySettings(
             enabled: res.enabled,
-            proxyUrl: _proxyUrlController.text.trim(),
-            username: _proxyUsernameController.text.trim().isEmpty
-                ? null
-                : _proxyUsernameController.text.trim(),
+            proxyUrl: input.proxyUrl,
+            username: input.username,
             hasPassword: res.hasPassword,
             maskedPassword: res.maskedPassword,
             proxiedSources: res.proxiedSources,
           );
-          _proxyPasswordController.clear();
-          _proxyPasswordDirty = false;
+          if (_proxyEnabled == input.enabled) _proxyEnabled = res.enabled;
+          if (_proxyPasswordRevision == passwordRevision) {
+            _proxyPasswordController.clear();
+            _proxyPasswordDirty = false;
+          }
+          _applyProxyAssignments(res.proxiedSources);
+          _proxyTestRevision++;
+          _proxyTestResult = null;
         });
       }
-      await _loadSources();
       _toast(
         title: t.settingsModal.sources.proxy.savedToast,
         description: t.toast.descSaved,
@@ -292,7 +347,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -303,35 +358,37 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleTestProxy(Translations t) async {
+    if (_testingProxy || _savingProxy || _proxyUrl.isEmpty) return;
+    final testRevision = _proxyTestRevision;
     setState(() {
       _testingProxy = true;
       _proxyTestResult = null;
     });
     try {
       final res = await ref.read(apiClientProvider).testProxy(
-            proxyUrl: _proxyUrlController.text.trim(),
-            username: _proxyUsernameController.text.trim().isEmpty
-                ? null
-                : _proxyUsernameController.text.trim(),
+            proxyUrl: _proxyUrl,
+            username: _proxyUsername,
             password: _proxyPasswordDirty
                 ? (_proxyPasswordController.text.isEmpty ? null : _proxyPasswordController.text)
                 : null,
             useStoredPassword: !_proxyPasswordDirty && (_proxySettings?.hasPassword == true),
           );
-      if (mounted) {
-        setState(() => _proxyTestResult = res);
-      }
+      if (!mounted || testRevision != _proxyTestRevision) return;
+      setState(() => _proxyTestResult = res);
       _toast(
         title: res.success
             ? t.settingsModal.sources.proxy.testOk
             : t.settingsModal.sources.proxy.testFailed,
-        description: '${res.message}${res.success ? ' (${res.latencyMs} мс)' : ''}',
+        description: res.success
+            ? '${res.message} (${t.settingsModal.sources.proxy.latency(value: res.latencyMs)})'
+            : res.message,
         type: res.success ? ToastType.success : ToastType.error,
       );
     } catch (e) {
+      if (!mounted || testRevision != _proxyTestRevision) return;
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -341,19 +398,31 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
+  void _applyProxyAssignments(List<String> ids) {
+    final assignments = ids.map((id) => id.toLowerCase()).toSet();
+    _sources = [
+      for (final source in _sources)
+        if (source.id == 'offline' || source.id.startsWith('offline:'))
+          source
+        else
+          source.copyWith(isProxied: assignments.contains(source.id.toLowerCase())),
+    ];
+  }
+
   Future<void> _handleToggleSourceProxy(SourceInfo source, Translations t) async {
-    setState(() => _togglingProxySource = source.id);
+    if (_proxyMutationBusy || _proxySettings?.proxyUrl.isNotEmpty != true) return;
+    final proxied = source.isProxied != true;
+    setState(() => _pendingProxied = (id: source.id, value: proxied));
     try {
       final res = await ref.read(apiClientProvider).toggleSourceProxy(
             source.id,
-            source.isProxied != true,
+            proxied,
           );
       if (mounted) {
         setState(() {
-          _sources = _sources.map((s) => s.id == source.id ? s.copyWith(isProxied: res.isProxied) : s).toList();
-          if (_proxySettings != null) {
-            _proxySettings = _proxySettings!.copyWith(proxiedSources: res.proxiedSources);
-          }
+          _applyProxyAssignments(res.proxiedSources);
+          _proxySettings = _proxySettings?.copyWith(proxiedSources: res.proxiedSources);
+          _testResults.remove(source.id);
         });
       }
       _toast(
@@ -366,36 +435,38 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     } catch (e) {
       _toast(
-        title: e.toString(),
+        title: errorMessage(e, t.locale),
         description: t.toast.actionFailed,
         type: ToastType.error,
       );
     } finally {
       if (mounted) {
-        setState(() => _togglingProxySource = '');
+        setState(() => _pendingProxied = null);
       }
     }
   }
 
   // ── Sources List ────────────────────────────────────────────────────────────
 
-  Future<void> _loadSources() async {
+  Future<void> _loadSources({bool forceRefresh = false}) async {
+    if (!mounted || _sourcesLoading) return;
     setState(() {
       _sourcesLoading = true;
       _sourcesError = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).getSources();
-      if (mounted) {
-        setState(() => _sources = res);
-      }
-      if (!_autoDetectAttempted && mounted) {
-        _autoDetectAttempted = true;
-        await _autoDetectBrowserSessions(res);
-      }
+      final res = await ref.read(apiClientProvider).getSources(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _sources = forceRefresh && _sources.isNotEmpty ? [
+          ..._sources.where((source) => !source.id.startsWith('offline:')),
+          ...res.where((source) => source.id.startsWith('offline:')),
+        ] : res;
+      });
+      if (_showsProviders) _startBrowserDetection(res);
     } catch (e) {
       if (mounted) {
-        setState(() => _sourcesError = e.toString());
+        setState(() => _sourcesError = errorMessage(e, ref.read(i18nProvider)));
       }
     } finally {
       if (mounted) {
@@ -404,50 +475,38 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _autoDetectBrowserSessions(List<SourceInfo> sources) async {
-    final api = ref.read(apiClientProvider);
-    var updated = false;
-
-    final socialLib = sources.where((s) => s.id == 'sociallib').firstOrNull;
-    if (socialLib != null && !socialLib.hasKey) {
-      try {
-        final detected = await api.detectMangalibBrowserSession();
-        if (detected != null && detected.success) {
-          updated = true;
-        }
-      } catch (_) {}
+  void _startBrowserDetection(List<SourceInfo> sources) {
+    if (_autoDetectAttempted ||
+        !ref.read(serverConnectionsProvider).isLocalServer) {
+      return;
     }
+    _autoDetectAttempted = true;
+    unawaited(_autoDetectBrowserSessions(sources, ref.read(tProvider)));
+  }
 
-    final simkl = sources.where((s) => s.id == 'simkl').firstOrNull;
-    if (simkl != null && !simkl.hasSession) {
-      try {
-        final detected = await api.detectSimklBrowserSession();
-        if (detected != null && detected.success) {
-          updated = true;
-        }
-      } catch (_) {}
+  Future<void> _autoDetectBrowserSessions(List<SourceInfo> sources, Translations t) async {
+    if (sources.any((source) => source.id == 'sociallib' && !source.hasKey)) {
+      await _detectBrowserSession('sociallib', t, automatic: true);
     }
-
-    if (updated && mounted) {
-      try {
-        final refreshed = await api.getSources();
-        if (mounted) {
-          setState(() => _sources = refreshed);
-        }
-      } catch (_) {}
+    if (mounted && sources.any((source) => source.id == 'simkl' && !source.hasSession)) {
+      await _detectBrowserSession('simkl', t, automatic: true);
     }
   }
 
   Future<void> _handleToggleSource(SourceInfo source, Translations t) async {
-    setState(() => _togglingSource = source.id);
+    // The server updates a single persisted list of disabled sources.
+    if (_pendingEnabled.isNotEmpty || _sourcesLoading) return;
+    final nextState = !source.isEnabled;
+    setState(() => _pendingEnabled[source.id] = nextState);
     try {
-      final nextState = !source.isEnabled;
       final res = await ref.read(apiClientProvider).toggleSourceEnabled(source.id, nextState);
-      if (mounted) {
-        setState(() {
-          _sources = _sources.map((s) => s.id == source.id ? s.copyWith(isEnabled: res.isEnabled) : s).toList();
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _sources = [
+          for (final item in _sources)
+            item.id == source.id ? item.copyWith(isEnabled: res.isEnabled) : item,
+        ];
+      });
       _toast(
         title: res.isEnabled
             ? t.settingsModal.sources.sourceEnabledStatus(source: source.name)
@@ -456,20 +515,25 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         type: ToastType.success,
       );
     } catch (e) {
+      if (!mounted) return;
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
       if (mounted) {
-        setState(() => _togglingSource = '');
+        setState(() => _pendingEnabled.remove(source.id));
       }
     }
   }
 
   Future<void> _handleTestSource(String sourceId, Translations t) async {
-    setState(() => _testingSource = sourceId);
+    if (_testingSources.contains(sourceId)) return;
+    setState(() {
+      _testingSources.add(sourceId);
+      _testResults.remove(sourceId);
+    });
     try {
       final res = await ref.read(apiClientProvider).testSourceConnection(sourceId);
       if (mounted) {
@@ -488,25 +552,27 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           _testResults[sourceId] = ConnectionTestResult(
             success: false,
             latencyMs: 0,
-            message: e.toString(),
+            message: errorMessage(e, t.locale),
           );
         });
       }
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
       if (mounted) {
-        setState(() => _testingSource = '');
+        setState(() => _testingSources.remove(sourceId));
       }
     }
   }
 
   Future<void> _handleSaveKey(String sourceId, Translations t) async {
+    if (_savingKey.isNotEmpty || (sourceId == 'sociallib' && _detectingSocialLib)) return;
     final controller = _getKeyController(sourceId);
-    final key = controller.text.trim();
+    final submittedText = controller.text;
+    final key = submittedText.trim();
     setState(() {
       _savingKey = sourceId;
       _keyErrors.remove(sourceId);
@@ -522,13 +588,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             if (s.id == sourceId) {
               return s.copyWith(
                 hasKey: res.hasKey,
-                isConfigured: res.hasKey,
+                isConfigured: !s.requiresApiKey || res.hasKey,
                 maskedKey: res.maskedKey,
               );
             }
             return s;
           }).toList();
-          controller.clear();
+          if (controller.text == submittedText) controller.clear();
+          _testResults.remove(sourceId);
         });
       }
       _toast(
@@ -538,11 +605,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _keyErrors[sourceId] = e.toString());
+        setState(() => _keyErrors[sourceId] = errorMessage(e, ref.read(i18nProvider)));
       }
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
@@ -552,66 +619,84 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleDetectSocialLibSession(Translations t) async {
-    setState(() => _detectingSocialLib = true);
+  Future<void> _detectBrowserSession(
+    String sourceId,
+    Translations t, {
+    bool automatic = false,
+  }) async {
+    final socialLib = sourceId == 'sociallib';
+    if (_detectingSocialLib || _detectingSimkl ||
+        (socialLib && _savingKey == sourceId) ||
+        !ref.read(serverConnectionsProvider).isLocalServer) {
+      return;
+    }
+    setState(() {
+      _detectingSocialLib = socialLib;
+      _detectingSimkl = !socialLib;
+    });
     try {
-      final res = await ref.read(apiClientProvider).detectMangalibBrowserSession();
+      final api = ref.read(apiClientProvider);
+      final res = await (socialLib
+          ? api.detectMangalibBrowserSession()
+          : api.detectSimklBrowserSession());
+      if (!mounted) return;
+      final session = t.settingsModal.sources.browserSession;
+      final provider = socialLib ? 'MangaLib' : 'Simkl';
       if (res != null && res.success) {
+        await _refreshSessionSource(api, sourceId);
+        if (!automatic) {
+          _toast(
+            title: session.detected(source: provider),
+            description: t.toast.descSaved,
+            type: ToastType.success,
+          );
+        }
+      } else if (!automatic) {
         _toast(
-          title: 'Авторизация MangaLib успешно подхвачена из браузера',
-          description: t.toast.descSaved,
-          type: ToastType.success,
-        );
-        await _loadSources();
-      } else {
-        _toast(
-          title: res?.message ?? 'Сессия не найдена в браузерах',
-          description: 'Войдите на сайт lib.social в браузере и повторите попытку',
+          title: res?.message ?? session.notFound(source: provider),
+          description: session.fallbackHint(site: socialLib ? 'lib.social' : 'simkl.com'),
           type: ToastType.warning,
         );
       }
     } catch (e) {
-      _toast(
-        title: t.toast.actionFailed,
-        description: e.toString(),
-        type: ToastType.error,
-      );
+      if (!automatic) {
+        _toast(
+          title: t.toast.actionFailed,
+          description: errorMessage(e, t.locale),
+          type: ToastType.error,
+        );
+      }
     } finally {
       if (mounted) {
-        setState(() => _detectingSocialLib = false);
+        setState(() {
+          _detectingSocialLib = false;
+          _detectingSimkl = false;
+        });
       }
     }
   }
 
-  Future<void> _handleDetectSimklSession(Translations t) async {
-    setState(() => _detectingSimkl = true);
-    try {
-      final res = await ref.read(apiClientProvider).detectSimklBrowserSession();
-      if (res != null && res.success) {
-        _toast(
-          title: 'Авторизация Simkl успешно подхвачена из браузера',
-          description: t.toast.descSaved,
-          type: ToastType.success,
-        );
-        await _loadSources();
-      } else {
-        _toast(
-          title: res?.message ?? 'Сессия Simkl не найдена в браузерах',
-          description: 'Войдите на simkl.com в браузере и повторите попытку',
-          type: ToastType.warning,
-        );
-      }
-    } catch (e) {
-      _toast(
-        title: t.toast.actionFailed,
-        description: e.toString(),
-        type: ToastType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _detectingSimkl = false);
-      }
-    }
+  Future<void> _refreshSessionSource(TsundokuApi api, String sourceId) async {
+    final refreshed = await api.getSources();
+    final session = refreshed.where((source) => source.id == sourceId).firstOrNull;
+    if (!mounted || session == null) return;
+    setState(() {
+      _sources = [
+        for (final source in _sources)
+          if (source.id != sourceId)
+            source
+          else if (sourceId == 'sociallib')
+            source.copyWith(
+              hasKey: session.hasKey,
+              maskedKey: session.maskedKey,
+              hasSession: session.hasSession,
+              maskedSession: session.maskedSession,
+              userId: session.userId,
+            )
+          else
+            source.copyWith(hasSession: session.hasSession, maskedSession: session.maskedSession),
+      ];
+    });
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -658,44 +743,41 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final offlineState = ref.watch(offlineModeProvider);
-    final proxyReady = _proxyUrlController.text.trim().isNotEmpty;
-
-    final filteredSources = _sources.where((s) {
+    final visibleSources = _sources.where((s) {
+      if (s.id == 'offline' || s.id.startsWith('offline:')) return false;
       if (_sourceKindFilter == 'api' && s.isScraper) return false;
       if (_sourceKindFilter == 'scraper' && !s.isScraper) return false;
-      if (_selectedTypeFilter != 'all' && !s.mediaTypes.contains(_selectedTypeFilter)) {
+      if (_selectedTypeFilter != 'all' &&
+          !s.mediaTypes.contains(_selectedTypeFilter)) {
         return false;
       }
       return true;
     }).toList();
+    final filteredSources = [
+      ...visibleSources.where((s) => s.isEnabled),
+      ...visibleSources.where((s) => !s.isEnabled),
+    ];
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── 1. Local Offline Databases (Layer 0) ──────────────────────────
-              _buildOfflineDatabasesBlock(t, theme, offlineState),
-              const SizedBox(height: 24),
-
-              // ── 2. Network & Proxy Block ──────────────────────────────────────
-              _buildProxyBlock(t, theme, proxyReady),
-              const SizedBox(height: 24),
-
-              // ── 3. Sources Section Header & Controls ──────────────────────────
-              _buildSourcesHeader(t, theme),
-              const SizedBox(height: 16),
-
-              // ── 4. Sources List ───────────────────────────────────────────────
-              _buildSourcesList(t, theme, filteredSources, proxyReady),
-            ],
-          ),
-        ),
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_showsNetwork) ...[
+            _buildOfflineDatabasesBlock(t, theme, ref.watch(offlineModeProvider)),
+            const Divider(height: 32),
+            _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
+          ],
+          if (widget.section == SourcesTabSection.all)
+            const SizedBox(height: 24),
+          if (_showsProviders) ...[
+            _buildSourcesHeader(t, theme),
+            const SizedBox(height: 16),
+            if (!_showsNetwork && _proxyLoadError != null)
+              _buildLoadError(_proxyLoadError!, t, _loadProxySettings),
+            _buildSourcesList(t, theme, filteredSources, _proxySettings?.proxyUrl.isNotEmpty == true),
+          ],
+        ],
       ),
     );
   }
@@ -770,7 +852,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                                   border: Border.all(color: const Color(0x4D6366F1)),
                                 ),
                                 child: Text(
-                                  '$totalTitles тайтлов',
+                                  t.settingsModal.sources.offline.titleCount(count: totalTitles),
                                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFA5B4FC)),
                                 ),
                               ),
@@ -831,7 +913,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           ),
 
           // Offline Autonomy Mode Toggle (if databases exist)
-          if (offlineState.hasDatabases) ...[
+          if (offlineState.hasDatabases || databases.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -881,7 +963,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   _buildSwitch(
                     value: offlineState.isOffline,
                     activeColor: const Color(0xFFD97706),
-                    disabled: _offlineModeToggling,
+                    disabled: _offlineModeToggling || offlineState.loading,
                     onChanged: (_) => _handleToggleOfflineMode(t),
                   ),
                 ],
@@ -916,6 +998,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           ],
 
           // Databases Grid
+          if (_offlineLoadError case final error?)
+            _buildLoadError(error, t, _loadOfflineDatabases)
+          else if (!_showsProviders && _sourcesError != null)
+            _buildLoadError(_sourcesError!, t, () => _loadSources()),
           if (databases.isNotEmpty) ...[
             const SizedBox(height: 16),
             LayoutBuilder(
@@ -966,13 +1052,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildDatabaseCard(OfflineDatabaseStatusDto db, Translations t, TsundokuTheme theme) {
+    final id = 'offline:${db.fileName}';
+    final source = _sources.where((item) => item.id == id).firstOrNull;
+    final isEnabled = _pendingEnabled[id] ?? source?.isEnabled;
     return _HoverSurfaceCard(
       padding: const EdgeInsets.all(12),
       borderRadius: 12,
       color: const Color(0x08FFFFFF),
-      hoverColor: const Color(0x0DFFFFFF),
+      hoverColor: Theme.of(context).hoverColor,
       borderColor: const Color(0x1AFFFFFF),
-      hoverBorderColor: const Color(0x33FFFFFF),
+      hoverBorderColor: TsundokuTheme.of(context).borderHover,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1001,17 +1090,19 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 ),
               ),
               _buildSwitch(
-                value: db.isActive,
+                value: isEnabled ?? false,
                 activeColor: const Color(0xFF059669),
-                disabled: _offlineDbToggling == db.fileName,
-                onChanged: (val) => _handleToggleOfflineDb(db.fileName, val, t),
+                disabled: source == null || _pendingEnabled.isNotEmpty || _sourcesLoading,
+                onChanged: (_) {
+                  if (source != null) _handleToggleSource(source, t);
+                },
               ),
             ],
           ),
           Row(
             children: [
               Text(
-                '${db.totalTitles} тайтлов',
+                t.settingsModal.sources.offline.titleCount(count: db.totalTitles),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white),
               ),
               const SizedBox(width: 6),
@@ -1059,7 +1150,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       ),
                     ),
                   )
-                else if (db.isActive && widget.onTestSearch != null)
+                else if (isEnabled == true && widget.onTestSearch != null)
                   InkWell(
                     onTap: () => widget.onTestSearch!('offline:${db.fileName}', db.type),
                     borderRadius: BorderRadius.circular(6),
@@ -1084,187 +1175,190 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
+  Widget _buildLoadError(String message, Translations t, VoidCallback retry) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12)),
+        TextButton(onPressed: retry, child: Text(t.common.retry)),
+      ],
+    );
+  }
+
   Widget _buildProxyBlock(Translations t, TsundokuTheme theme, bool proxyReady) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.borderSubtle),
+              ),
+              alignment: Alignment.center,
+              child: Icon(LucideIcons.globe, size: 20, color: theme.accentSoft),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        t.settingsModal.sources.proxy.title,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      if (_proxySettings?.enabled == true && proxyReady)
+                        TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text(t.settingsModal.sources.proxy.enabledLabel)),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t.settingsModal.sources.proxy.description,
+                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _buildSwitch(
+              value: _proxyEnabled,
+              activeColor: theme.accent,
+              disabled: _proxySettings == null,
+              onChanged: (val) => setState(() => _proxyEnabled = val),
+            ),
+          ],
+        ),
+        if (_proxyLoadError case final error?)
+          _buildLoadError(error, t, _loadProxySettings)
+        else if (_proxySettings == null)
+          const LinearProgressIndicator()
+        else ...[
+          const SizedBox(height: 16),
+          Text(
+            t.settingsModal.sources.proxy.urlLabel,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          TsundokuTextField(
+            controller: _proxyUrlController,
+            onChanged: (_) => _editProxy(),
+            placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
+          ),
+          const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.borderSubtle),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.settingsModal.sources.proxy.usernameLabel,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    TsundokuTextField(
+                      controller: _proxyUsernameController,
+                      onChanged: (_) => _editProxy(),
+                    ),
+                  ],
                 ),
-                alignment: Alignment.center,
-                child: Icon(LucideIcons.globe, size: 20, color: theme.accentSoft),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          t.settingsModal.sources.proxy.title,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        if (_proxySettings?.enabled == true && proxyReady)
-                          const TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text('Прокси включен')),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
                     Text(
-                      t.settingsModal.sources.proxy.description,
-                      style: TextStyle(fontSize: 12, color: theme.textMuted),
+                      t.settingsModal.sources.proxy.passwordLabel,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    TsundokuTextField(
+                      controller: _proxyPasswordController,
+                      obscureText: true,
+                      onChanged: (_) => _editProxy(password: true),
+                      placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              _buildSwitch(
-                value: _proxyEnabled,
-                activeColor: theme.accent,
-                onChanged: (val) => setState(() => _proxyEnabled = val),
-              ),
             ],
           ),
-          if (_proxyLoadError != null)
+          if (_proxySettings?.hasPassword == true && !_proxyPasswordDirty)
             Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_proxyLoadError!, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12)),
-            )
-          else ...[
-            const SizedBox(height: 16),
-            Text(
-              t.settingsModal.sources.proxy.urlLabel,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.settingsModal.sources.proxy.passwordStoredHint,
+                style: TextStyle(fontSize: 10, color: theme.textMuted),
+              ),
             ),
-            const SizedBox(height: 6),
-            TsundokuTextField(
-              controller: _proxyUrlController,
-              onChanged: (_) => setState(() {}),
-              placeholder: t.settingsModal.sources.proxy.urlPlaceholder,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.settingsModal.sources.proxy.usernameLabel,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
-                      ),
-                      const SizedBox(height: 6),
-                      TsundokuTextField(
-                        controller: _proxyUsernameController,
-                      ),
-                    ],
-                  ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _testingProxy || _savingProxy || !proxyReady ? null : () => _handleTestProxy(t),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.settingsModal.sources.proxy.passwordLabel,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
-                      ),
-                      const SizedBox(height: 6),
-                      TsundokuTextField(
-                        controller: _proxyPasswordController,
-                        obscureText: true,
-                        onChanged: (_) => _proxyPasswordDirty = true,
-                        placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (_proxySettings?.hasPassword == true && !_proxyPasswordDirty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  t.settingsModal.sources.proxy.passwordStoredHint,
-                  style: TextStyle(fontSize: 10, color: theme.textMuted),
+                icon: _testingProxy
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.refreshCw, size: 13),
+                label: Text(
+                  _testingProxy
+                      ? t.settingsModal.sources.proxy.testing
+                      : t.settingsModal.sources.proxy.testButton,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _testingProxy || !proxyReady ? null : () => _handleTestProxy(t),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
-                  icon: _testingProxy
-                      ? const SizedBox(
-                          width: 13,
-                          height: 13,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(LucideIcons.refreshCw, size: 13),
-                  label: Text(
-                    _testingProxy
-                        ? t.settingsModal.sources.proxy.testing
-                        : t.settingsModal.sources.proxy.testButton,
-                    style: const TextStyle(fontSize: 12),
+              ElevatedButton.icon(
+                onPressed: _proxyMutationBusy || !_hasProxyEdits ? null : () => _handleSaveProxy(t),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                icon: const Icon(LucideIcons.check, size: 13),
+                label: Text(
+                  _savingProxy
+                      ? t.settingsModal.sources.proxy.saving
+                      : t.settingsModal.sources.proxy.saveButton,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (_proxyTestResult != null)
+                TsundokuBadge(
+                  tone: _proxyTestResult!.success ? BadgeTone.success : BadgeTone.danger,
+                  size: BadgeSize.sm,
+                  child: Text(
+                    _proxyTestResult!.success
+                        ? '${_proxyTestResult!.message} · ${t.settingsModal.sources.proxy.latency(value: _proxyTestResult!.latencyMs)}'
+                        : _proxyTestResult!.message,
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: _savingProxy ? null : () => _handleSaveProxy(t),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.accent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
-                  icon: const Icon(LucideIcons.check, size: 13),
-                  label: Text(
-                    _savingProxy
-                        ? t.settingsModal.sources.proxy.saving
-                        : t.settingsModal.sources.proxy.saveButton,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                if (_proxyTestResult != null)
-                  TsundokuBadge(
-                    tone: _proxyTestResult!.success ? BadgeTone.success : BadgeTone.danger,
-                    size: BadgeSize.sm,
-                    child: Text(
-                      _proxyTestResult!.success
-                          ? '${_proxyTestResult!.message} · ${_proxyTestResult!.latencyMs} мс'
-                          : _proxyTestResult!.message,
-                    ),
-                  ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -1275,7 +1369,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       spacing: 16,
       runSpacing: 12,
       children: [
-        Column(
+        if (!widget.embedded) Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1296,6 +1390,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           children: [
             // Pill Switcher: API vs Scrapers
             TsundokuSegmentedControl<String>(
+              animateSelection: false,
               value: _sourceKindFilter,
               options: [
                 SegmentedOption(
@@ -1352,7 +1447,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     List<SourceInfo> filteredSources,
     bool proxyReady,
   ) {
-    if (_sourcesLoading) {
+    if ((!_providersStarted || _sourcesLoading) && _sources.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(40),
@@ -1361,15 +1456,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     }
 
-    if (_sourcesError != null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0x1AF43F5E),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(_sourcesError!, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 13)),
-      );
+    if (_sourcesError case final error? when _sources.isEmpty) {
+      return _buildLoadError(error, t, () => _loadSources());
     }
 
     if (filteredSources.isEmpty && _sourceKindFilter == 'scraper') {
@@ -1414,7 +1502,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final source = filteredSources[index];
-        return _buildSourceCard(source, t, theme, proxyReady);
+        return KeyedSubtree(
+          key: ValueKey(source.id),
+          child: _buildSourceCard(source, t, theme, proxyReady),
+        );
       },
     );
   }
@@ -1426,17 +1517,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     bool proxyReady,
   ) {
     final sTheme = _sourceTheme(source.id, theme);
-    final isToggling = _togglingSource == source.id;
-    final isTesting = _testingSource == source.id;
+    final pendingEnabled = _pendingEnabled[source.id];
+    final isTesting = _testingSources.contains(source.id);
     final testRes = _testResults[source.id];
-    final isProxied = source.isProxied == true;
-    final togglingProxy = _togglingProxySource == source.id;
+    final pendingProxy = _pendingProxied;
+    final togglingProxy = pendingProxy?.id == source.id;
+    final isProxied = togglingProxy ? pendingProxy!.value : source.isProxied == true;
 
     return _HoverSurfaceCard(
       padding: const EdgeInsets.all(16),
       borderRadius: 12,
       color: const Color(0x05FFFFFF),
-      hoverColor: const Color(0x0AFFFFFF),
+      hoverColor: Theme.of(context).hoverColor,
       borderColor: sTheme.border,
       hoverBorderColor: sTheme.accent.withValues(alpha: 0.45),
       child: Column(
@@ -1477,10 +1569,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             child: Text(t.settingsModal.sources.scraperBadge),
                           )
                         else if (source.id == 'sociallib')
-                          const TsundokuBadge(
+                          TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text('Опциональный токен (18+ / закладки)'),
+                            child: Text(t.settingsModal.sources.browserSession.socialLibTokenBadge),
                           )
                         else if (source.optionalApiKey && !source.requiresApiKey)
                           TsundokuBadge(
@@ -1499,10 +1591,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             ),
                           ),
                           if (source.id == 'simkl' && source.hasSession)
-                            const TsundokuBadge(
+                            TsundokuBadge(
                               tone: BadgeTone.success,
                               size: BadgeSize.sm,
-                              child: Text('Сессия активна'),
+                              child: Text(t.settingsModal.sources.browserSession.active),
                             ),
                         ]
                         else
@@ -1549,7 +1641,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   if (source.id != 'offline') ...[
                     // Proxy toggle button
                     OutlinedButton.icon(
-                      onPressed: !proxyReady || togglingProxy ? null : () => _handleToggleSourceProxy(source, t),
+                      onPressed: !proxyReady || _proxyMutationBusy ? null : () => _handleToggleSourceProxy(source, t),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: isProxied ? const Color(0x26059669) : Colors.transparent,
                         side: BorderSide(color: isProxied ? const Color(0x4D059669) : const Color(0x1AFFFFFF)),
@@ -1590,9 +1682,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
                   // Master toggle switch
                   _buildSwitch(
-                    value: source.isEnabled,
+                    value: pendingEnabled ?? source.isEnabled,
                     activeColor: const Color(0xFF6366F1),
-                    disabled: isToggling,
+                    disabled: _pendingEnabled.isNotEmpty || _sourcesLoading,
                     onChanged: (_) => _handleToggleSource(source, t),
                   ),
                 ],
@@ -1664,6 +1756,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildKeyForm(SourceInfo source, Translations t, TsundokuTheme theme) {
+    final isLocalServer = ref.watch(serverConnectionsProvider).isLocalServer;
+    final session = t.settingsModal.sources.browserSession;
     if (source.id == 'sociallib') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1675,7 +1769,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 children: [
                   const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
                   const SizedBox(width: 6),
-                  const Text('Сессия активна: ', style: TextStyle(fontSize: 12, color: Color(0xFF34D399))),
+                  Text('${session.active}: ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
                   Text(source.maskedKey!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
                 ],
               ),
@@ -1684,14 +1778,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Ключ не требуется для поиска. Авторизация нужна только для каталога 18+ и личных закладок.',
+                session.socialLibHint,
                 style: TextStyle(fontSize: 12, color: theme.textMuted),
               ),
             ),
           Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _detectingSocialLib ? null : () => _handleDetectSocialLibSession(t),
+              if (isLocalServer) OutlinedButton.icon(
+                onPressed: _detectingSocialLib || _detectingSimkl || _savingKey == source.id
+                    ? null
+                    : () => _detectBrowserSession(source.id, t),
                 style: OutlinedButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1699,19 +1795,19 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 icon: _detectingSocialLib
                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(LucideIcons.refreshCw, size: 13),
-                label: const Text('Подхватить сессию из браузера', style: TextStyle(fontSize: 12)),
+                label: Text(session.detect, style: const TextStyle(fontSize: 12)),
               ),
-              const SizedBox(width: 8),
+              if (isLocalServer) const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: () => setState(() => _showSocialLibManualToken = !_showSocialLibManualToken),
                 icon: const Icon(LucideIcons.key, size: 13),
-                label: const Text('Ввести токен вручную', style: TextStyle(fontSize: 12)),
+                label: Text(session.manualInput, style: const TextStyle(fontSize: 12)),
               ),
             ],
           ),
           if (_showSocialLibManualToken) ...[
             const SizedBox(height: 8),
-            _buildStandardKeyInput(source, t, theme, 'Bearer-токен (accessToken с lib.social)'),
+            _buildStandardKeyInput(source, t, theme, session.socialLibToken),
           ],
         ],
       );
@@ -1728,7 +1824,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 children: [
                   const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
                   const SizedBox(width: 6),
-                  const Text('Сессия Simkl активна: ', style: TextStyle(fontSize: 12, color: Color(0xFF34D399))),
+                  Text('${session.activeFor(source: 'Simkl')} ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
                   Text(source.maskedSession!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
                 ],
               ),
@@ -1737,14 +1833,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Авторизуйтесь на simkl.com в браузере, чтобы подхватить токен сессии автоматически.',
+                session.simklHint,
                 style: TextStyle(fontSize: 12, color: theme.textMuted),
               ),
             ),
           Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _detectingSimkl ? null : () => _handleDetectSimklSession(t),
+              if (isLocalServer) OutlinedButton.icon(
+                onPressed: _detectingSocialLib || _detectingSimkl
+                    ? null
+                    : () => _detectBrowserSession(source.id, t),
                 style: OutlinedButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1753,14 +1851,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(LucideIcons.refreshCw, size: 13),
                 label: Text(
-                  source.hasSession ? 'Обновить сессию из браузера' : 'Подхватить сессию из браузера',
+                  source.hasSession ? session.refresh : session.detect,
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _buildStandardKeyInput(source, t, theme, 'Client ID simkl.com'),
+          _buildStandardKeyInput(source, t, theme, session.simklClientId),
         ],
       );
     }
@@ -1783,7 +1881,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (source.maskedKey != null) ...[
+        if (source.hasKey && source.maskedKey != null) ...[
           Row(
             children: [
               Text(t.settingsModal.sources.currentKeyColon, style: TextStyle(fontSize: 11, color: theme.textMuted)),
@@ -1815,7 +1913,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
             const SizedBox(width: 8),
             ElevatedButton.icon(
-              onPressed: isSaving ? null : () => _handleSaveKey(source.id, t),
+              onPressed: _savingKey.isNotEmpty || (source.id == 'sociallib' && _detectingSocialLib)
+                  ? null
+                  : () => _handleSaveKey(source.id, t),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0x266366F1),
                 foregroundColor: const Color(0xFFC7D2FE),
@@ -1852,37 +1952,41 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     required ValueChanged<bool> onChanged,
     bool disabled = false,
   }) {
-    return GestureDetector(
-      onTap: disabled ? null : () => onChanged(!value),
-      child: Opacity(
-        opacity: disabled ? 0.5 : 1.0,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          width: 44,
-          height: 24,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            color: value ? activeColor : const Color(0x1AFFFFFF),
-            border: Border.all(
-              color: value ? activeColor.withAlpha(200) : const Color(0x1AFFFFFF),
-            ),
-          ),
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 18,
-            height: 18,
+    return Semantics(
+      toggled: value,
+      enabled: !disabled,
+      child: GestureDetector(
+        onTap: disabled ? null : () => onChanged(!value),
+        child: Opacity(
+          opacity: disabled ? 0.5 : 1.0,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            width: 44,
+            height: 24,
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: value ? Colors.white : const Color(0xFF94A3B8),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(60),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(12),
+              color: value ? activeColor : const Color(0x1AFFFFFF),
+              border: Border.all(
+                color: value ? activeColor.withAlpha(200) : const Color(0x1AFFFFFF),
+              ),
+            ),
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: value ? Colors.white : const Color(0xFF94A3B8),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(60),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

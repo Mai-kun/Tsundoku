@@ -1,10 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "update").
 ///
-/// Вкладка «Обновление»:
-/// - Проверка наличия обновлений приложения (checkAppUpdate).
-/// - Отображение текущей версии, новой версии (current → latest), release notes.
-/// - Живой прогресс-бар скачивания/распаковки (GET /api/system/updates/progress каждые 200 мс),
-///   автообновление в 1 клик (applyAppUpdate) и ожидание перезапуска бэкенда (waitForBackendRestart).
+/// Check releases, poll installation progress, and wait for the server to restart after applying an update.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +14,50 @@ import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/app_version.dart';
+import '../settings_layout.dart';
+
+final _updateCheckProvider =
+    NotifierProvider<_UpdateCheckCache, UpdateCheckResult?>(
+      _UpdateCheckCache.new,
+      dependencies: [apiClientProvider, appVersionProvider],
+    );
+
+class _UpdateCheckCache extends Notifier<UpdateCheckResult?> {
+  Future<UpdateCheckResult>? _pending;
+
+  @override
+  UpdateCheckResult? build() {
+    ref.watch(apiClientProvider);
+    _pending = null;
+    return null;
+  }
+
+  Future<UpdateCheckResult> check() {
+    final api = ref.read(apiClientProvider);
+    return _pending ??= api
+        .checkAppUpdate()
+        .then((result) {
+          if (ref.mounted && identical(api, ref.read(apiClientProvider))) {
+            state = result;
+            ref
+                .read(appVersionProvider.notifier)
+                .setConfirmedVersion(result.currentVersion);
+          }
+          return result;
+        })
+        .whenComplete(() {
+          if (ref.mounted && identical(api, ref.read(apiClientProvider))) {
+            _pending = null;
+          }
+        });
+  }
+}
 
 class UpdateTab extends ConsumerStatefulWidget {
-  const UpdateTab({super.key});
+  const UpdateTab({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<UpdateTab> createState() => _UpdateTabState();
@@ -31,16 +66,38 @@ class UpdateTab extends ConsumerStatefulWidget {
 class _UpdateTabState extends ConsumerState<UpdateTab> {
   static const Duration _progressPollInterval = Duration(milliseconds: 200);
 
-  UpdateCheckResult? _updateCheck;
-  UpdateInstallProgress? _installProgress;
+  late TsundokuApi _api;
+  final _installProgress = ValueNotifier<UpdateInstallProgress?>(null);
   String? _applyError;
   bool _isChecking = false;
+  bool _checkFailed = false;
   bool _isApplying = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _handleCheckUpdate());
+    _api = ref.read(apiClientProvider);
+    ref.listenManual(apiClientProvider, (_, api) {
+      _api = api;
+      setState(() {
+        _isChecking = false;
+        _checkFailed = false;
+        _isApplying = false;
+        _applyError = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(api, _api)) _handleCheckUpdate();
+      });
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _handleCheckUpdate();
+    });
+  }
+
+  @override
+  void dispose() {
+    _installProgress.dispose();
+    super.dispose();
   }
 
   void _toast({
@@ -49,118 +106,132 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     ToastType type = ToastType.info,
   }) {
     if (!mounted) return;
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   Future<void> _handleCheckUpdate() async {
-    if (_isChecking) return;
-    setState(() => _isChecking = true);
+    if (_isChecking || _isApplying) return;
+    final api = _api;
+    setState(() {
+      _isChecking = true;
+      _checkFailed = false;
+    });
     try {
-      final res = await ref.read(apiClientProvider).checkAppUpdate();
-      if (mounted) {
-        ref
-            .read(appVersionProvider.notifier)
-            .setConfirmedVersion(res.currentVersion);
-        setState(() => _updateCheck = res);
-      }
+      await ref.read(_updateCheckProvider.notifier).check();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || !identical(api, _api)) return;
+      setState(() => _checkFailed = true);
       final t = ref.read(tProvider);
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isChecking = false);
+      if (mounted && identical(api, _api)) {
+        setState(() => _isChecking = false);
+      }
     }
   }
 
   Future<void> _handleApplyUpdate() async {
-    if (_isApplying) return;
+    if (_isApplying || _isChecking) return;
+    final update = ref.read(_updateCheckProvider);
+    if (update == null || !update.isUpdateAvailable || !update.canSelfUpdate) {
+      return;
+    }
+    _installProgress.value = null;
     setState(() {
       _isApplying = true;
       _applyError = null;
-      _installProgress = UpdateInstallProgress(
-        stage: 'downloading',
-        bytesReceived: 0,
-        totalBytes: _updateCheck?.assetSizeBytes,
-        percent: 0,
-      );
     });
-    final api = ref.read(apiClientProvider);
+    final api = _api;
+    final restart = ref.read(serverRestartProvider.notifier);
     final t = ref.read(tProvider);
+
+    bool isCurrentSession() => mounted && identical(api, _api);
 
     try {
       await api.applyAppUpdate();
-      if (!mounted) return;
-
-      while (mounted) {
+      var consecutivePollFailures = 0;
+      while (isCurrentSession()) {
+        UpdateInstallProgress? progress;
         try {
-          final progress = await api.getUpdateProgress();
-          if (!mounted) return;
-          setState(() => _installProgress = progress);
-
-          if (progress.stage == 'failed') {
-            final msg = (progress.errorMessage != null &&
-                    progress.errorMessage!.trim().isNotEmpty)
-                ? progress.errorMessage!.trim()
-                : t.toast.actionFailed;
-            setState(() {
-              _applyError = msg;
-              _isApplying = false;
-            });
-            return;
-          }
-
-          if (progress.stage == 'restarting' || progress.stage == 'idle') {
-            break;
-          }
+          progress = await api.getUpdateProgress();
+          consecutivePollFailures = 0;
         } catch (_) {
-          // Connection dropped because backend started restarting.
+          consecutivePollFailures++;
+        }
+        if (!isCurrentSession()) return;
+        if (progress?.stage == 'failed') {
+          final message = progress?.errorMessage?.trim();
+          setState(() {
+            _applyError = message == null || message.isEmpty
+                ? t.toast.actionFailed
+                : message;
+          });
+          return;
+        }
+        if (progress?.stage == 'idle') break;
+        if (progress != null) _publishProgress(progress);
+        if (progress?.stage == 'restarting' || consecutivePollFailures >= 3) {
+          if (progress?.stage == 'restarting') {
+            _toast(
+              title: t.settingsModal.update.appliedToast,
+              description: t.toast.descActionDone,
+              type: ToastType.info,
+            );
+          }
+          await waitForBackendRestart(
+            api,
+            true,
+            onRestartingChange: restart.setRestarting,
+          );
           break;
         }
-
         await Future<void>.delayed(_progressPollInterval);
       }
 
-      if (!mounted) return;
-      _toast(
-        title: t.settingsModal.update.appliedToast,
-        description: t.toast.descActionDone,
-        type: ToastType.info,
-      );
-
-      await waitForBackendRestart(
-        api,
-        true,
-        onRestartingChange: (val) {
-          if (mounted) {
-            ref.read(serverRestartProvider.notifier).setRestarting(val);
-          }
-        },
-      );
-
-      if (!mounted) return;
+      if (!isCurrentSession()) return;
+      final installed = await ref.read(_updateCheckProvider.notifier).check();
+      if (!isCurrentSession()) return;
+      final version = _normalizeVersionTag(installed.currentVersion);
+      if (version.isEmpty ||
+          version == _normalizeVersionTag(update.currentVersion)) {
+        setState(() {
+          _applyError = t.settingsModal.update.runningVersionDidNotChange;
+        });
+        return;
+      }
       _toast(
         title: t.settingsModal.update.restartedToast,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
-      await _handleCheckUpdate();
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _applyError = e.toString());
+      if (!isCurrentSession()) return;
+      setState(() => _applyError = errorMessage(e, t.locale));
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isApplying = false);
+      if (isCurrentSession()) setState(() => _isApplying = false);
     }
+  }
+
+  void _publishProgress(UpdateInstallProgress progress) {
+    final current = _installProgress.value;
+    if (current?.stage == progress.stage &&
+        current?.bytesReceived == progress.bytesReceived &&
+        current?.totalBytes == progress.totalBytes &&
+        current?.percent == progress.percent) {
+      return;
+    }
+    _installProgress.value = progress;
   }
 
   String _resolveStageLabel(Translations t, String stage) {
@@ -172,7 +243,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     };
   }
 
-  String _formatProgressMetrics(Translations t, UpdateInstallProgress progress) {
+  String _formatProgressMetrics(
+    Translations t,
+    UpdateInstallProgress progress,
+  ) {
     final pct = '${progress.percent.clamp(0, 100)}%';
     if (progress.totalBytes != null && progress.totalBytes! > 0) {
       final received = formatLocalizedFileSize(t, progress.bytesReceived);
@@ -221,140 +295,117 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       return (body: '', compareUrl: null);
     }
     String? compareUrl;
-    final cleaned = raw
-        .replaceAllMapped(_fullChangelogLineRe, (m) {
-          compareUrl ??= m.group(1)?.trim();
-          return '';
-        })
-        .trim();
+    final cleaned = raw.replaceAllMapped(_fullChangelogLineRe, (m) {
+      compareUrl ??= m.group(1)?.trim();
+      return '';
+    }).trim();
     return (body: cleaned, compareUrl: compareUrl);
   }
 
   static String _normalizeVersionTag(String raw) =>
       raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
 
-  String _fallbackChangelog(Translations t, String version) {
-    final isRu = t.$meta.locale == AppLocale.ru;
-    final normalized = _normalizeVersionTag(version);
-    final known = _knownVersionNotes(normalized, isRu: isRu);
-    if (known != null) return known;
+  static final _stableVersionPattern = RegExp(r'^\d+\.\d+\.\d+$');
 
-    if (isRu) {
-      return '''
-### Ключевые возможности v$normalized
-- **Нативный стек (.NET 10 NativeAOT + Flutter Desktop)** — быстрый старт, низкое потребление памяти и плавный интерфейс
-- **Единый файл настроек (`settings.jsonc`)** — перенос конфигурации, прокси и пресетов импорта между устройствами
-- **Гранулярные API-токены и режимы доступа** — права на чтение/запись/удаление, allow/deny-скоупы и защита локальных подключений
-- **Управление хранилищем и кэшем** — перенос базы, обложек и логов с чекпоинтом WAL и мгновенная очистка кэша поиска
-- **Автообновление в 1 клик** — потоковое скачивание архива с живым прогресс-баром и сохранением пользовательских данных''';
-    }
-    return '''
-### Key highlights in v$normalized
-- **Native stack (.NET 10 NativeAOT + Flutter Desktop)** — fast startup, low memory footprint, and smooth desktop UI
-- **Unified configuration (`settings.jsonc`)** — portable settings, proxy rules, and import presets across devices
-- **Granular API tokens & access policies** — read/write/delete permissions, endpoint allow/deny scopes, and IP access modes
-- **Storage & search cache controls** — safe data migration with WAL checkpointing and one-click search cache cleanup
-- **One-click self-update** — streamed archive download with live progress and full user data preservation''';
+  static String? _stableVersion(String? raw) {
+    final normalized = _normalizeVersionTag(raw ?? '');
+    if (!_stableVersionPattern.hasMatch(normalized)) return null;
+    return normalized.split('.').map(BigInt.parse).join('.');
   }
 
-  static String? _knownVersionNotes(String version, {required bool isRu}) {
-    if (isRu) {
-      return switch (version) {
-        '0.3.3' => '''
-### Новое
-- **Двухэтапный импорт с выбором списков** — загрузка реальных папок и категорий из AniList, MangaLib, Steam и Anixart с предпросмотром до сохранения
-- **Локальные коллекции Steam и резолв ссылок** — поддержка `steamcommunity.com/id/...`, vanity-ников и автоматическая группировка по времени игры
-### Улучшения
-- **Мгновенное отображение текущей версии** — устранено мигание версии при открытии настроек обновлений
-- **Форматированный Changelog** — структурированное отображение изменений по секциям и история релизов
-### Исправления
-- **Импорт AniList по никнейму** — корректный разбор списков манги, ранобэ (`NOVEL` → Книги), ваншотов и таймаутов API
-- **Парсинг оценок Anixart CSV** — поддержка оценок формата `3 из 5` и многострочных альтернативных названий''',
-        '0.3.2' => '''
-### Улучшения
-- **Кросс-провайдерное обогащение импорта** — двухфазный поиск метаданных и обложек в `BatchImportEnrichmentJob`
-- **Надёжность фоновых задач и SocialLib** — исправлена обработка SlashLib/HentaiLib и живое обновление прогресса через SSE''',
-        '0.3.1' => '''
-### Новое
-- **Потоковое скачивание обновлений** — отображение точного размера пакета в МБ и этапов установки
-### Исправления
-- **Перенос хранилища и перезапуск Windows** — безопасный WAL-чекпоинт SQLite перед миграцией и корректный рестарт UI''',
-        '0.3.0' => '''
-### Новое
-- **Интерактивное окно предпросмотра импорта** — фильтрация, поиск и выборочное сохранение тайтлов
-### Улучшения
-- **Быстрая проверка обновлений GitHub** — оптимизированы таймауты и автоопределение профиля MangaLib''',
-        _ => null,
-      };
+  static int _compareVersions(String first, String second) {
+    final a = first.split('.');
+    final b = second.split('.');
+    for (var i = 0; i < a.length; i++) {
+      final order = BigInt.parse(a[i]).compareTo(BigInt.parse(b[i]));
+      if (order != 0) return order;
     }
-    return switch (version) {
-      '0.3.3' => '''
-### New
-- **Two-stage import with list selection** — fetch real lists and categories from AniList, MangaLib, Steam, and Anixart with preview before saving
-- **Local Steam collections & URL resolution** — support for `steamcommunity.com/id/...`, vanity usernames, and playtime grouping
-### Improvements
-- **Instant app version display** — eliminated version flicker when opening Updates settings
-- **Formatted Changelog** — structured release notes with sections and release history
-### Fixes
-- **AniList profile import** — fixed parsing of manga, light novels (`NOVEL` → Books), one-shots, and API timeouts
-- **Anixart CSV score parsing** — support for `3 из 5` ratings and multiline alternative titles''',
-      '0.3.2' => '''
-### Improvements
-- **Cross-provider import enrichment** — two-phase metadata and cover matching in `BatchImportEnrichmentJob`
-- **Background jobs & SocialLib reliability** — fixed SlashLib/HentaiLib enrichment and live SSE progress updates''',
-      '0.3.1' => '''
-### New
-- **Streamed update downloads** — live MB progress and stage indicators during self-update
-### Fixes
-- **Storage migration & Windows restart** — safe SQLite WAL checkpointing before migration and clean UI restart''',
-      '0.3.0' => '''
-### New
-- **Interactive import preview modal** — filtering, search, and selective commit before saving
-### Improvements
-- **Faster GitHub update checks** — tighter timeouts and smoother MangaLib session detection''',
-      _ => null,
-    };
+    return 0;
+  }
+
+  static Map<String, ReleaseEntry> _publishedReleases(
+    UpdateCheckResult update,
+  ) {
+    final releases = <String, ReleaseEntry>{};
+
+    void addRelease(ReleaseEntry release) {
+      final version = _stableVersion(release.tagName);
+      if (version == null) return;
+      final previous = releases[version];
+      final previousNotes = previous?.notes;
+      releases[version] = ReleaseEntry(
+        tagName: 'v$version',
+        title: previous?.title ?? release.title,
+        notes: previousNotes?.trim().isNotEmpty == true
+            ? previousNotes
+            : release.notes,
+        publishedAt: previous?.publishedAt ?? release.publishedAt,
+        releaseUrl: previous?.releaseUrl ?? release.releaseUrl,
+      );
+    }
+
+    for (final release in update.releases) {
+      addRelease(release);
+    }
+
+    final latest = _stableVersion(update.latestVersion);
+    final current = _stableVersion(update.currentVersion);
+    final urlTag = Uri.tryParse(update.releaseUrl ?? '')
+        ?.pathSegments
+        .lastOrNull;
+    final metadataVersion = update.isUpdateAvailable || latest == current
+        ? latest
+        : _stableVersion(urlTag);
+    if (metadataVersion != null &&
+        (metadataVersion == current || metadataVersion == latest)) {
+      addRelease(
+        ReleaseEntry(
+          tagName: metadataVersion,
+          title: update.releaseTitle,
+          notes: update.releaseNotes,
+          publishedAt: update.publishedAt,
+          releaseUrl: update.releaseUrl,
+        ),
+      );
+    }
+    if (latest != null) {
+      releases.putIfAbsent(latest, () => ReleaseEntry(tagName: 'v$latest'));
+    }
+    return releases;
   }
 
   Widget _buildChangelogCard(
     Translations t,
     TsundokuTheme theme,
     UpdateCheckResult? update,
-    String knownVersion,
   ) {
+    if (update == null) return const SizedBox.shrink();
     final u = t.settingsModal.update;
-    final currentVer = _normalizeVersionTag(update?.currentVersion ?? knownVersion);
-    final latestVer = update?.latestVersion?.trim();
-    final targetVer = (update != null &&
-            update.isUpdateAvailable &&
-            latestVer != null &&
-            latestVer.isNotEmpty)
-        ? _normalizeVersionTag(latestVer)
-        : currentVer;
+    final releases = _publishedReleases(update);
+    final currentVersion = _stableVersion(update.currentVersion);
+    final offeredVersion = update.isUpdateAvailable
+        ? _stableVersion(update.latestVersion)
+        : null;
+    final featuredVersion = offeredVersion ?? currentVersion;
+    final featured = releases.remove(featuredVersion);
+    final missingNotes = t.settingsModal.update.noReleaseNotes;
+    final historyLimit = offeredVersion == null && featured != null ? 4 : 5;
+    final historyItems = _buildHistoryEntries(releases)
+        .take(historyLimit)
+        .toList();
+    if (featured == null && historyItems.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-    final split = _splitCompareLink(update?.releaseNotes);
-    final hasRemoteNotes = split.body.isNotEmpty;
-    final effectiveNotes = hasRemoteNotes
-        ? split.body
-        : _fallbackChangelog(t, targetVer);
-    final releaseTitle = update?.releaseTitle?.trim();
-    final publishedFormatted = _formatPublishedDate(update?.publishedAt);
-    final versionBadge = (update != null &&
-            update.isUpdateAvailable &&
-            latestVer != null &&
-            latestVer.isNotEmpty)
-        ? latestVer
-        : 'v$currentVer';
-    final sectionHeading = (update != null && update.isUpdateAvailable)
-        ? u.changelogNewVersionTitle(version: versionBadge)
-        : u.changelogCurrentVersionTitle(version: currentVer);
-
-    final historyItems =
-        _buildHistoryEntries(t, update, targetVer).take(5).toList();
+    final split = _splitCompareLink(featured?.notes);
+    final compareUrl = split.compareUrl;
+    final releaseTitle = featured?.title?.trim();
+    final publishedFormatted = _formatPublishedDate(featured?.publishedAt);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const Divider(color: Color(0x14FFFFFF), height: 32),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -378,30 +429,35 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                     ),
                   ],
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: theme.accent.withAlpha(28),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: theme.accent.withAlpha(75)),
-                  ),
-                  child: Text(
-                    (releaseTitle != null && releaseTitle.isNotEmpty)
-                        ? releaseTitle
-                        : versionBadge,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: theme.accentSoft,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                if (featured != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.accent.withAlpha(28),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: theme.accent.withAlpha(75)),
+                    ),
+                    child: Text(
+                      (releaseTitle != null && releaseTitle.isNotEmpty)
+                          ? releaseTitle
+                          : featured.tagName,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.accentSoft,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
                 if (publishedFormatted.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withAlpha(10),
                       borderRadius: BorderRadius.circular(6),
@@ -418,66 +474,52 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              sectionHeading,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: theme.textSecondary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            if (!hasRemoteNotes) ...[
-              const SizedBox(height: 4),
+            if (featured != null) ...[
+              const SizedBox(height: 8),
               Text(
-                u.changelogFallbackHint,
+                offeredVersion != null
+                    ? u.changelogNewVersionTitle(version: featured.tagName)
+                    : u.changelogCurrentVersionTitle(version: featuredVersion!),
                 style: TextStyle(
-                  fontSize: 11,
-                  color: theme.textMuted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ],
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(45),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white.withAlpha(15)),
-              ),
-              child: _ChangelogMarkdownView(
-                markdown: effectiveNotes,
-                theme: theme,
-              ),
-            ),
-            if (split.compareUrl != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: LinkContextArea(
-                  url: split.compareUrl,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.textSecondary,
-                      side: BorderSide(color: theme.borderSubtle),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    onPressed: () =>
-                        platformService.openExternalUrl(split.compareUrl!),
-                    icon: const Icon(LucideIcons.gitCompare, size: 13),
-                    label: Text(
-                      u.changelogCompareCommits,
-                      style: const TextStyle(fontSize: 12),
-                    ),
+              if (split.body.isEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  missingNotes,
+                  style: TextStyle(fontSize: 11, color: theme.textMuted),
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withAlpha(45),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white.withAlpha(15)),
+                  ),
+                  child: _ChangelogMarkdownView(
+                    markdown: split.body,
+                    theme: theme,
                   ),
                 ),
-              ),
+              ],
+              if (compareUrl != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _buildCompareLink(
+                    theme,
+                    u.changelogCompareCommits,
+                    compareUrl,
+                  ),
+                ),
+              ],
             ],
           ],
         ),
@@ -504,8 +546,11 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
               for (var i = 0; i < historyItems.length; i++) ...[
                 if (i > 0) const SizedBox(height: 10),
                 _ReleaseHistoryItemCard(
+                  key: ValueKey(historyItems[i].tag),
                   entry: historyItems[i],
                   theme: theme,
+                  compareLabel: u.changelogCompareCommits,
+                  missingNotes: missingNotes,
                 ),
               ],
             ],
@@ -515,50 +560,22 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     );
   }
 
-  List<({String tag, String? date, String notes, String? url})>
-      _buildHistoryEntries(
-    Translations t,
-    UpdateCheckResult? update,
-    String activeVersion,
-  ) {
-    final isRu = t.$meta.locale == AppLocale.ru;
-    final remote = update?.releases ?? const <ReleaseEntry>[];
-    if (remote.isNotEmpty) {
-      final results = <({String tag, String? date, String notes, String? url})>[];
-      for (final rel in remote) {
-        final norm = _normalizeVersionTag(rel.tagName);
-        if (norm == activeVersion) continue;
-        final split = _splitCompareLink(rel.notes);
-        final body = split.body.isNotEmpty
-            ? split.body
-            : (_knownVersionNotes(norm, isRu: isRu) ?? '');
-        if (body.isEmpty) continue;
-        results.add((
-          tag: rel.tagName.startsWith('v') ? rel.tagName : 'v${rel.tagName}',
-          date: _formatPublishedDate(rel.publishedAt),
-          notes: body,
-          url: rel.releaseUrl ?? split.compareUrl,
-        ));
-        if (results.length >= 5) break;
-      }
-      if (results.isNotEmpty) return results;
+  Iterable<_ReleaseHistoryEntry> _buildHistoryEntries(
+    Map<String, ReleaseEntry> releases,
+  ) sync* {
+    final versions = releases.keys.toList()
+      ..sort((a, b) => _compareVersions(b, a));
+    for (final version in versions) {
+      final release = releases[version]!;
+      final split = _splitCompareLink(release.notes);
+      yield (
+        tag: release.tagName,
+        date: _formatPublishedDate(release.publishedAt),
+        notes: split.body,
+        url: release.releaseUrl?.trim(),
+        compareUrl: split.compareUrl,
+      );
     }
-
-    // Fallback: show recent known versions when remote releases are absent/unpopulated
-    if (_knownVersionNotes(activeVersion, isRu: isRu) == null) {
-      return const [];
-    }
-    const versions = ['0.3.3', '0.3.2', '0.3.1', '0.3.0'];
-    final fallback = <({String tag, String? date, String notes, String? url})>[];
-    for (final v in versions) {
-      if (v == activeVersion) continue;
-      final notes = _knownVersionNotes(v, isRu: isRu);
-      if (notes != null) {
-        fallback.add((tag: 'v$v', date: null, notes: notes, url: null));
-        if (fallback.length >= 5) break;
-      }
-    }
-    return fallback;
   }
 
   @override
@@ -567,16 +584,14 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     final u = t.settingsModal.update;
     final theme = TsundokuTheme.of(context);
     final knownVersion = ref.watch(appVersionProvider);
-    final update = _updateCheck;
-    final progress = _installProgress;
+    final update = ref.watch(_updateCheckProvider);
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -595,7 +610,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: _isChecking && update == null
+                        child: !_checkFailed && update == null
                             ? Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -613,128 +628,162 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   const SizedBox(height: 4),
                                   Text(
                                     u.checking,
-                                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.textMuted,
+                                    ),
                                   ),
                                 ],
                               )
                             : update != null
-                                ? Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        u.currentVersion(version: update.currentVersion),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: theme.textPrimary,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      if (update.isUpdateAvailable && update.canSelfUpdate) ...[
-                                        Text(
-                                          u.updateAvailable(
-                                            current: update.currentVersion,
-                                            latest: update.latestVersion ?? '',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF34D399),
-                                          ),
-                                        ),
-                                        if (update.assetSizeBytes != null &&
-                                            update.assetSizeBytes! > 0) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            u.assetSize(
-                                              size: formatLocalizedFileSize(
-                                                t,
-                                                update.assetSizeBytes!,
-                                              ),
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme.textMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ] else if (update.isUpdateAvailable) ...[
-                                        Text(
-                                          u.updateAvailable(
-                                            current: update.currentVersion,
-                                            latest: update.latestVersion ?? '',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFFFBBF24),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _resolveUnavailableReason(
-                                            t,
-                                            update.selfUpdateUnavailableReason,
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFFF87171),
-                                          ),
-                                        ),
-                                      ] else
-                                        Text(
-                                          u.upToDate,
-                                          style: TextStyle(fontSize: 12, color: theme.textMuted),
-                                        ),
-                                    ],
-                                  )
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        u.currentVersion(version: knownVersion),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: theme.textPrimary,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        u.loadFailed,
-                                        style: TextStyle(fontSize: 13, color: theme.textMuted),
-                                      ),
-                                    ],
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    u.currentVersion(
+                                      version: update.currentVersion,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textPrimary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(height: 4),
+                                  if (update.isUpdateAvailable &&
+                                      update.canSelfUpdate) ...[
+                                    Text(
+                                      u.updateAvailable(
+                                        current: update.currentVersion,
+                                        latest: update.latestVersion ?? '',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF34D399),
+                                      ),
+                                    ),
+                                    if (update.assetSizeBytes != null &&
+                                        update.assetSizeBytes! > 0) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        u.assetSize(
+                                          size: formatLocalizedFileSize(
+                                            t,
+                                            update.assetSizeBytes!,
+                                          ),
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: theme.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ] else if (update.isUpdateAvailable) ...[
+                                    Text(
+                                      u.updateAvailable(
+                                        current: update.currentVersion,
+                                        latest: update.latestVersion ?? '',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFFBBF24),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _resolveUnavailableReason(
+                                        t,
+                                        update.selfUpdateUnavailableReason,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFF87171),
+                                      ),
+                                    ),
+                                  ] else
+                                    Text(
+                                      u.upToDate,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.textMuted,
+                                      ),
+                                    ),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    u.currentVersion(version: knownVersion),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textPrimary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    u.loadFailed,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: theme.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
                       const SizedBox(width: 16),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.textSecondary,
                           side: BorderSide(color: theme.borderSubtle),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        onPressed: (_isChecking || _isApplying) ? null : _handleCheckUpdate,
+                        onPressed: (_isChecking || _isApplying)
+                            ? null
+                            : _handleCheckUpdate,
                         icon: _isChecking
                             ? const SizedBox(
                                 width: 13,
                                 height: 13,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(LucideIcons.refreshCw, size: 13),
-                        label: Text(u.checkButton, style: const TextStyle(fontSize: 12)),
+                        label: Text(
+                          u.checkButton,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
                     ],
                   ),
-                  if (update != null && update.isUpdateAvailable && update.canSelfUpdate) ...[
+                  if (_checkFailed && update != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        u.loadFailed,
+                        style: TextStyle(fontSize: 12, color: theme.textMuted),
+                      ),
+                    ),
+                  if (update != null &&
+                      update.isUpdateAvailable &&
+                      update.canSelfUpdate) ...[
                     const SizedBox(height: 16),
                     Wrap(
                       spacing: 12,
@@ -745,12 +794,17 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: theme.accent,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
-                          onPressed: _isApplying ? null : _handleApplyUpdate,
+                          onPressed: _isApplying || _isChecking
+                              ? null
+                              : _handleApplyUpdate,
                           icon: _isApplying
                               ? const SizedBox(
                                   width: 14,
@@ -763,85 +817,123 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                               : const Icon(LucideIcons.download, size: 14),
                           label: Text(
                             u.installButton,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        if (update.releaseUrl != null && update.releaseUrl!.isNotEmpty)
+                        if (update.releaseUrl != null &&
+                            update.releaseUrl!.isNotEmpty)
                           LinkContextArea(
                             url: update.releaseUrl,
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: theme.textSecondary,
                                 side: BorderSide(color: theme.borderSubtle),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                               ),
                               onPressed: _isApplying
                                   ? null
-                                  : () => platformService.openExternalUrl(update.releaseUrl!),
-                              icon: const Icon(LucideIcons.externalLink, size: 14),
-                              label: Text(u.openOnGithub, style: const TextStyle(fontSize: 13)),
+                                  : () => platformService.openExternalUrl(
+                                      update.releaseUrl!,
+                                    ),
+                              icon: const Icon(
+                                LucideIcons.externalLink,
+                                size: 14,
+                              ),
+                              label: Text(
+                                u.openOnGithub,
+                                style: const TextStyle(fontSize: 13),
+                              ),
                             ),
                           ),
                       ],
                     ),
-                    if (_isApplying && progress != null) ...[
+                    if (_isApplying) ...[
                       const SizedBox(height: 16),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(40),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: theme.borderSubtle),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _resolveStageLabel(t, progress.stage),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textPrimary,
+                      ValueListenableBuilder<UpdateInstallProgress?>(
+                        valueListenable: _installProgress,
+                        builder: (context, progress, _) => Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(40),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: theme.borderSubtle),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      progress == null
+                                          ? (t.settingsModal.update.preparingUpdate)
+                                          : _resolveStageLabel(
+                                              t,
+                                              progress.stage,
+                                            ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textPrimary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _formatProgressMetrics(t, progress),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.textSecondary,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween<double>(
-                                  end: progress.percent.clamp(0, 100) / 100.0,
-                                ),
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                builder: (context, value, _) => LinearProgressIndicator(
-                                  value: value,
-                                  minHeight: 6,
-                                  color: theme.accent,
-                                  backgroundColor: theme.bgElevated,
-                                ),
+                                  if (progress != null) ...[
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _formatProgressMetrics(t, progress),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textSecondary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: progress == null
+                                    ? LinearProgressIndicator(
+                                        minHeight: 6,
+                                        color: theme.accent,
+                                        backgroundColor: theme.bgElevated,
+                                      )
+                                    : TweenAnimationBuilder<double>(
+                                        tween: Tween<double>(
+                                          end:
+                                              progress.percent.clamp(0, 100) /
+                                              100.0,
+                                        ),
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        builder: (context, value, _) =>
+                                            LinearProgressIndicator(
+                                              value: value,
+                                              minHeight: 6,
+                                              color: theme.accent,
+                                              backgroundColor: theme.bgElevated,
+                                            ),
+                                      ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -853,7 +945,9 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF87171).withAlpha(20),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFF87171).withAlpha(90)),
+                          border: Border.all(
+                            color: const Color(0xFFF87171).withAlpha(90),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -876,15 +970,25 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFFF87171),
-                                side: BorderSide(color: const Color(0xFFF87171).withAlpha(120)),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                side: BorderSide(
+                                  color: const Color(0xFFF87171).withAlpha(120),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                               ),
-                              onPressed: _isApplying ? null : _handleApplyUpdate,
+                              onPressed: _isApplying || _isChecking
+                                  ? null
+                                  : _handleApplyUpdate,
                               icon: const Icon(LucideIcons.rotateCcw, size: 13),
-                              label: Text(u.retryButton, style: const TextStyle(fontSize: 12)),
+                              label: Text(
+                                u.retryButton,
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             ),
                           ],
                         ),
@@ -901,10 +1005,16 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.accent,
                           side: BorderSide(color: theme.accent.withAlpha(100)),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        onPressed: () => platformService.openExternalUrl(update.releaseUrl!),
+                        onPressed: () =>
+                            platformService.openExternalUrl(update.releaseUrl!),
                         icon: const Icon(LucideIcons.externalLink, size: 14),
                         label: Text(u.openOnGithub),
                       ),
@@ -912,11 +1022,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                   ],
                 ],
               ),
-              const Divider(color: Color(0x14FFFFFF), height: 32),
-              _buildChangelogCard(t, theme, update, knownVersion),
             ],
           ),
-        ),
+          _buildChangelogCard(t, theme, update),
+        ],
       ),
     );
   }
@@ -926,15 +1035,14 @@ class _ChangelogMarkdownView extends StatelessWidget {
   final String markdown;
   final TsundokuTheme theme;
 
-  const _ChangelogMarkdownView({
-    required this.markdown,
-    required this.theme,
-  });
+  const _ChangelogMarkdownView({required this.markdown, required this.theme});
 
   static final RegExp _headingRe = RegExp(r'^(#{1,4})\s+(.+)$');
   static final RegExp _bulletRe = RegExp(r'^(\s*)[-*]\s+(.+)$');
   static final RegExp _numberedRe = RegExp(r'^(\s*)(\d+\.)\s+(.+)$');
-  static final RegExp _inlineTokenRe = RegExp(r'(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`)');
+  static final RegExp _inlineTokenRe = RegExp(
+    r'\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[([^\]]+)\]\((https?://[^\s)]+)\)',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1088,7 +1196,28 @@ class _ChangelogMarkdownView extends StatelessWidget {
         spans.add(TextSpan(text: text.substring(cursor, match.start)));
       }
       final token = match.group(0)!;
-      if ((token.startsWith('**') && token.endsWith('**')) ||
+      final linkUrl = match.group(2);
+      if (linkUrl != null) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: LinkContextArea(
+              url: linkUrl,
+              child: InkWell(
+                onTap: () => platformService.openExternalUrl(linkUrl),
+                child: Text(
+                  match.group(1)!,
+                  style: baseStyle.copyWith(
+                    color: theme.accentSoft,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      } else if ((token.startsWith('**') && token.endsWith('**')) ||
           (token.startsWith('__') && token.endsWith('__'))) {
         spans.add(
           TextSpan(
@@ -1121,13 +1250,43 @@ class _ChangelogMarkdownView extends StatelessWidget {
   }
 }
 
+Widget _buildCompareLink(TsundokuTheme theme, String label, String url) {
+  return LinkContextArea(
+    url: url,
+    child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.textSecondary,
+        side: BorderSide(color: theme.borderSubtle),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      onPressed: () => platformService.openExternalUrl(url),
+      icon: const Icon(LucideIcons.gitCompare, size: 13),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+    ),
+  );
+}
+
+typedef _ReleaseHistoryEntry = ({
+  String tag,
+  String date,
+  String notes,
+  String? url,
+  String? compareUrl,
+});
+
 class _ReleaseHistoryItemCard extends StatefulWidget {
-  final ({String tag, String? date, String notes, String? url}) entry;
+  final _ReleaseHistoryEntry entry;
   final TsundokuTheme theme;
+  final String compareLabel;
+  final String missingNotes;
 
   const _ReleaseHistoryItemCard({
+    super.key,
     required this.entry,
     required this.theme,
+    required this.compareLabel,
+    required this.missingNotes,
   });
 
   @override
@@ -1142,6 +1301,7 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final entry = widget.entry;
+    final compareUrl = entry.compareUrl;
 
     return Container(
       decoration: BoxDecoration(
@@ -1160,8 +1320,10 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
               child: Row(
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: theme.accent.withAlpha(24),
                       borderRadius: BorderRadius.circular(6),
@@ -1177,10 +1339,10 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                       ),
                     ),
                   ),
-                  if (entry.date != null && entry.date!.isNotEmpty) ...[
+                  if (entry.date.isNotEmpty) ...[
                     const SizedBox(width: 10),
                     Text(
-                      entry.date!,
+                      entry.date,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: theme.textMuted,
@@ -1222,9 +1384,21 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
             Divider(color: Colors.white.withAlpha(14), height: 1),
             Padding(
               padding: const EdgeInsets.all(14),
-              child: _ChangelogMarkdownView(
-                markdown: entry.notes,
-                theme: theme,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (entry.notes.isEmpty)
+                    Text(
+                      widget.missingNotes,
+                      style: TextStyle(fontSize: 11, color: theme.textMuted),
+                    )
+                  else
+                    _ChangelogMarkdownView(markdown: entry.notes, theme: theme),
+                  if (compareUrl != null) ...[
+                    const SizedBox(height: 10),
+                    _buildCompareLink(theme, widget.compareLabel, compareUrl),
+                  ],
+                ],
               ),
             ),
           ],

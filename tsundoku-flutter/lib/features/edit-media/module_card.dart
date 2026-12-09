@@ -1,14 +1,7 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/ModuleCard.svelte`.
 ///
-/// Общая обёртка модульных карточек редактора: иконка, тайтл, опциональный
-/// counter-чип и тело. Чисто презентационная — без стейта и API, поэтому
-/// любой из шести модулей переиспользуется вне большого редактора с тем же
-/// видом.
+/// Presentation-only module wrapper shared by the editor layouts.
 ///
-/// `flat` снимает рамку и headline-бар: хост (например, окно workspace) уже
-/// рисует свою рамку и тайтл, поэтому модуль рендерит только маленький
-/// section-лейбл и тело. `showLabel` прячет даже лейбл, если тайтл хоста
-/// говорит то же самое.
+/// Use flat mode when the host already supplies a frame, and hide the label if it repeats the host title.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +12,7 @@ class ModuleCard extends StatelessWidget {
   final Widget icon;
   final String title;
 
-  /// Опциональный бейдж рядом с тайтлом (число элементов).
+  /// Optional item count shown next to the heading.
   final int? count;
   final bool flat;
   final bool showLabel;
@@ -40,10 +33,7 @@ class ModuleCard extends StatelessWidget {
     final th = TsundokuTheme.of(context);
 
     if (flat) {
-      // Svelte: `flex h-full flex-col` — flat-карточка растягивается по
-      // высоте хоста, тело через flex-1. Expanded возможен только при
-      // bounded-высоте хоста (окно workspace); в unbounded (скролл) —
-      // тело живёт своей высотой.
+      // Expand inside a bounded workspace window; size to content in a scroll view.
       return LayoutBuilder(builder: (context, c) {
         final bounded = c.maxHeight.isFinite;
         return Column(

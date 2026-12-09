@@ -43,6 +43,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     adapter = StubAdapter((options) {
       if (options.path == '/api/settings/reading') {
+        if (options.method == 'PUT') return jsonBody(options.data, 200);
         return jsonBody({'bookPageMinutes': 2, 'mangaChapterMinutes': 8}, 200);
       }
       return jsonBody(null, 200);
@@ -273,15 +274,15 @@ void main() {
   });
 
   test('setReadingSpeed: persist + серверный PUT', () async {
-    final saved = await ctrl.setReadingSpeed(2.5, 9);
-    expect(saved.bookPageMinutes, 2);
-    expect(saved.mangaChapterMinutes, 8);
+    final saved = await ctrl.setReadingSpeed(0.5, 1.5);
+    expect(saved.bookPageMinutes, 0.5);
+    expect(saved.mangaChapterMinutes, 1.5);
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('tsundoku_reading_book_page_minutes'), '2.5');
-    expect(prefs.getString('tsundoku_reading_manga_chapter_minutes'), '9.0');
-    expect(container.read(uiSettingsProvider).bookPageMinutes, 2.5);
-    expect(container.read(uiSettingsProvider).mangaChapterMinutes, 9.0);
+    expect(prefs.getString('tsundoku_reading_book_page_minutes'), '0.5');
+    expect(prefs.getString('tsundoku_reading_manga_chapter_minutes'), '1.5');
+    expect(container.read(uiSettingsProvider).bookPageMinutes, 0.5);
+    expect(container.read(uiSettingsProvider).mangaChapterMinutes, 1.5);
   });
 
   test('voice memory persist: пересоздание возвращает память', () async {

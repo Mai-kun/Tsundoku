@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -181,6 +183,28 @@ void main() {
       expect(find.textContaining('У вас пока нет личных заметок'),
           findsOneWidget);
       expect(find.byIcon(LucideIcons.pencil), findsOneWidget);
+    });
+
+    testWidgets('наведение на приглашение подсвечивает только рамку',
+        (tester) async {
+      await pumpNotes(tester, notes: null);
+      final panel = find.descendant(
+        of: find.byType(NotesSection),
+        matching: find.byType(AnimatedContainer),
+      );
+      BoxDecoration decoration() =>
+          tester.widget<AnimatedContainer>(panel).decoration! as BoxDecoration;
+
+      final before = decoration();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(800, 600));
+      await mouse.moveTo(tester.getCenter(panel));
+      await tester.pumpAndSettle();
+      final hovered = decoration();
+      await mouse.removePointer();
+
+      expect(hovered.color, before.color);
+      expect(hovered.border, isNot(before.border));
     });
   });
 }

@@ -126,8 +126,8 @@ void main() {
     expect(find.text('Полный синопсис от провайдера'), findsOneWidget);
     // Статус: FINISHED → detail.releaseStatuses.finished (ru).
     expect(find.text('Завершён'), findsOneWidget);
-    // Студия: spec-строка + тег (1-в-1 с Svelte — studio и в тегах, и в спеках).
-    expect(find.text('Madhouse'), findsNWidgets(2));
+    // Студия отображается в характеристиках.
+    expect(find.text('Madhouse'), findsOneWidget);
     // Рейтинги: дедуп — один ANILIST-бейдж 9.0.
     expect(find.text('ANILIST'), findsOneWidget);
     expect(find.text('9.0'), findsOneWidget);

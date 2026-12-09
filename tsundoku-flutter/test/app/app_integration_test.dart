@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
@@ -24,6 +26,7 @@ import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
+import 'package:tsundoku_flutter/widgets/layout/header.dart';
 import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
 
 class _StubAdapter implements HttpClientAdapter {
@@ -226,6 +229,22 @@ class _NoopJobs extends JobsClientController {
   void connect() {}
 }
 
+class _LocalConnection extends ServerConnectionsController {
+  @override
+  ServerConnectionsState build() => const ServerConnectionsState(
+    profiles: [
+      ServerProfile(
+        id: 'local',
+        name: 'Local server',
+        url: kDefaultLocalServerUrl,
+        isLocalAuto: true,
+      ),
+    ],
+    activeProfileId: 'local',
+    isInitialized: true,
+  );
+}
+
 class _FakeClosePlatformService implements PlatformService {
   bool preventClose = false;
   int closeWindowCalls = 0;
@@ -389,12 +408,36 @@ void main() {
     // Initially modal is not open
     expect(find.byType(SearchModal), findsNothing);
 
-    // Tap header search button
-    await tester.tap(find.text('Поиск тайтлов'));
+    final searchLabel = find.text('Поиск тайтлов');
+    final labelRect = tester.getRect(searchLabel);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final labelPoint = Offset(labelRect.left + 12, labelRect.center.dy);
+    await mouse.addPointer(location: labelPoint);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    final tracker = RendererBinding.instance.mouseTracker;
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+
+    final title = tester.getRect(find.descendant(
+      of: find.byType(Header),
+      matching: find.text('Моя медиатека'),
+    ));
+    await mouse.moveTo(Offset(title.left + 12, title.center.dy));
+    await tester.pump();
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.basic);
+
+    await tester.tap(searchLabel);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(SearchModal), findsOneWidget);
+    final input = find.descendant(
+      of: find.byType(SearchModal),
+      matching: find.byType(EditableText),
+    );
+    await mouse.moveTo(tester.getCenter(input));
+    await tester.pump();
+    expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.text);
 
     // Tap close button in SearchModal
     final closeFinder = find.byTooltip('Закрыть (Esc)');
@@ -453,16 +496,17 @@ void main() {
 
     final api = buildStubApi();
 
-    await tester.pumpWidget(
-      TsundokuApp(
-        providerOverrides: [
-          apiClientProvider.overrideWithValue(api),
-          jobsClientProvider.overrideWith(_NoopJobs.new),
-        ],
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        TsundokuApp(
+          providerOverrides: [
+            apiClientProvider.overrideWithValue(api),
+            jobsClientProvider.overrideWith(_NoopJobs.new),
+            serverConnectionsProvider.overrideWith(_LocalConnection.new),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
     expect(fakePlatform.preventClose, isTrue);
     expect(fakePlatform.closeListener, isNotNull);
@@ -472,6 +516,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(fakePlatform.closeWindowCalls, 1);
     expect(find.byType(CloseAppModal), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
 
     // 2. Header `[⏻]` always opens CloseAppModal(forcePrompt: true) without checkbox.
     await tester.tap(find.byIcon(LucideIcons.power));
@@ -502,16 +548,17 @@ void main() {
 
     final api = buildStubApi();
 
-    await tester.pumpWidget(
-      TsundokuApp(
-        providerOverrides: [
-          apiClientProvider.overrideWithValue(api),
-          jobsClientProvider.overrideWith(_NoopJobs.new),
-        ],
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        TsundokuApp(
+          providerOverrides: [
+            apiClientProvider.overrideWithValue(api),
+            jobsClientProvider.overrideWith(_NoopJobs.new),
+            serverConnectionsProvider.overrideWith(_LocalConnection.new),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
     fakePlatform.closeListener!.call();
     await tester.pump();
@@ -550,10 +597,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Переходим в Настройки, чтобы проверить глобальность хоткея.
-    await tester.tap(find.text('Настройки'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsView), findsOneWidget);
     expect(find.byType(SearchModal), findsNothing);
 
     // 1. Ctrl + K (EN) открывает SearchModal и ставит фокус в поле ввода.
@@ -604,6 +647,26 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    expect(find.byType(SearchModal), findsNothing);
+
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    final settingsFields = find.descendant(
+      of: find.byType(SettingsView),
+      matching: find.byType(EditableText),
+    );
+    expect(find.text('Поиск по настройкам'), findsOneWidget);
+    expect(
+      tester.widgetList<EditableText>(settingsFields)
+          .where((field) => field.focusNode.hasFocus),
+      hasLength(1),
+    );
     expect(find.byType(SearchModal), findsNothing);
   });
 
@@ -739,11 +802,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsView), findsOneWidget);
 
-    // При фокусе внутри EditableText (SearchModal) Alt + ArrowLeft не сбрасывает экран, а Mouse Back закрывает модалку.
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    // При фокусе внутри SearchModal Alt + ArrowLeft не сбрасывает экран,
+    // а Mouse Back закрывает модалку.
+    await tester.tap(find.text('Поиск тайтлов'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchModal), findsOneWidget);
 

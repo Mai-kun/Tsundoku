@@ -148,6 +148,19 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
     }
 
     [Fact]
+    public async Task Restore_InvalidSettingsEntry_ShouldRejectArchiveBeforeWriting()
+    {
+        var archive = BuildZip(
+            ("database.db", CreateSqliteDatabase()),
+            ("settings.jsonc", Encoding.UTF8.GetBytes("{ invalid settings")));
+        var originalSettings = await File.ReadAllTextAsync(_appPaths.SettingsJsoncPath);
+        var response = await PostBackup(archive);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await File.ReadAllTextAsync(_appPaths.SettingsJsoncPath)).Should().Be(originalSettings);
+    }
+
+    [Fact]
     public async Task Restore_MaliciousTraversalEntry_ShouldReturn400()
     {
         // '../' entry makes ZipArchive.ExtractToDirectory throw, exercising the catch path.
@@ -164,16 +177,18 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
     /// SourcePriority cache keys) which the DI-backed endpoint cannot reach, using real DB code.
     /// </summary>
     [Fact]
-    public void Restore_WithNonMemoryCache_ShouldInvalidateCachesAndSucceed()
+    public async Task Restore_WithNonMemoryCache_ShouldInvalidateCachesAndSucceed()
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var loader = scope.ServiceProvider.GetRequiredService<StoredSettingsLoader>();
         var service = new BackupService(
-            db, _appPaths, new FakeCache(), loader, NullLogger<BackupService>.Instance);
+            db, _appPaths, new FakeCache(), loader,
+            scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>(),
+            NullLogger<BackupService>.Instance);
 
-        var result = service.RestoreBackupArchiveAsync(
-            new MemoryStream(BuildZip(("database.db", CreateSqliteDatabase())))).GetAwaiter().GetResult();
+        using var backup = new MemoryStream(BuildZip(("database.db", CreateSqliteDatabase())));
+        var result = await service.RestoreBackupArchiveAsync(backup);
 
         result.IsSuccess.Should().BeTrue();
     }

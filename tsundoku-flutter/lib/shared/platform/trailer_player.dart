@@ -1,7 +1,5 @@
-/// Кроссплатформенный встроенный плеер YouTube-трейлера:
-/// - `dart.library.io` (Linux/Windows): `media_kit` + `youtube_explode_dart`
-/// - `dart.library.js_interop` (Web/wasm): `<iframe>` (`youtube-nocookie.com`)
-/// - default: заглушка с открытием во внешнем браузере.
+/// Uses a native player on desktop, an iframe on web, and an external browser
+/// on other platforms.
 library;
 
 export 'trailer_player_stub.dart'

@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/TvShowProgressSection.svelte`.
-///
-/// Прогресс сериала: минуты/серия (episodeDuration → durationMinutes → 24),
-/// tooltip на total с разбивкой по сезонам, indigo-акцент.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +9,6 @@ import '../../../shared/types/index.dart';
 import '../detail_types.dart';
 import 'progress_card.dart';
 
-/// Прогресс сериала (1-в-1 с TvShowProgressSection.svelte).
 class TvShowProgressSection extends ConsumerWidget {
   final MediaDetail media;
   final int totalEpisodes;
@@ -51,11 +45,8 @@ class TvShowProgressSection extends ConsumerWidget {
             ? media.durationMinutes!
             : 24);
 
-    /// Все сезоны, когда detail-payload принёс их.
     final seasons = media.seasons ?? const <TvSeason>[];
 
-    /// «Сезон 1: 220 · Сезон 2: 280» — tooltip на total, только для
-    /// многосезонных.
     final String? totalTooltip = seasons.length > 1
         ? seasons
             .map((s) => t.progress.seasonEpisodesSummary(

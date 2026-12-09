@@ -1,0 +1,102 @@
+{
+  "languageNames(map)": {
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "ru": "Russian",
+    "fr": "French",
+    "es": "Spanish",
+    "de": "German",
+    "it": "Italian",
+    "pt": "Portuguese"
+  },
+  "countryNames(map)": {
+    "US": "США",
+    "JP": "Япония",
+    "KR": "Южная Корея",
+    "CN": "Китай",
+    "RU": "Россия",
+    "FR": "Франция",
+    "ES": "Испания",
+    "DE": "Германия",
+    "IT": "Италия",
+    "PT": "Португалия",
+    "GB": "Великобритания",
+    "CA": "Канада"
+  },
+  "sections": "Разделы",
+  "episodeNumber": "E{episode: int}",
+  "seasonEpisodeNumber": "S{season: int}E{episode: int}",
+  "aniListName": "AniList",
+  "linkedSourceIdExample": "35160--slug",
+  "releaseYear": "{year: int} год",
+  "publicationDate": "Дата публикации",
+  "tags": "Теги",
+  "gameComingSoon": "Скоро выйдет",
+  "gameEarlyAccess": "Ранний доступ",
+  "gameFullRelease": "Релиз",
+  "bookEdition": {
+    "heading": "Об издании",
+    "publisher": "Издатель",
+    "totalPages": "Всего страниц",
+    "pageCount": "{count: int} стр.",
+    "published": "Год публикации",
+    "language": "Язык",
+    "defaultFormat": "Электронная книга",
+    "copyIsbn": "Копировать ISBN",
+    "isbnCopied": "ISBN скопирован",
+    "copied": "Скопировано",
+    "copy": "Копировать"
+  },
+  "movieStatus": {
+    "heading": "Хронометраж и статус",
+    "minutes": "{minutes: int} мин.",
+    "approximateRuntime": "~{hours: int} ч. {minutes: int} мин.",
+    "quickChange": "Быстрая смена статуса",
+    "watchedOn": "Где смотрено:"
+  },
+  "relations": {
+    "chooseSource": "Выберите источник",
+    "loadRelated": "Загрузить связанные",
+    "loadRecommendations": "Получить рекомендации",
+    "relatedSource": "Источник связанных",
+    "sourceValue": "Источник: {name: String}",
+    "retry": "Попробовать снова",
+    "loadHint": "Нажмите кнопку ниже, чтобы загрузить связанные произведения."
+  },
+  "relink": {
+    "hint": "Найдите тот же тайтл в другом провайдере и привяжите его к этой записи.",
+    "titlePlaceholder": "Название тайтла…",
+    "searchProvider": "Искать в сервисе",
+    "currentSource": "Текущий источник",
+    "tooShort": "Введите хотя бы 2 символа.",
+    "empty": "Ничего не найдено. Попробуйте другое название.",
+    "link": "Привязать"
+  },
+  "fillMissing": {
+    "cover": "Обложка",
+    "found": "найдено",
+    "release": "Дата выхода",
+    "end": "Дата окончания",
+    "duration": "Хронометраж",
+    "minutes": "{minutes: int} мин.",
+    "pageCount": "Количество страниц",
+    "pages": "{count: int} стр.",
+    "chapterCount": "Количество глав",
+    "chapters": "{count: int} гл.",
+    "cast": "Актёры",
+    "preview": "Предпросмотр данных",
+    "checking": "Проверка источника...",
+    "allFilled": "✓ Все основные поля тайтла уже заполнены.",
+    "noSourceData": "нет данных в источнике",
+    "willFill": "будет заполнено"
+  },
+  "creator": {
+    "averageScore": "Средняя оценка: {score: String}",
+    "searchOtherWorks": "Искать другие работы в базе",
+    "inLibrary": "В вашей коллекции:",
+    "completed": "Завершено:"
+  },
+  "voice": "сэйю"
+}

@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/SyncRowsSkeleton.svelte`.
-///
-/// Скелетон трёх строк синхронизации (animate-pulse), label — для скринридера
-/// (role=status).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/tsundoku_tokens.dart';
 
-/// Скелетон синхронизации (1-в-1 с SyncRowsSkeleton.svelte).
 class SyncRowsSkeleton extends ConsumerStatefulWidget {
   final String label;
 
@@ -39,7 +34,7 @@ class _SyncRowsSkeletonState extends ConsumerState<SyncRowsSkeleton>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // aria-hidden="true": визуальные строки вне семантики.
+        // Keep the placeholder rows out of the accessibility tree.
         ExcludeSemantics(
           child: Column(
             children: [

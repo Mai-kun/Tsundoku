@@ -1,10 +1,4 @@
-/// Порт
-/// `mediatracker-ui/src/features/edit-media/modules/CategoryFieldsModule.svelte`.
-///
-/// Block 5 — тип-специфичные поля, делегирующие существующим форм-компонентам
-/// по категориям. Весь бандл едет через один bindable-объект `category`. Для
-/// существующего тайтла строки сезонов read-only: контракт обновления не
-/// имеет записи сезонов, сезоны редактируются на странице сериала.
+/// Delegate type-specific fields to the category forms. Existing seasons are read-only here because the update API does not write season records.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,10 +21,10 @@ class CategoryFieldsModule extends ConsumerWidget {
   final String type; // MediaType wire
   final CategoryDraft category;
 
-  /// Значения меняются через колбек; новый бандл собирает родитель.
+  /// The caller assembles a new category draft from field changes.
   final void Function(CategoryDraft next)? onCategoryChange;
 
-  /// True — редактирование существующей записи (tv-show сезоны read-only).
+  /// True when editing an existing item, whose season records are read-only here.
   final bool isEditing;
 
   const CategoryFieldsModule({
@@ -125,8 +119,7 @@ class CategoryFieldsModule extends ConsumerWidget {
   }
 }
 
-/// Ветка «редактирование существующего сериала»: студия/сеть редактируемы,
-/// сезоны — read-only список (контракт обновления не пишет сезоны).
+/// The media update API accepts TV metadata; season changes are saved separately.
 class _TvShowEditingFields extends ConsumerWidget {
   final CategoryDraft category;
   final void Function(CategoryDraft next)? onCategoryChange;
@@ -172,7 +165,6 @@ class _TvShowEditingFields extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Чекбокс «Это аниме?» (text-muted, accent-accent).
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => on?.call(category.copyWith(isAnime: !category.isAnime)),

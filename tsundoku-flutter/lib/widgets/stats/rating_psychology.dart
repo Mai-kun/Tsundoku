@@ -1,9 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/RatingPsychology.svelte`.
-///
-/// Виджет психологии оценок:
-/// - Заголовок `stats.ratingPsychology` + средний балл `stats.averagePrefix: X ★`;
-/// - Список распределения оценок 1..10 (amber-400 звёзды, градиентные бары, счётчики);
-/// - Средний балл по категориям (игры, фильмы, сериалы, аниме, книги, манга).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+
+import 'stats_hero_banner.dart' show formatStatsScore;
 
 class RatingPsychology extends ConsumerWidget {
   final AdvancedStats stats;
@@ -56,7 +52,6 @@ class RatingPsychology extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Заголовок и средняя общая оценка
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -71,7 +66,9 @@ class RatingPsychology extends ConsumerWidget {
             ),
             if (stats.averageScore > 0)
               Text(
-                t.stats.averageScoreChip(score: stats.averageScore),
+                t.stats.averageScoreChip(
+                  score: formatStatsScore(stats.averageScore),
+                ),
                 style: const TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -82,7 +79,6 @@ class RatingPsychology extends ConsumerWidget {
         ),
         const SizedBox(height: 16), // space-y-4
 
-        // Список распределения оценок 1..10
         Semantics(
           label: t.stats.ratingDistribution,
           child: Column(
@@ -100,7 +96,6 @@ class RatingPsychology extends ConsumerWidget {
           ),
         ),
 
-        // Средний балл по категориям
         if (typeScores.isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(
@@ -153,7 +148,7 @@ class RatingPsychology extends ConsumerWidget {
                               ),
                             ),
                             Text(
-                              '${item.score} ★',
+                              '${formatStatsScore(item.score)} ★',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700, // font-bold

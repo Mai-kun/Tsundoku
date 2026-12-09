@@ -1,9 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/TvShowCard.svelte`.
-///
-/// Карточка сериала: оптимистичный локальный счётчик эпизодов
-/// (reconcileProgress держит pending-шаг против устаревших refetch'ей),
-/// hover-степпер через stepSeriesEpisodes (контроллер владеет статусным
-/// правилом 0→1 ⇒ InProgress); без onEpisodeStep — hover с MediaStatusBadge.
+/// Reconciles optimistic episode steps against server updates. The progress controller
+/// advances planned titles when the first episode is watched.
 library;
 
 import 'dart:async';
@@ -36,7 +32,25 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
   /// steps instantly on click and resyncs from props whenever the view sends
   /// refreshed data.
   int _localEpisodesWatched = 0;
-  String? _trackedItemId;
+  @override
+  void initState() {
+    super.initState();
+    _localEpisodesWatched = widget.props.item.totalEpisodesWatched ?? 0;
+  }
+
+  @override
+  void didUpdateWidget(covariant TvShowCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldItem = oldWidget.props.item;
+    final item = widget.props.item;
+    if (item.id != oldItem.id ||
+        item.totalEpisodesWatched != oldItem.totalEpisodesWatched) {
+      _localEpisodesWatched =
+          ref.read(optimisticProgressProvider).entries[item.id]?.value ??
+          item.totalEpisodesWatched ??
+          0;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,15 +58,13 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     final props = widget.props;
     final item = props.item;
 
-    // $effect: localEpisodesWatched = reconcileProgress(item.id,
-    // item.totalEpisodesWatched ?? 0) — пересинхронизация на новом item.
-    if (_trackedItemId != item.id) {
-      _trackedItemId = item.id;
-      _localEpisodesWatched = reconcileProgress(
-          ProviderScope.containerOf(context),
-          item.id,
-          item.totalEpisodesWatched ?? 0);
-    }
+    final watched =
+        ref.watch(
+          optimisticProgressProvider.select(
+            (state) => state.entries[item.id]?.value,
+          ),
+        ) ??
+        _localEpisodesWatched;
 
     // The card and the detail screen read the same counters; the guard only
     // covers a show whose seasons have not been written yet.
@@ -70,34 +82,29 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     final showStepper = props.onEpisodeStep != null;
 
     final episodeText = totalEpisodes != null
-        ? '$_localEpisodesWatched / $totalEpisodes'
-        : '$_localEpisodesWatched';
+        ? '$watched / $totalEpisodes'
+        : '$watched';
 
-    final atLastEpisode =
-        totalEpisodes != null && _localEpisodesWatched >= totalEpisodes;
+    final atLastEpisode = totalEpisodes != null && watched >= totalEpisodes;
 
     Future<void> stepEpisode(int delta) async {
       final onEpisodeStep = props.onEpisodeStep;
       if (onEpisodeStep == null) return;
-      // Instant local counter; the controller owns the raw item write, the
-      // shared optimistic store, the detail-cache patch and the debounced PUT.
-      setState(() {
-        final next = _localEpisodesWatched + delta;
-        _localEpisodesWatched = next < 0 ? 0 : next;
-      });
-      ref.read(seriesProgressControllerProvider).stepSeriesEpisodes(
-            item.copyWithFields(totalEpisodesWatched: _localEpisodesWatched - delta),
+      final next = ref
+          .read(seriesProgressControllerProvider)
+          .stepSeriesEpisodes(
+            item.copyWithFields(totalEpisodesWatched: watched),
             delta,
             onCommitted: (id) => props.onProgressCommitted?.call(),
             onStatusChange: props.onStatusChange,
             onReverted: (reverted) {
-              if (!mounted) return;
-              setState(() => _localEpisodesWatched = reverted);
+              if (mounted) setState(() => _localEpisodesWatched = reverted);
+              unawaited(Future.sync(() => onEpisodeStep(item, reverted)));
             },
           );
-      // Absolute value, not a delta: the controller has already applied the
-      // step to item, so a parent that added delta again would double-count.
-      await onEpisodeStep(item, _localEpisodesWatched);
+      if (next == null) return;
+      if (mounted) setState(() => _localEpisodesWatched = next);
+      await onEpisodeStep(item, next);
     }
 
     return BaseCard(
@@ -106,7 +113,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
           ? CardProgressControls(
               text: episodeText,
               onStep: (delta) => unawaited(stepEpisode(delta)),
-              decrementDisabled: _localEpisodesWatched <= 0,
+              decrementDisabled: watched <= 0,
               incrementDisabled: atLastEpisode,
             )
           : MediaStatusBadge(

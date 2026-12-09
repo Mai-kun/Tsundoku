@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,13 +13,18 @@ import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class _FakePlatformService implements PlatformService {
   bool windowClosed = false;
+  Future<void>? closeGate;
+  int closeCalls = 0;
 
   @override
   Future<void> closeWindow() async {
+    closeCalls++;
+    await closeGate;
     windowClosed = true;
   }
 
@@ -47,7 +53,10 @@ class _FakePlatformService implements PlatformService {
   @override
   Future<({Uint8List bytes, String mimeType})?> pasteImage() async => null;
   @override
-  Future<void> saveFile({required String suggestedName, required Uint8List bytes}) async {}
+  Future<void> saveFile({
+    required String suggestedName,
+    required Uint8List bytes,
+  }) async {}
   @override
   Future<({String name, Uint8List bytes})?> pickFile() async => null;
   @override
@@ -80,14 +89,18 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode(appSettingsResponse),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     return ResponseBody.fromString(
       '{}',
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -97,6 +110,8 @@ class _CapturingAdapter implements HttpClientAdapter {
 
 class _MemoryConnectionsStorage implements ServerConnectionsStorage {
   ServerConnectionsData? data;
+  Future<void>? saveGate;
+  int saves = 0;
 
   _MemoryConnectionsStorage(this.data);
 
@@ -105,12 +120,15 @@ class _MemoryConnectionsStorage implements ServerConnectionsStorage {
 
   @override
   Future<void> save(ServerConnectionsData next) async {
+    saves++;
+    await saveGate;
     data = next;
   }
 
   @override
-  Future<List<String>> discoverLocalUrls() async =>
-      const ['http://127.0.0.1:5000'];
+  Future<List<String>> discoverLocalUrls() async => const [
+    'http://127.0.0.1:5000',
+  ];
 }
 
 Widget _buildSubject({
@@ -126,9 +144,7 @@ Widget _buildSubject({
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      home: const Scaffold(
-        body: DesktopTab(),
-      ),
+      home: const Scaffold(body: DesktopTab()),
     ),
   );
 }
@@ -148,33 +164,39 @@ void main() {
     platformService = prevPlatform;
   });
 
-  testWidgets('DesktopTab renders servers, 3 close options (ask default), and omits browser mode',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'DesktopTab renders servers, 3 close options (ask default), and omits browser mode',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Режим отображения интерфейса'), findsNothing);
-    expect(find.text('Окно приложения'), findsNothing);
-    expect(find.text('Вкладка браузера'), findsNothing);
+      expect(find.text('Режим отображения интерфейса'), findsNothing);
+      expect(find.text('Окно приложения'), findsNothing);
+      expect(find.text('Вкладка браузера'), findsNothing);
 
-    expect(find.text('Серверы и подключения'), findsOneWidget);
-    expect(find.text('Добавить сервер'), findsOneWidget);
+      expect(find.text('Серверы и подключения'), findsOneWidget);
+      expect(find.text('Добавить сервер'), findsOneWidget);
 
-    expect(find.text('Действие при закрытии окна'), findsOneWidget);
-    expect(find.text('Спрашивать при закрытии (по умолчанию)'), findsOneWidget);
-    expect(find.text('Сворачивать в трей'), findsOneWidget);
-    expect(find.text('Полный выход'), findsOneWidget);
+      expect(find.text('Действие при закрытии окна'), findsOneWidget);
+      expect(
+        find.text('Спрашивать при закрытии (по умолчанию)'),
+        findsOneWidget,
+      );
+      expect(find.text('Сворачивать в трей'), findsOneWidget);
+      expect(find.text('Полный выход'), findsOneWidget);
 
-    expect(find.text('Запомненные подтверждения'), findsOneWidget);
-    expect(find.text('Остановить Tsundoku (Выход)'), findsOneWidget);
-  });
+      expect(find.text('Запомненные подтверждения'), findsOneWidget);
+      expect(find.text('Закрыть Tsundoku'), findsOneWidget);
+    },
+  );
 
-  testWidgets('DesktopTab changes close behavior and persists in UiSettings',
-      (tester) async {
+  testWidgets('DesktopTab changes close behavior and persists in UiSettings', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -186,93 +208,190 @@ void main() {
     await tester.pumpAndSettle();
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('tsundoku_on_close_action'), OnCloseActionPref.exit.wire);
     expect(
-      adapter.requests.any((r) => r.path.contains('/api/settings/app') && r.method == 'PUT'),
-      isTrue,
+      prefs.getString('tsundoku_on_close_action'),
+      OnCloseActionPref.exit.wire,
+    );
+    expect(
+      adapter.requests.any(
+        (r) => r.path.contains('/api/settings/app') && r.method == 'PUT',
+      ),
+      isFalse,
     );
   });
 
-  testWidgets('DesktopTab lists profiles with active badge and switches in 1 click',
-      (tester) async {
-    final storage = _MemoryConnectionsStorage(
-      const ServerConnectionsData(
-        activeProfileId: 'local',
-        profiles: [
-          ServerProfile(
-            id: 'local',
-            name: 'Локальный сервер',
-            url: 'http://127.0.0.1:5000',
-            isLocalAuto: true,
-          ),
-          ServerProfile(
-            id: 'nas',
-            name: 'Домашний NAS',
-            url: 'http://192.168.1.50:5000',
-            apiToken: 'tsk_live_nas',
-          ),
-        ],
-      ),
-    );
-    final ctrl = ServerConnectionsController(
-      storage: storage,
-      pinger: (url, {apiToken}) async =>
-          const ServerPingResult(ServerPingStatus.online),
-    );
-
-    final dio = Dio()..httpClientAdapter = _CapturingAdapter();
-    final container = ProviderContainer(
-      overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-        serverConnectionsProvider.overrideWith(() => ctrl),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    await container.read(serverConnectionsProvider.notifier).resolveStartup();
-
+  testWidgets('reselecting the current close behavior skips persistence', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject());
+    await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const Scaffold(
-            body: DesktopTab(),
+    await tester.tap(find.text('Спрашивать при закрытии (по умолчанию)'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('tsundoku_on_close_action'), isFalse);
+  });
+
+  testWidgets(
+    'DesktopTab lists profiles with active badge and switches in 1 click',
+    (tester) async {
+      final storage = _MemoryConnectionsStorage(
+        const ServerConnectionsData(
+          activeProfileId: 'local',
+          profiles: [
+            ServerProfile(
+              id: 'local',
+              name: 'Локальный сервер',
+              url: 'http://127.0.0.1:5000',
+              isLocalAuto: true,
+            ),
+            ServerProfile(
+              id: 'nas',
+              name: 'Домашний NAS',
+              url: 'https://nas.example',
+              apiToken: 'tsk_live_nas',
+            ),
+          ],
+        ),
+      );
+      var pings = 0;
+      final ctrl = ServerConnectionsController(
+        storage: storage,
+        pinger: (url, {apiToken}) async {
+          pings++;
+          return const ServerPingResult(ServerPingStatus.online);
+        },
+      );
+
+      final dio = Dio()..httpClientAdapter = _CapturingAdapter();
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+          serverConnectionsProvider.overrideWith(() => ctrl),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+
+      await tester.binding.setSurfaceSize(const Size(1440, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(body: DesktopTab()),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Локальный сервер'), findsOneWidget);
-    expect(find.text('Домашний NAS'), findsOneWidget);
-    expect(find.text('Активен'), findsOneWidget);
-    expect(find.text('Переключиться'), findsOneWidget);
+      expect(find.text('Локальный сервер'), findsOneWidget);
+      expect(find.text('Домашний NAS'), findsOneWidget);
+      expect(find.text('Активен'), findsOneWidget);
+      expect(find.text('Переключиться'), findsOneWidget);
 
-    await tester.tap(find.text('Переключиться'));
-    await tester.pumpAndSettle();
+      final probesOnStartup = pings;
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('local')),
+          matching: find.byTooltip('Редактировать'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Мой локальный сервер',
+      );
+      await tester.tap(find.text('Подключиться и сохранить'));
+      await tester.pumpAndSettle();
+      expect(find.text('Мой локальный сервер'), findsOneWidget);
+      expect(pings, probesOnStartup);
 
-    expect(container.read(serverConnectionsProvider).activeProfileId, 'nas');
-    expect(container.read(apiBaseUrlProvider), 'http://192.168.1.50:5000');
-    expect(container.read(apiTokenProvider), 'tsk_live_nas');
-  });
+      final gate = Completer<void>();
+      storage.saveGate = gate.future;
+      final savesOnStartup = storage.saves;
+      final switchButton = find.widgetWithText(OutlinedButton, 'Переключиться');
+      await tester.tap(switchButton);
+      await tester.tap(switchButton);
+      await tester.pump();
 
-  testWidgets('DesktopTab exit app calls shutdown and closeWindow',
-      (tester) async {
-    final adapter = _CapturingAdapter();
+      expect(storage.saves, savesOnStartup + 1);
+      expect(
+        container.read(serverConnectionsProvider).activeProfileId,
+        'local',
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(container.read(serverConnectionsProvider).activeProfileId, 'nas');
+      expect(container.read(apiBaseUrlProvider), 'https://nas.example');
+      expect(container.read(apiTokenProvider), 'tsk_live_nas');
+    },
+  );
+
+  testWidgets('DesktopTab updates the remembered count while it is open', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpWidget(_buildSubject());
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Остановить Tsundoku (Выход)'));
+    final clear = find.widgetWithText(
+      OutlinedButton,
+      'Сбросить запомненные решения',
+    );
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNull);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DesktopTab)),
+    );
+    final confirmations = container.read(confirmDialogProvider.notifier);
+    final decision = confirmations.request(
+      const ConfirmRequest(key: 'remove-entry', title: 'Remove entry?'),
+    );
+    await tester.pump();
+    await confirmations.settle(true, ConfirmRemember.forever);
+    expect(await decision, isTrue);
     await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNotNull);
 
-    expect(adapter.requests.any((r) => r.path.contains('/api/system/shutdown')), isTrue);
-    expect(fakePlatform.windowClosed, isTrue);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(clear).onPressed, isNull);
   });
+
+  testWidgets(
+    'DesktopTab closes the client without shutting down the remote server',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      final closeGate = Completer<void>();
+      fakePlatform.closeGate = closeGate.future;
+      await tester.binding.setSurfaceSize(const Size(1440, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Закрыть Tsundoku'));
+      await tester.tap(find.text('Закрыть Tsundoku'));
+      await tester.pump();
+      expect(fakePlatform.closeCalls, 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      closeGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        adapter.requests.any((r) => r.path.contains('/api/system/shutdown')),
+        isFalse,
+      );
+      expect(fakePlatform.windowClosed, isTrue);
+    },
+  );
 }

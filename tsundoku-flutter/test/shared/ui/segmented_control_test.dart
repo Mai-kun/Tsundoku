@@ -3,6 +3,37 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 
 void main() {
+  testWidgets('instant selection moves the visible highlight in one frame', (tester) async {
+    var selected = 'first';
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => TsundokuSegmentedControl<String>(
+            animateSelection: false,
+            activeColor: Colors.indigo,
+            value: selected,
+            options: const [
+              SegmentedOption(value: 'first', label: 'First'),
+              SegmentedOption(value: 'second', label: 'Second'),
+            ],
+            onChanged: (value) => setState(() => selected = value),
+          ),
+        ),
+      ),
+    ));
+
+    final active = find.byWidgetPredicate(
+      (widget) => widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).color == Colors.indigo,
+    );
+    expect(find.ancestor(of: find.text('First'), matching: active), findsOneWidget);
+    await tester.tap(find.text('Second'));
+    await tester.pump();
+    expect(find.ancestor(of: find.text('Second'), matching: active), findsOneWidget);
+    expect(find.ancestor(of: find.text('First'), matching: active), findsNothing);
+  });
+
   testWidgets('TsundokuSegmentedControl: selects item and stays compact by default', (tester) async {
     String selected = 'opt1';
 

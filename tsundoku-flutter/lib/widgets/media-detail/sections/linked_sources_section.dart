@@ -1,9 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/LinkedSourcesSection.svelte`.
-///
-/// Привязанные внешние источники: загрузка/добавление (с распознаванием
-/// ссылок)/сделать основным/удаление, чипы «взятых данных» с разворотом,
-/// TsundokuSelect для источника, lightbox — нет, переходы — ExternalLink.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +16,6 @@ import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/source_url_helper.dart';
 import '../../../shared/utils/url_media_parser.dart';
 
-/// Строка привязанного источника (Svelte-интерфейс LinkedSource).
 class LinkedSource {
   final String source;
   final String externalId;
@@ -51,25 +44,22 @@ class LinkedSource {
       );
 }
 
-/// Опция источника для формы добавления.
 class _SourceOption {
   final String value;
   final String label;
   const _SourceOption({required this.value, required this.label});
 }
 
-/// Секция привязанных источников (1-в-1 с LinkedSourcesSection.svelte).
 class LinkedSourcesSection extends ConsumerStatefulWidget {
   final String mediaId;
   final String mediaType;
 
-  /// Новая идентичность media → перечитать список без F5.
+  /// Reload linked sources when the item identity changes.
   final Object? media;
 
-  /// После успешной мутации — родитель обновляет карточку.
+  /// Refresh the parent detail view after a successful change.
   final void Function()? onChanged;
 
-  /// Открывает полный relink-модал (смена основного источника).
   final VoidCallback? onOpenRelink;
 
   const LinkedSourcesSection({
@@ -117,7 +107,6 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   @override
   void didUpdateWidget(covariant LinkedSourcesSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect-аналог: identity-смена media → перезагрузка (enrichment job).
     if (!identical(oldWidget.media, widget.media)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
@@ -174,8 +163,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
     };
   }
 
-  /// Источник → опция формы добавления; SocialLib — зонт, предлагается как
-  /// конкретный сайт (AnimeLib/MangaLib/RanobeLib).
+  /// Offer the concrete AnimeLib, MangaLib, or RanobeLib site instead of SocialLib.
   _SourceOption? _toOption(SourceInfo info) {
     if (!info.isEnabled || !info.mediaTypes.contains(widget.mediaType)) {
       return null;
@@ -282,8 +270,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         : (options.firstOrNull?.value ?? '');
     if (raw.isEmpty || activeSource.isEmpty || _busy.isNotEmpty) return;
 
-    // Вставленная ссылка → голый id, источник — по сайту ссылки (если
-    // добавляем), иначе вся ссылка легла бы в externalId.
+    // Extract the external ID and provider from a pasted URL.
     var externalId = raw;
     var sourceKey = activeSource;
     final parsed = RegExp('^https?://', caseSensitive: false).hasMatch(raw)
@@ -464,7 +451,6 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   }
 }
 
-/// Кнопка «+» в шапке (size-8, hover accent).
 class _AddSourceButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -494,29 +480,16 @@ class _AddSourceButtonState extends State<_AddSourceButton> {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOutCubic,
-              width: 32, // size-8
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                  color: _hovered
-                      ? widget.th.accent // hover:border-accent
-                      : Colors.white.withAlpha(26), // border-white/10
-                ),
-                color: _hovered
-                    ? widget.th.accent.withAlpha(51) // hover:bg-accent/20
-                    : Colors.white.withAlpha(13), // bg-white/5
-              ),
+            child: SizedBox.square(
+              dimension: 32,
               child: Icon(
                 LucideIcons.plus,
                 size: 16,
                 color: _hovered
-                    ? Colors.white // hover:text-white
-                    : const Color(0xFFCBD5E1), // text-slate-300
+                    ? widget.th.textPrimary
+                    : widget.th.textMuted,
               ),
             ),
           ),
@@ -526,7 +499,6 @@ class _AddSourceButtonState extends State<_AddSourceButton> {
   }
 }
 
-/// Форма добавления: Select источника + ID/ссылка + «Привязать».
 class _AddSourceForm extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -563,7 +535,6 @@ class _AddSourceForm extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Источник: TsundokuSelect (шину TsundokuPopoverMenu).
           Expanded(
             flex: 1,
             child: Column(
@@ -599,7 +570,6 @@ class _AddSourceForm extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8), // gap-2
-          // ID или ссылка.
           Expanded(
             flex: 2,
             child: Column(
@@ -622,7 +592,7 @@ class _AddSourceForm extends StatelessWidget {
                     fontSize: 12, // text-xs
                     color: th.textPrimary, // text-ink
                   ),
-                  placeholder: '35160--slug',
+                  placeholder: t.mediaDetailUi.linkedSourceIdExample,
                   hintStyle: TextStyle(
                     fontSize: 12,
                     color: th.textMuted.withAlpha(153),
@@ -636,7 +606,6 @@ class _AddSourceForm extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8), // gap-2
-          // «Привязать».
           GestureDetector(
             onTap: canSubmit ? onSubmit : null,
             child: Container(
@@ -667,8 +636,6 @@ class _AddSourceForm extends StatelessWidget {
   }
 }
 
-/// Строка источника: имя, поле-счётчик, внешний линк, корона, сменить,
-/// удалить (+ разворот чипов «взятых данных»).
 class _LinkedSourceRow extends StatelessWidget {
   final LinkedSource item;
   final TsundokuTheme th;
@@ -730,7 +697,6 @@ class _LinkedSourceRow extends StatelessWidget {
                   ),
                 ),
               ),
-              // Без field-счётчика — заголовок прямо на строке.
               if (!hasFields && siteUrl != null)
                 Flexible(
                   child: _SourceLink(
@@ -804,12 +770,11 @@ class _LinkedSourceRow extends StatelessWidget {
                       onTap: onRemove,
                     )
                   else
-                    const SizedBox(width: 28, height: 28), // spacer-выравнивание
+                    const SizedBox(width: 28, height: 28),
                 ],
               ),
             ],
           ),
-          // Разворот чипов «взятых данных» (slide 180ms → AnimatedSize + AnimatedOpacity).
           if (hasFields)
             AnimatedSize(
               duration: const Duration(milliseconds: 180),
@@ -908,8 +873,6 @@ class _LinkedSourceRow extends StatelessWidget {
   }
 }
 
-/// Ссылка на сайт (accent-soft, hover underline; в Flutter — открытая
-/// внешняя ссылка за фасадом).
 class _SourceLink extends StatelessWidget {
   final String text;
   final String? url;
@@ -970,7 +933,6 @@ class _SourceActionHoverState extends State<_SourceActionHover> {
   }
 }
 
-/// Кнопка счётчика полей: число + переворачивающийся шеврон.
 class _FieldsCountButton extends StatelessWidget {
   final int count;
   final String tooltip;
@@ -1032,7 +994,6 @@ class _FieldsCountButton extends StatelessWidget {
   }
 }
 
-/// Внешняя ссылка-иконка (ExternalLink): открытие за фасадом.
 class _IconLinkButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -1077,7 +1038,6 @@ class _IconLinkButton extends StatelessWidget {
   }
 }
 
-/// Кнопка короны (сделать основным): busy/disabled.
 class _CrownButton extends StatelessWidget {
   final String tooltip;
   final bool busy;
@@ -1121,7 +1081,6 @@ class _CrownButton extends StatelessWidget {
   }
 }
 
-/// Плоская иконочная кнопка (Pencil/Trash2): hover-цвета.
 class _PlainIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;

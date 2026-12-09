@@ -1,0 +1,27 @@
+{
+  "importStatusByGroup": {
+    "читаю": "reading",
+    "смотрю": "reading",
+    "играю": "reading",
+    "играл": "reading",
+    "недавно запускались": "reading",
+    "жду": "postponed",
+    "отложено": "postponed",
+    "в планах": "planned",
+    "запланировано": "planned",
+    "не запускались (0 ч.)": "planned",
+    "пройти dlc": "planned",
+    "удалено": "dropped",
+    "прочитано": "completed",
+    "просмотрено": "completed",
+    "пройдено": "completed",
+    "брошено": "dropped"
+  },
+  "importCompletedGroups": [
+    "прочитано",
+    "просмотрено",
+    "пройдено",
+    "completed"
+  ],
+  "importRemovedGroup": "Удалено"
+}

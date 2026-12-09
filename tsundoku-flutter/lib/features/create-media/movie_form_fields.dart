@@ -1,7 +1,4 @@
-/// Порт `mediatracker-ui/src/features/create-media/MovieFormFields.svelte`.
 ///
-/// Поля категории movie: длительность (мин), студия, чекбокс «Это аниме?».
-/// ⬆️ Вытащен из Фазы 5 (зависимость CategoryFieldsModule, Фаза 4).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,7 +60,6 @@ class MovieFormFields extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Чекбокс «Это аниме?» (accent-accent, text-muted text-sm).
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onIsAnimeChange?.call(!isAnime),

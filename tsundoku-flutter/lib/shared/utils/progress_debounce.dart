@@ -1,139 +1,100 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/progressDebounce.ts`.
-///
-/// Дебаунс оптимистичного прогресса: серия быстрых кликов (+/−) сворачивается
-/// в один запрос через [defaultDelay], плюс принудительный flush и
-/// keepalive-отправка при скрытии/закрытии (в Flutter — через AppLifecycle
-/// в Фазе 3; решение #13).
-library;
-
 import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 
 typedef ProgressSender = Future<void> Function(String id, int value);
 
-class ProgressRequest {
-  final String url;
-  final Object? body;
-
-  const ProgressRequest({required this.url, required this.body});
-}
-
 class ProgressDebounceOptions {
   final ProgressSender send;
-  final ProgressRequest Function(String id, int value) buildRequest;
-  final void Function(int value) onCommitted;
-  final void Function(Object error)? onError;
-
-  /// Отправка keepalive-запроса (в TS — голый fetch c keepalive: true,
-  /// обходящий контроллер; в Flutter — dio-инъекция).
-  final Future<void> Function(ProgressRequest request)? keepaliveSender;
-
+  final void Function(String id, int value) onCommitted;
+  final void Function(String id, Object error)? onError;
   final Duration? delay;
 
   const ProgressDebounceOptions({
     required this.send,
-    required this.buildRequest,
     required this.onCommitted,
     this.onError,
-    this.keepaliveSender,
     this.delay,
   });
 }
 
-class _PendingProgress {
-  final String id;
-  final int value;
-  final ProgressRequest Function(String id, int value) buildRequest;
-
-  const _PendingProgress({
-    required this.id,
-    required this.value,
-    required this.buildRequest,
-  });
-}
-
-/// 3s: quiet clicks (+ / - in a burst) collapse into one request, and the
-/// keepalive flush on tab hide/close still guarantees delivery.
 const Duration defaultDelay = Duration(seconds: 3);
 
-/// Инстанс-ключ из TS (Symbol) в Dart-порте не нужен: каждый
-/// [ProgressDebouncer] держит свои таймеры и pending-задачу.
+final _activeDebouncers = <ProgressDebouncer>{};
+AppLifecycleListener? _progressLifecycleListener;
+
+/// Persist queued progress before a deliberate application exit.
+Future<void> flushPendingProgressWrites() async {
+  await Future.wait(_activeDebouncers.toList().map((entry) => entry.flush()));
+}
+
+void _flushForLifecycle() => unawaited(flushPendingProgressWrites());
+
 class ProgressDebouncer {
   final ProgressDebounceOptions options;
   final Duration delay;
   Timer? _timer;
-  _PendingProgress? _pending;
-  bool _sending = false;
+  ({String id, int value, ProgressSender send})? _pending;
+  Future<void>? _sending;
 
   ProgressDebouncer(this.options) : delay = options.delay ?? defaultDelay;
 
-  void _clearPending() {
+  void _detachIfIdle() {
+    if (_pending != null || _sending != null) return;
+    _activeDebouncers.remove(this);
+    if (_activeDebouncers.isEmpty) {
+      _progressLifecycleListener?.dispose();
+      _progressLifecycleListener = null;
+    }
+  }
+
+  bool get hasPending => _pending != null;
+
+  void schedule(String id, int value, {ProgressSender? send}) {
+    _timer?.cancel();
+    _pending = (id: id, value: value, send: send ?? options.send);
+    _activeDebouncers.add(this);
+    _progressLifecycleListener ??= AppLifecycleListener(
+      onHide: _flushForLifecycle,
+      onPause: _flushForLifecycle,
+      onDetach: _flushForLifecycle,
+    );
+    _timer = Timer(delay, () => unawaited(flush()));
+  }
+
+  Future<void> flush() async {
+    _timer?.cancel();
+    _timer = null;
+    final sending = _sending;
+    if (sending != null) {
+      await sending;
+      if (_timer != null) return;
+      return flush();
+    }
+
+    final task = _pending;
+    if (task == null) return;
+    _pending = null;
+    final completed = Completer<void>();
+    _sending = completed.future;
+    try {
+      await task.send(task.id, task.value);
+      options.onCommitted(task.id, task.value);
+    } catch (error) {
+      options.onError?.call(task.id, error);
+    } finally {
+      _sending = null;
+      completed.complete();
+      _detachIfIdle();
+    }
+  }
+
+  /// Drop a queued write and wait for an in-flight write before sending undo.
+  Future<void> cancel() async {
     _timer?.cancel();
     _timer = null;
     _pending = null;
-  }
-
-  Future<void> _sendKeepalive(_PendingProgress task) async {
-    final request = task.buildRequest(task.id, task.value);
-    // A builder that cannot represent the value synchronously (no data in
-    // memory) reports an empty URL; skipping beats firing a broken request.
-    if (request.url.isEmpty) return;
-    try {
-      await options.keepaliveSender?.call(request);
-    } catch (_) {
-      // keepalive — fire-and-forget (как .catch(() => {}) в исходнике).
-    }
-  }
-
-  Future<void> _commit(_PendingProgress task) async {
-    if (_sending) return;
-    _sending = true;
-    try {
-      await options.send(task.id, task.value);
-      options.onCommitted(task.value);
-    } catch (error) {
-      options.onError?.call(error);
-    } finally {
-      _sending = false;
-    }
-  }
-
-  /// Ставит дебаунс-задачу; предыдущая (если была) отменяется.
-  void schedule(String id, int value) {
-    _timer?.cancel();
-    _pending = _PendingProgress(
-      id: id,
-      value: value,
-      buildRequest: options.buildRequest,
-    );
-    _timer = Timer(delay, () {
-      final pending = _pending;
-      _clearPending();
-      if (pending != null) {
-        _commit(pending);
-      }
-    });
-  }
-
-  /// Немедленная отправка отложенного значения.
-  Future<void> flush({bool keepalive = false}) async {
-    final task = _pending;
-    _clearPending();
-    if (task == null) return;
-
-    if (keepalive) {
-      await _sendKeepalive(task);
-      return;
-    }
-    await _commit(task);
-  }
-
-  /// Drops a scheduled write without sending it — e.g. an undo action that
-  /// must not race the still-pending optimistic progress PUT.
-  void cancel() {
-    _clearPending();
+    _detachIfIdle();
+    await _sending;
   }
 }
-
-/// `createProgressDebounce(options)` — тот же API именованным конструктором.
-ProgressDebouncer createProgressDebounce(ProgressDebounceOptions options) =>
-    ProgressDebouncer(options);

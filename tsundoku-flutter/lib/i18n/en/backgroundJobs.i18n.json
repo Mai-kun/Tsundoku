@@ -72,5 +72,14 @@
   "suggestions": "Manual search results",
   "tabQueue": "Task queue",
   "tabReview": "Needs review",
-  "throttleNotice": "Enrichment runs with safe pauses (2.5 s between titles) so AniList, MangaDex and Shikimori never ban your IP for request spam. The process runs autonomously in the background — you can close this window and keep using the tracker."
+  "throttleNotice": "Enrichment runs with safe pauses (2.5 s between titles) so AniList, MangaDex and Shikimori never ban your IP for request spam. The process runs autonomously in the background — you can close this window and keep using the tracker.",
+  "attachReliableMatches": "Automatically link reliable matches (score ≥ 50)",
+  "keepAllWithoutLink": "Keep all as is without linking",
+  "keepWithoutLink": "Keep as is without linking",
+  "candidateDetailsHint": "Click for details",
+  "deleteFromLibrary": "Remove the title from the library",
+  "searchRussianTitle": "Search by Russian title",
+  "searchRomajiTitle": "Search by Latin title / romaji",
+  "episodeAbbreviation": "ep.",
+  "chapterAbbreviation": "ch."
 }

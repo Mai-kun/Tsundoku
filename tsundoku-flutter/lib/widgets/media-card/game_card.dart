@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/GameCard.svelte`.
-///
-/// Игровая карточка: подзаголовок — платформа пользователя (или платформа
-/// игры), hover-степпер часов через createCardProgress.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,7 +39,7 @@ class _GameCardState extends ConsumerState<GameCard> {
       getOnStatusChange: () => widget.props.onStatusChange,
       showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
       ref: ProviderScope.containerOf(context),
-      onChange: _onControllerChanged, // решение #36
+      onChange: _onControllerChanged,
     ));
     _progress!.addChangeListener(_onControllerChanged);
   }

@@ -170,8 +170,7 @@ public static class SqliteSchemaInitializer
         }
 
         // Жанры legacy-баз ("Боевик, Приключения", JSON-массивы названий) переводятся на
-        // канонические латинские слаги ("action, adventure") через GenreResolver: нераспознанные
-        // теги отбрасываются и, если подключен приёмник карантина, попадают в UnknownGenreTags.
+        // канонические латинские слаги ("action, adventure"). Пользовательские теги сохраняются.
         await MigrateGenresToCanonicalSlugsAsync(connection, ct);
 
         await MigrateApiTokensColumnsAsync(connection, ct);
@@ -234,7 +233,7 @@ public static class SqliteSchemaInitializer
                     continue;
                 }
 
-                var migrated = GenreNormalizer.NormalizeToCommaString(GenreNormalizer.ExtractGenres(genres));
+                var migrated = GenreNormalizer.StoreLibraryGenres(genres);
                 if (migrated is not null && !string.Equals(migrated, genres, StringComparison.Ordinal))
                 {
                     updates.Add((id, migrated));
@@ -246,9 +245,37 @@ public static class SqliteSchemaInitializer
             }
         }
 
+        if (updates.Count == 0)
+        {
+            return;
+        }
+
+        var source = connection.DataSource;
+        if (File.Exists(source))
+        {
+            var backup = source + ".before-genre-migration";
+            if (!File.Exists(backup))
+            {
+                var temporary = backup + $".{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    using var backupCmd = connection.CreateCommand();
+                    backupCmd.CommandText = $"VACUUM INTO '{temporary.Replace("'", "''")}';";
+                    await backupCmd.ExecuteNonQueryAsync(ct);
+                    File.Move(temporary, backup, overwrite: true);
+                }
+                finally
+                {
+                    File.Delete(temporary);
+                }
+            }
+        }
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
         foreach (var (id, genres) in updates)
         {
             using var updateCmd = connection.CreateCommand();
+            updateCmd.Transaction = transaction;
             updateCmd.CommandText = genres is null
                 ? "UPDATE MediaItems SET Genres = NULL WHERE Id = @id;"
                 : "UPDATE MediaItems SET Genres = @genres WHERE Id = @id;";
@@ -266,6 +293,7 @@ public static class SqliteSchemaInitializer
             updateCmd.Parameters.Add(idParam);
             await updateCmd.ExecuteNonQueryAsync(ct);
         }
+        await transaction.CommitAsync(ct);
     }
 
     private const string SchemaSql = @"

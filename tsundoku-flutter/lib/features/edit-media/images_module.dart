@@ -1,13 +1,10 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/ImagesModule.svelte`.
 ///
-/// Block 6 — управление обложками и изображениями. Без media id (новая
-/// запись) — прямое поле cover-URL; для существующего тайтла — полное
-/// управление через серверные эндпоинты: вставка URL (по одному на строку),
-/// загрузка локальных файлов и выбор активной обложки. Каждый серверный
-/// ответ возвращается через `onCoversChange` — превью синхронизирует
-/// вызывающий.
+/// New items accept a cover URL in the form. Existing items use server operations and report updated covers to the caller.
 library;
 
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,12 +23,11 @@ class ImagesModule extends ConsumerStatefulWidget {
   final bool flat;
   final bool showLabel;
 
-  /// null — новая запись (cover-URL едет прямо в payload).
+  /// A null media ID means the cover URL will be saved with the new item.
   final String? mediaId;
   final String coverUrl;
   final ValueChanged<String>? onCoverUrlChange;
 
-  /// Alt-текст превью: редактируемый тайтл.
   final String title;
   final List<MediaCoverItem> covers;
   final void Function(MediaDetail updated)? onCoversChange;
@@ -62,9 +58,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
   @override
   void initState() {
     super.initState();
-    // Реактивный disabled-state кнопки добавления (в т.ч. для enterText
-    // из тестов — onChanged у TextField не вызывается при программной
-    // правке контроллера).
+    // Listen to the controller so the button updates even when text is set programmatically.
     _urlDraft.addListener(() {
       if (mounted) setState(() {});
     });
@@ -108,35 +102,71 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
     }
   }
 
-  Future<void> _uploadFile(dynamic bytes, String name) async {
+  static const _imageExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'bmp',
+    'avif',
+  ];
+  bool _unsupportedImage = false;
+
+  Future<void> _uploadFiles(
+    Iterable<({String name, Uint8List bytes})> files,
+  ) async {
     final mediaId = widget.mediaId;
-    if (mediaId == null || _busy) return;
+    if (!mounted || mediaId == null || _busy) return;
+    final api = ref.read(apiClientProvider);
+    final setAsActive = _setAsActive;
     setState(() {
       _busy = true;
       _error = null;
+      _unsupportedImage = false;
     });
     try {
-      MediaDetail? updated;
-      updated = await ref.read(apiClientProvider).addCoverByFile(
+      for (final file in files) {
+        final extension = file.name.split('.').last.toLowerCase();
+        if (!_imageExtensions.contains(extension)) {
+          if (mounted) setState(() => _unsupportedImage = true);
+          continue;
+        }
+        try {
+          final updated = await api.addCoverByFile(
             mediaId,
-            bytes,
-            fileName: name,
-            source: null,
-            setAsActive: _setAsActive,
+            file.bytes,
+            fileName: file.name,
+            setAsActive: setAsActive,
           );
-      widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
-      widget.onCoversChange?.call(updated);
-    } catch (err) {
-      setState(() => _error = err);
+          if (!mounted || widget.mediaId != mediaId) return;
+          widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
+          widget.onCoversChange?.call(updated);
+        } catch (error) {
+          if (mounted) setState(() => _error = error);
+        }
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _uploadFiles() async {
-    final picked = await platformService.pickFile();
-    if (picked == null) return;
-    await _uploadFile(picked.bytes, picked.name);
+  Future<void> _pickImages() async {
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: _imageExtensions,
+        allowMultiple: true,
+        withData: true,
+      );
+      if (picked == null || !mounted) return;
+      await _uploadFiles([
+        for (final file in picked.files)
+          if (file.bytes case final bytes?) (name: file.name, bytes: bytes),
+      ]);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
   }
 
   Future<void> _handleSelect(MediaCoverItem cover) async {
@@ -216,7 +246,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.mediaId == null) ...[
-            // Новая запись: обложка едет в payload как простой URL.
             Text(
               t.createModal.fields.coverUrl,
               style: TextStyle(
@@ -240,7 +269,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             ),
           ] else ...[
-            // Существующая запись: полный менеджмент обложек.
             Text(
               t.coversModal.addByUrl,
               style: TextStyle(
@@ -271,7 +299,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
             const SizedBox(height: 12),
             Row(
               children: [
-                // Чекбокс «Сделать активной».
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _setAsActive = !_setAsActive),
@@ -300,7 +327,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                   ),
                 ),
                 const Spacer(),
-                // Кнопка «Добавить обложку (N)».
                 GestureDetector(
                   onTap: _busy || _urlDraftCount == 0 ? null : _addUrls,
                   child: Container(
@@ -344,17 +370,14 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ],
             ),
             const SizedBox(height: 12),
-            // Дроп-зона загрузки (drop / клик → pickFile).
             PlatformDropZone(
               enabled: !_busy,
-              onFilesDropped: (files) async {
-                for (final file in files) {
-                  await _uploadFile(file.bytes, file.name);
-                }
-              },
+              onFilesDropped: (files) => _uploadFiles([
+                for (final file in files) (name: file.name, bytes: file.bytes),
+              ]),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _busy ? null : _uploadFiles,
+                onTap: _busy ? null : _pickImages,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -380,11 +403,13 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                 ),
               ),
             ),
-            if (_error != null)
+            if (_error != null || _unsupportedImage)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  errorMessage(_error!, ref.read(i18nProvider)),
+                  _error != null
+                      ? errorMessage(_error!, ref.read(i18nProvider))
+                      : t.importModal.invalidFile,
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     color: Color(0xFFFDA4AF), // text-rose-300
@@ -393,7 +418,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             if (widget.covers.isNotEmpty) ...[
               const SizedBox(height: 12),
-              // Сетка 3/4 колонки (grid-cols-3 sm:4 → ширина окна).
               LayoutBuilder(builder: (context, constraints) {
                 final columns =
                     constraints.maxWidth >= 640 ? 4 : 3; // sm:grid-cols-4
@@ -427,7 +451,6 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
   }
 }
 
-/// Плитка обложки: aspect 2/3, active — emerald border + бейдж, select/delete.
 class _CoverTile extends StatelessWidget {
   final MediaCoverItem cover;
   final String title;
@@ -470,8 +493,7 @@ class _CoverTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Превью-картинка (thumbUrl через MediaCover — baseUrl-склейка
-              // уже в провайдере покрывающем images; здесь сырой URL).
+              // The image provider resolves relative cover URLs against the active server.
               TsundokuImage(
                 imageUrl: cover.thumbUrl,
                 fit: BoxFit.cover,
@@ -508,7 +530,6 @@ class _CoverTile extends StatelessWidget {
                   ),
                 )
               else
-                // Выбор активной обложки.
                 Tooltip(
                   message: t.coversModal.select,
                   child: GestureDetector(
@@ -532,7 +553,6 @@ class _CoverTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              // Кнопка удаления (top-1 right-1, size-6).
               Positioned(
                 right: 4,
                 top: 4,

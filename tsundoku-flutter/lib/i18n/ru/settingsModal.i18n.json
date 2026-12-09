@@ -89,12 +89,13 @@
     "title": "API и доступ",
     "updatedToast": "Права токена обновлены",
     "warningText": "Обязательно скопируйте этот токен сейчас. В целях безопасности вы больше никогда не сможете его увидеть!",
-    "warningTitle": "Внимание!"
+    "warningTitle": "Внимание!",
+    "invalidExpirationDays": "Укажите допустимое количество дней (целое число больше нуля)."
   },
   "appearance": {
     "accentColorDescription": "Выбор основной цветовой палитры и акцентов интерфейса",
     "accentColorTitle": "Акцентный цвет",
-    "appIconDescription": "Выберите вариант иконки для вкладки браузера, заголовка окна и ярлыка",
+    "appIconDescription": "Выберите иконку для окна приложения или вкладки браузера",
     "appIconTitle": "Иконка приложения",
     "comingSoon": "Скоро",
     "description": "Персонализация интерфейса и оформления приложения",
@@ -106,7 +107,9 @@
     "languageDescription": "Выберите основной язык для элементов управления и навигации",
     "@languageTitle": "Section title for selecting interface language in Appearance settings",
     "languageTitle": "Язык интерфейса",
-    "title": "Внешний вид"
+    "title": "Внешний вид",
+    "russianLanguageName": "Русский",
+    "englishLanguageName": "English"
   },
   "backup": {
     "cancelButton": "Отмена",
@@ -125,24 +128,18 @@
     "exporting": "Создание архива...",
     "exportingTable": "Экспорт...",
     "keepApiKeys": "Сохранить настроенные API-ключи",
-    "resetButton": "Сбросить медиатеку...",
-    "resetConfirmButton": "Подтвердить полное удаление",
-    "resetConfirmTitle": "Полный сброс данных",
-    "resetDescription": "Безвозвратно удаляет все тайтлы, коллекции, историю активности и сохранённые обложки.",
+    "resetButton": "Сбросить данные...",
+    "resetConfirmButton": "Удалить всю медиатеку",
+    "resetDescription": "Безвозвратно удалите выбранные категории или очистите всю медиатеку.",
     "resetSuccess": "Медиатека успешно очищена",
-    "resetCategoryTitle": "Удалить все тайтлы в категории «{category: String}»?",
-    "resetCategoryWarning": "Безвозвратно будет удалено тайтлов — {count: num}",
-    "resetCategorySuccess": "Категория «{category: String}» очищена",
-    "resetCategories": {
-      "tvshow": "Удалить все сериалы",
-      "movie": "Удалить все фильмы",
-      "anime": "Удалить всё аниме",
-      "manga": "Удалить всю мангу",
-      "game": "Удалить все игры",
-      "book": "Удалить все книги"
-    },
+    "resetCategoriesSuccess": "Выбранные категории очищены",
+    "resetBatchRequiresUpdate": "Обновите сервер, чтобы удалить несколько категорий за один раз.",
+    "resetScope": "Что удалить",
+    "resetScopeCategories": "Отдельные категории",
+    "resetScopeLibrary": "Вся медиатека",
+    "resetSelectedButton": "Удалить выбранное ({count: int})",
     "resetTitle": "Сброс медиатеки",
-    "resetWarning": "Это действие безвозвратно удалит всю медиатеку, списки, историю активности и файлы обложек. Отменить его будет невозможно.",
+    "resetWarning": "Безвозвратно удаляет все тайтлы, списки, историю и обложки.",
     "resetting": "Очистка медиатеки...",
     "restoreDescription": "Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.",
     "restoreSuccess": "База данных успешно восстановлена. Страница будет перезагружена...",
@@ -151,7 +148,7 @@
     "selectFileButton": "Восстановить из файла...",
     "selectedFileLabel": "Выбранный файл:",
     "title": "Резервное копирование и восстановление",
-    "typeToConfirm": "Введите проверочное слово, чтобы подтвердить удаление:",
+    "typeToConfirm": "Введите проверочное слово: {word: String}",
     "transferTitle": "Перенос конфигурации (settings.jsonc)",
     "transferDescription": "Один файл со всеми настройками приложения: окно, внешний вид, пресеты импорта, темпы, источники и прокси. Экспортируйте его, чтобы перенести настройки на другое устройство (включая телефон), или импортируйте ранее сохранённый файл.",
     "transferExportButton": "Экспортировать settings.jsonc",
@@ -160,7 +157,10 @@
     "transferImporting": "Применение…",
     "transferImportSuccess": "Настройки применены",
     "transferImportSuccessDesc": "settings.jsonc применён локально и на сервере.",
-    "transferImportInvalid": "Файл не является корректным JSON/JSONC."
+    "transferImportInvalid": "Файл не является корректным JSON/JSONC.",
+    "emptyArchive": "Выбранный архив пуст.",
+    "transferExport": "Экспортировать",
+    "transferImport": "Импортировать"
   },
   "closeBehavior": {
     "@ask": "Radio option title to prompt on window close",
@@ -191,6 +191,7 @@
   },
   "exitApp": {
     "button": "Остановить Tsundoku (Выход)",
+    "closeClient": "Закрыть Tsundoku",
     "description": "Полностью останавливает сервер Tsundoku, закрывает окно и выгружает иконку из трея.",
     "title": "Завершение работы"
   },
@@ -210,7 +211,11 @@
     "mangaSpeedValidation": "Скорость чтения манги должна быть от 0.5 до 30.0 мин/гл",
     "saveButton": "Сохранить",
     "savedToast": "Настройки темпа чтения успешно сохранены",
-    "title": "Темп чтения"
+    "title": "Темп чтения",
+    "bookPageMinutesCaption": "По умолчанию: 1.5 мин/стр. · Диапазон: 0.2–10.0",
+    "bookPageMinutesUnit": "мин/стр.",
+    "mangaChapterMinutesCaption": "По умолчанию: 6.0 мин/гл. · Диапазон: 0.5–30.0",
+    "mangaChapterMinutesUnit": "мин/гл."
   },
   "search": {
     "dragHint": "Перетащите для изменения порядка",
@@ -247,9 +252,26 @@
     "prioritySaved": "Приоритет источников сохранён",
     "saved": "Порядок сохранён",
     "sourcePriorityHint": "Если в первом источнике ничего не найдено, поиск автоматически переходит к следующему.",
-    "sourcePriorityTitle": "Приоритет источников по типам"
+    "sourcePriorityTitle": "Приоритет источников по типам",
+    "kinopoisk": "Кинопоиск",
+    "offlineDatabase": "Офлайн-база"
   },
   "sources": {
+    "browserSession": {
+      "active": "Сессия активна",
+      "activeFor": "Сессия {source: String} активна:",
+      "detected": "Авторизация {source: String} успешно подхвачена из браузера",
+      "detect": "Подхватить сессию из браузера",
+      "fallbackHint": "Войдите на сайт {site: String} в браузере и повторите попытку",
+      "manualInput": "Ввести токен вручную",
+      "notFound": "Сессия {source: String} не найдена в браузерах",
+      "refresh": "Обновить сессию из браузера",
+      "simklClientId": "Client ID simkl.com",
+      "simklHint": "Авторизуйтесь на simkl.com в браузере, чтобы подхватить токен сессии автоматически.",
+      "socialLibHint": "Ключ не требуется для поиска. Авторизация нужна только для каталога 18+ и личных закладок.",
+      "socialLibToken": "Bearer-токен (accessToken с lib.social)",
+      "socialLibTokenBadge": "Опциональный токен (18+ / закладки)"
+    },
     "currentKey": "Текущий ключ:",
     "@currentKeyColon": "Prefix label before masked API key",
     "currentKeyColon": "Текущий ключ: ",
@@ -295,7 +317,13 @@
       "@testSearchBtn": "Short button label to run a test search against a local offline database",
       "testSearchBtn": "Тест",
       "testSearchTooltip": "Тест поиска по базе",
-      "title": "Локальные офлайн-базы (Layer 0)"
+      "title": "Локальные офлайн-базы (Layer 0)",
+      "titleCount(param=count)": {
+        "one": "{count: num} тайтл",
+        "few": "{count: num} тайтла",
+        "many": "{count: num} тайтлов",
+        "other": "{count: num} тайтла"
+      }
     },
     "optionalKey": "Ключ необязателен",
     "optionalKeyHint": "Ключ необязателен (поиск, обложки и достижения работают без него). Нужен только для импорта вашей библиотеки по SteamID",
@@ -310,6 +338,7 @@
     "proxy": {
       "description": "Выборочное проксирование внешних источников: HTTP/HTTPS/SOCKS5. Локальные адреса никогда не проксируются.",
       "enabledLabel": "Прокси включен",
+      "latency": "{value: num} мс",
       "needsUrlFirst": "Сначала задайте и сохраните адрес прокси",
       "passwordLabel": "Пароль (необязательно)",
       "passwordPlaceholder": "Введите пароль прокси...",
@@ -375,7 +404,17 @@
     "@searchCacheStats": "Search cache disk usage line showing {entries}, {images}, and {size}",
     "searchCacheStats": "Записей: {entries: num} · Картинок: {images: num} · На диске: {size: String}",
     "searchCacheTitle": "Кэш поисковых запросов",
-    "title": "Место хранения данных"
+    "title": "Место хранения данных",
+    "settingsFile": "Файл настроек (settings.jsonc)",
+    "storageConfigFile": "Конфигурация хранилища (storage.json)",
+    "clientLocalSettings": "Локальные настройки клиента",
+    "maintenance": "Обслуживание",
+    "pathCopied": "Путь скопирован",
+    "copyPathHint": "Нажмите, чтобы скопировать путь",
+    "devSandboxNotice": "Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.",
+    "currentDataLocation": "Текущее расположение данных (сейчас):",
+    "nextDataLocation": "Новое расположение (куда переместятся данные после сохранения):",
+    "searchCacheSummary": "{entries: int} записей, {images: int} картинок ({size: String})"
   },
   "tabs": {
     "apiTokens": "API и доступ",
@@ -423,6 +462,51 @@
       "unsupportedOs": "Автообновление не поддерживается на этой ОС — скачайте вручную"
     },
     "upToDate": "Установлена актуальная версия.",
-    "updateAvailable": "Доступна версия: {current: String} → {latest: String}"
+    "updateAvailable": "Доступна версия: {current: String} → {latest: String}",
+    "runningVersionDidNotChange": "Запущенная версия не изменилась.",
+    "noReleaseNotes": "Описание релиза отсутствует.",
+    "preparingUpdate": "Подготовка обновления…"
+  },
+  "sections": {
+    "general": {
+      "title": "Общие",
+      "description": "Язык, оформление, боковая панель и темп чтения."
+    },
+    "sources": {
+      "title": "Источники и поиск",
+      "description": "Откуда приложение берёт данные и в каком порядке их ищет."
+    },
+    "data": {
+      "title": "Библиотека и данные",
+      "description": "Где хранится библиотека и как её перенести, сохранить или очистить."
+    },
+    "access": {
+      "title": "Серверы и доступ",
+      "description": "К какому серверу подключено приложение и кто может обращаться к нему извне."
+    },
+    "app": {
+      "title": "Приложение",
+      "description": "Поведение окна, подтверждения и обновления."
+    },
+    "providers": "Провайдеры",
+    "priorityAndOrder": "Приоритет и порядок",
+    "networkAndOfflineDatabases": "Сеть и офлайн-базы",
+    "backupsAndExport": "Копии и экспорт",
+    "searchHint": "Поиск по настройкам",
+    "noSettingsFound": "Ничего не найдено",
+    "clearSearch": "Очистить поиск",
+    "applicationGroup": "Приложение",
+    "contentGroup": "Контент",
+    "systemGroup": "Система",
+    "appearanceSearchTerms": "язык иконка боковая панель подкатегории",
+    "sourcesSearchTerms": "источники API ключи парсеры",
+    "searchSearchTerms": "категории поиск порядок источники",
+    "networkSearchTerms": "прокси офлайн режим базы",
+    "storageSearchTerms": "место хранения папка кэш франшизы обслуживание",
+    "backupSearchTerms": "резервная копия восстановление сброс библиотеки настройки JSON CSV",
+    "apiTokensSearchTerms": "серверы подключение токен авторизация",
+    "desktopSearchTerms": "окно трей выход подтверждения",
+    "updateSearchTerms": "версия установка обновления",
+    "readingSearchTerms": "скорость книги манга чтение"
   }
 }

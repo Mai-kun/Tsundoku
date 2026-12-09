@@ -1,4 +1,4 @@
-/// Заглушка хранилища для сред без `dart:io` (Web и прочие).
+/// Connection storage fallback for platforms without dart:io.
 library;
 
 Future<String?> readConnectionsJsonFile({String? customPath}) async => null;

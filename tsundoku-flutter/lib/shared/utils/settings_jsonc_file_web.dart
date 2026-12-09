@@ -1,5 +1,4 @@
-/// Web-имплементация: локального файла нет, зеркало недоступно — все
-/// настройки живут на сервере (и в localStorage через shared_preferences).
+/// Web settings are synchronized through the server and browser preferences.
 library;
 
 import 'settings_jsonc_file_types.dart';

@@ -126,6 +126,12 @@ if [ "$TARGET" = "windows" ]; then
     echo "ОШИБКА: сборка Windows не содержит tsundoku_flutter.exe или data/app.so" >&2
     exit 1
   fi
+  for runtime in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+    if [ ! -s "$STAGE_DIR/ui/$runtime" ]; then
+      echo "ОШИБКА: Visual C++ Redistributable DLL $runtime отсутствует в пакете UI." >&2
+      exit 1
+    fi
+  done
 else
   echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
   (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
@@ -199,6 +205,7 @@ fi
 
 # 4. Linux-специфичные файлы: установщики, .desktop и монолитный AppImage
 cp install-linux.sh uninstall-linux.sh dist/Tsundoku-Portable/
+cp tsundoku-flutter/web/icons/default.png dist/Tsundoku-Portable/icon.png
 chmod +x dist/Tsundoku-Portable/install-linux.sh dist/Tsundoku-Portable/uninstall-linux.sh
 
 echo "==> Шаг 4: Упаковка AppImage..."
@@ -208,7 +215,7 @@ Type=Application
 Name=Tsundoku
 Comment=Персональный трекер медиатеки
 Exec=/opt/tsundoku/Tsundoku
-Icon=/opt/tsundoku/tsundoku.png
+Icon=/opt/tsundoku/icon.png
 Categories=Office;Viewer;
 Terminal=false
 StartupWMClass=tsundoku_flutter
@@ -218,6 +225,8 @@ APPDIR="$STAGE_DIR/Tsundoku.AppDir"
 APPIMAGE_OUT="$ROOT/dist/Tsundoku.AppImage"
 mkdir -p "$APPDIR/bin"
 cp dist/Tsundoku-Portable/Tsundoku "$APPDIR/bin/Tsundoku"
+cp dist/Tsundoku-Portable/icon.png "$APPDIR/bin/icon.png"
+cp dist/Tsundoku-Portable/openapi.json "$APPDIR/"
 chmod +x "$APPDIR/bin/Tsundoku"
 
 cp dist/Tsundoku-Portable/lib/*.so* "$APPDIR/bin/" 2>/dev/null || true

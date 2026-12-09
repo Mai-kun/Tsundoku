@@ -1,12 +1,11 @@
-/// Геометрия окна приложения + чистая логика «окно не должно потеряться за
-/// пределами монитора». Без импортов Flutter/dart:io — используется и из
-/// platform_service_io (старт окна), и из sync-виджета, и из тестов.
+/// Platform-independent window bounds and display clamping, shared by
+/// startup, synchronization, and tests.
 library;
 
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
-/// Снимок геометрии окна из `settings.window`.
+/// Saved geometry from settings.window.
 class WindowGeometry {
   final int width;
   final int height;
@@ -54,17 +53,16 @@ class WindowGeometry {
   int get hashCode => Object.hash(width, height, x, y, isMaximized);
 }
 
-/// Границы монитора для клампа (позиция+размер в экранных координатах).
+/// Display bounds in screen coordinates.
 class MonitorBounds {
   final Rect bounds;
 
   const MonitorBounds(this.bounds);
 }
 
-/// Клампит сохранённую геометрию под доступные мониторы: окно обязано быть
-/// видимым хотя бы частично на одном из них, размер — в пределах экрана.
-/// [displays] пуст/отсутствует → консервативный кламп (минимальный размер и
-/// неотрицательная позиция). Возвращаемая геометрия уже пригодна для setBounds.
+/// Clamp the window to the available displays while keeping part of it
+/// visible. Without display information, use conservative dimensions and a
+/// nonnegative position. The result can be applied directly.
 WindowGeometry clampWindowGeometry(
   WindowGeometry geometry, {
   required Size minimumSize,
@@ -75,9 +73,9 @@ WindowGeometry clampWindowGeometry(
   var height =
       geometry.height <= 0 ? defaultSize.height : geometry.height.toDouble();
 
-  // Доступные экраны: если сохранённая позиция указывает на конкретный
-  // монитор, клампим к нему; иначе — к объединению мониторов (или к
-  // консервативному прямоугольнику 1920×1080 при неизвестной конфигурации).
+  // Clamp to the display containing the saved position, or to the combined
+  // desktop when the saved position matches none. Use a conservative 1920 ×
+  // 1080 fallback when the display layout is unknown.
   final windows = displays.isEmpty
       ? [const Rect.fromLTWH(0, 0, 1920, 1080)]
       : displays;
@@ -86,7 +84,7 @@ WindowGeometry clampWindowGeometry(
   final y = geometry.y?.toDouble();
   Rect target;
   if (x == null || y == null) {
-    // Позиция не сохранялась: центр на основном мониторе.
+    // Center on the primary display when no position was saved.
     final primary = windows.first;
     target = Rect.fromCenter(
       center: primary.center,
@@ -101,7 +99,8 @@ WindowGeometry clampWindowGeometry(
     );
     target = Rect.fromLTWH(x, y, width, height);
 
-    // Размер не больше хост-монитора, окно видно хотя бы на 80px внутрь экрана.
+    // Keep the window within the host display size and at least 80 pixels
+    // visible.
     final maxWidth = math.max(minimumSize.width, host.width);
     final maxHeight = math.max(minimumSize.height, host.height);
     width = width.clamp(minimumSize.width, maxWidth);

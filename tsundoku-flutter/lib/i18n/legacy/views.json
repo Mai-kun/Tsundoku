@@ -1,0 +1,5 @@
+{
+  "russianYo": "ё",
+  "russianYe": "е",
+  "settingsSearchSeparators": "[^a-zа-я0-9]+"
+}

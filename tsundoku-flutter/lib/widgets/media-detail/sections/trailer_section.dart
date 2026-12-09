@@ -1,10 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/TrailerSection.svelte`.
-///
-/// Превью трейлера: YouTube-thumbnail + Play; по нажатию Play запускает
-/// встроенный плеер (на Desktop — `media_kit` + `youtube_explode_dart`,
-/// на Web — `<iframe>` `youtube-nocookie.com`) с кнопкой `↗` для открытия
-/// во внешнем браузере.
 library;
 
 import 'dart:async';
@@ -20,7 +13,6 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 
-/// Секция трейлера (1-в-1 с TrailerSection.svelte).
 class TrailerSection extends ConsumerStatefulWidget {
   final String? trailerVideoId;
   final String title;
@@ -133,7 +125,6 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                                   ? const Color(0xE6EF4444) // hover:bg-red-500/90
                                   : const Color(0xE6DC2626), // bg-red-600/90
                               boxShadow: const [
-                                // shadow-xl (сокращённо: 0 20px 25px -5px /30)
                                 BoxShadow(
                                   color: Color(0x4D000000),
                                   offset: Offset(0, 20),
@@ -155,7 +146,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                     child: LinkContextArea(
                       url: 'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',
                       child: Tooltip(
-                        message: 'Открыть в браузере',
+                        message: t.detail.trailerOpenBrowser,
                         child: Material(
                           color: Colors.black.withAlpha(140),
                           borderRadius: BorderRadius.circular(8),

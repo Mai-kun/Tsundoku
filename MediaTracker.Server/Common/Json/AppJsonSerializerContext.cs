@@ -132,6 +132,7 @@ namespace MediaTracker.Server.Common.Json;
 // --- Единый файл настроек settings.jsonc (Features/Settings/UnifiedConfig) ---
 [JsonSerializable(typeof(TsundokuSettingsConfig))]
 [JsonSerializable(typeof(UnifiedSettingsPatch))]
+[JsonSerializable(typeof(System.Text.Json.JsonElement))]
 [JsonSerializable(typeof(WindowSettings))]
 [JsonSerializable(typeof(AppearanceSettings))]
 [JsonSerializable(typeof(StorageSettings))]

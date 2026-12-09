@@ -1,8 +1,5 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "appearance").
 ///
-/// Вкладка «Внешний вид»:
-/// - Выбор иконки приложения (Основная Tsundoku / Альтернативная)
-/// - Превью акцентных тем (Coming Soon)
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,28 +9,27 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/tsundoku_image.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../settings_layout.dart';
 
 class AppearanceTab extends ConsumerWidget {
-  const AppearanceTab({super.key});
+  const AppearanceTab({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    final uiSettings = ref.watch(uiSettingsProvider);
+    final appIcon = ref.watch(uiSettingsProvider.select((s) => s.appIcon));
     final currentLocale = ref.watch(i18nProvider);
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return SettingsTabLayout(
+      embedded: embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!embedded) ...[
             // Title & Description
             Text(
               t.settingsModal.appearance.title,
@@ -53,165 +49,175 @@ class AppearanceTab extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 24),
-
-            // 1. Language Selector
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.settingsModal.appearance.languageTitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textPrimary,
-                  ),
+          ],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.settingsModal.appearance.languageTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  t.settingsModal.appearance.languageDescription,
-                  style: TextStyle(fontSize: 12, color: theme.textMuted),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _buildLangButton(
-                      label: 'Русский',
-                      locale: Locale.ru,
-                      isSelected: currentLocale == Locale.ru,
-                      onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.ru),
-                      theme: theme,
-                    ),
-                    const SizedBox(width: 12),
-                    _buildLangButton(
-                      label: 'English',
-                      locale: Locale.en,
-                      isSelected: currentLocale == Locale.en,
-                      onTap: () => ref.read(i18nProvider.notifier).setLocale(Locale.en),
-                      theme: theme,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const Divider(color: Color(0x14FFFFFF), height: 40),
-
-            // App Icon Picker
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.settingsModal.appearance.appIconTitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  t.settingsModal.appearance.appIconDescription,
-                  style: TextStyle(fontSize: 12, color: theme.textMuted),
-                ),
-                const SizedBox(height: 16),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth > 500;
-                    final defaultCard = _buildIconCard(
-                      iconId: 'default',
-                      title: t.settingsModal.appearance.iconDefaultTitle,
-                      description: t.settingsModal.appearance.iconDefaultDescription,
-                      isSelected: uiSettings.appIcon == 'default',
-                      onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('default'),
-                      theme: theme,
-                    );
-                    final altCard = _buildIconCard(
-                      iconId: 'alt',
-                      title: t.settingsModal.appearance.iconAltTitle,
-                      description: t.settingsModal.appearance.iconAltDescription,
-                      isSelected: uiSettings.appIcon == 'alt',
-                      onTap: () => ref.read(uiSettingsProvider.notifier).setAppIcon('alt'),
-                      theme: theme,
-                    );
-
-                    if (isWide) {
-                      return Row(
-                        children: [
-                          Expanded(child: defaultCard),
-                          const SizedBox(width: 16),
-                          Expanded(child: altCard),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        defaultCard,
-                        const SizedBox(height: 12),
-                        altCard,
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-            const Divider(color: Color(0x14FFFFFF), height: 40),
-
-            // Accent Color (Coming Soon)
-            Opacity(
-              opacity: 0.6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.settingsModal.appearance.languageDescription,
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        t.settingsModal.appearance.accentColorTitle,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withAlpha(20)),
-                        ),
-                        child: Text(
-                          t.settingsModal.appearance.comingSoon.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.8,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
+                  _buildLangButton(
+                    label: t.settingsModal.appearance.russianLanguageName,
+                    locale: Locale.ru,
+                    isSelected: currentLocale == Locale.ru,
+                    onTap: () =>
+                        ref.read(i18nProvider.notifier).setLocale(Locale.ru),
+                    theme: theme,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.appearance.accentColorDescription,
-                    style: TextStyle(fontSize: 12, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _buildColorSwatch(const Color(0xFF8B5CF6)), // violet
-                      const SizedBox(width: 10),
-                      _buildColorSwatch(const Color(0xFF10B981)), // emerald
-                      const SizedBox(width: 10),
-                      _buildColorSwatch(const Color(0xFF06B6D4)), // cyan
-                    ],
+                  const SizedBox(width: 12),
+                  _buildLangButton(
+                    label: t.settingsModal.appearance.englishLanguageName,
+                    locale: Locale.en,
+                    isSelected: currentLocale == Locale.en,
+                    onTap: () =>
+                        ref.read(i18nProvider.notifier).setLocale(Locale.en),
+                    theme: theme,
                   ),
                 ],
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.settingsModal.appearance.appIconTitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.settingsModal.appearance.appIconDescription,
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+              const SizedBox(height: 16),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth > 500;
+                  final defaultCard = _buildIconCard(
+                    iconId: 'default',
+                    title: t.settingsModal.appearance.iconDefaultTitle,
+                    description:
+                        t.settingsModal.appearance.iconDefaultDescription,
+                    isSelected: appIcon == 'default',
+                    onTap: () => ref
+                        .read(uiSettingsProvider.notifier)
+                        .setAppIcon('default'),
+                    theme: theme,
+                  );
+                  final altCard = _buildIconCard(
+                    iconId: 'alt',
+                    title: t.settingsModal.appearance.iconAltTitle,
+                    description:
+                        t.settingsModal.appearance.iconAltDescription,
+                    isSelected: appIcon == 'alt',
+                    onTap: () => ref
+                        .read(uiSettingsProvider.notifier)
+                        .setAppIcon('alt'),
+                    theme: theme,
+                  );
+
+                  if (isWide) {
+                    return Row(
+                      children: [
+                        Expanded(child: defaultCard),
+                        const SizedBox(width: 16),
+                        Expanded(child: altCard),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      defaultCard,
+                      const SizedBox(height: 12),
+                      altCard,
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          if (!embedded) ...[
+            const SizedBox(height: 16),
+            SettingsCard(
+              child: Opacity(
+                opacity: 0.6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          t.settingsModal.appearance.accentColorTitle,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withAlpha(20),
+                            ),
+                          ),
+                          child: Text(
+                            t.settingsModal.appearance.comingSoon.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.8,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.settingsModal.appearance.accentColorDescription,
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _buildColorSwatch(const Color(0xFF8B5CF6)), // violet
+                        const SizedBox(width: 10),
+                        _buildColorSwatch(const Color(0xFF10B981)), // emerald
+                        const SizedBox(width: 10),
+                        _buildColorSwatch(const Color(0xFF06B6D4)), // cyan
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
-        ),
-      ),
+        ],
       ),
     );
   }

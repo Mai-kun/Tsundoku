@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/types/index.ts` (barrel).
-///
-/// В Dart экспорт-файл — легитимный аналог `export *`:
-/// `import 'package:tsundoku_flutter/shared/types/index.dart';`
-/// даёт все типы `enums` / `models` / `dtos` сразу.
+/// Exports the shared enums, models, and request DTOs.
 library;
 
 export 'enums.dart';

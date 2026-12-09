@@ -18,8 +18,7 @@ import '../../views/category_model.dart';
 const double _popoverEdge = 8;
 const double _popoverGap = 8;
 
-/// Кнопка сортировки в тулбаре и поповер «Приоритет сортировки» с
-/// ReorderableListView и каскадными направлениями.
+/// Toolbar control for reordering sort fields and selecting their directions.
 class SortPriorityPopover extends ConsumerStatefulWidget {
   final List<SortRule> priorities;
   final ValueChanged<List<SortRule>> onChanged;

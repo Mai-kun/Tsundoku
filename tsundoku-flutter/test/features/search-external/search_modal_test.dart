@@ -239,7 +239,7 @@ void main() {
     expect(find.text('Ссылка'), findsOneWidget);
   });
 
-  testWidgets('typing search query triggers ZERO GET /api/external/details calls without hover',
+  testWidgets('search hydrates incomplete manga results without a hover',
       (tester) async {
     final adapter = _FakeSearchAdapter(
       searchResults: [
@@ -280,8 +280,8 @@ void main() {
     final detailRequests = adapter.requests
         .where((r) => r.path.contains('/api/external/details'))
         .toList();
-    expect(detailRequests, isEmpty,
-        reason: 'Typing search query must never storm /api/external/details');
+    expect(detailRequests.map((r) => r.queryParameters['id']),
+        unorderedEquals(['3829', '1111']));
   });
 
   testWidgets('hovering over result card triggers prefetch after 250ms delay, cancelling on exit',
@@ -294,6 +294,9 @@ void main() {
           'title': 'Noragami Stray God',
           'type': 'manga',
           'externalSource': 'anilist',
+          'chapters': 109,
+          'volumes': 27,
+          'author': 'Adachitoka',
         },
       ],
     );

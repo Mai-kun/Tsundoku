@@ -1,9 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/ui/MediaStatusBadge.svelte`.
-///
-/// Круглая статус-кнопка 2.33rem: цвета из statusBadgeClasses, иконки lucide
-/// (Bookmark/Play/Check/Pause/X), hover:brightness-125 и
-/// has-[:popover-open]:ring-2 ring-indigo-400/70; смена статуса через
-/// TsundokuPopoverMenu (5 опций в порядке statusOptions).
+/// Displays the status badge and menu for changing media status.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +10,6 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/types/enums.dart';
 import '../../../shared/ui/popover_menu.dart';
 
-/// 1-в-1 с `statusOptions` в Svelte.
 const List<MediaStatus> _statusOptions = <MediaStatus>[
   MediaStatus.planned,
   MediaStatus.inProgress,
@@ -104,7 +98,6 @@ class _StatusTrigger extends StatefulWidget {
 }
 
 class _StatusTriggerState extends State<_StatusTrigger> {
-  /// hover:brightness-125 из Svelte.
   bool _hovered = false;
   ValueNotifier<bool>? _isScrollingNotifier;
 
@@ -143,8 +136,6 @@ class _StatusTriggerState extends State<_StatusTrigger> {
     final colors = statusBadgeClasses(widget.status);
     final isOpen = widget.isOpen;
 
-    // Размеры 1-в-1 с ветками Svelte; stroke-width шрифт-иконки не выражает —
-    // единый вес (см. Пояснения в FLUTTER_MIGRATION.md).
     final (IconData icon, double size) = switch (widget.status) {
       MediaStatus.planned => (LucideIcons.bookmark, 20),
       MediaStatus.inProgress => (LucideIcons.play, 20),
@@ -165,13 +156,12 @@ class _StatusTriggerState extends State<_StatusTrigger> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: _hovered
-              ? Color.alphaBlend(Colors.white.withAlpha(30), colors.background)
+              ? Color.alphaBlend(Theme.of(context).hoverColor, colors.background)
               : colors.background,
           shape: BoxShape.circle,
           border: Border.all(color: colors.border),
           boxShadow: [
-            // has-[:popover-open]:ring-2 ring-indigo-400/70 — кольцо
-            // 2px вокруг кнопки ТОЛЬКО когда поповер открыт.
+            // The outline is visible only while the menu is open.
             if (isOpen)
               const BoxShadow(
                 color: Color(0xB3818CF8), // indigo-400/70 (#818cf8)

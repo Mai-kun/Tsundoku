@@ -413,6 +413,24 @@ public static unsafe partial class WindowsTray
         _ = SetFocus(_popupWindow);
     }
 
+    internal static void FocusWindow(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        const int swRestore = 9;
+        if (IsIconic(handle) != 0)
+        {
+            _ = ShowWindow(handle, swRestore);
+        }
+        _ = SetForegroundWindow(handle);
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsIconic(IntPtr hWnd);
+
     private static void PaintPopupMenu(IntPtr hWnd)
     {
         var hdc = BeginPaint(hWnd, out var ps);

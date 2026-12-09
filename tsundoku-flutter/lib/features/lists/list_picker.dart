@@ -1,10 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/lists/ListPicker.svelte`.
 ///
-/// Модалка «добавить в списки»: чек-лист CustomListSummary (цвет, имя,
-/// itemsCount), оптимистичный toggle add/remove с откатом, loading/empty.
-/// CreateListModal (Фаза 5) грузится лениво по кнопке «+ Новый список» —
-/// в Dart это колбек [onCreateList], который App подключит, когда модалка
-/// будет портирована (решение #38).
+/// List membership picker with optimistic toggles and rollback when a write fails.
 library;
 
 import 'dart:async';
@@ -25,12 +21,12 @@ class ListPicker extends ConsumerStatefulWidget {
   final String mediaId;
   final bool isOpen;
   final VoidCallback? onClose;
+  final VoidCallback? onChanged;
 
-  /// Динамический import CreateListModal → колбек (App композиция, Фаза 5).
+  /// The app supplies the action that opens the list creation dialog.
   final VoidCallback? onCreateList;
 
-  /// Кнопка-триггер «В списки» рендерится только когда onClose не передан
-  /// (1-в-1 с `{#if !onClose}` в Svelte: standalone-режим).
+  /// Show the standalone trigger only when the caller provides no close callback.
   final bool showTrigger;
 
   const ListPicker({
@@ -38,6 +34,7 @@ class ListPicker extends ConsumerStatefulWidget {
     required this.mediaId,
     this.isOpen = false,
     this.onClose,
+    this.onChanged,
     this.onCreateList,
     this.showTrigger = true,
   });
@@ -147,6 +144,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       } else {
         await api.addMediaToList(list.id, widget.mediaId);
       }
+      if (mounted) widget.onChanged?.call();
       if (!mounted) return;
       showToast(
         ref,
@@ -182,8 +180,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
     }
   }
 
-  /// Обновление списка после сохранения CreateListModal (App подключит
-  /// onSaved → refreshLists при портировании модалки, Фаза 5).
+  /// Reload list membership after a new list is saved.
   Future<void> refreshLists() async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
@@ -215,7 +212,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       size: ModalSize.md,
       contentPadding: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(24), // p-5 sm:p-6 — md-модалка узкая, p-5
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -291,7 +288,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
       ),
     );
 
-    // Standalone-режим: без onClose рендерится кнопка-триггер (1-в-1).
+    // The standalone picker begins with a trigger rather than an open dialog.
     if (!widget.showTrigger || widget.onClose != null) {
       return modal;
     }
@@ -310,8 +307,6 @@ class ListPickerState extends ConsumerState<ListPicker> {
   }
 }
 
-/// Триггер «В списки»: bg-surface/50 rounded-lg px-3 py-2.5 text-xs
-/// font-medium, иконка accent-soft.
 class _TriggerButton extends StatelessWidget {
   final String label;
   final TsundokuTheme th;
@@ -361,8 +356,6 @@ class _TriggerButton extends StatelessWidget {
   }
 }
 
-/// Кнопка «+ Новый список»: text-accent-soft px-2.5 py-1.5 text-xs
-/// font-semibold hover:bg-white/5.
 class _CreateListButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -392,7 +385,7 @@ class _CreateListButtonState extends State<_CreateListButton> {
           padding: const EdgeInsets.symmetric(
               horizontal: 10, vertical: 6), // px-2.5 py-1.5
           decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withAlpha(13) : Colors.transparent,
+            color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
           ),
           child: Row(
@@ -420,8 +413,6 @@ class _CreateListButtonState extends State<_CreateListButton> {
   }
 }
 
-/// Строка списка: чекбокс 16px + цветной квадрат 32px с List-иконкой +
-/// имя + titlesCount.
 class _ListRow extends StatelessWidget {
   final CustomListSummary list;
   final bool included;
@@ -455,7 +446,6 @@ class _ListRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // accent-indigo-500 чекбокс.
                 Container(
                   width: 16, // h-4 w-4
                   height: 16,
@@ -512,7 +502,7 @@ class _ListRow extends StatelessWidget {
     );
   }
 
-  /// `style="background:${list.color}"` — hex-строка сервера (#rrggbb).
+  /// The API supplies list colors as hex strings.
   Color? _parseColor(String? hex) {
     if (hex == null || hex.isEmpty) return null;
     final cleaned = hex.replaceFirst('#', '');

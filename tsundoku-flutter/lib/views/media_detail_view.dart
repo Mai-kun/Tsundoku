@@ -1,11 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/MediaDetailView.svelte`.
-///
-/// Детальная страница: скелетон/error-box, DetailSidebar + DetailHeader +
-/// DetailTabs + панель табов (AnimatedSwitcher — directional panelIn/panelOut),
-/// Related (sequence + stored-restore + persist), preview-модал, прогресс-
-/// баннер (optimistic + debounce + promote/undo/keepStatus), серии (season
-/// writes + series counter), статусы/оценки, refresh/relink/fillMissing/
-/// overwrite-модалки, achievements/recommendations, jobs-наблюдатель.
+/// Displays media details, related titles, progress, ratings and background job updates.
 library;
 
 import 'dart:async';
@@ -58,11 +51,6 @@ import '../widgets/media-detail/tabs/related_tab.dart';
 // ---------------------------------------------------------------------------
 // Module-level (script module Svelte).
 // ---------------------------------------------------------------------------
-
-/// Offline database rating rows ("Offline Database", "[Офлайн] файл") never
-/// render as badges.
-final RegExp _offlineSourceRe =
-    RegExp('offline|офлайн', caseSensitive: false);
 
 /// The LibSocial umbrella and all of its per-site spellings share one rating
 /// row.
@@ -165,8 +153,7 @@ MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
       seasons: null,
     );
 
-/// Обновление после мутации: кэш заведомо устарел, поэтому идём в сеть и
-/// перезаписываем его.
+/// Refetch after a mutation so the cache reflects the updated server record.
 Future<MediaDetail> _refreshMediaDetail(ProviderContainer container, String id) {
   container.read(mediaDetailCacheProvider).invalidate(id);
   return loadMediaDetailRef(container, id);
@@ -179,10 +166,16 @@ int? _yearOf(String? releaseDate) =>
         ? int.tryParse(releaseDate.substring(0, 4))
         : null;
 
-// ---------------------------------------------------------------------------
-// Stored Related-tab payload (localStorage-копия Svelte → поле строки
-// relatedMediaJson; нормализация — 1-в-1 с normalizeStoredRelatedEntry).
-// ---------------------------------------------------------------------------
+// Stored Related-tab payload in the item's relatedMediaJson field.
+
+MediaItem? _storedRelatedLocalItem(Object? raw) {
+  if (raw is! Map<String, dynamic> || raw['id'] == null) return null;
+  try {
+    return MediaItem.fromJson(raw);
+  } on Object {
+    return null;
+  }
+}
 
 /// Normalizes a raw stored related entry. Can be either an ExternalRelation
 /// shape (from backend MediaEnrichmentJob: RelationType/relationType + Media)
@@ -190,8 +183,11 @@ int? _yearOf(String? releaseDate) =>
 RelatedEntry _normalizeStoredRelatedEntry(
     Object? raw, int index, Translations t) {
   if (raw is! Map<String, Object?>) {
-    return const RelatedEntry(
-        id: 'rel-?', title: 'Unknown', type: 'anime');
+    return RelatedEntry(
+      id: 'rel-$index',
+      title: t.detail.relatedUnknownTitle,
+      type: 'anime',
+    );
   }
 
   final media = (raw['Media'] ?? raw['media']) as Map<String, Object?>?;
@@ -224,11 +220,12 @@ RelatedEntry _normalizeStoredRelatedEntry(
 
     final relId = _firstStr(media, const ['ExternalId', 'externalId', 'id']) ??
         (raw['id']?.toString()) ??
-        'rel-\$index';
+        'rel-$index';
 
     return RelatedEntry(
       id: relId,
-      title: _firstStr(media, const ['Title', 'title']) ?? 'Title',
+      title: _firstStr(media, const ['Title', 'title']) ??
+          t.detail.relatedMissingTitle,
       originalTitle:
           _firstStr(media, const ['OriginalTitle', 'originalTitle']),
       romajiTitle: _firstStr(media, const ['RomajiTitle', 'romajiTitle']),
@@ -256,6 +253,9 @@ RelatedEntry _normalizeStoredRelatedEntry(
       studio: _firstStr(media, const ['Studio', 'studio']),
       author: _firstStr(media, const ['Author', 'author']),
       externalSource: extSource,
+      localItem: _storedRelatedLocalItem(
+        raw['localItem'] ?? media['localItem'],
+      ),
       rawRelationType: rawRelType,
       relationType: (raw['relationType'] is String &&
               (raw['relationType'] as String) != rawRelType)
@@ -273,11 +273,12 @@ RelatedEntry _normalizeStoredRelatedEntry(
       _yearOf(releaseDate);
   final relId = (raw['id'] ?? raw['externalId'] ?? raw['ExternalId'])
           ?.toString() ??
-      'rel-\$index';
+      'rel-$index';
 
   return RelatedEntry(
     id: relId,
-    title: _firstStr(raw, const ['title', 'Title']) ?? 'Title',
+    title: _firstStr(raw, const ['title', 'Title']) ??
+        t.detail.relatedMissingTitle,
     originalTitle: _firstStr(raw, const ['originalTitle', 'OriginalTitle']),
     romajiTitle: _firstStr(raw, const ['romajiTitle', 'RomajiTitle']),
     coverUrl: _firstStr(raw, const ['coverUrl', 'CoverUrl']),
@@ -309,6 +310,7 @@ RelatedEntry _normalizeStoredRelatedEntry(
     studio: _firstStr(raw, const ['studio', 'Studio']),
     author: _firstStr(raw, const ['author', 'Author']),
     externalSource: _firstStr(raw, const ['externalSource', 'ExternalSource']),
+    localItem: _storedRelatedLocalItem(raw['localItem']),
     rawRelationType: rawRelType,
     relationType: (raw['relationType'] is String &&
             (raw['relationType'] as String) != rawRelType)
@@ -319,8 +321,7 @@ RelatedEntry _normalizeStoredRelatedEntry(
   );
 }
 
-/// TS RelatedEntry-шейп для relatedMediaJson (detail_types без toJson —
-/// YAGNI-конвенция; сериализация локальная).
+/// Serializes related entries for relatedMediaJson.
 Map<String, Object?> _relatedEntryToJson(RelatedEntry e) => <String, Object?>{
       'id': e.id,
       'title': e.title,
@@ -391,9 +392,7 @@ List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
   }
 }
 
-/// Persisted alongside the list so the source picker opens on the provider
-/// that produced it. Svelte мутировал item на месте → иммутабельная копия +
-/// fire-and-forget updateMedia.
+/// Store the list and its provider together so the source picker opens on the provider that produced the list.
 void _persistRelated(
     ProviderContainer container,
     MediaDetail item,
@@ -438,9 +437,6 @@ void _persistGamePayloads(
       .then((_) {}, onError: (Object _) {}));
 }
 
-// ---------------------------------------------------------------------------
-// Вью.
-// ---------------------------------------------------------------------------
 
 class MediaDetailView extends ConsumerStatefulWidget {
   final String mediaId;
@@ -516,7 +512,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   MediaStatus _previewStatus = MediaStatus.planned;
   bool _previewAddingBusy = false;
   bool _previewRelatedLoading = false;
-  // Svelte: isEnriching пишется, но нигде не читается — 1-в-1 стейт.
+  // Retained enrichment state.
   // ignore: unused_field
   bool _isEnriching = false;
 
@@ -531,7 +527,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   int? _scoreValue;
   bool _ratingBusy = false;
-  // Svelte: ratingError пишется, но нигде не читается — 1-в-1 стейт.
+  // Retained rating error state.
   // ignore: unused_field
   Object? _ratingError;
 
@@ -574,49 +570,74 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   int? _seriesPendingValue;
   int? _seriesBaseline;
 
-  late final ProgressDebouncer _progressDebounce = createProgressDebounce(
+  late final ProgressDebouncer _progressDebounce = ProgressDebouncer(
     ProgressDebounceOptions(
       send: (id, value) =>
           ref.read(apiClientProvider).setProgress(id, value),
-      buildRequest: (id, value) => ProgressRequest(
-        url: '/api/media/\$id/progress',
-        body: {'currentProgress': value},
-      ),
-      onCommitted: (value) {
-        if (!mounted) return;
+      onCommitted: (id, value) {
+        final container = _progressContainer!;
+        if (!_pendingProgressState!.isActive) return;
+        resolveOptimisticProgress(container, id, value);
+        if (!_progressDebounce.hasPending && _promotedProgressMediaId == id) {
+          _promotedProgressMediaId = null;
+        }
+        if (!mounted || id != _media?.id) {
+          _onProgressSaved?.call();
+          return;
+        }
         setState(() {
           _committedProgress = value;
           _pendingSnapshot = null;
         });
-        final id = _media?.id;
-        if (id != null) {
-          resolveOptimisticProgress(_container, id, value);
-          writeCardProgress(_media!, value);
-        }
         if (_progressValue == value) widget.onUpdate();
       },
-      onError: (error) {
-        if (!mounted) return;
+      onError: (id, error) {
+        if (_progressDebounce.hasPending) return;
+        final container = _progressContainer!;
+        if (!_pendingProgressState!.isActive) return;
+        clearOptimisticProgress(container, id);
+        if (!mounted || id != _media?.id) {
+          container.read(mediaDetailCacheProvider).invalidate(id);
+          return;
+        }
         setState(() {
-          _progressValue = _pendingSnapshot ?? _committedProgress;
-          _committedProgress = _progressValue;
+          _progressValue = _committedProgress;
           _pendingSnapshot = null;
           _progressError = error;
         });
-        final id = _media?.id;
-        if (id != null) clearOptimisticProgress(_container, id);
+        updateCachedDetailProgressRef(container, id, _progressValue);
       },
     ),
   );
+  ProviderContainer? _progressContainer;
+  OptimisticProgressController? _pendingProgressState;
+  VoidCallback? _onProgressSaved;
+  String? _promotedProgressMediaId;
+
+  void _scheduleProgressWrite(String id, int value) {
+    _progressContainer ??= _container;
+    _pendingProgressState ??= ref.read(optimisticProgressProvider.notifier);
+    _onProgressSaved = widget.onUpdate;
+    final api = ref.read(apiClientProvider);
+    final promote = _promotedProgressMediaId == id;
+    _progressDebounce.schedule(
+      id,
+      value,
+      send: (id, value) async {
+        await api.setProgress(id, value);
+        if (promote && value != 1) {
+          await api.updateStatus(id, MediaStatus.inProgress);
+        }
+      },
+    );
+  }
 
   final FocusNode _escapeFocus = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    // $effect(refreshKey, mediaId): синхронно подхватываем кэш / initialItem
-    // в первом кадре без мигания скелетона, а при необходимости догружаем
-    // детали тихо в фоне после монтирования.
+    // Use a cached or initial item on the first frame and load missing details in the background.
     _trackedMediaId = widget.mediaId;
     _primeFromCacheOrInitial();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -730,6 +751,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final isNew = _trackedMediaId != widget.mediaId;
       _trackedMediaId = widget.mediaId;
       if (isNew) {
+        unawaited(_progressDebounce.flush());
         _primeFromCacheOrInitial();
         if (_media != null) {
           final item = _media!;
@@ -754,18 +776,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   @override
   void dispose() {
-    // $effect cleanup: уход с незакоммиченным шагом → keepalive-PUT +
-    // пометка для грид-родителя.
-    if (_progressValue != _committedProgress) widget.onUpdate();
-    unawaited(_progressDebounce.flush(keepalive: true));
+    unawaited(_progressDebounce.flush());
     _ratingCloseTimer?.cancel();
     _escapeFocus.dispose();
     super.dispose();
   }
 
-  // ------------------------------------------------------------------
-  // Rating popover: hover-open с отложенным закрытием 180ms.
-  // ------------------------------------------------------------------
+  // The rating menu opens on hover and closes after 180 ms.
 
   void _openRatingPopover() {
     _ratingCloseTimer?.cancel();
@@ -790,9 +807,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Нагрузка карточки.
-  // ------------------------------------------------------------------
+  // Media detail loading.
 
   Future<void> _load(String id, int sequence, bool isNew,
       {bool forceRefresh = false, bool silent = false}) async {
@@ -834,8 +849,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
 
     try {
-      // Префетч по наведению отдаёт готовый объект; после мутаций кэш протух —
-      // берём сеть. Также не держим в кэше застрявший syncStatus == syncing.
+      // Use hover-prefetched data when available. Refetch after mutations and when a cached item is stuck syncing.
       var loaded = (isNew && !forceRefresh)
           ? await loadMediaDetailRef(_container, id)
           : await _refreshMediaDetail(_container, id);
@@ -846,7 +860,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       setState(() {
         _media = loaded;
         _syncFrom(loaded);
-        // $effect: watchedOnInput следует за сервером, пока поле не тронуто.
+        // Update the watched date from the server until the user edits it.
         if (!(_watchedOnDirty && !isNew)) {
           _watchedOnInput = loaded.watchedOn ?? '';
         }
@@ -968,7 +982,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
     setState(() => _gameAchievementsLoading = true);
     try {
-      // load() отдаёт тот же промис, если запрос по этому id уже в полёте.
+      // Reuse an in-flight request for the same media ID.
       final result = await _achievementsCache.load(item.id, () async {
         final steamAppId = item.externalSource?.toLowerCase() == 'steam'
             ? item.externalId
@@ -1202,7 +1216,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               ratings: (gr.score != null && gr.score != 0)
                   ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
                   : null,
-              relationType: _isRu ? 'Игра' : 'Game',
+              relationType: _t.types.game,
               rawRelationType: 'OTHER',
             ));
           }
@@ -1342,8 +1356,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (sequence == _relatedSequence && mounted) {
         setState(() => _relatedLoading = false);
       }
-      // $effect auto-load: после завершения (пустой результат) эффект в
-      // Svelte переоценивается; здесь — явный вызов.
+      // Trigger the auto-load again after an empty result.
       if (sequence == _relatedSequence) {
         unawaited(_maybeAutoLoadRelated());
       }
@@ -1621,7 +1634,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 seasons: [
                   CreateSeasonPayload(
                     seasonNumber: 1,
-                    title: 'Season 1',
+                    title: _t.progress.seasonN(n: 1),
                     coverUrl: null,
                     totalEpisodes: itemDetails.episodes ??
                         (fetchedEpisodes?.isNotEmpty == true
@@ -1737,9 +1750,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Прогресс: степ, серии, счётчик.
-  // ------------------------------------------------------------------
+  // Progress updates for individual steps, seasons and counters.
 
   void _stepProgress(int delta) {
     final info = _progressInfo;
@@ -1754,6 +1765,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         target.status != MediaStatus.inProgress) {
       final previousStatus = target.status;
       final flipped = target.copyWithFields(status: MediaStatus.inProgress);
+      final container = _container;
+      final api = ref.read(apiClientProvider);
+      final optimistic = container.read(optimisticProgressProvider.notifier);
+      _promotedProgressMediaId = target.id;
       setState(() {
         _media = flipped;
         _statusValue = MediaStatus.inProgress;
@@ -1764,8 +1779,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         show: (spec) => showStatusPromotionToast(ref, spec),
         t: _t,
         handlers: StatusPromotionHandlers(
-          undo: () => _revertPromotion(flipped, previousStatus),
-          keepStatus: () => _keepProgressOnly(flipped, previousStatus, next),
+          undo: () => _settleProgressPromotion(
+            flipped,
+            previousStatus,
+            container,
+            api,
+            optimistic,
+            undo: true,
+          ),
+          keepStatus: () => _settleProgressPromotion(
+            flipped,
+            previousStatus,
+            container,
+            api,
+            optimistic,
+          ),
         ),
       );
     }
@@ -1780,56 +1808,62 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     applyOptimisticProgress(_container, target.id, next);
     writeCardProgress(target, next);
     updateCachedDetailProgressRef(_container, target.id, next);
-    _progressDebounce.schedule(target.id, next);
+    _scheduleProgressWrite(target.id, next);
   }
 
-  /// Undo on the detail banner: cancel the pending progress write, then
-  /// persist progress 0 and the previous status.
-  void _revertPromotion(MediaDetail target, MediaStatus previousStatus) {
-    _progressDebounce.cancel();
-    clearOptimisticProgress(_container, target.id);
-    if (mounted) {
+  Future<void> _settleProgressPromotion(
+    MediaDetail target,
+    MediaStatus previousStatus,
+    ProviderContainer container,
+    TsundokuApi api,
+    OptimisticProgressController optimistic, {
+    bool undo = false,
+  }) async {
+    if (!optimistic.isActive) return;
+    final isCurrent = mounted && _media?.id == target.id;
+    final writing = isCurrent || !mounted ? _progressDebounce.cancel() : null;
+    final cache = container.read(mediaDetailCacheProvider);
+    final current = cache.peek(target.id) ?? target;
+    final value = undo
+        ? 0
+        : isCurrent
+        ? _progressValue
+        : peekOptimisticProgress(container, target.id) ??
+              readCardProgress(current);
+    if (_promotedProgressMediaId == target.id) _promotedProgressMediaId = null;
+    applyOptimisticProgress(container, target.id, value);
+    final patched = (writeCardProgress(current, value) as MediaDetail)
+        .copyWithFields(status: previousStatus);
+    cache.set(target.id, patched);
+    if (isCurrent) {
       setState(() {
         _pendingSnapshot = null;
-        _progressValue = 0;
-        _committedProgress = 0;
-        _statusValue = previousStatus;
-        _media = target.copyWithFields(status: previousStatus);
-      });
-    }
-    writeCardProgress(target, 0);
-    updateCachedDetailProgressRef(_container, target.id, 0);
-    unawaited(ref
-        .read(apiClientProvider)
-        .setProgress(target.id, 0)
-        .then((_) => ref.read(apiClientProvider).updateStatus(
-            target.id, previousStatus))
-        .catchError((Object _) {}));
-  }
-
-  /// Keep-status on the detail banner: progress stays (persisted explicitly,
-  /// since the debounced write is cancelled) and the previous status is
-  /// restored.
-  void _keepProgressOnly(
-      MediaDetail target, MediaStatus previousStatus, int value) {
-    _progressDebounce.cancel();
-    if (mounted) {
-      setState(() {
-        _pendingSnapshot = null;
+        _progressValue = value;
         _committedProgress = value;
         _statusValue = previousStatus;
-        _media = target.copyWithFields(status: previousStatus);
+        _media = patched;
       });
     }
-    unawaited(ref
-        .read(apiClientProvider)
-        .setProgress(target.id, value)
-        .then((_) => resolveOptimisticProgress(_container, target.id, value))
-        .catchError((Object _) {}));
-    unawaited(ref
-        .read(apiClientProvider)
-        .updateStatus(target.id, previousStatus)
-        .catchError((Object _) {}));
+    try {
+      await writing;
+      await api.setProgress(target.id, value);
+      await api.updateStatus(target.id, previousStatus);
+      if (!optimistic.isActive) return;
+      resolveOptimisticProgress(container, target.id, value);
+      _onProgressSaved?.call();
+    } catch (error) {
+      cache.invalidate(target.id);
+      if (optimistic.isActive) clearOptimisticProgress(container, target.id);
+      if (!mounted || _media?.id != target.id) return;
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.toast.actionFailed,
+          description: errorMessage(error, _t.locale),
+          type: ToastType.error,
+        ),
+      );
+    }
   }
 
   Future<void> _stepEpisodeProgress(int delta) async {
@@ -2226,7 +2260,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     return (seasonId: last.id, currentEpisode: last.totalEpisodes);
   }
 
-  /// RelatedEntry иммутабелен (detail_types) — copyWith-хелпер.
   RelatedEntry _withRelationType(RelatedEntry e, String? relationType) =>
       RelatedEntry(
         id: e.id,
@@ -2257,13 +2290,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         localItem: e.localItem,
       );
 
-  /// $effect auto-load Related: пустой таб + не-загрузка + нет ошибки →
-  /// дефолтный источник (relatedSource → externalSource → первый → по типу).
+  /// When the Related tab is empty and idle, try the saved provider, the item's provider, then the first provider for its media type.
   Future<void> _maybeAutoLoadRelated() async {
     if (_activeSubTab != SubTab.related) return;
     final media = _media;
-    if (media == null) return;
+    if (media == null || _autoRelatedAttemptedId == media.id) return;
     if (_related.isNotEmpty || _relatedLoading || _relatedError != null) return;
+    _autoRelatedAttemptedId = media.id;
     final currentMedia = media;
     final list =
         await availableRelationSources(ref.read(apiClientProvider), currentMedia);
@@ -2273,11 +2306,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         _media!.id != currentMedia.id ||
         _related.isNotEmpty ||
         _relatedLoading ||
-        _relatedError != null ||
-        _autoRelatedAttemptedId == currentMedia.id) {
+        _relatedError != null) {
       return;
     }
-    _autoRelatedAttemptedId = currentMedia.id;
 
     String defaultSource = '';
     for (final s in list) {
@@ -2333,9 +2364,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         tvShowId: s.tvShowId,
       );
 
-  // ------------------------------------------------------------------
-  // Статусы, оценки, просмотрено, платформа.
-  // ------------------------------------------------------------------
+  // Status, rating, watched date and platform updates.
 
   Future<void> _changeStatus(MediaStatus value) async {
     final target = _media;
@@ -2488,7 +2517,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  /// Очистка nullable-полей одним json-пере-парсом (решение #14).
+  /// Round-trip through JSON to clear nullable fields.
   MediaDetail _clearFields(MediaDetail m, List<String> keys, Map<String, Object?> set) {
     final json = m.toJson();
     for (final k in keys) {
@@ -2620,8 +2649,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   void _retry() {
-    // Повтор после ошибки = пользователь просит свежие данные, а не запись из
-    // кэша.
+    // Retry against the server rather than reusing the failed cache entry.
     unawaited(_load(widget.mediaId, ++_requestSequence, true, forceRefresh: true));
   }
 
@@ -2932,7 +2960,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     showToast(
       ref,
       ToastOptions(
-        title: _isRu ? 'Источник изменён.' : 'Source changed.',
+        title: _t.detail.sourceChanged,
         description: _t.toast.descUpdated,
       ),
     );
@@ -2942,9 +2970,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final target = _media;
     if (target == null) return;
     final value = _watchedOnInput.trim();
+    final cache = _container.read(mediaDetailCacheProvider);
     final optimistic = _clearFields(
         target, ['watchedOn'], {'watchedOn': value.isEmpty ? null : value});
-    _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
+    cache.set(target.id, optimistic);
     setState(() {
       _media = optimistic;
       _watchedOnDirty = false;
@@ -2958,11 +2987,25 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             ),
           );
     } catch (err) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (!mounted) return;
+      final cached = cache.peek(target.id);
+      if (cached != null && cached.watchedOn == optimistic.watchedOn) {
+        cache.set(
+          target.id,
+          _clearFields(cached, ['watchedOn'], {'watchedOn': target.watchedOn}),
+        );
+      }
+      if (!mounted ||
+          _media?.id != target.id ||
+          _media?.watchedOn != optimistic.watchedOn) {
+        return;
+      }
       setState(() {
-        _media = target;
-        _watchedOnDirty = false;
+        _media = _clearFields(
+          _media!,
+          ['watchedOn'],
+          {'watchedOn': target.watchedOn},
+        );
+        if (!_watchedOnDirty) _watchedOnInput = target.watchedOn ?? '';
       });
       showToast(
         ref,
@@ -2978,9 +3021,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   Future<void> _updateUserPlatform(String val) async {
     final target = _media;
     if (target == null) return;
+    final cache = _container.read(mediaDetailCacheProvider);
     final optimistic = _clearFields(target, ['userPlatform'],
         {'userPlatform': val.isEmpty ? null : val});
-    _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
+    cache.set(target.id, optimistic);
     setState(() {
       _media = optimistic;
     });
@@ -2995,11 +3039,37 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             ),
           );
     } catch (err) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (!mounted) return;
-      setState(() {
-        _media = target;
-      });
+      final cached = cache.peek(target.id);
+      if (cached != null && cached.userPlatform == optimistic.userPlatform) {
+        cache.set(
+          target.id,
+          _clearFields(
+            cached,
+            ['userPlatform'],
+            {'userPlatform': target.userPlatform},
+          ),
+        );
+      }
+      if (!mounted ||
+          _media?.id != target.id ||
+          _media?.userPlatform != optimistic.userPlatform) {
+        return;
+      }
+      setState(
+        () => _media = _clearFields(
+          _media!,
+          ['userPlatform'],
+          {'userPlatform': target.userPlatform},
+        ),
+      );
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.toast.actionFailed,
+          description: errorMessage(err, _t.locale),
+          type: ToastType.error,
+        ),
+      );
     }
   }
 
@@ -3024,31 +3094,41 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       return;
     }
 
-    if (_translatedSynopsis != null) {
-      setState(() => _isSynopsisTranslated = true);
-      return;
-    }
-
     setState(() => _translatingSynopsis = true);
+    final api = ref.read(apiClientProvider);
+    final cache = _container.read(mediaDetailCacheProvider);
     try {
-      final translated =
-          await ref.read(apiClientProvider).translateText(_synopsisText, targetLanguage: targetLang);
-      if (mounted) {
+      final translated = await api.translateText(
+        _synopsisText,
+        targetLanguage: targetLang,
+      );
+      await api.updateMedia(
+        media.id,
+        UpdateMediaPayload(
+          translatedSynopsis: translated,
+          translationLanguage: targetLang,
+        ),
+      );
+      final cached = cache.peek(media.id);
+      if (cached != null) {
+        cache.set(
+          media.id,
+          cached.copyWithFields(
+            translatedSynopsis: translated,
+            translationLanguage: targetLang,
+          ),
+        );
+      }
+      if (mounted && _media?.id == media.id) {
         setState(() {
+          _media = _media!.copyWithFields(
+            translatedSynopsis: translated,
+            translationLanguage: targetLang,
+          );
           _translatedSynopsis = translated;
           _isSynopsisTranslated = true;
         });
       }
-      // Persist to DB (fire-and-forget, don't block UI).
-      unawaited(ref
-          .read(apiClientProvider)
-          .updateMedia(
-              media.id,
-              UpdateMediaPayload(
-                translatedSynopsis: translated,
-                translationLanguage: targetLang,
-              ))
-          .then((_) {}, onError: (Object _) {}));
     } catch (err) {
       if (mounted) {
         showToast(
@@ -3067,7 +3147,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   Future<void> _toggleAchievement(String name) async {
     final media = _media;
-    if (media == null) return;
+    if (media == null || _achievementsBusy) return;
     // Match case-insensitively but persist the source spelling.
     final key = name.toLowerCase().trim();
     final nextMap = Map<String, String>.from(_unlockedAchievementNames);
@@ -3078,24 +3158,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       nextMap[key] = name.trim();
     }
 
-    final jsonStr = jsonEncode(nextMap.values.toList());
-    final optimistic = media.copyWithFields(unlockedAchievements: jsonStr);
-    _container.read(mediaDetailCacheProvider).set(media.id, optimistic);
-    setState(() => _media = optimistic);
-    try {
-      await ref
-          .read(apiClientProvider)
-          .updateMedia(media.id, UpdateMediaPayload(unlockedAchievements: jsonStr));
-    } catch (err) {
-      _container.read(mediaDetailCacheProvider).set(media.id, media);
-      if (!mounted) return;
-      setState(() => _media = media);
-    }
+    await _saveUnlockedAchievements(media, nextMap);
   }
 
   Future<void> _toggleAllAchievements() async {
     final media = _media;
-    if (media == null || _gameAchievements.isEmpty) return;
+    if (media == null || _achievementsBusy || _gameAchievements.isEmpty) return;
 
     final nextMap = Map<String, String>.from(_unlockedAchievementNames);
 
@@ -3109,9 +3177,17 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
     }
 
+    await _saveUnlockedAchievements(media, nextMap);
+  }
+
+  Future<void> _saveUnlockedAchievements(
+    MediaDetail media,
+    Map<String, String> nextMap,
+  ) async {
+    final cache = _container.read(mediaDetailCacheProvider);
     final jsonStr = jsonEncode(nextMap.values.toList());
     final optimistic = media.copyWithFields(unlockedAchievements: jsonStr);
-    _container.read(mediaDetailCacheProvider).set(media.id, optimistic);
+    cache.set(media.id, optimistic);
     setState(() {
       _achievementsBusy = true;
       _media = optimistic;
@@ -3121,9 +3197,25 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           .read(apiClientProvider)
           .updateMedia(media.id, UpdateMediaPayload(unlockedAchievements: jsonStr));
     } catch (err) {
-      _container.read(mediaDetailCacheProvider).set(media.id, media);
-      if (!mounted) return;
-      setState(() => _media = media);
+      final cached = cache.peek(media.id);
+      if (cached != null && cached.unlockedAchievements == jsonStr) {
+        cache.set(
+          media.id,
+          _clearFields(
+            cached,
+            ['unlockedAchievements'],
+            {'unlockedAchievements': media.unlockedAchievements},
+          ),
+        );
+      }
+      if (!mounted || _media?.id != media.id) return;
+      setState(
+        () => _media = _clearFields(
+          _media!,
+          ['unlockedAchievements'],
+          {'unlockedAchievements': media.unlockedAchievements},
+        ),
+      );
       showToast(
         ref,
         ToastOptions(
@@ -3137,8 +3229,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  /// После мутации linked-sources — родитель перечитывает карточку и запускает
-  /// active polling для фонового джоба обновления/обогащения.
+  /// Reload the item and start polling after linked sources change.
   Future<void> _refreshAfterSourceChange() async {
     if (_media == null) return;
     ref.read(jobsClientProvider.notifier).startActivePolling();
@@ -3154,14 +3245,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } catch (_) {}
   }
 
-  // ------------------------------------------------------------------
-  // Derived ($derived-аналоги — геттеры по текущему состоянию).
-  // ------------------------------------------------------------------
+  // Derived media properties.
 
   ProviderContainer get _container => ProviderScope.containerOf(context);
 
   Translations get _t => ref.read(tProvider);
-  bool get _isRu => ref.read(i18nProvider).wire == 'ru';
   bool get _isEnLocale => ref.read(i18nProvider).wire == 'en';
 
   /// The live feed wins over the stored flag.
@@ -3315,22 +3403,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   bool get _achievementsTruncated =>
       _gameAchievementsTotal > _gameAchievements.length;
 
-  List<String> get _gamePlatformOptions {
-    final media = _media;
-    if (media == null || media.type != MediaType.game) {
-      return const <String>[];
-    }
-    final opts = <String>{};
-    for (final p in (media.platform ?? '').split(',')) {
-      final trimmed = p.trim();
-      if (trimmed.isNotEmpty) opts.add(trimmed);
-    }
-    if (media.userPlatform != null && !opts.contains(media.userPlatform)) {
-      opts.add(media.userPlatform!);
-    }
-    return opts.toList();
-  }
-
   List<RatingBadge> get _externalRatings {
     final media = _media;
     if (media == null) return const <RatingBadge>[];
@@ -3371,7 +3443,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     // Offline databases feed metadata, not scores.
     ratings = ratings
-        .where((r) => !_offlineSourceRe.hasMatch(r.source))
+        .where((r) => !detail_header.isOfflineRatingSource(r.source))
         .toList();
 
     // The LibSocial ecosystem answers under several aliases: collapse them
@@ -3586,8 +3658,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final media = _media;
     final isLoading = _isLoading;
 
-    // $effect: job completed/failed → refetch (ref.listen — один раз за прогон
-    // через settledJobId).
+    // Refetch once per completed or failed job.
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       final mediaId = widget.mediaId;
       final job = ref.read(jobsClientProvider.notifier).jobFor(mediaId);
@@ -3615,7 +3686,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (job.jobId == _settledJobId) return;
         _settledJobId = job.jobId;
         setState(() {
-          _refreshError = job.errorMessage ?? 'Metadata refresh failed';
+          _refreshError = job.errorMessage ?? StateError(job.status.name);
         });
         showToast(
           ref,
@@ -3659,7 +3730,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     return KeyboardListener(
       focusNode: _escapeFocus,
       onKeyEvent: (event) {
-        // svelte:window: Escape → закрыть превью внешнего тайтла.
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape &&
             _previewRelatedItem != null) {
@@ -3669,7 +3739,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       child: Stack(
         children: [
           Padding(
-        padding: const EdgeInsets.only(bottom: 20), // space-y-5 хвост
+        padding: const EdgeInsets.only(bottom: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -3721,7 +3791,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                     },
                     onWatchedOnDirty: () => _watchedOnDirty = true,
                     onSaveWatchedOn: _saveWatchedOn,
-                    platformOptions: _gamePlatformOptions,
                     onSelectPlatform: _updateUserPlatform,
                     refreshBusy: _refreshBusy,
                     syncStep: _syncStep,
@@ -3782,9 +3851,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 },
               ),
             ],
-            // Модалки: нативный popover — top-layer браузера; Flutter-аналог
-            // OverlayPortal (Stack-модалка внутри скролл-контейнера получает
-            // бесконечную высоту).
+            // Place modals in an overlay so the scroll view does not give them an unbounded height.
             TsundokuOverlayModal(
               isOpen: _relinkOpen,
               modal: RelinkSourceModal(
@@ -3859,7 +3926,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 }
 
-/// Back-кнопка (uppercase tracking-wider).
 class _BackRow extends ConsumerStatefulWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -3905,7 +3971,7 @@ class _BackRowState extends ConsumerState<_BackRow> {
   }
 }
 
-/// Скелетон загрузки (grid 20rem + 1fr).
+/// Loading placeholder for the detail view.
 class _DetailSkeleton extends StatelessWidget {
   final TsundokuTheme th;
 
@@ -4014,7 +4080,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
       decoration: BoxDecoration(
         borderRadius:
             BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
-        color: Colors.white.withAlpha(13), // bg-rose-400/5 близко
+        color: Colors.white.withAlpha(13),
       ),
       padding: const EdgeInsets.all(24), // p-6
       child: Column(
@@ -4067,7 +4133,7 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
   }
 }
 
-/// Правая колонка: DetailHeader + DetailTabs + панель табов + превью-модал.
+/// Detail header, tabs and external title preview.
 class _RightColumn extends ConsumerStatefulWidget {
   final _MediaDetailViewState state;
   final Translations t;
@@ -4101,7 +4167,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         detail_header.DetailHeader(
           title: media.title,
           originalTitle: st._originalTitle,
-          tags: tags(media, t),
           ratings: [
             for (final r in st._externalRatings)
               detail_header.RatingBadge(
@@ -4117,7 +4182,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           onToggleExpand: () =>
               setState(() => st._synopsisExpanded = !st._synopsisExpanded),
         ),
-        const SizedBox(height: 24), // space-y-6
+        const SizedBox(height: 12),
         DetailTabs(
           active: st._activeSubTab,
           mediaType: media.type.wire,
@@ -4186,6 +4251,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
       _MediaDetailViewState st, Translations t, MediaDetail media) {
     switch (st._activeSubTab) {
       case SubTab.overview:
+        final detailCache = ref.read(mediaDetailCacheProvider);
+        final originalApi = ref.read(apiClientProvider);
+        final container = _container;
         return OverviewTab(
           media: media,
           support: st._overviewSupport,
@@ -4211,7 +4279,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             applyOptimisticProgress(_container, target.id, next);
             writeCardProgress(target, next);
             updateCachedDetailProgressRef(_container, target.id, next);
-            st._progressDebounce.schedule(target.id, next);
+            st._scheduleProgressWrite(target.id, next);
           },
           achievements: st._gameAchievements,
           achievementsTotal: st._gameAchievementsTotal,
@@ -4223,6 +4291,17 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           onEdit: st._startEdit,
           onOpenRelink: () => st.setState(() => st._relinkOpen = true),
           onChanged: () => unawaited(st._refreshAfterSourceChange()),
+          onQuotesJsonChanged: (json) {
+            if (container.read(apiClientProvider) != originalApi) return;
+            final current = st.mounted && st._media?.id == media.id
+                ? st._media!
+                : detailCache.peek(media.id) ?? media;
+            final updated = current.copyWithFields(quotesJson: json);
+            detailCache.set(media.id, updated);
+            if (st.mounted && st._media?.id == media.id) {
+              st.setState(() => st._media = updated);
+            }
+          },
           onSearch: (creatorName) {
             // The card's search button means "works of this creator".
             final record = st._media;
@@ -4319,8 +4398,11 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           formatDate: (value) => formatDate(value, t),
           startedAt: media.startedAt,
           finishedAt: media.finishedAt,
-          episodeDuration:
-              media.episodeDurationMinutes ?? media.durationMinutes ?? 24,
+          episodeDuration: (media.episodeDurationMinutes ?? 0) > 0
+              ? media.episodeDurationMinutes!
+              : (media.durationMinutes ?? 0) > 0
+              ? media.durationMinutes!
+              : 24,
           episodesBySeason: st._seasonViews,
         );
     }

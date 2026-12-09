@@ -21,5 +21,7 @@
   "@resetInSeconds": "Countdown label showing seconds until an API rate limit resets ({sec})",
   "resetInSeconds": "Сброс через {sec: num} сек.",
   "resetReady": "Сброс готов",
-  "syncing": "Синхронизация"
+  "syncing": "Синхронизация",
+  "timedOut": "Таймаут выполнения",
+  "timeoutError": "Превышено время ожидания задачи"
 }

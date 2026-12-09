@@ -1,12 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/confirmDialog.svelte.ts`.
-///
-/// Replaces every native `window.confirm()` with an in-app modal through the
-/// shared Modal shell. Each action carries a memory key: при включённой
-/// remember-галочке решение сохраняется в persisted-хранилище и тот же экшн
-/// повторяется молча в следующий раз.
-///
-/// $state → Riverpod; localStorage → shared_preferences (ключ
-/// tsundoku_confirm_memory, решение #13); Modal-виджет — Фаза 1 modal.dart.
+/// Shared confirmation dialog. Decisions can be remembered by action key and
+/// reused silently. Saved decisions are persisted in preferences.
 library;
 
 import 'dart:async';
@@ -228,9 +221,8 @@ final confirmDialogProvider =
     NotifierProvider<ConfirmDialogController, ConfirmDialogState>(
         ConfirmDialogController.new);
 
-/// Fire-and-await confirmation: `if (!(await confirmAction({...}))) return;`
-///
-/// WidgetRef: функция вызывается из виджетов (1-в-1 с Svelte-компонентами).
+/// Returns the confirmation result. A widget passes its ref when requesting
+/// confirmation.
 Future<bool> confirmAction(WidgetRef ref, ConfirmRequest options) {
   return ref.read(confirmDialogProvider.notifier).request(options);
 }

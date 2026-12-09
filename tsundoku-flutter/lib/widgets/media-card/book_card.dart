@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/BookCard.svelte`.
-///
-/// Книжная карточка: подзаголовок (автор или формат ранобэ), hover-степпер
-/// глав/страниц через createCardProgress (оптимистичный дебаунс + промоушен-
-/// тост реальным shower'ом, решение #15).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,8 +21,7 @@ class BookCard extends ConsumerStatefulWidget {
 }
 
 class _BookCardState extends ConsumerState<BookCard> {
-  /// Контроллер — один на инстанс карточки; аксессоры читают СВЕЖИЙ
-  /// widget.props.item (1-в-1 с Svelte-аксессорами getItem()).
+  /// One controller per card reads the current media item through its accessors.
   CardProgressState? _progress;
 
   void _onControllerChanged() {
@@ -37,9 +31,7 @@ class _BookCardState extends ConsumerState<BookCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Контроллер — один на инстанс карточки; createCardProgress нуждается в
-    // container'е → создаём в didChangeDependencies (инициализация ленивая,
-    // аксессоры читают СВЕЖИЙ widget.props.item — 1-в-1 с Svelte).
+    // Create the controller lazily once the Riverpod container is available.
     if (_progress != null) return;
     _progress = CardProgressState(CardProgressOptions(
       getItem: () => widget.props.item,
@@ -49,7 +41,6 @@ class _BookCardState extends ConsumerState<BookCard> {
       getOnStatusChange: () => widget.props.onStatusChange,
       showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
       ref: ProviderScope.containerOf(context),
-      // Svelte-карточка реактивна на $state value/error; здесь — хук.
       onChange: _onControllerChanged,
     ));
     _progress!.addChangeListener(_onControllerChanged);
@@ -88,7 +79,6 @@ class _BookCardState extends ConsumerState<BookCard> {
               );
             }
           : null,
-      // Пассивный слой: заголовок + подзаголовок.
       children: CardTitleBlock(
         title: item.title,
         subtitle: item.author?.isNotEmpty ?? false

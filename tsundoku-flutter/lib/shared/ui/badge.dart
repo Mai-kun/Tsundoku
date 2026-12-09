@@ -1,8 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/Badge.svelte`.
-///
-/// Brand/source palettes (--color-badge-*, --color-import-*) stay applied from
-/// outside; the component owns geometry and token tones only. CSS-классы тонов
-/// → цвета 1-в-1 из TsundokuTheme (решение #13).
+/// Badge geometry and semantic tones. Callers supply any brand-specific
+/// palette.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,15 +13,14 @@ enum BadgeTone { neutral, accent, info, success, warning, danger }
 /// `"xs" | "sm"`.
 enum BadgeSize { xs, sm }
 
-/// Tone → (border, background, text) из tokens.css 1-в-1.
+/// Resolves border, background, and text colors for each tone.
 ({Color border, Color background, Color text}) _toneColors(
     BadgeTone tone, TsundokuTheme th) {
   switch (tone) {
     case BadgeTone.neutral:
-      // border-subtle bg-hover text-secondary
       return (
         border: th.borderSubtle,
-        background: th.bgHover,
+        background: TsundokuPalette.subtleSurface,
         text: th.textSecondary,
       );
     case BadgeTone.accent:
@@ -65,7 +61,7 @@ enum BadgeSize { xs, sm }
   }
 }
 
-/// Tone → геометрия из sizeClasses 1-в-1 (px/py → EdgeInsets, radius-md = 6).
+/// Padding and radius for each size.
 EdgeInsetsGeometry _sizePadding(BadgeSize size) {
   switch (size) {
     case BadgeSize.xs:
@@ -85,11 +81,10 @@ class TsundokuBadge extends StatelessWidget {
   final BadgeSize size;
   final Widget child;
 
-  /// Переопределение геометрии из вызывающего (аналог Tailwind class-override
-  /// `px-3 py-1` на Badge.svelte — DetailHeader).
+  /// Optional padding override for custom badges.
   final EdgeInsetsGeometry? padding;
 
-  /// Переопределение радиуса (аналог `rounded-full` на Badge.svelte).
+  /// Optional corner radius override.
   final double? borderRadius;
 
   const TsundokuBadge({

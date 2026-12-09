@@ -19,9 +19,7 @@ public static class BrowserLauncher
 
     /// <summary>The native UI process opened by the last successful launch, if any.</summary>
     private static Process? ActiveBrowserProcess;
-
-    /// <summary>Set while the server itself closes the window, so its exit is not user-initiated.</summary>
-    private static volatile bool _closingBrowser;
+    private static readonly object BrowserProcessLock = new();
 
     private static IHostApplicationLifetime? _hostLifetime;
     private static IServiceProvider? _services;
@@ -53,7 +51,10 @@ public static class BrowserLauncher
     {
         try
         {
-            return ActiveBrowserProcess is { HasExited: false } process ? process.Id : 0;
+            lock (BrowserProcessLock)
+            {
+                return ActiveBrowserProcess is { HasExited: false } process ? process.Id : 0;
+            }
         }
         catch
         {
@@ -80,9 +81,10 @@ public static class BrowserLauncher
                 return;
             }
 
-            process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => OnBrowserWindowClosed();
-            ActiveBrowserProcess = process;
+            lock (BrowserProcessLock)
+            {
+                TrackWindow(process);
+            }
             Serilog.Log.Information(
                 "[Desktop] Adopted the UI window (pid {Pid}) surviving from the previous instance.",
                 windowPid);
@@ -201,6 +203,10 @@ public static class BrowserLauncher
         };
         startInfo.ArgumentList.Add("--url");
         startInfo.ArgumentList.Add(url);
+        if (OperatingSystem.IsLinux())
+        {
+            startInfo.Environment["TSUNDOKU_MANAGED_WINDOW"] = "1";
+        }
 
         try
         {
@@ -210,9 +216,7 @@ public static class BrowserLauncher
                 return false;
             }
 
-            ActiveBrowserProcess = child;
-            child.EnableRaisingEvents = true;
-            child.Exited += (_, _) => OnBrowserWindowClosed();
+            TrackWindow(child);
 
             Serilog.Log.Information("[Desktop] Opened native Flutter UI: {Binary} --url {Url} (PID {Pid})", flutterBinary, url, child.Id);
             return true;
@@ -222,6 +226,14 @@ public static class BrowserLauncher
             Serilog.Log.Warning(error, "[Desktop] Failed to launch native Flutter UI from {Binary}", flutterBinary);
             return false;
         }
+    }
+
+    private static void TrackWindow(Process process)
+    {
+        ActiveBrowserProcess = process;
+        var started = Stopwatch.GetTimestamp();
+        process.Exited += (_, _) => OnBrowserWindowClosed(process, started);
+        process.EnableRaisingEvents = true;
     }
 
     /// <summary>Spawns the native UI window on a worker thread and returns at once.</summary>
@@ -258,10 +270,28 @@ public static class BrowserLauncher
 
             if (target == LaunchTarget.NativeFlutterUi)
             {
-                var flutterBinary = FindFlutterUiBinary();
-                if (flutterBinary != null && TryLaunchFlutterUi(flutterBinary, url))
+                lock (BrowserProcessLock)
                 {
-                    return;
+                    if (ActiveBrowserProcess is { HasExited: false } active)
+                    {
+                        if (OperatingSystem.IsWindows())
+                        {
+                            WindowsTray.FocusWindow(active.MainWindowHandle);
+                        }
+                        else if (OperatingSystem.IsLinux()
+                            && Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtime)
+                        {
+                            var directory = Directory.CreateDirectory(Path.Combine(runtime, "tsundoku"));
+                            using var request = File.Open(Path.Combine(directory.FullName, $"activate-{active.Id}"),
+                                FileMode.OpenOrCreate, FileAccess.Write);
+                        }
+                        return;
+                    }
+                    var flutterBinary = FindFlutterUiBinary();
+                    if (flutterBinary != null && TryLaunchFlutterUi(flutterBinary, url))
+                    {
+                        return;
+                    }
                 }
 
                 Serilog.Log.Warning(
@@ -279,14 +309,7 @@ public static class BrowserLauncher
             }
 
             // Logs endpoint: open in system default viewer/browser.
-            if (OperatingSystem.IsMacOS())
-            {
-                Process.Start("open", url);
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            }
+            OpenInSystemViewer(url);
         }
         catch (Exception error)
         {
@@ -294,12 +317,79 @@ public static class BrowserLauncher
         }
     }
 
+    internal static void OpenInSystemViewer(string target)
+    {
+        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+    }
+
+    public static void OpenLogs(string logsDirectory)
+    {
+        var latest = new DirectoryInfo(logsDirectory).EnumerateFiles("session_*.log")
+            .MaxBy(file => file.LastWriteTimeUtc);
+        if (latest is null)
+        {
+            OpenInSystemViewer(logsDirectory);
+            return;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            var terminal = new ProcessStartInfo("powershell.exe");
+            terminal.Environment["TSUNDOKU_LOG_PATH"] = latest.FullName;
+            terminal.ArgumentList.Add("-NoProfile");
+            terminal.ArgumentList.Add("-NoExit");
+            terminal.ArgumentList.Add("-Command");
+            terminal.ArgumentList.Add("Get-Content -LiteralPath $env:TSUNDOKU_LOG_PATH -Tail 250 -Wait");
+            Process.Start(terminal)?.Dispose();
+            return;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            foreach (var (terminal, separator) in new[]
+            {
+                ("xdg-terminal-exec", "--"),
+                ("x-terminal-emulator", "-e"),
+                ("gnome-terminal", "--"),
+                ("konsole", "-e"),
+            })
+            {
+                try
+                {
+                    var start = new ProcessStartInfo(terminal);
+                    foreach (var option in new[] { separator, "tail", "-n", "250", "-f", "--", latest.FullName })
+                    {
+                        start.ArgumentList.Add(option);
+                    }
+                    Process.Start(start)?.Dispose();
+                    return;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // This terminal is unavailable.
+                }
+            }
+        }
+
+        OpenInSystemViewer(latest.FullName);
+    }
+
     /// <summary>User closed the UI window: honor the persisted close action.</summary>
-    private static async void OnBrowserWindowClosed()
+    private static async void OnBrowserWindowClosed(Process process, long started)
     {
         try
         {
-            if (_closingBrowser)
+            lock (BrowserProcessLock)
+            {
+                if (ActiveBrowserProcess != process)
+                {
+                    return;
+                }
+                ActiveBrowserProcess = null;
+                process.Dispose();
+            }
+
+            if (Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(3))
             {
                 return;
             }
@@ -314,12 +404,15 @@ public static class BrowserLauncher
                 cache = scope.ServiceProvider.GetService<IMemoryCache>();
             }
 
-            KillBrowserTree();
-
             if (string.Equals(closeAction, "exit_all", StringComparison.OrdinalIgnoreCase))
             {
-                Serilog.Log.Information("[Desktop] App window closed by user. Shutting down Tsundoku...");
-                _hostLifetime?.StopApplication();
+                lock (BrowserProcessLock)
+                {
+                    if (ActiveBrowserProcess is null)
+                    {
+                        _hostLifetime?.StopApplication();
+                    }
+                }
             }
             else
             {
@@ -340,36 +433,19 @@ public static class BrowserLauncher
         }
     }
 
-    /// <summary>Kills the tracked UI process tree, if any of it is left.</summary>
-    private static void KillBrowserTree()
-    {
-        var process = ActiveBrowserProcess;
-        if (process is null || process.HasExited)
-        {
-            return;
-        }
-
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (Exception error)
-        {
-            Serilog.Log.Debug(error, "UI process was already gone when closing");
-        }
-    }
-
     /// <summary>Closes the UI window opened by this server, if it is still running.</summary>
     public static void CloseBrowser()
     {
-        var process = ActiveBrowserProcess;
-        ActiveBrowserProcess = null;
+        Process? process;
+        lock (BrowserProcessLock)
+        {
+            process = ActiveBrowserProcess;
+            ActiveBrowserProcess = null;
+        }
         if (process is null)
         {
             return;
         }
-
-        _closingBrowser = true;
 
         try
         {
@@ -388,6 +464,7 @@ public static class BrowserLauncher
                 {
                     process.Kill(entireProcessTree: true);
                 }
+                process.WaitForExit(milliseconds: 3000);
             }
         }
         catch (Exception error)

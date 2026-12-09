@@ -250,5 +250,19 @@
     "one": "{count: num} тайтл",
     "other": "{count: num} тайтла",
     "zero": "{count: num} тайтлов"
-  }
+  },
+  "calendarInDays": "Через {days: int} дн.",
+  "calendarChapterUnit": "гл.",
+  "calendarEpisodeUnit": "эп.",
+  "calendarSeriesUnit": "сер.",
+  "calendarPageUnit": "стр.",
+  "calendarBacklogRemaining": "Осталось {count: int} {unit: String}",
+  "calendarFinishFirst": "Сначала: {title: String}",
+  "calendarRelease": "Релиз",
+  "calendarEpisodeShort": "Серия",
+  "calendarEveryDays": "раз в {days: int} дн.",
+  "listMaxEpisodes": "≤{count: int} эп.",
+  "listMaxDuration": "≤{count: int} мин",
+  "listMaxPages": "≤{count: int} стр.",
+  "listMaxDurationCompact": "≤{count: int}м"
 }

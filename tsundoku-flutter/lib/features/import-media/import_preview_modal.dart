@@ -1,4 +1,3 @@
-/// Интерактивное модальное окно предпросмотра импорта для всех провайдеров.
 library;
 
 import 'dart:async';
@@ -10,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/generated/legacy_features.g.dart' as legacy;
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
@@ -24,7 +24,6 @@ typedef PreviewCommitCallback = Future<void> Function(
   List<ParsedMediaItemDto>? skippedItems,
 });
 
-// Палитра макета предпросмотра импорта.
 const Color _cBg = Color(0xFF0B0D14);
 const Color _cPanel = Color(0xFF121624);
 const Color _cPanel2 = Color(0xFF171C2E);
@@ -117,12 +116,57 @@ enum _ImportPreset { all, read, none }
 
 enum _ImportSort { byDefault, byTitle, bySite }
 
+String _buildSubtitle(ParsedMediaItemDto item, Translations t) {
+  final parts = <String>[];
+  final alt = (item.originalTitle ?? item.romajiTitle)?.trim();
+  if (alt != null &&
+      alt.isNotEmpty &&
+      alt.toLowerCase() != item.title.trim().toLowerCase()) {
+    parts.add(alt);
+  } else if (item.author != null && item.author!.trim().isNotEmpty) {
+    parts.add(item.author!.trim());
+  }
+
+  final progress = item.currentProgress;
+  final total = item.totalCount;
+  final type = item.type.toLowerCase();
+  final p = t.importModal.preview;
+  if (type == 'game') {
+    final playtimeMinutes = item.playtimeMinutes;
+    if (playtimeMinutes != null && playtimeMinutes > 0) {
+      final hours = playtimeMinutes / 60.0;
+      parts.add(
+        p.hoursShort(hours: hours.toStringAsFixed(playtimeMinutes >= 600 || playtimeMinutes % 60 == 0 ? 0 : 1)),
+      );
+    } else if (progress != null && progress > 0) {
+      parts.add(p.hoursShort(hours: progress.toString()));
+    } else if (item.status == 0 || item.status == 4) {
+      parts.add(p.notStarted);
+    }
+  } else {
+    final unit = (type == 'manga' || type == 'book') ? p.chapterPrefix : p.episodePrefix;
+    if (total != null && total > 0 && progress != null && progress > 0) {
+      parts.add(p.progressOfTotal(unit: unit, count: progress, total: total));
+    } else if (progress != null && progress > 0) {
+      parts.add('$unit $progress');
+    } else if (total != null && total > 0) {
+      parts.add(p.progressOfTotal(unit: unit, count: 0, total: total));
+    } else if (item.status == 0 || item.status == 4) {
+      parts.add(p.notStarted);
+    }
+  }
+
+  if (item.score != null && item.score! > 0) {
+    parts.add('★ ${item.score}');
+  }
+  return parts.join(' · ');
+}
+
 class _PreviewEntry {
   final String key;
   final ParsedMediaItemDto item;
   final String groupName;
   final double hue;
-  final String subtitle;
   final Color gradStart;
   final Color gradEnd;
 
@@ -131,7 +175,6 @@ class _PreviewEntry {
     required this.item,
     required this.groupName,
     required this.hue,
-    required this.subtitle,
     required this.gradStart,
     required this.gradEnd,
   });
@@ -140,15 +183,14 @@ class _PreviewEntry {
       item.isExistingInLibrary || item.duplicateStatus == 'ExactMatch';
 }
 
-/// Модальное окно «Предпросмотр импорта» (`ModalSize.xl`).
-/// Двухколоночный макет: слева пресеты и группы со сменой целевого статуса,
-/// справа панель массового выбора, активные фильтры, сортировка и список тайтлов.
+/// Preview import groups, adjust target statuses, and choose which titles to import.
 class ImportPreviewModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final ImportPreviewResponseDto? preview;
   final bool initialSkipDuplicates;
   final VoidCallback onClose;
   final PreviewCommitCallback onConfirmCommit;
+  final void Function(String folder, bool create)? onCustomListChanged;
 
   const ImportPreviewModal({
     super.key,
@@ -157,6 +199,7 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
     this.initialSkipDuplicates = true,
     required this.onClose,
     required this.onConfirmCommit,
+    this.onCustomListChanged,
   });
 
   @override
@@ -164,31 +207,13 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
 }
 
 class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
-  static const Map<String, TargetStatus> _defaultGroupMapping = {
-    'читаю': TargetStatus.reading,
-    'смотрю': TargetStatus.reading,
-    'играю': TargetStatus.reading,
-    'играл': TargetStatus.reading,
-    'недавно запускались': TargetStatus.reading,
-    'жду': TargetStatus.postponed,
-    'отложено': TargetStatus.postponed,
-    'в планах': TargetStatus.planned,
-    'запланировано': TargetStatus.planned,
-    'не запускались (0 ч.)': TargetStatus.planned,
-    'пройти dlc': TargetStatus.planned,
-    'удалено': TargetStatus.dropped,
-    'прочитано': TargetStatus.completed,
-    'просмотрено': TargetStatus.completed,
-    'пройдено': TargetStatus.completed,
-    'брошено': TargetStatus.dropped,
+  static final Map<String, TargetStatus> _defaultGroupMapping = {
+    for (final entry in legacy.importStatusByGroup.entries)
+      entry.key: TargetStatus.values.byName(entry.value),
   };
 
-  static const Set<String> _warnGroups = {'Удалено'};
   static const Set<String> _readGroupNamesLower = {
-    'прочитано',
-    'просмотрено',
-    'пройдено',
-    'completed',
+    ...legacy.importCompletedGroups,
   };
 
   final TextEditingController _searchController = TextEditingController();
@@ -208,6 +233,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   PreviewMediaKind _previewMediaKind = PreviewMediaKind.reading;
 
   final Set<String> _selectedKeys = <String>{};
+  final Set<String> _foldersWithoutList = {};
   final Map<String, String> _resolutionActions = <String, String>{};
 
   String _searchQuery = '';
@@ -276,9 +302,13 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     });
   }
 
-  static String _groupNameFor(ParsedMediaItemDto item) {
+  String _groupNameFor(ParsedMediaItemDto item) {
+    final folder = item.folderName?.trim();
+    if (item.isCustomFolder == true && folder != null && folder.isNotEmpty) {
+      return folder;
+    }
     final name = item.sourceListName.trim();
-    return name.isNotEmpty ? name : 'Список';
+    return name.isNotEmpty ? name : ref.read(tProvider).importModal.preview.unnamedList;
   }
 
   static bool _isReadGroupName(String groupName) =>
@@ -295,6 +325,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     _committing = false;
     _error = null;
     _selectedKeys.clear();
+    _foldersWithoutList.clear();
     _resolutionActions.clear();
     _groupCounts.clear();
     _mapping.clear();
@@ -330,7 +361,6 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         item: item,
         groupName: groupName,
         hue: hue,
-        subtitle: _buildSubtitle(item),
         gradStart: HSLColor.fromAHSL(1, hue, .55, .42).toColor(),
         gradEnd: HSLColor.fromAHSL(1, (hue + 40) % 360, .5, .28).toColor(),
       );
@@ -683,51 +713,6 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     }
   }
 
-  static String _buildSubtitle(ParsedMediaItemDto item) {
-    final parts = <String>[];
-    final alt = (item.originalTitle ?? item.romajiTitle)?.trim();
-    if (alt != null &&
-        alt.isNotEmpty &&
-        alt.toLowerCase() != item.title.trim().toLowerCase()) {
-      parts.add(alt);
-    } else if (item.author != null && item.author!.trim().isNotEmpty) {
-      parts.add(item.author!.trim());
-    }
-
-    final progress = item.currentProgress;
-    final total = item.totalCount;
-    final t = item.type.toLowerCase();
-    if (t == 'game') {
-      final playtimeMinutes = item.playtimeMinutes;
-      if (playtimeMinutes != null && playtimeMinutes > 0) {
-        final hours = playtimeMinutes / 60.0;
-        parts.add(
-          '${hours.toStringAsFixed(playtimeMinutes >= 600 || playtimeMinutes % 60 == 0 ? 0 : 1)} ч.',
-        );
-      } else if (progress != null && progress > 0) {
-        parts.add('$progress ч.');
-      } else if (item.status == 0 || item.status == 4) {
-        parts.add('Не начато');
-      }
-    } else {
-      final unit = (t == 'manga' || t == 'book') ? 'Гл.' : 'Эп.';
-      if (total != null && total > 0 && progress != null && progress > 0) {
-        parts.add('$unit $progress из $total');
-      } else if (progress != null && progress > 0) {
-        parts.add('$unit $progress');
-      } else if (total != null && total > 0) {
-        parts.add('$unit 0 из $total');
-      } else if (item.status == 0 || item.status == 4) {
-        parts.add('Не начато');
-      }
-    }
-
-    if (item.score != null && item.score! > 0) {
-      parts.add('★ ${item.score}');
-    }
-    return parts.join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final preview = widget.preview;
@@ -934,7 +919,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                 style: const TextStyle(fontSize: 13, color: _cTx2),
               ),
             ),
-            for (final g in _groupNames)
+            for (final g in _groupNames) ...[
               _GroupCard(
                 name: g,
                 selectedCount: _groupSelectedCount(g),
@@ -946,7 +931,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                 targetStatus: _mapping[g] ?? TargetStatus.planned,
                 mediaKind: _groupKinds[g] ?? _previewMediaKind,
                 translations: t,
-                showWarn: _warnGroups.contains(g),
+                showWarn: g == legacy.importRemovedGroup,
                 onTapCard: () => setState(
                   () => _selectedGroup = _selectedGroup == g ? null : g,
                 ),
@@ -957,6 +942,31 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                   }
                 },
               ),
+              if (widget.onCustomListChanged != null &&
+                  _entries.any(
+                    (entry) =>
+                        entry.groupName == g &&
+                        entry.item.isCustomFolder == true,
+                  ))
+                CheckboxListTile(
+                  dense: true,
+                  title: Text(
+                    t.importModal.customFoldersCreateListFor(folder: g),
+                  ),
+                  value: !_foldersWithoutList.contains(g),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      if (value) {
+                        _foldersWithoutList.remove(g);
+                      } else {
+                        _foldersWithoutList.add(g);
+                      }
+                    });
+                    widget.onCustomListChanged?.call(g, value);
+                  },
+                ),
+            ],
           ],
         ),
       ),
@@ -971,6 +981,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     required String baseUrl,
     required Map<String, String>? imageHeaders,
   }) {
+    final p = translations.importModal.preview;
     final visibleSelectedCount = visible
         .where((e) => _selectedKeys.contains(e.key))
         .length;
@@ -987,7 +998,6 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Заголовок списка (.lh)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: const BoxDecoration(
@@ -1011,9 +1021,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                             : (_) => _toggleVisible(visible),
                       ),
                       const SizedBox(width: 8),
-                      const Flexible(
+                      Flexible(
                         child: Text(
-                          'Выбрать все видимые',
+                          p.selectAllVisible,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 15,
@@ -1028,19 +1038,19 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
               );
 
               final countText = Text(
-                '${visible.length} в списке · $visibleSelectedCount выбрано',
+                p.visibleSelectionSummary(visible: visible.length, selected: visibleSelectedCount),
                 style: const TextStyle(fontSize: 13, color: _cTx2),
               );
 
               final chips = <Widget>[
                 if (_selectedGroup != null)
                   _FilterChip(
-                    label: 'Статус: $_selectedGroup',
+                    label: p.statusFilter(status: _selectedGroup!),
                     onRemove: () => setState(() => _selectedGroup = null),
                   ),
                 if (_selectedSite != null)
                   _FilterChip(
-                    label: 'Сайт: $_selectedSite',
+                    label: p.siteFilter(site: _selectedSite!),
                     onRemove: () => setState(() => _selectedSite = null),
                   ),
                 if (_searchQuery.trim().isNotEmpty)
@@ -1066,16 +1076,16 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                 id: 'import-preview-sort',
                 value: _sort,
                 height: 36,
-                options: const [
+                options: [
                   PopoverOption(
                     value: _ImportSort.byDefault,
-                    label: 'По умолчанию',
+                    label: p.sortDefault,
                   ),
                   PopoverOption(
                     value: _ImportSort.byTitle,
-                    label: 'По названию А–Я',
+                    label: p.sortTitle,
                   ),
-                  PopoverOption(value: _ImportSort.bySite, label: 'По сайту'),
+                  PopoverOption(value: _ImportSort.bySite, label: p.sortSite),
                 ],
                 onChanged: (val) => setState(() => _sort = val),
               );
@@ -1117,7 +1127,6 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
             },
           ),
         ),
-        // Список тайтлов (.list)
         Expanded(
           child: visible.isEmpty
               ? Center(
@@ -1129,8 +1138,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'Ничего не найдено.',
+                        Text(p.nothingFound,
                           style: TextStyle(fontSize: 15, color: _cTx2),
                         ),
                         const SizedBox(height: 10),
@@ -1138,6 +1146,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                           style: FilledButton.styleFrom(
                             backgroundColor: _cAc,
                             foregroundColor: Colors.white,
+                            overlayColor: _cAc2,
                             minimumSize: const Size(0, 36),
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             shape: RoundedRectangleBorder(
@@ -1145,7 +1154,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                             ),
                           ),
                           onPressed: _resetFilters,
-                          child: const Text('Сбросить фильтры'),
+                          child: Text(p.clearFilters),
                         ),
                       ],
                     ),
@@ -1210,9 +1219,8 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   }
 }
 
-// ───────────────────────── Шапка ─────────────────────────
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   final int foundCount;
   final int selectedCount;
   final int existingCount;
@@ -1228,7 +1236,8 @@ class _Header extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tProvider).importModal.preview;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
       child: Row(
@@ -1238,8 +1247,7 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Предпросмотр импорта',
+                Text(p.title,
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -1247,8 +1255,7 @@ class _Header extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  'Выберите, что перенести в медиатеку. Статусы можно поменять до импорта.',
+                Text(p.importInstructions,
                   style: TextStyle(fontSize: 14, color: _cTx2),
                 ),
                 const SizedBox(height: 8),
@@ -1257,17 +1264,17 @@ class _Header extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     _StatLabel(
-                      label: 'Найдено',
+                      label: p.foundCaption,
                       value: foundCount,
                       valueColor: _cTx,
                     ),
                     _StatLabel(
-                      label: 'Выбрано',
+                      label: p.selectedCaption,
                       value: selectedCount,
                       valueColor: _cOk,
                     ),
                     _StatLabel(
-                      label: 'Уже в медиатеке',
+                      label: p.alreadyInLibrary,
                       value: existingCount,
                       valueColor: _cTx,
                     ),
@@ -1278,7 +1285,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           IconButton(
-            tooltip: 'Закрыть',
+            tooltip: ref.watch(tProvider).importModal.close,
             onPressed: committing ? null : onClose,
             icon: const Icon(Icons.close, size: 20, color: _cTx2),
             style: IconButton.styleFrom(
@@ -1332,9 +1339,8 @@ class _StatLabel extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Верхняя панель фильтров (.bar) ─────────────────────────
 
-class _Toolbar extends StatelessWidget {
+class _Toolbar extends ConsumerWidget {
   final TextEditingController searchController;
   final String searchQuery;
   final int totalCount;
@@ -1362,7 +1368,8 @@ class _Toolbar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tProvider).importModal.preview;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: LayoutBuilder(
@@ -1382,7 +1389,7 @@ class _Toolbar extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                hintText: 'Поиск по названию или оригиналу',
+                hintText: p.searchTitleOrOriginal,
                 hintStyle: const TextStyle(fontSize: 14, color: _cTx2),
                 prefixIcon: const Icon(Icons.search, size: 18, color: _cTx2),
                 prefixIconConstraints: const BoxConstraints(
@@ -1413,7 +1420,7 @@ class _Toolbar extends StatelessWidget {
             value: selectedSite ?? '',
             height: 38,
             options: [
-              PopoverOption(value: '', label: 'Все сайты ($totalCount)'),
+              PopoverOption(value: '', label: p.allSitesCount(count: totalCount)),
               for (final s in siteCounts)
                 PopoverOption(value: s.key, label: '${s.key} (${s.value})'),
             ],
@@ -1427,16 +1434,16 @@ class _Toolbar extends StatelessWidget {
             triggerBadge: probableCount > 0
                 ? const _ExclamationBadge(size: 15)
                 : null,
-            options: const [
-              PopoverOption(value: _NewFilter.all, label: 'Все'),
-              PopoverOption(value: _NewFilter.onlyNew, label: 'Только новые'),
+            options: [
+              PopoverOption(value: _NewFilter.all, label: p.filterAll),
+              PopoverOption(value: _NewFilter.onlyNew, label: p.filterOnlyNew),
               PopoverOption(
                 value: _NewFilter.inLibrary,
-                label: 'Уже в медиатеке',
+                label: p.alreadyInLibrary,
               ),
               PopoverOption(
                 value: _NewFilter.needsClarification,
-                label: 'Требует уточнения',
+                label: p.filterNeedsReview,
               ),
             ],
             optionTrailingBuilder: (option) =>
@@ -1475,7 +1482,6 @@ class _Toolbar extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Левая панель: пресеты и группы ─────────────────────────
 
 class _PresetButton extends StatefulWidget {
   final String label;
@@ -1628,7 +1634,7 @@ class _GroupCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 4),
                   child: Text(
-                    '⚠ Удалённые будут добавлены как «${targetStatus.labelFor(mediaKind, translations)}»',
+                    translations.importModal.preview.removedWarning(status: targetStatus.labelFor(mediaKind, translations)),
                     style: const TextStyle(fontSize: 12.5, color: _cWarn),
                   ),
                 ),
@@ -1640,7 +1646,6 @@ class _GroupCard extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Правая панель: чипы и строки ─────────────────────────
 
 class _FilterChip extends StatelessWidget {
   final String label;
@@ -1708,7 +1713,7 @@ class _ItemRow extends StatelessWidget {
     required this.onSelectAction,
   });
 
-  static String _formatSideDetails({
+  String _formatSideDetails({
     String? author,
     int? year,
     int? count,
@@ -1725,7 +1730,7 @@ class _ItemRow extends StatelessWidget {
     }
     if (count != null && count > 0) {
       final t = type.toLowerCase();
-      final unit = (t == 'manga' || t == 'book') ? 'гл.' : 'эп.';
+      final unit = (t == 'manga' || t == 'book') ? translations.importModal.preview.chapterUnit : translations.importModal.preview.episodeUnit;
       parts.add('$count $unit');
     }
     if (score != null && score > 0 && ratingLabel != null) {
@@ -1737,7 +1742,7 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = entry.item;
-    final subtitle = entry.subtitle;
+    final subtitle = _buildSubtitle(item, translations);
     final isExact = entry.isExisting;
     final isProbable = item.duplicateStatus == 'ProbableDuplicate';
     final matchedTitle = item.matchedLibraryTitle?.trim() ?? '';
@@ -1986,12 +1991,12 @@ class _ItemRow extends StatelessWidget {
             ),
           ),
           if (isProbable)
-            const Positioned(
+            Positioned(
               top: 6,
               right: 6,
               child: Tooltip(
-                message: 'Требует уточнения',
-                child: _ExclamationBadge(size: 16),
+                message: translations.importModal.preview.filterNeedsReview,
+                child: const _ExclamationBadge(size: 16),
               ),
             ),
         ],
@@ -2096,9 +2101,8 @@ class _ResolutionActionChip extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Футер ─────────────────────────
 
-class _Footer extends StatelessWidget {
+class _Footer extends ConsumerWidget {
   final int selectedCount;
   final Map<String, int> selectedBySite;
   final bool committing;
@@ -2116,7 +2120,8 @@ class _Footer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tProvider).importModal.preview;
     final breakdown = selectedBySite.entries
         .map((e) => '${e.key} ${e.value}')
         .join(', ');
@@ -2128,7 +2133,7 @@ class _Footer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Импортируем… $selectedCount тайтлов',
+                  p.importingCount(count: selectedCount),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -2153,8 +2158,8 @@ class _Footer extends StatelessWidget {
                   children: [
                     Text(
                       selectedCount == 0
-                          ? 'Ничего не выбрано'
-                          : 'Будет добавлено $selectedCount тайтлов',
+                          ? p.nothingSelected
+                          : p.willImportCount(count: selectedCount),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -2165,7 +2170,7 @@ class _Footer extends StatelessWidget {
                     Text(
                       error ??
                           (breakdown.isEmpty
-                              ? 'Отметьте группы слева или тайтлы справа'
+                              ? p.selectGroupsOrTitles
                               : breakdown),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -2182,13 +2187,14 @@ class _Footer extends StatelessWidget {
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     foregroundColor: _cTx,
+                    overlayColor: _cAc2,
                     side: const BorderSide(color: _cLine),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   onPressed: onCancel,
-                  child: const Text('Отмена'),
+                  child: Text(p.cancel),
                 );
 
                 final importBtn = FilledButton(
@@ -2198,6 +2204,7 @@ class _Footer extends StatelessWidget {
                     backgroundColor: _cAc,
                     disabledBackgroundColor: _cAc.withValues(alpha: 0.4),
                     foregroundColor: Colors.white,
+                    overlayColor: _cAc2,
                     disabledForegroundColor: Colors.white.withValues(
                       alpha: 0.55,
                     ),
@@ -2207,7 +2214,7 @@ class _Footer extends StatelessWidget {
                   ),
                   onPressed: selectedCount == 0 ? null : onImport,
                   child: Text(
-                    'Импортировать ($selectedCount)',
+                    p.importCountButton(count: selectedCount),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontFeatures: [FontFeature.tabularFigures()],
@@ -2243,7 +2250,6 @@ class _Footer extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Вспомогательные контролы ─────────────────────────
 
 class _ExclamationBadge extends StatelessWidget {
   final double size;
@@ -2500,7 +2506,7 @@ class _FastCoverThumbnailState extends State<_FastCoverThumbnail> {
   }
 }
 
-class _QuickClarifyActionsButton extends StatelessWidget {
+class _QuickClarifyActionsButton extends ConsumerWidget {
   final dynamic previewTranslations;
   final ValueChanged<String> onSelectAction;
 
@@ -2510,7 +2516,8 @@ class _QuickClarifyActionsButton extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tProvider).importModal.preview;
     final options = <PopoverOption<String>>[
       PopoverOption(
         value: 'Clarify',
@@ -2535,7 +2542,7 @@ class _QuickClarifyActionsButton extends StatelessWidget {
       options: options,
       selected: '',
       onSelect: onSelectAction,
-      label: 'Быстрые действия',
+      label: p.quickActions,
       placement: PopoverPlacement.bottomStart,
       trigger: (_, ctx) => Container(
         height: 32,
@@ -2552,8 +2559,7 @@ class _QuickClarifyActionsButton extends StatelessWidget {
           children: [
             const _ExclamationBadge(size: 14),
             const SizedBox(width: 6),
-            const Text(
-              'Быстрые действия',
+            Text(p.quickActions,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -2573,7 +2579,7 @@ class _QuickClarifyActionsButton extends StatelessWidget {
   }
 }
 
-class _CoverLightboxOverlay extends StatelessWidget {
+class _CoverLightboxOverlay extends ConsumerWidget {
   final String? url;
   final String? title;
   final VoidCallback onClose;
@@ -2585,7 +2591,8 @@ class _CoverLightboxOverlay extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tProvider).importModal;
     final targetUrl = url;
     if (targetUrl == null || targetUrl.isEmpty) {
       return const SizedBox.shrink();
@@ -2676,7 +2683,7 @@ class _CoverLightboxOverlay extends StatelessWidget {
                   top: 20,
                   right: 20,
                   child: IconButton(
-                    tooltip: 'Закрыть',
+                    tooltip: p.close,
                     onPressed: onClose,
                     icon: const Icon(
                       Icons.close,

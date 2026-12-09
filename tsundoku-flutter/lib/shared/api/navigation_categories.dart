@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/navigationCategories.svelte.ts`.
-///
-/// $state.raw → Riverpod Notifier; иконки — прямое использование
-/// `lucide_icons_flutter` (Icons.ts → ⏭️ Заменено нативно).
+/// Riverpod state and matching for promoted navigation categories.
 library;
 
 import 'package:dio/dio.dart';
@@ -10,20 +7,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
 
 import '../../entities/media/model/genre_label.dart';
+import '../i18n/index.dart';
 import '../types/models.dart';
 import 'api.dart';
 
-/// Вынесенная категория навигации («Комиксы», «Ранобэ») — виртуальный раздел
-/// сайдбара, вынесенный из родительского типа медиа. Пока категория активна,
-/// её элементы не показываются внутри родителя: фильтрация происходит на
-/// сервере (SQL), а на Главной — этим же матчером.
-/// Серверная часть: Features/Settings/NavigationCategories.
+/// A promoted category is a virtual sidebar section. Its items are filtered
+/// out of the parent category by the server, or by the matching logic below
+/// on Home.
 class PromotedSubcategory {
-  /// Slug в навигации: "comics", "light-novels".
+  /// Sidebar slug, such as comics or light-novels.
   final String id;
   final String label;
   final String icon;
-  /// Канонический MediaType сервера: "Book", "Manga", "Game", "TvShow", "Movie".
+  /// Server media type: Book, Manga, Game, TvShow, or Movie.
   final String parentType;
   /// "format" | "genre" | "tag".
   final String matchKind;
@@ -69,13 +65,20 @@ class PromotedSubcategory {
 class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>> {
   bool _loaded = false;
   Future<void>? _loadPromise;
+  int _revision = 0;
 
   @override
-  List<PromotedSubcategory> build() => const <PromotedSubcategory>[];
+  List<PromotedSubcategory> build() {
+    ref.watch(apiClientProvider);
+    _revision++;
+    _loaded = false;
+    _loadPromise = null;
+    return const <PromotedSubcategory>[];
+  }
 
   bool get isLoaded => _loaded;
 
-  /// Реактивный список активных категорий (порядок = порядок в сайдбаре).
+  /// Active categories in sidebar order.
   List<PromotedSubcategory> promotedCategories() => state;
 
   PromotedSubcategory? promotedCategoryById(String id) {
@@ -86,68 +89,115 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
   }
 
   void reset() {
+    _revision++;
     _loaded = false;
     _loadPromise = null;
+    ref.read(_pendingNavigationCategoriesProvider.notifier).set(null);
     state = const <PromotedSubcategory>[];
   }
 
+  bool _isCurrent(int revision, TsundokuApi api) =>
+      ref.mounted &&
+      revision == _revision &&
+      identical(ref.read(apiClientProvider), api);
+
   Future<List<PromotedSubcategory>> loadNavigationCategories(
       {bool force = false}) async {
-    if (_loaded && !force) return state;
-    if (_loadPromise == null || force) {
-      _loadPromise = () async {
-        final api = ref.read(apiClientProvider);
-        final response = await api.requestJson<List<PromotedSubcategory>>(
-          '/api/settings/navigation-categories',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
-              .toList(),
-        );
+    if ((_loaded && !force) || ref.read(navigationCategoriesSavingProvider)) {
+      return state;
+    }
+    final api = ref.read(apiClientProvider);
+    final revision = _revision;
+    final request = _loadPromise ??= () async {
+      final response = await api.requestJson<List<PromotedSubcategory>>(
+        '/api/settings/navigation-categories',
+        parse: _parseCategories,
+      );
+      if (_isCurrent(revision, api)) {
         state = response;
         _loaded = true;
-      }();
+      }
+    }();
+    try {
+      await request;
+      return ref.mounted ? state : const [];
+    } finally {
+      if (identical(_loadPromise, request)) _loadPromise = null;
     }
-    await _loadPromise;
-    return state;
   }
 
   Future<List<PromotedSubcategory>> saveNavigationCategories(
       List<PromotedSubcategory> list) async {
+    if (ref.read(navigationCategoriesSavingProvider)) {
+      throw StateError('Navigation categories are already being saved.');
+    }
     final api = ref.read(apiClientProvider);
+    final revision = ++_revision;
+    _loadPromise = null;
+    final next = List<PromotedSubcategory>.unmodifiable(list);
+    final pending = ref.read(_pendingNavigationCategoriesProvider.notifier);
+    pending.set(next);
     try {
-      state = await api.requestJson<List<PromotedSubcategory>>(
+      final confirmed = await api.requestJson<List<PromotedSubcategory>>(
         '/api/settings/navigation-categories',
         method: 'PUT',
-        body: {'categories': list.map((c) => c.toJson()).toList()},
+        body: {'categories': next.map((c) => c.toJson()).toList()},
         contentType: 'application/json',
-        parse: (json) => (json as List<dynamic>)
-            .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        parse: _parseCategories,
       );
-      _loaded = true;
-      // Активные категории меняют состав «Книг» и других родителей —
-      // серверные кэши списков на клиенте сбрасываются, вьюхи пересобирают
-      // выборки через свой provider-эффект на promotedCategories.
-      api.invalidateSourcesCache();
-      return state;
+      if (_isCurrent(revision, api)) {
+        api.invalidateSourcesCache();
+        _loaded = true;
+        state = confirmed;
+      }
+      return confirmed;
     } on DioException catch (error) {
-      // Ошибка сервера: достаём detail из ProblemDetails (как в исходнике).
+      // Read the server's ProblemDetails message.
       String detail = 'navigation-categories: ${error.response?.statusCode ?? 0}';
       final data = error.response?.data;
       if (data is Map<String, dynamic> && data['detail'] is String) {
         detail = data['detail'] as String;
       }
       throw Exception(detail);
+    } finally {
+      if (_isCurrent(revision, api)) pending.set(null);
     }
   }
+
+  static List<PromotedSubcategory> _parseCategories(Object? json) =>
+      (json as List<dynamic>)
+          .map((e) => PromotedSubcategory.fromJson(e as Map<String, dynamic>))
+          .toList();
 }
 
 final navigationCategoriesProvider =
     NotifierProvider<NavigationCategoriesController, List<PromotedSubcategory>>(
         NavigationCategoriesController.new);
 
-/// Родительский MediaType в нижнем регистре — как его ждут MediaFilters
-/// ("book").
+class _PendingNavigationCategories extends Notifier<List<PromotedSubcategory>?> {
+  @override
+  List<PromotedSubcategory>? build() {
+    ref.watch(apiClientProvider);
+    return null;
+  }
+
+  void set(List<PromotedSubcategory>? categories) => state = categories;
+}
+
+final _pendingNavigationCategoriesProvider =
+    NotifierProvider<_PendingNavigationCategories, List<PromotedSubcategory>?>(
+        _PendingNavigationCategories.new);
+
+final navigationCategoriesPreviewProvider = Provider<List<PromotedSubcategory>>(
+  (ref) => ref.watch(_pendingNavigationCategoriesProvider) ??
+      ref.watch(navigationCategoriesProvider),
+);
+
+final navigationCategoriesSavingProvider = Provider<bool>(
+  (ref) => ref.watch(_pendingNavigationCategoriesProvider) != null,
+);
+
+/// MediaFilters expects the lowercase parent type.
 String promotedParentType(PromotedSubcategory sub) =>
     sub.parentType.toLowerCase();
 
@@ -156,8 +206,7 @@ List<String> _asList(List<String>? value) => value ?? const <String>[];
 String _normalizeListValue(String value) =>
     value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
-/// Клиентский матчер — тот же контракт, что и SQL-фрагмент
-/// PromotedSubcategorySql.
+/// Matches the server's PromotedSubcategorySql contract.
 bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
   if (item.type.wire != promotedParentType(sub)) return false;
 
@@ -166,10 +215,8 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
       return (item.format ?? '').toLowerCase() ==
           sub.matchValue.trim().toLowerCase();
     case 'genre':
-      // Тот же контракт, что и GenreResolver на сервере: обе стороны — значение
-      // подкатегории и элементы comma-списка Genres — резолвятся в канонические
-      // слаги ("Комиксы" → comics, "4 Koma" → 4_koma), поэтому матч работает и по
-      // слагу, и по введённому названию.
+      // Both the category value and the comma-separated genre names are
+      // resolved to canonical slugs before matching.
       final needle = resolveGenreSlug(sub.matchValue);
       return _asList(item.genres).any((g) => resolveGenreSlug(g) == needle);
     case 'tag':
@@ -180,8 +227,7 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
   }
 }
 
-/// Вынесенная категория, в которую попадает элемент (первая совпавшая), или
-/// null.
+/// Returns the first promoted category the item matches, if any.
 PromotedSubcategory? promotedCategoryOfItem(
     MediaItem item, List<PromotedSubcategory> categories) {
   for (final sub in categories) {
@@ -190,8 +236,7 @@ PromotedSubcategory? promotedCategoryOfItem(
   return null;
 }
 
-/// Согласованный набор иконок для вынесенных категорий (имя из конфига →
-/// IconData из lucide_icons_flutter; Icons.ts ⏭️ заменён нативно).
+/// Maps configured icon names to Lucide icons.
 const Map<String, IconData> promotedIcons = <String, IconData>{
   'bookmark': LucideIcons.bookmark,
   'book-open': LucideIcons.bookOpen,
@@ -202,14 +247,14 @@ const Map<String, IconData> promotedIcons = <String, IconData>{
   'tv': LucideIcons.tv,
 };
 
-/// `promotedIcon(name)`: имя из конфига → IconData, fallback — bookmark.
+/// Uses a bookmark when the configured icon is unknown.
 IconData promotedIcon(String name) => promotedIcons[name] ?? LucideIcons.bookmark;
 
-/// Готовые пресеты для быстрых кнопок в настройках.
-const List<PromotedSubcategory> promotedPresets = <PromotedSubcategory>[
+/// Presets for the quick-add buttons in settings.
+List<PromotedSubcategory> promotedPresets(Translations t) => [
   PromotedSubcategory(
     id: 'comics',
-    label: 'Комиксы',
+    label: t.navigation.presetComics,
     icon: 'bookmark',
     parentType: 'Book',
     matchKind: 'format',
@@ -217,7 +262,7 @@ const List<PromotedSubcategory> promotedPresets = <PromotedSubcategory>[
   ),
   PromotedSubcategory(
     id: 'light-novels',
-    label: 'Ранобэ',
+    label: t.navigation.presetLightNovels,
     icon: 'sparkle',
     parentType: 'Book',
     matchKind: 'format',

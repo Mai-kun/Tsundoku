@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/jobs_client.dart';
+import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
@@ -31,7 +32,7 @@ import '../media-detail/external_detail_modal.dart';
 
 // ─── Чистые функции скоринга/сортировки (аналог <script module>) ────────────
 
-final RegExp _cyrillicRe = RegExp('[а-яА-ЯёЁ]');
+final RegExp _cyrillicRe = RegExp(legacy.cyrillicPattern);
 final RegExp _latinLetterRe = RegExp('[a-zA-Z]');
 
 /// Тип кандидата: anime — search-only тип, приоритет у метки hit'а/строки.
@@ -53,11 +54,11 @@ const Map<String, List<String>> defaultPriorities = {
 final RegExp _latinParenRe = RegExp(r'\(([^)]*[a-zA-Z]{2,}[^)]*)\)');
 final RegExp _russianPrefixRe = RegExp(r'^([^\(]+)\s*\([^)]*[a-zA-Z][^)]*\)');
 final RegExp _suffixCleanRe = RegExp(
-  r'\s*[\(\[](?:новелла|манхва|манга|сборник|ранобэ)[\)\]]',
+  legacy.bookTitleSuffixPattern,
   caseSensitive: false,
 );
-final RegExp _nonAlnumNormRe = RegExp('[^a-z0-9а-яё]');
-final RegExp _token3PlusRe = RegExp('[a-z0-9а-яё]{3,}');
+final RegExp _nonAlnumNormRe = RegExp(legacy.titleNonAlphanumericPattern);
+final RegExp _token3PlusRe = RegExp(legacy.titleTokenPattern);
 final RegExp _stepCountsRe = RegExp(r'\[(\d+)\s*\/\s*(\d+)\]');
 
 String? extractLatin(String title) {
@@ -311,7 +312,7 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
 
 bool isBatchImport(JobProgress job) {
   return job.status == JobStatus.running &&
-      (job.title.toLowerCase().contains('импорт') ||
+      (job.title.toLowerCase().contains(legacy.importJobKeyword) ||
           stepCounts(job.currentStep) != null);
 }
 
@@ -1106,7 +1107,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   _IconActionButton(
                     icon: LucideIcons.x,
                     size: 15,
-                    tooltip: t.backgroundJobs.keepAsIs,
+                    tooltip: t.backgroundJobs.keepWithoutLink,
                     semanticLabel: t.backgroundJobs.keepAsIs,
                     th: th,
                     onTap: () => unawaited(_keep(item)),
@@ -1114,6 +1115,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   const SizedBox(width: 6), // gap-1.5
                   _DeleteActionButton(
                     semanticLabel: t.backgroundJobs.delete,
+                    tooltip: t.backgroundJobs.deleteFromLibrary,
                     onTap: () => _deleteItem(item.id),
                   ),
                 ],
@@ -1148,6 +1150,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             // RU/EN языковые переключатели в поле.
                             _LanguageToggle(
                               label: 'RU',
+                              tooltip: t.backgroundJobs.searchRussianTitle,
                               active:
                                   search.query == extractRussian(item.title),
                               th: th,
@@ -1163,6 +1166,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                             ),
                             _LanguageToggle(
                               label: 'EN',
+                              tooltip: t.backgroundJobs.searchRomajiTitle,
                               active:
                                   search.query == _preferredSearchQuery(item),
                               th: th,
@@ -1228,8 +1232,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final matchPct = duplicate.matchPercentage;
     final countUnit =
         (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
-            ? 'эп.'
-            : 'гл.';
+            ? t.backgroundJobs.episodeAbbreviation
+            : t.backgroundJobs.chapterAbbreviation;
 
     String? formatMeta(
         String? source, String? author, int? year, int? count, int? score) {
@@ -1579,7 +1583,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               _CandidatePoster(
                 candidate: candidate,
                 imgError: _candidateImgErrors[candidateKey] ?? false,
-                viewLabel: t.backgroundJobs.details,
+                  viewLabel: t.backgroundJobs.candidateDetailsHint,
                 onPreview: openPreview,
                 onImgError: () {
                   if (mounted) {
@@ -2140,7 +2144,7 @@ class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               color: _hovered
-                  ? Colors.white.withAlpha(26) // hover:bg-white/10
+                  ? Theme.of(context).hoverColor
                   : Colors.transparent,
             ),
             child: Icon(
@@ -2615,10 +2619,12 @@ class _IconActionButtonState extends State<_IconActionButton> {
 
 class _DeleteActionButton extends StatefulWidget {
   final String semanticLabel;
+  final String tooltip;
   final VoidCallback onTap;
 
   const _DeleteActionButton({
     required this.semanticLabel,
+    required this.tooltip,
     required this.onTap,
   });
 
@@ -2632,7 +2638,7 @@ class _DeleteActionButtonState extends State<_DeleteActionButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Удалить тайтл из библиотеки',
+      message: widget.tooltip,
       child: Semantics(
         button: true,
         label: widget.semanticLabel,
@@ -2671,12 +2677,14 @@ class _DeleteActionButtonState extends State<_DeleteActionButton> {
 /// Языковой тоггл RU/EN в поисковом поле: px-1.5 py-0.5 text-[10px] font-bold.
 class _LanguageToggle extends StatefulWidget {
   final String label;
+  final String tooltip;
   final bool active;
   final TsundokuTheme th;
   final VoidCallback onTap;
 
   const _LanguageToggle({
     required this.label,
+    required this.tooltip,
     required this.active,
     required this.th,
     required this.onTap,
@@ -2692,9 +2700,7 @@ class _LanguageToggleState extends State<_LanguageToggle> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.label == 'RU'
-          ? 'Искать по русскому названию'
-          : 'Искать по латинице / Romaji',
+      message: widget.tooltip,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),

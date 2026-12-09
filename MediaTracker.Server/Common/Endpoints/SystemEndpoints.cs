@@ -40,7 +40,7 @@ public static class SystemEndpoints
 
         app.MapPost("/api/system/open-logs", () =>
             {
-                BrowserLauncher.OpenUrl(links.LogsUrl);
+                BrowserLauncher.OpenLogs(appPaths.LogsDirectory);
                 return Results.NoContent();
             })
             .WithTags("Система / System")

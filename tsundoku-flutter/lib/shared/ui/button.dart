@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/Button.svelte`.
-///
-/// Colors come strictly from tokens.css primitives. `active:scale-[0.98]`,
-/// holdProgress fill (bg-danger/30, origin-left) и loading-спиннер сохранены
-/// 1-в-1; hover-эффекты — через InkWell/HoverRegion.
+/// Theme-aware button with hover, pressed, loading, and hold-progress states.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +11,7 @@ enum ButtonVariant { primary, secondary, ghost, outline, danger }
 /// `"xs" | "sm" | "md" | "lg" | "icon"`.
 enum ButtonSize { xs, sm, md, lg, icon }
 
-/// Geometry 1-в-1 с sizeClasses: высота (h-*), gap, radius, padding, шрифт.
+/// Height, spacing, radius, padding, and text size for each button size.
 class ButtonGeometry {
   final double height;
   final double gap;
@@ -59,7 +55,7 @@ class ButtonGeometry {
       height: 36, gap: 0, radius: 8, padding: EdgeInsets.zero, fontSize: 14);
 }
 
-/// Цвета варианта: (background, text) — hover считается в [build].
+/// Background and foreground for each variant. Hover is handled in build.
 ({Color background, Color text}) _variantColors(
     ButtonVariant variant, TsundokuTheme th) {
   switch (variant) {
@@ -76,7 +72,7 @@ class ButtonGeometry {
   }
 }
 
-/// `<button>` с вариантами/размерами/loading/holdProgress-fill.
+/// Shared button with variants, sizes, loading, and hold-to-confirm feedback.
 class TsundokuButton extends StatefulWidget {
   final ButtonVariant variant;
   final ButtonSize size;
@@ -191,7 +187,6 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     );
 
     final button = MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onEnter: (_) => _setHovered(true),
       onExit: (_) => _setHovered(false),
       child: Material(
@@ -202,6 +197,8 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           side: borderSide,
         ),
         child: InkWell(
+          mouseCursor:
+              enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
           canRequestFocus: false,
           onTap: enabled ? widget.onPressed : null,
           onTapDown: enabled ? (_) => _setPressed(true) : null,
@@ -215,7 +212,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           borderRadius: BorderRadius.circular(geometry.radius),
           child: Container(
             height: geometry.height,
-            // iconOnly: квадрат w = h, p-0; иначе — паддинги sizeClasses.
+            // Icon-only buttons are square and have no padding.
             padding: (widget.iconOnly || widget.size == ButtonSize.icon)
                 ? EdgeInsets.zero
                 : geometry.padding,
@@ -243,7 +240,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
         curve: Curves.easeOutCubic,
         child: Stack(
           children: [
-            // holdProgress fill: bg-danger/30, origin-left, -z-10 под лейблом.
+            // Paint the hold fill from the left behind the label.
             if (widget.holdProgress != null)
               Positioned.fill(
                 child: IgnorePointer(

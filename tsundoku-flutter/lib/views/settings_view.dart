@@ -1,18 +1,11 @@
-/// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte`.
-///
-/// Основной вид настроек:
-/// - Левая боковая панель с навигацией по 10 вкладкам (источники, поиск, бэкап,
-///   импорт, темп чтения, обновление, хранилище, внешний вид, десктоп, API-токены).
-/// - Мобильный адаптивный режим с горизонтальной панелью вкладок (< 700px).
-/// - Полная интеграция всех 10 вкладок без заглушек.
-library;
-
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/settings/tabs/appearance_tab.dart';
+import '../features/settings/settings_layout.dart';
 import '../features/settings/tabs/api_tokens_tab.dart';
+import '../features/settings/tabs/appearance_tab.dart';
 import '../features/settings/tabs/backup_tab.dart';
 import '../features/settings/tabs/desktop_tab.dart';
 import '../features/settings/tabs/import_tab.dart';
@@ -21,6 +14,7 @@ import '../features/settings/tabs/search_tab.dart';
 import '../features/settings/tabs/sources_tab.dart';
 import '../features/settings/tabs/storage_tab.dart';
 import '../features/settings/tabs/update_tab.dart';
+import '../shared/i18n/generated/legacy_views.g.dart' as legacy;
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/tsundoku_scroll.dart';
@@ -35,17 +29,61 @@ enum SettingsTab {
   storage('storage'),
   appearance('appearance'),
   desktop('desktop'),
-  apiTokens('apiTokens');
+  apiTokens('apiTokens'),
+  network('network');
 
-  final String wire;
   const SettingsTab(this.wire);
 
-  static SettingsTab fromWire(String wire) {
-    return SettingsTab.values.firstWhere(
-      (t) => t.wire == wire,
-      orElse: () => SettingsTab.sources,
-    );
-  }
+  final String wire;
+
+  static SettingsTab fromWire(String wire) => SettingsTab.values.firstWhere(
+    (tab) => tab.wire == wire,
+    orElse: () => SettingsTab.sources,
+  );
+
+  _SettingsSection get _section => switch (this) {
+    appearance || reading => _SettingsSection.general,
+    sources || search || network => _SettingsSection.sources,
+    storage || importTab || backup => _SettingsSection.data,
+    apiTokens => _SettingsSection.access,
+    desktop || update => _SettingsSection.app,
+  };
+
+  SettingsTab get page => switch (this) {
+    reading => appearance,
+    update => desktop,
+    network => sources,
+    _ => this,
+  };
+}
+
+enum _SettingsSection {
+  general(LucideIcons.slidersHorizontal, [SettingsTab.appearance]),
+  sources(LucideIcons.search, [
+    SettingsTab.sources,
+    SettingsTab.search,
+    SettingsTab.network,
+  ]),
+  data(LucideIcons.database, [
+    SettingsTab.storage,
+    SettingsTab.importTab,
+    SettingsTab.backup,
+  ]),
+  access(LucideIcons.arrowLeftRight, [SettingsTab.apiTokens]),
+  app(LucideIcons.appWindow, [SettingsTab.desktop]);
+
+  const _SettingsSection(this.icon, this.tabs);
+
+  final IconData icon;
+  final List<SettingsTab> tabs;
+
+  (String, String) copy(Translations t) => switch (this) {
+    general => (t.settingsModal.sections.general.title, t.settingsModal.sections.general.description),
+    sources => (t.settingsModal.sections.sources.title, t.settingsModal.sections.sources.description),
+    data => (t.settingsModal.sections.data.title, t.settingsModal.sections.data.description),
+    access => (t.settingsModal.sections.access.title, t.settingsModal.sections.access.description),
+    app => (t.settingsModal.sections.app.title, t.settingsModal.sections.app.description),
+  };
 }
 
 class SettingsView extends ConsumerStatefulWidget {
@@ -55,22 +93,25 @@ class SettingsView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onNavigateToList;
   final ValueChanged<String>? onNavigateToMedia;
   final void Function(String sourceId, String? type)? onTestSearch;
+  final VoidCallback? onClose;
   final Widget Function(
     BuildContext context,
     SettingsTab activeTab,
     VoidCallback onImportCompleted,
     ValueChanged<String>? onNavigateToList,
     void Function(String sourceId, String? type)? onTestSearch,
-  )? panelBuilder;
+  )?
+  panelBuilder;
 
   const SettingsView({
     super.key,
-    this.initialTab = SettingsTab.sources,
+    this.initialTab = SettingsTab.appearance,
     this.onTabChanged,
     this.onImportCompleted,
     this.onNavigateToList,
     this.onNavigateToMedia,
     this.onTestSearch,
+    this.onClose,
     this.panelBuilder,
   });
 
@@ -78,198 +119,616 @@ class SettingsView extends ConsumerStatefulWidget {
   ConsumerState<SettingsView> createState() => SettingsViewState();
 }
 
-class SettingsViewState extends ConsumerState<SettingsView> {
-  late SettingsTab _activeTab;
-  final Set<SettingsTab> _mountedTabs = <SettingsTab>{};
-  final SmoothScrollController _sidebarScroll = createTsundokuScrollController();
-  final GlobalKey _sidebarStackKey = GlobalKey();
-  final Map<SettingsTab, GlobalKey> _tabKeys = <SettingsTab, GlobalKey>{};
-  Rect? _activeTabRect;
-  Size? _lastSidebarSize;
-  bool _measureScheduled = false;
+class SettingsViewState extends ConsumerState<SettingsView>
+    with TickerProviderStateMixin {
+  static const _transitionDuration = Duration(milliseconds: 180);
 
-  GlobalKey _keyForTab(SettingsTab tab) =>
-      _tabKeys.putIfAbsent(tab, GlobalKey.new);
+  late final _paneTransition = AnimationController(
+    vsync: this,
+    duration: _transitionDuration,
+    value: 1,
+  );
+  late final _paneOpacity = _paneTransition.drive(
+    Tween<double>(begin: 0.55, end: 1).chain(CurveTween(curve: Curves.easeOut)),
+  );
+  late SettingsTab _activeTab;
+  final _mountedPages = <SettingsTab>{};
+  final _lastTab = <_SettingsSection, SettingsTab>{};
+  final _headingKeys = <SettingsTab, GlobalKey>{};
+  final _readingKey = GlobalKey();
+  final _updateKey = GlobalKey();
+  final _searchFocus = FocusNode();
+  final _searchController = TextEditingController();
+  final _panes = <SettingsTab, Widget>{};
+  // Cached panes in the same section share the underline's animation.
+  final _subtabControllers = <_SettingsSection, TabController>{};
+  Duration? _subtabAnimationDuration;
+  ({Translations t, bool narrow, TsundokuTheme theme})? _paneLayout;
+  final _searchIndex = <SettingsTab, ({String title, String terms})>{};
+  Translations? _indexedTranslations;
+  String? _lastSearch;
+  List<SettingsTab> _searchMatches = const [];
+  SettingsTab _sourcesPane = SettingsTab.sources;
+
+  SettingsTab get activeTab => _activeTab;
 
   @override
   void initState() {
     super.initState();
-    _activeTab = widget.initialTab;
-    _mountedTabs.add(_activeTab);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _measureActiveTab();
-    });
+    _activate(widget.initialTab);
   }
 
   @override
-  void dispose() {
-    _sidebarScroll.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _transitionDuration;
+    if (_subtabAnimationDuration == duration) return;
+    _subtabAnimationDuration = duration;
+    _disposeSubtabControllers();
+    _panes.clear();
   }
 
   @override
   void didUpdateWidget(SettingsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
-      _activeTab = widget.initialTab;
-      _mountedTabs.add(_activeTab);
-      _scheduleMeasure();
+    if (widget.onImportCompleted != oldWidget.onImportCompleted ||
+        widget.onNavigateToList != oldWidget.onNavigateToList ||
+        widget.onNavigateToMedia != oldWidget.onNavigateToMedia) {
+      _panes.remove(SettingsTab.importTab);
+    }
+    if (widget.onTestSearch != oldWidget.onTestSearch) {
+      _panes.remove(SettingsTab.sources);
+    }
+    if (widget.initialTab != oldWidget.initialTab &&
+        widget.initialTab != _activeTab) {
+      final previous = _activeTab;
+      _activate(widget.initialTab);
+      _updatePaneTransition(previous);
     }
   }
 
-  void _scheduleMeasure() {
-    if (_measureScheduled) return;
-    _measureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureScheduled = false;
-      if (mounted) _measureActiveTab();
-    });
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    _searchController.dispose();
+    _paneTransition.dispose();
+    _disposeSubtabControllers();
+    super.dispose();
   }
 
-  void _measureActiveTab() {
-    final stackBox =
-        _sidebarStackKey.currentContext?.findRenderObject() as RenderBox?;
-    final itemBox = _tabKeys[_activeTab]?.currentContext?.findRenderObject()
-        as RenderBox?;
-    if (stackBox == null ||
-        !stackBox.hasSize ||
-        !stackBox.attached ||
-        itemBox == null ||
-        !itemBox.hasSize ||
-        !itemBox.attached) {
+  void _disposeSubtabControllers() {
+    for (final controller in _subtabControllers.values) {
+      controller.dispose();
+    }
+    _subtabControllers.clear();
+  }
+
+  void focusSearch() => _searchFocus.requestFocus();
+
+  GlobalKey _headingFor(SettingsTab page) =>
+      _headingKeys.putIfAbsent(page, GlobalKey.new);
+
+  void _activate(SettingsTab tab, {bool fromSearch = false}) {
+    _activeTab = tab;
+    _mountedPages.add(tab.page);
+    _lastTab[tab._section] = switch (tab) {
+      SettingsTab.reading || SettingsTab.update => tab.page,
+      _ => tab,
+    };
+    _subtabControllers[tab._section]?.animateTo(tab._section.tabs.indexOf(tab));
+    if ((tab == SettingsTab.sources || tab == SettingsTab.network) &&
+        tab != _sourcesPane) {
+      _sourcesPane = tab;
+      _panes.remove(SettingsTab.sources);
+    }
+    final target = switch (tab) {
+      SettingsTab.reading => _readingKey,
+      SettingsTab.update => _updateKey,
+      SettingsTab.sources || SettingsTab.network => _headingFor(tab.page),
+      _ => fromSearch ? _headingFor(tab.page) : null,
+    };
+    if (target != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = target.currentContext;
+        if (context != null && _activeTab == tab) {
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy:
+                !fromSearch &&
+                    (tab == SettingsTab.sources || tab == SettingsTab.network)
+                ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+                : ScrollPositionAlignmentPolicy.explicit,
+          );
+        }
+      });
+    }
+  }
+
+  void setTab(SettingsTab tab, {bool fromSearch = false}) {
+    if (_activeTab == tab) {
+      if (fromSearch) _activate(tab, fromSearch: true);
       return;
     }
-    final nextRect =
-        itemBox.localToGlobal(Offset.zero, ancestor: stackBox) & itemBox.size;
-    if (nextRect != _activeTabRect) {
-      setState(() => _activeTabRect = nextRect);
-    }
-  }
-
-  SettingsTab get activeTab => _activeTab;
-
-  void setTab(SettingsTab tab) {
-    if (_activeTab == tab) return;
-    setState(() {
-      _activeTab = tab;
-      _mountedTabs.add(tab);
-    });
-    _scheduleMeasure();
+    final previous = _activeTab;
+    setState(() => _activate(tab, fromSearch: fromSearch));
+    _updatePaneTransition(previous);
     widget.onTabChanged?.call(tab);
   }
 
-  String _tabLabel(SettingsTab tab, Translations t) {
-    switch (tab) {
-      case SettingsTab.sources:
-        return t.settingsModal.tabs.sources;
-      case SettingsTab.search:
-        return t.settingsModal.tabs.search;
-      case SettingsTab.backup:
-        return t.settingsModal.tabs.backup;
-      case SettingsTab.importTab:
-        return t.settingsModal.tabs.import;
-      case SettingsTab.reading:
-        return t.settingsModal.tabs.reading;
-      case SettingsTab.update:
-        return t.settingsModal.tabs.update;
-      case SettingsTab.storage:
-        return t.settingsModal.tabs.storage;
-      case SettingsTab.appearance:
-        return t.settingsModal.tabs.appearance;
-      case SettingsTab.desktop:
-        return t.settingsModal.tabs.desktop;
-      case SettingsTab.apiTokens:
-        return t.settingsModal.tabs.apiTokens;
+  void _updatePaneTransition(SettingsTab previous) {
+    if (previous._section == _activeTab._section ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _paneTransition.value = 1;
+    } else {
+      _paneTransition.forward(from: 0);
     }
   }
 
-  IconData _tabIcon(SettingsTab tab) {
-    switch (tab) {
-      case SettingsTab.sources:
-        return LucideIcons.server;
-      case SettingsTab.search:
-        return LucideIcons.search;
-      case SettingsTab.backup:
-        return LucideIcons.rotateCcw;
-      case SettingsTab.importTab:
-        return LucideIcons.folderInput;
-      case SettingsTab.reading:
-        return LucideIcons.bookOpen;
-      case SettingsTab.update:
-        return LucideIcons.refreshCw;
-      case SettingsTab.storage:
-        return LucideIcons.database;
-      case SettingsTab.appearance:
-        return LucideIcons.palette;
-      case SettingsTab.desktop:
-        return LucideIcons.appWindow;
-      case SettingsTab.apiTokens:
-        return LucideIcons.keyRound;
+  void _openSearchResult(SettingsTab tab) {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setTab(tab, fromSearch: true);
+  }
+
+  String _tabLabel(SettingsTab tab, Translations t) => switch (tab) {
+    SettingsTab.sources => t.settingsModal.sections.providers,
+    SettingsTab.search => t.settingsModal.sections.priorityAndOrder,
+    SettingsTab.network =>
+      t.settingsModal.sections.networkAndOfflineDatabases,
+    SettingsTab.storage => t.settingsModal.tabs.storage,
+    SettingsTab.importTab => t.settingsModal.tabs.import,
+    SettingsTab.backup => t.settingsModal.sections.backupsAndExport,
+    SettingsTab.reading => t.settingsModal.reading.title,
+    SettingsTab.update => t.settingsModal.tabs.update,
+    SettingsTab.appearance => t.settingsModal.tabs.appearance,
+    SettingsTab.desktop => t.settingsModal.closeBehavior.title,
+    SettingsTab.apiTokens => t.settingsModal.apiTokens.title,
+  };
+
+  String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
+    SettingsTab.appearance =>
+      t.settingsModal.sections.appearanceSearchTerms,
+    SettingsTab.sources =>
+      t.settingsModal.sections.sourcesSearchTerms,
+    SettingsTab.search =>
+      t.settingsModal.sections.searchSearchTerms,
+    SettingsTab.network =>
+      t.settingsModal.sections.networkSearchTerms,
+    SettingsTab.storage =>
+      t.settingsModal.sections.storageSearchTerms,
+    SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
+    SettingsTab.backup =>
+      t.settingsModal.sections.backupSearchTerms,
+    SettingsTab.apiTokens =>
+      t.settingsModal.sections.apiTokensSearchTerms,
+    SettingsTab.desktop =>
+      t.settingsModal.sections.desktopSearchTerms,
+    SettingsTab.update =>
+      t.settingsModal.sections.updateSearchTerms,
+    SettingsTab.reading =>
+      t.settingsModal.sections.readingSearchTerms,
+  };
+
+  static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
+
+  String _normalizeSearch(String value) => value
+      .toLowerCase()
+      .replaceAll(legacy.russianYo, legacy.russianYe)
+      .replaceAll(_searchSeparators, ' ')
+      .trim();
+
+  void _indexSearch(Translations t) {
+    if (identical(_indexedTranslations, t)) return;
+    _indexedTranslations = t;
+    _lastSearch = null;
+    _searchIndex.clear();
+    for (final tab in SettingsTab.values) {
+      final label = _tabLabel(tab, t);
+      _searchIndex[tab] = (
+        title: _normalizeSearch(label),
+        terms: _normalizeSearch(
+          '$label ${tab._section.copy(t).$1} ${_searchTerms(tab, t)}',
+        ),
+      );
     }
   }
 
-  /// Keep visited tabs mounted lazily behind Offstage+TickerMode so tab switches stay instant.
-  Widget _buildTabContentArea() {
-    final tabs = _mountedTabs.toList(growable: false);
-    final activeIdx = tabs.indexOf(_activeTab).clamp(0, tabs.length - 1);
-    return Container(
-      color: const Color(0x66151A26), // bg-[#151a26]/40
-      alignment: Alignment.topLeft,
-      child: IndexedStack(
-        index: activeIdx,
-        sizing: StackFit.expand,
-        children: [
-          for (final tab in tabs)
-            TickerMode(
-              enabled: tab == _activeTab,
-              child: RepaintBoundary(
-                child: TsundokuSmoothScrollScope(
-                  key: ValueKey(tab),
-                  child: _buildTabContent(tab),
+  List<SettingsTab> _matchSearch(String value) {
+    final query = _normalizeSearch(value);
+    if (_lastSearch == query) return _searchMatches;
+    _lastSearch = query;
+    if (query.isEmpty) return _searchMatches = const [];
+
+    final words = query.split(' ');
+    final exact = <SettingsTab>[];
+    final titles = <SettingsTab>[];
+    final terms = <SettingsTab>[];
+    for (final entry in _searchIndex.entries) {
+      final search = entry.value;
+      if (search.title == query) {
+        exact.add(entry.key);
+      } else if (words.every(search.title.contains)) {
+        titles.add(entry.key);
+      } else if (words.every(search.terms.contains)) {
+        terms.add(entry.key);
+      }
+    }
+    return _searchMatches = [...exact, ...titles, ...terms];
+  }
+
+  Widget _buildHeader(
+    Translations t,
+    TsundokuTheme theme,
+    bool narrow,
+  ) {
+    _indexSearch(t);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.borderSubtle)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: narrow ? 16 : 24,
+          vertical: 10,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (widget.onClose != null) ...[
+                  Icon(LucideIcons.settings, color: theme.accentSoft, size: 20),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  t.settingsModal.title,
+                  style: TextStyle(
+                    color: theme.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: Autocomplete<SettingsTab>(
+                        textEditingController: _searchController,
+                        focusNode: _searchFocus,
+                        optionsMaxHeight: 180,
+                        optionsBuilder: (value) => _matchSearch(value.text),
+                        displayStringForOption: (tab) =>
+                            '${_tabLabel(tab, t)} · ${tab._section.copy(t).$1}',
+                        onSelected: _openSearchResult,
+                        fieldViewBuilder:
+                            (context, controller, focus, submit) =>
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: controller,
+                                  builder: (context, value, _) => TextField(
+                                    controller: controller,
+                                    focusNode: focus,
+                                    onTapOutside: (_) => focus.unfocus(),
+                                    style: TextStyle(
+                                      color: theme.textPrimary,
+                                      fontSize: 13,
+                                    ),
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      hintText: t.settingsModal.sections.searchHint,
+                                      prefixIcon:
+                                          value.text.trim().isNotEmpty &&
+                                              _matchSearch(value.text).isEmpty
+                                          ? Tooltip(
+                                              message: t.settingsModal.sections.noSettingsFound,
+                                              child: const Icon(
+                                                LucideIcons.searchX,
+                                                size: 16,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              LucideIcons.search,
+                                              size: 16,
+                                            ),
+                                      prefixIconConstraints:
+                                          const BoxConstraints(minWidth: 34),
+                                      suffixIcon: value.text.isNotEmpty
+                                          ? IconButton(
+                                              onPressed: controller.clear,
+                                              tooltip: t.settingsModal.sections.clearSearch,
+                                              icon: const Icon(
+                                                LucideIcons.x,
+                                                size: 15,
+                                              ),
+                                            )
+                                          : narrow || widget.onClose != null
+                                          ? null
+                                          : Center(
+                                              widthFactor: 1,
+                                              child: Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 10,
+                                                ),
+                                                child: Text(
+                                                  t.common.searchShortcut,
+                                                  style: TextStyle(
+                                                    color: theme.textMuted,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                      filled: true,
+                                      fillColor: theme.bgSurface,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 10,
+                                            horizontal: 12,
+                                          ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    onSubmitted: (_) => submit(),
+                                  ),
+                                ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.onClose != null)
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
+                    onPressed: widget.onClose,
+                    icon: const Icon(LucideIcons.x, size: 18),
+                  ),
+              ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionButton(
+    _SettingsSection section,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final selected = section == _activeTab._section;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          animationDuration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : _transitionDuration,
+          alignment: Alignment.centerLeft,
+          foregroundColor: selected ? theme.textPrimary : theme.textMuted,
+          backgroundColor: selected ? theme.accent.withAlpha(40) : null,
+          side: BorderSide(color: selected ? theme.accent : Colors.transparent),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            fontSize: 13,
+          ),
+          minimumSize: const Size(0, 40),
+        ),
+        onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
+        icon: Icon(section.icon, size: 17),
+        label: Text(section.copy(t).$1),
+      ),
+    );
+  }
+
+  Widget _sidebar(Translations t, TsundokuTheme theme) {
+    return Container(
+      width: 230,
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: theme.borderSubtle)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+        children: [
+          for (final section in _SettingsSection.values) ...[
+            if (section == _SettingsSection.general ||
+                section == _SettingsSection.sources ||
+                section == _SettingsSection.access)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                child: Text(switch (section) {
+                  _SettingsSection.general => t.settingsModal.sections.applicationGroup,
+                  _SettingsSection.sources => t.settingsModal.sections.contentGroup,
+                  _ => t.settingsModal.sections.systemGroup,
+                }, style: TextStyle(color: theme.textMuted, fontSize: 12)),
+              ),
+            _sectionButton(section, t, theme),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildTabContent(SettingsTab tab) {
-    switch (tab) {
-      case SettingsTab.sources:
-        return SourcesTab(onTestSearch: widget.onTestSearch);
-      case SettingsTab.search:
-        return const SearchTab();
-      case SettingsTab.backup:
-        return const BackupTab();
-      case SettingsTab.importTab:
-        return ImportTab(
+  Widget _subtabs(
+    _SettingsSection section,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final materialTheme = Theme.of(context);
+    final density = materialTheme.visualDensity.baseSizeAdjustment;
+    final minTabHeight =
+        (materialTheme.materialTapTargetSize == MaterialTapTargetSize.padded
+            ? kMinInteractiveDimension
+            : 40.0) +
+        density.dy;
+    const indicatorHeight = 2.0;
+    final verticalPadding = (9.0 + density.dy).clamp(0.0, double.infinity);
+    final labelStyle = materialTheme.textTheme.labelLarge;
+
+    return TabBar(
+      controller: _subtabControllers.putIfAbsent(
+        section,
+        () => TabController(
+          length: section.tabs.length,
+          initialIndex: section.tabs.indexOf(_lastTab[section]!),
+          animationDuration: _subtabAnimationDuration,
+          vsync: this,
+        ),
+      ),
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      onTap: (index) => setTab(section.tabs[index]),
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      dividerColor: theme.borderSubtle,
+      indicator: UnderlineTabIndicator(
+        borderSide: BorderSide(color: theme.accent, width: indicatorHeight),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicatorAnimation: TabIndicatorAnimation.linear,
+      indicatorWeight: indicatorHeight,
+      labelColor: theme.textPrimary,
+      unselectedLabelColor: theme.textMuted,
+      labelStyle: labelStyle?.copyWith(fontWeight: FontWeight.w600),
+      unselectedLabelStyle: labelStyle?.copyWith(fontWeight: FontWeight.w400),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+      tabs: [
+        for (final tab in section.tabs)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: minTabHeight - indicatorHeight,
+            ),
+            child: Padding(
+              // TabBar adds the indicator's height below the label.
+              padding: EdgeInsets.only(
+                top: verticalPadding,
+                bottom: (verticalPadding - indicatorHeight).clamp(
+                  0.0,
+                  double.infinity,
+                ),
+              ),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(_tabLabel(tab, t)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _contentPane(
+    SettingsTab page,
+    Translations t,
+    bool narrow,
+    TsundokuTheme theme,
+  ) {
+    final section = page._section;
+    final visibleTab = page == SettingsTab.sources ? _sourcesPane : page;
+    final (title, description) = section.copy(t);
+    return TsundokuSmoothScrollScope(
+      key: ValueKey(page),
+      child: TsundokuSmoothScrollView(
+        padding: EdgeInsets.fromLTRB(
+          narrow ? 16 : 28,
+          narrow ? 18 : 24,
+          narrow ? 16 : 28,
+          64,
+        ),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  key: _headingFor(page),
+                  style: TextStyle(
+                    color: theme.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: TextStyle(color: theme.textMuted, fontSize: 13),
+                ),
+                const SizedBox(height: 18),
+                if (section.tabs.length > 1) ...[
+                  _subtabs(section, t, theme),
+                  const SizedBox(height: 20),
+                ],
+                ..._buildPanels(visibleTab),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildPanels(SettingsTab page) => switch (page) {
+    SettingsTab.appearance || SettingsTab.reading => [
+      const AppearanceTab(embedded: true),
+      const SizedBox(height: 16),
+      const SearchTab(embedded: true, section: SearchTabSection.sidebar),
+      const SizedBox(height: 16),
+      ReadingTab(key: _readingKey, embedded: true),
+    ],
+    SettingsTab.sources || SettingsTab.network => [
+      SourcesTab(
+        embedded: true,
+        section: page == SettingsTab.sources
+            ? SourcesTabSection.providers
+            : SourcesTabSection.network,
+        onTestSearch: widget.onTestSearch,
+      ),
+    ],
+    SettingsTab.search => [
+      const SearchTab(embedded: true, section: SearchTabSection.order),
+    ],
+    SettingsTab.storage => [const StorageTab(embedded: true)],
+    SettingsTab.importTab => [
+      SettingsCard(
+        child: ImportTab(
+          embedded: true,
           onImportCompleted: widget.onImportCompleted,
           onNavigateToList: widget.onNavigateToList,
           onNavigateToMedia: widget.onNavigateToMedia,
-        );
-      case SettingsTab.reading:
-        return const ReadingTab();
-      case SettingsTab.update:
-        return const UpdateTab();
-      case SettingsTab.storage:
-        return const StorageTab();
-      case SettingsTab.appearance:
-        return const AppearanceTab();
-      case SettingsTab.desktop:
-        return const DesktopTab();
-      case SettingsTab.apiTokens:
-        return const ApiTokensTab();
-    }
-  }
+        ),
+      ),
+    ],
+    SettingsTab.backup => [const BackupTab(embedded: true)],
+    SettingsTab.apiTokens => [
+      const DesktopTab(embedded: true, section: DesktopTabSection.servers),
+      const SizedBox(height: 16),
+      const ApiTokensTab(embedded: true),
+    ],
+    SettingsTab.desktop || SettingsTab.update => [
+      const DesktopTab(embedded: true, section: DesktopTabSection.window),
+      const SizedBox(height: 16),
+      UpdateTab(key: _updateKey, embedded: true),
+      const SizedBox(height: 16),
+      const DesktopTab(embedded: true, section: DesktopTabSection.exit),
+    ],
+  };
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(tProvider);
-    final tokens = TsundokuTheme.of(context);
-
-    if (widget.panelBuilder != null) {
-      return widget.panelBuilder!(
+    if (widget.panelBuilder case final builder?) {
+      return builder(
         context,
         _activeTab,
         widget.onImportCompleted ?? () {},
@@ -277,231 +736,93 @@ class SettingsViewState extends ConsumerState<SettingsView> {
         widget.onTestSearch,
       );
     }
-
-    const visibleTabs = SettingsTab.values;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 700;
-
-        if (isMobile) {
+    final t = ref.watch(tProvider);
+    final theme = TsundokuTheme.of(context);
+    return Material(
+      color: theme.bgCanvas,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 760;
+          final layout = (t: t, narrow: narrow, theme: theme);
+          if (_paneLayout != layout) {
+            _paneLayout = layout;
+            _panes.clear();
+          }
+          final pages = _mountedPages.toList(growable: false);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Mobile horizontal tab rail
-              SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: visibleTabs.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final tab = visibleTabs[index];
-                    final isActive = tab == _activeTab;
-
-                    return ChoiceChip(
-                      selected: isActive,
-                      avatar: Icon(
-                        _tabIcon(tab),
-                        size: 14,
-                        color: isActive ? Colors.white : tokens.textMuted,
-                      ),
-                      label: Text(
-                        _tabLabel(tab, t),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                          color: isActive ? Colors.white : tokens.textMuted,
-                        ),
-                      ),
-                      selectedColor: tokens.accent,
-                      backgroundColor: tokens.bgSurface,
-                      side: BorderSide(
-                        color: isActive ? tokens.accent : Colors.white.withAlpha(20),
-                      ),
-                      onSelected: (selected) {
-                        if (selected) setTab(tab);
+              _buildHeader(t, theme, narrow),
+              if (narrow)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: theme.borderSubtle),
+                    ),
+                  ),
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        ...ScrollConfiguration.of(context).dragDevices,
+                        PointerDeviceKind.mouse,
                       },
-                    );
-                  },
-                ),
-              ),
-
-              const Divider(color: Color(0x14FFFFFF), height: 1),
-
-              // Content area
-              Expanded(
-                child: _buildTabContentArea(),
-              ),
-            ],
-          );
-        }
-
-        // Desktop two-column layout (sidebar + content)
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Left sidebar tab navigation (w-64 border-r border-white/5 bg-[#12151c]/40 p-3)
-            Container(
-              width: 256, // w-64
-              decoration: const BoxDecoration(
-                color: Color(0x6612151C), // bg-[#12151c]/40
-                border: Border(
-                  right: BorderSide(color: Color(0x0DFFFFFF)), // border-white/5
-                ),
-              ),
-              child: TsundokuSmoothScrollView(
-                controller: _sidebarScroll,
-                padding: const EdgeInsets.all(12), // p-3
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (_lastSidebarSize != constraints.biggest) {
-                      _lastSidebarSize = constraints.biggest;
-                      _scheduleMeasure();
-                    }
-                    return Stack(
-                      key: _sidebarStackKey,
-                      children: [
-                        if (_activeTabRect != null)
-                          AnimatedPositioned(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            left: _activeTabRect!.left,
-                            top: _activeTabRect!.top,
-                            width: _activeTabRect!.width,
-                            height: _activeTabRect!.height,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: tokens.accentBright.withAlpha(38), // bg-accent-bright/15
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: tokens.accentBright.withAlpha(77), // border-accent-bright/30
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int i = 0; i < visibleTabs.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 6), // space-y-1.5
-                              _SettingsNavItem(
-                                itemKey: _keyForTab(visibleTabs[i]),
-                                label: _tabLabel(visibleTabs[i], t),
-                                icon: _tabIcon(visibleTabs[i]),
-                                active: visibleTabs[i] == _activeTab,
-                                tokens: tokens,
-                                onTap: () => setTab(visibleTabs[i]),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-
-            // Right content area
-            Expanded(
-              child: _buildTabContentArea(),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _SettingsNavItem extends StatefulWidget {
-  final GlobalKey itemKey;
-  final String label;
-  final IconData icon;
-  final bool active;
-  final TsundokuTheme tokens;
-  final VoidCallback onTap;
-
-  const _SettingsNavItem({
-    required this.itemKey,
-    required this.label,
-    required this.icon,
-    required this.active,
-    required this.tokens,
-    required this.onTap,
-  });
-
-  @override
-  State<_SettingsNavItem> createState() => _SettingsNavItemState();
-}
-
-class _SettingsNavItemState extends State<_SettingsNavItem> {
-  bool _hovered = false;
-
-  @override
-  void didUpdateWidget(covariant _SettingsNavItem oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.active && _hovered) {
-      _hovered = false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = widget.tokens;
-    final active = widget.active;
-    final hovered = _hovered && !active;
-
-    final fgColor = active
-        ? tokens.accentSoft
-        : hovered
-            ? tokens.textPrimary
-            : tokens.textMuted;
-    final bgColor =
-        hovered ? tokens.bgCard.withAlpha(153) : Colors.transparent;
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
-          key: widget.itemKey,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), // px-3.5
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: fgColor),
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            builder: (context, animColor, _) {
-              final c = animColor ?? fgColor;
-              return Row(
-                children: [
-                  Icon(widget.icon, size: 16, color: c),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: active ? FontWeight.w600 : FontWeight.normal,
-                        color: c,
+                    ),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('settings-sections'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final section in _SettingsSection.values)
+                            _sectionButton(section, t, theme),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
+                ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!narrow) _sidebar(t, theme),
+                    Expanded(
+                      key: const ValueKey('settings-content'),
+                      child: FadeTransition(
+                        opacity: _paneOpacity,
+                        child: IndexedStack(
+                          index: pages.indexOf(_activeTab.page),
+                          sizing: StackFit.expand,
+                          children: [
+                            for (final page in pages)
+                              TickerMode(
+                                key: ValueKey(page),
+                                enabled: page == _activeTab.page,
+                                child: ExcludeFocus(
+                                  excluding: page != _activeTab.page,
+                                  child: _panes.putIfAbsent(
+                                    page,
+                                    () => _contentPane(
+                                      page,
+                                      t,
+                                      narrow,
+                                      theme,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using MediaTracker.Server.Common.Cli;
 
@@ -24,6 +25,33 @@ public static class SingleInstanceService
         Interlocked.Exchange(ref _instanceLock, null)?.Dispose();
     }
 
+    public static async Task ListenForActivationAsync(int port, Action activate, CancellationToken stoppingToken)
+    {
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                using var pipe = new NamedPipeServerStream(
+                    ActivationPipeName(port), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await pipe.WaitForConnectionAsync(stoppingToken);
+                if (!stoppingToken.IsCancellationRequested)
+                {
+                    activate();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(error, "Unable to listen for local UI activation");
+        }
+    }
+
+    private static string ActivationPipeName(int port) => $"tsundoku-ui-{Environment.UserName}-{port}";
+
     /// <summary>
     /// Returns true when this process may continue starting (lock acquired). Exits the
     /// process with code 0 when an instance is already serving the same port. Pure utility
@@ -39,6 +67,10 @@ public static class SingleInstanceService
         }
 
         var port = options.EffectivePort;
+        if (port == 0)
+        {
+            return true;
+        }
         _instanceLock = OperatingSystem.IsWindows()
             ? TryAcquireWindowsLock(port)
             : TryAcquireLinuxLock(port);
@@ -48,7 +80,8 @@ public static class SingleInstanceService
             return true;
         }
 
-        ActivateUiAndExit(port);
+        ActivateUiAndExit(port, CommandLineOptions.GetClientUrl(
+            options.GetListenUrls(false, Environment.GetEnvironmentVariable("ASPNETCORE_URLS"))));
         return false; // unreachable
     }
 
@@ -98,18 +131,28 @@ public static class SingleInstanceService
     /// graphical session and exit cleanly with code 0. No errors are printed — a busy
     /// port is a normal situation, not a failure.
     /// </summary>
-    private static void ActivateUiAndExit(int port)
+    private static void ActivateUiAndExit(int port, string uiUrl)
     {
         Console.WriteLine($"[Tsundoku] Сервер уже запущен на порту {port}. Открываем интерфейс...");
 
-        // Ask the running server to surface its UI so it uses the *persisted* launch mode
-        // (app window vs browser tab). Exactly one launch: Chromium with the same profile
-        // deduplicates into the existing app process, so this focuses/opens a single window.
+        try
+        {
+            using var pipe = new NamedPipeClientStream(
+                ".", ActivationPipeName(port), PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+            pipe.Connect(500);
+            Environment.Exit(0);
+        }
+        catch (Exception error) when (error is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            // Older servers only understand the HTTP activation endpoint.
+        }
+
+        // The existing server owns the UI process and deduplicates the request.
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
             using var response = http
-                .PostAsync($"http://127.0.0.1:{port}/api/system/open-ui", content: null)
+                .PostAsync($"{uiUrl}/api/system/open-ui", content: null)
                 .GetAwaiter()
                 .GetResult();
             if (response.IsSuccessStatusCode)
@@ -119,10 +162,9 @@ public static class SingleInstanceService
         }
         catch
         {
-            // Older or unresponsive instance: fall back to a local launch.
+            // An unresponsive server may still have its UI open.
         }
 
-        BrowserLauncher.OpenUrl($"http://127.0.0.1:{port}");
         Environment.Exit(0);
     }
 }

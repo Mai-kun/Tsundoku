@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
@@ -56,7 +55,14 @@ void main() {
     expect(find.text('Связанное'), findsOneWidget);
     expect(find.text('Рекомендации'), findsOneWidget);
     expect(find.text('3/12'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
+    final recommendations = find.ancestor(
+      of: find.text('Рекомендации'),
+      matching: find.byType(Tab),
+    );
+    expect(
+      find.descendant(of: recommendations, matching: find.byType(Icon)),
+      findsNothing,
+    );
   });
 
   testWidgets('game: эпизоды-таба нет', (tester) async {

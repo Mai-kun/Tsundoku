@@ -1,29 +1,22 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/relationSources.ts`.
-///
-/// Какие источники реально умеют отвечать «что ещё есть по вселенной?» для
-/// типа медиа: whitelist источников с relations-эндпоинтом, суженный до
-/// включённых пользователем в настройках.
+/// Lists providers that support related titles for each media type.
 library;
 
 import '../../shared/api/api.dart';
 import '../../shared/types/index.dart' show MediaItem, SourceInfo;
 import 'detail_formatters.dart' show isAnime;
 
-/// Источники, у которых есть relations (1-в-1 с RELATION_SOURCES).
 const Map<String, List<String>> kRelationSources = {
   'movie': ['tmdb'],
   'tvshow': ['tmdb'],
   'game': ['rawg'],
   'anime': ['anilist', 'shikimori', 'kitsu'],
-  // Shikimori отдаёт relations для manga/ranobe-деревьев, MangaUpdates несёт
-  // related_series прямо в ответе details.
+  // MangaUpdates returns related series with its detail response.
   'manga': ['anilist', 'mangadex', 'kitsu', 'shikimori', 'mangaupdates'],
-  // Kitsu хранит новеллы в manga-дереве с той же таблицей media-relationships;
-  // Shikimori отдаёт новеллы из отдельного ranobe-дерева.
+  // Kitsu serves novels through its manga relationships endpoint. Shikimori uses its separate
+  // ranobe catalog.
   'book': ['kitsu', 'shikimori'],
 };
 
-/// Опция выбора источника relations (Svelte-интерфейс RelationSourceOption).
 class RelationSourceOption {
   final String id;
   final String label;
@@ -31,7 +24,7 @@ class RelationSourceOption {
   const RelationSourceOption({required this.id, required this.label});
 }
 
-/// Relations-источники для этого тайтла, суженные до включённых пользователем.
+/// Only return providers enabled by the user.
 Future<List<RelationSourceOption>> availableRelationSources(
     TsundokuApi api, MediaItem item) async {
   final typeWire = item.type.wire;

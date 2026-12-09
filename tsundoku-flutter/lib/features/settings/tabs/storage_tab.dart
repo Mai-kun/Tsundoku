@@ -1,13 +1,9 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/SettingsModal.svelte` (Tab: "storage").
 ///
-/// Вкладка «Хранилище»:
-/// - Выбор режима хранения данных (По умолчанию / Portable / Свой путь)
-/// - Перенос существующих данных при смене пути
-/// - Отображение текущих путей (БД, обложки, логи)
-/// - Сохранение с перезапуском бэкенда (waitForBackendRestart)
-/// - Инструмент пересканирования франшиз (reindexFranchises)
-/// - Управление постоянным кэшем поиска (статистика, очистка)
+/// Configure and migrate storage, inspect current paths, and run maintenance operations.
 library;
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -15,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/server_restart.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -22,23 +19,27 @@ import '../../../shared/types/models.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
-import '../../../shared/ui/tsundoku_scroll.dart';
 import '../../../shared/utils/settings_jsonc_file.dart';
+import '../settings_layout.dart';
 
 class StorageTab extends ConsumerStatefulWidget {
-  const StorageTab({super.key});
+  const StorageTab({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<StorageTab> createState() => _StorageTabState();
 }
 
 class _StorageTabState extends ConsumerState<StorageTab> {
+  late TsundokuApi _api;
   StorageSettings? _storage;
   bool _loading = false;
   String? _error;
+  final _clientSettingsPath = createSettingsJsoncFileStore().path;
 
   StorageMode _storageMode = StorageMode.defaultMode;
-  late final TextEditingController _customPathController;
+  final _customPathController = TextEditingController();
   bool _migrateExistingData = false;
   bool _isSavingStorage = false;
 
@@ -47,30 +48,75 @@ class _StorageTabState extends ConsumerState<StorageTab> {
 
   // Search cache
   SearchCacheInfoDto? _searchCacheInfo;
+  bool _searchCacheLoading = false;
+  bool _searchCacheLoadFailed = false;
+  int _searchCacheRequest = 0;
+  bool _searchCacheConfirming = false;
   bool _searchCacheClearing = false;
+
+  String get _customPath => _customPathController.text.trim();
+
+  bool _hasSelectionChange(StorageSettings storage) =>
+      _storageMode != storage.mode ||
+      (_storageMode == StorageMode.custom &&
+          _customPath != (storage.customPath ?? '').trim());
+
+  StoragePathsInfo? _previewStorageChange(StorageSettings storage) {
+    final target = storage.previewPathsFor(_storageMode, _customPath);
+    if (target == null || _hasSelectionChange(storage)) return target;
+
+    String rootKey(String path) => path
+        .replaceAll('\\', '/')
+        .replaceFirst(RegExp(r'/+$'), '')
+        .toLowerCase();
+    return rootKey(target.rootDirectory) ==
+            rootKey(storage.resolvedCurrentPaths.rootDirectory)
+        ? null
+        : target;
+  }
+
+  bool get _canSaveStorage {
+    final storage = _storage;
+    return storage != null &&
+        !_loading &&
+        !_isSavingStorage &&
+        !_searchCacheConfirming &&
+        !_searchCacheClearing &&
+        !_franchiseRescanning &&
+        !(storage.isDevSandbox && _storageMode == StorageMode.defaultMode) &&
+        (_storageMode != StorageMode.custom || _customPath.isNotEmpty) &&
+        (_previewStorageChange(storage) != null ||
+            storage.isFirstRunSetupRequired);
+  }
 
   @override
   void initState() {
     super.initState();
-    _customPathController = TextEditingController()
-      ..addListener(_onCustomPathChanged);
+    _api = ref.read(apiClientProvider);
+    ref.listenManual(apiClientProvider, (_, api) {
+      _api = api;
+      setState(() {
+        _storage = null;
+        _loading = false;
+        _isSavingStorage = false;
+        _franchiseRescanning = false;
+        _searchCacheInfo = null;
+        _searchCacheConfirming = false;
+        _searchCacheClearing = false;
+      });
+      _loadStorage();
+      _loadSearchCacheInfo();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _loadStorage();
       _loadSearchCacheInfo();
     });
   }
 
-  void _onCustomPathChanged() {
-    if (mounted && _storageMode == StorageMode.custom) {
-      setState(() {});
-    }
-  }
-
   @override
   void dispose() {
-    _customPathController
-      ..removeListener(_onCustomPathChanged)
-      ..dispose();
+    _customPathController.dispose();
     super.dispose();
   }
 
@@ -79,26 +125,31 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     required String description,
     ToastType type = ToastType.info,
   }) {
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    if (!mounted) return;
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
   Future<void> _loadStorage() async {
+    if (_loading) return;
+    final api = _api;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).getStorageSettings();
-      if (mounted) {
+      final res = await api.getStorageSettings();
+      if (mounted && identical(api, _api)) {
         setState(() {
           _storage = res;
           _storageMode = res.mode;
@@ -107,112 +158,172 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted && identical(api, _api)) {
+        setState(() => _error = errorMessage(e, ref.read(i18nProvider)));
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && identical(api, _api)) setState(() => _loading = false);
     }
   }
 
   Future<void> _loadSearchCacheInfo() async {
+    final request = ++_searchCacheRequest;
+    setState(() {
+      _searchCacheLoading = true;
+      _searchCacheLoadFailed = false;
+    });
     try {
-      final res = await ref.read(apiClientProvider).getSearchCacheInfo();
-      if (mounted) setState(() => _searchCacheInfo = res);
-    } catch (_) {}
+      final res = await _api.getSearchCacheInfo();
+      if (mounted && request == _searchCacheRequest) {
+        setState(() => _searchCacheInfo = res);
+      }
+    } catch (_) {
+      if (mounted && request == _searchCacheRequest) {
+        setState(() => _searchCacheLoadFailed = true);
+      }
+    } finally {
+      if (mounted && request == _searchCacheRequest) {
+        setState(() => _searchCacheLoading = false);
+      }
+    }
   }
 
   Future<void> _handleSaveStorage(Translations t) async {
-    if (_isSavingStorage) return;
+    if (!_canSaveStorage) return;
     setState(() => _isSavingStorage = true);
-    final api = ref.read(apiClientProvider);
+    final api = _api;
+    final restart = ref.read(serverRestartProvider.notifier);
 
     try {
       final restartScheduled = await api.saveStorageSettings(
         StorageRequest(
           mode: _storageMode,
-          customPath: _customPathController.text.trim(),
+          customPath: _customPath,
           migrateExistingData: _migrateExistingData,
         ),
       );
 
+      if (!mounted || !identical(api, _api)) return;
+      if (restartScheduled) {
+        await waitForBackendRestart(
+          api,
+          true,
+          onRestartingChange: restart.setRestarting,
+        );
+        if (!mounted || !identical(api, _api)) return;
+        ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+        unawaited(_loadSearchCacheInfo());
+      }
       _toast(
         title: t.settingsModal.storage.savedToast,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
-
-      if (restartScheduled) {
-        await waitForBackendRestart(
-          api,
-          true,
-          onRestartingChange: (val) {
-            ref.read(serverRestartProvider.notifier).setRestarting(val);
-          },
-        );
-      }
       await _loadStorage();
     } catch (e) {
+      if (!mounted || !identical(api, _api)) return;
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _isSavingStorage = false);
+      if (mounted && identical(api, _api)) {
+        setState(() => _isSavingStorage = false);
+      }
     }
   }
 
   Future<void> _handleRescanFranchises(Translations t) async {
-    if (_franchiseRescanning) return;
+    if (_isSavingStorage || _franchiseRescanning) return;
+    final api = _api;
     setState(() => _franchiseRescanning = true);
     try {
-      await ref.read(apiClientProvider).reindexFranchises();
+      await api.reindexFranchises();
+      if (!mounted || !identical(api, _api)) return;
       _toast(
         title: t.settingsModal.storage.franchiseDoneToast,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
+      if (!mounted || !identical(api, _api)) return;
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _franchiseRescanning = false);
+      if (mounted && identical(api, _api)) {
+        setState(() => _franchiseRescanning = false);
+      }
     }
   }
 
   Future<void> _handleClearSearchCache(Translations t) async {
-    if (_searchCacheClearing) return;
+    if (_isSavingStorage || _searchCacheConfirming || _searchCacheClearing) {
+      return;
+    }
 
-    final confirmed = await confirmAction(
-      ref,
-      ConfirmRequest(
-        key: 'clear-search-cache',
-        title: t.settingsModal.storage.searchCacheConfirm,
-        confirmLabel: t.settingsModal.storage.searchCacheClearButton,
-        danger: true,
-      ),
-    );
-    if (!confirmed) return;
-
-    setState(() => _searchCacheClearing = true);
+    final api = _api;
+    setState(() => _searchCacheConfirming = true);
     try {
-      await ref.read(apiClientProvider).clearSearchCache();
-      _toast(
-        title: t.settingsModal.storage.searchCacheClearedToast,
-        description: t.toast.descSaved,
-        type: ToastType.success,
+      final confirmed = await confirmAction(
+        ref,
+        ConfirmRequest(
+          key: 'clear-search-cache',
+          title: t.settingsModal.storage.searchCacheConfirm,
+          confirmLabel: t.settingsModal.storage.searchCacheClearButton,
+          danger: true,
+        ),
       );
-      await _loadSearchCacheInfo();
+      if (!confirmed || !mounted || !identical(api, _api)) return;
+
+      final previous = _searchCacheInfo;
+      ++_searchCacheRequest;
+      setState(() {
+        _searchCacheClearing = true;
+        _searchCacheLoading = false;
+        _searchCacheLoadFailed = false;
+        _searchCacheInfo = SearchCacheInfoDto(
+          entryCount: 0,
+          fileSizeBytes: 0,
+          imageFileCount: 0,
+          imageFileSizeBytes: 0,
+          databasePath: previous?.databasePath ?? '',
+        );
+      });
+      try {
+        await api.clearSearchCache();
+      } catch (_) {
+        if (mounted && identical(api, _api)) {
+          setState(() => _searchCacheInfo = previous);
+        }
+        rethrow;
+      }
+      if (mounted && identical(api, _api)) {
+        _toast(
+          title: t.settingsModal.storage.searchCacheClearedToast,
+          description: t.toast.descSaved,
+          type: ToastType.success,
+        );
+      }
     } catch (e) {
+      if (!mounted || !identical(api, _api)) return;
       _toast(
         title: t.toast.actionFailed,
-        description: e.toString(),
+        description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) setState(() => _searchCacheClearing = false);
+      if (mounted && identical(api, _api)) {
+        final refresh = _searchCacheClearing;
+        setState(() {
+          _searchCacheConfirming = false;
+          _searchCacheClearing = false;
+        });
+        if (refresh) unawaited(_loadSearchCacheInfo());
+      }
     }
   }
 
@@ -221,461 +332,610 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
     final storage = _storage;
+    final cache = _searchCacheInfo;
+    final maintenanceDisabled = _isSavingStorage;
 
-    return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-            // Title & Description
-            Text(
-              t.settingsModal.storage.title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.textPrimary,
+    return SettingsTabLayout(
+      embedded: widget.embedded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.withAlpha(25),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFFCA5A5),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isSavingStorage ? null : _loadStorage,
+                    child: Text(t.common.retry),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              t.settingsModal.storage.description,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: theme.textMuted,
-              ),
-            ),
-            const SizedBox(height: 20),
 
-            if (_error != null)
+          if (_loading && storage == null)
+            const Center(child: CircularProgressIndicator())
+          else if (storage != null) ...[
+            if (storage.isDevSandbox) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.red.withAlpha(25),
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0x1FF59E0B),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0x66F59E0B)),
                 ),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFFCA5A5)),
-                ),
-              ),
-
-            if (_loading && storage == null)
-              const Center(child: CircularProgressIndicator())
-            else if (storage != null) ...[
-              if (storage.isDevSandbox) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0x1FF59E0B),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x66F59E0B)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(
-                          LucideIcons.shieldAlert,
-                          size: 16,
-                          color: Color(0xFFFBBF24),
-                        ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        LucideIcons.shieldAlert,
+                        size: 16,
+                        color: Color(0xFFFBBF24),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.45,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              // Storage Mode Selection
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 3 mode radio cards
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isNarrow = constraints.maxWidth < 600;
-                      final cards = [
-                        _buildModeCard(
-                          mode: StorageMode.defaultMode,
-                          icon: LucideIcons.server,
-                          label: t.settingsModal.storage.modeDefault,
-                          theme: theme,
-                          disabled: storage.isDevSandbox,
-                        ),
-                        _buildModeCard(
-                          mode: StorageMode.portable,
-                          icon: LucideIcons.archive,
-                          label: t.settingsModal.storage.modePortable,
-                          theme: theme,
-                        ),
-                        _buildModeCard(
-                          mode: StorageMode.custom,
-                          icon: LucideIcons.folderOpen,
-                          label: t.settingsModal.storage.modeCustom,
-                          theme: theme,
-                        ),
-                      ];
-
-                      if (isNarrow) {
-                        return Column(
-                          children: cards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 8), child: c)).toList(),
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: cards[0]),
-                          const SizedBox(width: 8),
-                          Expanded(child: cards[1]),
-                          const SizedBox(width: 8),
-                          Expanded(child: cards[2]),
-                        ],
-                      );
-                    },
-                  ),
-
-                  if (_storageMode == StorageMode.custom) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      t.settingsModal.storage.customPathLabel,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.textSecondary),
                     ),
-                    const SizedBox(height: 6),
-                    TsundokuTextField(
-                      controller: _customPathController,
-                      placeholder: t.settingsModal.storage.customPathPlaceholder,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        t.settingsModal.storage.devSandboxNotice,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: theme.textPrimary,
+                        ),
+                      ),
                     ),
                   ],
-
-                  const SizedBox(height: 16),
-                  InkWell(
-                    onTap: () => setState(() => _migrateExistingData = !_migrateExistingData),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          value: _migrateExistingData,
-                          activeColor: theme.accent,
-                          onChanged: (val) => setState(() => _migrateExistingData = val ?? false),
-                        ),
-                        Flexible(
-                          child: Text(
-                            t.settingsModal.storage.migrateLabel,
-                            style: TextStyle(fontSize: 13, color: theme.textSecondary),
-                          ),
-                        ),
-                      ],
+                ),
+              ),
+            ],
+            SettingsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Title & Description
+                  Text(
+                    t.settingsModal.storage.title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textPrimary,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t.settingsModal.storage.description,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: theme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-                  const SizedBox(height: 14),
-                  const Divider(color: Color(0x14FFFFFF)),
-                  const SizedBox(height: 14),
+                  // Storage Mode Selection
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 3 mode radio cards
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isNarrow = constraints.maxWidth < 600;
+                          final cards = [
+                            _buildModeCard(
+                              mode: StorageMode.defaultMode,
+                              icon: LucideIcons.server,
+                              label: t.settingsModal.storage.modeDefault,
+                              theme: theme,
+                              disabled: storage.isDevSandbox,
+                            ),
+                            _buildModeCard(
+                              mode: StorageMode.portable,
+                              icon: LucideIcons.archive,
+                              label: t.settingsModal.storage.modePortable,
+                              theme: theme,
+                            ),
+                            _buildModeCard(
+                              mode: StorageMode.custom,
+                              icon: LucideIcons.folderOpen,
+                              label: t.settingsModal.storage.modeCustom,
+                              theme: theme,
+                            ),
+                          ];
 
-                  // Current active paths
-                  Builder(
-                    builder: (context) {
-                      final isRu = t.$meta.locale == AppLocale.ru;
-                      final current = storage.resolvedCurrentPaths;
-                      final settingsFilePath = storage.resolvedSettingsFilePath;
-                      final storageConfigFilePath =
-                          storage.resolvedStorageConfigFilePath;
-                      final clientSettingsPath =
-                          createSettingsJsoncFileStore().path;
-                      final showSeparateClientSettings =
-                          clientSettingsPath != null &&
+                          if (isNarrow) {
+                            return Column(
+                              children: cards
+                                  .map(
+                                    (c) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: c,
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: cards[0]),
+                              const SizedBox(width: 8),
+                              Expanded(child: cards[1]),
+                              const SizedBox(width: 8),
+                              Expanded(child: cards[2]),
+                            ],
+                          );
+                        },
+                      ),
+
+                      if (_storageMode == StorageMode.custom) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          t.settingsModal.storage.customPathLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TsundokuTextField(
+                          controller: _customPathController,
+                          enabled: !_isSavingStorage,
+                          onChanged: (_) => setState(() {}),
+                          placeholder:
+                              t.settingsModal.storage.customPathPlaceholder,
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+                      InkWell(
+                        hoverColor: Colors.transparent,
+                        onTap: _isSavingStorage
+                            ? null
+                            : () => setState(
+                                () => _migrateExistingData =
+                                    !_migrateExistingData,
+                              ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: _migrateExistingData,
+                              hoverColor: Colors.transparent,
+                              activeColor: theme.accent,
+                              onChanged: _isSavingStorage
+                                  ? null
+                                  : (val) => setState(
+                                      () => _migrateExistingData = val ?? false,
+                                    ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                t.settingsModal.storage.migrateLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+                      const Divider(color: Color(0x14FFFFFF)),
+                      const SizedBox(height: 14),
+
+                      // Current active paths
+                      Builder(
+                        builder: (context) {
+                          final current = storage.resolvedCurrentPaths;
+                          final settingsFilePath =
+                              storage.resolvedSettingsFilePath;
+                          final storageConfigFilePath =
+                              storage.resolvedStorageConfigFilePath;
+                          final clientSettingsPath = _clientSettingsPath;
+                          final showSeparateClientSettings =
+                              clientSettingsPath != null &&
                               clientSettingsPath.isNotEmpty &&
                               clientSettingsPath.toLowerCase() !=
                                   settingsFilePath.toLowerCase();
-                      final customInput = _customPathController.text.trim();
-                      final hasSelectionChange = _storageMode != storage.mode ||
-                          (_storageMode == StorageMode.custom &&
-                              customInput != (storage.customPath ?? '').trim());
-                      final targetPreview = hasSelectionChange
-                          ? storage.previewPathsFor(_storageMode, customInput)
-                          : null;
+                          final targetPreview = _previewStorageChange(storage);
+                          final hasSelectionChange =
+                              targetPreview != null ||
+                              _hasSelectionChange(storage);
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Текущее расположение данных (сейчас):',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: theme.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          _buildPathRow(
-                            t.settingsModal.storage.dbPathLabel,
-                            current.databaseFilePath,
-                            theme,
-                          ),
-                          const Divider(color: Color(0x0DFFFFFF), height: 1),
-                          _buildPathRow(
-                            t.settingsModal.storage.coversPathLabel,
-                            current.mediaDirectory,
-                            theme,
-                          ),
-                          const Divider(color: Color(0x0DFFFFFF), height: 1),
-                          _buildPathRow(
-                            t.settingsModal.storage.logsPathLabel,
-                            current.logsDirectory,
-                            theme,
-                          ),
-                          const Divider(color: Color(0x0DFFFFFF), height: 1),
-                          _buildPathRow(
-                            isRu
-                                ? 'Файл настроек (settings.jsonc)'
-                                : 'Settings file (settings.jsonc)',
-                            settingsFilePath,
-                            theme,
-                          ),
-                          const Divider(color: Color(0x0DFFFFFF), height: 1),
-                          _buildPathRow(
-                            isRu
-                                ? 'Конфигурация хранилища (storage.json)'
-                                : 'Storage config (storage.json)',
-                            storageConfigFilePath,
-                            theme,
-                          ),
-                          if (showSeparateClientSettings) ...[
-                            const Divider(color: Color(0x0DFFFFFF), height: 1),
-                            _buildPathRow(
-                              isRu
-                                  ? 'Локальные настройки клиента'
-                                  : 'Client local settings',
-                              clientSettingsPath,
-                              theme,
-                            ),
-                          ],
-                          if (hasSelectionChange) ...[
-                            const SizedBox(height: 14),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: theme.accent.withAlpha(22),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: theme.accent.withAlpha(110),
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.settingsModal.storage.currentDataLocation,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textSecondary,
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                              const SizedBox(height: 6),
+                              _buildPathRow(
+                                t.settingsModal.storage.dbPathLabel,
+                                current.databaseFilePath,
+                                theme,
+                              ),
+                              const Divider(
+                                color: Color(0x0DFFFFFF),
+                                height: 1,
+                              ),
+                              _buildPathRow(
+                                t.settingsModal.storage.coversPathLabel,
+                                current.mediaDirectory,
+                                theme,
+                              ),
+                              const Divider(
+                                color: Color(0x0DFFFFFF),
+                                height: 1,
+                              ),
+                              _buildPathRow(
+                                t.settingsModal.storage.logsPathLabel,
+                                current.logsDirectory,
+                                theme,
+                              ),
+                              const Divider(
+                                color: Color(0x0DFFFFFF),
+                                height: 1,
+                              ),
+                              _buildPathRow(
+                                t.settingsModal.storage.settingsFile,
+                                settingsFilePath,
+                                theme,
+                              ),
+                              const Divider(
+                                color: Color(0x0DFFFFFF),
+                                height: 1,
+                              ),
+                              _buildPathRow(
+                                t.settingsModal.storage.storageConfigFile,
+                                storageConfigFilePath,
+                                theme,
+                              ),
+                              if (showSeparateClientSettings) ...[
+                                const Divider(
+                                  color: Color(0x0DFFFFFF),
+                                  height: 1,
+                                ),
+                                _buildPathRow(
+                                  t.settingsModal.storage.clientLocalSettings,
+                                  clientSettingsPath,
+                                  theme,
+                                ),
+                              ],
+                              if (hasSelectionChange) ...[
+                                const SizedBox(height: 14),
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: theme.accent.withAlpha(22),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: theme.accent.withAlpha(110),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Icon(
-                                        LucideIcons.arrowRight,
-                                        size: 14,
-                                        color: theme.accentSoft,
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            LucideIcons.arrowRight,
+                                            size: 14,
+                                            color: theme.accentSoft,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              t.settingsModal.storage.nextDataLocation,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: theme.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          'Новое расположение (куда переместятся данные после сохранения):',
+                                      const SizedBox(height: 8),
+                                      if (targetPreview != null) ...[
+                                        _buildPathRow(
+                                          t.settingsModal.storage.dbPathLabel,
+                                          '→ ${targetPreview.databaseFilePath}',
+                                          theme,
+                                          highlight: true,
+                                        ),
+                                        const Divider(
+                                          color: Color(0x0DFFFFFF),
+                                          height: 1,
+                                        ),
+                                        _buildPathRow(
+                                          t
+                                              .settingsModal
+                                              .storage
+                                              .coversPathLabel,
+                                          '→ ${targetPreview.mediaDirectory}',
+                                          theme,
+                                          highlight: true,
+                                        ),
+                                        const Divider(
+                                          color: Color(0x0DFFFFFF),
+                                          height: 1,
+                                        ),
+                                        _buildPathRow(
+                                          t.settingsModal.storage.logsPathLabel,
+                                          '→ ${targetPreview.logsDirectory}',
+                                          theme,
+                                          highlight: true,
+                                        ),
+                                      ] else
+                                        Text(
+                                          t
+                                              .settingsModal
+                                              .storage
+                                              .customPathPlaceholder,
                                           style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: theme.textPrimary,
+                                            fontSize: 11,
+                                            color: theme.textMuted,
                                           ),
                                         ),
-                                      ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  if (targetPreview != null) ...[
-                                    _buildPathRow(
-                                      t.settingsModal.storage.dbPathLabel,
-                                      '→ ${targetPreview.databaseFilePath}',
-                                      theme,
-                                      highlight: true,
-                                    ),
-                                    const Divider(color: Color(0x0DFFFFFF), height: 1),
-                                    _buildPathRow(
-                                      t.settingsModal.storage.coversPathLabel,
-                                      '→ ${targetPreview.mediaDirectory}',
-                                      theme,
-                                      highlight: true,
-                                    ),
-                                    const Divider(color: Color(0x0DFFFFFF), height: 1),
-                                    _buildPathRow(
-                                      t.settingsModal.storage.logsPathLabel,
-                                      '→ ${targetPreview.logsDirectory}',
-                                      theme,
-                                      highlight: true,
-                                    ),
-                                  ] else
-                                    Text(
-                                      t.settingsModal.storage.customPathPlaceholder,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: theme.textMuted,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: _isSavingStorage ? null : () => _handleSaveStorage(t),
-                    child: _isSavingStorage
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                t.settingsModal.storage.saving,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
+                                ),
+                              ],
                             ],
-                          )
-                        : Text(
-                            t.settingsModal.storage.saveButton,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                  ),
-                ],
-              ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // Franchise Rescan
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.storage.franchiseRescanTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.storage.franchiseRescanDescription,
-                    style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: _franchiseRescanning ? null : () => _handleRescanFranchises(t),
-                    icon: _franchiseRescanning
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(LucideIcons.gitFork, size: 14),
-                    label: Text(
-                      t.settingsModal.storage.franchiseRescanButton,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(color: Color(0x14FFFFFF), height: 36),
-
-              // Persistent Search Cache
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.settingsModal.storage.searchCacheTitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.settingsModal.storage.searchCacheDescription,
-                    style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFB92B42),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: _searchCacheClearing ? null : () => _handleClearSearchCache(t),
-                        icon: _searchCacheClearing
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Icon(LucideIcons.trash2, size: 14),
-                        label: Text(
-                          t.settingsModal.storage.searchCacheClearButton,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
+                          );
+                        },
                       ),
-                      if (_searchCacheInfo != null)
-                        Text(
-                          '${_searchCacheInfo!.entryCount} записей, ${_searchCacheInfo!.imageFileCount} картинок (${_formatBytes((_searchCacheInfo!.entryCount == 0 && _searchCacheInfo!.imageFileCount == 0) ? 0 : _searchCacheInfo!.fileSizeBytes + _searchCacheInfo!.imageFileSizeBytes)})',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
+                        onPressed: _canSaveStorage
+                            ? () => _handleSaveStorage(t)
+                            : null,
+                        child: _isSavingStorage
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    t.settingsModal.storage.saving,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                t.settingsModal.storage.saveButton,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ],
               ),
-            ],
+            ),
           ],
-        ),
-      ),
+          const SizedBox(height: 16),
+          SettingsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t.settingsModal.storage.maintenance,
+                  style: TextStyle(
+                    color: theme.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Franchise Rescan
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.settingsModal.storage.franchiseRescanTitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.settingsModal.storage.franchiseRescanDescription,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.accent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: _franchiseRescanning || maintenanceDisabled
+                          ? null
+                          : () => _handleRescanFranchises(t),
+                      icon: _franchiseRescanning
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(LucideIcons.gitFork, size: 14),
+                      label: Text(
+                        t.settingsModal.storage.franchiseRescanButton,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 24),
+
+                // Persistent Search Cache
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.settingsModal.storage.searchCacheTitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.settingsModal.storage.searchCacheDescription,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFB92B42),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed:
+                              _searchCacheConfirming ||
+                                  _searchCacheClearing ||
+                                  maintenanceDisabled
+                              ? null
+                              : () => _handleClearSearchCache(t),
+                          icon: _searchCacheClearing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.trash2, size: 14),
+                          label: Text(
+                            t.settingsModal.storage.searchCacheClearButton,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (cache != null)
+                          Text(
+                            t.settingsModal.storage.searchCacheSummary(
+                              entries: cache.entryCount,
+                              images: cache.imageFileCount,
+                              size: _formatBytes(cache.entryCount == 0 && cache.imageFileCount == 0 ? 0 : cache.fileSizeBytes + cache.imageFileSizeBytes),
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        if (_searchCacheLoading && cache == null)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        if (_searchCacheLoadFailed)
+                          TextButton(
+                            onPressed: maintenanceDisabled
+                                ? null
+                                : _loadSearchCacheInfo,
+                            child: Text(t.common.retry),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -692,12 +952,16 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     return Opacity(
       opacity: disabled ? 0.45 : 1.0,
       child: InkWell(
-        onTap: disabled ? null : () => setState(() => _storageMode = mode),
+        onTap: disabled || _isSavingStorage || isSelected
+            ? null
+            : () => setState(() => _storageMode = mode),
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? theme.accent.withAlpha(35) : Colors.white.withAlpha(5),
+            color: isSelected
+                ? theme.accent.withAlpha(35)
+                : Colors.white.withAlpha(5),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected ? theme.accent : Colors.white.withAlpha(20),
@@ -730,14 +994,12 @@ class _StorageTabState extends ConsumerState<StorageTab> {
   }
 
   Future<void> _copyPath(String rawPath) async {
-    final cleanPath =
-        rawPath.startsWith('→ ') ? rawPath.substring(2) : rawPath;
+    final cleanPath = rawPath.startsWith('→ ') ? rawPath.substring(2) : rawPath;
     await platformService.copyText(cleanPath);
     if (!mounted) return;
     final t = ref.read(tProvider);
-    final isRu = t.$meta.locale == AppLocale.ru;
     _toast(
-      title: isRu ? 'Путь скопирован' : 'Path copied',
+      title: t.settingsModal.storage.pathCopied,
       description: cleanPath,
       type: ToastType.success,
     );
@@ -749,7 +1011,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     TsundokuTheme theme, {
     bool highlight = false,
   }) {
-    final isRu = ref.read(tProvider).$meta.locale == AppLocale.ru;
+    final t = ref.watch(tProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -766,14 +1028,15 @@ class _StorageTabState extends ConsumerState<StorageTab> {
           const SizedBox(width: 16),
           Expanded(
             child: Tooltip(
-              message: isRu
-                  ? 'Нажмите, чтобы скопировать путь'
-                  : 'Click to copy path',
+              message: t.settingsModal.storage.copyPathHint,
               child: InkWell(
                 onTap: () => _copyPath(path),
                 borderRadius: BorderRadius.circular(4),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -783,7 +1046,9 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           textAlign: TextAlign.end,
                           style: TextStyle(
                             fontSize: 12,
-                            color: highlight ? Colors.white : theme.textSecondary,
+                            color: highlight
+                                ? Colors.white
+                                : theme.textSecondary,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                           overflow: TextOverflow.ellipsis,

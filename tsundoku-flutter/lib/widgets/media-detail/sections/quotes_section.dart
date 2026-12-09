@@ -1,9 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/QuotesSection.svelte`.
-///
-/// Цитаты и выписки: optimistic добавление/удаление (local state + rollback
-/// при ошибке + тост); в Svelte мутируется media.quotesJson напрямую — здесь
-/// локальный список + колбек onQuotesJsonChanged для родителя (решение #49).
 library;
 
 import 'dart:convert';
@@ -19,12 +13,9 @@ import '../../../shared/types/index.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 
-/// Секция цитат (1-в-1 с QuotesSection.svelte).
 class QuotesSection extends ConsumerStatefulWidget {
   final MediaDetail media;
 
-  /// Svelte мутирует media.quotesJson на месте; Dart read-only —
-  /// родитель (MediaDetailView) обновляет стейт через этот колбек.
   final void Function(String nextJson)? onQuotesJsonChanged;
 
   const QuotesSection({
@@ -96,6 +87,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     );
 
     final previousJson = widget.media.quotesJson;
+    final update = widget.onQuotesJsonChanged;
     final nextQuotes = [newQuote, ..._quotes];
     final nextJson = _encodeQuotes(nextQuotes);
 
@@ -106,16 +98,16 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
       _isAdding = false;
       _isSaving = true;
     });
-    widget.onQuotesJsonChanged?.call(nextJson);
+    update?.call(nextJson);
 
     try {
       await ref
           .read(apiClientProvider)
           .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
     } catch (error) {
+      update?.call(previousJson ?? '');
       if (!mounted) return;
       setState(() => _quotes = _parseQuotes(previousJson));
-      widget.onQuotesJsonChanged?.call(previousJson ?? '');
       _errorToast(error);
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -123,23 +115,30 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
   }
 
   Future<void> _handleDelete(String id) async {
+    if (_isSaving) return;
     final previousJson = widget.media.quotesJson;
+    final update = widget.onQuotesJsonChanged;
     final nextQuotes =
         _quotes.where((q) => q.id != id).toList();
     final nextJson = _encodeQuotes(nextQuotes);
 
-    setState(() => _quotes = nextQuotes);
-    widget.onQuotesJsonChanged?.call(nextJson);
+    setState(() {
+      _isSaving = true;
+      _quotes = nextQuotes;
+    });
+    update?.call(nextJson);
 
     try {
       await ref
           .read(apiClientProvider)
           .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
     } catch (error) {
+      update?.call(previousJson ?? '');
       if (!mounted) return;
       setState(() => _quotes = _parseQuotes(previousJson));
-      widget.onQuotesJsonChanged?.call(previousJson ?? '');
       _errorToast(error);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -162,7 +161,6 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     final th = TsundokuTheme.of(context);
 
     if (_quotes.isEmpty && !_isAdding) {
-      // Пустая dashed-кнопка-приглашение.
       return MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hoveredQuote = true),
@@ -183,7 +181,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                     : Colors.white.withAlpha(26), // border-white/10
               ),
               color: _hoveredQuote
-                  ? Colors.white.withAlpha(8) // hover:bg-white/[0.03]
+                  ? th.bgHover
                   : th.bgSurface.withAlpha(128), // panel-line/50
             ),
             child: Column(
@@ -316,7 +314,6 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
   }
 }
 
-/// Кнопка «+» в шапке: size-7, hover amber.
 class _AddQuoteButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -378,7 +375,6 @@ class _AddQuoteButtonState extends State<_AddQuoteButton> {
   }
 }
 
-/// Форма добавления: textarea + контекст + Отмена/Сохранить.
 class _AddQuoteForm extends StatefulWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -435,7 +431,7 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
             autofocus: true, // use:focusOnMount
             maxLines: 3,
             minLines: 3,
-            onChanged: (_) => setState(() {}), // disable-состояние кнопки
+            onChanged: (_) => setState(() {}),
             style: TextStyle(
               fontSize: 14, // text-sm
               height: 1.625, // leading-relaxed
@@ -530,7 +526,7 @@ class _CancelButtonState extends State<_CancelButton> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             color: _hovered
-                ? Colors.white.withAlpha(13) // hover:bg-white/[0.05]
+                ? Theme.of(context).hoverColor
                 : Colors.transparent,
           ),
           child: Text(
@@ -585,7 +581,6 @@ class _SaveButton extends StatelessWidget {
   }
 }
 
-/// Карточка цитаты: serif-текст в кавычках + delete на hover.
 class _QuoteCard extends StatefulWidget {
   final MediaQuote quote;
   final TsundokuTheme th;
@@ -618,7 +613,7 @@ class _QuoteCardState extends State<_QuoteCard> {
               ? widget.th.borderStrong
               : Colors.white.withValues(alpha: 0.07),
         ),
-        color: Colors.white.withValues(alpha: _hovered ? 0.04 : 0.02),
+        color: _hovered ? widget.th.bgHover : Colors.white.withValues(alpha: 0.02),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -631,7 +626,7 @@ class _QuoteCardState extends State<_QuoteCard> {
                   TextSpan(
                     children: [
                       const TextSpan(
-                        text: '\u201C',
+                        text: '“',
                         style: TextStyle(
                           fontSize: 16, // text-base
                           height: 1.0, // leading-none
@@ -648,7 +643,7 @@ class _QuoteCardState extends State<_QuoteCard> {
                         ),
                       ),
                       const TextSpan(
-                        text: '\u201D',
+                        text: '”',
                         style: TextStyle(
                           fontSize: 16,
                           height: 1.0,

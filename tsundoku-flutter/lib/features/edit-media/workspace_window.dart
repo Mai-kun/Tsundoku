@@ -1,9 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/WorkspaceWindow.svelte`.
 ///
-/// Одно плавающее окно пространственного edit-канваса. Перетаскивание за
-/// шапку, ресайз за правый нижний grip, z-стек у родителя, сворачивание до
-/// голого тайтл-бара. Дельты указателя применяются на лету; поверхности драга
-/// — только шапка и grip (текст и инпуты тела не трогаются).
+/// Drag by the title bar and resize from the bottom-right handle. Dragging leaves body inputs available.
 library;
 
 import 'dart:math' as math;
@@ -17,17 +13,15 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
-/// Жёсткие границы вьюпорта (зеркало workspaceLayout): бока 16, полоса
-/// тулбара 64 сверху, снизу 16.
+/// Keep viewport margins in sync with the layout constraints.
 const double _sideMargin = 16;
 const double _topBar = 64;
 const double _bottomMargin = 16;
 
-/// Высота свёрнутого окна: только тайтл-бар.
+/// Collapsed height is the title bar height.
 const double _headerH = 40;
 
-/// Сворачивание анимирует высоту (220ms cubic-bezier(0.16, 1, 0.3, 1));
-/// живой ресайз — мгновенно.
+/// Animate collapse only; interactive resizing applies immediately.
 const Duration _heightTransition = Duration(milliseconds: 220);
 
 class WorkspaceWindow extends ConsumerStatefulWidget {
@@ -39,7 +33,7 @@ class WorkspaceWindow extends ConsumerStatefulWidget {
   final double z;
   final bool highlighted;
 
-  /// Свёрнутое окно рендерится голым тайтл-баром; нити следуют за формой.
+  /// A collapsed window anchors its thread to the title bar.
   final bool collapsed;
   final ValueChanged<bool>? onCollapsedChange;
   final VoidCallback onFront;
@@ -101,7 +95,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
     final origin = drag.origin;
     final rect = widget.rect;
     if (!drag.resizing) {
-      // Жёсткие границы вьюпорта, live: окно не покидает видимую полосу.
+      // Keep the window in the visible region during a drag.
       final x = (origin.x + (global.dx - drag.start.dx))
           .clamp(_sideMargin, math.max(vw - _sideMargin - rect.w, _sideMargin))
           .toDouble();
@@ -147,7 +141,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
           if (_drag == null) widget.onHoverChange(false);
         },
         child: AnimatedContainer(
-          // Сворачивание анимирует высоту; живой ресайз — без анимации.
+          // Apply live resize updates without animating height.
           duration: _resizing ? Duration.zero : _heightTransition,
           curve: const Cubic(0.16, 1, 0.3, 1),
           height: collapsed ? _headerH : widget.rect.h,
@@ -172,11 +166,8 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
               Column(
                 children: [
                   // ----------------------------------------------------------
-                  // Header (h-10): иконка, title, count, collapse.
                   // ----------------------------------------------------------
-                  // GestureDetector (pan, а не raw Listener): арена жестов
-                  // доставляет все обновления драга, даже когда указатель
-                  // выходит за экран (Svelte-аналог — window-level listeners).
+                  // Use a pan recognizer so dragging continues after the pointer leaves the window.
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onPanStart: (details) {
@@ -187,8 +178,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                     onPanEnd: (_) => _finishDrag(),
                     onPanCancel: () => _finishDrag(),
                     child: Container(
-                      // Внешний контейнер несёт border-box: 1px граница
-                      // съедает 2px высоты (box-sizing Svelte).
+                      // Subtract the border from the available height to keep the outer size stable.
                       height: _headerH - 2,
                       decoration: BoxDecoration(
                         border: Border(
@@ -248,7 +238,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                             ),
                             const SizedBox(width: 4),
                           ],
-                          // Кнопка сворачивания (не начинает драг шапки).
+                          // Handle collapse without starting a drag on the title bar.
                           Semantics(
                             label: collapsed
                                 ? t.createModal.workspaceWindow.expand
@@ -275,7 +265,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                     ),
                   ),
                   // --------------------------------------------------------
-                  // Тело: всегда смонтировано; collapse гасит opacity и высоту.
+                  // Keep the body mounted so collapse preserves its state.
                   // --------------------------------------------------------
                   Expanded(
                     child: AnimatedOpacity(
@@ -284,9 +274,13 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       opacity: collapsed ? 0 : 1,
                       child: IgnorePointer(
                         ignoring: collapsed, // inert={collapsed}
-                        child: TsundokuSmoothScrollView(
-                          padding: const EdgeInsets.all(12), // p-3
-                          child: widget.child,
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: (_) => widget.onFront(),
+                          child: TsundokuSmoothScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: widget.child,
+                          ),
                         ),
                       ),
                     ),
@@ -294,7 +288,6 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                 ],
               ),
               // ------------------------------------------------------------
-              // Grip ресайза: правый нижний угол, 3 диагональные линии.
               // ------------------------------------------------------------
               if (!collapsed)
                 Positioned(
@@ -328,8 +321,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
   }
 }
 
-/// 3 диагональные линии grip ресайза (svg path M19 7 L7 19 M19 12 L12 19
-/// M19 17 L17 19 в viewBox 20x20).
+/// Paint the three diagonal strokes of the resize handle.
 class _ResizeGripPainter extends CustomPainter {
   final Color color;
 

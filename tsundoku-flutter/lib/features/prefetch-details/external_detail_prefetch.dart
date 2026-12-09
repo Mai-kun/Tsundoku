@@ -1,8 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/prefetch-details/externalDetailPrefetch.ts`.
 ///
-/// Внешние детали никогда не пишутся в БД: они принадлежат результату поиска,
-/// а не библиотеке. Тот же in-memory guard, что у библиотечного детайла;
-/// 10 минут — как у серверного кэша агрегатора.
+/// Cache search-result details in memory for 10 minutes, matching the server cache lifetime.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,16 +16,13 @@ final externalDetailsCacheProvider =
           detailsTtl.inMilliseconds,
         ));
 
-/// Ключ кэша: один и тот же тайтл из разных источников — это разные запросы.
+/// Include the provider in the cache key so separate source records never share a response.
 String detailsKey(String type, ExternalMedia item) =>
     '$type:${item.externalSource ?? ''}:${item.externalId.isNotEmpty ? item.externalId : item.title}';
 
-/// Полные метаданные результата поиска.
 ///
-/// getExternalDetails глотает transport-ошибки и отдаёт null, поэтому null
-/// пробрасывается как rejection: иначе минутная недоступность провайдера
-/// залипла бы в кэше на все 10 минут. Вызывающий ловит ошибку сам и показывает
-/// то, что уже есть из результата поиска.
+/// Treat a null response as a failed load to avoid caching a temporary outage for 10 minutes.
+/// Callers can still display metadata from the original search result.
 Future<ExternalMedia> loadExternalDetailsCore(
     PrefetchCache<ExternalMedia> cache, TsundokuApi api, String type, ExternalMedia item) {
   return cache.load(detailsKey(type, item), () async {
@@ -44,7 +39,6 @@ Future<ExternalMedia> loadExternalDetailsCore(
   });
 }
 
-/// Ref-обёртка для контроллеров.
 Future<ExternalMedia> loadExternalDetails(Ref ref, String type, ExternalMedia item) {
   return loadExternalDetailsCore(
     ref.read(externalDetailsCacheProvider),

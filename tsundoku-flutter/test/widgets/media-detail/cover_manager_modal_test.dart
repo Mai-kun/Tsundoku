@@ -135,6 +135,21 @@ void main() {
     expect(find.byIcon(LucideIcons.trash2), findsNWidgets(2));
     // Бейдж источника рендерится по hover — но в дереве всегда (opacity).
     expect(find.text('AniList'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 180));
+    final closeIcon = find.byIcon(LucideIcons.x);
+    final closeButton = find.ancestor(
+      of: closeIcon,
+      matching: find.byWidgetPredicate((w) => w is Container && w.child is Icon),
+    );
+    final header = find.ancestor(
+      of: closeIcon,
+      matching: find.byWidgetPredicate((w) => w is Container && w.child is Row),
+    );
+    expect(
+      tester.getRect(header).right - tester.getRect(closeButton).right,
+      closeTo(8, 0.01),
+    );
   });
 
   testWidgets('add by URL: POST payload {url, setAsActive}, тост, onUpdate, очистка поля',

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,11 +40,8 @@ public sealed class ImportMediaHandler(
 {
     public async Task<Result<ImportPreviewResponseDto>> PreviewFileAsync(ImportFileRequest request, CancellationToken ct)
     {
-        if (request.File.Length == 0) throw new FormatException("The uploaded file is empty.");
-        if (request.File.Length > 25 * 1024 * 1024) throw new FormatException("The file must be smaller than 25 MB.");
-        using var reader = new StreamReader(request.File.OpenReadStream());
-        var content = await reader.ReadToEndAsync(ct);
         var provider = NormalizeProvider(request.Provider);
+        var content = await ReadImportFileAsync(request.File, provider, ct);
 
         var items = ParseFileContent(
             provider,
@@ -52,8 +50,44 @@ public sealed class ImportMediaHandler(
             request.CustomFolderStatus,
             request.CreateCustomLists);
 
+        var filtered = FilterItemsBySelection(items, request.StatusIds, null);
         return Result<ImportPreviewResponseDto>.Success(
-            await BuildPreviewResponseAsync(provider, items, null, null, null, null, ct));
+            await BuildPreviewResponseAsync(provider, filtered, null, null, request.StatusIds, null, ct));
+    }
+
+    private static async Task<string> ReadImportFileAsync(IFormFile file, string provider, CancellationToken ct)
+    {
+        const int maxSize = 25 * 1024 * 1024;
+        if (file.Length == 0) throw new FormatException("The uploaded file is empty.");
+        if (file.Length > maxSize) throw new FormatException("The file must be smaller than 25 MB.");
+
+        using var upload = file.OpenReadStream();
+        if (provider == "mal" && file.FileName.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var gzip = new GZipStream(upload, CompressionMode.Decompress, leaveOpen: true);
+                using var data = new MemoryStream();
+                var buffer = new byte[8192];
+                int count;
+                while ((count = await gzip.ReadAsync(buffer, ct)) != 0)
+                {
+                    if (data.Length + count > maxSize)
+                        throw new FormatException("The decompressed file must be smaller than 25 MB.");
+                    data.Write(buffer, 0, count);
+                }
+                data.Position = 0;
+                using var decoded = new StreamReader(data);
+                return await decoded.ReadToEndAsync(ct);
+            }
+            catch (InvalidDataException error)
+            {
+                throw new FormatException("The compressed MyAnimeList export is invalid.", error);
+            }
+        }
+
+        using var reader = new StreamReader(upload);
+        return await reader.ReadToEndAsync(ct);
     }
 
     public async Task<Result<ImportPreviewResponseDto>> PreviewAsync(ImportPreviewRequest request, CancellationToken ct)
@@ -94,7 +128,7 @@ public sealed class ImportMediaHandler(
                         StatusIds: request.StatusIds,
                         IncludeCustomFolders: request.IncludeCustomFolders,
                         Category: request.Category);
-                    var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, saveDump: false, ct);
+                    var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, request.SaveDump, ct);
                     if (!fetched.TryGetValue(out var mlResult))
                         return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
                     items = mlResult.Items;
@@ -137,7 +171,7 @@ public sealed class ImportMediaHandler(
         }
 
         // For non-SocialLib providers (SocialLib already filters folders during fetch), apply optional list/status filter.
-        if (provider != "mangalib")
+        if (provider != "mangalib" || !string.IsNullOrWhiteSpace(request.Content))
         {
             items = FilterItemsBySelection(items, request.StatusIds, request.SelectedLists);
         }
@@ -339,6 +373,8 @@ public sealed class ImportMediaHandler(
 
         return items.Where(item =>
         {
+            if (item.IsCustomFolder == true && string.Equals(item.SourceProvider, "mangalib", StringComparison.OrdinalIgnoreCase))
+                return true;
             if (allowedStatuses.Count > 0 && allowedStatuses.Contains(item.Status))
                 return true;
             if (allowedNames is not null)
@@ -476,11 +512,8 @@ public sealed class ImportMediaHandler(
 
     public async Task<ImportResultDto> ImportFileAsync(ImportFileRequest request, CancellationToken ct)
     {
-        if (request.File.Length == 0) throw new FormatException("The uploaded file is empty.");
-        if (request.File.Length > 25 * 1024 * 1024) throw new FormatException("The file must be smaller than 25 MB.");
-        using var reader = new StreamReader(request.File.OpenReadStream());
-        var content = await reader.ReadToEndAsync(ct);
         var provider = NormalizeProvider(request.Provider);
+        var content = await ReadImportFileAsync(request.File, provider, ct);
         var items = ParseFileContent(
             provider,
             content,
@@ -1069,7 +1102,8 @@ public sealed class ImportMediaHandler(
         {
             if (totalSitesQueried > 0 && authErrorCount == totalSitesQueried)
             {
-                return Result<SocialLibFetchResult>.Failure(Error.Validation("API SocialLib закрыт защитой Cloudflare или профиль приватный. Воспользуйтесь встроенным быстрым скриптом-сборщиком ниже (работает за 1 секунду прямо из браузера)!"));
+                return Result<SocialLibFetchResult>.Failure(Error.Validation(
+                    "Соединение с SocialLib отклонено или профиль приватный. Подключите аккаунт либо загрузите файл с закладками."));
             }
 
             return Result<SocialLibFetchResult>.Failure(Error.Validation($"У пользователя {userId} не найдено закладок на выбранных сайтах SocialLib."));
@@ -1447,7 +1481,8 @@ public sealed class ImportMediaHandler(
                 {
                     var matchesId = requestedStatusIds.Contains(folder.Id) || (!isCustom && requestedStatusIds.Contains(canonicalId));
                     var matchesName = requestedNames.Contains(folder.Name) || (!isCustom && requestedNames.Contains(GetStandardStatusName(canonicalId)));
-                    if (!matchesId && !matchesName) continue;
+                    var includeUnspecifiedCustomFolder = isCustom && includeCustomFolders && requestedNames.Count == 0;
+                    if (!matchesId && !matchesName && !includeUnspecifiedCustomFolder) continue;
                 }
                 else if (isCustom && !includeCustomFolders)
                 {
@@ -1558,6 +1593,7 @@ public sealed class ImportMediaHandler(
 
         var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
         var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
+        var batchIndex = new LibraryDuplicateIndex();
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();
         var mergedToEnrich = new List<MediaItem>();
@@ -1668,11 +1704,18 @@ public sealed class ImportMediaHandler(
                 else
                 {
                     detection = LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+
+                    // Only exact matches may refer to another row from this import.
+                    if (detection.Status != DuplicateStatusNames.ExactMatch && !explicitMerge)
+                    {
+                        detection = LibraryDuplicateDetector.FindExactBatchMatch(dto, batchIndex) ?? detection;
+                    }
                 }
             }
 
             if (detection.MatchedItem is { } match)
             {
+                var existingMatch = duplicateIndex.ByItemId.ContainsKey(match.Id);
                 var applyFolderList = () =>
                 {
                     if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
@@ -1690,7 +1733,8 @@ public sealed class ImportMediaHandler(
                         HealExisting(match, dto);
                         EnsureLinkedSourceAttached(match, dto);
                         MergeAlternativeTitlesOnly(match, dto);
-                        healedMatches.Add(match);
+                        if (existingMatch) healedMatches.Add(match);
+                        else batchIndex.RefreshSources(match);
                         applyFolderList();
                         duplicateCount++;
                         skippedTitles.Add(dto.Title);
@@ -1711,8 +1755,12 @@ public sealed class ImportMediaHandler(
 
                     SafeMerge(match, dto);
                     ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
-                    healedMatches.Add(match);
-                    mergedToEnrich.Add(match);
+                    if (existingMatch)
+                    {
+                        healedMatches.Add(match);
+                        mergedToEnrich.Add(match);
+                    }
+                    else batchIndex.RefreshSources(match);
                     mergedCount++;
                     applyFolderList();
                     resultItems.Add(new ImportResultItemDto(
@@ -1763,6 +1811,7 @@ public sealed class ImportMediaHandler(
                         LibraryDuplicateDetector.CreateDuplicateConflict(match, dto, detection.Confidence, detection.MatchReason),
                         AppJsonSerializerContext.Default.DuplicateConflictDto);
                     toAdd.Add(conflictItem);
+                    batchIndex.Add(conflictItem);
                     clarificationCount++;
                     if (shouldCreateList && dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName))
                     {
@@ -1786,7 +1835,7 @@ public sealed class ImportMediaHandler(
 
             var item = CreateItem(dto);
             toAdd.Add(item);
-            duplicateIndex.Add(item);
+            batchIndex.Add(item);
             cleanImportedCount++;
             resultItems.Add(new ImportResultItemDto(
                 MediaItemId: item.Id,

@@ -1,10 +1,8 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/serverRestart.svelte.ts`.
-///
-/// $state → Riverpod (serverRestartProvider); fetch+AbortController → dio с
-/// per-probe таймаутами; дедлайны — параметры с дефолтами 1-в-1
-/// (тестируемость; решение #10). Стейт мутится через колбек — провайдер
-/// приложения подключает его в Фазе 5 (SettingsView).
+/// Tracks server restarts with a two-phase probe. Dio timeouts and deadlines
+/// can be overridden in tests.
 library;
+
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -22,10 +20,10 @@ class ServerRestartController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Устанавливает статус перезапуска сервера.
+  /// Sets the current server restart status.
   void setRestarting(bool value) => state = value;
 
-  /// Тест-хук (аналог мутации $state из Svelte).
+  /// Allows tests to set the restart status directly.
   @visibleForTesting
   void setForTest(bool value) => state = value;
 }
@@ -38,14 +36,25 @@ String _probeUrl() =>
 
 Future<bool> _probe(TsundokuApi api, Duration timeout) async {
   try {
-    final response = await api.dio.fetch<dynamic>(RequestOptions(
-      path: _probeUrl(),
-      method: 'GET',
-      // cache: "no-store" — Dio по умолчанию не кэширует.
-      sendTimeout: timeout,
-      receiveTimeout: timeout,
-      validateStatus: (_) => true,
-    ));
+    final cancel = CancelToken();
+    final response = await api.dio
+        .get<dynamic>(
+          _probeUrl(),
+          options: Options(
+            headers: api.authHeaders,
+            sendTimeout: timeout,
+            receiveTimeout: timeout,
+            validateStatus: (_) => true,
+          ),
+          cancelToken: cancel,
+        )
+        .timeout(
+          timeout,
+          onTimeout: () {
+            cancel.cancel();
+            throw TimeoutException('Server restart probe timed out', timeout);
+          },
+        );
     final code = response.statusCode ?? 0;
     return code >= 200 && code < 300;
   } catch (_) {
@@ -55,22 +64,11 @@ Future<bool> _probe(TsundokuApi api, Duration timeout) async {
 
 Future<void> _sleep(Duration duration) => Future<void>.delayed(duration);
 
-/// Survives the backend restart end-to-end and only returns control once the
-/// NEW process is already responding. Two-phase scheme — otherwise there is a
-/// race: the first successful poll could catch the dying old server, the page
-/// would reload too early and collect errors.
-///
-/// Phase 1: wait for the current server to actually go down (connection
-/// refused). If it never goes down within the limit — no restart was
-/// scheduled, reload right away.
-/// Phase 2: wait for the new process to start responding.
-///
-/// The calling modal keeps its loader (saving/isSavingStorage) the whole time;
-/// the reload happens only after this returns — the page starts on a live
-/// server, with no errors.
-///
-/// [onRestartingChange] — мост в `serverRestartProvider` (в приложении
-/// передаётся из виджета через ref, в тестах — счётчик).
+/// Wait for the current process to stop responding before checking the new
+/// process. A successful response from the old process would trigger a
+/// premature reload. If it never stops within the timeout, continue as if no
+/// restart was scheduled. The caller keeps its loading state until this
+/// finishes.
 Future<void> waitForBackendRestart(
   TsundokuApi api,
   bool restartScheduled, {
@@ -111,8 +109,10 @@ Future<void> waitForBackendRestart(
       }
       await _sleep(pollInterval);
     }
-    // The server never came up within 20 s: reload anyway and let the UI show
-    // its own state.
+    throw TimeoutException(
+      'The server did not respond after restarting',
+      upWindow,
+    );
   } finally {
     onRestartingChange?.call(false);
   }

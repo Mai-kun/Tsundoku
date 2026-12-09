@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,8 +33,10 @@ class _FakePlatformService implements PlatformService {
   @override
   Future<({Uint8List bytes, String mimeType})?> pasteImage() async => null;
   @override
-  Future<void> saveFile(
-      {required String suggestedName, required Uint8List bytes}) async {}
+  Future<void> saveFile({
+    required String suggestedName,
+    required Uint8List bytes,
+  }) async {}
   @override
   Future<({String name, Uint8List bytes})?> pickFile() async => null;
   @override
@@ -67,6 +71,13 @@ class _InMemoryConnectionsStorage implements ServerConnectionsStorage {
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  Future<void>? tokenListGate;
+  Future<void>? revokeGate;
+  int get tokenListReads => requests
+      .where(
+        (r) => r.path.endsWith('/api/settings/api-tokens') && r.method == 'GET',
+      )
+      .length;
   String authRequirementMode = 'public_ip_only';
   List<Map<String, dynamic>> tokensList = [
     {
@@ -104,13 +115,14 @@ class _CapturingAdapter implements HttpClientAdapter {
         jsonEncode({'authRequirementMode': authRequirementMode}),
         200,
         headers: {
-          Headers.contentTypeHeader: ['application/json']
+          Headers.contentTypeHeader: ['application/json'],
         },
       );
     }
 
     if (path.contains('/api/settings/api-tokens')) {
       if (options.method == 'GET') {
+        await tokenListGate;
         return ResponseBody.fromString(
           jsonEncode({
             'authRequirementMode': authRequirementMode,
@@ -118,7 +130,7 @@ class _CapturingAdapter implements HttpClientAdapter {
           }),
           200,
           headers: {
-            Headers.contentTypeHeader: ['application/json']
+            Headers.contentTypeHeader: ['application/json'],
           },
         );
       }
@@ -154,7 +166,7 @@ class _CapturingAdapter implements HttpClientAdapter {
           jsonEncode(res),
           200,
           headers: {
-            Headers.contentTypeHeader: ['application/json']
+            Headers.contentTypeHeader: ['application/json'],
           },
         );
       }
@@ -177,22 +189,31 @@ class _CapturingAdapter implements HttpClientAdapter {
             jsonEncode(tokensList[idx]),
             200,
             headers: {
-              Headers.contentTypeHeader: ['application/json']
+              Headers.contentTypeHeader: ['application/json'],
             },
           );
         }
       }
       if (options.method == 'DELETE') {
+        await revokeGate;
         tokensList.removeWhere((t) => path.endsWith('/${t['id']}'));
-        return ResponseBody.fromString('{}', 200, headers: {
-          Headers.contentTypeHeader: ['application/json']
-        });
+        return ResponseBody.fromString(
+          '{}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
       }
     }
 
-    return ResponseBody.fromString('{}', 200, headers: {
-      Headers.contentTypeHeader: ['application/json']
-    });
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -214,9 +235,7 @@ Widget _buildSubject({
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      home: const Scaffold(
-        body: ApiTokensTab(),
-      ),
+      home: const Scaffold(body: ApiTokensTab()),
     ),
   );
 }
@@ -235,8 +254,73 @@ void main() {
     platformService = prevPlatform;
   });
 
-  testWidgets('ApiTokensTab renders tokens list with permission badges',
-      (tester) async {
+  testWidgets('a slow token list does not block the authorization policy', (
+    tester,
+  ) async {
+    final listGate = Completer<void>();
+    final adapter = _CapturingAdapter()..tokenListGate = listGate.future;
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byKey(const ValueKey('auth-policy-disabled')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(adapter.authRequirementMode, 'disabled');
+    expect(find.text('Home Assistant'), findsNothing);
+
+    listGate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Home Assistant'), findsOneWidget);
+  });
+
+  testWidgets('a late token response cannot replace the current server list', (
+    tester,
+  ) async {
+    final oldList = Completer<void>();
+    final oldServer = _CapturingAdapter()..tokenListGate = oldList.future;
+    final newServer = _CapturingAdapter();
+    newServer.tokensList.single['name'] = 'Remote integration';
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWith((ref) {
+          final url = ref.watch(apiBaseUrlProvider);
+          final dio = Dio(BaseOptions(baseUrl: url));
+          dio.httpClientAdapter = url == 'https://remote.example'
+              ? newServer
+              : oldServer;
+          return TsundokuApi(dio);
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          home: const Scaffold(body: ApiTokensTab()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(oldServer.tokenListReads, 1);
+    container.read(apiBaseUrlProvider.notifier).set('https://remote.example');
+    await tester.pumpAndSettle();
+    expect(find.text('Remote integration'), findsOneWidget);
+
+    oldList.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Remote integration'), findsOneWidget);
+    expect(find.text('Home Assistant'), findsNothing);
+  });
+
+  testWidgets('ApiTokensTab renders tokens list with permission badges', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -252,8 +336,9 @@ void main() {
     expect(find.text('Сгенерировать новый токен'), findsOneWidget);
   });
 
-  testWidgets('ApiTokensTab switches all 4 authRequirementMode options',
-      (tester) async {
+  testWidgets('ApiTokensTab switches all 4 authRequirementMode options', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -261,129 +346,166 @@ void main() {
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
 
-    for (final mode in ['disabled', 'external_only', 'always', 'public_ip_only']) {
+    for (final mode in [
+      'disabled',
+      'external_only',
+      'always',
+      'public_ip_only',
+    ]) {
       await tester.tap(find.byKey(ValueKey('auth-policy-$mode')));
       await tester.pumpAndSettle();
       expect(adapter.authRequirementMode, mode);
     }
 
     final policyPutPayloads = adapter.requests
-        .where((r) => r.path.contains('/api/settings/auth-policy') && r.method == 'PUT')
+        .where(
+          (r) =>
+              r.path.contains('/api/settings/auth-policy') && r.method == 'PUT',
+        )
         .map((r) => (r.data as Map)['authRequirementMode'])
         .toList();
-    expect(policyPutPayloads,
-        ['disabled', 'external_only', 'always', 'public_ip_only']);
+    expect(policyPutPayloads, [
+      'disabled',
+      'external_only',
+      'always',
+      'public_ip_only',
+    ]);
   });
 
   testWidgets(
-      'ApiTokensTab creates read-only token scoped to media (allow_list)',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    'ApiTokensTab creates read-only token scoped to media (allow_list)',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Сгенерировать новый токен'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Сгенерировать новый токен'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Новый токен доступа'), findsOneWidget);
+      expect(find.text('Новый токен доступа'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'Media Widget');
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Media Widget');
+      await tester.pumpAndSettle();
 
-    // Disable write & delete -> read-only
-    await tester.tap(find.text('Запись и редактирование (POST / PUT / PATCH)'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Удаление (DELETE)'));
-    await tester.pumpAndSettle();
+      // Disable write & delete -> read-only
+      await tester.tap(
+        find.text('Запись и редактирование (POST / PUT / PATCH)'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удаление (DELETE)'));
+      await tester.pumpAndSettle();
 
-    // Select "Только выбранные" (allow_list)
-    await tester.tap(find.text('Только выбранные'));
-    await tester.pumpAndSettle();
+      // Select "Только выбранные" (allow_list)
+      await tester.tap(find.text('Только выбранные'));
+      await tester.pumpAndSettle();
 
-    // Select "Медиатека (media)"
-    await tester.tap(find.text('Медиатека (media)'));
-    await tester.pumpAndSettle();
+      // Select "Медиатека (media)"
+      await tester.tap(find.text('Медиатека (media)'));
+      await tester.pumpAndSettle();
 
-    // Submit
-    final generateBtn = find.text('Сгенерировать');
-    await tester.ensureVisible(generateBtn);
-    await tester.tap(generateBtn);
-    await tester.pumpAndSettle();
+      // Submit
+      final generateBtn = find.text('Сгенерировать');
+      await tester.ensureVisible(generateBtn);
+      final expiration = find.byType(TextField).at(1);
+      await tester.enterText(expiration, '7 days');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(generateBtn);
+      await tester.tap(generateBtn);
+      await tester.pumpAndSettle();
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      await tester.enterText(expiration, '');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(generateBtn);
 
-    final postReq = adapter.requests.firstWhere(
-      (r) => r.path.contains('/api/settings/api-tokens') && r.method == 'POST',
-    );
-    expect(postReq.data, {
-      'name': 'Media Widget',
-      'expiresInDays': null,
-      'canRead': true,
-      'canWrite': false,
-      'canDelete': false,
-      'endpointRuleMode': 'allow_list',
-      'endpointScopes': ['media'],
-    });
+      final metadataGate = Completer<void>();
+      adapter.tokenListGate = metadataGate.future;
+      await tester.tap(generateBtn);
+      await tester.pumpAndSettle();
 
-    // Reveal dialog
-    expect(find.text('tsu_new_secret1234567890abcdef'), findsOneWidget);
-    await tester.tap(find.text('Скопировать'));
-    await tester.pumpAndSettle();
-    expect(fakePlatform.copiedText, 'tsu_new_secret1234567890abcdef');
+      final postReq = adapter.requests.firstWhere(
+        (r) =>
+            r.path.contains('/api/settings/api-tokens') && r.method == 'POST',
+      );
+      expect(postReq.data, {
+        'name': 'Media Widget',
+        'expiresInDays': null,
+        'canRead': true,
+        'canWrite': false,
+        'canDelete': false,
+        'endpointRuleMode': 'allow_list',
+        'endpointScopes': ['media'],
+      });
 
-    await tester.tap(find.text('Я сохранил токен'));
-    await tester.pumpAndSettle();
+      // Reveal dialog
+      expect(find.text('tsu_new_secret1234567890abcdef'), findsOneWidget);
+      await tester.tap(find.text('Скопировать'));
+      await tester.pumpAndSettle();
+      expect(fakePlatform.copiedText, 'tsu_new_secret1234567890abcdef');
 
-    expect(find.text('Media Widget'), findsOneWidget);
-    expect(find.text('Чтение'), findsOneWidget);
-    expect(find.text('Только: Медиатека'), findsOneWidget);
-  });
+      await tester.tap(find.text('Я сохранил токен'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Media Widget'), findsOneWidget);
+      expect(find.text('Чтение'), findsOneWidget);
+      expect(find.text('Только: Медиатека'), findsOneWidget);
+      metadataGate.complete();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets(
-      'ApiTokensTab edits existing token permissions via PUT (deny_list: settings)',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    'ApiTokensTab edits existing token permissions via PUT (deny_list: settings)',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('edit-token-tok-1')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-token-tok-1')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Настроить права токена'), findsOneWidget);
+      expect(find.text('Настроить права токена'), findsOneWidget);
 
-    await tester.tap(find.text('Все, кроме выбранных'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Все, кроме выбранных'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Настройки (settings)'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки (settings)'));
+      await tester.pumpAndSettle();
 
-    final saveBtn = find.text('Сохранить права');
-    await tester.ensureVisible(saveBtn);
-    await tester.tap(saveBtn);
-    await tester.pumpAndSettle();
+      final saveBtn = find.text('Сохранить права');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
 
-    final putReq = adapter.requests.firstWhere(
-      (r) => r.path.contains('/api/settings/api-tokens/tok-1') && r.method == 'PUT',
-    );
-    expect(putReq.data, {
-      'name': 'Home Assistant',
-      'canRead': true,
-      'canWrite': true,
-      'canDelete': true,
-      'endpointRuleMode': 'deny_list',
-      'endpointScopes': ['settings'],
-    });
+      final putReq = adapter.requests.firstWhere(
+        (r) =>
+            r.path.contains('/api/settings/api-tokens/tok-1') &&
+            r.method == 'PUT',
+      );
+      expect(putReq.data, {
+        'name': 'Home Assistant',
+        'canRead': true,
+        'canWrite': true,
+        'canDelete': true,
+        'endpointRuleMode': 'deny_list',
+        'endpointScopes': ['settings'],
+      });
 
-    expect(find.text('Кроме: Настройки'), findsOneWidget);
-  });
+      expect(find.text('Кроме: Настройки'), findsOneWidget);
+      expect(adapter.tokenListReads, 1);
+    },
+  );
 
-  testWidgets('ApiTokensTab revokes token after confirm dialog',
-      (tester) async {
-    final adapter = _CapturingAdapter();
+  testWidgets('ApiTokensTab revokes token after confirm dialog', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final adapter = _CapturingAdapter()..revokeGate = gate.future;
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -397,77 +519,94 @@ void main() {
 
     final revokeBtn = find.widgetWithText(ElevatedButton, 'Отозвать');
     await tester.tap(revokeBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final revoke = find.byKey(const ValueKey('revoke-token-tok-1'));
+    expect(tester.widget<IconButton>(revoke).onPressed, isNull);
+    expect(find.text('Home Assistant'), findsOneWidget);
+    gate.complete();
     await tester.pumpAndSettle();
 
     expect(
-      adapter.requests.any((r) =>
-          r.path.contains('/api/settings/api-tokens/tok-1') &&
-          r.method == 'DELETE'),
+      adapter.requests.any(
+        (r) =>
+            r.path.contains('/api/settings/api-tokens/tok-1') &&
+            r.method == 'DELETE',
+      ),
       isTrue,
     );
+    expect(adapter.tokenListReads, 1);
+    expect(find.text('Home Assistant'), findsNothing);
   });
 
   testWidgets(
-      'ApiTokensTab prevents self-lockout when enabling always without active profile token',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    final storage = _InMemoryConnectionsStorage(
-      const ServerConnectionsData(
-        activeProfileId: 'local-auto',
-        profiles: [
-          ServerProfile(
-            id: 'local-auto',
-            name: 'Локальный сервер',
-            url: 'http://127.0.0.1:5000',
-            apiToken: null,
-            isLocalAuto: true,
+    'ApiTokensTab prevents self-lockout when enabling always without active profile token',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      final storage = _InMemoryConnectionsStorage(
+        const ServerConnectionsData(
+          activeProfileId: 'local-auto',
+          profiles: [
+            ServerProfile(
+              id: 'local-auto',
+              name: 'Локальный сервер',
+              url: 'http://127.0.0.1:5000',
+              apiToken: null,
+              isLocalAuto: true,
+            ),
+          ],
+        ),
+      );
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(
+            TsundokuApi(Dio()..httpClientAdapter = adapter),
+          ),
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async =>
+                  const ServerPingResult(ServerPingStatus.online),
+            ),
           ),
         ],
-      ),
-    );
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(serverConnectionsProvider.notifier)
+          .resolveStartup(cliUrl: 'http://127.0.0.1:5000');
 
-    final container = ProviderContainer(
-      overrides: [
-        apiClientProvider.overrideWithValue(
-            TsundokuApi(Dio()..httpClientAdapter = adapter)),
-        serverConnectionsProvider.overrideWith(
-          () => ServerConnectionsController(
-            storage: storage,
-            pinger: (_, {apiToken}) async =>
-                const ServerPingResult(ServerPingStatus.online),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(body: ApiTokensTab()),
           ),
         ),
-      ],
-    );
-    addTearDown(container.dispose);
-    await container
-        .read(serverConnectionsProvider.notifier)
-        .resolveStartup(cliUrl: 'http://127.0.0.1:5000');
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const Scaffold(body: ApiTokensTab()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('auth-policy-always')));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('auth-policy-always')));
-    await tester.pumpAndSettle();
+      expect(find.text('В профиле нет API-токена'), findsOneWidget);
+      await tester.tap(find.text('Создать токен и привязать к профилю'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('В профиле нет API-токена'), findsOneWidget);
-    await tester.tap(find.text('Создать токен и привязать к профилю'));
-    await tester.pumpAndSettle();
-
-    expect(adapter.authRequirementMode, 'always');
-    expect(storage.stored?.profiles.first.apiToken,
-        'tsu_new_secret1234567890abcdef');
-    expect(container.read(apiTokenProvider), 'tsu_new_secret1234567890abcdef');
-    expect(find.text('tsu_new_secret1234567890abcdef'), findsOneWidget);
-  });
+      expect(adapter.authRequirementMode, 'always');
+      expect(
+        storage.stored?.profiles.first.apiToken,
+        'tsu_new_secret1234567890abcdef',
+      );
+      expect(
+        container.read(apiTokenProvider),
+        'tsu_new_secret1234567890abcdef',
+      );
+      expect(find.text('tsu_new_secret1234567890abcdef'), findsOneWidget);
+    },
+  );
 }

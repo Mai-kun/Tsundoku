@@ -1,18 +1,16 @@
-/// 1:1 port of `mediatracker-ui/src/app/tokens.css`.
-///
-/// Semantic primitives — the single source of truth for surface/border/text/
-/// accent colors. `tsundoku_theme.dart` собирает из них `ThemeData`; будущая
-/// тема переопределяет только этот блок (аналог `html[data-theme="..."]`).
+/// Semantic color tokens for surfaces, borders, copy, and accents. The theme
+/// builder consumes these tokens so themes can be changed without touching
+/// widgets.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Группа accent/border/surface/text одного внешнего источника
-/// (import-провайдеры + список источников в настройках).
+/// Accent, border, surface, and text colors for an import provider or source.
 @immutable
 class ImportSourceTheme {
   final Color accent;
-  /// The accent dimmed for large CTA fills (есть только у MangaLib/SocialLib).
+  /// Dimmed accent for large buttons, currently used by MangaLib and
+  /// SocialLib.
   final Color? accentDim;
   final Color border;
   final Color surface;
@@ -50,13 +48,13 @@ class ImportSourceTheme {
   int get hashCode => Object.hash(accent, accentDim, border, surface, text);
 }
 
-/// Каноничные брендовые оттенки бейджей источников (Related-таб, поиск).
+/// Brand colors for source badges in search and related titles.
 @immutable
 class BadgeSourceTheme {
   final Color color;
   final Color surface;
   final Color border;
-  /// Есть только у Shikimori.
+  /// Optional color used by Shikimori.
   final Color? borderSubtle;
   final Color? text;
 
@@ -94,8 +92,7 @@ class BadgeSourceTheme {
   int get hashCode => Object.hash(color, surface, border, borderSubtle, text);
 }
 
-/// Все CSS-переменные `tokens.css` ([data-theme="obsidian"]) как
-/// `ThemeExtension<TsundokuTheme>`.
+/// Semantic tokens for the Obsidian theme.
 @immutable
 class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   // --- Surfaces (Steam Deck Dark base) ---
@@ -111,6 +108,9 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   // --- Borders ---
   final Color borderSubtle;
   final Color borderStrong;
+
+  /// The stronger edge tint uses two layers of the hover surface color.
+  Color get borderHover => Color.alphaBlend(bgHover, bgHover);
 
   // --- Text ---
   final Color textPrimary;
@@ -247,7 +247,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     required this.badgeIgdb,
   });
 
-  /// Значения `:root` / `[data-theme="obsidian"]` — 1-в-1 из tokens.css.
+  /// Default Obsidian values.
   static const TsundokuTheme obsidian = TsundokuTheme(
     // --- Surfaces ---
     bgCanvas: Color(0xFF0D0F14),
@@ -255,7 +255,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     bgCard: Color(0xFF151A26),
     bgElevated: Color(0xFF171B24),
     bgOverlay: Color(0xFF181B24),
-    bgHover: Color.fromRGBO(255, 255, 255, 0.06),
+    bgHover: Color(0x40516E96),
     bgActive: Color.fromRGBO(255, 255, 255, 0.1),
     // --- Borders ---
     borderSubtle: Color.fromRGBO(255, 255, 255, 0.06),
@@ -479,14 +479,13 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     ),
   );
 
-  /// Доступные темы (аналог `[data-theme="..."]`); будущая тема добавляется
-  /// сюда без изменения потребляемого кода.
+  /// Available theme variants.
   static const Map<String, TsundokuTheme> themes = <String, TsundokuTheme>{
     'obsidian': obsidian,
   };
 
-  /// Per-field copyWith не используется (тема мержится целиком через lerp —
-  /// YAGNI); контракт SDK — копия без замен = this.
+  /// Copies without overrides can return this immutable theme. Theme
+  /// transitions use lerp.
   @override
   ThemeExtension<TsundokuTheme> copyWith() => this;
 
@@ -568,11 +567,11 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
     );
   }
 
-  /// Доступ к теме по цепочке `Theme.of(context).extension<TsundokuTheme>()!`.
+  /// Looks up the theme extension on the nearest material theme.
   static TsundokuTheme of(BuildContext context) =>
       Theme.of(context).extension<TsundokuTheme>() ?? obsidian;
 
-  /// Фирменная тема источника/провайдера (импорт + карточки в источниках) 1-в-1 со Svelte tokens.css.
+  /// Provider colors for import and source cards.
   ImportSourceTheme sourceTheme(String sourceId) {
     switch (sourceId.toLowerCase().trim()) {
       case 'anilist':
@@ -699,7 +698,8 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
 
   @override
   int get hashCode => Object.hash(
-      // Object.hash принимает до 20 аргументов — группируем вложенно.
+      // Split hashing across groups because Object.hash accepts at most 20
+      // arguments.
       Object.hash(bgCanvas, bgSurface, bgCard, bgElevated, bgOverlay, bgHover,
           bgActive, borderSubtle, borderStrong, textPrimary, textSecondary,
           textMuted, accent, accentHover, accentSoft, accentBright,

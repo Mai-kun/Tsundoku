@@ -23,6 +23,7 @@ using MediaTracker.Server.SelfChecks;
 using Dapper;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.HttpOverrides;
 
 using Microsoft.Extensions.FileProviders;
 using Serilog;
@@ -80,8 +81,14 @@ if (!exportMode)
 }
 
 var isContainer = CommandLineOptions.IsRunningInContainer;
+var listenUrl = exportMode
+    ? "http://127.0.0.1:0"
+    : options.GetListenUrls(isContainer, Environment.GetEnvironmentVariable("ASPNETCORE_URLS"));
+var localServerUrl = CommandLineOptions.GetClientUrl(listenUrl);
 
 var builder = WebApplication.CreateSlimBuilder(args);
+// Forwarding is configured below with an explicit proxy allowlist.
+builder.Configuration["ForwardedHeaders_Enabled"] = "false";
 var isDevelopment = builder.Environment.IsDevelopment() || options.IsDevMode;
 if (options.IsDevMode)
 {
@@ -126,9 +133,7 @@ var fileLockGuard = new FileLockGuard(appPaths);
 appPaths.LockGuard = fileLockGuard;
 
 // Links for the tray menu, the launcher and /api/system/* endpoints.
-var links = new DesktopLinks(
-    UiUrl: $"http://127.0.0.1:{options.EffectivePort}",
-    LogsUrl: $"http://127.0.0.1:{options.EffectivePort}/api/logs/latest");
+var links = new DesktopLinks(localServerUrl);
 
 // Desktop shell: tray icon + automatic browser window, unless running as a service.
 var enableDesktopShell = !options.IsHeadless && !isContainer && !exportMode;
@@ -201,23 +206,8 @@ try
 
     builder.Host.UseSerilog();
 
-    var effectiveHost = string.IsNullOrWhiteSpace(options.Host) && isContainer
-        ? "0.0.0.0"
-        : options.EffectiveHost;
-
-    var listenUrl = exportMode
-        // Эфемерный loopback-порт: не пересекается с работающим приложением, живёт секунды.
-        ? "http://127.0.0.1:0"
-        : options.Port is null
-          && options.Host is null
-          && !options.NoUi
-          && !options.IsHeadless
-          && !isContainer
-          && Environment.GetEnvironmentVariable("ASPNETCORE_URLS") is { Length: > 0 } envUrls
-            ? envUrls
-            : $"http://{effectiveHost}:{options.EffectivePort}";
-
     builder.WebHost.UseUrls(listenUrl);
+    builder.WebHost.UseKestrelHttpsConfiguration();
 
     // Localhost-only UI: HTTP/1.1 is all the desktop shell speaks, so HTTP/2 and HTTP/3
     // negotiation only added handshake paths (and binary size) nobody could use.
@@ -347,16 +337,18 @@ try
         ]);
     });
 
-    builder.Services.AddCors(options =>
+    var allowedOrigins = (Environment.GetEnvironmentVariable("TSUNDOKU_ALLOWED_ORIGINS") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    if (allowedOrigins.Length > 0)
     {
-        options.AddPolicy(
-            "DevCorsPolicy",
-            policy =>
-            {
-                policy.SetIsOriginAllowed(_ => true).AllowAnyHeader().AllowAnyMethod();
-            }
-        );
-    });
+        builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
+            policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    }
+
+    var trustedProxyAddresses = (Environment.GetEnvironmentVariable("TSUNDOKU_TRUSTED_PROXIES") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(IPAddress.Parse)
+        .ToArray();
 
     builder.Services.AddMemoryCache();
 
@@ -452,14 +444,61 @@ try
 
     app.UseExceptionHandler();
 
-    app.UseCors("DevCorsPolicy");
-
-    if (isDevelopment)
+    if (trustedProxyAddresses.Length > 0)
     {
-        app.MapOpenApi();
+        var forwarded = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = trustedProxyAddresses.Length,
+        };
+        forwarded.KnownProxies.Clear();
+        forwarded.KnownIPNetworks.Clear();
+        foreach (var address in trustedProxyAddresses)
+        {
+            forwarded.KnownProxies.Add(address);
+        }
+        app.UseForwardedHeaders(forwarded);
+    }
+
+    if (allowedOrigins.Length > 0)
+    {
+        app.UseCors();
+    }
+    app.Use(async (context, next) =>
+    {
+        var origin = context.Request.Headers.Origin.ToString();
+        if (origin.Length > 0 && context.Request.Path.StartsWithSegments("/api")
+            && !string.Equals(origin, $"{context.Request.Scheme}://{context.Request.Host}", StringComparison.OrdinalIgnoreCase)
+            && !allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        await next(context);
+    });
+
+    var bundledOpenApi = new[]
+    {
+        Path.Combine(AppContext.BaseDirectory, "openapi.json"),
+        Path.Combine(AppContext.BaseDirectory, "..", "openapi.json"),
+        Path.Combine(AppPaths.GetAppDirectory(), "openapi.json"),
+    }.Select(Path.GetFullPath).FirstOrDefault(File.Exists);
+    if (isDevelopment || bundledOpenApi is not null)
+    {
+        if (isDevelopment)
+        {
+            app.MapOpenApi();
+        }
+        else
+        {
+            app.MapGet("/openapi/v1.json", () => Results.File(bundledOpenApi!, "application/json"))
+                .ExcludeFromDescription();
+        }
         app.UseOpenApiUi(config => config.OpenApiSpecPath = "/openapi/v1.json");
         app.MapGet("/api/docs", () => Results.Redirect("/openapi-ui")).ExcludeFromDescription();
     }
+
+    app.UseMiddleware<ApiKeyAuthMiddleware>();
 
     // Per-title assets: data/media/{mediaId}/cover/{original,thumb}.webp. Legacy /covers stays mounted
     // below so rows saved before this layout keep resolving their stored URL.
@@ -470,7 +509,7 @@ try
             RequestPath = "/media-assets",
             OnPrepareResponse = context =>
                 context.Context.Response.Headers.CacheControl =
-                    "public, max-age=31536000, immutable",
+                    "private, max-age=31536000, immutable",
         }
     );
 
@@ -481,23 +520,16 @@ try
             RequestPath = "/covers",
             OnPrepareResponse = context =>
                 context.Context.Response.Headers.CacheControl =
-                    "public, max-age=31536000, immutable",
+                    "private, max-age=31536000, immutable",
         }
     );
-
-    app.UseMiddleware<ApiKeyAuthMiddleware>();
 
     // Heartbeats only from requests that survived auth, so stray scanners cannot keep the
     // desktop backend awake forever.
     app.UseMiddleware<IdleDetectionMiddleware>();
 
     MapAllEndpoints(app, links, appPaths);
-
-    app.MapFallback(context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status404NotFound;
-        return Task.CompletedTask;
-    });
+    app.MapGet("/healthz", () => Results.NoContent()).ExcludeFromDescription();
 
     Log.Information(
         "Tsundoku starting. .NET Version: {DotNetVersion}, OS: {OSDescription}, Server Address: {ServerAddress}, Shell: {ShellMode}",
@@ -509,7 +541,10 @@ try
     // Headless Kestrel service: kick off the backfill concurrently instead of blocking startup.
     StartBackgroundFranchiseBackfill(app);
     StartBackgroundOfflineDatabaseImports(app);
-    StartBackgroundSessionPickup(app);
+    if (enableDesktopShell)
+    {
+        StartBackgroundSessionPickup(app);
+    }
 
     // Разовый старт-трим: старт тратит ~20 МБ на регистрацию DI, инициализацию Kestrel и чтение
     // схемы БД. Через 3 секунды после запуска (когда UI уже открыт и прогрет) этот буфер
@@ -533,7 +568,7 @@ try
 
     app.Lifetime.ApplicationStopping.Register(() =>
     {
-        AppPaths.RemoveServerInstance(Environment.ProcessId);
+        AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);
         fileLockGuard.Dispose();
     });
     // The app window must never outlive the server: a kill/crash would otherwise leave an
@@ -550,24 +585,22 @@ try
     {
         await app.StartAsync();
         var boundAddress = app.Urls.FirstOrDefault() ?? listenUrl;
-        var actualPort = Uri.TryCreate(
-            boundAddress.Replace("://*:", "://127.0.0.1:", StringComparison.Ordinal)
-                .Replace("://0.0.0.0:", "://127.0.0.1:", StringComparison.Ordinal),
-            UriKind.Absolute,
-            out var parsedBound) && parsedBound.Port > 0
-            ? parsedBound.Port
-            : options.EffectivePort;
-
-        AppPaths.WriteServerInstance(actualPort);
-        Console.WriteLine($"Tsundoku API server listening at http://{effectiveHost}:{actualPort} (local: http://127.0.0.1:{actualPort})");
-        Log.Information("Tsundoku API server listening at {Address} (local: http://127.0.0.1:{Port})", boundAddress, actualPort);
+        links.UiUrl = CommandLineOptions.GetClientUrl(boundAddress);
+        AppPaths.WriteServerInstance(links.UiUrl, paths: [appPaths.ServerInstanceFilePath]);
+        if (enableDesktopShell && options.EffectivePort > 0)
+        {
+            _ = SingleInstanceService.ListenForActivationAsync(
+                options.EffectivePort, () => BrowserLauncher.OpenUrl(links.UiUrl), app.Lifetime.ApplicationStopping);
+        }
+        Console.WriteLine($"Tsundoku API server listening at {boundAddress} ({links.UiUrl})");
+        Log.Information("Tsundoku API server listening at {Address} ({ClientUrl})", boundAddress, links.UiUrl);
 
         await windowLaunch;
 
         if (deferredWindow)
         {
             // --port 0: the bound port is only known now, so this run launches sequentially.
-            BrowserLauncher.OpenUrl($"http://127.0.0.1:{actualPort}");
+            BrowserLauncher.OpenUrl(links.UiUrl);
         }
 
         await app.WaitForShutdownAsync();
@@ -583,7 +616,7 @@ try
 }
 finally
 {
-    AppPaths.RemoveServerInstance(Environment.ProcessId);
+    AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);
     fileLockGuard.Dispose();
     Log.CloseAndFlush();
     SingleInstanceService.ReleaseLock();

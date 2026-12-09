@@ -1,12 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/GoalsView.svelte`.
-///
-/// Экран целей и вызовов:
-/// - Шапка: кольцевой индикатор общего прогресса (`_GoalSummaryRing`),
-///   переключатель годов (предыдущий, текущий, следующий), кнопка «Новая цель»
-/// - Сетка карточек `GoalCard` (1-3 колонки адаптивно)
-/// - Стейты: загрузка, ошибка, пустое состояние («На этот год целей пока нет»)
-/// - Хинт внизу: «Завершайте тайтлы — прогресс обновится сам»
-/// - Интеграция с `CreateGoalModal` и подтверждение удаления цели через `confirmAction`
+/// Displays yearly goals and lets the user create or remove them.
 library;
 
 import 'dart:math' as math;
@@ -18,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/goals/create_goal_modal.dart';
 import '../shared/api/api.dart';
 import '../shared/i18n/index.dart';
+import '../shared/ui/modal.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
 import '../shared/ui/confirm_dialog.dart';
@@ -191,13 +184,15 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
         ),
 
         // ── Modal ──────────────────────────────────────────────────
-        if (_isCreateOpen)
-          CreateGoalModal(
+        TsundokuOverlayModal(
+          isOpen: _isCreateOpen,
+          modal: CreateGoalModal(
             isOpen: _isCreateOpen,
             year: _year,
             onClose: () => setState(() => _isCreateOpen = false),
             onCreated: _onGoalCreated,
           ),
+        ),
       ],
     );
   }

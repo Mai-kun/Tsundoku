@@ -19,7 +19,7 @@ String? buildSourceUrl(String source, String externalId,
     {String? mediaType}) {
   final key = source.toLowerCase();
   final id = Uri.encodeComponent(externalId.trim());
-  // OpenLibrary использует сырой путь (starts-with '/' — путь целиком).
+  // OpenLibrary expects the complete path when the ID starts with a slash.
   final rawId = externalId.trim();
   if (id.isEmpty) return null;
 
@@ -31,10 +31,8 @@ String? buildSourceUrl(String source, String externalId,
   if (key.contains('mangalib')) return 'https://mangalib.me/ru/$id';
   if (key.contains('ranobelib')) return 'https://ranobelib.me/ru/$id';
   if (key.contains('animelib')) {
-    // 🐛 Баг исходника Svelte #2 (см. FLUTTER_MIGRATION.md «Лог багов»):
-    // в TS сюда уходил уже encodeURIComponent-нутый id, и зачистка
-    // префикса "ru/anime/" не срабатывала → двойное кодирование
-    // (ru%252F...). Исправлено: передаётся сырой id.
+    // Strip the regional path prefix before encoding the ID. Encoding first
+    // would double-escape the slash.
     return buildAnimelibUrl(rawId);
   }
   if (key.contains('slashlib')) return 'https://slashlib.me/ru/$id';

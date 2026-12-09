@@ -1,9 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/utils/appExit.ts`.
-///
-/// window.close()/document.body.innerHTML — браузерные API; в Flutter они
-/// заменяются инъекцией колбеков (закрытие окна — window_manager/трей за
-/// платформенным фасадом, «stopped screen» — экран-заглушка AppShell;
-/// решение #13). Логика и тайминги (400ms) сохранены 1-в-1.
+/// Handles app exit through platform callbacks. If the platform refuses to
+/// close, the app displays a stopped screen after 400 milliseconds.
 library;
 
 import 'dart:async';
@@ -11,8 +7,7 @@ import 'dart:async';
 import '../i18n/index.dart';
 import '../api/api.dart';
 
-/// «Экран остановки», показываемый когда браузер/платформа отказался
-/// закрывать окно: заголовок и описание из i18n (closeAppModal).
+/// Localized copy for the stopped screen shown when the window stays open.
 class StoppedScreenText {
   final String title;
   final String description;
@@ -30,17 +25,21 @@ class AppExit {
   Future<void> exitApp({
     required Future<void> Function() closeWindow,
     required void Function(StoppedScreenText text) showStoppedScreen,
-    /// Аналог проверки `window.closed` через 400ms: если окно закрылось —
-    /// stopped screen не нужен. В приложении — PlatformService-фасад.
+    /// Show the stopped screen after 400 milliseconds only if the window did
+    /// not close.
     bool Function()? isWindowClosed,
     Locale locale = Locale.ru,
+    bool shutdownServer = true,
   }) async {
-    try {
-      await api.shutdownApp();
-    } catch (_) {
-      // The server may already be down; still close the window.
+    if (shutdownServer) {
+      try {
+        await api.shutdownApp();
+      } catch (_) {
+        // The server may already be down; still close the window.
+      }
     }
     await closeWindow();
+    if (!shutdownServer) return;
     Timer(const Duration(milliseconds: 400), () {
       final closed = isWindowClosed?.call() ?? false;
       if (!closed) {

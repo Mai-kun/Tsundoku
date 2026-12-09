@@ -142,7 +142,7 @@ public static class MediaItemFactory
             !string.IsNullOrWhiteSpace(request.ReleaseStatus)
                 ? request.ReleaseStatus
                 : ReleaseStatusRules.FromDates(request.ReleaseDate, request.EndDate));
-        item.Genres = GenreNormalizer.NormalizeToCommaString(request.Genres);
+        item.Genres = GenreNormalizer.StoreLibraryGenres(request.Genres);
         item.Tags = request.Tags;
         item.UnlockedAchievements = request.UnlockedAchievements;
         item.UserPlatform = request.UserPlatform;

@@ -65,6 +65,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Просмотрено'), findsOneWidget);
     expect(find.text('Брошено'), findsOneWidget);
+    final trigger = tester.getRect(find.text('В список'));
+    final child = tester.getRect(find.text('Просмотрено'));
+    expect(child.left, greaterThan(trigger.right));
+    expect(child.top, closeTo(trigger.top, 8));
+  });
+
+  testWidgets('у правого края подменю открывается слева и остаётся доступным',
+      (tester) async {
+    var selected = false;
+    await pumpMenu(tester, x: 780, y: 580, items: [
+      MenuItem(id: 'status', label: 'Статус', children: [
+        MenuItem(id: 'done', label: 'Готово', action: () => selected = true),
+      ]),
+    ]);
+    await tester.tap(find.text('Статус'));
+    await tester.pumpAndSettle();
+
+    final trigger = tester.getRect(find.text('Статус'));
+    final child = tester.getRect(find.text('Готово'));
+    expect(child.right, lessThan(trigger.left));
+    expect(child.left, greaterThanOrEqualTo(0));
+    expect(child.bottom, lessThanOrEqualTo(600));
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle();
+    expect(selected, isTrue);
+    expect(find.text('Статус'), findsNothing);
   });
 
   testWidgets('hold-to-delete item: лейбл по умолчанию, не завершается без холда',

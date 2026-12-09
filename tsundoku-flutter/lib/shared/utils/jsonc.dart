@@ -1,24 +1,19 @@
-/// Чистый парсер JSONC (JSON with Comments) на базе `dart:convert`.
-///
-/// Убирает `//` и `/* … */` комментарии (только вне строковых литералов —
-/// `"http://127.0.0.1:2080"` остаётся нетронутым) и висячие запятые перед
-/// `]`/`}`, затем разбирает результат через `jsonDecode`. Без внешних пакетов.
+/// Decodes JSONC with dart:convert. Comments and trailing commas are removed
+/// outside strings, leaving text such as URLs intact.
 library;
 
 import 'dart:convert';
 
-/// Разбирает JSONC-текст в Dart-структуру или кидает [FormatException]
-/// (из jsonDecode) на некорректном JSON.
+/// Decodes JSONC or throws [FormatException] for invalid JSON.
 dynamic parseJsonc(String raw) => jsonDecode(stripJsoncSyntax(raw));
 
-/// Убирает комментарии и висячие запятые, сохраняя содержимое строк.
+/// Removes comments and trailing commas without changing strings.
 String stripJsoncSyntax(String raw) {
   final out = StringBuffer();
   var inString = false;
   var inLineComment = false;
   var inBlockComment = false;
-  // Запятая, чья судьба решится следующим токеном: перед закрывающей скобкой
-  // она висячая (исчезает), перед обычным токеном — обязана остаться.
+  // Hold a comma until the next token determines whether to keep it.
   var pendingComma = false;
   var pendingSpace = false;
 
@@ -47,7 +42,7 @@ String stripJsoncSyntax(String raw) {
       if (ch == '*' && next == '/') {
         inBlockComment = false;
         i++;
-        pendingSpace = true; // /* a */1 → 1 (нужен разделитель)
+        pendingSpace = true; // Prevent a removed comment from joining tokens.
       }
       continue;
     }
@@ -91,7 +86,7 @@ String stripJsoncSyntax(String raw) {
       continue;
     }
     if (ch == '}' || ch == ']') {
-      // Висячая запятая перед закрывающей скобкой просто исчезает.
+      // Discard commas immediately before a closing bracket or brace.
       pendingComma = false;
       pendingSpace = false;
       out.write(ch);

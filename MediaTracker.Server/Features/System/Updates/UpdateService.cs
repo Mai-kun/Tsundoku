@@ -159,14 +159,12 @@ public sealed class UpdateService(
         var latestVersion = AppVersion.ParseComparable(release.tag_name);
         var isUpdateAvailable = latestVersion > currentVersion;
 
-        // When the installed binary is newer than or equal to /releases/latest (e.g., local build
-        // vs an older tag), try fetching the release matching the installed version so Changelog
-        // displays the current release's own notes instead of an older version's notes.
-        var changelogRelease = release;
+        // A local build may be ahead of the published release. Show its own
+        // notes if published and leave earlier versions in the history.
+        GitHubReleaseDto? changelogRelease = release;
         if (!isUpdateAvailable && latestVersion < currentVersion)
         {
-            changelogRelease = await FetchReleaseByVersionAsync(client, apiBase, repo, currentVersionStr, checkCt)
-                ?? release;
+            changelogRelease = await FetchReleaseByVersionAsync(client, apiBase, repo, currentVersionStr, checkCt);
         }
 
         var isWindows = OperatingSystem.IsWindows();
@@ -191,10 +189,10 @@ public sealed class UpdateService(
             release.tag_name,
             isUpdateAvailable,
             canSelfUpdate,
-            changelogRelease.name,
-            changelogRelease.body,
-            changelogRelease.published_at,
-            changelogRelease.html_url,
+            changelogRelease?.name,
+            changelogRelease?.body,
+            changelogRelease?.published_at,
+            changelogRelease?.html_url,
             asset?.browser_download_url,
             asset?.size,
             unavailableReason,
@@ -209,7 +207,7 @@ public sealed class UpdateService(
     {
         try
         {
-            using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=8", ct);
+            using var response = await client.GetAsync($"{apiBase}/repos/{repo}/releases?per_page=20", ct);
             if (!response.IsSuccessStatusCode) return null;
 
             var list = await response.Content.ReadFromJsonAsync(
@@ -218,7 +216,7 @@ public sealed class UpdateService(
             if (list is null or { Count: 0 }) return null;
 
             return list
-                .Where(r => !r.draft && !string.IsNullOrWhiteSpace(r.tag_name))
+                .Where(r => !r.draft && !r.prerelease && !string.IsNullOrWhiteSpace(r.tag_name))
                 .Select(r => new ReleaseEntryDto(
                     r.tag_name,
                     r.name,
@@ -293,7 +291,7 @@ public sealed class UpdateService(
                     var tagged = await response.Content.ReadFromJsonAsync(
                         AppJsonSerializerContext.Default.GitHubReleaseDto,
                         cancellationToken: ct);
-                    if (tagged is { draft: false })
+                    if (tagged is { draft: false, prerelease: false })
                     {
                         return tagged;
                     }
@@ -420,6 +418,8 @@ public sealed class UpdateService(
 
             if (OperatingSystem.IsWindows())
             {
+                var uiPid = BrowserLauncher.GetWindowPidForHandoff();
+                EnsureNoOtherUiIsUsingBundle(appDir, uiPid);
                 var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
                 var scriptPath = Path.Combine(workDir, "apply-update.cmd");
                 var scriptContent = BuildWindowsUpdateScript(
@@ -427,7 +427,8 @@ public sealed class UpdateService(
                     appDir,
                     payloadRoot,
                     workDir,
-                    restartArgs);
+                    restartArgs,
+                    uiPid);
                 await File.WriteAllTextAsync(scriptPath, scriptContent, Utf8NoBom, ct);
 
                 _progress.SetRestarting(bytesReceived, totalBytes);
@@ -458,6 +459,7 @@ public sealed class UpdateService(
 
             // Linux portable / directory install: apply staged payload with protected paths intact,
             // close the UI process so it reloads the updated bundle, then execv into the new binary.
+            BrowserLauncher.CloseBrowser();
             UpdatePayloadApplier.Apply(payloadRoot, appDir, isWindows: false);
             TryDeleteDirectory(workDir);
 
@@ -467,7 +469,6 @@ public sealed class UpdateService(
             _ = Task.Run(() =>
             {
                 Thread.Sleep(300);
-                BrowserLauncher.CloseBrowser();
                 AppRestartService.ScheduleRestart();
                 hostLifetime.StopApplication();
             }, CancellationToken.None);
@@ -568,12 +569,39 @@ public sealed class UpdateService(
         return null;
     }
 
+    private static void EnsureNoOtherUiIsUsingBundle(string appDir, int ownedUiPid)
+    {
+        var executable = Path.GetFullPath(Path.Combine(appDir, "ui", "tsundoku_flutter.exe"));
+        foreach (var process in Process.GetProcessesByName("tsundoku_flutter"))
+        {
+            using (process)
+            {
+                if (process.Id == ownedUiPid) continue;
+
+                string? runningExecutable;
+                try
+                {
+                    runningExecutable = process.MainModule?.FileName;
+                }
+                catch (Exception error) when (error is InvalidOperationException or global::System.ComponentModel.Win32Exception)
+                {
+                    continue;
+                }
+                if (string.Equals(executable, runningExecutable, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new IOException("Закройте другие окна Tsundoku, запущенные из этой папки, и повторите обновление.");
+                }
+            }
+        }
+    }
+
     internal static string BuildWindowsUpdateScript(
         int serverPid,
         string appDir,
         string stagingDir,
         string workDir,
-        IReadOnlyList<string> restartArgs)
+        IReadOnlyList<string> restartArgs,
+        int uiPid = 0)
     {
         var cleanAppDir = Path.GetFullPath(appDir).TrimEnd('\\', '/');
         var cleanStagingDir = Path.GetFullPath(stagingDir).TrimEnd('\\', '/');
@@ -591,6 +619,7 @@ public sealed class UpdateService(
             "chcp 65001 >nul",
             "setlocal EnableExtensions",
             $"set \"SERVER_PID={pidText}\"",
+            $"set \"UI_PID={uiPid.ToString(CultureInfo.InvariantCulture)}\"",
             $"set \"APP_DIR={cleanAppDir}\"",
             $"set \"STAGING_DIR={cleanStagingDir}\"",
             $"set \"WORK_DIR={cleanWorkDir}\"",
@@ -609,13 +638,14 @@ public sealed class UpdateService(
             ")",
             string.Empty,
             ":wait_ui",
+            "if %UI_PID% LEQ 0 goto copy_files",
             "set /a UI_ATTEMPTS=0",
             ":wait_ui_loop",
-            "tasklist /FI \"IMAGENAME eq tsundoku_flutter.exe\" /FO CSV /NH 2>nul | findstr /I /C:\"\\\"tsundoku_flutter.exe\\\"\" >nul",
+            "tasklist /FI \"PID eq %UI_PID%\" /FI \"IMAGENAME eq tsundoku_flutter.exe\" /FO CSV /NH 2>nul | findstr /I /C:\"\\\"tsundoku_flutter.exe\\\"\" >nul",
             "if not errorlevel 1 (",
             "    set /a UI_ATTEMPTS+=1",
             "    if %UI_ATTEMPTS% GEQ 5 (",
-            "        taskkill /F /IM tsundoku_flutter.exe >nul 2>&1",
+            "        taskkill /F /PID %UI_PID% >nul 2>&1",
             "        goto copy_files",
             "    )",
             "    ping -n 2 127.0.0.1 >nul",
@@ -633,6 +663,7 @@ public sealed class UpdateService(
             "        goto copy_retry",
             "    )",
             "    xcopy \"%STAGING_DIR%\\*\" \"%APP_DIR%\\\" /E /Y /I /Q /R >nul 2>&1",
+            "    if errorlevel 1 exit /b 1",
             ")",
             string.Empty,
             "rmdir /S /Q \"%STAGING_DIR%\" >nul 2>&1",
@@ -1042,11 +1073,25 @@ internal static class UpdatePayloadApplier
 
             var destination = Path.Combine(baseDir, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(source, destination, overwrite: true);
-
-            if (IsLinuxExecutableRelativePath(normalized))
+            if (isWindows)
             {
-                SetLinuxExecutableIfNeeded(destination, isWindows);
+                File.Copy(source, destination, overwrite: true);
+                continue;
+            }
+
+            var stagedFile = destination + $".{Guid.NewGuid():N}.update";
+            try
+            {
+                File.Copy(source, stagedFile);
+                if (IsLinuxExecutableRelativePath(normalized))
+                {
+                    SetLinuxExecutableIfNeeded(stagedFile, isWindows);
+                }
+                File.Move(stagedFile, destination, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(stagedFile);
             }
         }
     }

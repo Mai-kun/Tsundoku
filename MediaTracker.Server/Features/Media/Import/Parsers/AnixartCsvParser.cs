@@ -11,8 +11,11 @@ public static class AnixartCsvParser
         MediaStatus? unwatchingStatus = MediaStatus.Planned,
         bool createFavoritesList = true)
     {
-        var records = CsvHelperMini.ReadRecords(csv).ToList();
-        if (records.Count == 0) return [];
+        var rows = CsvHelperMini.Parse(csv);
+        if (rows.Count < 2) return [];
+
+        RestoreExportMetadata(rows);
+        var records = CsvHelperMini.ReadRecords(rows);
 
         var rawScores = new List<int>();
         var anyExplicit5Scale = false;
@@ -95,8 +98,9 @@ public static class AnixartCsvParser
             var releaseYear = ParseOptionalInt(Get(row, "Год выпуска"), Get(row, "Год"));
             var totalEpisodes = ParseOptionalInt(Get(row, "Эпизоды"), Get(row, "Всего серий"), Get(row, "Серии"));
             var currentEpisodes = ParseOptionalInt(Get(row, "Просмотрено серий"));
-            var externalId = CleanUnspecified(Get(row, "ID"));
             var externalUrl = CleanUnspecified(Get(row, "Ссылка"));
+            var externalId = CleanUnspecified(Get(row, "ID"))
+                ?? (LibraryDuplicateDetector.LooksLikeUrl(externalUrl) ? externalUrl : null);
 
             items.Add(new ParsedMediaItemDto(
                 Title: title,
@@ -120,6 +124,23 @@ public static class AnixartCsvParser
         }
 
         return items;
+    }
+
+    private static void RestoreExportMetadata(IReadOnlyList<string[]> rows)
+    {
+        if (rows[0] is not [_, _, _, "Альтернативные названия", "Добавлено в избранное", "Статус просмотра", "Моя оценка"])
+            return;
+
+        // Anixart can leave quotes unescaped in title columns, splitting them into extra cells.
+        // Its full export always ends each record with the favorite flag, viewing status and score.
+        for (var index = 1; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            if (row.Length <= rows[0].Length || row[^3].Trim() is not ("Добавлено" or "Не добавлено"))
+                continue;
+
+            row.AsSpan(row.Length - 3).CopyTo(row.AsSpan(4, 3));
+        }
     }
 
     private static string Get(Dictionary<string, string> row, string key)

@@ -1,11 +1,4 @@
-/// Порт
-/// `mediatracker-ui/src/features/edit-media/modules/AltTitlesModule.svelte`.
-///
-/// Block 4 — альтернативные названия как читаемый список. Быстрый ввод сверху
-/// разбивает вставленный текст по `/`, `,` и переводам строк, так что
-/// `Название 1 / Название 2` ложится двумя элементами; каждый существующий
-/// элемент — своя редактируемая строка (правка/удаление на месте). Списком
-/// владеет вызывающий.
+/// The caller owns the list of alternate titles. Users can paste multiple titles or edit and remove them individually.
 library;
 
 import 'package:flutter/services.dart';
@@ -45,8 +38,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
 
   void _commit(List<String> next) => widget.onChange?.call(next);
 
-  /// Разбивка по `/`, `,` и newline + trim; дубликаты (case-insensitive)
-  /// отфильтровываются — повторное добавление существующего тайтла — no-op.
+  /// Split on slashes, commas, and newlines; ignore case-insensitive duplicates.
   void _commitQuickInput() {
     final parts = _quickController.text
         .split(RegExp(r'[/,,\n]'))
@@ -123,7 +115,6 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Быстрый ввод + кнопка добавления (flex gap-2).
           Row(
             children: [
               Expanded(
@@ -131,7 +122,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                   controller: _quickController,
                   hint: t.createModal.altTitlesModule.quickAddPlaceholder,
                   onSubmitted: (_) => _commitQuickInput(),
-                  onChanged: (_) => setState(() {}), // реактивная disabled-кнопка
+                  onChanged: (_) => setState(() {}), // Re-evaluate whether the add button is enabled.
                 ),
               ),
               const SizedBox(width: 8), // gap-2
@@ -195,6 +186,7 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                                 controller: _editingController,
                                 onSubmitted: (_) => _commitEditing(),
                                 onEscape: _cancelEditing,
+                                onBlur: _commitEditing,
                                 ariaLabel:
                                     t.createModal.fields.altTitles,
                               ),
@@ -282,12 +274,14 @@ class _AltEditInput extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onEscape;
+  final VoidCallback onBlur;
   final String? ariaLabel;
 
   const _AltEditInput({
     required this.controller,
     required this.onSubmitted,
     required this.onEscape,
+    required this.onBlur,
     this.ariaLabel,
   });
 
@@ -295,6 +289,9 @@ class _AltEditInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     return Focus(
+      onFocusChange: (hasFocus) {
+        if (!hasFocus) onBlur();
+      },
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
@@ -323,7 +320,6 @@ class _AltEditInput extends StatelessWidget {
   }
 }
 
-/// size-6 rounded-md icon-кнопки строк (edit/delete/cancel).
 class _SmallIconButton extends StatefulWidget {
   final IconData icon;
   final double size;

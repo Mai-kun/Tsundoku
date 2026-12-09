@@ -31,6 +31,10 @@
   "retry": "Retry",
   "@save": "Primary button to persist form changes",
   "save": "Save",
+  "searchShortcut": "Ctrl K",
   "@saving": "Button loading label while changes are being saved",
-  "saving": "Saving…"
+  "saving": "Saving…",
+  "openInBrowser": "Open in browser",
+  "openTrailerInBrowser": "Open trailer in browser",
+  "trailerFrameTitle": "Trailer — {title: String}"
 }

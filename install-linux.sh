@@ -137,8 +137,8 @@ fi
 # 4. Цветная иконка в систему: без неё ярлык (и док/панель задач) остаётся
 # серым обобщённым значком. Кладём в оба размера: панель задач запрашивает
 # 256x256, устанавливщики и сетка — 512x512.
-ICON_SRC="$INSTALL_DIR/wwwroot/icons/default.png"
-[[ -f "$ICON_SRC" ]] || ICON_SRC="$INSTALL_DIR/wwwroot/icon-512.png"
+ICON_SRC="$INSTALL_DIR/icon.png"
+[[ -f "$ICON_SRC" ]] || ICON_SRC="$INSTALL_DIR/wwwroot/icons/default.png"
 for SIZE in 256x256 512x512; do
     mkdir -p "$HOME/.local/share/icons/hicolor/$SIZE/apps"
     cp "$ICON_SRC" "$HOME/.local/share/icons/hicolor/$SIZE/apps/tsundoku.png" 2>/dev/null || true
@@ -158,22 +158,19 @@ Exec="$INSTALL_DIR/Tsundoku"
 Icon="$ICON_SRC"
 Type=Application
 Categories=Utility;Office;
-# Must match the Flutter desktop window / Chromium --app window's WM_CLASS
 StartupWMClass=tsundoku_flutter
 DESKTOP
 
-# На нативном Wayland Chromium игнорирует --class и сам вычисляет app id как
-# "chrome-<host>__-<внутренний профиль>" (host 127.0.0.1 и профиль Default у
-# десктоп-запуска постоянны). Без второй записи панель задач на Wayland не найдёт
-# иконку. Скрытый шлюз (NoDisplay) матчит именно этот класс.
-cat > "$HOME/.local/share/applications/tsundoku-wayland.desktop" <<DESKTOP
+# Имя файла на Wayland должно совпадать с APP_ID GTK-приложения.
+rm -f "$HOME/.local/share/applications/tsundoku-wayland.desktop"
+cat > "$HOME/.local/share/applications/dev.tsundoku.tsundoku_flutter.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Tsundoku
 NoDisplay=true
 Exec="$INSTALL_DIR/Tsundoku"
 Icon="$ICON_SRC"
-StartupWMClass=chrome-127.0.0.1__-Default
+StartupWMClass=dev.tsundoku.tsundoku_flutter
 DESKTOP
 
 echo -e "\n=== Установка завершена ==="

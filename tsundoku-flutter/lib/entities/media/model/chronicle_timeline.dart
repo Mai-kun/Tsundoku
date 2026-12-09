@@ -10,8 +10,7 @@ import '../../../shared/types/models.dart';
 const int _statusCompleted = 2;
 const int _statusInProgress = 1;
 
-/// `"months" | "years"` (шкала не используется самой группировкой; оставлен
-/// для совместимости вызовов).
+/// The grouping code keeps the scale argument for caller compatibility.
 typedef TimelineScale = String;
 
 /// `"all" | "game" | "anime" | "manga" | "movie" | "tvshow" | "book"`.
@@ -130,7 +129,7 @@ ChronicleResult buildChronicle(
         undatedCompleted.add(item);
         continue;
       }
-      final date = DateTime.parse(rawDate);
+      final date = DateTime.parse(rawDate).toLocal();
       dated.add(ChronicleEntry(
         item: item,
         date: date,
@@ -140,7 +139,7 @@ ChronicleResult buildChronicle(
         isCompleted: true,
       ));
     } else if (includeInProgress && isInProgress && item.startedAt != null) {
-      final date = DateTime.parse(item.startedAt!);
+      final date = DateTime.parse(item.startedAt!).toLocal();
       dated.add(ChronicleEntry(
         item: item,
         date: date,

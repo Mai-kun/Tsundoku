@@ -44,6 +44,7 @@
   "castTitle": "В главных ролях",
   "@changeSource": "Button to switch the linked external source for this title",
   "changeSource": "Сменить источник",
+  "sourceChanged": "Источник изменён.",
   "chaptersLabel": "Главы",
   "charactersTitle": "Персонажи",
   "@clearRating": "Button to clear the user rating of a title",
@@ -84,13 +85,13 @@
     "other": "{count: num} серии",
     "zero": "{count: num} серий"
   },
-  "@factsHours": "Game hours played chip in Quick Facts ({count})",
+  "@factsHours": "Game progress in hours, pluralized by {count} and displayed as {displayCount}",
   "factsHours(param=count)": {
-    "few": "{count: num} часа",
-    "many": "{count: num} часов",
-    "one": "{count: num} час",
-    "other": "{count: num} часа",
-    "zero": "{count: num} часов"
+    "few": "{displayCount: String} часа",
+    "many": "{displayCount: String} часов",
+    "one": "{displayCount: String} час",
+    "other": "{displayCount: String} часа",
+    "zero": "{displayCount: String} часов"
   },
   "@factsMinPerEp": "Episode runtime chip in Quick Facts ({minutes})",
   "factsMinPerEp": "{minutes: int} мин. / эп.",
@@ -203,6 +204,23 @@
   "hideSupporting": "Скрыть второстепенных",
   "historyTitle": "Ваша история",
   "hoursLabel": "Время в игре",
+  "gameAchievements": {
+    "title": "Достижения",
+    "unlockedCountLabel": "{title: String}, Получено: {count: String}",
+    "totalCountLabel": "{title: String}, Всего достижений: {count: String}",
+    "searchPlaceholder": "Поиск достижений по названию и описанию...",
+    "noResults": "Достижения не найдены",
+    "notLoaded": "Достижения не загружены. Обновите метаданные, чтобы получить их.",
+    "clearAll": "Снять все",
+    "clearAllTooltip": "Снять отметки со всех достижений",
+    "markAll": "Отметить все",
+    "markAllTooltip": "Отметить все достижения",
+    "unlockedTooltip": "Получено (нажмите, чтобы снять)",
+    "lockedTooltip": "Не получено (нажмите, чтобы отметить)",
+    "pageSummary": "Страница {page: int} из {totalPages: int} (показано {visible: int} из {total: int} достижений)",
+    "previousPage": "Назад",
+    "nextPage": "Вперед"
+  },
   "largeViewTooltip": "Крупный вид",
   "linkedSourcesAdd": "Добавить",
   "linkedSourcesAdded": "Источник привязан",
@@ -277,6 +295,9 @@
   "overwriteTitle": "Обнаружены ваши ручные изменения",
   "pagesLabel": "Страницы",
   "platformNotSelected": "Не выбрана",
+  "playLocationLabel": "Место прохождения",
+  "playLocationPlaceholder": "Выбрать или ввести",
+  "playLocationPiratedCopy": "Пиратская копия",
   "previewModal": {
     "addToLibrary": "Добавить в библиотеку",
     "addingToLibrary": "Добавление…",
@@ -331,6 +352,8 @@
     "Аудиокнига"
   ],
   "relatedEmpty": "Этот тайтл не входит ни в одну франшизу.",
+  "relatedMissingTitle": "Название",
+  "relatedUnknownTitle": "Неизвестно",
   "relatedPreview": {
     "@close": "Close button in related media preview modal",
     "close": "Закрыть"
@@ -389,6 +412,9 @@
   "tabVolumes": "Тома",
   "tagsLabel": "Теги",
   "trailerNotFound": "Трейлер не найден",
+  "trailerAgeRestriction": "У видео есть возрастное ограничение",
+  "trailerPlaybackFailed": "Не удалось загрузить трейлер",
+  "trailerOpenBrowser": "Открыть в браузере",
   "trailerTitle": "Трейлер",
   "@translate": "Button to translate the synopsis into the UI language",
   "translate": "Перевести",

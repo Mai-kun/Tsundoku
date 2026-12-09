@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/model/progressRules.ts`.
-///
-/// Мутация TS-объекта (writeCardProgress) → иммутабельный copyWithFields
-/// (решение #14): функции возвращают обновлённый [MediaItem].
+/// Progress operations return updated MediaItem values.
 library;
 
 import '../../../shared/types/enums.dart';
@@ -65,8 +62,7 @@ MediaItem writeCardProgress(MediaItem item, int value) {
   }
 }
 
-/// Only games, books and manga carry a stepper; movies do not. (TV-шоу
-/// держат поштучный счёт эпизодов — в исходнике включены в степпер.)
+/// Games, books, manga and TV shows use the progress stepper.
 bool supportsProgressStepper(MediaItem item) {
   return item.type == MediaType.game ||
       item.type == MediaType.book ||

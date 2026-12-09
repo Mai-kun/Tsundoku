@@ -8,15 +8,6 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/goals/GoalCard.svelte`.
-///
-/// Карточка цели:
-/// - Иконка цели (эмодзи в elevated-контейнере)
-/// - Заголовок и опциональное описание
-/// - Счётчик прогресса `currentCount / targetCount` и процент
-/// - Градиентный/изумрудный прогресс-бар + бейдж «Выполнено»
-/// - Превью завершенных тайтлов (обложки 48x48 с переходом к деталям)
-/// - Кнопка удаления цели (появляется при наведении)
 class GoalCard extends ConsumerStatefulWidget {
   final GoalDto goal;
   final ValueChanged<String> onOpenMedia;
@@ -59,7 +50,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
           color: theme.bgCard,
           border: Border.all(
             color: _hovered
-                ? Colors.white.withAlpha(51) // hover:border-white/20
+                ? theme.borderHover
                 : Colors.white.withAlpha(20), // border-white/[0.08]
           ),
           borderRadius: BorderRadius.circular(12), // rounded-xl
@@ -72,7 +63,6 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Верхняя строка: иконка + заголовок + описание
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -128,7 +118,6 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                   ),
                   const SizedBox(height: 12), // gap-3
 
-                  // Прогресс
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,7 +201,6 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                   ),
                   const SizedBox(height: 12), // gap-3
 
-                  // Обложки выполненных тайтлов
                   if (widget.goal.completedItems.isNotEmpty)
                     Tooltip(
                       message: t.goals.overallProgress,
@@ -247,7 +235,6 @@ class _GoalCardState extends ConsumerState<GoalCard> {
               ),
             ),
 
-            // Кнопка удаления (hover)
             Positioned(
               top: 12, // top-3
               right: 12, // right-3

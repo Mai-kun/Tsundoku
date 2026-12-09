@@ -28,7 +28,7 @@ class StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// Синхронизация единых настроек settings.jsonc: сервер (GET/PUT) →
+/// Синхронизация единых настроек settings.jsonc: сервер (GET/PATCH) →
 /// локальное зеркало → стейт; импорт файла; кламп геометрии окна.
 void main() {
   late Directory tmpDir;
@@ -55,7 +55,7 @@ void main() {
           'staffSizeByCategory': <String, dynamic>{},
         },
         'network': {
-          // Серверная секция, которую клиент не трогает — должна пережить PUT.
+          // Серверная секция, которую клиент не трогает — должна пережить PATCH.
           'proxyEnabled': true,
           'proxyUrl': 'http://127.0.0.1:2080',
           'proxiedSources': ['anilist'],
@@ -80,31 +80,35 @@ void main() {
     UiSettingsController ctrl,
     ProviderContainer container,
     String mirrorPath,
-    String Function() lastPutBody,
-  }) buildHarness({
+    String Function() lastPatchBody,
+    Dio dio,
+  })
+  buildHarness({
     Map<String, dynamic>? serverResponse,
     bool serverAlive = true,
-    Future<void> Function()? beforePutResponse,
-    Duration syncDebounce = Duration.zero,
+    Map<String, dynamic> Function(String baseUrl)? responseForUrl,
+    Future<void> Function()? beforePatchResponse,
+    Duration syncDebounce = const Duration(days: 1),
   }) {
-    final mirrorPath =
-        '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';
-    String? lastPut;
+    final mirrorPath = '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';
+    String? lastPatch;
     final adapter = StubAdapter((options) async {
       if (options.path == '/api/settings/unified') {
-        if (options.method == 'PUT') {
-          lastPut = options.data is String
-              ? options.data as String
-              : jsonEncode(options.data);
-          final data = options.data;
-          final echo = data is String
-              ? (jsonDecode(data) as Map<String, dynamic>)
-              : (data is Map<String, dynamic> ? data : serverConfig());
-          await beforePutResponse?.call();
+        if (options.method == 'PATCH') {
+          expect(options.contentType, 'application/merge-patch+json');
+          lastPatch = jsonEncode(options.data);
+          final echo = Map<String, dynamic>.of(serverResponse ?? serverConfig())
+            ..addAll(options.data as Map<String, dynamic>);
+          await beforePatchResponse?.call();
           return jsonBody(echo);
         }
         if (!serverAlive) return ResponseBody.fromString('', 500);
-        return jsonBody(serverResponse);
+        return jsonBody(
+          responseForUrl?.call(options.baseUrl) ?? serverResponse,
+        );
+      }
+      if (options.path == '/api/settings/unified/import') {
+        return jsonBody(parseJsonc(options.data as String));
       }
       if (options.path == '/api/settings/reading') {
         return jsonBody({'bookPageMinutes': 0, 'mangaChapterMinutes': 0});
@@ -115,18 +119,21 @@ void main() {
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
     final store = IoSettingsJsoncFileStore(customPath: mirrorPath);
-    final container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-      uiSettingsProvider.overrideWith(
-        () => UiSettingsController(null, store, syncDebounce),
-      ),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        uiSettingsProvider.overrideWith(
+          () => UiSettingsController(null, store, syncDebounce),
+        ),
+      ],
+    );
     final ctrl = container.read(uiSettingsProvider.notifier);
     return (
       ctrl: ctrl,
       container: container,
       mirrorPath: mirrorPath,
-      lastPutBody: () => lastPut ?? '',
+      lastPatchBody: () => lastPatch ?? '',
+      dio: dio,
     );
   }
 
@@ -188,7 +195,7 @@ void main() {
     expect(s.appIcon, 'alt');
   });
 
-  test('setters обновляют единый снимок и уходят в PUT после flush', () async {
+  test('setters send only the edited settings in a merge patch', () async {
     final h = buildHarness(serverResponse: serverConfig());
     await h.ctrl.loadPersisted();
 
@@ -206,11 +213,10 @@ void main() {
     ));
     await h.ctrl.flushUnifiedSync();
 
-    final sent = jsonDecode(h.lastPutBody()) as Map<String, dynamic>;
+    final sent = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
     final appearance = sent['appearance'] as Map;
     expect(appearance['castSizeByCategory'], containsPair('manga', 'large'));
-    expect(appearance['castSizeByCategory'], containsPair('anime', 'compact'),
-        reason: 'гидратированные значения не теряются при записи');
+    expect(appearance['castSizeByCategory'], isNot(contains('anime')));
     final library = sent['libraryView'] as Map;
     expect(library['defaultSort'], 'title');
     expect(library['sortDescending'], isFalse,
@@ -220,34 +226,62 @@ void main() {
     expect(window['closeBehavior'], 'tray');
     expect(window['width'], 1024);
     expect((sent['readingAndPace'] as Map)['defaultChapterPace'], 7);
-    // Серверная секция прокси доехала в PUT нетронутой.
-    expect((sent['network'] as Map)['proxyUrl'], 'http://127.0.0.1:2080');
+    expect(sent, isNot(contains('network')));
+  });
+
+  test('switching servers discards the old server patch and loads the new snapshot', () async {
+    final h = buildHarness(
+      responseForUrl: (baseUrl) => {
+        ...serverConfig(),
+        'network': {'proxyUrl': baseUrl},
+      },
+    );
+    addTearDown(h.container.dispose);
+    await h.ctrl.loadUnified();
+    await h.ctrl.setAppIcon('alt');
+    h.ctrl.resetUnified();
+    h.dio.options.baseUrl = 'https://other.example';
+    await h.ctrl.loadUnified();
+    expect(h.ctrl.unifiedSnapshot()['network'], {
+      'proxyUrl': 'https://other.example',
+    });
+    await h.ctrl.setWindowGeometry(
+      const WindowGeometry(width: 1050, height: 800),
+    );
+    await h.ctrl.flushUnifiedSync();
+    final sent = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
+    expect(sent.keys, ['window']);
   });
 
   test('an in-flight settings response preserves a newer status order', () async {
-    final firstPutStarted = Completer<void>();
-    final releaseFirstPut = Completer<void>();
+    final firstPatchStarted = Completer<void>();
+    final releaseFirstPatch = Completer<void>();
     final h = buildHarness(
       serverResponse: serverConfig(),
       syncDebounce: const Duration(minutes: 1),
-      beforePutResponse: () async {
-        if (firstPutStarted.isCompleted) return;
-        firstPutStarted.complete();
-        await releaseFirstPut.future;
+      beforePatchResponse: () async {
+        if (firstPatchStarted.isCompleted) return;
+        firstPatchStarted.complete();
+        await releaseFirstPatch.future;
       },
     );
     addTearDown(h.container.dispose);
     await h.ctrl.loadPersisted();
     await h.ctrl.setStatusGroupOrder([MediaStatus.completed]);
     final firstSync = h.ctrl.flushUnifiedSync();
-    await firstPutStarted.future;
+    await firstPatchStarted.future;
     await h.ctrl.setStatusGroupOrder([MediaStatus.onHold]);
-    releaseFirstPut.complete();
+    releaseFirstPatch.complete();
     await firstSync;
     await h.ctrl.flushUnifiedSync();
 
-    final saved = (jsonDecode(h.lastPutBody()) as Map)['libraryView'] as Map;
-    expect(saved['statusGroupOrder'], ['onHold', 'inProgress', 'planned', 'completed', 'dropped']);
+    const statusOrder = ['onHold', 'inProgress', 'planned', 'completed', 'dropped'];
+    final saved = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
+    expect(saved, {
+      'libraryView': {'statusGroupOrder': statusOrder},
+    });
+    expect(h.ctrl.unifiedSnapshot()['libraryView'],
+        containsPair('statusGroupOrder', statusOrder));
   });
 
   test('setImportPreset: пресеты провайдеров живут в unified-снимке', () async {
@@ -276,7 +310,7 @@ void main() {
     );
     await h.ctrl.flushUnifiedSync();
 
-    final sent = jsonDecode(h.lastPutBody()) as Map<String, dynamic>;
+    final sent = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
     final presets = sent['importPresets'] as Map<String, dynamic>;
     expect((presets['anilist'] as Map)['lastUsername'], 'reader');
     expect((presets['anilist'] as Map)['targetListId'], 'abc-123');
@@ -311,10 +345,9 @@ void main() {
     expect(s.window.width, 800);
     expect(s.importPresets['anilist']?.lastUsername, 'imported');
 
-    await h.ctrl.flushUnifiedSync();
-    final sent = jsonDecode(h.lastPutBody()) as Map<String, dynamic>;
-    expect((sent['window'] as Map)['width'], 800);
-  });
+      expect(h.lastPatchBody(), isEmpty);
+    },
+  );
 
   test('applyImportedJsonc: битый файл возвращает ошибку и ничего не меняет',
       () async {

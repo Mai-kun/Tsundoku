@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-card/MediaCard.svelte`.
-///
-/// Диспетчер по типу медиа: Game/Book/Manga/Movie → соответствующая карточка,
-/// остальное (tvshow) → TvShowCard. TS `{...rest}`-спред → единый
-/// [MediaCardProps] (решение #33).
 library;
 
 import 'package:material_ui/material_ui.dart';

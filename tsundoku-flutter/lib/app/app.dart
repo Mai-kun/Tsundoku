@@ -1,15 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/app/App.svelte`.
-///
-/// Роутер приложения (AppView-стейт вместо window.history — решение #10):
-/// home + категории (портированы) рендерят живые вью; stats/lists/history/
-/// calendar/goals/settings/detail/seasons (Фазы 4/5) — заглушки-вью с
-/// заголовком (решение #42). Модалки Search/Create/BackgroundJobs/
-/// StaleBacklog/FirstRun — Фаза 4/5: триггеры запоминают состояние, рендер
-/// появится при портировании (openSearch/openCreate — no-op-хуки).
-///
-/// Жизненный цикл: loadNavigationCategories + восстановление lastView,
-/// offline init, jobsClient.onJobSettled → mediaRevision, глобальные
-/// хоткеи (Ctrl+K/Esc), desktop context-menu (random-pick → сигнал-шина).
+/// The application shell coordinates navigation, startup state, and global overlays.
 library;
 
 import 'dart:async';
@@ -37,17 +26,23 @@ import '../shared/i18n/index.dart';
 import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
+import '../shared/platform/app_icon.dart';
 import '../shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
 import '../shared/ui/confirm_modal.dart';
+import '../shared/ui/confirm_dialog.dart';
+import '../shared/ui/context_menu.dart';
+import '../shared/ui/image_lightbox.dart';
 import '../shared/ui/context_menu_controller.dart';
 import '../shared/ui/lightbox.dart';
+import '../shared/ui/modal.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/ui/toast.dart';
 import '../shared/utils/app_exit.dart';
+import '../shared/utils/progress_debounce.dart';
 import '../shared/utils/ui_settings.dart';
 import '../views/calendar_view.dart';
 import '../views/category_model.dart';
@@ -65,21 +60,17 @@ import '../widgets/layout/background_jobs_modal.dart';
 import '../widgets/layout/close_app_modal.dart';
 import '../widgets/layout/header.dart';
 import '../widgets/layout/sidebar.dart';
+import '../widgets/layout/toast_container.dart';
 import 'navigation_history.dart';
 
-/// Вью, которые уже портированы (все вью приложения).
 bool isPortedView(AppView view) => true;
 
-/// Приложение: MaterialApp + роутер + каркас + глобальные оверлеи.
-/// ProviderScope создаётся внутри (main.dart оборачивает внешним — вложенные
-/// scope поддерживаются Riverpod'ом), поэтому `const TsundokuApp()` работает
-/// и в тестах.
+/// Root widget for the app. It owns the ProviderScope so it can also run independently in tests.
 class TsundokuApp extends StatelessWidget {
-  /// Тестовые overrides внутреннего ProviderScope (стаб-адаптер dio и т.п.).
+  /// Overrides for testing the app with isolated services.
   final List<dynamic>? providerOverrides;
 
-  /// Опциональный debug-only `MaterialApp.builder` (например, Flutter Agentation).
-  /// В тестах и release-сборке равен `null`.
+  /// Optional debug overlay builder, used by Flutter Agentation in development.
   final TransitionBuilder? debugOverlayBuilder;
 
   const TsundokuApp({
@@ -90,21 +81,40 @@ class TsundokuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TranslationProvider(
-      child: MaterialApp(
-        title: 'Tsundoku',
-        debugShowCheckedModeBanner: false,
-        theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-        builder: (context, child) {
-          Widget built = child ?? const SizedBox.shrink();
-          if (kDebugMode && debugOverlayBuilder != null) {
-            built = debugOverlayBuilder!(context, built);
-          }
-          return built;
-        },
-        home: ProviderScope(
-          overrides: (providerOverrides ?? const <dynamic>[]).cast(),
-          child: Consumer(
+    return ProviderScope(
+      overrides: (providerOverrides ?? const <dynamic>[]).cast(),
+      child: TranslationProvider(
+        child: MaterialApp(
+          title: 'Tsundoku',
+          debugShowCheckedModeBanner: false,
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          builder: (context, child) {
+            final selectionStyle = DefaultSelectionStyle.of(context);
+            Widget built = Overlay.wrap(
+              child: Material(
+                color: Colors.transparent,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child ?? const SizedBox.shrink(),
+                    const ImageLightbox(),
+                    const ToastContainer(),
+                    const ContextMenu(),
+                  ],
+                ),
+              ),
+            );
+            if (kDebugMode && debugOverlayBuilder != null) {
+              built = debugOverlayBuilder!(context, built);
+            }
+            return DefaultSelectionStyle(
+              cursorColor: selectionStyle.cursorColor,
+              selectionColor: selectionStyle.selectionColor,
+              mouseCursor: MouseCursor.defer,
+              child: built,
+            );
+          },
+          home: Consumer(
             builder: (context, ref, _) {
               final epoch = ref.watch(serverSessionEpochProvider);
               return _AppRouter(key: ValueKey('app-router-$epoch'));
@@ -127,7 +137,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   AppView _activeView = AppViews.home;
   AppView _renderedView = AppViews.home;
   Category? _activeCategory;
-  String? _selectedMediaId; // MediaDetailView — Фаза 4
+  String? _selectedMediaId;
   MediaItem? _selectedMediaItem;
   String? _selectedListId;
   AppView _previousView = AppViews.home;
@@ -143,7 +153,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       <String, SmoothScrollController>{};
   final SmoothScrollController _detailScroll = createTsundokuScrollController();
   final List<String> _cachedViewKeys = <String>[AppViews.home];
-  late final AppExit _appExit;
+  VoidCallback? _removeJobSettledListener;
+  String? _selectedText;
+  bool _userNavigated = false;
+  Map<String, String> get _routeParameters =>
+      kIsWeb ? Uri.base.queryParameters : const {};
+  AppExit get _appExit => AppExit(ref.read(apiClientProvider));
+  bool get _hasLocalServer => ref.read(serverConnectionsProvider).isLocalServer;
   late final ContextMenuController _contextMenuController;
 
   bool _isCreateOpen = false; // CreateModal ✓
@@ -156,9 +172,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   String _initialSearchSource = '';
   bool _initialSearchByCreator = false;
   bool _isStaleBacklogOpen = false; // StaleBacklogModal ✓
-  String _settingsTabRequest = 'sources'; // SettingsView ✓
+  String _settingsTabRequest = 'appearance';
+  final _settingsViewKey = GlobalKey<SettingsViewState>();
   String _detailTabRequest = 'overview';
-  bool _initiallyOpenTimeBudget = false;
 
   List<String> get _categories => <String>[
         ...baseCategories,
@@ -172,88 +188,48 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
     _contextMenuController = ref.read(contextMenuStoreProvider.notifier);
     _contextMenuController.setAppMenuItemsBuilder(_buildAppContextMenuItems);
-    if (kIsWeb) {
-      try {
-        final params = Uri.base.queryParameters;
-        if (params.containsKey('view')) {
-          final v = params['view']!;
-          _activeView = v;
-          switchView(v);
-        }
-        if (params.containsKey('mediaId')) {
-          _selectedMediaId = params['mediaId'];
-        }
-        if (params.containsKey('tab')) {
-          final t = params['tab']!;
-          _settingsTabRequest = t;
-          _detailTabRequest = t;
-        }
-        if (params.containsKey('search') && (params['search'] == 'true' || params['search'] == '1')) {
-          _isSearchOpen = true;
-          _initialSearchQuery = params['query'] ?? 'Frieren';
-        }
-        if (params.containsKey('edit') && (params['edit'] == 'true' || params['edit'] == '1')) {
-          _isCreateOpen = true;
-          if (_selectedMediaId != null) {
-            _editingItem = MediaItem.fromJson(<String, dynamic>{
-              'id': _selectedMediaId!,
-              'type': 'tvshow',
-              'title': 'Провожающая в последний путь Фрирен',
-              'status': 1,
-              'createdAt': '',
-            });
-          }
-        }
-        if (params.containsKey('popover') && params['popover'] == 'time') {
-          _initiallyOpenTimeBudget = true;
-        }
-      } catch (_) {}
+    final params = _routeParameters;
+    if (params['search'] == 'true' || params['search'] == '1') {
+      _isSearchOpen = true;
+      _initialSearchQuery = params['query'] ?? '';
     }
-    // Провайдер-модификации (offline init) — после монтирования.
+    // Initialize the offline provider after the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(offlineModeProvider.notifier).init();
     });
-    // appExit: биндинги окна/тостов.
-    _appExit = AppExit(ref.read(apiClientProvider));
     unawaited(platformService.setPreventClose(true));
     _removeWindowCloseListener = platformService.addWindowCloseListener(() {
       unawaited(handleExitClick(forcePrompt: false));
     });
-    // Геометрия окна: восстановление из settings.window + сохранение
-    // resize/move/maximize с дебаунсом 400 мс (settings.jsonc + сервер).
+    // Restore window geometry and debounce saves from window changes.
     _removeWindowGeometryListener =
         platformService.addWindowGeometryListener(_scheduleGeometrySave);
-    // Конфиг вынесенных категорий до первого рендера роутинга + восстановление
-    // последнего вынесенного view (readRoute откатил его на home).
+    // Load promoted categories before restoring a route that depends on one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ref.read(uiSettingsProvider.notifier).loadPersisted().then((_) {
-        _applySavedWindowGeometry();
-      }));
-      ref
-          .read(navigationCategoriesProvider.notifier)
-          .loadNavigationCategories()
-          .then((list) {
+      unawaited(_restoreStartupView());
+      if (params['edit'] == 'true' || params['edit'] == '1') {
+        unawaited(_openStartupEditor(params['mediaId']));
+      }
+      unawaited(setAppIcon(ref.read(uiSettingsProvider).appIcon));
+      final jobs = ref.read(jobsClientProvider.notifier);
+      final removeListener = jobs.onJobSettled((job) {
         if (!mounted) return;
-        final saved = ref.read(uiSettingsProvider).lastView;
-        if (_activeView == AppViews.home && list.any((c) => c.id == saved)) {
-          _replaceInitialView(saved);
+        final cache = ref.read(mediaDetailCacheProvider);
+        final mediaId = job.mediaId;
+        if (mediaId == null) {
+          cache.clear();
+        } else {
+          cache.invalidate(mediaId);
         }
+        mediaChanged();
       });
-      // Запуск фоновой очереди (SSE) — api прикреплён в apiClientProvider.
-      ref
-          .read(jobsClientProvider.notifier)
-          .attachApi(ref.read(apiClientProvider));
-      ref.read(jobsClientProvider.notifier).connect();
-      // jobsClient.onJobSettled → invalidate detail cache + mediaRevision (рефетч грида).
-      ref.read(jobsClientProvider.notifier).onJobSettled((job) {
-        if (job.mediaId != null) {
-          ref.read(mediaDetailCacheProvider).invalidate(job.mediaId!);
-        }
-        if (mounted) setState(() => _mediaRevision += 1);
-      });
-      // FirstRun storage wizard (Фаза 5): флаг готовности.
+      _removeJobSettledListener = () {
+        removeListener();
+        jobs.disconnect();
+      };
+      jobs.connect();
       ref
           .read(apiClientProvider)
           .getStorageSettings()
@@ -265,8 +241,67 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
+  Future<void> _restoreStartupView() async {
+    await Future.wait([
+      ref.read(uiSettingsProvider.notifier).loadPersisted(),
+      ref
+          .read(navigationCategoriesProvider.notifier)
+          .loadNavigationCategories(),
+    ]);
+    if (!mounted) return;
+    unawaited(_applySavedWindowGeometry());
+    if (_userNavigated) return;
+
+    final params = _routeParameters;
+    final requested = params['sub'] ?? params['view'];
+    final id = params['mediaId'];
+    if (requested != null &&
+        _isTransientView(requested) &&
+        id != null &&
+        id.trim().isNotEmpty) {
+      final target = AppNavigationState(
+        view: requested,
+        mediaId: id,
+        detailTab: params['tab'] ?? 'overview',
+      );
+      ref.read(navigationHistoryProvider.notifier).replaceCurrent(target);
+      _applyNavigationState(target);
+      return;
+    }
+    final saved = ref.read(uiSettingsProvider).lastView;
+    final view =
+        requested != null &&
+            _isValidView(requested) &&
+            !_isTransientView(requested)
+        ? requested
+        : _isValidView(saved) && !_isTransientView(saved)
+        ? saved
+        : AppViews.home;
+    if (view == AppViews.settings) {
+      _settingsTabRequest = SettingsTab.fromWire(
+        params['tab'] ?? _settingsTabRequest,
+      ).wire;
+    }
+    _replaceInitialView(view);
+  }
+
+  Future<void> _openStartupEditor(String? mediaId) async {
+    if (mediaId == null || mediaId.trim().isEmpty) {
+      openCreate();
+      return;
+    }
+
+    try {
+      final item = await ref.read(apiClientProvider).getMediaItem(mediaId);
+      if (mounted && !_userNavigated) openCreate(item);
+    } on Exception {
+      // The requested media may no longer be present on this server.
+    }
+  }
+
   @override
   void dispose() {
+    _removeJobSettledListener?.call();
     _contextMenuController.setAppMenuItemsBuilder(null);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     _removeWindowCloseListener?.call();
@@ -282,12 +317,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Геометрия окна ↔ settings.window.
   // ------------------------------------------------------------------
 
-  /// Восстановление сохранённой геометрии после загрузки настроек: если
-  /// пользователь двигал/ресайзил окно — применяем (кламп уже сделан в
-  /// initWindow; здесь повторяем на случай появления зеркала позже).
+  /// Restore saved window geometry if it becomes available after window initialization.
   Future<void> _applySavedWindowGeometry() async {
     final saved = ref.read(uiSettingsProvider).window;
     if (saved == const WindowGeometry()) return;
@@ -302,16 +334,15 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       );
       await platformService.applyWindowGeometry(clamped);
     } catch (_) {
-      // Окно остаётся с геометрией по умолчанию.
     }
   }
 
-  /// Дебаунс 400 мс: пачка resize/move-событий превращается в одну запись.
+  /// Coalesce resize and move events into one persisted geometry update.
   void _scheduleGeometrySave() {
     _geometrySaveTimer?.cancel();
     _geometrySaveTimer = Timer(const Duration(milliseconds: 400), () async {
       final geometry = await platformService.getWindowGeometry();
-      if (geometry == null) return;
+      if (!mounted || geometry == null) return;
       await ref.read(uiSettingsProvider.notifier).setWindowGeometry(geometry);
     });
   }
@@ -327,10 +358,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       view == AppViews.detail || view == AppViews.seasons;
 
   // ------------------------------------------------------------------
-  // Роутинг.
   // ------------------------------------------------------------------
 
   bool _isCategory(AppView view) => _categories.contains(view);
+
+  bool _isValidView(AppView view) =>
+      AppViews.builtin.contains(view) || _isCategory(view);
 
   String _cachedKey(AppView view) => _isCategory(view) ? AppViews.home : view;
 
@@ -373,11 +406,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       settingsTab: view == AppViews.settings ? _settingsTabRequest : null,
       listId: view == AppViews.lists ? _selectedListId : null,
     );
-    ref.read(navigationHistoryProvider.notifier).replaceCurrent(initial);
+    ref.read(navigationHistoryProvider.notifier).reset(initial);
     _applyNavigationState(initial);
   }
 
   void navigate(AppView view, {String? listId}) {
+    if (!_isValidView(view)) return;
+    _userNavigated = true;
     final nextListId = view == AppViews.lists ? listId : null;
     if (view == AppViews.lists) {
       _selectedListId = nextListId;
@@ -393,6 +428,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   /// Every caller (card click, related tile, search result) lands here.
   void openDetail(MediaItem item) {
+    _userNavigated = true;
     if (_activeView != AppViews.detail) {
       _previousView = _activeView;
     }
@@ -400,26 +436,28 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       view: AppViews.detail,
       mediaId: item.id,
       mediaItem: item,
-      detailTab: _detailTabRequest,
+      detailTab: 'overview',
     );
     ref.read(navigationHistoryProvider.notifier).push(nextState);
     _applyNavigationState(nextState);
   }
 
   void openDetailById(String id) {
+    _userNavigated = true;
     if (_activeView != AppViews.detail) {
       _previousView = _activeView;
     }
     final nextState = AppNavigationState(
       view: AppViews.detail,
       mediaId: id,
-      detailTab: _detailTabRequest,
+      detailTab: 'overview',
     );
     ref.read(navigationHistoryProvider.notifier).push(nextState);
     _applyNavigationState(nextState);
   }
 
   void mediaChanged() {
+    if (!mounted) return;
     setState(() => _mediaRevision += 1);
   }
 
@@ -427,6 +465,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     final rootNav = Navigator.maybeOf(context, rootNavigator: true);
     return (rootNav != null && rootNav.canPop()) ||
         ref.read(lightboxProvider).isOpen ||
+        ref.read(confirmDialogProvider).current != null ||
+        ref.read(activeListPickerMediaIdProvider) != null ||
+        ref.read(dropPromptStateProvider) != null ||
+        _firstRunSetupRequired ||
         _isSearchOpen ||
         _isCreateOpen ||
         _isStaleBacklogOpen ||
@@ -434,18 +476,28 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         _isExitModalOpen;
   }
 
-  /// Навигация «Назад»: сначала закрывает верхние модальные окна/диалоги,
-  /// иначе шагает назад по двунаправленной истории.
+  /// Close the topmost dialog first, then move backward through route history.
   bool goBack({bool closeModals = true}) {
     if (!mounted) return false;
     if (closeModals) {
-      final rootNav = Navigator.maybeOf(context, rootNavigator: true);
-      if (rootNav != null && rootNav.canPop()) {
-        rootNav.pop();
+      if (ref.read(contextMenuStoreProvider).isOpen) {
+        _contextMenuController.close();
         return true;
       }
       if (ref.read(lightboxProvider).isOpen) {
         ref.read(lightboxProvider.notifier).closeLightbox();
+        return true;
+      }
+      final rootNav = Navigator.maybeOf(context, rootNavigator: true);
+      if (rootNav != null && rootNav.canPop()) {
+        unawaited(rootNav.maybePop());
+        return true;
+      }
+      if (_firstRunSetupRequired) return true;
+      if (ref.read(confirmDialogProvider).current != null) {
+        ref
+            .read(confirmDialogProvider.notifier)
+            .settle(false, ConfirmRemember.none);
         return true;
       }
       if (_isSearchOpen) {
@@ -477,31 +529,48 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         });
         return true;
       }
+      if (ref.read(activeListPickerMediaIdProvider) != null) {
+        closeListPicker(ref);
+        return true;
+      }
+      if (ref.read(dropPromptStateProvider) != null) return true;
     }
 
-    final prev = ref.read(navigationHistoryProvider.notifier).goBack();
-    if (prev == null) return false;
-    _applyNavigationState(prev);
-    return true;
+    final history = ref.read(navigationHistoryProvider.notifier);
+    for (var prev = history.goBack(); prev != null; prev = history.goBack()) {
+      if (_isValidView(prev.view)) {
+        _applyNavigationState(prev);
+        return true;
+      }
+    }
+    return false;
   }
 
-  /// Навигация «Вперёд» по двунаправленной истории.
+  /// Move forward through route history.
   bool goForward() {
     if (!mounted || _hasBlockingModalOpen()) return false;
-    final next = ref.read(navigationHistoryProvider.notifier).goForward();
-    if (next == null) return false;
-    _applyNavigationState(next);
-    return true;
+    final history = ref.read(navigationHistoryProvider.notifier);
+    for (
+      var next = history.goForward();
+      next != null;
+      next = history.goForward()
+    ) {
+      if (_isValidView(next.view)) {
+        _applyNavigationState(next);
+        return true;
+      }
+    }
+    return false;
   }
 
-  /// closeDetail (App.svelte): шаг назад по истории с фолбэком на previousView.
+  /// Restore the previous route, falling back to the last view if history is empty.
   void _closeDetail() {
     if (!goBack(closeModals: false)) {
-      navigate(_previousView);
+      navigate(_isValidView(_previousView) ? _previousView : AppViews.home);
     }
   }
 
-  /// deleteFromDetail (App.svelte): удалить тайтл и рефрешнуть грид.
+  /// Delete the item and refresh the library when leaving its detail view.
   Future<void> _deleteFromDetail(String id) async {
     await ref.read(apiClientProvider).deleteMedia(id);
     mediaChanged();
@@ -514,7 +583,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Модалки Фаз 4/5 (см. решение #42).
   // ------------------------------------------------------------------
 
   void openCreate([MediaItem? item]) {
@@ -546,7 +614,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
-  void openSettings([String tab = 'sources']) {
+  void openSettings([String tab = 'appearance']) {
     setState(() => _settingsTabRequest = tab);
     navigate('settings');
   }
@@ -556,6 +624,20 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   // ------------------------------------------------------------------
 
   Future<void> handleExitClick({bool forcePrompt = false}) async {
+    if (!_hasLocalServer) {
+      await flushPendingProgressWrites();
+      if (!mounted) return;
+      if (kIsWeb) {
+        ref.read(serverConnectionsProvider.notifier).openServerSelector();
+        return;
+      }
+      await _appExit.exitApp(
+        closeWindow: platformService.closeWindow,
+        showStoppedScreen: (_) {},
+        shutdownServer: false,
+      );
+      return;
+    }
     if (forcePrompt) {
       setState(() {
         _exitModalForcePrompt = true;
@@ -571,6 +653,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       });
       return;
     }
+    await flushPendingProgressWrites();
+    if (!mounted) return;
     if (action == OnCloseActionPref.exit) {
       await _appExit.exitApp(
         closeWindow: () => platformService.closeWindow(),
@@ -590,7 +674,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   // ------------------------------------------------------------------
-  // Хоткеи + контекст-меню.
   // ------------------------------------------------------------------
 
   bool _isEditingText() {
@@ -613,14 +696,17 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
     final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    // PhysicalKeyboardKey.keyK гарантирует срабатывание и в русской раскладке (Ctrl+Л).
+    // Use the physical key so the shortcut also works in non-Latin layouts.
     final isKeyK = event.physicalKey == PhysicalKeyboardKey.keyK ||
         event.logicalKey == LogicalKeyboardKey.keyK;
 
     if (isControlOrMeta && isKeyK) {
-      if (_firstRunSetupRequired || _isExitModalOpen) return false;
+      if (!_isSearchOpen && _hasBlockingModalOpen()) return false;
       if (_isSearchOpen) {
         setState(() => _isSearchOpen = false);
+      } else if (_activeView == AppViews.settings &&
+          _settingsViewKey.currentState != null) {
+        _settingsViewKey.currentState!.focusSearch();
       } else {
         openSearch();
       }
@@ -647,45 +733,68 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       }
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_isSearchOpen || _isCreateOpen) {
-        return goBack();
-      }
-      if (_activeView == AppViews.detail) {
-        _closeDetail();
-        return true;
-      }
-    }
-
     return false;
   }
 
   List<MenuItem> _buildAppContextMenuItems() {
     final t = ref.read(tProvider);
     final api = ref.read(apiClientProvider);
+    final selected = _getSelectedText();
     return <MenuItem>[
+      if (selected.isNotEmpty) ...[
+        MenuItem(
+          id: 'copy-selected',
+          label: t.contextMenu.copy,
+          icon: 'copy',
+          action: () => unawaited(platformService.copyText(selected)),
+        ),
+        MenuItem(
+          id: 'search-library-selection',
+          label: t.contextMenu.searchInLibrary,
+          icon: 'search',
+          action: () {
+            navigate(AppViews.home);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) homeSearchSignal.value = selected;
+            });
+          },
+        ),
+        MenuItem(
+          id: 'search-external-selection',
+          label: t.contextMenu.searchExternal,
+          icon: 'search',
+          action: () => openSearch(selected),
+        ),
+        MenuItem(id: 'separator-selection', kind: 'separator'),
+      ],
       MenuItem(
         id: 'search',
         label: t.header.searchButton,
         icon: 'search',
         action: openSearch,
       ),
-      MenuItem(
-        id: 'logs',
-        label: t.contextMenu.consoleLogs,
-        icon: 'logs',
-        action: () => unawaited(api
-            .requestVoid('/api/system/open-logs', method: 'POST')
-            .catchError((Object _) {})),
-      ),
-      MenuItem(
-        id: 'open-data-dir',
-        label: t.contextMenu.openDataDir,
-        icon: 'folder',
-        action: () => unawaited(api
-            .requestVoid('/api/system/open-data-dir', method: 'POST')
-            .catchError((Object _) {})),
-      ),
+      if (_hasLocalServer)
+        MenuItem(
+          id: 'logs',
+          label: t.contextMenu.consoleLogs,
+          icon: 'logs',
+          action: () => unawaited(
+            api
+                .requestVoid('/api/system/open-logs', method: 'POST')
+                .catchError((Object _) {}),
+          ),
+        ),
+      if (_hasLocalServer)
+        MenuItem(
+          id: 'open-data-dir',
+          label: t.contextMenu.openDataDir,
+          icon: 'folder',
+          action: () => unawaited(
+            api
+                .requestVoid('/api/system/open-data-dir', method: 'POST')
+                .catchError((Object _) {}),
+          ),
+        ),
       MenuItem(id: 'separator0', kind: 'separator'),
       MenuItem(
         id: 'random-title',
@@ -702,6 +811,14 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       ),
       MenuItem(id: 'separator1', kind: 'separator'),
       MenuItem(
+        id: 'reload',
+        label: t.contextMenu.reloadPage,
+        icon: 'refresh',
+        action: () => ref
+            .read(serverConnectionsProvider.notifier)
+            .clearAllInMemoryCaches(),
+      ),
+      MenuItem(
         id: 'settings',
         label: t.navigation.settings,
         icon: 'settings',
@@ -717,12 +834,23 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     ];
   }
 
+  String _getSelectedText() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    final editable = ctx?.findAncestorStateOfType<EditableTextState>();
+    if (editable != null) {
+      final controller = editable.widget.controller;
+      if (controller.selection.isValid && !controller.selection.isCollapsed) {
+        return controller.selection.textInside(controller.text).trim();
+      }
+    }
+    return _selectedText?.trim() ?? '';
+  }
+
   void _showAppContextMenu(Offset position) {
     openAppContextMenu(ref, position);
   }
 
   // ------------------------------------------------------------------
-  // Заголовки вью.
   // ------------------------------------------------------------------
 
   String _titleForView(AppView view) {
@@ -747,12 +875,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       case 'settings':
         return t.navigation.settings;
       default:
-        // Вынесенная категория — Label из конфигурации; базовые — из i18n.
+        // Promoted categories use their configured labels; built-in routes use translations.
         return ref
                 .read(navigationCategoriesProvider.notifier)
                 .promotedCategoryById(view)
                 ?.label ??
-            t['navigation.$view'] as String;
+            (t['navigation.$view'] as String?) ??
+            t.views.homeTitle;
     }
   }
 
@@ -768,13 +897,14 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
             sliver: HomeView(
               key: const ValueKey('home'),
               selectedCategory: _activeCategory,
+              active: _cachedKey(_renderedView) == viewKey,
               refreshKey: _mediaRevision,
               onOpen: openDetail,
               onMediaChanged: mediaChanged,
               onEdit: (item) => openCreate(item),
               onOpenStaleBacklog: () =>
                   setState(() => _isStaleBacklogOpen = true),
-              initiallyOpenTimeBudget: _initiallyOpenTimeBudget,
+              initiallyOpenTimeBudget: _routeParameters['popover'] == 'time',
             ),
           ),
         ],
@@ -786,7 +916,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         builder: (context, constraints) => SizedBox(
           height: constraints.maxHeight,
           child: SettingsView(
-            key: const ValueKey('settings'),
+            key: _settingsViewKey,
             initialTab: SettingsTab.fromWire(_settingsTabRequest),
             onTabChanged: (tab) {
               _settingsTabRequest = tab.wire;
@@ -824,9 +954,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         onOpenStaleBacklog: () => setState(() => _isStaleBacklogOpen = true),
       );
     } else if (viewKey == AppViews.lists) {
-      inner = ListsView(
+      return ListsView(
         key: const ValueKey('lists'),
+        scrollController: _controllerFor(viewKey),
         selectedListId: _selectedListId,
+        refreshKey: _mediaRevision,
+        active: _renderedView == viewKey,
         onListSelected: (listId) {
           setState(() => _selectedListId = listId);
           ref.read(navigationHistoryProvider.notifier).push(
@@ -856,10 +989,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         ),
       );
     } else if (viewKey == AppViews.history) {
-      inner = HistoryView(
-        key: const ValueKey('history'),
-        refreshKey: _mediaRevision,
-        onOpenMedia: (mediaId) => openDetailById(mediaId),
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: HistoryView(
+          key: const ValueKey('history'),
+          refreshKey: _mediaRevision,
+          onOpenMedia: (mediaId) => openDetailById(mediaId),
+        ),
       );
     } else if (viewKey == AppViews.calendar) {
       inner = CalendarView(
@@ -935,11 +1071,26 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
+    ref.listen(navigationCategoriesProvider, (_, next) {
+      if (!mounted) return;
+      _cachedViewKeys.removeWhere((view) => !_isValidView(view));
+      if (!_isValidView(_activeView)) {
+        navigate(AppViews.home);
+      } else {
+        setState(() {});
+      }
+    });
+    ref.listen(uiSettingsProvider.select((s) => s.appIcon), (_, icon) {
+      unawaited(setAppIcon(icon));
+    });
     final rendered = _renderedView;
     final title = _titleForView(_activeView);
     final jobsModalOpen =
         ref.watch(jobsClientProvider.select((s) => s.isModalOpen));
     final dropPrompt = ref.watch(dropPromptStateProvider);
+    final confirmOpen = ref.watch(
+      confirmDialogProvider.select((s) => s.current != null),
+    );
 
     final Widget? transientView = _buildTransientView(rendered);
     final int activeIndex = _cachedViewKeys.indexOf(_cachedKey(rendered));
@@ -953,7 +1104,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
             children: [
               for (var i = 0; i < _cachedViewKeys.length; i++)
                 TickerMode(
-                  enabled: transientView == null &&
+                  key: ValueKey(_cachedViewKeys[i]),
+                  enabled:
+                      transientView == null &&
                       (activeIndex >= 0 ? activeIndex : 0) == i,
                   child: RepaintBoundary(
                     child: _buildCachedSection(_cachedViewKeys[i], th),
@@ -968,102 +1121,136 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
     return Material(
       color: Colors.transparent,
-      child: Focus(
-        autofocus: true,
-        child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: _handlePointerDown,
-          child: Stack(
-            children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onSecondaryTapUp: (details) =>
-                    _showAppContextMenu(details.globalPosition),
-                child: AppShell(
-                  noPadding: rendered == 'settings',
-                  sidebar: Sidebar(
-                    activeView: _activeView,
-                    onNavigate: navigate,
-                    onCreate: openCreate,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_hasBlockingModalOpen() ||
+                ref.read(contextMenuStoreProvider).isOpen) {
+              goBack();
+            } else if (_isTransientView(_activeView)) {
+              _closeDetail();
+            }
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handlePointerDown,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onSecondaryTapUp: (details) =>
+                        _showAppContextMenu(details.globalPosition),
+                    child: SelectionArea(
+                      onSelectionChanged: (content) =>
+                          _selectedText = content?.plainText,
+                      contextMenuBuilder: (_, selection) {
+                        if ((_selectedText ?? '').isNotEmpty) {
+                          final anchor =
+                              selection.contextMenuAnchors.primaryAnchor;
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (!mounted || !selection.mounted) return;
+                            selection.hideToolbar(false);
+                            _showAppContextMenu(anchor);
+                          });
+                        }
+                        return const SizedBox.shrink();
+                      },
+                      child: AppShell(
+                        includeGlobalOverlays: false,
+                        onListsChanged: mediaChanged,
+                        noPadding: rendered == 'settings',
+                        sidebar: Sidebar(
+                          activeView: _activeView,
+                          onNavigate: navigate,
+                          onCreate: openCreate,
+                        ),
+                        header: Header(
+                          title: title,
+                          onSearch: () => openSearch(),
+                          showSearchShortcut: _activeView != AppViews.settings,
+                          onExitClick: () =>
+                              unawaited(handleExitClick(forcePrompt: true)),
+                        ),
+                        bodyOverride: mainContent,
+                      ),
+                    ),
                   ),
-                  header: Header(
-                    title: title,
-                    onSearch: () => openSearch(),
-                    onExitClick: () =>
-                        unawaited(handleExitClick(forcePrompt: true)),
-                  ),
-                  bodyOverride: mainContent,
                 ),
-              ),
+                if (jobsModalOpen)
+                  BackgroundJobsModal(onMediaChanged: mediaChanged),
+                if (_isExitModalOpen)
+                  CloseAppModal(
+                    forcePrompt: _exitModalForcePrompt,
+                    onClose: () => setState(() {
+                      _isExitModalOpen = false;
+                      _exitModalForcePrompt = false;
+                    }),
+                    closeWindow: () => platformService.closeWindow(),
+                    showToast: ({required title, required description}) {
+                      showToast(
+                        ref,
+                        ToastOptions(title: title, description: description),
+                      );
+                    },
+                    appExit: _appExit,
+                    beforeExit: flushPendingProgressWrites,
+                  ),
+                if (_isCreateOpen)
+                  CreateModal(
+                    isOpen: _isCreateOpen,
+                    editingItem: _editingItem,
+                    onClose: () => setState(() {
+                      _isCreateOpen = false;
+                      _editingItem = null;
+                    }),
+                    onCreated: (item) {
+                      setState(() {
+                        _isCreateOpen = false;
+                        _editingItem = null;
+                      });
+                      mediaChanged();
+                    },
+                  ),
+                if (_isSearchOpen)
+                  SearchModal(
+                    key: _searchModalKey,
+                    isOpen: _isSearchOpen,
+                    initialType: _initialSearchType,
+                    initialQuery: _initialSearchQuery,
+                    initialSource: _initialSearchSource,
+                    byCreator: _initialSearchByCreator,
+                    onClose: () => setState(() => _isSearchOpen = false),
+                    onMediaAdded: (media) {
+                      mediaChanged();
+                    },
+                    onNavigateToMedia: (id) {
+                      setState(() => _isSearchOpen = false);
+                      openDetailById(id);
+                    },
+                  ),
+                if (dropPrompt != null) const DropReasonModal(),
+                if (_isStaleBacklogOpen)
+                  StaleBacklogModal(
+                    isOpen: _isStaleBacklogOpen,
+                    onClose: () => setState(() => _isStaleBacklogOpen = false),
+                    onMediaChanged: mediaChanged,
+                  ),
+                if (_firstRunSetupRequired)
+                  FirstRunStorageModal(
+                    isOpen: _firstRunSetupRequired,
+                    onSaved: () =>
+                        setState(() => _firstRunSetupRequired = false),
+                  ),
+                TsundokuOverlayModal(
+                  isOpen: confirmOpen,
+                  modal: const ConfirmModal(),
+                ),
+              ],
             ),
-            // Глобальные оверлеи (1-в-1 с хвостом App.svelte):
-            const ConfirmModal(),
-            if (jobsModalOpen)
-              BackgroundJobsModal(onMediaChanged: mediaChanged),
-            if (_isExitModalOpen)
-              CloseAppModal(
-                forcePrompt: _exitModalForcePrompt,
-                onClose: () => setState(() {
-                  _isExitModalOpen = false;
-                  _exitModalForcePrompt = false;
-                }),
-                closeWindow: () => platformService.closeWindow(),
-                showToast: ({required title, required description}) {
-                  showToast(
-                    ref,
-                    ToastOptions(title: title, description: description),
-                  );
-                },
-                appExit: _appExit,
-              ),
-            if (_isCreateOpen)
-              CreateModal(
-                isOpen: _isCreateOpen,
-                editingItem: _editingItem,
-                onClose: () => setState(() {
-                  _isCreateOpen = false;
-                  _editingItem = null;
-                }),
-                onCreated: (item) {
-                  setState(() {
-                    _isCreateOpen = false;
-                    _editingItem = null;
-                  });
-                  mediaChanged();
-                },
-              ),
-            if (_isSearchOpen)
-              SearchModal(
-                key: _searchModalKey,
-                isOpen: _isSearchOpen,
-                initialType: _initialSearchType,
-                initialQuery: _initialSearchQuery,
-                initialSource: _initialSearchSource,
-                byCreator: _initialSearchByCreator,
-                onClose: () => setState(() => _isSearchOpen = false),
-                onMediaAdded: (media) {
-                  mediaChanged();
-                },
-                onNavigateToMedia: (id) {
-                  setState(() => _isSearchOpen = false);
-                  openDetailById(id);
-                },
-              ),
-            if (dropPrompt != null)
-              const DropReasonModal(),
-            if (_isStaleBacklogOpen)
-              StaleBacklogModal(
-                isOpen: _isStaleBacklogOpen,
-                onClose: () => setState(() => _isStaleBacklogOpen = false),
-                onMediaChanged: mediaChanged,
-              ),
-            if (_firstRunSetupRequired)
-              FirstRunStorageModal(
-                isOpen: _firstRunSetupRequired,
-                onSaved: () => setState(() => _firstRunSetupRequired = false),
-              ),
-          ],
           ),
         ),
       ),
@@ -1071,7 +1258,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 }
 
-/// Заглушка вью Фаз 4/5 (решение #42): заголовок + иконка «в разработке».
+/// Fallback view for routes without a dedicated screen.
 class _PlaceholderView extends ConsumerWidget {
   final String title;
   final TsundokuTheme th;

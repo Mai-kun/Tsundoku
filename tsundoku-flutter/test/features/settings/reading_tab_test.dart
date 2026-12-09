@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +11,11 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  Completer<ResponseBody>? pendingSave;
 
   @override
   Future<ResponseBody> fetch(
@@ -25,6 +28,7 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/settings/reading')) {
       if (options.method == 'PUT') {
+        if (pendingSave case final pending?) return pending.future;
         return ResponseBody.fromString(
           options.data.toString(),
           200,
@@ -156,5 +160,29 @@ void main() {
       (r) => r.path.contains('/api/settings/reading') && r.method == 'PUT',
     );
     expect(putReq, isNotNull);
+  });
+
+  testWidgets('previews reading pace immediately and preserves the draft on rejection', (tester) async {
+    final response = Completer<ResponseBody>();
+    final adapter = _CapturingAdapter()..pendingSave = response;
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(ReadingTab)));
+    final book = find.byType(TextField).first;
+    await tester.enterText(book, '2.5');
+    await tester.pump();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(container.read(uiSettingsProvider).bookPageMinutes, 2.5);
+
+    response.complete(ResponseBody.fromString(
+      '{"message":"save failed"}',
+      500,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(uiSettingsProvider).bookPageMinutes, defaultBookPageMinutes);
+    expect(tester.widget<TextField>(book).controller!.text, '2.5');
   });
 }

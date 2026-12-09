@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/tabs/RecommendationsTab.svelte`.
-///
-/// Галерея готовых `media.recommendations` — только рендер, без пикера
-/// источника; сетка 2/3/4/5 колонок по ширине.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +9,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../detail_types.dart';
 
-/// Таб «Рекомендации» (1-в-1 с RecommendationsTab.svelte).
 class RecommendationsTab extends ConsumerWidget {
-  /// Готовый `media.recommendations`.
   final List<RecommendationItem> items;
 
   const RecommendationsTab({super.key, required this.items});
@@ -67,7 +60,6 @@ class RecommendationsTab extends ConsumerWidget {
   }
 }
 
-/// Карточка рекомендации: hover-эффект ring-[var(--color-accent)], scale-105 и accent-soft title.
 class _RecommendationCard extends StatefulWidget {
   final RecommendationItem rec;
   final double width;

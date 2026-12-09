@@ -5,9 +5,7 @@
 /// user gets one interactive notice with three persisted outcomes: OK
 /// (accept), Undo (full revert) and Keep status (progress stays).
 ///
-/// `toastStore.show` — модуль Фазы 1 (shared/ui/toast), поэтому показ
-/// передаётся через инъекцию [StatusPromotionToastShower] (решение #15):
-/// Фаза 1 подключит реальный toast, тесты — мок-колбек.
+/// Inject the presenter so callers can use a toast or a test callback.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -29,7 +27,7 @@ class StatusPromotionHandlers {
   const StatusPromotionHandlers({required this.undo, required this.keepStatus});
 }
 
-/// Спецификация показа интерактивного тоста (эквивалент вызова toastStore.show).
+/// Presentation and actions for the status promotion toast.
 class StatusPromotionToastSpec {
   final String title;
   final String description;
@@ -64,8 +62,7 @@ class StatusPromotionToastAction {
 
 typedef StatusPromotionToastShower = void Function(StatusPromotionToastSpec spec);
 
-/// `notifyAutoInProgress(item, previousStatus, handlers)` — спецификация
-/// показа + инъекция shower.
+/// Build and show the toast with the supplied presenter.
 void notifyAutoInProgress(
   MediaItem item,
   MediaStatus previousStatus, {
@@ -93,12 +90,12 @@ void notifyAutoInProgress(
   ));
 }
 
-/// Фаза 2: реальный показ спецификации в toast-стор — 1-в-1 с Svelte, где
-/// statusPromotionToast.svelte.ts сам пишет в toastStore. Вызывается из
-/// карточек (инъекция shower'а в CardProgressOptions, решение #15).
+/// Default presenter backed by the application's toast store.
 void showStatusPromotionToast(WidgetRef ref, StatusPromotionToastSpec spec) {
-  showToast(
-    ref,
+  showToast(ref, statusPromotionOptions(spec));
+}
+
+ToastOptions statusPromotionOptions(StatusPromotionToastSpec spec) =>
     ToastOptions(
       title: spec.title,
       description: spec.description,
@@ -110,6 +107,4 @@ void showStatusPromotionToast(WidgetRef ref, StatusPromotionToastSpec spec) {
         for (final action in spec.actions)
           ToastAction(id: action.id, label: action.label, onClick: action.onClick),
       ],
-    ),
-  );
-}
+    );

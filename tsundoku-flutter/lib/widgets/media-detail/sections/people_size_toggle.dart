@@ -1,8 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/PeopleSizeToggle.svelte`.
-///
-/// Иконочный переключатель компактного/крупного вида карточек людей;
-/// cast и staff хранят размер отдельно (uiSettings).
+/// Cast and staff sizing preferences are stored separately.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +9,8 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/utils/ui_settings.dart';
 
-/// Какой блок управляет переключателем (размеры хранятся раздельно).
 enum PeopleBlock { cast, staff }
 
-/// Переключатель размера карточек людей (1-в-1 с PeopleSizeToggle.svelte).
 class PeopleSizeToggle extends ConsumerWidget {
   /// Storage key (media category): anime / manga / movie / tvshow / game / book.
   final String category;
@@ -34,8 +28,6 @@ class PeopleSizeToggle extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     final settings = ref.watch(uiSettingsProvider);
 
-    // getCastSize/getStaffSize живут на контроллере; состояние берём из
-    // стейт-карт (реактивный watch) — по умолчанию крупный вид (large).
     PeopleCardSize sizeFor(PeopleSizeMap map) =>
         map[category] ?? PeopleCardSize.large;
     final isLarge = block == PeopleBlock.cast
@@ -129,7 +121,7 @@ class _ToggleChipState extends State<_ToggleChip> {
                 color: widget.active
                     ? widget.activeColor // bg-accent
                     : _hovered
-                        ? Colors.white.withAlpha(13) // hover:bg-white/5
+                        ? widget.th.bgHover
                         : Colors.transparent,
               ),
               child: Icon(

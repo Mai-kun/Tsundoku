@@ -7,8 +7,6 @@
 /// only the non-secret User ID lives in persisted storage for one-click
 /// imports.
 ///
-/// $state → Riverpod; localStorage → shared_preferences; showToast — инъекция
-/// (решение #15: реальный toast подключается в Фазе 1).
 library;
 
 import 'dart:convert';
@@ -19,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/api/api.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/ui/toast.dart';
 
 const String userIdKey = 'mangalib_user_id';
 
@@ -53,7 +52,9 @@ String? extractUserIdFromJwt(String? token) {
   if (parts.length < 2 || parts[1].isEmpty) return null;
 
   try {
-    final decoded = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+    final decoded = utf8.decode(
+      base64Url.decode(base64Url.normalize(parts[1])),
+    );
     final payload = jsonDecode(decoded);
     if (payload is! Map<String, dynamic>) return null;
 
@@ -96,26 +97,32 @@ class MangalibAuthState {
     bool? connected,
     String? maskedKey,
     String? userId,
-  }) =>
-      MangalibAuthState(
-        checking: checking ?? this.checking,
-        connected: connected ?? this.connected,
-        maskedKey: maskedKey ?? this.maskedKey,
-        userId: userId ?? this.userId,
-      );
+  }) => MangalibAuthState(
+    checking: checking ?? this.checking,
+    connected: connected ?? this.connected,
+    maskedKey: maskedKey ?? this.maskedKey,
+    userId: userId ?? this.userId,
+  );
 }
 
-typedef MangalibToastFn = void Function({
-  required String title,
-  required String description,
-  String type,
-});
-
 class MangalibAuthController extends Notifier<MangalibAuthState> {
-  MangalibToastFn showToast = ({required title, required description, type = 'info'}) {};
+  int _statusRequest = 0;
+
+  void _toast({
+    required String title,
+    required String description,
+    ToastType type = ToastType.success,
+  }) {
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
+  }
 
   @override
-  MangalibAuthState build() => const MangalibAuthState(checking: true);
+  MangalibAuthState build() {
+    ref.watch(apiClientProvider);
+    return const MangalibAuthState(checking: true);
+  }
 
   Future<String> readStoredMangalibUserId() async {
     try {
@@ -139,34 +146,43 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
   /// Reads the server-side key status. When [autoDetectIfMissing] is true and
   /// no token is saved yet, silently tries to pick up an active browser session.
   Future<void> readMangalibStatus({bool autoDetectIfMissing = false}) async {
+    final api = ref.read(apiClientProvider);
+    final request = ++_statusRequest;
+    bool isCurrent() =>
+        ref.mounted &&
+        request == _statusRequest &&
+        identical(api, ref.read(apiClientProvider));
+
     try {
-      final status = await ref.read(apiClientProvider).getSourceKeyStatus('mangalib');
+      final status = await api.getSourceKeyStatus('mangalib');
+      if (!isCurrent()) return;
       final storedId = await readStoredMangalibUserId();
+      if (!isCurrent()) return;
       final serverId = normalizePositiveUserId(status.userId);
-      final effectiveId = storedId.isNotEmpty ? storedId : (serverId ?? '');
-      if (storedId.isEmpty && serverId != null) {
+      final effectiveId = serverId ?? storedId;
+      if (serverId != null && storedId != serverId) {
         try {
           final prefs = await SharedPreferences.getInstance();
+          if (!isCurrent()) return;
           await prefs.setString(userIdKey, serverId);
         } catch (_) {}
       }
+      if (!isCurrent()) return;
       state = state.copyWith(
         connected: status.hasKey,
         maskedKey: status.maskedKey,
         userId: effectiveId,
       );
       if (autoDetectIfMissing && !status.hasKey) {
-        final detected = await ref
-            .read(apiClientProvider)
-            .detectMangalibBrowserSession();
-        if (detected != null && detected.success) {
+        final detected = await api.detectMangalibBrowserSession();
+        if (isCurrent() && detected != null && detected.success) {
           await adoptBrowserSession(detected.userId);
         }
       }
     } catch (_) {
       // Status is cosmetic; the import itself degrades to manual token entry.
     } finally {
-      state = state.copyWith(checking: false);
+      if (isCurrent()) state = state.copyWith(checking: false);
     }
   }
 
@@ -187,16 +203,16 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
         } catch (_) {}
       }
       await readMangalibStatus();
-      showToast(
+      _toast(
         title: dict.importModal.mangalibAuth.connectedToast,
         description: dict.toast.descAuth,
       );
       return true;
     } catch (error) {
-      showToast(
+      _toast(
         title: dict.importModal.mangalibAuth.saveFailed,
         description: dict.toast.descRetry,
-        type: 'error',
+        type: ToastType.error,
       );
       return false;
     }
@@ -222,14 +238,14 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
     // token.
     await readMangalibStatus();
     final dict = translationsFor(ref.read(i18nProvider));
-    showToast(
+    _toast(
       title: dict.importModal.mangalibAuth.connectedToast,
       description: dict.toast.descAuth,
     );
   }
 
   /// Clears the stored token and the remembered User ID.
-  Future<void> disconnectMangalib() async {
+  Future<bool> disconnectMangalib() async {
     final dict = translationsFor(ref.read(i18nProvider));
     try {
       await ref.read(apiClientProvider).saveSourceKey('mangalib', '');
@@ -240,20 +256,23 @@ class MangalibAuthController extends Notifier<MangalibAuthState> {
         // Ignore: nothing to clean up locally.
       }
       await refreshMangalibAuth();
-      showToast(
+      _toast(
         title: dict.importModal.mangalibAuth.disconnectedToast,
         description: dict.toast.descAuthOff,
       );
+      return true;
     } catch (_) {
-      showToast(
+      _toast(
         title: dict.importModal.mangalibAuth.saveFailed,
         description: dict.toast.descRetry,
-        type: 'error',
+        type: ToastType.error,
       );
+      return false;
     }
   }
 }
 
 final mangalibAuthProvider =
     NotifierProvider<MangalibAuthController, MangalibAuthState>(
-        MangalibAuthController.new);
+      MangalibAuthController.new,
+    );

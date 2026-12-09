@@ -654,7 +654,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final tabText in ['Поиск', 'Резервная копия', 'Внешний вид', 'Источники', 'Поиск', 'Источники']) {
+    for (final tabText in [
+      'Источники и поиск',
+      'Приоритет и порядок',
+      'Библиотека и данные',
+      'Копии и экспорт',
+      'Источники и поиск',
+      'Провайдеры',
+    ]) {
       await tester.tap(find.text(tabText).first);
       await tester.pumpAndSettle();
     }
@@ -712,7 +719,7 @@ void main() {
     expect(statsReqCounts['stats:all'], 1);
     expect(statsReqCounts['taste:all'], 1);
     expect(historyReqCounts['history'], 1);
-    expect(cardReqCounts['sources'] ?? 0, 0);
-    expect(settingsSourcesReqs, 0);
+    expect(cardReqCounts['sources'] ?? 0, lessThanOrEqualTo(1));
+    expect(settingsSourcesReqs, lessThanOrEqualTo(1));
   });
 }

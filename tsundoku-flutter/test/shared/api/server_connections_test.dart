@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_agentation/flutter_agentation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,6 +89,7 @@ MediaDetail _sampleDetail(String id) => MediaDetail.fromJson(<String, dynamic>{
 
 void main() {
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     SharedPreferences.setMockInitialValues(<String, Object>{});
     homeCache.clear();
 
@@ -121,7 +124,10 @@ void main() {
         ],
       );
 
-      await storage.save(data);
+      // Older versions wrote at least one plaintext copy.
+      await File(filePath).writeAsString(jsonEncode(data.toJson()));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kConnectionsPrefsKey, jsonEncode(data.toJson()));
       expect(await File(filePath).exists(), isTrue);
 
       final loaded = await storage.load();
@@ -132,6 +138,10 @@ void main() {
       expect(loaded.profiles[1].name, 'Домашний NAS');
       expect(loaded.profiles[1].url, 'http://192.168.1.50:5002');
       expect(loaded.profiles[1].apiToken, 'tsk_live_secret');
+      expect(await File(filePath).readAsString(), isNot(contains('tsk_live_secret')));
+      expect(prefs.getString(kConnectionsPrefsKey), isNot(contains('tsk_live_secret')));
+      expect((await const FlutterSecureStorage().readAll()).values,
+          contains('tsk_live_secret'));
     });
 
     test('falls back to SharedPreferences when connections.json path is unreadable',
@@ -253,7 +263,7 @@ void main() {
             ServerProfile(
               id: 'srv2',
               name: 'Домашний NAS',
-              url: 'http://192.168.1.50:5002',
+              url: 'https://192.168.1.50:5002',
               apiToken: 'tsk_live_abc',
             ),
           ],
@@ -286,18 +296,22 @@ void main() {
           .switchToProfile('srv2');
 
       expect(container.read(serverConnectionsProvider).activeProfileId, 'srv2');
-      expect(container.read(apiBaseUrlProvider), 'http://192.168.1.50:5002');
+      expect(container.read(apiBaseUrlProvider), 'https://192.168.1.50:5002');
       expect(container.read(apiTokenProvider), 'tsk_live_abc');
       expect(homeCache.peek(homeKey), isNull);
       expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
       expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
+      await container.read(serverConnectionsProvider.notifier).deleteProfile('srv2');
+      expect(container.read(serverConnectionsProvider).activeProfileId, 'srv1');
+      expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
+      expect(container.read(apiTokenProvider), isNull);
     });
 
     test('apiToken propagates to TsundokuApi Dio requests and JobsClient SSE stream',
         () async {
       final adapter = _RecordingAdapter();
       final dio = Dio(BaseOptions(
-        baseUrl: 'http://192.168.1.50:5000',
+        baseUrl: 'https://192.168.1.50:5000',
         headers: TsundokuApi.authHeadersForToken('tsk_live_xyz'),
       ))
         ..httpClientAdapter = adapter;
@@ -332,7 +346,7 @@ void main() {
         ProviderScope(
           overrides: [
             apiBaseUrlProvider.overrideWith(
-              () => ApiBaseUrlController('http://192.168.1.50:5000'),
+              () => ApiBaseUrlController('https://192.168.1.50:5000'),
             ),
             apiTokenProvider.overrideWith(
               () => ApiTokenController('tsk_live_img'),
@@ -348,14 +362,14 @@ void main() {
       final provider = image.image;
       final net = (provider is ResizeImage ? provider.imageProvider : provider)
           as NetworkImage;
-      expect(net.url, 'http://192.168.1.50:5000/media-assets/1/cover/thumb.webp');
+      expect(net.url, 'https://192.168.1.50:5000/media-assets/1/cover/thumb.webp');
       expect(net.headers?['Authorization'], 'Bearer tsk_live_img');
       expect(net.headers?['X-Api-Key'], 'tsk_live_img');
     });
   });
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
-    testWidgets('renders ServerConnectView when local server is not found',
+    testWidgets('renders ServerConnectView inside the debug overlay when offline',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -374,12 +388,21 @@ void main() {
           overrides: [
             serverConnectionsProvider.overrideWith(() => ctrl),
           ],
-          child: const TsundokuRoot(),
+          child: TsundokuRoot(
+            debugOverlayBuilder: buildDebugAgentationOverlay(mcpEnabled: false),
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(ServerConnectView), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(ServerConnectView),
+          matching: find.byType(FlutterAgentation),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Подключение к серверу Tsundoku'), findsOneWidget);
       expect(find.text('Подключиться и сохранить'), findsOneWidget);
       expect(find.text('Искать локальный сервер'), findsOneWidget);
@@ -387,6 +410,18 @@ void main() {
   });
 
   group('defaultServerPinger', () {
+    test('remote HTTP does not transmit a saved token', () async {
+      final adapter = _RecordingAdapter();
+      final result = await defaultServerPinger(
+        'http://nas.example:5000',
+        apiToken: 'test-token',
+        adapter: adapter,
+      );
+      expect(result.isUnauthorized, isTrue);
+      expect(adapter.requests, isEmpty);
+      expect(normalizeServerUrl('nas.example:5000'), 'https://nas.example:5000');
+    });
+
     test('checks /api/settings/sources first without hitting /api/system/sources',
         () async {
       final adapter = _RecordingAdapter();

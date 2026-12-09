@@ -1,7 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/MangaProgressSection.svelte`.
-///
-/// Прогресс манги: главы, minsPerChapter из uiSettings (дефолт 6), amber.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +9,6 @@ import '../../../shared/utils/ui_settings.dart';
 import '../detail_types.dart';
 import 'progress_card.dart';
 
-/// Прогресс манги (1-в-1 с MangaProgressSection.svelte).
 class MangaProgressSection extends ConsumerWidget {
   final MediaDetail media;
   final int totalChapters;

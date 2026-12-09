@@ -15,7 +15,7 @@ void main() {
       expect(t.bgCard, rgb(21, 26, 38)); // #151a26
       expect(t.bgElevated, rgb(23, 27, 36)); // #171b24
       expect(t.bgOverlay, rgb(24, 27, 36)); // #181b24
-      expect(t.bgHover, rgb(255, 255, 255, 0.06));
+      expect(t.bgHover, const Color(0x40516E96));
       expect(t.bgActive, rgb(255, 255, 255, 0.1));
     });
 

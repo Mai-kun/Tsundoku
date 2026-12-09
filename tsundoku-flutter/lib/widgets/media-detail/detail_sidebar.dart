@@ -1,14 +1,10 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/DetailSidebar.svelte`.
-///
-/// Сайдбар детальной страницы: постер (hover → CoverManagerModal), статус +
-/// рейтинг (поповер с критериями), drop-причина, сохранённая детальная
-/// оценка, «Ваша история» (voice/platform-комбо), «Действия» (удаление с
-/// hold-to-delete), «Характеристики» (alt-тайтлы/жанры/spec-строки).
+/// The detail sidebar contains the cover, status, ratings, history, actions,
+/// and media metadata.
 library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,12 +42,10 @@ import 'cover_manager_modal.dart';
 import 'detail_types.dart';
 import 'media_activity_modal.dart';
 
-// Tailwind-литералы (вне ThemeExtension).
 const Color _kPanelRaised = Color(0xFF1A1E28); // --color-panel-raised
 const Color _kInfoSoft = Color(0xFF7DD3FC); // --color-info-soft
 const Color _kSuccessLine = Color(0xFF34D399); // --color-success-line
 const Color _kAccentSoft = Color(0xFFA5B4FC); // --color-accent-soft
-const Color _kTrackFaint = Color(0xFF161A22); // --color-track-faint
 const Color _kAmber300 = Color(0xFFFCD34D);
 const Color _kAmber400 = Color(0xFFFBBF24);
 const Color _kAmber500 = Color(0xFFF59E0B);
@@ -65,7 +59,6 @@ const Color _kZinc400 = Color(0xFFA1A1AA);
 /// Rare actions behind the compact "…" menu.
 enum _MoreAction { covers, lists, relink, activity }
 
-/// Сайдбар (1-в-1 с DetailSidebar.svelte).
 class DetailSidebar extends ConsumerStatefulWidget {
   final MediaDetail media;
   final List<MediaStatus> statusOptions;
@@ -86,7 +79,6 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final void Function(String value) onWatchedOnInput;
   final VoidCallback onWatchedOnDirty;
   final Future<void> Function() onSaveWatchedOn;
-  final List<String> platformOptions;
   final Future<void> Function(String platform) onSelectPlatform;
   final bool refreshBusy;
   final String? syncStep;
@@ -102,10 +94,10 @@ class DetailSidebar extends ConsumerStatefulWidget {
 
   final List<SpecRow> specRows;
 
-  /// Фоновое обогащение идёт: ждёт только постер.
+  /// Metadata enrichment is waiting for the poster.
   final bool syncing;
 
-  /// Свежая строка после one-click авто-проверки / мутаций.
+  /// The item returned by the latest refresh or mutation.
   final void Function(MediaDetail media)? onAutoRefreshed;
   final void Function(MediaDetail media)? onMediaUpdated;
 
@@ -130,7 +122,6 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.onWatchedOnDirty,
     required this.onSaveWatchedOn,
     this.syncStep,
-    required this.platformOptions,
     required this.onSelectPlatform,
     required this.refreshBusy,
     required this.refreshError,
@@ -167,10 +158,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool _showAllGenres = false;
   bool _autoRefreshBusy = false;
 
-  /// rating-pop: absolute z-30 в браузере рисует поповер над всеми
-  /// следующими секциями колонки; локальный Positioned рисуется под
-  /// нижележащими панелями и не получает тапы → top-layer аналог
-  /// (OverlayPortal + LayerLink), как у нативного PopoverMenu.
+  /// Use an overlay so the rating popover can receive taps above the rest of the sidebar.
   final LayerLink _ratingLink = LayerLink();
   final OverlayPortalController _ratingPortal = OverlayPortalController();
 
@@ -185,10 +173,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         isEnabled: () => !widget.deleteBusy,
       ),
     );
-    // $effect при монтировании: draft из текущего json.
     _lastMediaJson = widget.media.detailedScoreJson;
     _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
-    // Изначально открытый поповер — показать после первого кадра.
     if (widget.ratingOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && widget.ratingOpen && !_ratingPortal.isShowing) {
@@ -214,19 +200,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   @override
   void didUpdateWidget(covariant DetailSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect: смена coverUrl → сброс imgError.
     if (oldWidget.media.coverUrl != widget.media.coverUrl) {
       _imgError = false;
     } else if (oldWidget.syncing && !widget.syncing) {
       _resetAndReloadCover();
     }
-    // $effect: смена detailedScoreJson → пересборка draft.
     if (widget.media.detailedScoreJson != _lastMediaJson) {
       _lastMediaJson = widget.media.detailedScoreJson;
       _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
     }
-    // ratingOpen → show/hide top-layer портала. show/hide во время build
-    // запрещены — пост-кадр.
+    // Update the overlay after the frame because it cannot be shown or hidden during build.
     if (widget.ratingOpen != oldWidget.ratingOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -245,7 +228,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     super.dispose();
   }
 
-  // splitAltTitles: blob-split, дедуп ci, без display-тайтла.
   List<String> get _splitAltTitles {
     final seen = <String>{};
     final titleKey = widget.media.title.trim().toLowerCase();
@@ -298,19 +280,15 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   DetailedAverage? get _draftSummary =>
       computeDetailedAverage(_detailedDraft);
 
-  bool get _isRu => ref.read(i18nProvider).wire == 'ru';
-
-  /// Чтение словаря вне build (для под-виджетов без Ref).
+  /// Reads translations for child widgets that do not have a WidgetRef.
   Translations readT() => ref.read(tProvider);
 
-  /// setState-обёртка для под-виджетов поповера рейтинга.
   void sidebarSetState(VoidCallback fn) => setState(fn);
 
   bool get _finishedRelease =>
       (widget.media.releaseStatus ?? '').toUpperCase() == 'FINISHED';
 
-  /// Игры и книги не опрашиваются сервером; кнопка — только активным
-  /// онгоингам.
+  /// Poll actively releasing titles that support auto-refresh.
   bool get _isOngoing =>
       widget.media.type != MediaType.game &&
       !_finishedRelease &&
@@ -318,7 +296,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           widget.media.type == MediaType.tvshow ||
           widget.media.nextAutoRefreshAt != null);
 
-  // Voice/reading combobox scope по типу.
   VoiceOptionScope? get _comboScope {
     final type = widget.media.type;
     if (type == MediaType.book) return VoiceOptionScope.read;
@@ -377,7 +354,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         ref.read(uiSettingsProvider.notifier).toggleVoiceFavorite(scope, value));
   }
 
-  /// Save + remember: применённое значение остаётся навсегда и звёздится.
+  /// Store the selection and add it to the favorites list.
   void _commitComboValue(String value) {
     widget.onWatchedOnInput(value);
     final scope = _comboScope;
@@ -436,9 +413,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final isRu = _isRu;
 
-    // lg:w-80: боковая колонка 320px на desktop-ширинах.
     final isLg = MediaQuery.sizeOf(context).width >= 1024;
 
     return Stack(
@@ -463,7 +438,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
                 const SizedBox(height: 16), // space-y-6
-                _DropReasonPill(media: widget.media, isRu: isRu),
+                _DropReasonPill(media: widget.media),
               ],
               if (_savedSummary != null) ...[
                 const SizedBox(height: 24),
@@ -478,8 +453,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ],
           ),
         ),
-        // Модалки sidebar'а: через OverlayPortal, чтобы перекрывать весь
-        // viewport поверх узкой 320px-колонки и ScrollView.
+        // Place dialogs over the viewport instead of limiting them to the sidebar.
         TsundokuOverlayModal(
           isOpen: _isActivityOpen,
           modal: MediaActivityModal(
@@ -525,8 +499,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ],
     );
   }
-
-  // ---- Постер ----
 
   Widget _buildPoster(Translations t, TsundokuTheme th) {
     ref.listen<int>(
@@ -622,7 +594,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             fit: StackFit.expand,
             children: [
               coverArea,
-              // Кнопка CoverManager: hover/focus reveal.
               Positioned(
                 top: 8,
                 right: 8,
@@ -649,7 +620,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                 BorderRadius.circular(8), // rounded-lg
                             border: Border.all(
                               color: btnHovered
-                                  ? Colors.white.withAlpha(102) // /40
+                                  ? TsundokuTheme.of(context).borderHover
                                   : Colors.white.withAlpha(51), // white/20
                             ),
                             color: btnHovered
@@ -676,7 +647,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 6, vertical: 1),
                                   decoration: BoxDecoration(
-                                    color: _kAccentSoft // indigo-500/80 близко;
+                                    color: _kAccentSoft
                                         .withAlpha(204),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
@@ -705,8 +676,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ),
     );
   }
-
-  // ---- Статус + рейтинг ----
 
   Widget _buildStatusRow(Translations t, TsundokuTheme th) {
     return Row(
@@ -838,7 +807,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               ),
             ),
           ),
-            // top-full + mt-2: top-layer аналог z-30 absolute.
             OverlayPortal(
               controller: _ratingPortal,
               overlayChildBuilder: (context) => Align(
@@ -850,8 +818,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 offset: const Offset(0, 8), // mt-2
                 showWhenUnlinked: false,
                 child: MouseRegion(
-                  // Контейнер-аналог Svelte: hover в поповере держит его
-                  // открытым (onpointerenter/leave на общем контейнере).
+                  // Keep the rating popover open while the pointer moves between its trigger
+                  // and content.
                   onEnter: (_) => widget.onRatingOpen(),
                   onExit: (_) => widget.onRatingClose(),
                   child: _RatingPopover(state: this, th: th),
@@ -864,8 +832,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ),
     );
   }
-
-  // ---- Сохранённая детальная оценка ----
 
   Widget _buildSavedDetailedCard(Translations t, TsundokuTheme th) {
     final savedSummary = _savedSummary!;
@@ -886,7 +852,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
             border: Border.all(
               color: hovered
-                  ? Colors.white.withAlpha(31) // hover:border-white/[0.12]
+                  ? TsundokuTheme.of(context).borderHover
                   : Colors.white.withAlpha(15), // /[0.06]
             ),
             color: hovered ? _kPanelRaised : th.bgSurface, // panel-line
@@ -928,7 +894,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                               SizedBox(
                                 width: 96, // w-24
                                 child: Text(
-                                  _isRu ? axis.labelRu : axis.labelEn,
+                                  axis.label(t),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -988,11 +954,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     );
   }
 
-  // ---- Панель «Ваша история» ----
-
   Widget _buildHistoryPanel(Translations t, TsundokuTheme th) {
     final media = widget.media;
-    final isRu = _isRu;
     final rows = <Widget>[];
 
     void addRow(Widget row, {bool first = false}) {
@@ -1019,7 +982,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       );
     }
 
-    // Фильмы смотрятся за один присест: started-строка не добавляет смысла.
+    // Skip the start date for movies, which track a single watch date.
     if (media.type != MediaType.movie) {
       addRow(dlRow(
         left: Text(t.detail.startedLabel,
@@ -1072,7 +1035,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     if (comboScope != null) {
       addRow(Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        // Svelte: dd flex-1 min-w-0 — комбо занимает всю доступную ширину.
         child: Row(
           children: [
             Text(
@@ -1089,7 +1051,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 state: this,
                 t: t,
                 th: th,
-                isRu: isRu,
               ),
             ),
           ],
@@ -1097,20 +1058,22 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ));
     }
 
-    // Platform (только игры).
     if (media.type == MediaType.game) {
       addRow(Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Text(t.detailModal.platform,
+            Text(t.detail.playLocationLabel,
                 style: TextStyle(fontSize: 12, color: th.textMuted)),
-            const Spacer(),
-            if (widget.platformOptions.isNotEmpty)
-              _PlatformPicker(state: this, t: t, th: th)
-            else
-              Text('—',
-                  style: TextStyle(fontSize: 12, color: th.textMuted)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _PlayLocationField(
+                key: ValueKey(media.id),
+                value: media.userPlatform ?? '',
+                onSelected: widget.onSelectPlatform,
+                t: t,
+              ),
+            ),
           ],
         ),
       ));
@@ -1132,6 +1095,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           ),
         ),
         TsundokuPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: rows,
@@ -1140,8 +1104,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ],
     );
   }
-
-  // ---- Панель «Действия» ----
 
   Widget _buildActionsPanel(Translations t, TsundokuTheme th) {
     return Column(
@@ -1160,7 +1122,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 ),
               ),
             ),
-            // Редкие действия — в компактном меню «…».
             TsundokuPopoverMenu<String>(
               id: 'detail-actions-more-${widget.media.id}',
               options: [
@@ -1263,7 +1224,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
-              // Hold-to-delete: удержание 1 сек = подтверждение, без модалки.
+              // A one-second hold confirms deletion without an additional dialog.
               _HoldDeleteButton(
                 th: th,
                 t: t,
@@ -1287,8 +1248,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ],
     );
   }
-
-  // ---- Панель «Характеристики» ----
 
   Widget _buildDetailsPanel(Translations t, TsundokuTheme th) {
     final altTitles = _splitAltTitles;
@@ -1314,7 +1273,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Alt-тайтлы: первые два + разворот.
               if (altTitles.isNotEmpty) ...[
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1391,7 +1349,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     ),
                   ),
               ],
-              // Жанры: матовые чипы + спойлер хвоста.
               if (genreChips.isNotEmpty) ...[
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1491,8 +1448,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   }
 }
 
-// ---- Вспомогательные виджеты ----
-
 /// MouseRegion-hover builder.
 class _HoverBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, bool hovered) builder;
@@ -1516,7 +1471,6 @@ class _HoverBuilderState extends State<_HoverBuilder> {
   }
 }
 
-/// score-pop: число перекатывается 1.3 → 1 (160ms cubic-bezier(.16,1,.3,1)).
 class _ScorePop extends StatefulWidget {
   final Widget child;
 
@@ -1555,19 +1509,16 @@ class _ScorePopState extends State<_ScorePop>
   }
 }
 
-/// Drop-причина: плашка при статусе dropped; открывает prompt.
 class _DropReasonPill extends ConsumerWidget {
   final MediaDetail media;
-  final bool isRu;
 
-  const _DropReasonPill({required this.media, required this.isRu});
+  const _DropReasonPill({required this.media});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final reason = media.dropReason ?? 'unspecified';
-    final label =
-        getDropReasonLabel(reason, lang: ref.watch(i18nProvider).wire);
+    final label = getDropReasonLabel(reason, t);
 
     return _HoverBuilder(
       builder: (context, hovered) => GestureDetector(
@@ -1636,7 +1587,6 @@ class _DropReasonPill extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // Pencil reveal на hover.
               Icon(LucideIcons.pencil,
                   size: 12, color: hovered ? _kRose400 : Colors.transparent),
             ],
@@ -1647,7 +1597,6 @@ class _DropReasonPill extends ConsumerWidget {
   }
 }
 
-/// Поповер рейтинга: сетка 1..10, критерии (слайдеры), сохранение.
 class _RatingPopover extends ConsumerStatefulWidget {
   final _DetailSidebarState state;
   final TsundokuTheme th;
@@ -1689,7 +1638,6 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Заголовок.
           Padding(
             padding: const EdgeInsets.only(bottom: 8), // mb-2
             child: Text.rich(
@@ -1715,7 +1663,6 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                   color: _kSlate300),
             ),
           ),
-          // Сетка 1..10 (5×2).
           Wrap(
             spacing: 6, // gap-1.5
             runSpacing: 6,
@@ -1728,7 +1675,6 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 ),
             ],
           ),
-          // Критерии (expand).
           Padding(
             padding: const EdgeInsets.only(top: 10), // mt-2.5
             child: Container(
@@ -1933,7 +1879,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                     style: const TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600,
-                      color: _kRose400, // hover:rose-300 — близко
+                      color: _kRose400,
                     ),
                   ),
                 ),
@@ -1945,7 +1891,6 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
   }
 }
 
-/// Кнопка оценки 1..10.
 class _ScoreButton extends StatelessWidget {
   final _DetailSidebarState state;
   final TsundokuTheme th;
@@ -1977,7 +1922,7 @@ class _ScoreButton extends StatelessWidget {
             color: selected
                 ? th.chartBlue // bg-chart-blue
                 : (hovered
-                    ? Colors.white.withAlpha(38) // hover:white/15
+                    ? th.bgHover
                     : Colors.white.withAlpha(13)), // bg-white/5
           ),
           child: Text(
@@ -1996,7 +1941,6 @@ class _ScoreButton extends StatelessWidget {
   }
 }
 
-/// Слайдер одной оси критериев (range 1..10).
 class _AxisSlider extends StatelessWidget {
   final _DetailSidebarState state;
   final TsundokuTheme th;
@@ -2011,7 +1955,8 @@ class _AxisSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final val = state._detailedDraft[axis.key];
-    final isRu = state._isRu;
+    final t = state.readT();
+    final label = axis.label(t);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10), // space-y-2.5
       child: Column(
@@ -2021,7 +1966,7 @@ class _AxisSlider extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  isRu ? axis.labelRu : axis.labelEn,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -2049,14 +1994,14 @@ class _AxisSlider extends StatelessWidget {
                   },
                   child: Semantics(
                     button: true,
-                    label: 'Очистить ${isRu ? axis.labelRu : axis.labelEn}',
+                    label: t.detailedScore.clearCriterion(criterion: label),
                     child: Padding(
                       padding: const EdgeInsets.only(left: 2), // ml-0.5
                       child: Text(
                         '✕',
                         style: TextStyle(
                           fontSize: 10, // text-[10px]
-                          color: th.textMuted, // hover:rose-400 упрощено
+                          color: th.textMuted,
                         ),
                       ),
                     ),
@@ -2099,19 +2044,16 @@ class _AxisSlider extends StatelessWidget {
   }
 }
 
-/// Voice/reading комбо: единый компонент поля ввода и выпадающего списка,
-/// список открывается сразу при вводе текста или по нажатию на шеврон.
+/// Opens voice or reading suggestions when the user types or opens the dropdown.
 class _VoiceCombo extends ConsumerStatefulWidget {
   final _DetailSidebarState state;
   final Translations t;
   final TsundokuTheme th;
-  final bool isRu;
 
   const _VoiceCombo({
     required this.state,
     required this.t,
     required this.th,
-    required this.isRu,
   });
 
   @override
@@ -2151,7 +2093,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
   @override
   void didUpdateWidget(covariant _VoiceCombo oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Внешняя смена значения (коммит из поповера) → синхронизация поля.
+    // Refresh the field when its value is changed by a selection.
     final external = widget.state.widget.watchedOnInput;
     if (external != _lastExternal && external != _controller.text) {
       _controller.text = external;
@@ -2267,7 +2209,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                             color: Colors.transparent,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(6),
-                              hoverColor: Colors.white.withAlpha(15),
+                              hoverColor: Theme.of(context).hoverColor,
                               onTap: () {
                                 state._commitComboValue(value);
                                 _controller.text = value;
@@ -2311,7 +2253,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 _openMenu(filterByInput: value.trim().isNotEmpty);
               },
               onSubmitted: (_) {
-                // Enter коммитит через blur-путь.
+                // Submitting uses the same commit path as losing focus.
                 _closeMenu();
                 FocusScope.of(context).unfocus();
                 state._commitComboValue(state.widget.watchedOnInput);
@@ -2353,81 +2295,110 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
   }
 }
 
-/// Платформа (игры): поповер выбора.
-class _PlatformPicker extends ConsumerWidget {
-  final _DetailSidebarState state;
+class _PlayLocationField extends StatefulWidget {
+  final String value;
+  final Future<void> Function(String) onSelected;
   final Translations t;
-  final TsundokuTheme th;
 
-  const _PlatformPicker({
-    required this.state,
+  const _PlayLocationField({
+    super.key,
+    required this.value,
+    required this.onSelected,
     required this.t,
-    required this.th,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final media = state.widget.media;
-    return TsundokuPopoverMenu<String>(
-      id: 'platform-${media.id}',
-      options: [
-        for (final value in state.widget.platformOptions)
-          PopoverOption(value: value, label: value),
-      ],
-      selected: media.userPlatform ?? '',
-      onSelect: (value) => unawaited(state.widget.onSelectPlatform(value)),
-      label: t.detailModal.platform,
-      placement: PopoverPlacement.bottomEnd,
-      matchTriggerWidth: false,
-      optionClass: 'text-xs',
-      openOnHover: true,
-      closeDelay: 220,
-      trigger: (context, ctx) => IgnorePointer(
-        child: _HoverBuilder(
-          builder: (context, hovered) => Container(
-            constraints:
-                const BoxConstraints(maxWidth: 155), // max-w-[155px]
-            padding: const EdgeInsets.symmetric(
-                horizontal: 10, vertical: 6), // px-2.5 py-1.5
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-              border: Border.all(
-                color: hovered || ctx.isOpen
-                    ? th.accent.withAlpha(128) // hover: accent-50%
-                    : Colors.white.withAlpha(21), // /[0.08]
-              ),
-              color: hovered ? _kTrackFaint : th.bgSurface, // bg-field
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  media.userPlatform?.isNotEmpty ?? false
-                      ? media.userPlatform!
-                      : t.detail.platformNotSelected,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-                AnimatedRotation(
-                  turns: ctx.isOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    LucideIcons.chevronDown,
-                    size: 13,
-                    color: ctx.isOpen ? Colors.white : th.textMuted,
-                  ),
-                ),
-              ],
-            ),
+  State<_PlayLocationField> createState() => _PlayLocationFieldState();
+}
+
+class _PlayLocationFieldState extends State<_PlayLocationField> {
+  late String _savedValue = widget.value;
+  late final _controller = TextEditingController(text: _savedValue);
+  late final _focus = FocusNode()..addListener(_restoreDraftOnBlur);
+
+  @override
+  void didUpdateWidget(covariant _PlayLocationField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      _savedValue = widget.value;
+      _restoreDraftOnBlur();
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _restoreDraftOnBlur() {
+    if (!_focus.hasFocus && _controller.text != _savedValue) {
+      _controller.text = _savedValue;
+    }
+  }
+
+  void _save(String value) {
+    if (value != _savedValue) {
+      _savedValue = value;
+      unawaited(widget.onSelected(value));
+    }
+    _focus.unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final options = [
+      'Steam',
+      'Epic Games Store',
+      'GOG',
+      'Xbox Game Pass',
+      widget.t.detail.playLocationPiratedCopy,
+    ];
+
+    return Autocomplete<String>(
+      textEditingController: _controller,
+      focusNode: _focus,
+      optionsMaxHeight: 216,
+      optionsBuilder: (value) {
+        final input = value.text.trim();
+        final query = input.toLowerCase();
+        final matches = options.where(
+          (option) => option.toLowerCase().contains(query),
+        );
+        return [
+          if (input.isNotEmpty &&
+              !matches.any((option) => option.toLowerCase() == query))
+            input,
+          ...matches,
+        ];
+      },
+      onSelected: _save,
+      fieldViewBuilder: (context, controller, focus, submit) => Semantics(
+        label: widget.t.detail.playLocationLabel,
+        child: TsundokuTextField(
+          controller: controller,
+          focusNode: focus,
+          onSubmitted: (value) {
+            if (value.trim().isEmpty) {
+              _save('');
+            } else {
+              submit();
+            }
+          },
+          placeholder: widget.t.detail.playLocationPlaceholder,
+          textInputAction: TextInputAction.done,
+          style: TextStyle(
+            fontSize: 12,
+            color: TsundokuTheme.of(context).textPrimary,
           ),
+          height: 32,
         ),
       ),
     );
   }
 }
 
-/// Строка действия панели «Действия».
 class _ActionRow extends StatelessWidget {
   final TsundokuTheme th;
   final IconData icon;
@@ -2472,7 +2443,7 @@ class _ActionRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 14, // text-sm (sm-кнопка)
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: th.textPrimary,
                 ),
@@ -2485,7 +2456,6 @@ class _ActionRow extends StatelessWidget {
   }
 }
 
-/// Кнопка удаления с hold-to-delete.
 class _HoldDeleteButton extends StatelessWidget {
   final TsundokuTheme th;
   final Translations t;
@@ -2512,51 +2482,62 @@ class _HoldDeleteButton extends StatelessWidget {
         onPointerDown: deleteBusy ? null : (_) => onTapDown(),
         onPointerUp: deleteBusy ? null : (_) => onTapUp(),
         onPointerCancel: deleteBusy ? null : (_) => onTapUp(),
-        child: ListenableBuilder(
-          listenable: hold.changes,
-          builder: (context, _) {
-            final label = hold.holding
-                ? t.holdToDelete.deleting
-                : hold.hintVisible
-                    ? t.holdToDelete.hint
-                    : t.detailModal.delete;
+        child: Focus(
+          canRequestFocus: !deleteBusy,
+          onKeyEvent: (node, event) {
+            if (event is! KeyDownEvent ||
+                (event.logicalKey != LogicalKeyboardKey.enter &&
+                    event.logicalKey != LogicalKeyboardKey.space)) {
+              return KeyEventResult.ignored;
+            }
+            hold.completeNow();
+            return KeyEventResult.handled;
+          },
+          child: ListenableBuilder(
+            listenable: hold.changes,
+            builder: (context, _) {
+              final label = hold.holding
+                  ? t.holdToDelete.deleting
+                  : hold.hintVisible
+                  ? t.holdToDelete.hint
+                  : t.detailModal.delete;
 
-            return TsundokuButton(
-              variant: ButtonVariant.ghost,
-              size: ButtonSize.sm,
-              disabled: deleteBusy,
-              holdProgress: hold.progress,
-              onPressed: () {},
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.trash2, size: 14, color: _kRose400),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: th.dangerText, // text-danger-text
+              return TsundokuButton(
+                variant: ButtonVariant.ghost,
+                size: ButtonSize.sm,
+                disabled: deleteBusy,
+                holdProgress: hold.progress,
+                onPressed: () {},
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.trash2, size: 14, color: _kRose400),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: th.dangerText, // text-danger-text
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-/// Шеврон-тоггл разворота списков (alt-тайтлы/жанры).
 class _FoldToggle extends StatelessWidget {
   final TsundokuTheme th;
   final bool expanded;
@@ -2599,7 +2580,6 @@ class _FoldToggle extends StatelessWidget {
   }
 }
 
-/// Строка spec-таблицы «Характеристик».
 class _SpecDlRow extends ConsumerWidget {
   final SpecRow row;
   final TsundokuTheme th;
@@ -2751,8 +2731,6 @@ class _SpecValue extends ConsumerWidget {
 const Color _kZinc300 = Color(0xFFD4D4D8);
 
 
-/// Строка опции voice/read-комбо: лейбл + звезда-избранное + check
-/// (renderOption-сниппет, 1-в-1 с DetailSidebar.svelte).
 class _ComboOptionRow extends StatelessWidget {
   final _DetailSidebarState state;
   final PopoverOption<String> option;
@@ -2785,8 +2763,7 @@ class _ComboOptionRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        // Звезда-избранное (role=button, click не закрывает меню: тап уходит
-        // в звезду — GestureDetector внутри опции).
+        // Toggling a favorite does not select the option or close the menu.
         GestureDetector(
           onTap: () => state._toggleComboFavorite(option.value),
           child: Semantics(

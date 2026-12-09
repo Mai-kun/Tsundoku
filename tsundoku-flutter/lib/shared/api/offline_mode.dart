@@ -1,12 +1,12 @@
-/// 1:1 port of `mediatracker-ui/src/shared/api/offlineMode.svelte.ts`.
-/// $state → Riverpod; toggle — оптимистичное обновление с откатом при ошибке.
+/// Updates offline mode optimistically and rolls it back if the request
+/// fails.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api.dart';
 
-/// Иммутабельный снимок стейта ($state-поля → одно состояние).
+/// Immutable offline mode snapshot.
 class OfflineModeState {
   final bool isOffline;
   final bool hasDatabases;

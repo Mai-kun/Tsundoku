@@ -1,9 +1,6 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/tabs/GalleryTab.svelte`.
-///
-/// Галерея скриншотов: загрузка (pick за фасадом; Ctrl+V-paste ⏭️ — window-
-/// событие браузера, см. решение #52), светбокс, context-menu
-/// (view/reveal/copy-image/copy-url/download/set-cover/delete), сетка 2/3/4.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -21,15 +19,12 @@ import '../../../shared/ui/lightbox.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 
-/// Скриншот в буфер: PNG-перекодирование при необходимости (Canvas ⏭️ —
-/// decode→PNG-кадр делает dart:ui; если данные уже PNG — как есть).
+/// Keep PNG screenshots as-is and convert other image formats before copying.
 
-/// Таб «Галерея» (1-в-1 с GalleryTab.svelte).
 class GalleryTab extends ConsumerStatefulWidget {
   final String mediaId;
   final List<MediaGalleryItem> gallery;
 
-  /// После мутации — родитель перечитывает карточку (и счётчик таба).
   final VoidCallback? onChanged;
 
   const GalleryTab({
@@ -46,6 +41,30 @@ class GalleryTab extends ConsumerStatefulWidget {
 class _GalleryTabState extends ConsumerState<GalleryTab> {
   bool _uploading = false;
   String? _deletingId;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addLateKeyEventHandler(_handlePaste);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeLateKeyEventHandler(_handlePaste);
+    super.dispose();
+  }
+
+  KeyEventResult _handlePaste(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyV ||
+        (!keyboard.isControlPressed && !keyboard.isMetaPressed) ||
+        ref.read(lightboxProvider).isOpen) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(_pasteFromClipboard());
+    return KeyEventResult.handled;
+  }
 
   static final RegExp _filenameExtRe = RegExp(r'\.[a-z0-9]+$', caseSensitive: false);
 
@@ -88,12 +107,25 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   }
 
   Future<void> _pasteFromClipboard() async {
-    final pasted = await platformService.pasteImage();
-    if (pasted == null || !mounted) return;
-    final now = DateTime.now();
-    final ext = pasted.mimeType == 'image/jpeg' ? 'jpg' : 'png';
-    final name = 'screenshot_${now.millisecondsSinceEpoch}.$ext';
-    await _upload(title: name, bytes: pasted.bytes);
+    if (_uploading) return;
+    try {
+      final pasted = await platformService.pasteImage();
+      if (pasted == null || !mounted) return;
+      final now = DateTime.now();
+      final ext = pasted.mimeType == 'image/jpeg' ? 'jpg' : 'png';
+      final name = 'screenshot_${now.millisecondsSinceEpoch}.$ext';
+      await _upload(title: name, bytes: pasted.bytes);
+    } catch (error) {
+      if (!mounted) return;
+      showToast(
+        ref,
+        ToastOptions(
+          title: ref.read(tProvider).detail.galleryUploadFailed,
+          description: errorMessage(error, ref.read(i18nProvider)),
+          type: ToastType.error,
+        ),
+      );
+    }
   }
 
   Future<void> _remove(MediaGalleryItem entry) async {
@@ -150,12 +182,13 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
             .read(lightboxProvider.notifier)
             .openLightbox(entry.originalUrl),
       ),
-      MenuItem(
-        id: 'reveal',
-        label: t.detail.galleryReveal,
-        icon: 'folder',
-        action: () => _reveal(entry),
-      ),
+      if (ref.read(serverConnectionsProvider).isLocalServer)
+        MenuItem(
+          id: 'reveal',
+          label: t.detail.galleryReveal,
+          icon: 'folder',
+          action: () => _reveal(entry),
+        ),
       MenuItem(
         id: 'copy-image',
         label: t.detail.galleryCopyImage,
@@ -191,7 +224,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     ]);
   }
 
-  /// Скриншоты живут на сервере: раскрыть папку в файловом менеджере.
   Future<void> _reveal(MediaGalleryItem entry) async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
@@ -219,8 +251,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       final bytes = await ref
           .read(apiClientProvider)
           .downloadMediaFileBytes(entry.originalUrl);
-      // Chromium кладёт на буфер только image/png — перекодирование через
-      // dart:ui (Canvas-аналог #32); MediaFilesSection делает то же.
       await platformService.copyImagePng(bytes);
       showToast(
         ref,
@@ -292,7 +322,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
           description: t.toast.descSaved,
         ),
       );
-      // Сайдбар кэширует постер по URL: рефеч приносит cache-buster.
+      // Refresh the poster URL to invalidate the sidebar image cache.
       widget.onChanged?.call();
     } catch (error) {
       showToast(
@@ -325,100 +355,87 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
         final cardWidth = (availableWidth - gap * (columns - 1)) / columns;
         final cardHeight = cardWidth * 9 / 16; // aspect-video
 
-        return CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-                _pasteFromClipboard,
-            const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-                _pasteFromClipboard,
+        return PlatformDropZone(
+          enabled: !_uploading,
+          onFilesDropped: (files) async {
+            for (final file in files) {
+              await _upload(title: file.name, bytes: file.bytes);
+            }
           },
-          child: Focus(
-            autofocus: true,
-            child: PlatformDropZone(
-              enabled: !_uploading,
-              onFilesDropped: (files) async {
-                for (final file in files) {
-                  await _upload(title: file.name, bytes: file.bytes);
-                }
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t.detail.galleryPasteHint,
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            color: th.textMuted, // text-muted
-                          ),
-                        ),
+                  Expanded(
+                    child: Text(
+                      t.detail.galleryPasteHint,
+                      style: TextStyle(
+                        fontSize: 12, // text-xs
+                        color: th.textMuted, // text-muted
                       ),
-                      const SizedBox(width: 8), // gap-2
-                      _UploadButton(
-                        uploading: _uploading,
-                        uploadLabel: t.detail.galleryUpload,
-                        uploadingLabel: t.detail.galleryUploading,
-                        th: th,
-                        onTap: _pickAndUpload,
+                    ),
+                  ),
+                  const SizedBox(width: 8), // gap-2
+                  _UploadButton(
+                    uploading: _uploading,
+                    uploadLabel: t.detail.galleryUpload,
+                    uploadingLabel: t.detail.galleryUploading,
+                    th: th,
+                    onTap: _pickAndUpload,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16), // space-y-4
+              if (widget.gallery.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(40), // p-10
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12), // rounded-xl
+                    border: Border.all(
+                      color: Colors.white.withAlpha(26),
+                    ), // border-dashed white/10
+                    color: th.bgSurface, // panel-line
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(LucideIcons.image, size: 28, color: th.textMuted),
+                      const SizedBox(height: 8), // gap-2
+                      Text(
+                        t.detail.galleryEmpty,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14, // text-sm
+                          color: th.textMuted, // text-muted
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16), // space-y-4
-                  if (widget.gallery.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(40), // p-10
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12), // rounded-xl
-                        border: Border.all(
-                            color: Colors.white
-                                .withAlpha(26)), // border-dashed white/10
-                        color: th.bgSurface, // panel-line
+                )
+              else
+                Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final entry in widget.gallery)
+                      _GalleryCard(
+                        entry: entry,
+                        width: cardWidth,
+                        height: cardHeight,
+                        deletingId: _deletingId,
+                        deleteConfirmLabel: t.detail.galleryDeleteConfirm,
+                        th: th,
+                        apiBaseUrl: apiBaseUrl,
+                        onTap: () => ref
+                            .read(lightboxProvider.notifier)
+                            .openLightbox(entry.originalUrl),
+                        onSecondaryTap: (pos) => _handleContextMenu(pos, entry),
+                        onDelete: () => _remove(entry),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(LucideIcons.image, size: 28, color: th.textMuted),
-                          const SizedBox(height: 8), // gap-2
-                          Text(
-                            t.detail.galleryEmpty,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14, // text-sm
-                              color: th.textMuted, // text-muted
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: [
-                        for (final entry in widget.gallery)
-                          _GalleryCard(
-                            entry: entry,
-                            width: cardWidth,
-                            height: cardHeight,
-                            deletingId: _deletingId,
-                            deleteConfirmLabel:
-                                t.detail.galleryDeleteConfirm,
-                            th: th,
-                            apiBaseUrl: apiBaseUrl,
-                            onTap: () => ref
-                                .read(lightboxProvider.notifier)
-                                .openLightbox(entry.originalUrl),
-                            onSecondaryTap: (pos) =>
-                                _handleContextMenu(pos, entry),
-                            onDelete: () => _remove(entry),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
+                  ],
+                ),
+            ],
           ),
         );
       },
@@ -426,7 +443,6 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   }
 }
 
-/// Карточка галереи: hover-состояние карточки открывает delete-кнопку (group-hover).
 class _GalleryCard extends StatefulWidget {
   final MediaGalleryItem entry;
   final double width;
@@ -509,7 +525,6 @@ class _GalleryCardState extends State<_GalleryCard> {
   }
 }
 
-/// Кнопка загрузки: спиннер + «Загрузка…» / Upload + «Загрузить картинку».
 class _UploadButton extends StatefulWidget {
   final bool uploading;
   final String uploadLabel;
@@ -585,7 +600,6 @@ class _UploadButtonState extends State<_UploadButton> {
   }
 }
 
-/// Delete-оверлей карточки: opacity-0 → group-hover.
 class _DeleteOverlayButton extends StatefulWidget {
   final String entryId;
   final String? deletingId;

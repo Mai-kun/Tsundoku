@@ -1,8 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/GameDetailSection.svelte`.
-///
-/// Игровая секция: ProgressCard (часы, teal, total неизвестен) + достижения
-/// (поиск, toggle all, unlock-карточки, пагинация 60/стр).
+/// Game playtime and achievements with search, bulk toggles and pagination.
 library;
 
 import 'dart:math' as math;
@@ -11,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../entities/media/model/media_labels.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
@@ -19,7 +16,6 @@ import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import 'progress_card.dart';
 
-/// Игровая секция (1-в-1 с GameDetailSection.svelte).
 class GameDetailSection extends ConsumerStatefulWidget {
   final int progressValue;
   final String progressLabel;
@@ -31,7 +27,7 @@ class GameDetailSection extends ConsumerStatefulWidget {
   final bool achievementsBusy;
   final bool achievementsTruncated;
 
-  /// `.has(name)` / `.size` — источник Map в родителе.
+  /// Normalized achievement names supplied by the parent.
   final Set<String> unlockedNames;
   final Future<void> Function(String name) onToggleAchievement;
   final Future<void> Function() onToggleAllAchievements;
@@ -132,17 +128,20 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final locale = ref.watch(i18nProvider);
-    final isRu = locale.wire == 'ru';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Games track hours without a known total: teal, no ring, no time math.
+        // Games track hours without a known total.
         ProgressCard(
           label: widget.progressLabel,
           unitShort: t.progress.unitShortH,
-          accent: ProgressAccent.teal,
+          accent: ProgressAccent.theme,
           value: widget.progressValue,
+          counterText: t.detail.factsHours(
+            count: widget.progressValue,
+            displayCount: formatNumber(widget.progressValue, locale),
+          ),
           total: 0,
           percent: 0,
           minsPerUnit: null,
@@ -156,14 +155,23 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
           onCounterChange: widget.onCounterChange,
         ),
         const SizedBox(height: 16), // gap-4
-        _achievementsSection(t, th, isRu),
+        _achievementsSection(t, th),
       ],
     );
   }
 
-  Widget _achievementsSection(Translations t, TsundokuTheme th, bool isRu) {
+  Widget _achievementsSection(Translations t, TsundokuTheme th) {
     final filtered = _filteredAchievements;
     final paged = _pagedAchievements;
+    final strings = t.detail.gameAchievements;
+    final title = strings.title;
+    final unlocked = widget.unlockedNames.length;
+    final total = widget.achievementsTotal;
+    final count = unlocked > 0 ? '$unlocked / $total' : '$total';
+    final countLabel = unlocked > 0
+        ? strings.unlockedCountLabel(title: title, count: count)
+        : strings.totalCountLabel(title: title, count: count);
+    final allUnlocked = _allUnlocked;
 
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -184,8 +192,22 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                   size: 16, color: Color(0xFFFBBF24)), // text-amber-400
               const SizedBox(width: 8), // gap-2
               Expanded(
-                child: Text(
-                  (isRu ? 'Достижения' : 'Achievements').toUpperCase(),
+                child: Text.rich(
+                  TextSpan(
+                    text: title.toUpperCase(),
+                    children: [
+                      if (!widget.achievementsLoading)
+                        TextSpan(
+                          text: ' · $count${widget.achievementsTruncated ? ' *' : ''}',
+                          style: TextStyle(
+                            color: th.textMuted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  semanticsLabel:
+                      widget.achievementsLoading ? title : countLabel,
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
@@ -208,13 +230,11 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     onChanged: (value) => setState(() {
                       _searchQuery = value;
-                      _currentPage = 1; // $effect-аналог: сброс страницы
+                      _currentPage = 1;
                     }),
                     style: const TextStyle(
                         fontSize: 12, color: Colors.white), // text-xs text-white
-                    placeholder: isRu
-                        ? 'Поиск достижений по названию и описанию...'
-                        : 'Search achievements by name and description...',
+                    placeholder: strings.searchPlaceholder,
                     hintStyle: TextStyle(
                         fontSize: 12,
                         color: Colors.white.withAlpha(115)), // zinc-500
@@ -235,26 +255,29 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                 ),
               const SizedBox(width: 8), // gap-2
               _ToggleAllButton(
-                isRu: isRu,
-                allUnlocked: _allUnlocked,
+                label: allUnlocked ? strings.clearAll : strings.markAll,
+                tooltip: allUnlocked
+                    ? strings.clearAllTooltip
+                    : strings.markAllTooltip,
                 disabled:
                     widget.achievementsBusy || widget.achievements.isEmpty,
                 onTap: () => widget.onToggleAllAchievements(),
               ),
-              const SizedBox(width: 8),
-              _AchievementsCountPill(
-                isRu: isRu,
-                loading: widget.achievementsLoading,
-                unlockedCount: widget.unlockedNames.length,
-                achievementsTotal: widget.achievementsTotal,
-                truncated: widget.achievementsTruncated,
-                loadedCount: widget.achievements.length,
-              ),
+              if (widget.achievementsLoading) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: th.textMuted,
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12), // space-y-3
           if (widget.achievementsLoading)
-            // Скелетон 4 карточек (animate-pulse).
             Wrap(
               spacing: 12, // gap-3
               runSpacing: 12,
@@ -279,7 +302,7 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                     padding: const EdgeInsets.symmetric(vertical: 16), // py-4
                     child: Center(
                       child: Text(
-                        isRu ? 'Достижения не найдены' : 'No achievements found',
+                        strings.noResults,
                         style:
                             TextStyle(fontSize: 12, color: th.textMuted), // text-xs
                       ),
@@ -306,7 +329,8 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                                   child: _AchievementCard(
                                     ach: ach,
                                     isUnlocked: _isUnlocked(ach),
-                                    isRu: isRu,
+                                    unlockedTooltip: strings.unlockedTooltip,
+                                    lockedTooltip: strings.lockedTooltip,
                                     th: th,
                                     onToggle: () =>
                                         widget.onToggleAchievement(ach.name),
@@ -320,12 +344,17 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                   ),
                   if (_totalPages > 1)
                     _Pagination(
-                      isRu: isRu,
                       currentPage: _currentPage,
                       totalPages: _totalPages,
                       pages: _paginationPages,
-                      pagedCount: paged.length,
-                      filteredCount: filtered.length,
+                      summary: strings.pageSummary(
+                        page: _currentPage,
+                        totalPages: _totalPages,
+                        visible: paged.length,
+                        total: filtered.length,
+                      ),
+                      previousLabel: strings.previousPage,
+                      nextLabel: strings.nextPage,
                       th: th,
                       onGoToPage: _goToPage,
                     ),
@@ -333,12 +362,8 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
               ],
             )
           else
-            // Достижения — внешние данные; грузятся только при добавлении/
-            // обновлении метаданных. Никакой кнопки fetch здесь сознательно нет.
             Text(
-              isRu
-                  ? 'Достижения не загружены. Обновите метаданные, чтобы получить их.'
-                  : 'Achievements not loaded. Refresh metadata to fetch them.',
+              strings.notLoaded,
               style: TextStyle(fontSize: 12, color: th.textMuted), // text-xs
             ),
         ],
@@ -347,16 +372,15 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
   }
 }
 
-/// Кнопка «Отметить все»/«Снять все»: amber-чип.
 class _ToggleAllButton extends StatefulWidget {
-  final bool isRu;
-  final bool allUnlocked;
+  final String label;
+  final String tooltip;
   final bool disabled;
   final VoidCallback onTap;
 
   const _ToggleAllButton({
-    required this.isRu,
-    required this.allUnlocked,
+    required this.label,
+    required this.tooltip,
     required this.disabled,
     required this.onTap,
   });
@@ -371,9 +395,7 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.allUnlocked
-          ? (widget.isRu ? 'Снять отметки со всех достижений' : 'Clear all achievements')
-          : (widget.isRu ? 'Отметить все достижения' : 'Mark all achievements'),
+      message: widget.tooltip,
       child: MouseRegion(
         cursor: widget.disabled
             ? SystemMouseCursors.basic
@@ -396,9 +418,7 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
                   : const Color(0x1AFBBF24), // bg-amber-400/10
             ),
             child: Text(
-              widget.allUnlocked
-                  ? (widget.isRu ? 'Снять все' : 'Clear all')
-                  : (widget.isRu ? 'Отметить все' : 'Mark all'),
+              widget.label,
               style: TextStyle(
                 fontSize: 11, // text-[11px]
                 fontWeight: FontWeight.w600, // font-semibold
@@ -414,90 +434,19 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
   }
 }
 
-/// Пилюля счётчика: loading-спиннер / Unlocked: n / total / total only.
-class _AchievementsCountPill extends StatelessWidget {
-  final bool isRu;
-  final bool loading;
-  final int unlockedCount;
-  final int achievementsTotal;
-  final bool truncated;
-  final int loadedCount;
-
-  const _AchievementsCountPill({
-    required this.isRu,
-    required this.loading,
-    required this.unlockedCount,
-    required this.achievementsTotal,
-    required this.truncated,
-    required this.loadedCount,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: 8, vertical: 2), // px-2 py-0.5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999), // rounded-full
-        border: Border.all(
-            color: const Color(0x33FBBF24)), // border-amber-400/20
-        color: const Color(0x1AFBBF24), // bg-amber-400/10
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (loading)
-            const SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Color(0xFFFCD34D)),
-            )
-          else if (unlockedCount > 0)
-            Text(
-              '${isRu ? 'Получено' : 'Unlocked'}: $unlockedCount / $achievementsTotal',
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w600, // font-semibold
-                color: Color(0xFFFCD34D), // text-amber-300
-              ),
-            )
-          else
-            Text(
-              '${isRu ? 'Всего достижений' : 'Total achievements'}: $achievementsTotal',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFFCD34D),
-              ),
-            ),
-          if (truncated)
-            const Text(
-              ' *',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFFCD34D),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Карточка достижения: unlock-цвета/грейскейл, чек-бейдж.
 class _AchievementCard extends StatelessWidget {
   final GameAchievementItem ach;
   final bool isUnlocked;
-  final bool isRu;
+  final String unlockedTooltip;
+  final String lockedTooltip;
   final TsundokuTheme th;
   final VoidCallback onToggle;
 
   const _AchievementCard({
     required this.ach,
     required this.isUnlocked,
-    required this.isRu,
+    required this.unlockedTooltip,
+    required this.lockedTooltip,
     required this.th,
     required this.onToggle,
   });
@@ -505,9 +454,7 @@ class _AchievementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: isUnlocked
-          ? (isRu ? 'Получено (нажмите, чтобы снять)' : 'Unlocked (click to lock)')
-          : (isRu ? 'Не получено (нажмите, чтобы отметить)' : 'Locked (click to unlock)'),
+      message: isUnlocked ? unlockedTooltip : lockedTooltip,
       child: GestureDetector(
         onTap: onToggle,
         child: Container(
@@ -520,7 +467,7 @@ class _AchievementCard extends StatelessWidget {
                   : Colors.white.withAlpha(15), // /[0.06]
             ),
             color: isUnlocked
-                ? const Color(0xFF13231B) // success-deep (lit., вне ThemeExtension)
+                ? const Color(0xFF13231B) // success-deep
                 : th.bgSurface, // color-field → bg-surface
           ),
           child: Row(
@@ -629,24 +576,23 @@ class _AchievementCard extends StatelessWidget {
   }
 }
 
-/// Пагинация: «Страница N из M (показано …)», Назад/страницы/Вперед.
 class _Pagination extends StatelessWidget {
-  final bool isRu;
   final int currentPage;
   final int totalPages;
   final List<Object> pages;
-  final int pagedCount;
-  final int filteredCount;
+  final String summary;
+  final String previousLabel;
+  final String nextLabel;
   final TsundokuTheme th;
   final void Function(int page) onGoToPage;
 
   const _Pagination({
-    required this.isRu,
     required this.currentPage,
     required this.totalPages,
     required this.pages,
-    required this.pagedCount,
-    required this.filteredCount,
+    required this.summary,
+    required this.previousLabel,
+    required this.nextLabel,
     required this.th,
     required this.onGoToPage,
   });
@@ -663,9 +609,7 @@ class _Pagination extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isRu
-                ? 'Страница $currentPage из $totalPages (показано $pagedCount из $filteredCount достижений)'
-                : 'Page $currentPage of $totalPages (showing $pagedCount of $filteredCount achievements)',
+            summary,
             style: TextStyle(
               fontSize: 12, // text-xs
               color: th.textMuted, // text-muted
@@ -677,7 +621,7 @@ class _Pagination extends StatelessWidget {
             runSpacing: 6,
             children: [
               _PageNavButton(
-                label: isRu ? 'Назад' : 'Prev',
+                label: previousLabel,
                 icon: LucideIcons.chevronLeft,
                 iconFirst: true,
                 disabled: currentPage == 1,
@@ -706,7 +650,7 @@ class _Pagination extends StatelessWidget {
                     onTap: () => onGoToPage(p),
                   ),
               _PageNavButton(
-                label: isRu ? 'Вперед' : 'Next',
+                label: nextLabel,
                 icon: LucideIcons.chevronRight,
                 iconFirst: false,
                 disabled: currentPage == totalPages,
@@ -760,7 +704,7 @@ class _PageNavButtonState extends State<_PageNavButton> {
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: Border.all(color: Colors.white.withAlpha(26)), // /10
             color: _hovered && !widget.disabled
-                ? Colors.white.withAlpha(26) // hover:bg-white/10
+                ? widget.th.bgHover
                 : Colors.transparent,
           ),
           child: Row(
@@ -839,7 +783,7 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
             color: widget.active
                 ? widget.th.accentBright // bg-accent-bright
                 : _hovered
-                    ? Colors.white.withAlpha(26) // hover:bg-white/10
+                    ? widget.th.bgHover
                     : Colors.transparent,
             border: widget.active
                 ? null

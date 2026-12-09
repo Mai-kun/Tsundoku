@@ -31,6 +31,10 @@
   "retry": "Повторить",
   "@save": "Primary button to persist form changes",
   "save": "Сохранить",
+  "searchShortcut": "Ctrl K",
   "@saving": "Button loading label while changes are being saved",
-  "saving": "Сохранение…"
+  "saving": "Сохранение…",
+  "openInBrowser": "Открыть в браузере",
+  "openTrailerInBrowser": "Открыть трейлер в браузере",
+  "trailerFrameTitle": "Трейлер — {title: String}"
 }

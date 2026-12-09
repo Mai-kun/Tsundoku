@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/edit-media/edit_media_workspace.dart';
+import 'package:tsundoku_flutter/features/edit-media/workspace_layout.dart';
 import 'package:tsundoku_flutter/features/edit-media/workspace_window.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -96,6 +98,33 @@ Future<void> pumpWorkspace(
 }
 
 void main() {
+  testWidgets('loads saved layout on open and clamps it after a resize', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      kEditWorkspaceStorageKey: jsonEncode({
+        'windows': {
+          'main': {'x': 1050, 'y': 80, 'w': 420, 'h': 330},
+        },
+      }),
+    });
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    await pumpWorkspace(tester, onCreated: (_) {}, onClose: () {});
+
+    WorkspaceRect mainRect() =>
+        tester.widget<WorkspaceWindow>(find.byKey(const ValueKey('main'))).rect;
+    expect(mainRect().x, 1050);
+
+    tester.view.physicalSize = const Size(900, 800);
+    await tester.pump();
+    expect(find.byType(WorkspaceWindow), findsNothing);
+
+    tester.view.physicalSize = const Size(1100, 800);
+    await tester.pump();
+    expect(mainRect().x + mainRect().w, lessThanOrEqualTo(1100 - kSideMargin));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('desktop-канвас: 5 окон + control bar + reset', (tester) async {
     var closed = false;
     await pumpWorkspace(
@@ -133,6 +162,11 @@ void main() {
     await tester.tap(find.text('Добавить'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Укажите название.'), findsOneWidget);
+    final titleField = find.descendant(
+      of: find.widgetWithText(TsundokuTextField, 'Например, The Witcher 3'),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(titleField).focusNode?.hasFocus, isTrue);
   });
 
   testWidgets('create: POST payload с типом game', (tester) async {

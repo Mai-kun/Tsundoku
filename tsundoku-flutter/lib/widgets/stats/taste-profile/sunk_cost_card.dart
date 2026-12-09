@@ -5,14 +5,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// 1:1 порт `mediatracker-ui/src/widgets/stats/taste-profile/SunkCostCard.svelte`.
-///
-/// Карточка «Синдром потерянного времени»:
-/// - Доля времени, потраченного на непонравившиеся или брошенные произведения
-/// - Количество тайтлов в убыточной зоне
-/// - Сегментированный бар распределения часов по категориям медиа
-/// - Легенда со счётчиками часов
-/// - Мотивирующий совет бросать то, что не радует
 class SunkCostCard extends ConsumerWidget {
   final SunkCost sunkCost;
 
@@ -79,7 +71,6 @@ class SunkCostCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка: песочные часы + заголовок слева, процентный бейдж справа
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -132,7 +123,6 @@ class SunkCostCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12), // mb-3
 
-          // Текст сообщения о потерянном времени
           Text(
             t.stats.taste.sunkCostMessage(hours: hoursStr, percent: percentStr),
             style: const TextStyle(
@@ -143,7 +133,6 @@ class SunkCostCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12), // mt-3
 
-          // Плашка с количеством тайтлов в убыточной зоне
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 8,
@@ -163,7 +152,6 @@ class SunkCostCard extends ConsumerWidget {
             ),
           ),
 
-          // Сегментированный бар категорий + легенда
           if (breakdown.isNotEmpty) ...[
             const SizedBox(height: 16), // mt-4
             ClipRRect(
@@ -193,7 +181,6 @@ class SunkCostCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8), // mt-2
 
-            // Легенда
             Wrap(
               spacing: 16, // gap-x-4
               runSpacing: 4, // gap-y-1
@@ -233,7 +220,6 @@ class SunkCostCard extends ConsumerWidget {
             ),
           ],
 
-          // Примечание
           const SizedBox(height: 12),
           Text(
             t.stats.taste.sunkCostAdvice,

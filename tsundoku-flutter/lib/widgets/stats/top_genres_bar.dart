@@ -1,11 +1,3 @@
-/// Порт `mediatracker-ui/src/widgets/stats/TopGenresBar.svelte`.
-///
-/// Виджет топ-жанров:
-/// - Заголовок `stats.topGenres` с иконкой Sparkles;
-/// - Селектор категорий (Все, Игры, Фильмы, Сериалы, Аниме, Манга, Книги);
-/// - Сегментированный бар с 8 цветами PALETTE и Tooltip;
-/// - Сетка до 8 жанров (цветная точка, название, счётчик, бейдж с процентом);
-/// - Empty state при отсутствии данных по категории.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,7 +104,6 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Шапка: заголовок + селектор категорий
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 640;
@@ -180,7 +171,6 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                     ),
                   );
                 }
-                // На узком экране grid-cols-4: 4 в первом ряду, 3 во втором.
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white.withAlpha(8), // bg-white/[0.03]
@@ -267,7 +257,6 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
           ),
           const SizedBox(height: 16), // mb-4
 
-          // Прогресс-бар + сетка жанров с плавным переключением между категориями
           RepaintBoundary(
             child: TweenAnimationBuilder<double>(
               key: ValueKey(_selectedType),
@@ -282,7 +271,6 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Прогресс-бар жанров: h-3 w-full rounded-full bg-white/5
                   ClipRRect(
                     borderRadius: BorderRadius.circular(9999),
                     child: Container(
@@ -330,15 +318,12 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                   ),
                   const SizedBox(height: 16), // mt-4
 
-                  // Сетка жанров
                   if (displayGenres.isEmpty)
                     Container(
                       constraints: const BoxConstraints(minHeight: 104),
                       alignment: Alignment.center,
                       child: Text(
-                        locale == Locale.ru
-                            ? 'Нет данных о жанрах в этой категории'
-                            : 'No genre data for this category',
+                        t.stats.noGenresInCategory,
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           color: theme.textSecondary, // text-muted

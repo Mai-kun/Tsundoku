@@ -1,14 +1,10 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/moduleTypes.ts`.
 ///
-/// Тип-специфичный бандл полей редактора — один биндинг-объект, чтобы
-/// CategoryFieldsModule вставлялся в любой экран одним пропом. Все значения —
-/// форм-строки/булевы; сборка payload — работа вызывающего.
+/// Category form fields are draft values. The caller converts them to an API payload.
 library;
 
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-/// Сезонный драфт (тип из create-media/TvShowFormFields.svelte —
-/// строковые поля формы; payload строит вызывающий).
+/// String values from one season form row.
 class SeasonDraft {
   final String seasonNumber;
   final String title;
@@ -42,7 +38,6 @@ class SeasonDraft {
   int get hashCode => Object.hash(seasonNumber, title, totalEpisodes);
 }
 
-/// `CategoryDraft`: game/movie/tvshow/book/manga поля в одной корзине.
 class CategoryDraft {
   final String platform;
   final String hoursPlayed;
@@ -74,8 +69,7 @@ class CategoryDraft {
     required this.seasons,
   });
 
-  /// `emptyCategoryDraft()` — каждый вызов возвращает новый объект, чтобы
-  /// вызывающий владел им в `$state`.
+  /// Return a fresh draft for each caller.
   static CategoryDraft empty() => CategoryDraft(
         platform: '',
         hoursPlayed: '',
@@ -124,11 +118,9 @@ class CategoryDraft {
       );
 }
 
-/// Цитаты редактируются как готовые объекты и сериализуются в `quotesJson`
-/// вызывающим — модуль свободен от API-зависимостей.
+/// The caller serializes edited quotes to the API's quotesJson field.
 typedef QuoteDraft = MediaQuote;
 
-/// Порядок типов редактора (1-в-1 с EDIT_MEDIA_TYPES).
 const List<String> kEditMediaTypes = <String>[
   'game',
   'movie',

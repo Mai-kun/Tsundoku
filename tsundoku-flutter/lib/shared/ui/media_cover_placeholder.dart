@@ -1,7 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/MediaCoverPlaceholder.svelte`.
-///
-/// Градиентный фон + /placeholder-404.jpg (asset из media-сервера, здесь —
-/// ассет-фолбэк) + нижний бейдж-лейбл «Обложка не найдена».
+/// Cover fallback with a gradient and localized missing-cover label.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +8,7 @@ import '../i18n/index.dart';
 import 'tsundoku_image.dart';
 
 class MediaCoverPlaceholder extends ConsumerWidget {
-  /// Переопределяет label (по умолчанию activity.coverMissing).
+  /// Overrides the default missing-cover label.
   final String? label;
 
   const MediaCoverPlaceholder({super.key, this.label});
@@ -48,7 +45,7 @@ class MediaCoverPlaceholder extends ConsumerWidget {
               ),
             ),
           ),
-          // Нижний бейдж: absolute inset-x-0 bottom-0, gradient black/85→0.
+          // Anchor the label to the bottom over a gradient.
           Align(
             alignment: Alignment.bottomCenter,
             child: DecoratedBox(

@@ -1,10 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-// flutter_agentation 1.0.0 использует legacy-виджеты из package:flutter/material.dart,
-// тогда как приложение работает на material_ui (разделение Flutter 3.47+).
-// В release-сборке этот модуль отсекается через kDebugMode; в Web WASM —
-// через условный экспорт в dev_tools.dart.
+// Flutter Agentation uses legacy Material widgets. The debug overlay supplies
+// their theme and localizations over the material_ui app.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as legacy_material;
 import 'package:flutter_agentation/flutter_agentation.dart';
@@ -17,8 +15,8 @@ import '../ui/popover_menu.dart';
 import '../ui/segmented_control.dart';
 import '../ui/text_field.dart';
 
-/// Проверяет, относится ли элемент к кастомным интерактивным виджетам Tsundoku
-/// для обнаружения в Marionette MCP (`get_interactive_elements`).
+/// Identifies custom Tsundoku controls for Marionette's interactive element
+/// listing.
 @visibleForTesting
 bool isTsundokuInteractiveElement(Element element) {
   final Widget widget = element.widget;
@@ -30,7 +28,7 @@ bool isTsundokuInteractiveElement(Element element) {
       widget is MediaCard;
 }
 
-/// Извлекает человекочитаемую подпись кастомных виджетов Tsundoku для Marionette.
+/// Extracts the readable label of a Tsundoku control for Marionette.
 @visibleForTesting
 String? extractTsundokuElementText(Element element) {
   final Widget widget = element.widget;
@@ -57,7 +55,7 @@ String? extractTsundokuElementText(Element element) {
   return null;
 }
 
-/// Конфигурация Marionette для распознавания кастомного UI-кита Tsundoku.
+/// Registers Tsundoku controls with Marionette.
 @visibleForTesting
 MarionetteConfiguration buildTsundokuMarionetteConfiguration() {
   return const MarionetteConfiguration(
@@ -66,8 +64,8 @@ MarionetteConfiguration buildTsundokuMarionetteConfiguration() {
   );
 }
 
-/// Инициализирует [MarionetteBinding] в `kDebugMode` на Desktop и стандартный
-/// [WidgetsFlutterBinding] во всех остальных режимах (Release, Android и т.д.).
+/// Uses MarionetteBinding in desktop debug builds and WidgetsFlutterBinding
+/// elsewhere.
 void ensureAppBindingInitialized() {
   if (kDebugMode &&
       (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
@@ -79,13 +77,13 @@ void ensureAppBindingInitialized() {
   }
 }
 
-/// Debug-only обёртка Flutter Agentation с legacy `MaterialLocalizations` /
-/// `Theme` / `Material`, нужными для `TextField` внутри оверлея поверх
-/// `material_ui.MaterialApp`. В release возвращает `null`.
+/// Builds the Agentation overlay with the legacy Material dependencies
+/// required by its input widgets. Returns null outside debug builds.
 TransitionBuilder? buildDebugAgentationOverlay({bool mcpEnabled = true}) {
   if (!kDebugMode) return null;
   final agentationBuilder = FlutterAgentation.builder(
     appName: 'Tsundoku',
+    debugOnly: true,
     mcpEnabled: mcpEnabled,
     mcpPort: 4747,
     initialToolbarMinimized: true,

@@ -24,5 +24,18 @@
     "zero": "Подходит тайтлов: {fitting: num}"
   },
   "unitHours": "ч",
-  "unitMin": "мин"
+  "unitMin": "мин",
+  "chipMinutes": "{minutes: int} м",
+  "chipHours": "{hours: String} ч",
+  "chipHoursMinutes": "{hours: int}ч {minutes: int}м",
+  "movieEntire": "🔥 Целиком: {minutes: int} мин.",
+  "episodesFinish": "🔥 Добить финал: {count: int} эп. (~{minutes: int} мин.)",
+  "episodesSession": "Успеете: {count: int} эп. (~{minutes: int} мин.)",
+  "oneEpisode": "1 эп. (~{minutes: int} мин.)",
+  "pagesFinish": "🔥 Дочитать до конца: {count: int} стр. (~{minutes: int} мин.)",
+  "pagesSession": "За сессию: ~{count: int} стр.",
+  "chaptersFinish": "🔥 Дочитать финал: {count: int} гл. (~{minutes: int} мин.)",
+  "chaptersSession": "Успеете: ~{count: int} гл.",
+  "oneChapter": "~1 гл. (~{minutes: int} мин.)",
+  "gameSession": "Игровая сессия: {minutes: int} мин."
 }

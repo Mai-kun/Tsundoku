@@ -12,7 +12,7 @@ tasks:
     desc: 'Автофикс форматирования + статические проверки C# и Flutter'
     cmds:
       - dart format tsundoku-flutter/lib tsundoku-flutter/test scripts
-      - dart run slang
+      - task: i18n
       - dart run scripts/inspect_code_smells.dart --fix
       - dotnet format --verify-no-changes || dotnet format
 
@@ -22,7 +22,7 @@ tasks:
       - dart format --output=none --set-exit-if-changed tsundoku-flutter/lib tsundoku-flutter/test scripts
       - cmd: flutter analyze
         dir: tsundoku-flutter
-      - dart run slang
+      - task: i18n
       - dart run scripts/inspect_code_smells.dart
       - dotnet format --verify-no-changes
 

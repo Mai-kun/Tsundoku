@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/network_activity.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -75,7 +78,62 @@ void main() {
     ended = 0;
   });
 
+  test('changing the token immediately releases active network tracking', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final client = container.read(apiClientProvider);
+    final started = Completer<RequestInterceptorHandler>();
+    client.dio.interceptors.add(InterceptorsWrapper(onRequest: (_, handler) {
+      started.complete(handler);
+    }));
+
+    final request = client.requestVoid('/api/slow');
+    final handler = await started.future;
+    expect(container.read(networkActivityProvider), 1);
+    container.read(apiTokenProvider.notifier).set('new-token');
+    container.read(apiClientProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(networkActivityProvider), 0);
+
+    handler.resolve(Response(requestOptions: RequestOptions(path: '/api/slow'), statusCode: 204));
+    await request;
+    expect(container.read(networkActivityProvider), 0);
+  });
+
   group('getMediaWithCount (X-Total-Count + query-построение)', () {
+    test('a new media type does not hide supported titles', () async {
+      api = makeApi(
+        (_) => jsonBody([
+          {
+            'id': 'future',
+            'type': 'podcast',
+            'title': 'New media type',
+            'status': 0,
+            'createdAt': '',
+          },
+          {
+            'id': 'book',
+            'type': 'book',
+            'title': 'Existing book',
+            'status': 0,
+            'syncStatus': 99,
+            'createdAt': '',
+          },
+        ]),
+      );
+      expect((await api.getMedia()).single.id, 'book');
+    });
+
+    test('uses the server validation response with a list endpoint', () async {
+      api = makeApi((_) => jsonBody({'detail': 'Invalid filter'}, status: 400));
+      await expectLater(
+        api.getMediaWithCount(),
+        throwsA(
+          isA<ApiError>().having((e) => e.detail, 'detail', 'Invalid filter'),
+        ),
+      );
+    });
+
     test('полный цикл: payload → модели + header total', () async {
       api = makeApi((options) {
         expect(options.method, 'GET');
@@ -120,6 +178,16 @@ void main() {
   });
 
   group('ApiError / ProblemDetails / errorMessage', () {
+    test('reads problem details when a binary export fails', () async {
+      api = makeApi((_) => jsonBody({'detail': 'Export denied'}, status: 403));
+      await expectLater(
+        api.exportCalendarIcs(),
+        throwsA(
+          isA<ApiError>().having((e) => e.detail, 'detail', 'Export denied'),
+        ),
+      );
+    });
+
     test('422 + errors → ApiError со validationErrors', () async {
       api = makeApi((options) => jsonBody({
             'detail': 'Validation failed',

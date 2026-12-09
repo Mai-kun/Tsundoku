@@ -1,8 +1,4 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/RelinkSourceModal.svelte`.
-///
-/// Смена источника тайтла: поиск по провайдерам (debounce 500ms, sequence-
-/// гвард), привязка выбранного результата (relinkMedia → onRelinked).
+/// Searches for the same title on another provider and links it to the library entry.
 library;
 
 import 'dart:async';
@@ -35,23 +31,21 @@ const Set<String> _kSearchable = <String>{
   'anime', 'manga', 'movie', 'tvshow', 'game', 'book',
 };
 
-/// Модалка смены источника (1-в-1 с RelinkSourceModal.svelte).
 class RelinkSourceModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final String mediaId;
 
-  /// Библиотечная запись: даёт поисковый терм и тип-фильтр.
+  /// The library item supplies the initial search query and media type.
   final String title;
 
-  /// Неавторский (оригинальный) заголовок — сеет поиск и уходит в relink.
+  /// Seeds the search with the original title and passes it to the relink request.
   final String? originalTitle;
 
-  /// wire-строка типа.
   final String type;
   final String? currentSource;
   final VoidCallback onClose;
 
-  /// Родитель подменяет detail на обновлённый payload.
+  /// The caller replaces the detail state with the updated item.
   final void Function(MediaDetail payload) onRelinked;
 
   const RelinkSourceModal({
@@ -89,7 +83,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   final FocusNode _inputFocus = FocusNode();
   final TextEditingController _searchController = TextEditingController();
 
-  bool get _isRu => ref.read(i18nProvider).wire == 'ru';
 
   String get _scope {
     final type = widget.type.toLowerCase();
@@ -121,12 +114,10 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     }
   }
 
-  /// $effect-сумма: prefill + сброс provider при закрытии + загрузка
-  /// провайдеров.
   void _onOpenChanged() {
     if (!widget.isOpen) {
-      // Свежий пик при каждом открытии: provider предыдущего relink не
-      // переносится молча.
+      // Reinitialize the selection on each open so a previous relink cannot affect this
+      // title.
       if (mounted && _provider.isNotEmpty) setState(() => _provider = '');
       _prefilled = false;
       return;
@@ -136,7 +127,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     _scheduleSearch();
   }
 
-  /// Prefill оригинальным заголовком — обычный кейс одно нажатие Enter.
+  /// Prefill the search with the original title when available.
   void _maybePrefill() {
     if (!widget.isOpen || _query.isNotEmpty || _prefilled) return;
     _prefilled = true;
@@ -150,7 +141,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     _inputFocus.requestFocus(); // rAF-focus
   }
 
-  /// $effect: при открытии и пустом списке — getSources (enabled-фильтр).
   Future<void> _maybeLoadProviders() async {
     if (!widget.isOpen || _providersLoaded) return;
     _providersLoaded = true;
@@ -160,7 +150,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       setState(() {
         _providers = list.where((source) => source.isEnabled).toList();
       });
-      // provider-каскад и поиск зависят от options — перезапуск $effect.
+      // Refresh the default provider selection after loading provider options.
       _resolveProvider();
       _scheduleSearch();
     } catch (_) {
@@ -168,8 +158,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     }
   }
 
-  /// supportsType: источник заявляет mediaTypes — provider предлагается
-  /// ровно тогда, когда умеет этот тип (лечит дрейф hand-kept-списка).
+  /// Use the media types declared by each enabled provider.
   bool _supportsType(SourceInfo source, String mediaType) {
     return source.mediaTypes.any((d) => d.toLowerCase() == mediaType);
   }
@@ -179,13 +168,11 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     final matched = _providers
         .where((source) => _supportsType(source, wanted))
         .toList();
-    // Никто не заявил тип — предлагаем все включённые, а не пустой пикер,
-    // блокирующий единственное действие диалога.
+    // If no provider advertises this media type, offer all enabled providers.
     return matched.isNotEmpty ? matched : _providers;
   }
 
-  /// Открытие на текущем провайдере: обычный кейс («тот же сервис, лучше
-  /// совпадение») без пика.
+  /// Start with the item’s current provider to make corrections within the same service easy.
   void _resolveProvider() {
     final options = _providerOptions;
     if (!widget.isOpen || _provider.isNotEmpty || options.isEmpty) return;
@@ -202,10 +189,11 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     setState(() => _provider = current?.id ?? options.first.id);
   }
 
-  /// Debounce 500ms — один запрос на паузу в наборе; внеочередной ответ не
-  /// перезапишет более новый (sequence).
+  /// Debounce typing and discard responses that arrive after a newer search.
   void _scheduleSearch() {
     _debounce?.cancel();
+    final mine = ++_sequence;
+    _searchToken?.cancel();
     final current = _term;
     final target = _provider;
     if (!widget.isOpen || current.length < 2 || target.isEmpty) {
@@ -218,8 +206,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       return;
     }
 
-    final mine = ++_sequence;
-    _searchToken?.cancel();
     final local = CancelToken();
     _searchToken = local;
 
@@ -239,7 +225,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
         setState(() => _results = rows);
       } catch (error) {
         if (mine != _sequence || !mounted) return;
-        // DOMException-аборты игнорируются; CancelToken-отмена — тоже.
+        // Do not surface an error when the search is cancelled.
         if (error is DioException &&
             (error.type == DioExceptionType.cancel ||
                 error.type == DioExceptionType.connectionError &&
@@ -293,7 +279,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final isRu = _isRu;
+    final t = ref.watch(tProvider);
     final providerOptions = _providerOptions;
 
     return TsundokuModal(
@@ -309,9 +295,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(th, isRu),
-            _buildSearchSection(th, isRu, providerOptions),
-            Flexible(child: _buildResults(th, isRu)),
+            _buildHeader(th, t),
+            _buildSearchSection(th, t, providerOptions),
+            Flexible(child: _buildResults(th, t)),
             if (_linkError != null)
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -334,7 +320,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
 
   // ---- Header ----
 
-  Widget _buildHeader(TsundokuTheme th, bool isRu) {
+  Widget _buildHeader(TsundokuTheme th, Translations t) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: const BoxDecoration(
@@ -350,7 +336,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isRu ? 'Сменить источник' : 'Change source',
+                  t.detail.changeSource,
                   style: const TextStyle(
                     fontSize: 14, // text-sm
                     fontWeight: FontWeight.w700, // font-bold
@@ -358,9 +344,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   ),
                 ),
                 Text(
-                  isRu
-                      ? 'Найдите тот же тайтл в другом провайдере и привяжите его к этой записи.'
-                      : 'Find the same title in another provider and attach it to this record.',
+                  t.mediaDetailUi.relink.hint,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis, // truncate
                   style: TextStyle(
@@ -373,7 +357,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             onTap: widget.onClose,
             child: Semantics(
               button: true,
-              label: isRu ? 'Закрыть' : 'Close',
+              label: t.common.close,
               child: Container(
                 padding: const EdgeInsets.all(6), // p-1.5
                 decoration: BoxDecoration(
@@ -381,7 +365,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   color: Colors.transparent,
                 ),
                 child: Icon(LucideIcons.x,
-                    size: 16, color: th.textMuted), // hover-ветка упрощена
+                    size: 16, color: th.textMuted),
               ),
             ),
           ),
@@ -393,7 +377,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   // ---- Search + provider ----
 
   Widget _buildSearchSection(
-      TsundokuTheme th, bool isRu, List<SourceInfo> providerOptions) {
+      TsundokuTheme th, Translations t, List<SourceInfo> providerOptions) {
     return Container(
       padding: const EdgeInsets.all(16), // p-4
       decoration: const BoxDecoration(
@@ -426,11 +410,10 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             onSubmitted: (_) => _scheduleSearch(),
             style: const TextStyle(
                 fontSize: 14, color: Colors.white), // text-sm
-            placeholder: isRu ? 'Название тайтла…' : 'Title name…',
+            placeholder: t.mediaDetailUi.relink.titlePlaceholder,
             hintStyle: TextStyle(fontSize: 14, color: th.textMuted),
           ),
 
-          // Provider select (slide-переход ⏭️ — появление мгновенное).
           if (providerOptions.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8), // mt-2
@@ -438,8 +421,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    (isRu ? 'Искать в сервисе' : 'Search in provider')
-                        .toUpperCase(),
+                    t.mediaDetailUi.relink.searchProvider.toUpperCase(),
                     style: TextStyle(
                       fontSize: 11, // text-[11px]
                       fontWeight: FontWeight.w600, // font-semibold
@@ -455,8 +437,15 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                         PopoverOption(value: option.id, label: option.name),
                     ],
                     value: _provider,
-                    onChange: (next) => setState(() => _provider = next),
-                    label: isRu ? 'Искать в сервисе' : 'Search in provider',
+                    onChange: (next) {
+                      if (next == _provider) return;
+                      setState(() {
+                        _provider = next;
+                        _results = const <ExternalMedia>[];
+                      });
+                      _scheduleSearch();
+                    },
+                    label: t.mediaDetailUi.relink.searchProvider,
                   ),
                 ],
               ),
@@ -468,7 +457,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               padding: const EdgeInsets.only(top: 8), // mt-2
               child: Text.rich(
                 TextSpan(
-                  text: isRu ? 'Текущий источник' : 'Current source',
+                  text: t.mediaDetailUi.relink.currentSource,
                   style: TextStyle(
                       fontSize: 12, color: th.textMuted), // text-muted
                   children: [
@@ -489,7 +478,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
 
   // ---- Results ----
 
-  Widget _buildResults(TsundokuTheme th, bool isRu) {
+  Widget _buildResults(TsundokuTheme th, Translations t) {
     if (_searchError != null) {
       return Padding(
         padding: const EdgeInsets.all(16), // p-4
@@ -505,7 +494,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 24),
         child: Center(
           child: Text(
-            isRu ? 'Введите хотя бы 2 символа.' : 'Type at least 2 characters.',
+            t.mediaDetailUi.relink.tooShort,
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 14, color: th.textMuted), // text-muted text-sm
@@ -518,9 +507,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 24),
         child: Center(
           child: Text(
-            isRu
-                ? 'Ничего не найдено. Попробуйте другое название.'
-                : 'Nothing found. Try another title.',
+            t.mediaDetailUi.relink.empty,
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 14, color: th.textMuted), // text-muted text-sm
@@ -539,7 +526,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               child: _ResultRow(
                 result: result,
                 linkingId: _linkingId,
-                linkLabel: isRu ? 'Привязать' : 'Link',
+                linkLabel: t.mediaDetailUi.relink.link,
                 onLink: () => unawaited(_link(result)),
               ),
             ),
@@ -549,7 +536,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   }
 }
 
-/// Одна строка результата поиска (li).
 class _ResultRow extends StatelessWidget {
   final ExternalMedia result;
   final String linkingId;
@@ -582,7 +568,6 @@ class _ResultRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Постер 2/3 (h-14 w-10) + baseUrl-склейка прокси (решение #25).
           Container(
             width: 40, // w-10
             height: 56, // h-14

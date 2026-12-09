@@ -1,8 +1,5 @@
-/// Порт `mediatracker-ui/src/features/create-media/BookFormFields.svelte`.
 ///
-/// Поля категории book: автор, формат, страницы/главы-тома (романы и ранобэ
-/// измеряются главами/томами, остальное — страницами). ⬆️ Вытащен из Фазы 5
-/// (зависимость CategoryFieldsModule, Фаза 4).
+/// The publication format determines whether the form tracks pages or chapters and volumes.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +35,7 @@ class BookFormFields extends ConsumerWidget {
     required this.onTotalVolumesChange,
   });
 
-  // Романы и ранобэ измеряются главами/томами, остальное — страницами.
+  // Novels and light novels use chapters and volumes; other books use pages.
   bool get _isNovel => format == 'light_novel' || format == 'web_novel';
 
   @override

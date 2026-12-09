@@ -1,9 +1,5 @@
-/// 1:1 port of `mediatracker-ui/src/shared/ui/Panel.svelte`.
-///
-/// bg-panel-line resolves through --color-panel-line → --bg-surface, so panels
-/// repaint correctly under a future theme override.
-/// `.panel` CSS: rounded-xl (12), border-subtle, bg-panel-line, p-4,
-/// shadow-md; margin-bottom 1rem → внешние отступы решает вызывающий layout.
+/// Theme-aware surface with rounded corners, border, and shadow. The caller
+/// manages outer spacing.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,14 +9,19 @@ import '../theme/tsundoku_theme.dart';
 
 class TsundokuPanel extends StatelessWidget {
   final Widget child;
+  final EdgeInsetsGeometry padding;
 
-  const TsundokuPanel({super.key, required this.child});
+  const TsundokuPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
 
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     return Container(
-      padding: const EdgeInsets.all(16), // p-4
+      padding: padding,
       decoration: BoxDecoration(
         color: th.bgSurface, // bg-panel-line → --bg-surface
         borderRadius:

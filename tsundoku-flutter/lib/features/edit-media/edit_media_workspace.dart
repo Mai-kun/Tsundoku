@@ -1,11 +1,8 @@
-/// Порт `mediatracker-ui/src/features/edit-media/EditMediaWorkspace.svelte`.
 ///
-/// Пространственный workspace редактирования: полноэкранный диалог с
-/// плавающими окнами-модулями (desktop ≥1024) или скролл-стеком (мобайл),
-/// живыми нитями между обложкой и окнами, персистентной раскладкой и теми же
-/// контрактами submit, что у обычной модалки (create/update).
+/// Fullscreen editor with floating windows on desktop and a scrolling stack on mobile. Both layouts use the regular media form's API payloads.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -57,10 +54,9 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
 }
 
 class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   // -------------------------------------------------------------------------
-  // Draft-стейт. Пространственный канвас — чистая презентация; все поля живут
-  // здесь и текут вниз в переиспользуемые модули.
+  // The workspace owns field state and passes it into reusable modules.
   // -------------------------------------------------------------------------
   String _type = 'game'; // CreateType = MediaType wire
   String _title = '';
@@ -77,17 +73,17 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   bool _submitting = false;
   Object? _submitError;
   String _validationError = '';
-  bool _editingInitialized = false;
+  bool _quotesDirty = false;
+  final _titleFocus = FocusNode();
 
   // -------------------------------------------------------------------------
-  // Пространственный канвас: трекинг вьюпорта, персистентная раскладка,
-  // z-стек.
   // -------------------------------------------------------------------------
   bool get _isDesktop =>
       MediaQuery.sizeOf(context).width >= 1024; // (min-width: 1024px)
 
-  WorkspaceLayout _layout =
-      defaultLayout(1600, 900); // начальная, перезагружается при открытии
+  late WorkspaceLayout _layout;
+  Size? _layoutViewport;
+  int _layoutLoadGeneration = 0;
   final Map<String, double> _zMap = <String, double>{
     'cover': 1,
     'main': 2,
@@ -110,21 +106,26 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   @override
   void initState() {
     super.initState();
-    // Svelte $effect выполняется и на первом открытии: применить поля
-    // редактируемого item при начальном монтировании.
-    if (widget.isOpen && widget.editingItem != null) {
-      _applyEditableFields(widget.editingItem!);
-      _editingInitialized = true;
-      final id = widget.editingItem!.id;
-      loadMediaDetail(
-        ref.read(mediaDetailCacheProvider),
-        ref.read(apiClientProvider),
-        id,
-      ).then((detail) {
-        if (!mounted || !widget.isOpen || widget.editingItem?.id != id) return;
-        _applyEditableFields(detail);
-      }).catchError((_) {});
-    }
+    _loadEditableItem();
+  }
+
+  void _loadEditableItem() {
+    _quotesDirty = false;
+    final item = widget.editingItem;
+    if (!widget.isOpen || item == null) return;
+    _applyEditableFields(item);
+    loadMediaDetail(
+          ref.read(mediaDetailCacheProvider),
+          ref.read(apiClientProvider),
+          item.id,
+        )
+        .then((detail) {
+          if (!mounted || !widget.isOpen || widget.editingItem?.id != item.id) {
+            return;
+          }
+          _applyEditableFields(detail);
+        })
+        .catchError((_) {});
   }
 
   Ticker? _threadTicker;
@@ -135,12 +136,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   void dispose() {
     _threadTicker?.dispose();
     _threadsNotifier.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncWorkspaceLayout();
     _syncThreadLoop();
   }
 
@@ -148,38 +151,65 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   void didUpdateWidget(covariant EditMediaWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // $effect: применить редактируемые поля при открытии + подтянуть деталь.
-    if (widget.isOpen && widget.editingItem != null && !_editingInitialized) {
-      _applyEditableFields(widget.editingItem!);
-      _editingInitialized = true;
-      final id = widget.editingItem!.id;
-      loadMediaDetail(
-        ref.read(mediaDetailCacheProvider),
-        ref.read(apiClientProvider),
-        id,
-      ).then((detail) {
-        if (!mounted || !widget.isOpen || widget.editingItem?.id != id) return;
-        _applyEditableFields(detail);
-      }).catchError((_) {});
-    }
-    if (widget.isOpen && !oldWidget.isOpen) {
-      _editingInitialized = false;
+    if (widget.isOpen &&
+        (!oldWidget.isOpen ||
+            oldWidget.editingItem?.id != widget.editingItem?.id)) {
       _submitError = null;
       _validationError = '';
-      // Загрузить (или переклампить) сохранённую раскладку при каждом открытии.
-      final size = MediaQuery.sizeOf(context);
-      loadLayout(size.width, size.height).then((layout) {
-        if (!mounted || !widget.isOpen) return;
-        setState(() => _layout = layout);
-        _recomputeThreadPaths();
-      });
+      _loadEditableItem();
     }
-
+    _syncWorkspaceLayout();
     _syncThreadLoop();
   }
 
+  void _syncWorkspaceLayout() {
+    if (!widget.isOpen) {
+      _layoutViewport = null;
+      ++_layoutLoadGeneration;
+      return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    if (size.width < 1024) return;
+    final previous = _layoutViewport;
+    if (previous == size) return;
+    _layoutViewport = size;
+    if (previous == null) {
+      _layout = defaultLayout(size.width, size.height);
+      final generation = ++_layoutLoadGeneration;
+      unawaited(
+        loadLayout(size.width, size.height).then((stored) {
+          final current = _layoutViewport;
+          if (!mounted ||
+              generation != _layoutLoadGeneration ||
+              current == null) {
+            return;
+          }
+          setState(() => _layout = _clampLayout(stored, current));
+          _recomputeThreadPaths();
+        }),
+      );
+    } else {
+      _layout = _clampLayout(_layout, size);
+      _recomputeThreadPaths();
+    }
+  }
+
+  WorkspaceLayout _clampLayout(WorkspaceLayout layout, Size size) =>
+      WorkspaceLayout(
+        cover: clampPoint(layout.cover, size.width, size.height),
+        windows: {
+          for (final entry in layout.windows.entries)
+            entry.key: clampWindowRect(
+              entry.value,
+              entry.key,
+              size.width,
+              size.height,
+            ),
+        },
+      );
+
   void _syncThreadLoop() {
-    // Живые нити: тикер активен, пока открыт + desktop.
+    // Animate the threads only while the desktop editor is open.
     final desktop = MediaQuery.sizeOf(context).width >= 1024;
     if (widget.isOpen && desktop) {
       _startThreadLoop();
@@ -211,8 +241,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     if (_threadTicker != null) return;
     final ticker = createTicker(_onTick);
     _threadTicker = ticker;
-    // Инициализация пружин (фаза = index * 1.3, как в Svelte) + мгновенный
-    // первый шаг, чтобы нити были видны сразу на первом кадре.
+    // Give each spring a distinct phase and step it immediately for the first frame.
     _springs.clear();
     final now = DateTime.now().millisecondsSinceEpoch.toDouble();
     for (var index = 0; index < _kThreads.length; index++) {
@@ -257,7 +286,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       if (spring == null) continue;
       final target =
           nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
-      // Драгнутые кабели — жёсткая пружина: кабель прижимается к окну.
+      // Use a stiff spring while dragging a window so its cable follows the pointer.
       final active =
           _draggingId == thread.from || _draggingId == thread.to;
       final path = spring.step(target, now, active ? 0.35 : 0.14);
@@ -297,7 +326,6 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   // -------------------------------------------------------------------------
-  // Drag центральной обложки (позиция только).
   // -------------------------------------------------------------------------
   ({Offset start, OffsetPoint origin})? _coverDrag;
 
@@ -341,7 +369,6 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   // -------------------------------------------------------------------------
-  //applyEditableFields (1-в-1 с Svelte).
   // -------------------------------------------------------------------------
   void _applyEditableFields(MediaItem item) {
     setState(() {
@@ -354,16 +381,17 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _finishedAt = item.finishedAt?.substring(0, math.min(16, item.finishedAt?.length ?? 0)) ?? '';
       _status = item.status;
 
-      // Бандл тип-специфичных полей сбрасывается при каждом apply: смена типа
-      // с game на book не должна хранить платформу игры.
+      // Reset category draft fields when applying a new item so previous types cannot leak values.
       _category = CategoryDraft.empty();
-      // Только detail-payload несёт alt titles/quotes/covers.
+      // Only detailed responses include alternate titles, quotes, and covers.
       _altTitles = item is MediaDetail
           ? List<String>.from(item.altTitles ?? const <String>[])
           : <String>[];
-      _quotes = item is MediaDetail
-          ? _parseQuotes(item.quotesJson)
-          : <QuoteDraft>[];
+      if (!_quotesDirty) {
+        _quotes = item is MediaDetail
+            ? _parseQuotes(item.quotesJson)
+            : <QuoteDraft>[];
+      }
       _covers = item is MediaDetail
           ? List<MediaCoverItem>.from(item.covers ?? const <MediaCoverItem>[])
           : <MediaCoverItem>[];
@@ -430,8 +458,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   // -------------------------------------------------------------------------
-  // Submit: те же контракты, что у обычной модалки — workspace это просто
-  // другой фронтенд над теми же payload'ами.
+  // Use the same create and update payloads as the regular media form.
   // -------------------------------------------------------------------------
   int? _numberOrNull(String text) {
     final trimmed = text.trim();
@@ -652,17 +679,21 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
   }
 
-  /// ISO-строка из локального datetime-ввода (Svelte: new Date(x).toISOString()).
+  /// Serialize the timestamp from a local date-time input as ISO-8601.
   String? _toIsoOrNull(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
     final parsed = DateTime.tryParse(trimmed);
     if (parsed == null) return null;
-    // datetime-local без зоны → UTC-конверсия как в JS Date.
+    // Interpret an input without a time zone as local time before converting to UTC.
     return parsed.toUtc().toIso8601String();
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
+    final focus = FocusManager.instance;
+    focus.primaryFocus?.unfocus();
+    focus.applyFocusChangesIfNeeded();
     final t = ref.read(tProvider);
     setState(() {
       _validationError = '';
@@ -670,8 +701,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     });
 
     if (_title.trim().isEmpty) {
-      setState(
-          () => _validationError = t.createModal.validation.titleRequired);
+      setState(() {
+        _validationError = t.createModal.validation.titleRequired;
+        _collapsedMap['main'] = false;
+      });
+      _bringToFront('main');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _titleFocus.requestFocus();
+      });
       return;
     }
 
@@ -689,48 +726,65 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           _category.bookFormat == 'light_novel' || _category.bookFormat == 'web_novel';
       final MediaItem saved;
       if (editing != null) {
-        saved = await ref.read(apiClientProvider).updateMedia(editing.id,
-            UpdateMediaPayload(
-          title: _title.trim(),
-          // Явный список (даже пустой) — интенция: бэкенд применит как есть.
-          altTitles:
-              _altTitles.map((value) => value.trim()).where((v) => v.isNotEmpty).toList(),
-          score: _numberOrNull(_score),
-          // Пустая строка = «очистить»; null сохранил бы значение.
-          notes: _notes.trim(),
-          quotesJson: jsonEncode(_quotes
-              .map((q) => <String, Object?>{
-                    'id': q.id,
-                    'text': q.text,
-                    if (q.pageOrContext != null) 'pageOrContext': q.pageOrContext,
-                    'createdAt': q.createdAt,
-                  })
-              .toList()),
-          coverUrl: _coverUrl.trim(),
-          startedAt: _toIsoOrNull(_startedAt),
-          finishedAt: _toIsoOrNull(_finishedAt),
-          status: _status,
-          platform: _type == 'game' ? _category.platform.trim() : null,
-          format: _type == 'book'
-              ? (_category.bookFormat.isEmpty ? 'book' : _category.bookFormat)
-              : null,
-          author: _type == 'book' || _type == 'manga'
-              ? _category.author.trim()
-              : null,
-          totalPages: _type == 'book'
-              ? (isNovel ? null : _numberOrNull(_category.totalPages))
-              : null,
-          totalChapters: _type == 'book'
-              ? (isNovel ? _numberOrNull(_category.totalChapters) : null)
-              : _type == 'manga'
-                  ? _numberOrNull(_category.totalChapters)
-                  : null,
-          totalVolumes: _type == 'book'
-              ? (isNovel ? _numberOrNull(_category.bookTotalVolumes) : null)
-              : _type == 'manga'
-                  ? _numberOrNull(_category.totalPages)
-                  : null,
-        ));
+        saved = await ref
+            .read(apiClientProvider)
+            .updateMedia(
+              editing.id,
+              UpdateMediaPayload(
+                title: _title.trim(),
+                // Send an explicit list, including an empty one, to replace the saved value.
+                altTitles: _altTitles
+                    .map((value) => value.trim())
+                    .where((v) => v.isNotEmpty)
+                    .toList(),
+                score: _numberOrNull(_score),
+                // Send an empty string to clear the field; null preserves the saved value.
+                notes: _notes.trim(),
+                quotesJson: !_quotesDirty
+                    ? null
+                    : jsonEncode(
+                        _quotes
+                            .map(
+                              (q) => <String, Object?>{
+                                'id': q.id,
+                                'text': q.text,
+                                if (q.pageOrContext != null)
+                                  'pageOrContext': q.pageOrContext,
+                                'createdAt': q.createdAt,
+                              },
+                            )
+                            .toList(),
+                      ),
+                coverUrl: _coverUrl.trim(),
+                startedAt: _toIsoOrNull(_startedAt),
+                finishedAt: _toIsoOrNull(_finishedAt),
+                status: _status,
+                platform: _type == 'game' ? _category.platform.trim() : null,
+                format: _type == 'book'
+                    ? (_category.bookFormat.isEmpty
+                          ? 'book'
+                          : _category.bookFormat)
+                    : null,
+                author: _type == 'book' || _type == 'manga'
+                    ? _category.author.trim()
+                    : null,
+                totalPages: _type == 'book'
+                    ? (isNovel ? null : _numberOrNull(_category.totalPages))
+                    : null,
+                totalChapters: _type == 'book'
+                    ? (isNovel ? _numberOrNull(_category.totalChapters) : null)
+                    : _type == 'manga'
+                    ? _numberOrNull(_category.totalChapters)
+                    : null,
+                totalVolumes: _type == 'book'
+                    ? (isNovel
+                          ? _numberOrNull(_category.bookTotalVolumes)
+                          : null)
+                    : _type == 'manga'
+                    ? _numberOrNull(_category.totalPages)
+                    : null,
+              ),
+            );
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
@@ -743,12 +797,16 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
   }
 
+  void _setQuotes(List<QuoteDraft> next) => setState(() {
+    _quotesDirty = true;
+    _quotes = next;
+  });
+
   void _handleCoversChange(MediaDetail updated) {
     setState(() => _covers = updated.covers ?? const <MediaCoverItem>[]);
   }
 
   // -------------------------------------------------------------------------
-  // Окна: иконки/тайтлы/counts.
   // -------------------------------------------------------------------------
   IconData _windowIcon(String id) {
     switch (id) {
@@ -766,7 +824,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   String _windowTitle(Translations t, String id) {
-    // Ключ 'altTitles', а не 'alt' (Svelte: modules[id] с ключом altTitles).
+    // The alternate-title module key is altTitles.
     if (id == 'main') return t.createModal.modules.main;
     if (id == 'alt') return t.createModal.modules.altTitles;
     return t['createModal.modules.$id'] as String;
@@ -793,7 +851,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onClose();
+          if (!_submitting) widget.onClose();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -801,10 +859,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       child: TsundokuScrollBarrier(
         child: Stack(
           children: [
-            // Backdrop (blur имитируется полупрозрачным #0d0f14/80).
             Positioned.fill(
               child: GestureDetector(
-                onSecondaryTap: () {}, // контекст-меню страницы не достаётся
+                onSecondaryTap: () {}, // Prevent the page's context menu from opening through the backdrop.
                 child: Container(color: const Color(0xCC0D0F14)),
               ),
             ),
@@ -938,7 +995,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     const SizedBox(width: 4),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: widget.onClose,
+                      onTap: _submitting ? null : widget.onClose,
                       child: Container(
                         width: 28,
                         height: 28,
@@ -1010,14 +1067,12 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   List<Widget> _buildDesktop(
       Translations t, TsundokuTheme th, Size size) {
-    // Окна в фиксированном DOM-порядке; z-стек — порядком детей Stack (по
-    // возрастанию z), поэтому bringToFront при драге не «отрывает» узлы —
-    // дети с ключами.
+    // Use keyed children so raising a window in the stack preserves its state.
     final windowIds = List<String>.from(kWorkspaceWindowIds)
       ..sort((a, b) => (_zMap[a] ?? 2).compareTo(_zMap[b] ?? 2));
 
     return [
-      // Thread layer (над бэкдропом, за окнами и обложкой).
+      // Draw the threads above the backdrop and behind the windows and cover.
       Positioned.fill(
         child: IgnorePointer(
           child: CustomPaint(
@@ -1030,7 +1085,6 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           ),
         ),
       ),
-      // Центральный cover-узел.
       Positioned(
         left: _layout.cover.x,
         top: _layout.cover.y,
@@ -1127,7 +1181,6 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           padding: const EdgeInsets.fromLTRB(16, 64, 16, 24), // px-4 pt-16 pb-6
           child: Column(
             children: [
-              // Обложка w-32 по центру.
               SizedBox(
                 width: 128, // w-32
                 child: Container(
@@ -1156,36 +1209,39 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
                 child: Column(
                   children: [
-                    section(Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        BaseMediaModule(
-                          idPrefix: 'create',
-                          type: MediaType.fromWire(_type),
-                          title: _title,
-                          score: _score,
-                          status: _status,
-                          startedAt: _startedAt,
-                          finishedAt: _finishedAt,
-                          onTypeChange: (v) => setState(() => _type = v.wire),
-                          onTitleChange: (v) => setState(() => _title = v),
-                          onScoreChange: (v) => setState(() => _score = v),
-                          onStatusChange: (v) => setState(() => _status = v),
-                          onStartedAtChange: (v) =>
-                              setState(() => _startedAt = v),
-                          onFinishedAtChange: (v) =>
-                              setState(() => _finishedAt = v),
-                        ),
-                        const SizedBox(height: 12), // space-y-3
-                        CategoryFieldsModule(
-                          type: _type,
-                          category: _category,
-                          onCategoryChange: (next) =>
-                              setState(() => _category = next),
-                          isEditing: widget.editingItem != null,
-                        ),
-                      ],
-                    )),
+                    section(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          BaseMediaModule(
+                            idPrefix: 'create',
+                            type: MediaType.fromWire(_type),
+                            title: _title,
+                            titleFocusNode: _titleFocus,
+                            score: _score,
+                            status: _status,
+                            startedAt: _startedAt,
+                            finishedAt: _finishedAt,
+                            onTypeChange: (v) => setState(() => _type = v.wire),
+                            onTitleChange: (v) => setState(() => _title = v),
+                            onScoreChange: (v) => setState(() => _score = v),
+                            onStatusChange: (v) => setState(() => _status = v),
+                            onStartedAtChange: (v) =>
+                                setState(() => _startedAt = v),
+                            onFinishedAtChange: (v) =>
+                                setState(() => _finishedAt = v),
+                          ),
+                          const SizedBox(height: 12), // space-y-3
+                          CategoryFieldsModule(
+                            type: _type,
+                            category: _category,
+                            onCategoryChange: (next) =>
+                                setState(() => _category = next),
+                            isEditing: widget.editingItem != null,
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16), // gap-4
                     section(AltTitlesModule(
                       altTitles: _altTitles,
@@ -1197,10 +1253,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       onNotesChange: (v) => setState(() => _notes = v),
                     )),
                     const SizedBox(height: 16),
-                    section(QuotesModule(
-                      quotes: _quotes,
-                      onChange: (next) => setState(() => _quotes = next),
-                    )),
+                    section(
+                      QuotesModule(quotes: _quotes, onChange: _setQuotes),
+                    ),
                     const SizedBox(height: 16),
                     section(ImagesModule(
                       mediaId: widget.editingItem?.id,
@@ -1237,6 +1292,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               idPrefix: 'create',
               type: MediaType.fromWire(_type),
               title: _title,
+              titleFocusNode: _titleFocus,
               score: _score,
               status: _status,
               startedAt: _startedAt,
@@ -1277,7 +1333,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           flat: flat,
           showLabel: showLabel,
           quotes: _quotes,
-          onChange: (next) => setState(() => _quotes = next),
+          onChange: _setQuotes,
         );
       default: // images
         return ImagesModule(
@@ -1294,7 +1350,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 }
 
-/// Изменяемый реестр SVG-путей нитей (painter перерисовывается по notify).
+/// Store the SVG paths and notify the painter when they change.
 class ThreadsNotifier extends ChangeNotifier {
   final Map<String, String> _paths = <String, String>{};
 
@@ -1306,8 +1362,7 @@ class ThreadsNotifier extends ChangeNotifier {
   }
 }
 
-/// Рисование нитей: в покое white/24 stroke 1.8, при наведении/перетаскивании
-/// accentBright/75 stroke 2.2.
+/// Highlight the thread connected to an active or dragged window.
 class _ThreadsPainter extends CustomPainter {
   final ThreadsNotifier notifier;
   final bool Function(({String key, String from, String to})) isThreadActive;
@@ -1348,7 +1403,7 @@ class _ThreadsPainter extends CustomPainter {
       oldDelegate.accentBright != accentBright;
 }
 
-/// Парсер строки `M x y C c1x c1y, c2x c2y, x y` (формат ThreadSpring.step).
+/// Parse the cubic path produced by [ThreadSpring.step].
 Path? parseWorkspaceThreadPath(String d) {
   final numbers = RegExp(r'-?\d+(?:\.\d+)?')
       .allMatches(d)
@@ -1360,7 +1415,7 @@ Path? parseWorkspaceThreadPath(String d) {
     ..cubicTo(numbers[2], numbers[3], numbers[4], numbers[5], numbers[6], numbers[7]);
 }
 
-/// jsonDecode без throw (обёртка для parseQuotes).
+/// Return null if quote data cannot be decoded.
 dynamic jsonDecodeNoThrow(String source) {
   try {
     return const JsonDecoder().convert(source);

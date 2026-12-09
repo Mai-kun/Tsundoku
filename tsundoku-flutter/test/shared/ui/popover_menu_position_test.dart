@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 
 void main() {
@@ -8,6 +10,7 @@ void main() {
     const triggerSize = Size(100, 40);
 
     await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(),
       home: Scaffold(
         body: Stack(
           children: [
@@ -53,6 +56,10 @@ void main() {
     // Verify popover options are visible
     final opt1Finder = find.text('Option 1');
     expect(opt1Finder, findsOneWidget);
+    final option = tester.widget<InkWell>(find
+        .ancestor(of: opt1Finder, matching: find.byType(InkWell))
+        .first);
+    expect(option.hoverColor, TsundokuTheme.obsidian.bgHover);
 
     // Verify position of Option 1 in global coordinates
     final opt1RenderBox = tester.renderObject(opt1Finder) as RenderBox;

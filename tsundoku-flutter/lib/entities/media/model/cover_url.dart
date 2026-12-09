@@ -10,7 +10,7 @@
 /// those have no sibling file to switch to.
 library;
 
-/// thumb → original: подмена имени файла в `/media-assets/<id>/.../thumb.webp`.
+/// Replaces the thumbnail filename with its original image filename.
 String fullSizeCoverUrl(String coverUrl) {
   return coverUrl.replaceFirstMapped(
     RegExp(r'\/media-assets\/([^\/]+)\/(cover|covers\/[^\/]+)\/thumb\.webp(\?.*)?$'),

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
@@ -122,6 +123,12 @@ void main() {
 
     expect(find.byType(DetailSidebar), findsOneWidget);
     expect(find.byType(OverviewTab), findsOneWidget);
+    final header = find.byType(DetailHeader);
+    expect(header, findsOneWidget);
+    expect(
+      find.descendant(of: header, matching: find.text('Манга')),
+      findsNothing,
+    );
     // Загрузка закончена (скелетон ушёл) — заголовок Frieren из sidebar-постера
     // semanticLabel недоступен; проверяем через статус-триггер.
     expect(find.text('В процессе'), findsOneWidget);

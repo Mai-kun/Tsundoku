@@ -91,6 +91,48 @@ void main() {
       expect(data.popupMenuTheme.color, TsundokuTheme.obsidian.bgOverlay);
     });
 
+    test('hover overlays share the slate tint and preserve other states', () {
+      const hovered = {WidgetState.hovered};
+      const pressed = {WidgetState.hovered, WidgetState.pressed};
+      const focused = {WidgetState.focused};
+      const tint = Color(0x40516E96);
+
+      expect(data.hoverColor, tint);
+      for (final overlay in [
+        data.checkboxTheme.overlayColor,
+        data.datePickerTheme.dayOverlayColor,
+        data.datePickerTheme.yearOverlayColor,
+        data.datePickerTheme.rangeSelectionOverlayColor,
+      ]) {
+        expect(overlay?.resolve(hovered), tint);
+        expect(overlay?.resolve(pressed), isNull);
+        expect(overlay?.resolve(focused), isNull);
+      }
+      final checkbox = data.checkboxTheme;
+      expect(
+        checkbox.overlayColor?.resolve({
+          WidgetState.hovered,
+          WidgetState.selected,
+        }),
+        isNull,
+      );
+      final hoverSide = checkbox.side as WidgetStateBorderSide;
+      expect(
+        WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, hovered)?.color,
+        TsundokuTheme.obsidian.accentSoft,
+      );
+      expect(WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, focused), isNull);
+    });
+
+    test('checkbox border survives an animated app theme change', () {
+      final transition = ThemeData.lerp(data, buildTsundokuTheme(), 0.5);
+
+      expect(
+        transition.checkboxTheme.side?.color,
+        data.colorScheme.onSurfaceVariant,
+      );
+    });
+
     test('scrollbar 1-в-1 с app.css', () {
       expect(
         data.scrollbarTheme.thumbColor?.resolve(const <WidgetState>{}),

@@ -113,8 +113,7 @@ void main() {
               onWatchedOnInput: (value) => recorder['watchedOnInput'] = value,
               onWatchedOnDirty: () {},
               onSaveWatchedOn: () async => recorder['watchedOnSaved'] = true,
-              platformOptions: const [],
-              onSelectPlatform: (_) async {},
+              onSelectPlatform: (value) async => recorder['playLocation'] = value,
               refreshBusy: false,
               refreshError: null,
               onRefreshMetadata: () async {},
@@ -161,6 +160,40 @@ void main() {
     expect(find.text('Начало'), findsOneWidget); // startedLabel
     expect(find.text('Обновить метаданные'), findsOneWidget);
     // «…»-меню опций закрыто — проверяются только лицевые кнопки.
+  });
+
+  testWidgets('место прохождения предлагает подходящий магазин', (tester) async {
+    await pumpSidebar(tester, media: media({'type': 'game'}), sidebarWidth: 320);
+
+    expect(find.text('Место прохождения'), findsOneWidget);
+    final field = find.byType(TextField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'epic');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Steam'), findsNothing);
+    await tester.tap(find.text('Epic Games Store'));
+    await tester.pumpAndSettle();
+
+    expect(recorder['playLocation'], 'Epic Games Store');
+  });
+
+  testWidgets('место прохождения сохраняет введённое вручную значение',
+      (tester) async {
+    await pumpSidebar(
+      tester,
+      media: media({'type': 'game', 'userPlatform': 'PC'}),
+      sidebarWidth: 320,
+    );
+
+    expect(find.text('PC'), findsOneWidget);
+    final field = find.byType(TextField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '  Steam Family  ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(recorder['playLocation'], 'Steam Family');
   });
 
   testWidgets('статус-меню: выбор completed → onChangeStatus(completed)',

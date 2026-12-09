@@ -1,9 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/modules/BaseMediaModule.svelte`.
 ///
-/// Block 1 — базовые данные вне категории: тип, название, оценка, статус и
-/// даты начала/завершения. Всё приходит через bindable-пропы, поэтому модуль
-/// рендерится где угодно (большой edit-модал, быстрый поповер, отдельный
-/// экран), не зная о стейте модалки.
+/// The caller supplies the basic media fields, independent of how the editor is presented.
 library;
 
 import 'package:flutter/services.dart';
@@ -22,12 +18,12 @@ import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
-/// Поля ввода базовых данных. Каждый TextBinding синхронизирует контроллер
-/// с внешним значением (Svelte `$bindable`).
+/// Each text binding keeps the controller synchronized with the caller's value.
 class _TextBinding extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChange;
   final String? placeholder;
+  final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
 
@@ -35,6 +31,7 @@ class _TextBinding extends StatefulWidget {
     required this.value,
     required this.onChange,
     this.placeholder,
+    this.focusNode,
     this.keyboardType,
     this.inputFormatters,
   });
@@ -73,6 +70,7 @@ class _TextBindingState extends State<_TextBinding> {
   Widget build(BuildContext context) {
     return TsundokuTextField(
       controller: _controller,
+      focusNode: widget.focusNode,
       onChanged: widget.onChange,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
@@ -81,7 +79,6 @@ class _TextBindingState extends State<_TextBinding> {
   }
 }
 
-/// Лейбл над полем: `text-sm font-medium space-y-1.5`.
 class _FieldLabel extends StatelessWidget {
   final String label;
 
@@ -107,10 +104,11 @@ class _FieldLabel extends StatelessWidget {
 class BaseMediaModule extends ConsumerStatefulWidget {
   final bool flat;
 
-  /// Префикс id внутренних Select'ов (несколько инстансов на странице).
+  /// Namespace select IDs so multiple editors can coexist.
   final String idPrefix;
   final MediaType type;
   final String title;
+  final FocusNode? titleFocusNode;
   final String score;
   final MediaStatus status;
   final String startedAt;
@@ -129,6 +127,7 @@ class BaseMediaModule extends ConsumerStatefulWidget {
     this.idPrefix = 'edit-media',
     required this.type,
     required this.title,
+    this.titleFocusNode,
     required this.score,
     required this.status,
     required this.startedAt,
@@ -197,6 +196,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                     _FieldLabel(t.createModal.fields.title),
                     _TextBinding(
                       value: widget.title,
+                      focusNode: widget.titleFocusNode,
                       placeholder: t.createModal.placeholders.title,
                       onChange: (v) => widget.onTitleChange?.call(v),
                     ),
@@ -244,8 +244,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
             ],
           ),
           const SizedBox(height: 12),
-          // Row 3: startedAt + finishedAt (нативный showDatePicker с читаемым
-          // форматом, кнопкой очистки и сохранением ISO-8601 YYYY-MM-DD для API).
+          // Use a native date picker and preserve the API's ISO date format.
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -284,8 +283,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
   }
 }
 
-/// Нативный выбор даты (showDatePicker) с локализованным отображением,
-/// сохранением ISO-8601 для API и кнопкой быстрой очистки.
+/// Select a date with locale-aware display and ISO-8601 storage.
 class _DatePickerField extends ConsumerWidget {
   final String value;
   final ValueChanged<String> onChange;

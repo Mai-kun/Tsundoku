@@ -1,8 +1,5 @@
 /// 1:1 port of `mediatracker-ui/src/features/drop-reason/dropReasonPrompt.svelte.ts`.
 ///
-/// $state target → Riverpod Notifier. window.history.pushState/back для
-/// модалки — браузерная фича, во Flutter стек навигации управляет сам
-/// (решение #10).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,8 +32,6 @@ class DropReasonPromptController extends Notifier<DropPromptTarget?> {
 
   void open(DropPromptTarget target) {
     state = target;
-    // history.pushState — браузерная фича; во Flutter модалка ставится в стек
-    // Navigator'ом (решение #10).
   }
 
   void close() {

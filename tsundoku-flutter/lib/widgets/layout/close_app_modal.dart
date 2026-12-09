@@ -1,19 +1,10 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/CloseAppModal.svelte`.
-///
-/// Оверлей выбора действия при закрытии окна: «в трей» (indigo) / «полный
-/// выход» (rose), Apply (exitApp/closeToTray — биндинги от App: AppExit
-/// колбек-паттерн порт-а + closeWindow через PlatformService-фасад),
-/// Cancel/Esc → onClose.
 library;
-
-import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/api/api.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
@@ -25,10 +16,10 @@ enum _CloseChoice { tray, exit }
 class CloseAppModal extends ConsumerStatefulWidget {
   final VoidCallback onClose;
 
-  /// Биндинги выхода (AppExit + фасад окна): App решает, как закрывать окно
-  /// и показывать тост (колбек-паттерн appExit, решение #10-семейства).
+  /// The caller handles whether the app exits or minimizes to the tray.
   final AppExit? appExit;
   final Future<void> Function() closeWindow;
+  final Future<void> Function()? beforeExit;
   final void Function({required String title, required String description})
       showToast;
 
@@ -42,6 +33,7 @@ class CloseAppModal extends ConsumerStatefulWidget {
     required this.onClose,
     required this.closeWindow,
     required this.showToast,
+    this.beforeExit,
     this.appExit,
     this.forcePrompt = false,
   });
@@ -59,8 +51,7 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   @override
   void initState() {
     super.initState();
-    // svelte:window onkeydown работает при любом фокусе; в Flutter узлу
-    // нужен фокус — забираем после монтирования.
+    // Request focus after mounting so the modal can handle keyboard shortcuts.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -75,27 +66,15 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   Future<void> _apply() async {
     setState(() => _isApplying = true);
     try {
+      await widget.beforeExit?.call();
+      if (!mounted) return;
       if (!widget.forcePrompt && _rememberChoice) {
         final pref = _choice == _CloseChoice.exit
             ? OnCloseActionPref.exit
             : OnCloseActionPref.tray;
-        await ref.read(uiSettingsProvider.notifier).setOnCloseAction(pref);
-        final api = widget.appExit?.api;
-        if (api != null) {
-          unawaited(
-            api
-                .getAppSettings()
-                .then((current) => api.saveAppSettings(current.copyWith(
-                      closeAction: _choice == _CloseChoice.exit
-                          ? AppCloseAction.exitAll
-                          : AppCloseAction.minimizeToTray,
-                    )))
-                .catchError((Object _) => const AppSettings(
-                      launchMode: AppLaunchMode.appWindow,
-                      closeAction: AppCloseAction.minimizeToTray,
-                    )),
-          );
-        }
+        final settings = ref.read(uiSettingsProvider.notifier);
+        await settings.setOnCloseAction(pref);
+        if (widget.appExit != null) await settings.flushUnifiedSync();
       }
       if (_choice == _CloseChoice.exit) {
         await widget.appExit?.exitApp(
@@ -120,14 +99,16 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
     final th = TsundokuTheme.of(context);
 
     return TsundokuScrollBarrier(
-      child: KeyboardListener(
+      child: Focus(
         focusNode: _focusNode,
-        onKeyEvent: (event) {
+        onKeyEvent: (_, event) {
           // svelte:window: Escape → onClose.
           if (event is KeyDownEvent &&
               event.logicalKey == LogicalKeyboardKey.escape) {
-            widget.onClose();
+            if (!_isApplying) widget.onClose();
+            return KeyEventResult.handled;
           }
+          return KeyEventResult.ignored;
         },
         child: Container(
           color: const Color(0xCC090B10), // bg-[#090b10]/80
@@ -303,8 +284,6 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
   }
 }
 
-/// Карточка выбора: rounded-xl border p-3.5; выбранная — цветная обводка +
-/// заливка + ring; radio 16px (border-4 при выборе).
 class _CloseChoiceCard extends StatefulWidget {
   final bool selected;
   final String title;
@@ -357,10 +336,9 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
               color: selected
                   ? widget.selectedBorder
                   : hovered
-                      ? Colors.white.withAlpha(51) // hover:border-white/20
+                      ? widget.th.borderHover
                       : Colors.white.withAlpha(26), // border-white/10
             ),
-            // ring-1 выбранным.
             boxShadow: selected
                 ? [BoxShadow(color: widget.ringColor, spreadRadius: 1)]
                 : const [],
@@ -368,7 +346,6 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // radio: mt-0.5 h-4 w-4 rounded-full; выбран — border-4.
               Container(
                 margin: const EdgeInsets.only(top: 2), // mt-0.5
                 width: 16,
@@ -420,7 +397,7 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
 }
 
 /// Cancel: rounded-lg border-white/10 px-4 py-2 text-sm font-medium
-/// text-slate-300 hover:bg-white/5 hover:text-white.
+/// muted text with hover feedback.
 class _CancelButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
@@ -450,7 +427,7 @@ class _CancelButtonState extends State<_CancelButton> {
           padding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
           decoration: BoxDecoration(
-            color: _hovered ? Colors.white.withAlpha(13) : Colors.transparent,
+            color: _hovered ? widget.th.bgHover : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(color: Colors.white.withAlpha(26)), // white/10
           ),

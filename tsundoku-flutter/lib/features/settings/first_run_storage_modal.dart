@@ -1,8 +1,6 @@
 /// 1:1 port of `mediatracker-ui/src/features/settings/FirstRunStorageModal.svelte`.
 ///
-/// Визард первого запуска: выбор места хранения данных (системная папка,
-/// portable рядом с программой или произвольный путь), вызов saveStorageSettings
-/// и ожидание перезапуска бэкенда через waitForBackendRestart.
+/// Choose storage on first launch, save the configuration, and wait for the server to restart.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart';
 import '../../shared/api/server_restart.dart';
+import '../../shared/api/server_connections.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
@@ -111,8 +110,11 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
 
       if (mounted) {
         setState(() => _saving = false);
+        widget.onSaved?.call();
+        if (restartScheduled) {
+          ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+        }
       }
-      widget.onSaved?.call();
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);

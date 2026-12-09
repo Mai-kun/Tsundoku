@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,7 @@ import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/media_labels.dart';
 import '../features/lists/create_list_modal.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
@@ -22,10 +25,16 @@ import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/swr_cache.dart';
 import '../widgets/media-grid/media_grid.dart';
 
-final _listsSummarySwrProvider =
-    Provider<SwrCache<List<CustomListSummary>>>((_) => SwrCache());
-final _listDetailSwrProvider =
-    Provider<SwrCache<CustomListDetail>>((_) => SwrCache());
+final _listsSummarySwrProvider = Provider<SwrCache<List<CustomListSummary>>>((
+  ref,
+) {
+  ref.watch(serverSessionEpochProvider);
+  return SwrCache();
+});
+final _listDetailSwrProvider = Provider<SwrCache<CustomListDetail>>((ref) {
+  ref.watch(serverSessionEpochProvider);
+  return SwrCache();
+});
 
 class _SmartQueryData {
   final List<String> categories;
@@ -71,6 +80,9 @@ class _SmartQueryData {
 
 class ListsView extends ConsumerStatefulWidget {
   final String? selectedListId;
+  final int refreshKey;
+  final bool active;
+  final ScrollController? scrollController;
   final ValueChanged<String?>? onListSelected;
   final ValueChanged<MediaItem>? onOpen;
   final VoidCallback? onImportCompleted;
@@ -92,6 +104,9 @@ class ListsView extends ConsumerStatefulWidget {
   const ListsView({
     super.key,
     this.selectedListId,
+    this.refreshKey = 0,
+    this.active = true,
+    this.scrollController,
     this.onListSelected,
     this.onOpen,
     this.onImportCompleted,
@@ -109,6 +124,8 @@ class ListsViewState extends ConsumerState<ListsView> {
   List<CustomListSummary> _lists = const [];
   CustomListDetail? _selected;
   bool _loading = true;
+  int _loadVersion = 0;
+  int? _loadedRefreshKey;
   String _error = '';
   OverlayEntry? _createOverlay;
   OverlayEntry? _importOverlay;
@@ -118,16 +135,24 @@ class ListsViewState extends ConsumerState<ListsView> {
   @override
   void initState() {
     super.initState();
-    _loadLists();
+    if (widget.active) _loadLists();
   }
 
   @override
   void didUpdateWidget(covariant ListsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedListId != oldWidget.selectedListId) {
+    final listChanged = widget.selectedListId != oldWidget.selectedListId;
+    if (widget.active && _loadedRefreshKey != widget.refreshKey) {
+      if (listChanged && _selected?.id != widget.selectedListId) {
+        _selected = null;
+      }
+      unawaited(_loadLists());
+    } else if (listChanged) {
       final targetId = widget.selectedListId;
       if (targetId == null) {
-        if (_selected != null) setState(() => _selected = null);
+        _loadVersion++;
+        _selected = null;
+        if (_loading) unawaited(_loadLists());
       } else if (_selected?.id != targetId) {
         unawaited(_openListById(targetId));
       }
@@ -182,29 +207,19 @@ class ListsViewState extends ConsumerState<ListsView> {
     return Color(0xFF000000 | value);
   }
 
-  static const _ruMonths = [
-    'янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.',
-    'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'
-  ];
-  static const _enMonths = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-
   String _formatUpdatedDate(String value, Locale locale) {
     try {
-      final dt = DateTime.parse(value);
-      if (locale == Locale.ru) {
-        return '${dt.day} ${_ruMonths[dt.month - 1]} ${dt.year} г.';
-      } else {
-        return '${_enMonths[dt.month - 1]} ${dt.day}, ${dt.year}';
-      }
+      final date = DateTime.parse(value);
+      initializeDateFormatting(locale.wire);
+      return DateFormat.yMMMd(locale.wire).format(date);
     } catch (_) {
       return value;
     }
   }
 
   Future<void> _loadLists() async {
+    final version = ++_loadVersion;
+    _loadedRefreshKey = widget.refreshKey;
     final listsCache = ref.read(_listsSummarySwrProvider);
     final cachedLists = listsCache.peek('all');
     if (cachedLists != null && _lists.isEmpty) {
@@ -219,7 +234,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       final lists = await ref.read(apiClientProvider).getLists();
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       listsCache.set('all', lists);
 
       CustomListDetail? selected = _selected;
@@ -229,19 +244,21 @@ class ListsViewState extends ConsumerState<ListsView> {
           selected = await ref
               .read(apiClientProvider)
               .getListDetail(requestedId);
+          if (!mounted || version != _loadVersion) return;
           ref.read(_listDetailSwrProvider).set(requestedId, selected);
         } catch (_) {
           selected = null;
         }
       }
 
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _lists = lists;
         _selected = selected;
         _loading = false;
       });
     } catch (caught) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = errorMessage(caught, locale);
         _loading = false;
@@ -252,6 +269,7 @@ class ListsViewState extends ConsumerState<ListsView> {
   Future<void> refreshLists() => _loadLists();
 
   Future<void> _openListById(String id, {bool notify = false}) async {
+    final version = ++_loadVersion;
     final cachedDetail = ref.read(_listDetailSwrProvider).peek(id);
     setState(() {
       if (cachedDetail != null) _selected = cachedDetail;
@@ -263,7 +281,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       final detail = await ref.read(apiClientProvider).getListDetail(id);
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       ref.read(_listDetailSwrProvider).set(id, detail);
       setState(() {
         _selected = detail;
@@ -271,7 +289,7 @@ class ListsViewState extends ConsumerState<ListsView> {
       });
       if (notify) widget.onListSelected?.call(detail.id);
     } catch (caught) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = errorMessage(caught, locale);
         _loading = false;
@@ -283,6 +301,7 @@ class ListsViewState extends ConsumerState<ListsView> {
       _openListById(list.id, notify: true);
 
   void closeList() {
+    _loadVersion++;
     setState(() => _selected = null);
     widget.onListSelected?.call(null);
   }
@@ -506,9 +525,16 @@ class ListsViewState extends ConsumerState<ListsView> {
           )
         : KeyedSubtree(
             key: const ValueKey('lists-overview'),
-            child: _buildListsView(t, locale, tokens),
+            child: widget.scrollController == null
+                ? _buildListsView(t, locale, tokens)
+                : SingleChildScrollView(
+                    controller: widget.scrollController,
+                    padding: const EdgeInsets.all(24),
+                    child: _buildListsView(t, locale, tokens),
+                  ),
           );
 
+    if (widget.scrollController != null) return child;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 160),
       switchInCurve: Curves.easeOutCubic,
@@ -529,7 +555,7 @@ class ListsViewState extends ConsumerState<ListsView> {
     final summary = _lists.where((l) => l.id == selected.id).firstOrNull;
     final smartQuery = _SmartQueryData.tryParse(selected.smartQueryJson);
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Top row: Back button & Info
@@ -740,7 +766,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxEpisodes} эп.',
+                          t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -756,7 +782,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxDurationMinutes} мин',
+                          t.views.listMaxDuration(count: smartQuery.maxDurationMinutes!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -772,7 +798,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '≤${smartQuery.maxPages} стр.',
+                          t.views.listMaxPages(count: smartQuery.maxPages!),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -834,18 +860,36 @@ class ListsViewState extends ConsumerState<ListsView> {
         ],
 
         const SizedBox(height: 24),
-
-        // Media Grid
-        MediaGridView(
-          grid: MediaGrid(
-            items: selected.items,
-            showProgress: false,
-            loading: _loading,
-            error: _error.isNotEmpty ? _error : null,
-            onRetry: summary != null ? () => openList(summary) : null,
-            onOpen: widget.onOpen,
-            onRemoveFromList: selected.isSmart ? null : removeItem,
-          ),
+      ],
+    );
+    final grid = MediaGrid(
+      items: selected.items,
+      showProgress: false,
+      loading: _loading,
+      error: _error.isNotEmpty ? _error : null,
+      onRetry: summary != null ? () => openList(summary) : null,
+      onOpen: widget.onOpen,
+      onRemoveFromList: selected.isSmart ? null : removeItem,
+    );
+    final controller = widget.scrollController;
+    if (controller == null) {
+      return Column(
+        children: [
+          header,
+          MediaGridView(grid: grid),
+        ],
+      );
+    }
+    return CustomScrollView(
+      controller: controller,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          sliver: SliverToBoxAdapter(child: header),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          sliver: grid,
         ),
       ],
     );
@@ -1118,7 +1162,7 @@ class ListsViewState extends ConsumerState<ListsView> {
               color: tokens.bgCard,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isHovered ? Colors.white.withAlpha(38) : Colors.white.withAlpha(18),
+                color: isHovered ? TsundokuTheme.of(context).borderHover : Colors.white.withAlpha(18),
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -1279,7 +1323,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        '≤${smartQuery.maxEpisodes} эп.',
+                                        t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,
@@ -1296,7 +1340,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        '≤${smartQuery.maxDurationMinutes}м',
+                                        t.views.listMaxDurationCompact(count: smartQuery.maxDurationMinutes!),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,

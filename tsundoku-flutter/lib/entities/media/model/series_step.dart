@@ -1,6 +1,8 @@
 /// 1:1 port of `mediatracker-ui/src/entities/media/model/seriesStep.ts`.
 library;
 
+import 'dart:math' as math;
+
 import '../../../shared/types/models.dart';
 
 /// Which season a +/- press on a card writes to, and the value it lands on.
@@ -21,6 +23,40 @@ class SeriesEpisodeStep {
 
   @override
   String toString() => 'SeriesEpisodeStep($seasonId, $currentEpisode)';
+}
+
+/// Move the aggregate count while preserving each season's progress wherever
+/// possible. Advancing fills earlier seasons and rewinding starts at the end.
+List<SeriesEpisodeStep> seriesStepsToTotal(List<TvSeason> seasons, int value) {
+  final ordered = [...seasons]..sort((a, b) => a.seasonNumber - b.seasonNumber);
+  final current = seasons.fold(0, (total, s) => total + s.currentEpisode);
+  final changes = <SeriesEpisodeStep>[];
+  var remaining = (value - current).abs();
+  final advancing = value > current;
+  final candidates = advancing
+      ? [
+          ...ordered.where((s) => s.totalEpisodes > 0),
+          ...ordered.where((s) => s.totalEpisodes <= 0),
+        ]
+      : ordered.reversed;
+  for (final season in candidates) {
+    if (remaining == 0) break;
+    final available = advancing
+        ? season.totalEpisodes > 0
+              ? math.max(0, season.totalEpisodes - season.currentEpisode)
+              : remaining
+        : season.currentEpisode;
+    final change = math.min(remaining, available);
+    if (change == 0) continue;
+    changes.add(
+      SeriesEpisodeStep(
+        seasonId: season.id,
+        currentEpisode: season.currentEpisode + (advancing ? change : -change),
+      ),
+    );
+    remaining -= change;
+  }
+  return changes;
 }
 
 /// Resolves one +/- press on a show's episode counter across the whole series

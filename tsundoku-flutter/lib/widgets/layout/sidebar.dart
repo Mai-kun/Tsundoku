@@ -1,11 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/Sidebar.svelte`.
-///
-/// Навигация: десктоп (lg ≥1024) — колонка (бренд, главная навигация с
-/// вынесенными категориями сразу после родительского пункта, инструменты
-/// внизу); мобайл — рельса иконок + Menu-кнопка с всплывающими инструментами.
-/// Подсветка активного пункта: bg-accent-bright/15 + text-[#a5b4fc]; slide-
-/// анимация crossfade 220ms cubic-bezier(0.2,0,0,1) → AnimatedContainer.
-/// Конфиг вынесенных категорий лениво грузится при монтировании.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,10 +10,8 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/ui/segmented_control.dart';
 
-/// `lg:`-граница Tailwind (Svelte-классы перестраивают разметку по ней).
 const double _lgBreakpoint = 1024;
 
-/// Кривая slide-индикатора (CSS cubic-bezier(0.2, 0, 0, 1) / easeOutCubic).
 const Curve _indicatorCurve = Curves.easeOutCubic;
 const Duration _indicatorDuration = Duration(milliseconds: 220);
 
@@ -67,8 +57,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
   @override
   void initState() {
     super.initState();
-    // Конфигурация вынесенных категорий лениво тянется при монтировании
-    // сайдбара ($effect → loadNavigationCategories).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
@@ -137,10 +125,9 @@ class _SidebarState extends ConsumerState<Sidebar> {
     widget.onNavigate(view);
   }
 
-  /// Вынесенные категории сразу после родительского пункта.
   Map<String, List<PromotedSubcategory>> _promotedAfterBase() {
     final byParent = <String, List<PromotedSubcategory>>{};
-    for (final sub in ref.watch(navigationCategoriesProvider)) {
+    for (final sub in ref.watch(navigationCategoriesPreviewProvider)) {
       final parent = promotedParentType(sub);
       byParent.putIfAbsent(parent, () => <PromotedSubcategory>[]).add(sub);
     }
@@ -153,8 +140,9 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final th = TsundokuTheme.of(context);
     final isDesktop = MediaQuery.sizeOf(context).width >= _lgBreakpoint;
     final promotedByParent = _promotedAfterBase();
+    final confirmedCategoryIds =
+        ref.watch(navigationCategoriesProvider).map((category) => category.id).toSet();
 
-    // ---------- Главная навигация (icons-only на мобайле, с лейблами на lg) ----------
     List<Widget> mainNavChildren(
       bool desktop,
       Map<AppView, GlobalKey> itemKeys,
@@ -185,6 +173,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
             iconSize: 18,
             desktop: desktop,
             active: widget.activeView == sub.id,
+            enabled: confirmedCategoryIds.contains(sub.id),
             th: th,
             onNavigate: _navigate,
           ));
@@ -206,7 +195,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
       return children;
     }
 
-    // ---------- Инструменты ----------
     Widget toolsItem(
       AppView view,
       String label,
@@ -229,7 +217,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
     }
 
     final List<Widget> toolsItems = [
-      // Добавить медиа — действие, не view (onCreate).
       _NavItem(
         view: '',
         label: t.navigation.create,
@@ -311,7 +298,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Tsundoku',
+                                t.navigation.appName,
                                 style: TextStyle(
                                   fontSize: 14, // text-sm
                                   fontWeight: FontWeight.w700, // font-bold
@@ -363,9 +350,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
       );
     }
 
-    // ---------- Мобильная рельса + всплывающие инструменты ----------
-    // Поповер рендерится в Overlay (1-в-1 с absolute bottom-full: тапы за
-    // пределами родительских границ в Flutter возможны только в оверлее).
     return OverlayPortal(
       controller: _toolsPortal,
       overlayChildBuilder: (overlayContext) {
@@ -421,7 +405,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
                         t.navigation.toolsLabel,
                         padding: const EdgeInsets.only(left: 12, right: 12, top: 4, bottom: 4),
                       ),
-                      // py-2.5 = 10px у мобильных tools-пунктов.
                       _NavItem(
                         view: '',
                         label: t.navigation.create,
@@ -536,9 +519,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
   }
 }
 
-/// Пункт навигации: h-10, rounded-md; активный — bg-accent-bright/15 +
-/// text-[#a5b4fc] (text и иконка), неактивный — text-muted,
-/// hover:bg-card/60 + hover:text-ink.
 class _NavItem extends StatefulWidget {
   final GlobalKey? itemKey;
   final AppView view;
@@ -547,6 +527,7 @@ class _NavItem extends StatefulWidget {
   final double iconSize;
   final bool desktop;
   final bool active;
+  final bool enabled;
   final TsundokuTheme th;
   final void Function(AppView view) onNavigate;
   final double py;
@@ -559,6 +540,7 @@ class _NavItem extends StatefulWidget {
     required this.iconSize,
     required this.desktop,
     required this.active,
+    this.enabled = true,
     required this.th,
     required this.onNavigate,
     this.py = 8, // py-2
@@ -585,8 +567,6 @@ class _NavItemState extends State<_NavItem> {
     final active = widget.active;
     final hovered = _hovered && !active;
 
-    // itemClass: активный — #a5b4fc (фон задаёт скользящий индикатор Stack'а),
-    // неактивный — text-muted, hover — bg-card/60 + text-ink строго через MouseRegion.
     final color = active
         ? const Color(0xFFA5B4FC) // text-[#a5b4fc]
         : hovered
@@ -601,12 +581,12 @@ class _NavItemState extends State<_NavItem> {
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 4),
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
+        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: widget.enabled ? (_) => setState(() => _hovered = true) : null,
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => widget.onNavigate(widget.view),
+          onTap: widget.enabled ? () => widget.onNavigate(widget.view) : null,
           child: AnimatedContainer(
             key: widget.itemKey,
             duration: _indicatorDuration,
@@ -632,14 +612,16 @@ class _NavItemState extends State<_NavItem> {
                     if (widget.desktop) ...[
                       const SizedBox(width: 12), // lg:gap-3
                       Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis, // truncate
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
-                            fontWeight: FontWeight.w500, // font-medium
-                            color: fg,
+                        child: SelectionContainer.disabled(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis, // truncate
+                            style: TextStyle(
+                              fontSize: 14, // text-sm
+                              fontWeight: FontWeight.w500, // font-medium
+                              color: fg,
+                            ),
                           ),
                         ),
                       ),

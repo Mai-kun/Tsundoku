@@ -1,26 +1,13 @@
-/// 1:1 port of `mediatracker-ui/src/shared/types/models.ts`.
-///
-/// Стратегия (зафиксирована в FLUTTER_MIGRATION.md, «⚖️ Спорные решения и развилки»):
-/// - сервер шлёт список **плоским** `MediaListDto`, поэтому `GameMedia`/`BookMedia`/...
-///   варианты и `MediaBase` слиты в один плоский класс [MediaItem] с полем `type`
-///   (решение #4); [MediaDetail] расширяет его detail-полями `MediaDetailFields`;
-/// - поля TS-вариантов, суженные до non-null (`MovieMedia.durationMinutes`), остаются
-///   nullable как в плоском DTO; инвариант поддерживается потребителями (решение #4);
-/// - `Record<number, number>` → `Map<int, double>` (JSON-ключи приводятся к int),
-///   `Record<string, number>` → `Map<String, double>` (решение #3);
-/// - `string[] | string` (genres/tags) нормализуется в `List<String>`
-///   (строка → split(',') с trim) — решение #3;
-/// - read-only модели (TS interface без отправки на сервер) не получают `toJson`
-///   (YAGNI) — сериализация только для payload'ов запросов.
+/// The server sends flat media list and detail payloads. MediaItem keeps
+/// variant fields nullable, while MediaDetail adds fields omitted by lists.
+/// Incoming genre and tag lists accept arrays or comma-separated strings.
 library;
 
 import 'dart:convert';
 
 import 'enums.dart';
 
-// ---------------------------------------------------------------------------
-// Небольшие утилиты парсинга (lenient, как runtime-JS в Svelte).
-// ---------------------------------------------------------------------------
+// Helpers for parsing loosely typed response fields.
 
 int? _int(Object? v) => v == null ? null : (v as num).toInt();
 
@@ -30,15 +17,14 @@ String? _str(Object? v) => v as String?;
 
 bool? _bool(Object? v) => v as bool?;
 
-/// `string[] | string | null` → `List<String>?` (строка → split(',') + trim).
+/// Normalizes a list or comma-separated string to a list of trimmed values.
 List<String>? _strOrList(Object? v) {
   if (v == null) return null;
   if (v is String) {
     final trimmed = v.trim();
     if (trimmed.isEmpty) return const <String>[];
-    // Часть источников шлёт JSON-массив строкой — распаковываем до
-    // split(','), иначе элементы ломаются ('["Фэнтези","Драма"]'). 1-в-1 с
-    // parseGenresList из detailFormatters.ts.
+    // Decode a JSON-encoded array before splitting on commas so quoted values
+    // stay intact.
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
       try {
         final decoded = jsonDecode(trimmed);
@@ -49,7 +35,7 @@ List<String>? _strOrList(Object? v) {
               .toList();
         }
       } catch (_) {
-        // Не JSON — split ниже.
+        // Non-JSON input falls through to comma-separated parsing.
       }
     }
     return trimmed.split(',').map((g) => g.trim()).toList();
@@ -57,9 +43,7 @@ List<String>? _strOrList(Object? v) {
   return (v as List<Object?>).cast<String>().toList();
 }
 
-// ---------------------------------------------------------------------------
-// Мелкие сущности.
-// ---------------------------------------------------------------------------
+// Supporting media types.
 
 class ExternalRating {
   final String source;
@@ -138,7 +122,8 @@ class ExternalEpisode {
 class MediaQuote {
   final String id;
   final String text;
-  /// Например: "стр. 142" или "Гл. 5".
+  /// Progress label supplied by the backend, such as page or chapter
+  /// position.
   final String? pageOrContext;
   final String createdAt;
 
@@ -286,7 +271,7 @@ class MediaGalleryItem {
   int get hashCode => Object.hash(id, thumbUrl, originalUrl, title, addedAt);
 }
 
-/// Inline-интерфейс `linkedSources` из `MediaDetailFields` (имя дано портом).
+/// One linked external source from the media detail payload.
 class LinkedSource {
   final String source;
   final String externalId;
@@ -338,13 +323,10 @@ class LinkedSource {
       Object.hash(source, externalId, url, isPrimary, title, providedFields);
 }
 
-// ---------------------------------------------------------------------------
-// MediaBase + варианты → плоский MediaItem (решение #4).
-// ---------------------------------------------------------------------------
+// Flattened media list rows.
 
-/// The card/list shape. Сервер (`MediaListDto`) шлёт список плоским DTO, поэтому
-/// `MediaBase` и все `*Media`-варианты слиты в один класс; `type` определяет,
-/// какие вариантные поля валидны.
+/// The server sends a flat MediaListDto. The media type determines which
+/// variant-specific fields apply.
 class MediaItem {
   final String id;
   final MediaType type;
@@ -391,7 +373,7 @@ class MediaItem {
   /// When the last background check ran; null until the first one happened.
   final String? lastAutoRefreshedAt;
 
-  // --- Вариантные поля (game / book / manga / movie / tvshow), плоско. ---
+  // Fields for individual media types in the flat wire payload.
   final String? platform;
   final int? hoursPlayed;
   final String? author;
@@ -476,8 +458,8 @@ class MediaItem {
   });
 
   
-  /// Очистка drop-полей (copyWithFields не различает null-аргумент и «не
-  /// передано» — решение #14): пересборка через toJson/fromJson.
+  /// Clear drop fields through the JSON representation because copyWithFields
+  /// treats null as no change.
   MediaItem clearDropReasons() {
     final json = toJson();
     json['dropReason'] = null;
@@ -485,9 +467,8 @@ class MediaItem {
     return MediaItem.fromJson(json);
   }
 
-/// Полиморфная копия для оптимистичных обновлений (прогресс/статус/оценка).
-/// Только для MediaItem: MediaDetail.copyWith потерял бы detail-поля — там
-/// используется пере-парсинг (решение #14).
+/// Creates a copy for optimistic updates. MediaDetail overrides the operation
+/// to preserve detail fields.
 MediaItem copyWithFields({
 
     String? id,
@@ -611,6 +592,15 @@ MediaItem copyWithFields({
     );
   }
 
+  /// Older clients keep supported titles if a server adds a media type or status.
+  static List<MediaItem> listFromJson(Object? raw) => (raw as List<Object?>? ?? const [])
+      .cast<Map<String, dynamic>>()
+      .where((json) =>
+          MediaType.tryFromWire(json['type'] as String) != null &&
+          MediaStatus.tryValue((json['status'] as num).toInt()) != null)
+      .map(MediaItem.fromJson)
+      .toList();
+
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
         id: json['id'] as String,
         type: MediaType.fromWire(json['type'] as String),
@@ -618,7 +608,7 @@ MediaItem copyWithFields({
         status: MediaStatus.fromValue((json['status'] as num).toInt()),
         syncStatus: json['syncStatus'] == null
             ? null
-            : SyncStatus.fromValue((json['syncStatus'] as num).toInt()),
+            : SyncStatus.tryValue((json['syncStatus'] as num).toInt()),
         score: _int(json['score']),
         startedAt: _str(json['startedAt']),
         finishedAt: _str(json['finishedAt']),
@@ -747,9 +737,7 @@ MediaItem copyWithFields({
 // MediaDetailFields → MediaDetail.
 // ---------------------------------------------------------------------------
 
-/// Payload the list endpoint deliberately omits: these are only read by the
-/// detail screen, so carrying them for every item in the library was the bulk
-/// of the JSON list response. В Dart — поля [MediaDetail] (плоский detail-DTO).
+/// Detail fields omitted from list responses to keep library requests small.
 class MediaDetail extends MediaItem {
   final List<MediaCoverItem>? covers;
   /// Files attached to the title (books, archives, saves), rendered by the overview's file block.
@@ -794,7 +782,7 @@ class MediaDetail extends MediaItem {
   final List<TvSeason>? seasons;
 
   const MediaDetail({
-    // Базовые поля MediaItem.
+    // Base media fields.
     required super.id,
     required super.type,
     required super.title,
@@ -853,7 +841,7 @@ class MediaDetail extends MediaItem {
     required super.seasonsCount,
     required super.episodeDurationMinutes,
     required super.director,
-    // Detail-поля.
+    // Fields returned only on the detail endpoint.
     required this.covers,
     required this.attachments,
     required this.gallery,
@@ -887,8 +875,7 @@ class MediaDetail extends MediaItem {
 
 
 
-  /// Переопределение: возвращает [MediaDetail] (базовый copyWithFields вернул
-  /// бы [MediaItem] и потерял бы detail-поля) — решение #14.
+  /// Returns a detail instance and preserves its detail-only fields.
   @override
   MediaDetail copyWithFields({
     String? id,
@@ -1191,11 +1178,11 @@ class MediaDetail extends MediaItem {
   int get hashCode => toJson().hashCode;
 }
 
-/// `isTvShowDetail(item)`: 1-в-1 с TS (`type === "tvshow" && "seasons" in item`).
+/// Identifies a series detail object that contains its season data.
 bool isTvShowDetail(MediaItem item) =>
     item.type == MediaType.tvshow && item is MediaDetail && item.seasons != null;
 
-/// `isMangaDetail(item)`: 1-в-1 с TS (`type === "manga"`).
+/// Checks the media type for manga details.
 bool isMangaDetail(MediaItem item) => item.type == MediaType.manga;
 
 // ---------------------------------------------------------------------------
@@ -1389,9 +1376,7 @@ class CreatorSummaryDto {
         totalCount: (json['totalCount'] as num).toInt(),
         completedCount: (json['completedCount'] as num).toInt(),
         averageScore: _double(json['averageScore']),
-        otherItems: (json['otherItems'] as List<Object?>? ?? const [])
-            .map((e) => MediaItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        otherItems: MediaItem.listFromJson(json['otherItems']),
       );
 
   @override
@@ -1502,9 +1487,7 @@ class StaffMember {
   int get hashCode => Object.hash(name, role, imageUrl);
 }
 
-// ---------------------------------------------------------------------------
-// Статистика.
-// ---------------------------------------------------------------------------
+// Statistics models.
 
 class MediaStats {
   final int totalItems;
@@ -1640,7 +1623,7 @@ class AdvancedStats {
   final int? animeEpisodesWatched;
   final int? plannedTitles;
   final double averageScore;
-  /// `Record<number, number>` — JSON-ключи приводятся к int (решение #3).
+  /// The JSON map uses string keys. Convert them to integers for the model.
   final Map<int, double> scoreDistribution;
   final Map<String, double> averageScoreByType;
   final int currentStreakDays;
@@ -2141,7 +2124,7 @@ class ExternalMedia {
   /// Provider's own format label (MANGA, NOVEL, TV, MOVIE...).
   final String? format;
   final int? runtimeMinutes;
-  /// `SearchMediaType` — открытый строковый union (может быть "anime").
+  /// An open media type string. Search also supports anime.
   final String type;
   final String? author;
   final String? studio;
@@ -2330,17 +2313,16 @@ class ExternalMedia {
       );
 }
 
-// ---------------------------------------------------------------------------
-// Фильтры списка.
-// ---------------------------------------------------------------------------
+// List filters.
 
-/// Query-фильтры `GET /api/media`. 1-в-1 `MediaFilters`; `toQueryParameters`
-/// строит dio-совместимые query-параметры.
+/// Query filters for GET /api/media. toQueryParameters produces values Dio
+/// can send.
 class MediaFilters {
   final MediaType? type;
   final MediaStatus? status;
   final bool? isAnime;
-  /// Вынесенная категория навигации: сервер применяет её match-условие и исключает из родителя.
+  /// The server applies the promoted category condition and filters its
+  /// matches out of the parent.
   final String? subId;
   final String? search;
   final SortBy? sortBy;
@@ -2360,8 +2342,8 @@ class MediaFilters {
     this.offset,
   });
 
-  /// Копия для построения запросов (категория + sort + search поверх базовых
-  /// фильтров — categoryModel).
+  /// Copies the base filters with overrides such as category, sorting, or
+  /// search text.
   MediaFilters copyWithFields({
     MediaType? type,
     MediaStatus? status,
@@ -2635,8 +2617,8 @@ class HistoryEvent {
 // Storage / Offline / Search cache.
 // ---------------------------------------------------------------------------
 
-/// `mode: "default" | "portable" | "custom"`; "default" — зарезервированное
-/// слово Dart, вариант назван [StorageMode.defaultMode].
+/// Storage mode as sent by the server. [StorageMode.defaultMode] represents
+/// the reserved word default.
 enum StorageMode {
   defaultMode('default'),
   portable('portable'),
@@ -2873,7 +2855,7 @@ class StorageSettings {
       storageConfigFilePath);
 }
 
-/// Payload выбора/смены режима хранилища (отправляется на сервер).
+/// Payload for choosing or changing the storage mode.
 class StorageRequest {
   final StorageMode mode;
   final String customPath;

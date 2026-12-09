@@ -1,12 +1,7 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/detailTypes.ts`.
-///
-/// Клиентские view-типы детальной страницы (сервер их не шлёт) — read-only
-/// классы без toJson (конвенция models.dart, решение YAGNI).
 library;
 
 import '../../shared/types/models.dart';
 
-/// Прогресс чтения/просмотра для карточек-секций детальной страницы.
 class ProgressInfo {
   final int current;
   final int? total;
@@ -203,7 +198,6 @@ class TimelineEntry {
   });
 }
 
-/// TS-union `SubTab` — закрытый набор строк → enum c wire (конвенция enums.dart).
 enum SubTab {
   overview('overview'),
   episodes('episodes'),
@@ -219,7 +213,6 @@ enum SubTab {
       .firstWhere((v) => v.wire == wire, orElse: () => throw ArgumentError.value(wire, 'wire'));
 }
 
-/// TS-union `RelatedViewMode` — закрытый набор строк → enum c wire.
 enum RelatedViewMode {
   grouped('grouped'),
   timeline('timeline'),

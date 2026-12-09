@@ -1,8 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/tabs/EpisodesTab.svelte`.
-///
-/// Таб эпизодов: сводная карточка (кольцо, счётчик, next-up, mark-all),
-/// сезонный сегмент-бар (≤60) / пропорциональные бары, риббон сезонов,
-/// фильтры/массовые действия (two-tap reset guard), список серий.
 library;
 
 import 'dart:async';
@@ -16,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
@@ -30,7 +26,6 @@ const Color _kPurpleDeep = Color(0xFF7C6CF6); // #7c6cf6
 const Color _kSegmentIdle = Color(0xFF222536); // #222536
 const List<int> _kPaceOptions = [1, 2, 3, 5];
 
-/// Таб «Эпизоды» (1-в-1 с EpisodesTab.svelte).
 class EpisodesTab extends ConsumerStatefulWidget {
   final List<TvSeason> seasons;
   final NextUp? nextUp;
@@ -52,10 +47,10 @@ class EpisodesTab extends ConsumerStatefulWidget {
   final String? startedAt;
   final String? finishedAt;
 
-  /// Per-episode runtime (minutes) для caption'ов времени.
+  /// Episode runtime in minutes, used to display time estimates.
   final int episodeDuration;
 
-  /// Серии по сезонам, ключ — season id.
+  /// Episode rows grouped by season.
   final List<({TvSeason season, List<EpisodeRow> episodes})> episodesBySeason;
 
   const EpisodesTab({
@@ -88,7 +83,7 @@ class EpisodesTab extends ConsumerStatefulWidget {
 }
 
 class _EpisodesTabState extends ConsumerState<EpisodesTab> {
-  /// Сохранённый темп эпизодов (settings.jsonc); 2 — стартовый дефолт.
+  /// Load the saved viewing pace, defaulting to two episodes per day.
   late int _pace =
       ref.read(uiSettingsProvider.notifier).paceFor(paceKindEpisode, 2);
   String _activeSeasonId = '';
@@ -141,7 +136,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
     return t.progress.finishAt(date: label, days: days);
   }
 
-  /// Сегменты: ≤60 серий — по сегменту на эпизод.
+  /// Show one segment per episode when the series has at most 60 episodes.
   List<({String seasonId, int seasonNumber, int episode, int cumulative})>
       get _segments {
     if (widget.seriesEpisodes.total <= 0 ||
@@ -172,7 +167,8 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
 
   void _clickSegment(
       ({String seasonId, int seasonNumber, int episode, int cumulative}) seg) {
-    // Клик по последнему просмотренному — unwatch; иначе mark-through.
+    // Click the last watched episode to unwatch it, or click another episode to mark progress
+    // through that point.
     final target = seg.cumulative == widget.seriesEpisodes.current
         ? seg.cumulative - 1
         : seg.cumulative;
@@ -239,7 +235,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
   @override
   void didUpdateWidget(covariant EpisodesTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect-аналог: active season — первый непросмотренный.
+    // Keep the first unwatched season active when the previous selection disappears.
     if (widget.seasons.isNotEmpty &&
         !widget.seasons.any((season) => season.id == _activeSeasonId)) {
       final firstUnwatched = widget.seasons.firstWhereOrNull(
@@ -264,7 +260,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
     final locale = ref.watch(i18nProvider);
     if (widget.seasons.isEmpty) return const SizedBox.shrink();
 
-    // Активный сезон (первый непросмотренный) — при первом билде.
+    // Select the first unwatched season on initial build.
     if (!widget.seasons.any((season) => season.id == _activeSeasonId)) {
       final firstUnwatched = widget.seasons.firstWhereOrNull(
         (season) =>
@@ -286,7 +282,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
 
     String cleanEpisodeTitle(String title) {
       final pattern = RegExp(
-        r'^(?:Episode|Ep\.?|Серия|Эпизод)\s*\d+\s*[-–—:.]\s*',
+        legacy.episodeTitlePrefixPattern,
         caseSensitive: false,
       );
       final cleaned = title.replaceFirst(pattern, '').trim();
@@ -294,7 +290,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
     }
 
     final sections = <Widget>[
-      // 1. Сводная карточка.
       Container(
         padding: const EdgeInsets.all(20), // p-5
         decoration: BoxDecoration(
@@ -311,7 +306,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
           children: [
             Row(
               children: [
-                // Кольцо 80px.
                 SizedBox(
                   width: 80, // size-20
                   height: 80,
@@ -432,7 +426,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               ],
             ),
             const SizedBox(height: 16), // space-y-4
-            // Сегменты/бары сезонов.
             if (segments.isNotEmpty)
               Padding(
                 padding:
@@ -451,8 +444,10 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                   child: GestureDetector(
                                     onTap: () => _clickSegment(seg),
                                     child: Tooltip(
-                                      message:
-                                          'S${seg.seasonNumber}E${seg.episode}',
+                                      message: t.mediaDetailUi.seasonEpisodeNumber(
+                                        season: seg.seasonNumber,
+                                        episode: seg.episode,
+                                      ),
                                       child: Container(
                                         height: 10, // h-2.5
                                         margin: const EdgeInsets.only(
@@ -469,7 +464,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                                           1
                                                   ? _kPurple
                                                       .withAlpha(128) // /50
-                                                  : Colors.white.withAlpha(26), // bg-white/10 контрастный трек
+                                                  : Colors.white.withAlpha(26),
                                           border: seg.cumulative ==
                                                   widget.seriesEpisodes
                                                       .current +
@@ -511,7 +506,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   ],
                 ),
               ),
-            // Статистика.
             Wrap(
               spacing: 20, // gap-x-5
               runSpacing: 4, // gap-y-1
@@ -599,7 +593,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               ],
             ),
             if (_remainingEpisodes > 0)
-              // Pace-прогноз — отдельная строка (tool, not a fact).
               Container(
                 margin: const EdgeInsets.only(top: 12), // mt-3
                 padding: const EdgeInsets.only(top: 12), // pt-3
@@ -659,7 +652,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
           ],
         ),
       ),
-      // 2. Риббон сезонов (только при >1).
       if (widget.seasons.length > 1)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal, // overflow-x-auto
@@ -678,7 +670,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
             ],
           ),
         ),
-      // 3. Фильтры + массовые действия.
       Container(
         padding: const EdgeInsets.symmetric(
             horizontal: 14, vertical: 10), // px-3.5 py-2.5
@@ -800,7 +791,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
           },
         ),
       ),
-      // 4. Список серий активного сезона.
       Column(
         children: [
           if (activeRows.isEmpty)
@@ -841,6 +831,9 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         formatDate: widget.formatDate,
                         cleanTitle: cleanEpisodeTitle,
                         seasonId: _activeSeason?.id ?? '',
+                        episodeLabel: t.mediaDetailUi.episodeNumber(
+                          episode: episode.number,
+                        ),
                         markUpToLabel: t.episodes.markUpTo,
                         nextBadgeLabel: t.episodes.nextBadge,
                         unwatchLabel: t.detail.unwatchAction,
@@ -887,7 +880,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
 
 enum _EpisodeFilter { all, unwatched, watched }
 
-/// Кольцо сводной карточки: 80px, stroke 7, #8b7cf6.
 class _EpisodesRingPainter extends CustomPainter {
   final double percent;
   _EpisodesRingPainter({required this.percent});
@@ -915,7 +907,6 @@ class _EpisodesRingPainter extends CustomPainter {
   bool shouldRepaint(_EpisodesRingPainter old) => old.percent != percent;
 }
 
-/// Кнопка next-up: bg-[#8b7cf6], Play.
 class _NextUpButton extends StatelessWidget {
   final String label;
   final String tooltip;
@@ -1011,7 +1002,7 @@ class _MarkAllButton extends StatelessWidget {
   }
 }
 
-/// Пропорциональный бар сезона: клик по позиции → абсолютное значение.
+/// A click sets progress to its proportional position within the season.
 class _SeasonBar extends StatelessWidget {
   final TvSeason season;
   final bool finished;
@@ -1076,7 +1067,6 @@ class _SeasonBar extends StatelessWidget {
   }
 }
 
-/// Pace-чип: h-5 min-w-6, [10px] bold.
 class _PaceChip extends StatelessWidget {
   final int value;
   final bool selected;
@@ -1123,7 +1113,6 @@ class _PaceChip extends StatelessWidget {
   }
 }
 
-/// Риббон-карточка сезона: w-28, 4px progress rail.
 class _SeasonRibbonCard extends StatelessWidget {
   final TvSeason season;
   final bool active;
@@ -1213,7 +1202,6 @@ class _SeasonRibbonCard extends StatelessWidget {
   }
 }
 
-/// Чип фильтра: rounded-full px-2.5 py-1.
 class _FilterChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -1253,7 +1241,6 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-/// Кнопка сортировки: bg-surface/50, ArrowUpDown.
 class _SortButton extends StatelessWidget {
   final String label;
   final String tooltip;
@@ -1303,7 +1290,6 @@ class _SortButton extends StatelessWidget {
   }
 }
 
-/// Текстовая кнопка mark/unmark сезона.
 class _SeasonToggleTextButton extends StatelessWidget {
   final bool finished;
   final bool disabled;
@@ -1337,7 +1323,6 @@ class _SeasonToggleTextButton extends StatelessWidget {
   }
 }
 
-/// Armed confirm-кнопка: rose.
 class _ConfirmResetButton extends StatelessWidget {
   final bool disabled;
   final String label;
@@ -1407,7 +1392,6 @@ class _ResetAllButton extends StatelessWidget {
   }
 }
 
-/// Строка серии: E-бейдж, заголовок, mark-up-to, toggle-кнопка.
 class _EpisodeRowWidget extends StatefulWidget {
   final EpisodeRow episode;
   final bool watched;
@@ -1417,6 +1401,7 @@ class _EpisodeRowWidget extends StatefulWidget {
   final String? Function(String?) formatDate;
   final String Function(String) cleanTitle;
   final String seasonId;
+  final String episodeLabel;
   final String markUpToLabel;
   final String nextBadgeLabel;
   final String unwatchLabel;
@@ -1434,6 +1419,7 @@ class _EpisodeRowWidget extends StatefulWidget {
     required this.formatDate,
     required this.cleanTitle,
     required this.seasonId,
+    required this.episodeLabel,
     required this.markUpToLabel,
     required this.nextBadgeLabel,
     required this.unwatchLabel,
@@ -1481,7 +1467,6 @@ class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
         ),
         child: Row(
           children: [
-            // E-бейдж.
             Container(
               width: 36, // size-9
               height: 36,
@@ -1495,7 +1480,7 @@ class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
               ),
               child: Center(
                 child: Text(
-                  'E${episode.number}',
+                  widget.episodeLabel,
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
@@ -1525,7 +1510,7 @@ class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
                             fontSize: 14, // text-sm
                             fontWeight: FontWeight.w600, // font-semibold
                             color: watched
-                                ? th.textMuted // text-muted без line-through
+                                ? th.textMuted
                                 : Colors.white,
                             decoration: TextDecoration.none,
                           ),
@@ -1579,7 +1564,6 @@ class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
                 ),
               ),
             const SizedBox(width: 12), // gap-3
-            // Toggle-кнопка: размер 8, emerald для просмотренных.
             Semantics(
               button: true,
               label: tooltipLabel,

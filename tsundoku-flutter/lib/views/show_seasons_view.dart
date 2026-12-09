@@ -1,8 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/views/ShowSeasonsView.svelte`.
-///
-/// Вью сезонов tvshow: back-кнопка, скелетон загрузки (title-планка +
-/// 3 панели), error-box с retry, header-карточка сериала (постер 80×112,
-/// accent-сабтайтл, счётчик эпизодов/сезонов) и список SeasonRow.
+/// Displays the show summary and its seasons.
 library;
 
 import 'dart:async';
@@ -19,7 +15,6 @@ import '../shared/theme/tsundoku_theme.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-detail/season_row.dart';
 
-/// rose-200 (Tailwind-литерал вне ThemeExtension).
 const Color _rose200 = Color(0xFFFECDD3);
 
 class ShowSeasonsView extends ConsumerStatefulWidget {
@@ -49,15 +44,13 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
   @override
   void initState() {
     super.initState();
-    // $effect: первый loadShow.
     unawaited(_loadShow(++_requestSequence));
   }
 
   @override
   void didUpdateWidget(covariant ShowSeasonsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // $effect(refreshKey, mediaId): ремоунт-логика Svelte перезагружает
-    // при изменении refreshKey/mediaId.
+    // Reload after the media ID or refresh key changes.
     if (oldWidget.refreshKey != widget.refreshKey ||
         oldWidget.mediaId != widget.mediaId) {
       unawaited(_loadShow(++_requestSequence));
@@ -107,7 +100,6 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // back-кнопка.
             _BackButton(t: t, th: th, onBack: widget.onBack),
             const SizedBox(height: 24), // space-y-6
             if (_loading)
@@ -132,7 +124,6 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
   }
 }
 
-/// TvShowDetail-обёртка: MediaDetail tvshow с непустым seasons.
 class TvShowDetail {
   final MediaDetail media;
 
@@ -324,7 +315,6 @@ class _ShowHeaderCard extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Постер 80×112 (h-28 w-20).
             Container(
               width: 80,
               height: 112,

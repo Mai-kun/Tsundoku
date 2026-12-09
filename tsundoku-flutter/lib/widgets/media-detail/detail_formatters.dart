@@ -1,11 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/detailFormatters.ts`.
-///
-/// Чистые форматтеры детальной страницы: тип/формат, providerLink (URL внешнего
-/// источника), статусы релиза, прогресс чтения/просмотра, серии сезона,
-/// specRows «Характеристик». i18n через [Translations] (t, в нём же locale —
-/// аналог i18n.current); Intl.DateTimeFormat → DateFormat yMMMMd (конвенция
-/// history_formatters, решение #11). Вытащен вперёд из Фазы 4: зависимость
-/// BaseCard → providerLink.
+/// Formats media metadata, source links, dates, and progress for detail and card views.
 library;
 
 import 'dart:convert';
@@ -19,6 +12,7 @@ import 'package:material_ui/material_ui.dart' show Color;
 
 import '../../entities/media/model/genre_label.dart';
 export '../../entities/media/model/media_labels.dart' show statusLabel;
+import '../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
@@ -40,13 +34,9 @@ String typeLabel(MediaItem item, Translations t) {
       : t['types.${item.type.wire}'] as String;
 }
 
-/// Manga is stored as one type, but the origin decides how it is read: a
-/// manhwa or an OEL title called just "Манга" is wrong. Falls back to the
-/// plain type label when no source knew.
+/// Use the specific provider format when available, falling back to the broad media type.
 String formatLabel(MediaItem item, Translations t) {
   if (item.type == MediaType.book) {
-    // Формат издания — через типизированный словарь slang (`detail.bookFormats`,
-    // map-нода): локализация вместо ручного switch, ключи = значения Book_Format.
     final bookFormat = item.format == null || item.format!.isEmpty
         ? null
         : t.detail.bookFormats[item.format];
@@ -62,13 +52,8 @@ String formatLabel(MediaItem item, Translations t) {
   return translated is String ? translated : typeLabel(item, t);
 }
 
-/// The crowned source from "Внешние источники". The stored `IsPrimary` flag is
-/// authoritative, so the left "Источник данных" field and the provider link
-/// must read from it rather than from the legacy `externalSource` column,
-/// which can lag behind a user-switched primary.
-///
-/// TS читал linkedSources через runtime-cast; в Dart список живёт в
-/// [MediaDetail] (list-строки его не несут) — проверка `is MediaDetail`.
+/// The linked source flagged as primary supplies both the source label and the provider link.
+/// Only MediaDetail has linked sources.
 LinkedSource? primaryLinkedSource(MediaItem item) =>
     item is MediaDetail
         ? item.linkedSources?.firstWhereOrNull((source) => source.isPrimary)
@@ -90,7 +75,6 @@ String dataSource(MediaItem item) {
   }
 }
 
-/// Внешняя страница тайтла ({name, url} из TS-объекта).
 class ProviderLink {
   final String name;
   final String url;
@@ -105,7 +89,7 @@ class ProviderLink {
 /// anything unrecognised, so a Dune matched by Kinopoisk linked to AniList
 /// with an AniList-styled id. The URL is now composed per source and an
 /// unknown source yields no link at all rather than a wrong one.
-ProviderLink? providerLink(MediaItem item) {
+ProviderLink? providerLink(MediaItem item, Translations t) {
   final primary = primaryLinkedSource(item);
   if (primary?.url?.isNotEmpty ?? false) {
     return ProviderLink(name: primary!.source, url: primary.url!);
@@ -117,7 +101,7 @@ ProviderLink? providerLink(MediaItem item) {
   if (src.contains('kinopoisk')) {
     return id.isNotEmpty
         ? ProviderLink(
-            name: 'Кинопоиск',
+            name: t.detail.linkedSourcesKinopoisk,
             url: 'https://www.kinopoisk.ru/film/${Uri.encodeComponent(id)}/')
         : null;
   }
@@ -239,83 +223,43 @@ ProviderLink? providerLink(MediaItem item) {
   return null;
 }
 
-/// Lowercase hyphenated form RAWG and IGDB use in their URLs.
-///
-/// TS: toLowerCase + NFKD-нормализация + зачистка combining marks — в Dart
-/// String.normalize нет, эквивалент через removeDiacritics (пакет diacritic,
-/// решение #30).
+/// Strip diacritics before building a provider URL slug.
 String _slugify(String title) {
   return removeDiacritics(title.toLowerCase())
-      .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+      .replaceAll(RegExp(legacy.diacriticMarksPattern), '')
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-}
-
-List<String> tags(MediaItem item, Translations t) {
-  final list = <String>[typeLabel(item, t)];
-
-  switch (item.type) {
-    case MediaType.game:
-      // The header shows the platform the user picked in Ваша история;
-      // the full release list lives in the platform dropdown instead.
-      final userPlatform = item.userPlatform?.trim();
-      if (userPlatform?.isNotEmpty ?? false) {
-        list.add(userPlatform!);
-      } else if (item.platform?.isNotEmpty ?? false) {
-        list.add(item.platform!);
-      }
-      break;
-    case MediaType.book:
-    case MediaType.manga:
-      if (item.author?.isNotEmpty ?? false) list.add(item.author!);
-      break;
-    case MediaType.movie:
-      if (item.studio?.isNotEmpty ?? false) list.add(item.studio!);
-      if (item.director?.isNotEmpty ?? false) list.add(item.director!);
-      break;
-    case MediaType.tvshow:
-      if (item.studio?.isNotEmpty ?? false) list.add(item.studio!);
-      if (item.network?.isNotEmpty ?? false) list.add(item.network!);
-      break;
-  }
-
-  return list.where((s) => s.isNotEmpty).toSet().toList();
 }
 
 String releaseStatusLabel(MediaItem item, Translations t) {
   final raw = item.releaseStatus?.trim().toUpperCase();
 
   if (item.type == MediaType.game) {
-    final isRu = t.locale.wire == 'ru';
-    const comingSoonRu = 'Скоро выйдет', comingSoonEn = 'Coming Soon';
-    const earlyAccessRu = 'Ранний доступ', earlyAccessEn = 'Early Access';
-    const fullReleaseRu = 'Релиз', fullReleaseEn = 'Full Release';
-
     if (raw != null && raw.isNotEmpty) {
       if (raw.contains('COMING') ||
           raw.contains('NOT_YET') ||
           raw.contains('UPCOMING') ||
-          raw.contains('СКОРО')) {
-        return isRu ? comingSoonRu : comingSoonEn;
+          raw.contains(legacy.releaseSoonKeyword)) {
+        return t.mediaDetailUi.gameComingSoon;
       }
-      if (raw.contains('EARLY') || raw.contains('РАННИЙ')) {
-        return isRu ? earlyAccessRu : earlyAccessEn;
+      if (raw.contains('EARLY') || raw.contains(legacy.releaseEarlyKeyword)) {
+        return t.mediaDetailUi.gameEarlyAccess;
       }
       if (raw.contains('FULL') ||
           raw.contains('RELEASE') ||
           raw.contains('FINISHED') ||
           raw.contains('COMPLETED') ||
-          raw.contains('РЕЛИЗ')) {
-        return isRu ? fullReleaseRu : fullReleaseEn;
+          raw.contains(legacy.releaseFullKeyword)) {
+        return t.mediaDetailUi.gameFullRelease;
       }
     }
     if (item.releaseDate != null) {
       final start = _tryParseDate(item.releaseDate!);
       if (start != null && start.isAfter(DateTime.now())) {
-        return isRu ? comingSoonRu : comingSoonEn;
+        return t.mediaDetailUi.gameComingSoon;
       }
     }
-    return isRu ? fullReleaseRu : fullReleaseEn;
+    return t.mediaDetailUi.gameFullRelease;
   }
 
   if (raw != null && raw.isNotEmpty) {
@@ -362,19 +306,12 @@ String releaseStatusLabel(MediaItem item, Translations t) {
   return t.detailModal.valueEmpty;
 }
 
-/// Chapters for the detail screen, read from the same `totalChapters` the card
-/// renders.
-///
-/// This used to prefer the volume sum whenever the volumes carried chapter
-/// counts, which made "Характеристики" show one number while the card next to
-/// it showed another for the same title. The counter is reconciled from the
-/// volumes on refresh, so one field is the single source.
+/// Use the same canonical chapter count here and in the card.
 ({int current, int? total}) mangaChapterProgress(MediaItem item) {
   if (item.type != MediaType.manga) {
     return (current: 0, total: null);
   }
-  // TS-тип обещает number, но runtime-поле бывает null — null → 0 (типовой
-  // фикс вместо «null» в UI).
+  // Treat an absent current chapter as zero.
   return (current: item.currentChapter ?? 0, total: item.totalChapters);
 }
 
@@ -436,7 +373,6 @@ String? joinOriginalTitle(
 /// All types: the source's native and/or romanized title, minus what the
 /// headline already says.
 String? readOriginalTitle(MediaDetail item) {
-  // `"romajiTitle" in item` — поле есть у обоих классов Dart-иерархии.
   return joinOriginalTitle(item.title, item.originalTitle, item.romajiTitle);
 }
 
@@ -456,17 +392,7 @@ String formatDate(String? value, Translations t) {
   return DateFormat.yMMMd(t.locale.wire).format(parsed);
 }
 
-/// Renders only the precision the source actually provided. A source that
-/// knows just the year must not be padded into "1 January", so the stored
-/// releaseYear carries the fallback.
-///
-/// The end date is a different case: a missing end date means "still running",
-/// so it must never borrow the start date's year. That is why the year
-/// fallback only applies to the start row.
-///
-/// TS различал `formatReleaseDate(item)` и `formatReleaseDate(item,
-/// item.endDate)` по факту передачи второго аргумента — в Dart это
-/// [isEndDate] + [explicitDate] (named-пара).
+/// Use the explicit end date when formatting the end of a run.
 String formatReleaseDate(
   MediaItem item,
   Translations t, {
@@ -480,7 +406,7 @@ String formatReleaseDate(
 
   final year = item.releaseYear;
   if (year != null && year > 0) {
-    return t.locale.wire == 'ru' ? '$year год' : '$year';
+    return t.mediaDetailUi.releaseYear(year: year);
   }
   return t.detailModal.dateEmpty;
 }
@@ -499,15 +425,14 @@ List<EpisodeRow> buildEpisodes(TvSeason value, Translations t) {
         parsed = decoded.whereType<Map>().cast<Map<String, Object?>>().toList();
       }
     } catch (_) {
-      // Битый JSON → пустой список (как пустой catch в TS).
+      // Ignore malformed episode metadata.
     }
   }
   final total = value.totalEpisodes > parsed.length
       ? value.totalEpisodes
       : parsed.length;
   final watched = value.currentEpisode > 0 ? value.currentEpisode : 0;
-  // 1-в-1 с TS: min(total, max(watched, maxEpisodesPerSeason)) — cap режет
-  // только не-просмотренный хвост, а не просмотренные строки.
+  // Cap unwatched rows without dropping episodes already marked watched.
   final limit = math.min(total, math.max(watched, maxEpisodesPerSeason));
 
   return List.generate(limit, (index) {
@@ -527,10 +452,7 @@ List<EpisodeRow> buildEpisodes(TvSeason value, Translations t) {
   });
 }
 
-/// Цвета статус-круга для related-сетки/таймлайна. Намеренно отдельно от
-/// mediaLabels.statusBadgeClasses (пилюли карточек библиотеки). CSS-строки
-/// исходника → типизированный набор (конвенция statusBadgeClasses);
-/// color-mix(x, transparent N%) ≈ alpha N/100.
+/// Colors for related entries and timeline markers.
 class RelatedStatusColors {
   final Color background;
   final Color text;
@@ -588,9 +510,8 @@ RelatedStatusColors relatedStatusColors(MediaStatus status) {
 /// Relation label for a related entry, falling back to its media format.
 String formatMediaDisplayType(
     String type, String? format, Translations t) {
-  final isRu = t.locale.wire == 'ru';
-  if (type == 'game') return isRu ? 'Игра' : 'Game';
-  if (type == 'book') return isRu ? 'Книга' : 'Book';
+  if (type == 'game') return t.detail.formatGame;
+  if (type == 'book') return t.detail.formatBook;
   final f = format?.toUpperCase();
   if (f == 'MOVIE') return t.detail.formats.movie;
   if (f == 'TV' || f == 'TV_SHORT') return t.detail.formats.tv;
@@ -641,13 +562,11 @@ String currentFormatLabel(MediaItem item, Translations t) {
               : item.type.wire;
 }
 
-/// A film or book whose release date has already passed. Sources keep
-/// reporting "releasing" for titles that shipped years ago, which is what put
-/// an "Онгоинг" badge on a finished Dune.
+/// Media without an ongoing release cycle should not display a stale ongoing badge.
 bool _hasAlreadyReleased(MediaItem item) {
   if (item.releaseDate != null) {
     final parsed = _tryParseDate(item.releaseDate!);
-    // NaN <= Date.now() → false в TS: невалидная дата → false.
+    // An invalid date does not count as a past release.
     return parsed != null &&
         parsed.millisecondsSinceEpoch <=
             DateTime.now().millisecondsSinceEpoch;
@@ -674,7 +593,7 @@ List<String> _parseGenresList(Object? genres) {
               .toList();
         }
       } catch (_) {
-        // Битый JSON → split по запятой ниже.
+        // Fall back to parsing a comma-delimited genre list.
       }
     }
     return trimmed
@@ -694,7 +613,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
 
   if (item.type == MediaType.game) {
     rows.add(SpecRow(
-      label: t.locale.wire == 'ru' ? 'Дата релиза' : 'Release date',
+      label: t.detail.releaseDateLabel,
       value: formatReleaseDate(item, t),
     ));
     rows.add(SpecRow(
@@ -703,7 +622,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
     ));
     final tagsValue = (item.tags ?? const <String>[]).join(', ').trim();
     rows.add(SpecRow(
-      label: t.locale.wire == 'ru' ? 'Теги' : 'Tags',
+      label: t.mediaDetailUi.tags,
       value: tagsValue.isNotEmpty ? tagsValue : '—',
     ));
   } else if (item.type == MediaType.movie || item.type == MediaType.book) {
@@ -712,13 +631,12 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
     // row reads as an unfinished run.
     rows.add(SpecRow(
       label: item.type == MediaType.movie
-          ? (t.locale.wire == 'ru' ? 'Дата релиза' : 'Release date')
-          : (t.locale.wire == 'ru' ? 'Дата публикации' : 'Publication date'),
+          ? t.detail.releaseDateLabel
+          : t.mediaDetailUi.publicationDate,
       value: formatReleaseDate(item, t),
     ));
 
-    // "Онгоинг" on a released film or book is the source's stale status, not
-    // the user's state.
+    // Ignore stale ongoing provider statuses for released films and books.
     final isOngoing =
         item.releaseStatus == 'RELEASING' || item.releaseStatus == 'releasing';
     if (!isOngoing || !_hasAlreadyReleased(item)) {
@@ -782,8 +700,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
         value: t.card.chaptersTotal(total: chapters.total ?? 0),
       ));
 
-      // TS runtime-cast `(item as { volumes?: unknown }).volumes` — список
-      // томов живёт в [MediaDetail].
+      // Volume metadata is only present on MediaDetail.
       final vols = item is MediaDetail ? item.volumes : null;
       final totalVols = item.totalVolumes ?? vols?.length;
       rows.add(SpecRow(
@@ -792,7 +709,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
       ));
       break;
     case MediaType.game:
-      // Hours played removed from specRows, stays only in "Ваша история"
+      // Playtime is shown in the dedicated progress panel.
       break;
     case MediaType.movie:
       break;
@@ -855,7 +772,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
     badges: genreList.isNotEmpty ? genreList : null,
   ));
 
-  final link = providerLink(item);
+  final link = providerLink(item, t);
   final primarySource = primaryLinkedSource(item)?.source;
   final targetSource = link?.name ??
       (primarySource ?? item.externalSource ?? dataSource(item));
@@ -875,9 +792,7 @@ List<SpecRow> specRows(MediaItem item, Translations t) {
   return rows;
 }
 
-/// TS `new Date(value)`: date-only строка ('YYYY-MM-DD') → UTC-полночь, с
-/// временем без зоны → локальное, с 'Z' → UTC. DateTime.tryParse даёт local
-/// для date-only — нормализуем к UTC-полуночи 1-в-1 с JS.
+/// Interpret dates without a time component as midnight UTC.
 DateTime? _tryParseDate(String value) {
   final parsed = DateTime.tryParse(value);
   if (parsed == null) return null;

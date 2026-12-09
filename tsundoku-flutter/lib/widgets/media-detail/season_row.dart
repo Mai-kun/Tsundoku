@@ -1,7 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/media-detail/SeasonRow.svelte`.
-///
-/// Строка сезона tvshow: постер, номер сезона, счётчик эпизодов с дебаунс-
-/// отправкой прогресса (optimistic + откат + flush при утилизации).
 library;
 
 import 'dart:async';
@@ -20,7 +16,6 @@ import '../../shared/types/index.dart' show TvSeason;
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/progress_debounce.dart';
 
-/// Строка сезона (1-в-1 с SeasonRow.svelte).
 class SeasonRow extends ConsumerStatefulWidget {
   final TvSeason season;
   final Future<void> Function(String id, int currentEpisode) onProgress;
@@ -43,20 +38,19 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
   late int _committedEpisode = widget.season.currentEpisode;
   int? _pendingSnapshot;
   Object? _mutationError;
+  VoidCallback? _onProgressSaved;
   late final ProgressDebouncer _progressDebounce = ProgressDebouncer(
     ProgressDebounceOptions(
       send: (id, value) => widget.onProgress(id, value),
-      buildRequest: (id, value) => ProgressRequest(
-        url: '/api/seasons/$id/progress',
-        body: {'currentEpisode': value},
-      ),
-      onCommitted: (value) {
+      onCommitted: (_, value) {
         _committedEpisode = value;
         if (_currentEpisode == value) {
-          widget.onProgressCommitted();
+          _pendingSnapshot = null;
+          _onProgressSaved?.call();
         }
       },
-      onError: (error) {
+      onError: (_, error) {
+        if (_progressDebounce.hasPending) return;
         _currentEpisode = _pendingSnapshot ?? _committedEpisode;
         _committedEpisode = _currentEpisode;
         _pendingSnapshot = null;
@@ -77,6 +71,10 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
     super.didUpdateWidget(oldWidget);
     if (widget.season != _trackedSeason) {
       _trackedSeason = widget.season;
+      if (oldWidget.season.id == widget.season.id &&
+          _currentEpisode != _committedEpisode) {
+        return;
+      }
       _currentEpisode = widget.season.currentEpisode;
       _committedEpisode = widget.season.currentEpisode;
       _pendingSnapshot = null;
@@ -86,12 +84,8 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
 
   @override
   void dispose() {
-    unawaitedFlush();
+    unawaited(_progressDebounce.flush());
     super.dispose();
-  }
-
-  void unawaitedFlush() {
-    _progressDebounce.flush(keepalive: true);
   }
 
   String _format(int value, Locale locale) =>
@@ -107,7 +101,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       _currentEpisode = next;
       _mutationError = null;
     });
-    _progressDebounce.schedule(widget.season.id, next);
+    final write = widget.onProgress;
+    _onProgressSaved = widget.onProgressCommitted;
+    _progressDebounce.schedule(widget.season.id, next, send: write);
   }
 
   @override
@@ -288,8 +284,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       ),
     );
 
-    // article: bg-card rounded-lg p-3 gap-4; десктоп — строка
-    // [5rem_1fr_auto], мобайл — колонка.
     final card = Container(
       padding: const EdgeInsets.all(12), // p-3
       decoration: BoxDecoration(
@@ -313,7 +307,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // w-20 (80px) постер на мобайле, aspect 3/4.
                 SizedBox(
                   width: 80,
                   child: AspectRatio(aspectRatio: 3 / 4, child: poster),
@@ -330,7 +323,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
   }
 }
 
-/// Кнопка ±: w-9, hover bg-panel/text-ink.
 class _StepperButton extends StatefulWidget {
   final IconData icon;
   final String label;

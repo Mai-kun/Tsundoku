@@ -239,5 +239,19 @@
     "one": "{count: num} title",
     "other": "{count: num} titles",
     "zero": "0 titles"
-  }
+  },
+  "calendarInDays": "In {days: int} d.",
+  "calendarChapterUnit": "ch.",
+  "calendarEpisodeUnit": "ep.",
+  "calendarSeriesUnit": "ep.",
+  "calendarPageUnit": "p.",
+  "calendarBacklogRemaining": "{count: int} {unit: String} left",
+  "calendarFinishFirst": "Finish first: {title: String}",
+  "calendarRelease": "Release",
+  "calendarEpisodeShort": "Ep.",
+  "calendarEveryDays": "every {days: int} d.",
+  "listMaxEpisodes": "≤{count: int} ep.",
+  "listMaxDuration": "≤{count: int} min",
+  "listMaxPages": "≤{count: int} p.",
+  "listMaxDurationCompact": "≤{count: int}m"
 }

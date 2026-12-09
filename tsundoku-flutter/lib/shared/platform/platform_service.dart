@@ -1,9 +1,5 @@
-/// Платформенный фасад Tsundoku (§1.3 FLUTTER_MIGRATION.md): всё платформенное
-/// (clipboard, файловые диалоги, внешние ссылки) — только через этот интерфейс,
-/// никогда напрямую из виджетов/провайдеров.
-///
-/// Имплементация выбирается условным экспортом в `platform.dart`
-/// (`platform_service_io.dart` / `platform_service_web.dart`).
+/// Platform facade for clipboard access, file dialogs, and window operations.
+/// The implementation is selected in platform.dart.
 library;
 
 import 'dart:typed_data';
@@ -12,60 +8,54 @@ import 'dart:ui' show Rect, VoidCallback;
 import '../utils/window_geometry.dart';
 
 abstract interface class PlatformService {
-  /// Инициализация параметров окна десктопного приложения (стартовый размер
-  /// 1440×900, min 960×640, title "Tsundoku", тёмный фон #0d0f14).
-  /// [initialGeometry] — восстановленная из settings.jsonc геометрия (null —
-  /// дефолт 1440×900 по центру). На Web — no-op.
+  /// Initializes the desktop window. Saved geometry can override the centered
+  /// 1440 × 900 default. The minimum size is 960 × 640. Does nothing on web.
   Future<void> initWindow({WindowGeometry? initialGeometry});
 
-  /// Текущая геометрия окна (размер + позиция + isMaximized) или null.
+  /// Returns the current window size, position, and maximized state when
+  /// available.
   Future<WindowGeometry?> getWindowGeometry();
 
-  /// Применяет геометрию (setBounds; isMaximized → maximize()).
+  /// Applies the requested bounds and maximizes when indicated.
   Future<void> applyWindowGeometry(WindowGeometry geometry);
 
-  /// Прямоугольники мониторов для клампа геометрии; пусто — платформа не даёт
-  /// информацию об экранах (web, сбой нативного вызова).
+  /// Returns display bounds for clamping window geometry. An empty list means
+  /// no bounds are available.
   Future<List<Rect>> getDisplayBounds();
 
-  /// Регистрирует обработчик изменений геометрии окна (resize / move /
-  /// maximize / unmaximize); возвращает функцию отписки.
+  /// Registers a resize, move, maximize, or restore listener and returns a
+  /// callback to remove it.
   VoidCallback addWindowGeometryListener(VoidCallback onChanged);
 
-  /// Включает/отключает перехват нативного закрытия окна (крестик `[✕]` / Alt+F4).
+  /// Controls whether the application intercepts native window close
+  /// requests.
   Future<void> setPreventClose(bool prevent);
 
-  /// Регистрирует обработчик попытки закрытия нативного окна; возвращает функцию
-  /// отписки.
+  /// Listens for a native close request and returns a callback to remove the
+  /// listener.
   VoidCallback addWindowCloseListener(VoidCallback onClose);
 
-  /// `navigator.clipboard.writeText` (копирование названия/URL обложки).
+  /// Copies text to the platform clipboard.
   Future<void> copyText(String text);
 
-  /// `navigator.clipboard.write(image/png)` — копирование обложки в буфер.
-  /// Байты уже перекодированы в PNG вызывающим кодом (dart:ui).
+  /// Copies image bytes that the caller has encoded as PNG.
   Future<void> copyImagePng(Uint8List pngBytes);
 
-  /// Чтение изображения из буфера обмена (Ctrl+V в галерее тайтла).
-  /// Возвращает (bytes, mimeType) или null, если в буфере нет картинки.
+  /// Returns clipboard image bytes and MIME type, if an image is available.
   Future<({Uint8List bytes, String mimeType})?> pasteImage();
 
-  /// Сохранение файла на диск: браузерная download-ссылка (web) или
-  /// native save-dialog (desktop). [bytes] уже скачаны вызывающим кодом
-  /// (dio, кроссплатформенно).
+  /// Saves bytes using a native file dialog or a browser download.
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
   });
 
-  /// `fileInput.click()` / file_picker: выбор файла пользователем.
-  /// null — отмена/неподдерживаемая платформа.
+  /// Returns a selected file, or null if canceled or unsupported.
   Future<({String name, Uint8List bytes})?> pickFile();
 
-  /// `window.open(url, '_blank', 'noopener')` — открытие внешней страницы
-  /// источника.
+  /// Opens an external source page using the platform browser.
   Future<void> openExternalUrl(String url);
 
-  /// `window.close()` — закрытие окна приложения (appExit: tray/exit).
+  /// Closes the application window.
   Future<void> closeWindow();
 }

@@ -31,15 +31,7 @@ final _statsSwrProvider =
 final _tasteProfileSwrProvider =
     Provider<SwrCache<TasteProfile>>((_) => SwrCache());
 
-/// 1:1 порт `mediatracker-ui/src/views/StatsView.svelte`.
-///
-/// Экран детальной статистики:
-/// - Переключатель вкладок «Сводка» / «Профиль вкуса»
-/// - Селектор области учета «Только завершённые» / «Вся библиотека» (uiSettings.statsScope)
-/// - Вкладка «Сводка»: Hero banner, диаграмма времени, психология оценок,
-///   помесячная активность, тепловая карта, топ жанров, индекс Цундоку, бейджи
-/// - Вкладка «Профиль вкуса»: архетип вкуса, радар жанров, золотая эпоха,
-///   синдром потерянного времени, анатомия дропа, я против мира, парадокс жанров
+/// Displays the library summary and taste profile.
 class StatsView extends ConsumerStatefulWidget {
   final int refreshKey;
   final ValueChanged<String>? onOpenMedia;
@@ -190,7 +182,6 @@ class _StatsViewState extends ConsumerState<StatsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              // Шапка с переключателями вкладок и области учета
               LayoutBuilder(
                 builder: (context, constraints) {
                   final isSm = constraints.maxWidth >= 640; // sm:flex-row
@@ -279,8 +270,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                 ),
               ),
 
-              // Тело экрана: ленивое монтирование «Профиля вкуса» при первом визите,
-              // затем Offstage+TickerMode+RepaintBoundary для мгновенного переключения.
+              // Mount the taste profile on its first visit and retain it offstage for instant tab switching.
               TickerMode(
                 enabled: _activeTab == _StatsTab.summary,
                 child: Offstage(

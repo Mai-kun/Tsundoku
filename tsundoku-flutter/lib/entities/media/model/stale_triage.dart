@@ -4,8 +4,7 @@ library;
 import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
 
-/// `type StaleThresholdDays = 90 | 180 | 365` — открытый int (типизированных
-/// ограничений в runtime нет).
+/// The supported presets are 90, 180 and 365 days. The value also accepts other integers.
 int getDaysInactive({
   String? lastActivityAt,
   String? startedAt,

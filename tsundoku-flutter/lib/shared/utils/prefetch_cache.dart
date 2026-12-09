@@ -51,14 +51,16 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
     final running = _inFlight[id];
     if (running != null) return running;
 
-    final request = fetcher().then<T>((value) {
+    late final Future<T> request;
+    request = fetcher().then<T>((value) {
+      if (!identical(_inFlight[id], request)) return peek(id) ?? value;
       _entries[id] = (
         value: value,
         expiresAt: DateTime.now().add(Duration(milliseconds: ttlMs)),
       );
       return value;
     }).whenComplete(() {
-      _inFlight.remove(id);
+      if (identical(_inFlight[id], request)) _inFlight.remove(id);
     });
 
     _inFlight[id] = request;
@@ -67,7 +69,8 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
 
   @override
   void set(String key, T value) {
-    // Мутация in-place в TS не трогает TTL существующей записи.
+    _inFlight.remove(key);
+    // Updating the existing entry in place preserves its expiration time.
     final existing = _entries[key];
     _entries[key] = (
       value: value,
@@ -79,11 +82,13 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
   @override
   void invalidate(String id) {
     _entries.remove(id);
+    _inFlight.remove(id);
   }
 
   @override
   void clear() {
     _entries.clear();
+    _inFlight.clear();
   }
 }
 

@@ -53,6 +53,8 @@ public sealed class LibraryDuplicateIndex
         public required MediaItem Item { get; init; }
         public required string Type { get; init; }
         public required List<NormalizedTitleEntry> Titles { get; init; }
+        public required StrictCoverMatcher.TitleStructure TitleStructure { get; init; }
+        public bool FromAnixart { get; set; }
         public required HashSet<string> AuthorTokens { get; init; }
         public Dictionary<string, HashSet<string>> SourceIds { get; } = new(StringComparer.OrdinalIgnoreCase);
         public int? PrimaryCount { get; init; }
@@ -70,11 +72,14 @@ public sealed class LibraryDuplicateIndex
         if (ByItemId.ContainsKey(item.Id)) return;
 
         var type = GetMediaType(item);
+        var titles = LibraryDuplicateDetector.CollectItemTitles(item);
         var indexed = new IndexedItem
         {
             Item = item,
             Type = type,
-            Titles = LibraryDuplicateDetector.ExtractItemTitles(item),
+            Titles = LibraryDuplicateDetector.BuildNormalizedTitles(titles),
+            TitleStructure = StrictCoverMatcher.GetTitleStructure(titles),
+            FromAnixart = LibraryDuplicateDetector.NormalizeSource(item.ImportSource) == "anixart",
             AuthorTokens = LibraryDuplicateDetector.TokenizeAuthor(LibraryDuplicateDetector.GetItemAuthor(item)),
             PrimaryCount = LibraryDuplicateDetector.GetItemPrimaryCount(item),
             SecondaryVolumes = LibraryDuplicateDetector.GetItemSecondaryVolumes(item),
@@ -98,9 +103,18 @@ public sealed class LibraryDuplicateIndex
         }
         typeList.Add(indexed);
 
-        RegisterSourceAndId(indexed, item.ExternalSource, item.ExternalId, null);
+        RegisterSources(indexed);
+    }
 
-        foreach (var linked in LinkedSourceCatalog.GetFor(item))
+    internal void RefreshSources(MediaItem item)
+    {
+        if (ByItemId.TryGetValue(item.Id, out var indexed)) RegisterSources(indexed);
+    }
+
+    private void RegisterSources(IndexedItem indexed)
+    {
+        RegisterSourceAndId(indexed, indexed.Item.ExternalSource, indexed.Item.ExternalId, null);
+        foreach (var linked in LinkedSourceCatalog.GetFor(indexed.Item))
         {
             RegisterSourceAndId(indexed, linked.Source, linked.ExternalId, linked.Url);
         }
@@ -118,6 +132,7 @@ public sealed class LibraryDuplicateIndex
     private void RegisterSourceAndId(IndexedItem indexed, string? rawSource, string? rawId, string? rawUrl)
     {
         var normSource = LibraryDuplicateDetector.NormalizeSource(rawSource);
+        if (normSource == "anixart") indexed.FromAnixart = true;
         if (!string.IsNullOrWhiteSpace(normSource) &&
             !LibraryDuplicateDetector.IsNonCanonicalSource(normSource) &&
             !string.IsNullOrWhiteSpace(rawId))
@@ -295,6 +310,26 @@ public static class LibraryDuplicateDetector
         return FindLevel2Match(candidate, index);
     }
 
+    internal static DuplicateDetectionResult? FindExactBatchMatch(ParsedMediaItemDto candidate, LibraryDuplicateIndex batch)
+    {
+        var sourceMatch = FindLevel1Match(candidate, batch);
+        if (sourceMatch is not null) return sourceMatch;
+        if (!batch.ByType.TryGetValue(candidate.Type, out var sameTypeItems)) return null;
+
+        var candidateSource = GetCandidateSource(candidate);
+        var candidateIds = GetCandidateIds(candidate, candidateSource);
+        var structure = StrictCoverMatcher.GetTitleStructure(CollectCandidateTitles(candidate));
+        foreach (var existing in sameTypeItems)
+        {
+            if (MatchesExactTitle(candidate, structure, existing) &&
+                !HasSameSourceIdConflict(candidateSource, candidateIds, existing))
+            {
+                return ExactTitleMatch(existing);
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// Post-enrichment collision check: verifies whether any source attached to <paramref name="enrichedItem"/>
     /// (primary or in <c>LinkedSourcesJson</c>) already belongs to a different library card.
@@ -385,7 +420,7 @@ public static class LibraryDuplicateDetector
 
     private static DuplicateDetectionResult? FindLevel1Match(ParsedMediaItemDto candidate, LibraryDuplicateIndex index)
     {
-        var candidateSource = NormalizeSource(candidate.ExternalSource ?? candidate.SourceProvider);
+        var candidateSource = GetCandidateSource(candidate);
 
         // 1 & 2. Primary source / LinkedSourcesJson match
         if (!string.IsNullOrWhiteSpace(candidateSource) && !string.IsNullOrWhiteSpace(candidate.ExternalId))
@@ -519,18 +554,17 @@ public static class LibraryDuplicateDetector
             return DuplicateDetectionResult.None();
         }
 
-        var candTitles = ExtractCandidateTitles(candidate);
+        var rawTitles = CollectCandidateTitles(candidate);
+        var candTitles = BuildNormalizedTitles(rawTitles);
         if (candTitles.Count == 0)
         {
             return DuplicateDetectionResult.None();
         }
 
-        var candidateSource = NormalizeSource(candidate.ExternalSource ?? candidate.SourceProvider);
-        var candidateIdVariants = !string.IsNullOrWhiteSpace(candidateSource) &&
-                                  !IsNonCanonicalSource(candidateSource) &&
-                                  !string.IsNullOrWhiteSpace(candidate.ExternalId)
-            ? ExtractIdVariants(candidateSource, candidate.ExternalId)
-            : [];
+        var candidateSource = GetCandidateSource(candidate);
+        var candidateIdVariants = GetCandidateIds(candidate, candidateSource);
+        var fromAnixart = candidateSource == "anixart" || NormalizeSource(candidate.SourceProvider) == "anixart";
+        var structure = StrictCoverMatcher.GetTitleStructure(rawTitles);
 
         var candAuthorTokens = TokenizeAuthor(candidate.Author ?? candidate.Director ?? candidate.Studio);
 
@@ -539,8 +573,16 @@ public static class LibraryDuplicateDetector
 
         foreach (var existing in sameTypeItems)
         {
-            if (HasSameSourceIdConflict(candidateSource, candidateIdVariants, existing))
+            if (!structure.IsCompatibleWith(existing.TitleStructure) ||
+                HasSameSourceIdConflict(candidateSource, candidateIdVariants, existing))
             {
+                continue;
+            }
+
+            if (fromAnixart && existing.FromAnixart)
+            {
+                // Without a shared ID, Anixart entries can only match by their exact release title.
+                if (MatchesExactTitle(candidate, structure, existing)) return ExactTitleMatch(existing);
                 continue;
             }
 
@@ -563,6 +605,23 @@ public static class LibraryDuplicateDetector
 
         return bestExact ?? bestProbable ?? DuplicateDetectionResult.None();
     }
+
+    private static string GetCandidateSource(ParsedMediaItemDto candidate) =>
+        NormalizeSource(string.IsNullOrWhiteSpace(candidate.ExternalSource) ? candidate.SourceProvider : candidate.ExternalSource);
+
+    private static IReadOnlyList<string> GetCandidateIds(ParsedMediaItemDto candidate, string source) =>
+        source.Length > 0 && !IsNonCanonicalSource(source) && !string.IsNullOrWhiteSpace(candidate.ExternalId)
+            ? ExtractIdVariants(source, candidate.ExternalId)
+            : [];
+
+    private static bool MatchesExactTitle(ParsedMediaItemDto candidate, StrictCoverMatcher.TitleStructure structure,
+        LibraryDuplicateIndex.IndexedItem existing) =>
+        string.Equals(candidate.Title.Trim(), existing.Item.Title.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        structure.IsCompatibleWith(existing.TitleStructure) &&
+        (candidate.ReleaseYear is not > 0 || existing.ReleaseYear is not > 0 || candidate.ReleaseYear == existing.ReleaseYear);
+
+    private static DuplicateDetectionResult ExactTitleMatch(LibraryDuplicateIndex.IndexedItem existing) =>
+        new(DuplicateStatusNames.ExactMatch, existing.Item, 100, "exact_title");
 
     internal static bool IsNonCanonicalSource(string normalizedSource) =>
         normalizedSource.StartsWith("offline", StringComparison.OrdinalIgnoreCase)
@@ -1003,7 +1062,7 @@ public static class LibraryDuplicateDetector
         _ => null,
     };
 
-    internal static List<LibraryDuplicateIndex.NormalizedTitleEntry> ExtractItemTitles(MediaItem item)
+    internal static List<string?> CollectItemTitles(MediaItem item)
     {
         var raw = new List<string?> { item.Title, item.OriginalTitle };
         switch (item)
@@ -1019,20 +1078,20 @@ public static class LibraryDuplicateDetector
                 break;
         }
         raw.AddRange(MediaMetadataApplier.DeserializeAltTitles(item.AltTitles));
-        return BuildNormalizedTitles(raw);
+        return raw;
     }
 
-    private static List<LibraryDuplicateIndex.NormalizedTitleEntry> ExtractCandidateTitles(ParsedMediaItemDto candidate)
+    private static List<string?> CollectCandidateTitles(ParsedMediaItemDto candidate)
     {
         var raw = new List<string?> { candidate.Title, candidate.RomajiTitle, candidate.OriginalTitle };
         if (candidate.AlternativeTitles is { Count: > 0 })
         {
             raw.AddRange(candidate.AlternativeTitles);
         }
-        return BuildNormalizedTitles(raw);
+        return raw;
     }
 
-    private static List<LibraryDuplicateIndex.NormalizedTitleEntry> BuildNormalizedTitles(IEnumerable<string?> rawTitles)
+    internal static List<LibraryDuplicateIndex.NormalizedTitleEntry> BuildNormalizedTitles(IEnumerable<string?> rawTitles)
     {
         var result = new List<LibraryDuplicateIndex.NormalizedTitleEntry>();
         var seen = new HashSet<string>(StringComparer.Ordinal);

@@ -1,0 +1,17 @@
+{
+  "gameplay": "Геймплей",
+  "storyAndLore": "Сюжет и мир",
+  "visualsAndArt": "Графика и арт",
+  "musicAndSound": "Музыка и звук",
+  "enjoyment": "Удовольствие",
+  "story": "Сюжет",
+  "characters": "Персонажи",
+  "writingStyle": "Слог и стиль",
+  "pacing": "Динамика",
+  "impact": "Впечатление",
+  "art": "Рисовка",
+  "atmosphere": "Атмосфера",
+  "visuals": "Визуал",
+  "soundAndSoundtrack": "Звук и ОСТ",
+  "clearCriterion": "Очистить {criterion: String}"
+}

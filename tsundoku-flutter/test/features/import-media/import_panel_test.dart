@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,8 +12,10 @@ import 'package:tsundoku_flutter/features/import-media/import_panel.dart';
 import 'package:tsundoku_flutter/features/import-media/import_preview_modal.dart';
 import 'package:tsundoku_flutter/features/import-media/mangalib_auth.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as app_i18n;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
@@ -67,6 +70,13 @@ class _CapturingAdapter implements HttpClientAdapter {
         headers: {
           Headers.contentTypeHeader: ['application/json'],
         },
+      );
+    }
+    if (path == '/api/settings/sources/steam/key') {
+      return ResponseBody.fromString(
+        '{"success":true,"hasKey":true}',
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
       );
     }
     if (path.contains('/api/settings/sources/mangalib/key')) {
@@ -281,8 +291,35 @@ Future<void> _pumpSubject(
 }
 
 void main() {
+  testWidgets('loads import dependencies only when their form needs them', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    await _pumpSubject(tester, adapter: adapter);
+
+    int calls(String path) =>
+        adapter.requests.where((r) => r.uri.path == path).length;
+    expect(calls('/api/lists'), 0);
+    expect(calls('/api/settings/sources'), 0);
+    expect(calls('/api/settings/sources/steam/key'), 0);
+    expect(calls('/api/settings/sources/mangalib/key'), 0);
+
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(calls('/api/settings/sources/steam/key'), 1);
+    expect(calls('/api/settings/sources'), 0);
+    expect(calls('/api/lists'), 0);
+
+    await tester.tap(find.text('MangaLib'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(calls('/api/settings/sources/steam/key'), 1);
+    expect(calls('/api/settings/sources/mangalib/key'), 1);
+  });
+
   testWidgets(
-    'renders 5 active providers in selector and hides deferred ones',
+    'renders the enabled import providers',
     (tester) async {
       await _pumpSubject(tester);
 
@@ -306,10 +343,23 @@ void main() {
     await tester.tap(find.text('Steam'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Steam профиль'), findsOneWidget);
-    expect(find.text('Steam ID или ссылка на профиль'), findsOneWidget);
-    expect(find.text('Steam Web API Key (опционально)'), findsOneWidget);
-    expect(find.text('Пропускать игры с временем < 2 часов'), findsOneWidget);
+    expect(find.text('Публичный профиль'), findsOneWidget);
+    expect(find.text('SteamID64 или ссылка на публичный профиль'), findsOneWidget);
+    expect(find.text('Steam Web API key (необязательно, если настроен на сервере)'), findsOneWidget);
+    expect(find.text('Пропускать игры с временем менее 2 часов'), findsOneWidget);
+    final link = find.text(
+      'Получить API-ключ Steam: steamcommunity.com/dev/apikey',
+    );
+    await tester.ensureVisible(link);
+    expect(link.hitTestable(), findsOneWidget);
+    final linkArea = find.ancestor(
+      of: link,
+      matching: find.byType(LinkContextArea),
+    );
+    expect(
+      tester.widget<LinkContextArea>(linkArea).url,
+      'https://steamcommunity.com/dev/apikey',
+    );
   });
 
   testWidgets(
@@ -442,6 +492,7 @@ void main() {
   ) async {
     await _pumpSubject(tester);
 
+    expect(find.byType(FilterChip), findsNothing);
     expect(find.text('Название нового списка'), findsNothing);
 
     await tester.tap(find.text('Добавить импортированные тайтлы в список'));
@@ -461,7 +512,7 @@ void main() {
     await tester.tap(find.text('MangaLib'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Файл .json / .csv'));
+    await tester.tap(find.text('Файл JSON'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Мгновенный сборщик закладок'));
@@ -471,7 +522,7 @@ void main() {
     await tester.tap(find.text('Steam'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Файл'));
+    await tester.tap(find.text('JSON-файл'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -500,7 +551,7 @@ void main() {
       expect(find.text('· ID: 987654'), findsOneWidget);
       expect(find.text('ID: 0'), findsNothing);
       expect(find.byIcon(LucideIcons.sparkles), findsNothing);
-      expect(find.text('Обновить сессию'), findsOneWidget);
+      expect(find.text('Обновить сессию'), findsNothing);
       expect(find.text('Ввести другой ID / ссылку'), findsNothing);
 
       // Profile input MUST always be visible immediately without clicking any reveal button
@@ -546,6 +597,7 @@ void main() {
       );
       expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
       expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
+      expect((adapter.lastPreviewBody as Map).containsKey('statusIds'), isFalse);
 
       // Groups on the left and site dropdown in the toolbar appear inside preview modal
       expect(find.text('Прочитано'), findsWidgets);
@@ -882,6 +934,84 @@ void main() {
     },
   );
 
+  testWidgets('Anixart results show the complete summaries and video status', (
+    tester,
+  ) async {
+    final anime = {
+      'title': 'Log Horizon 2',
+      'type': 'anime',
+      'status': 2,
+      'sourceListName': 'Просмотрено',
+    };
+    final adapter = _CapturingAdapter()
+      ..previewItemsOverride = [
+        {
+          ...anime,
+          'previewId': 'anixart-2',
+          'sourceProvider': 'anixart',
+          'sourceSiteName': 'Anixart',
+        },
+      ]
+      ..commitResponseOverride = {
+        'totalFound': 2,
+        'importedCount': 1,
+        'skippedDuplicates': 0,
+        'clarificationCount': 1,
+        'items': [
+          {...anime, 'resultKind': 'Imported'},
+          {
+            'title': 'Another anime',
+            'type': 'anime',
+            'status': 2,
+            'resultKind': 'NeedsClarification',
+          },
+        ],
+      };
+
+    await _pumpSubject(tester, adapter: adapter);
+    await tester.tap(find.text('Anixart'));
+    await tester.pumpAndSettle();
+    final dropZone = tester.widget<PlatformDropZone>(
+      find.byType(PlatformDropZone),
+    );
+    dropZone.onFilesDropped([
+      (
+        name: 'Anixart_Bookmarks.csv',
+        bytes: Uint8List.fromList(utf8.encode('2,Log Horizon 2')),
+        path: null,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Начать импорт'));
+    await tester.tap(find.text('Начать импорт'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Импортировать (1)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Успешно импортировано'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log Horizon 2'), findsOneWidget);
+    expect(find.text('Просмотрено'), findsNWidgets(2));
+    expect(find.text('Прочитано'), findsNothing);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Всего найдено',
+      'Успешно импортировано',
+      'Пропущено дубликатов',
+      'Требуют уточнения',
+    ]) {
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(label))
+            .didExceedMaxLines,
+        isFalse,
+        reason: label,
+      );
+    }
+  });
+
   testWidgets(
     'ImportPreviewModal presets, group mapping, Удалено warning, and empty reset work',
     (tester) async {
@@ -1091,7 +1221,7 @@ void main() {
     },
   );
 
-  testWidgets('Anixart accepts .csv file and opens preview', (tester) async {
+  testWidgets('Anixart accepts .csv and localizes the open preview', (tester) async {
     final adapter = _CapturingAdapter();
 
     await _pumpSubject(tester, adapter: adapter);
@@ -1122,6 +1252,24 @@ void main() {
       contains('/api/media/import/preview'),
     );
     expect(find.byType(ImportPreviewModal), findsOneWidget);
+    final form = adapter.lastPreviewBody! as FormData;
+    final fields = Map<String, String>.fromEntries(form.fields);
+    expect(fields['customFolderStatus'], 'planned');
+    expect(fields['createCustomLists'], 'true');
+
+    expect(find.text('Предпросмотр импорта'), findsOneWidget);
+    expect(find.textContaining('Гл. 374 из 374'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ImportPreviewModal)),
+    );
+    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.en);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Import Preview'), findsOneWidget);
+    expect(find.textContaining('Ch. 374 of 374'), findsOneWidget);
+
+    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.ru);
   });
 
   testWidgets(

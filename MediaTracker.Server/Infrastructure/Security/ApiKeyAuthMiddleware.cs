@@ -20,10 +20,10 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
 
         var path = context.Request.Path.Value ?? string.Empty;
 
-        // Static files, OpenAPI schema and documentation UI are publicly accessible
-        if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/api/docs", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase))
+        var assets = context.Request.Path.StartsWithSegments("/media-assets")
+            || context.Request.Path.StartsWithSegments("/covers");
+        if ((!assets && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            || context.Request.Path.StartsWithSegments("/api/docs"))
         {
             await next(context);
             return;
@@ -134,45 +134,16 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
 
     public static (bool IsLoopback, bool IsPrivateOrLan) ClassifyClientNetwork(HttpContext context)
     {
-        var remoteIp = NormalizeIp(context.Connection.RemoteIpAddress);
-        if (remoteIp is not null && !IsLoopbackAddress(remoteIp) && !IsPrivateOrLanAddress(remoteIp))
+        // The framework populates RemoteIpAddress for explicitly trusted proxies.
+        // Leftover forwarding headers must never grant the caller a more trusted identity.
+        if (context.Request.Headers.ContainsKey("X-Forwarded-For")
+            || context.Request.Headers.ContainsKey("X-Real-IP"))
         {
-            // Never trust X-Forwarded-For from an untrusted public peer.
             return (false, false);
         }
 
-        var forwardedRaw = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(forwardedRaw))
-        {
-            var firstIp = forwardedRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .FirstOrDefault();
-            if (!IPAddress.TryParse(firstIp, out var forwardedIp))
-            {
-                return (false, false);
-            }
-
-            forwardedIp = NormalizeIp(forwardedIp)!;
-            return (IsLoopbackAddress(forwardedIp), IsPrivateOrLanAddress(forwardedIp));
-        }
-
-        var realIpRaw = context.Request.Headers["X-Real-IP"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(realIpRaw))
-        {
-            if (!IPAddress.TryParse(realIpRaw.Trim(), out var realIp))
-            {
-                return (false, false);
-            }
-
-            realIp = NormalizeIp(realIp)!;
-            return (IsLoopbackAddress(realIp), IsPrivateOrLanAddress(realIp));
-        }
-
-        if (remoteIp is null)
-        {
-            return (true, true);
-        }
-
-        return (IsLoopbackAddress(remoteIp), IsPrivateOrLanAddress(remoteIp));
+        var remoteIp = NormalizeIp(context.Connection.RemoteIpAddress);
+        return remoteIp is null ? (false, false) : (IsLoopbackAddress(remoteIp), IsPrivateOrLanAddress(remoteIp));
     }
 
     private static IPAddress? NormalizeIp(IPAddress? address) =>

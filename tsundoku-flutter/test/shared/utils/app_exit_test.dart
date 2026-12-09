@@ -49,6 +49,25 @@ TsundokuApi makeApi({required bool throwOnShutdown}) {
 /// Полный цикл appExit: shutdown (ok/fail) → closeWindow → stopped-screen
 /// через 400ms; closeToTray → toast через 400ms.
 void main() {
+  test('remote exit closes the client without requesting server shutdown', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://nas.example'));
+    var networkRequests = 0;
+    dio.httpClientAdapter = StubAdapter((options) {
+      networkRequests++;
+      return ResponseBody.fromBytes([], 200);
+    });
+    var closed = false;
+    await AppExit(TsundokuApi(dio)).exitApp(
+      shutdownServer: false,
+      closeWindow: () async {
+        closed = true;
+      },
+      showStoppedScreen: (_) {},
+    );
+    expect(closed, isTrue);
+    expect(networkRequests, 0);
+  });
+
   test('exitApp: shutdown ok → closeWindow; stopped screen не показывается',
       () {
     fakeAsync((async) {

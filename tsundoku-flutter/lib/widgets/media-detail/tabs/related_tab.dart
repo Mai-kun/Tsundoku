@@ -1,7 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/tabs/RelatedTab.svelte`.
-///
-/// Таб «Связанное» — тонкая обёртка над RelatedPanel (вся логика там).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +7,6 @@ import '../../../shared/types/index.dart';
 import '../detail_types.dart';
 import '../panels/related_panel.dart';
 
-/// Таб «Связанное» (1-в-1 с RelatedTab.svelte).
 class RelatedTab extends ConsumerWidget {
   final MediaItem media;
   final List<RelatedEntry> related;
@@ -23,7 +18,6 @@ class RelatedTab extends ConsumerWidget {
   final VoidCallback onRetry;
   final void Function(RelatedViewMode mode) onSelectViewMode;
 
-  /// Открывает локальный тайтл или превью-модал внешнего.
   final void Function(RelatedEntry entry) onOpen;
   final void Function(String source, {bool force}) onLoadFrom;
 

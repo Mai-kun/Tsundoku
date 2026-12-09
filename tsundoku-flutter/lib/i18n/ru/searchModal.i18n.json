@@ -13,6 +13,7 @@
   "categoriesLabel": "Категории поиска",
   "@close": "Close button on the external search modal",
   "close": "Закрыть",
+  "offlineDatabaseName": "💾 {name: String} (Офлайн)",
   "countUnits": {
     "anime": "эп.",
     "book": "стр.",

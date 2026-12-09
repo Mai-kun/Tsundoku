@@ -28,14 +28,16 @@ if [ -n "$TARGET_DIR" ]; then
 
     # Обновляем бинарник, lib/, ui/ и скрипты; data/, data-dev/, Databases/,
     # settings.jsonc, storage.json, .secret.key и ui/connections.json никогда не перезаписываются.
-    install -m 0755 "$SRC_PORTABLE/Tsundoku" "$TARGET_DIR/Tsundoku"
+    install -m 0755 "$SRC_PORTABLE/Tsundoku" "$TARGET_DIR/Tsundoku.new"
+    mv -f "$TARGET_DIR/Tsundoku.new" "$TARGET_DIR/Tsundoku"
     [ -f "$SRC_PORTABLE/openapi.json" ] && cp "$SRC_PORTABLE/openapi.json" "$TARGET_DIR/openapi.json"
+    [ -f "$SRC_PORTABLE/icon.png" ] && cp "$SRC_PORTABLE/icon.png" "$TARGET_DIR/icon.png"
     [ -f "$SRC_PORTABLE/install-linux.sh" ] && install -m 0755 "$SRC_PORTABLE/install-linux.sh" "$TARGET_DIR/install-linux.sh"
     [ -f "$SRC_PORTABLE/uninstall-linux.sh" ] && install -m 0755 "$SRC_PORTABLE/uninstall-linux.sh" "$TARGET_DIR/uninstall-linux.sh"
 
     if [ -d "$SRC_PORTABLE/lib" ]; then
         mkdir -p "$TARGET_DIR/lib"
-        cp -a "$SRC_PORTABLE/lib/." "$TARGET_DIR/lib/"
+        cp -a --remove-destination "$SRC_PORTABLE/lib/." "$TARGET_DIR/lib/"
     fi
 
     if [ -d "$SRC_PORTABLE/ui" ]; then
@@ -57,7 +59,7 @@ if [ -n "$TARGET_DIR" ]; then
                 SETTINGS_BAK="$(mktemp)"
                 cp "$TARGET_DIR/ui/settings.jsonc" "$SETTINGS_BAK"
             fi
-            cp -a "$SRC_PORTABLE/ui/." "$TARGET_DIR/ui/"
+            cp -a --remove-destination "$SRC_PORTABLE/ui/." "$TARGET_DIR/ui/"
             if [ -n "$CONNECTIONS_BAK" ]; then
                 mv -f "$CONNECTIONS_BAK" "$TARGET_DIR/ui/connections.json"
             fi

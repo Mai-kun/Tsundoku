@@ -1,7 +1,4 @@
-/// Порт `mediatracker-ui/src/features/create-media/GameFormFields.svelte`.
 ///
-/// Поля категории game: платформа + часы игры. ⬆️ Вытащен из Фазы 5
-/// (зависимость CategoryFieldsModule, Фаза 4).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

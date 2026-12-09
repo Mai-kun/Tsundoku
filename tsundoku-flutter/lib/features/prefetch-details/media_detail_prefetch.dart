@@ -1,16 +1,13 @@
 /// 1:1 port of `mediatracker-ui/src/features/prefetch-details/mediaDetailPrefetch.ts`.
 ///
-/// Методика 3: in-memory guard. Всё, что уже загружено (или грузится прямо
-/// сейчас), отсекается ещё до отправки запроса в сеть.
+/// Skip duplicate network calls for cached details and requests already in flight.
 ///
-/// Hover-intent (150ms debounce) и scroll-guard в Flutter управляются из
-/// MediaGrid (Фаза 2): колбеки [onHoverIntentChanged]/[setScrolling] вместо
-/// document.getElementById (решение #13). `void import($views/...)` не нужен —
-/// ленивая загрузка вью в Dart отсутствует.
+/// The grid reports hover intent and scrolling; prefetch waits 150 ms for the pointer to settle.
 library;
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
@@ -27,13 +24,12 @@ final mediaDetailCacheProvider =
           detailTtl.inMilliseconds,
         ));
 
-/// `loadMediaDetail(id)` — ядро без Riverpod (тестируемость).
+/// Framework-independent loader entry point used by tests.
 Future<MediaDetail> loadMediaDetail(
     PrefetchCache<MediaDetail> cache, TsundokuApi api, String id) {
   return cache.load(id, () => api.getMediaItem(id));
 }
 
-/// Ref-обёртка для контроллеров.
 Future<MediaDetail> loadMediaDetailRef(ProviderContainer ref, String id) {
   return loadMediaDetail(
     ref.read(mediaDetailCacheProvider),
@@ -58,37 +54,31 @@ void updateCachedDetailProgressRef(ProviderContainer ref, String id, int value) 
   updateCachedDetailProgress(ref.read(mediaDetailCacheProvider), id, value);
 }
 
-/// `prefetchMediaDetail(id)` — best-effort: ошибка уйдёт пользователю при
-/// реальном открытии.
+/// Prefetch is best-effort. An error is shown only when the user opens the item.
 void prefetchMediaDetail(PrefetchCache<MediaDetail> cache, TsundokuApi api, String id) {
   loadMediaDetail(cache, api, id).then((_) {}, onError: (Object _) {
-    // Префетч best-effort: ошибка уйдёт пользователю при реальном открытии.
   });
 }
 
-/// Наведение мыши по сетке вызывает hover-события на десятках карточек подряд.
-/// Один общий таймер вместо таймера на карточку: запросит только последняя.
-/// Во время скролла таймер не ставится — скролл пролетает мимо, намерения нет.
+/// One timer covers the whole grid so only the most recently hovered card is loaded.
+/// Do not schedule hover requests while scrolling.
 class HoverPrefetchScheduler {
   final PrefetchCache<MediaDetail> cache;
   Timer? _hoverTimer;
-  bool _isScrolling = false;
-  Timer? _scrollTimer;
+  final _sinceScroll = clock.stopwatch();
 
   HoverPrefetchScheduler(this.cache);
 
-  /// MediaGrid (Фаза 2) сообщает о прокрутке: гасит префетч на время скролла
-  /// (+150 мс тишины) — аналог scroll-guard `#main-scroll`.
+  /// Cancel during scroll and resume after 150 ms of inactivity.
   void setScrolling() {
-    _isScrolling = true;
-    _scrollTimer?.cancel();
-    _scrollTimer = Timer(const Duration(milliseconds: 150), () {
-      _isScrolling = false;
-    });
+    _hoverTimer?.cancel();
+    _sinceScroll
+      ..reset()
+      ..start();
   }
 
   void schedule(String id, void Function(String id) prefetch) {
-    if (_isScrolling) return;
+    if (_sinceScroll.isRunning && _sinceScroll.elapsed < hoverIntent) return;
     _hoverTimer?.cancel();
     _hoverTimer = Timer(hoverIntent, () {
       prefetch(id);
@@ -97,11 +87,9 @@ class HoverPrefetchScheduler {
 
   void dispose() {
     _hoverTimer?.cancel();
-    _scrollTimer?.cancel();
   }
 }
 
-/// Инстанс hover-шедулера (аналог модульных `hoverTimer`/`isScrolling`).
 final hoverPrefetchSchedulerProvider = Provider<HoverPrefetchScheduler>((ref) {
   final scheduler = HoverPrefetchScheduler(ref.read(mediaDetailCacheProvider));
   ref.onDispose(scheduler.dispose);

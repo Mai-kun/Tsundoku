@@ -1,8 +1,3 @@
-/// 1:1 port of
-/// `mediatracker-ui/src/widgets/media-detail/sections/MovieStatusSection.svelte`.
-///
-/// Хронометраж и статус фильма: длительность (короткая + «~X ч. Y мин.»),
-/// быстрая смена статуса (planned/completed), строка «где смотрено».
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +8,6 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 
-/// Секция статуса фильма (1-в-1 с MovieStatusSection.svelte).
 class MovieStatusSection extends ConsumerWidget {
   final MediaDetail media;
   final String statusLabel;
@@ -32,19 +26,17 @@ class MovieStatusSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
-
-    final isRu = locale.wire == 'ru';
+    final movieStatus = t.mediaDetailUi.movieStatus;
 
     final duration =
         media.type == MediaType.movie ? (media.durationMinutes ?? 0) : 0;
     final hours = duration ~/ 60;
     final mins = duration % 60;
     final durationShort = duration > 0
-        ? '$duration ${isRu ? 'мин.' : 'min.'}'
+        ? movieStatus.minutes(minutes: duration)
         : null;
     final durationLong = hours > 0
-        ? (isRu ? '~$hours ч. $mins мин.' : '~${hours}h ${mins}m')
+        ? movieStatus.approximateRuntime(hours: hours, minutes: mins)
         : null;
 
     final watchedOn = media.watchedOn;
@@ -77,8 +69,7 @@ class MovieStatusSection extends ConsumerWidget {
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
-                  (isRu ? 'Хронометраж и статус' : 'Runtime & Status')
-                      .toUpperCase(), // uppercase (CSS-класс в Svelte)
+                  movieStatus.heading.toUpperCase(),
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
@@ -123,7 +114,7 @@ class MovieStatusSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isRu ? 'БЫСТРАЯ СМЕНА СТАТУСА' : 'QUICK STATUS CHANGE',
+                  movieStatus.quickChange.toUpperCase(),
                   style: TextStyle(
                     fontSize: 11, // text-[11px]
                     fontWeight: FontWeight.w600, // font-semibold
@@ -206,7 +197,7 @@ class MovieStatusSection extends ConsumerWidget {
                         size: 14, color: th.accentSoft), // text-accent-soft
                     const SizedBox(width: 8), // gap-2
                     Text(
-                      isRu ? 'Где смотрено:' : 'Watched on:',
+                      movieStatus.watchedOn,
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         color: th.textMuted, // text-muted
@@ -233,7 +224,6 @@ class MovieStatusSection extends ConsumerWidget {
   }
 }
 
-/// Кнопка редактирования: px-2 py-1 text-xs, hover:bg-white/[0.06].
 class _EditButton extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
@@ -263,7 +253,7 @@ class _EditButtonState extends State<_EditButton> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
               color: _hovered
-                  ? Colors.white.withAlpha(15) // hover:bg-white/[0.06]
+                  ? th.bgHover
                   : Colors.transparent,
             ),
             child: Row(
@@ -291,7 +281,6 @@ class _EditButtonState extends State<_EditButton> {
   }
 }
 
-/// Пилюля статуса: selected — filled+ring; idle — border-white/10.
 class _StatusPill extends StatefulWidget {
   final String label;
   final bool selected;
@@ -335,7 +324,7 @@ class _StatusPillState extends State<_StatusPill> {
             color: widget.selected
                 ? widget.selectedBg
                 : _hovered
-                    ? Colors.white.withAlpha(26) // hover:bg-white/10
+                    ? Theme.of(context).hoverColor
                     : Colors.white.withAlpha(8), // bg-white/[0.03]
             border: widget.selected
                 ? Border.all(color: widget.selectedRing, width: 1) // ring-1

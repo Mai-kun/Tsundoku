@@ -1,6 +1,5 @@
-/// Web/wasm (package:web, dart:js_interop) имплементация платформенного
-/// фасада: navigator.clipboard, blob-download через <a download>,
-/// window.open. dart:io недоступен — ничего из него не импортируется.
+/// Browser implementation of clipboard access, blob downloads, and external
+/// links.
 library;
 
 import 'dart:async';
@@ -21,7 +20,7 @@ class WebPlatformService implements PlatformService {
 
   @override
   Future<void> initWindow({WindowGeometry? initialGeometry}) async {
-    // В Web размер окна и заголовок контролируются браузером.
+    // The browser controls window size and title.
   }
 
   @override
@@ -48,7 +47,7 @@ class WebPlatformService implements PlatformService {
 
   @override
   Future<({Uint8List bytes, String mimeType})?> pasteImage() async {
-    // В Web буфер обмена для изображений требует Clipboard API или обработчика события onPaste.
+    // Image paste requires the browser's Clipboard API or a paste event.
     return null;
   }
 
@@ -57,7 +56,7 @@ class WebPlatformService implements PlatformService {
     required String suggestedName,
     required Uint8List bytes,
   }) async {
-    // 1-в-1 с Svelte-якорем: blob → objectURL → <a download> → click.
+    // Download through a blob URL and an anchor element.
     final blob = web.Blob([bytes.toJS].toJS);
     final url = web.URL.createObjectURL(blob);
     final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
@@ -72,7 +71,7 @@ class WebPlatformService implements PlatformService {
 
   @override
   Future<({String name, Uint8List bytes})?> pickFile() {
-    // `fileInput.click()` + change → file.arrayBuffer(): 1-в-1 с Svelte onPick.
+    // Read the selected file as an array buffer on change.
     final completer = Completer<({String name, Uint8List bytes})?>();
     final input = web.document.createElement('input') as web.HTMLInputElement;
     input.type = 'file';

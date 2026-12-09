@@ -17,16 +17,8 @@ CRITICAL INSTRUCTIONS:
 - YOUR SOLE TASK IS TO RETRIEVE ALL AVAILABLE FEEDBACK, REVIEW IT, AND MODIFY THE USER'S APPLICATION CODE.
 
 ## STEP 1: FETCH ALL AVAILABLE FEEDBACK
-Attempt the following retrieval methods in priority order until annotations are found:
-
-1. **Local Workspace File (Fastest & Direct)**: Read `.flutter_agentation/annotations.json` in the current project root using `read_file`. Filter for active items where `status != 'resolved'` and `status != 'rejected'`.
-2. **HTTP REST Endpoint**: Run shell command `curl.exe -s --max-time 2 http://127.0.0.1:4747/pending` (or PowerShell `Invoke-RestMethod -Uri "http://127.0.0.1:4747/pending" -TimeoutSec 2`). Check `.flutter_agentation/config.json` for custom port if 4747 fails.
-3. **Auto-Start Server if stopped**: If the endpoint fails and `.flutter_agentation/annotations.json` does not exist, run:
-   - PowerShell: `Start-Process dart -ArgumentList "run","flutter_agentation:mcp" -WindowStyle Hidden`
-   - Unix: `nohup dart run flutter_agentation:mcp > /dev/null 2>&1 &`
-   Wait 2 seconds and re-check `http://127.0.0.1:4747/pending`.
-4. **OS Temp Storage File**: Read `%TEMP%\flutter_agentation_annotations.json` (Windows) or `/tmp/flutter_agentation_annotations.json` (macOS/Linux).
-5. **MCP Tool Call**: If tool `agentation_get_all_pending` or `mcp_flutter_agentation_agentation_get_all_pending` is available in your tool declaration list, call it immediately.
+1. Call `agentation_get_all_pending` if the MCP tool is available. If the tool is unavailable or the call fails, query `http://127.0.0.1:4747/pending` using `curl.exe -fsS --max-time 2` or `Invoke-RestMethod -TimeoutSec 2`. A successful response with `count == 0` is authoritative.
+2. If both live methods fail, read `tsundoku-flutter/.flutter_agentation/annotations.json` from the repository root, or `.flutter_agentation/annotations.json` from the Flutter directory. Use only items with `isSubmitted == true` and a status other than `resolved` or `rejected`.
 
 ## STEP 2: HANDLE RESULTS
 
@@ -69,7 +61,6 @@ For each feedback item:
 ## STEP 4: MARK RESOLVED & REMOVE PIN FROM RUNNING APP
 Once the code change has been applied:
 - Call tool `agentation_resolve` with `{"annotationId": "<id>", "summary": "<summary of fix>"}`
-- Or run command: `curl -s -X PATCH http://127.0.0.1:4747/annotations/<id> -H "Content-Type: application/json" -d "{\"status\": \"resolved\"}"`
-- Update `.flutter_agentation/annotations.json` if modifying directly.
-- The pin marker is immediately removed from the running panel.
+- If the MCP tool is unavailable, send `PATCH` to `http://127.0.0.1:4747/annotations/<id>` with `{"status":"resolved"}` as JSON. If the app is offline, report that the pin still needs to be resolved in the app.
+- After a successful update, confirm the annotation ID is absent from the pending results.
 - Present a concise summary with clickable file links: `[FileName.dart](file:///path/to/file#Lline)`.

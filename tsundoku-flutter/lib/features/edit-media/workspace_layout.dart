@@ -1,8 +1,5 @@
-/// Порт `mediatracker-ui/src/features/edit-media/workspaceLayout.ts`.
 ///
-/// Геометрия окон пространственного workspace редактирования. Всё
-/// привязано к вьюпорту: сохранённая раскладка с большего экрана клампится
-/// обратно в видимую область вместо того, чтобы окна улетали за экран.
+/// Clamp a saved layout to the current viewport so windows remain accessible on smaller displays.
 library;
 
 import 'dart:convert';
@@ -10,7 +7,6 @@ import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Id окон workspace.
 typedef WorkspaceWindowId = String; // 'main' | 'alt' | 'notes' | 'quotes' | 'images'
 
 class WorkspaceRect {
@@ -69,8 +65,7 @@ class WorkspaceSize {
 }
 
 class WorkspaceLayout {
-  /// Центральный постер-узел: фиксированный размер, позиция — драг + persist.
-  /// Поля мутабельны, как bindable-поля в loadLayout (merge сохранённого).
+  /// Store the draggable cover position separately from the fixed cover size.
   OffsetPoint cover;
   Map<WorkspaceWindowId, WorkspaceRect> windows;
 
@@ -85,7 +80,7 @@ const List<String> kWorkspaceWindowIds = <String>[
   'images',
 ];
 
-/// Центральный постер-узел: фиксированный размер, позиция — драг + persist.
+/// Default position of the fixed-size cover.
 const WorkspaceSize kCoverSize = WorkspaceSize(w: 220, h: 330);
 
 const Map<WorkspaceWindowId, WorkspaceSize> kMinWindowSizes =
@@ -99,7 +94,7 @@ const Map<WorkspaceWindowId, WorkspaceSize> kMinWindowSizes =
 
 WorkspaceSize minWindowSize(WorkspaceWindowId id) => kMinWindowSizes[id]!;
 
-/// Жёсткие границы вьюпорта: 16px боковой/нижний отступ, 64px — плавающий тулбар.
+/// Reserve the viewport margins and space for the toolbar.
 const double kSideMargin = 16;
 const double kTopBar = 64;
 const double kBottomMargin = 16;
@@ -111,14 +106,14 @@ WorkspaceRect clampWindowRect(
   double viewportH,
 ) {
   final min = kMinWindowSizes[id]!;
-  // Сначала размер: не шире/выше видимой полосы между жёсткими отступами.
+  // Constrain the window size to the available region before positioning it.
   final w = rect.w
       .clamp(min.w, math.max(viewportW - 2 * kSideMargin, min.w))
       .toDouble();
   final h = rect.h
       .clamp(min.h, math.max(viewportH - kTopBar - kBottomMargin, min.h))
       .toDouble();
-  // Затем позиция: весь rect остаётся в полосе, даже если это сжимает его ниже min.
+  // Keep the whole window inside the viewport, even if it ends up smaller than its preferred minimum.
   return WorkspaceRect(
     w: w,
     h: h,
@@ -136,7 +131,7 @@ OffsetPoint clampPoint(
   double viewportW,
   double viewportH,
 ) {
-  const w = 220.0; // kCoverSize.w (константный доступ к полю запрещён const-эвалюатором)
+  const w = 220.0; // Keep this in sync with kCoverSize.width; const evaluation cannot read the field.
   const h = 330.0; // kCoverSize.h
   return OffsetPoint(
     point.x.clamp(
@@ -148,16 +143,13 @@ OffsetPoint clampPoint(
   );
 }
 
-/// Композиция по умолчанию из таргет-мокапа: по два окна в боковых колонках,
-/// окно альтернативных тайтлов над обложкой в центре. Координаты адаптируются
-/// к вьюпорту.
+/// Arrange the default windows around the cover relative to the available viewport.
 WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
   final cx = viewportW / 2;
   final bandTop = kTopBar + 20;
   final bandBottom = viewportH - kBottomMargin;
   final bandH = bandBottom - bandTop;
 
-  // Три колонки: боковые фланкируют центральную (alt titles + cover).
   final centerW = math.min(470.0, math.max(360.0, viewportW * 0.29));
   final centerLeft = cx - centerW / 2;
   final centerRight = cx + centerW / 2;
@@ -166,14 +158,12 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
   const leftX = 24.0;
   final rightX = centerRight + 40;
 
-  // Левая колонка: basics (выше) над quotes; правая: notes над images.
   const double columnGap = 20;
   final mainH = (bandH * 0.58).floorToDouble();
   final quotesH = bandH - mainH - columnGap;
   final notesH = (bandH * 0.38).floorToDouble();
   final imagesH = bandH - notesH - columnGap;
 
-  // Центральная колонка: alt titles под тулбаром, cover плавает ниже.
   final altH = math.min(260.0, bandH - kCoverSize.h - 60);
 
   return WorkspaceLayout(
@@ -217,11 +207,9 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
   );
 }
 
-/// v2: таргет-композиция (basics+quotes слева, alt titles+cover в центре,
-/// notes+images справа). Бамп ключа применяет новую схему всем при открытии.
+/// Version the preference key so a new default layout can be applied on the next open.
 const String kEditWorkspaceStorageKey = 'tsundoku.editWorkspace.layout.v2';
 
-/// localStorage → SharedPreferences (конвенция хранилища приложения).
 Future<WorkspaceLayout> loadLayout(double viewportW, double viewportH) async {
   final layout = defaultLayout(viewportW, viewportH);
   try {
@@ -272,6 +260,6 @@ Future<void> saveLayout(WorkspaceLayout layout) async {
       }),
     );
   } catch (_) {
-    // Приватный режим / квота: раскладка просто не запоминается.
+    // Keep the current layout in memory if persistence is unavailable.
   }
 }

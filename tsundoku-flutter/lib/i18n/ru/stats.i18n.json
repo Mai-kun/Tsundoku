@@ -140,12 +140,14 @@
   "tabSummary": "Сводка",
   "tabTaste": "Профиль вкуса",
   "taste": {
+    "comparisonDivider": "и",
     "disappointment": "Главное разочарование",
     "disappointmentHint": "Мир в восторге, а вы — нет",
     "divergenceBadge": "Разрыв",
     "divergenceEmpty": "Пока нет тайтлов с оценкой и внешним рейтингом.",
     "divergenceTitle": "Я против всего мира",
     "dropAnalytics": {
+      "averageProgress": "ср. {value: String}%",
       "@avgDropText": "Insight text showing average progress percentage at drop ({avg}%)",
       "avgDropText": "В среднем вы бросаете произведения на {avg: num}% пути",
       "earlyDrop": "Ранний дроп (<20%)",
@@ -401,5 +403,9 @@
   "tsundokuVerdict": "Истинный дух Цундоку! Стопка запланированного внушительна — библиотека полна будущих открытий. Самое время выбрать тайтл на вечер.",
   "unlocked": "РАЗБЛОКИРОВАНО ✓",
   "@unlockedCount": "Achievement counter showing {count} of 6 badges unlocked ({percent}%)",
-  "unlockedCount": "{count: num} из 6 разблокировано ({percent: num}%)"
+  "unlockedCount": "{count: num} из 6 разблокировано ({percent: num}%)",
+  "dropInsightEarly": "Большинство дропов происходит до 20% прогресса.",
+  "dropInsightLate": "Значительная доля дропов приходится на этап после 70% прогресса.",
+  "dropInsightEven": "Дропы распределены равномерно по мере прохождения.",
+  "noGenresInCategory": "Нет данных о жанрах в этой категории"
 }

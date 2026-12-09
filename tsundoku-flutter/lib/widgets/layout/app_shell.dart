@@ -1,13 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/AppShell.svelte`.
-///
-/// Каркас: canvas-фон, h-dvh; десктоп (lg ≥1024) — сайдбар-колонка 240px
-/// слева (border-r, px-3 py-5), контент справа (header h-14 border-b +
-/// main#main-scroll overflow-y-auto p-6); мобайл — сайдбар-рельса снизу
-/// (border-t, px-2 py-2). Оверлеи: ContextMenu, ImageLightbox (top-level —
-/// вне view-fade трансформов), ListPicker по activeListPickerMediaId,
-/// ToastContainer, CreateListModal.
-///
-/// mainRef (Svelte DOM-хэндл для внешнего скролла) → [mainScrollController].
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,27 +12,23 @@ import '../../shared/ui/image_lightbox.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import 'toast_container.dart';
 
-/// `lg:`-граница (та же, что у Sidebar).
 const double kTsundokuLgBreakpoint = 1024;
 
 class AppShell extends ConsumerStatefulWidget {
   final Widget sidebar;
   final Widget header;
 
-  /// Бокс-контент main-области (вью без слайверов, напр. settings).
   final Widget? child;
 
-  /// Полностью кастомный контент main-области (например, ленивый IndexedStack
-  /// со своими ScrollView на каждый раздел).
   final Widget? bodyOverride;
 
-  /// Слайвер-контент main-области (CategoryView/HomeView — решение #37):
-  /// рендерится в CustomScrollView = #main-scroll.
   final List<Widget>? slivers;
 
-  /// mainRef: контроллер скролла main-области (внешнее управление прокруткой).
+  /// Allows callers to control scrolling in the main content area.
   final ScrollController? mainScrollController;
   final bool noPadding;
+  final bool includeGlobalOverlays;
+  final VoidCallback? onListsChanged;
 
   const AppShell({
     super.key,
@@ -53,6 +39,8 @@ class AppShell extends ConsumerStatefulWidget {
     this.slivers,
     this.mainScrollController,
     this.noPadding = false,
+    this.includeGlobalOverlays = true,
+    this.onListsChanged,
   });
 
   @override
@@ -170,7 +158,6 @@ class _AppShellState extends ConsumerState<AppShell> {
         ],
       );
     } else {
-      // Мобайл: aside fixed inset-x-0 bottom-0 border-t px-2 py-2.
       shell = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -190,15 +177,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
     }
 
-    // Оверлеи — top-level поверх каркаса. Material-предок даёт TextField'ам
-    // вью (Svelte-эквивалент — HTML-инфраструктура).
     return Material(
       color: th.bgCanvas,
       child: Stack(
         children: [
           Positioned.fill(child: shell),
-          const ContextMenu(),
-          const ImageLightbox(),
+          if (widget.includeGlobalOverlays) const ContextMenu(),
+          if (widget.includeGlobalOverlays) const ImageLightbox(),
           if (listPickerMediaId != null)
             ListPicker(
               key: _listPickerKey,
@@ -206,6 +191,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               isOpen: true,
               showTrigger: false,
               onClose: () => closeListPicker(ref),
+              onChanged: widget.onListsChanged,
               onCreateList: () => setState(() => _isCreateListOpen = true),
             ),
           if (_isCreateListOpen)
@@ -216,10 +202,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                 onSaved: () {
                   setState(() => _isCreateListOpen = false);
                   _listPickerKey.currentState?.refreshLists();
+                  widget.onListsChanged?.call();
                 },
               ),
             ),
-          const ToastContainer(),
+          if (widget.includeGlobalOverlays) const ToastContainer(),
         ],
       ),
     );

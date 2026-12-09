@@ -42,6 +42,10 @@ ResponseBody jsonBody(Object? json, [int status = 200]) =>
 class _NoopJobs extends JobsClientController {
   @override
   void connect() {}
+
+  @override
+  Future<void> refreshPendingMatches() async {}
+
   // disconnect НЕ переопределяется: таймеры задач (eviction/safety) обязаны
   // отменяться при teardown (ref.onDispose → disconnect).
 }
@@ -107,8 +111,8 @@ void main() {
     await pumpDropdown(tester);
     // Появился бейдж active «1».
     expect(find.text('1'), findsOneWidget);
-    // Safety-таймер задачи (70s) — прокачать, чтобы teardown был чистым.
-    await tester.pump(const Duration(seconds: 70));
+    container.read(jobsClientProvider.notifier).disconnect();
+    await tester.pump();
   });
 
   testWidgets('тап → поповер: очередь с прогрессом и статусом', (tester) async {
@@ -130,7 +134,8 @@ void main() {
       isTrue,
       reason: 'cancel(jobId) — запрос на отмену',
     );
-    await tester.pump(const Duration(seconds: 70));
+    container.read(jobsClientProvider.notifier).disconnect();
+    await tester.pump();
   });
 
   testWidgets('пустая очередь → empty + emptyHint', (tester) async {

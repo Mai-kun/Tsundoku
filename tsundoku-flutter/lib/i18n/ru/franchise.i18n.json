@@ -11,6 +11,12 @@
   "expandAll": "Развернуть всё",
   "collapseAll": "Свернуть всё",
   "characteristics": "Характеристики",
+  "partCount(param=count)": {
+    "one": "{count: num} часть",
+    "few": "{count: num} части",
+    "many": "{count: num} частей",
+    "other": "{count: num} части"
+  },
   "progressTitle": "Прогресс группы",
   "progressUnits": "Единицы прогресса",
   "titles": "Тайтлы",

@@ -11,6 +11,10 @@
   "expandAll": "Expand all",
   "collapseAll": "Collapse all",
   "characteristics": "Characteristics",
+  "partCount(param=count)": {
+    "one": "{count: num} part",
+    "other": "{count: num} parts"
+  },
   "progressTitle": "Group progress",
   "progressUnits": "Units tracked",
   "titles": "Titles",

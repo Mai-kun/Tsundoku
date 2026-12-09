@@ -1239,6 +1239,12 @@ class _Translations$franchise$ru extends Translations$franchise$en {
 	@override String get expandAll => 'Развернуть всё';
 	@override String get collapseAll => 'Свернуть всё';
 	@override String get characteristics => 'Характеристики';
+	@override String partCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: '${count} часть',
+		few: '${count} части',
+		many: '${count} частей',
+		other: '${count} части',
+	);
 	@override String get progressTitle => 'Прогресс группы';
 	@override String get progressUnits => 'Единицы прогресса';
 	@override String get titles => 'Тайтлы';
@@ -5601,6 +5607,7 @@ extension on TranslationsRu {
 			'franchise.expandAll' => 'Развернуть всё',
 			'franchise.collapseAll' => 'Свернуть всё',
 			'franchise.characteristics' => 'Характеристики',
+			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ),
 			'franchise.progressTitle' => 'Прогресс группы',
 			'franchise.progressUnits' => 'Единицы прогресса',
 			'franchise.titles' => 'Тайтлы',
@@ -5923,9 +5930,9 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.logout' => 'Выйти',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'Bearer-токен SocialLib (eyJ…)',
 			'importModal.mangalibAuth.manualTokenSave' => 'Сохранить токен',
-			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
 			'importModal.mangalibAuth.oneClickHint' => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Войти на lib.social',
 			'importModal.mangalibAuth.profileInputLabel' => 'ID пользователя или ссылка на профиль MangaLib',
@@ -6437,9 +6444,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.scopesValidationError' => 'Выберите хотя бы один раздел API.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Создать токен и привязать к профилю',
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
-			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'В профиле нет API-токена',
 			'settingsModal.apiTokens.title' => 'API и доступ',
@@ -6951,9 +6958,9 @@ extension on TranslationsRu {
 			'stats.taste.paradoxCompletion' => 'Завершение',
 			'stats.taste.paradoxDrop' => 'Дроп',
 			'stats.taste.paradoxTitle' => 'Парадокс жанров',
-			'stats.taste.personaBadge' => 'Архетип вкуса',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.personaBadge' => 'Архетип вкуса',
 			'stats.taste.personas.action_junkie.description' => 'В вашей библиотеке преобладают боевики, сёнэн и триллеры.',
 			'stats.taste.personas.action_junkie.title' => 'Адреналиновый искатель',
 			'stats.taste.personas.action_junkie.traits.0' => 'Высокий темп',

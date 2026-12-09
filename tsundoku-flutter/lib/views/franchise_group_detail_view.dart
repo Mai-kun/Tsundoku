@@ -20,16 +20,20 @@ import '../shared/api/franchises.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/platform/platform.dart';
+import '../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/index.dart';
 import '../shared/ui/button.dart';
 import '../shared/ui/confirm_dialog.dart';
 import '../shared/ui/lightbox.dart';
+import '../shared/ui/panel.dart';
 import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
+import '../widgets/media-detail/detail_tabs.dart';
+import '../widgets/media-detail/detail_types.dart' show SubTab;
 
 part '../features/franchises/group_detail_sections.dart';
 part '../features/franchises/group_detail_editor.dart';
@@ -440,56 +444,109 @@ class _FranchiseGroupDetailViewState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final group = _group;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _GroupToolbar(
-          t: t,
-          group: group,
-          tab: _tab,
-          busy: _busy.contains('group'),
-          onBack: widget.onBack,
-          onEdit: group == null ? null : () => unawaited(_editGroup(group)),
-          onUngroup: group == null ? null : () => unawaited(_ungroup()),
-          onTab: (tab) {
-            if (tab == _tab) return;
-            setState(() => _tab = tab);
-            widget.onTabChanged?.call(tab.name);
-          },
-        ),
-        Expanded(
-          child: group == null
-              ? _GroupLoadState(
-                  t: t,
-                  error: _loadError,
-                  onRetry: () => unawaited(_load()),
-                )
-              : TsundokuSmoothScrollView(
-                  key: ValueKey(_tab),
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1200),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_loadError != null)
-                            _GroupLoadState(
-                              t: t,
-                              error: _loadError,
-                              onRetry: () => unawaited(_load()),
-                            ),
-                          _buildTab(group, t),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
+          const SizedBox(height: 20),
+          Expanded(
+            child: switch (group) {
+              null when _loadError != null => _GroupLoadState(
+                t: t,
+                error: _loadError!,
+                onRetry: () => unawaited(_load()),
+              ),
+              null => const _GroupDetailColumns(
+                sidebar: _GroupSkeletonPoster(),
+                content: _GroupSkeletonContent(),
+              ),
+              _ => _GroupDetailColumns(
+                sidebar: _buildSidebar(group, t),
+                content: _buildContent(group, t),
+              ),
+            },
+          ),
+        ],
+      ),
     );
   }
+
+  Widget _buildSidebar(FranchiseDetails group, Translations t) => _GroupSidebar(
+    t: t,
+    group: group,
+    coverId: _viewedCoverId,
+    coverBusy: _busy.contains('cover'),
+    actionsBusy: _busy.contains('group'),
+    onCover: (id) => setState(() => _viewedCoverId = id),
+    onPrimaryCover: (id) => unawaited(
+      _write(
+        'cover',
+        (api, groupId) =>
+            api.updateFranchise(groupId, {'primaryCoverMediaId': id}),
+      ),
+    ),
+    onEdit: () => unawaited(_editGroup(group)),
+    onUngroup: () => unawaited(_ungroup()),
+  );
+
+  Widget _buildContent(FranchiseDetails group, Translations t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_loadError case final error?)
+        _GroupLoadState(t: t, error: error, onRetry: () => unawaited(_load())),
+      Text(
+        group.summary.title,
+        style: const TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.75,
+          height: 1.2,
+          color: Colors.white,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        t.franchise.partCount(count: group.summary.memberCount),
+        style: _numbers.copyWith(color: TsundokuTheme.of(context).textMuted),
+      ),
+      const SizedBox(height: 16),
+      _GroupSynopsisPanel(
+        t: t,
+        synopses: _availableSynopses(group),
+        expanded: _expandedSynopses ?? const {},
+        onToggle: (id) => setState(() {
+          final open = _expandedSynopses ??= {};
+          if (!open.remove(id)) open.add(id);
+        }),
+        onToggleAll: (all) => setState(() {
+          _expandedSynopses = all
+              ? _availableSynopses(group)
+                    .map((synopsis) => synopsis.mediaId)
+                    .toSet()
+              : {};
+        }),
+      ),
+      const SizedBox(height: 12),
+      DetailTabs(
+        active: SubTab.fromWire(_tab.name),
+        // The franchise has member progress. Episodes stay on member detail.
+        mediaType: '',
+        seasonProgress: null,
+        relatedCount: group.members.length,
+        galleryCount: group.gallery.length,
+        onSelect: (selection) {
+          final tab = _GroupTab.values.byName(selection.wire);
+          if (tab == _tab) return;
+          setState(() => _tab = tab);
+          widget.onTabChanged?.call(tab.name);
+        },
+      ),
+      const SizedBox(height: 24),
+      _buildTab(group, t),
+    ],
+  );
 
   Widget _buildTab(FranchiseDetails group, Translations t) => switch (_tab) {
     _GroupTab.overview => _buildOverview(group, t),
@@ -531,28 +588,14 @@ class _FranchiseGroupDetailViewState
     final localServer = ref.watch(
       serverConnectionsProvider.select((server) => server.isLocalServer),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        _GroupOverviewHeader(
-          t: t,
-          group: group,
-          coverId: _viewedCoverId,
-          coverBusy: _busy.contains('cover'),
-          onCover: (id) => setState(() => _viewedCoverId = id),
-          onPrimaryCover: (id) => unawaited(
-            _write(
-              'cover',
-              (api, groupId) =>
-                  api.updateFranchise(groupId, {'primaryCoverMediaId': id}),
-            ),
-          ),
-        ),
+    return _GroupOverviewColumns(
+      facts: _GroupQuickFacts(t: t, summary: group.summary),
+      main: [
         _GroupProgressPanel(
           t: t,
           progress: group.progress,
           unitLabel: _groupProgressUnitLabel(group.members, t),
+          isGame: group.summary.mediaType == 'game',
           members: group.memberProgress,
           busy: _busy,
           onOpen: widget.onOpenMember,
@@ -560,22 +603,6 @@ class _FranchiseGroupDetailViewState
             final member = memberById[progress.mediaId];
             if (member != null) unawaited(_step(member, progress, delta));
           },
-        ),
-        _GroupSynopsisPanel(
-          t: t,
-          synopses: _availableSynopses(group),
-          expanded: _expandedSynopses ?? const {},
-          onToggle: (id) => setState(() {
-            final open = _expandedSynopses ??= {};
-            if (!open.remove(id)) open.add(id);
-          }),
-          onToggleAll: (all) => setState(() {
-            _expandedSynopses = all
-                ? _availableSynopses(group)
-                      .map((synopsis) => synopsis.mediaId)
-                      .toSet()
-                : {};
-          }),
         ),
         _GroupRecords(
           t: t,
@@ -597,6 +624,9 @@ class _FranchiseGroupDetailViewState
               : null,
           onDownload: (entry) => unawaited(_useFile(entry, download: true)),
         ),
+      ],
+      aside: [
+        _GroupRatings(t: t, group: group),
         _GroupPeople(t: t, group: group),
       ],
     );

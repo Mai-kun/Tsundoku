@@ -15,10 +15,17 @@ List<FranchiseSynopsis> _availableSynopses(FranchiseDetails group) =>
 
 String _groupProgressValue(int current, int total, Translations t) {
   final value = formatNumber(current, t.locale);
-  return total > 0
-      ? '$value / ${formatNumber(total, t.locale)}'
-      : value;
+  return total > 0 ? '$value / ${formatNumber(total, t.locale)}' : value;
 }
+
+String _groupHours(int hours, Translations t) => t.detail.factsHours(
+  count: hours,
+  displayCount: formatNumber(hours, t.locale),
+);
+
+String _groupMinutes(int minutes, Translations t) => t.detail
+    .factsMinutes(minutes: minutes)
+    .replaceFirst('$minutes', formatNumber(minutes, t.locale));
 
 String _groupProgressUnitLabel(List<MediaItem> members, Translations t) {
   final labels = members
@@ -59,93 +66,206 @@ String _mediaTypeLabel(String type, Translations t) => switch (type) {
   _ => type,
 };
 
-class _GroupToolbar extends StatelessWidget {
-  const _GroupToolbar({
-    required this.t,
-    required this.group,
-    required this.tab,
-    required this.busy,
-    required this.onBack,
-    required this.onEdit,
-    required this.onUngroup,
-    required this.onTab,
-  });
+const _groupSidebarWidth = 288.0;
 
-  final Translations t;
-  final FranchiseDetails? group;
-  final _GroupTab tab;
-  final bool busy;
+class _GroupBack extends StatefulWidget {
+  const _GroupBack({required this.label, required this.onBack});
+
+  final String label;
   final VoidCallback onBack;
-  final VoidCallback? onEdit;
-  final VoidCallback? onUngroup;
-  final ValueChanged<_GroupTab> onTab;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      border: Border(
-        bottom: BorderSide(color: TsundokuTheme.of(context).borderSubtle),
-      ),
-    ),
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 10,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
+  State<_GroupBack> createState() => _GroupBackState();
+}
+
+class _GroupBackState extends State<_GroupBack> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = _hovered
+        ? Colors.white
+        : TsundokuTheme.of(context).textSecondary;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        splashFactory: NoSplash.splashFactory,
+        onTap: widget.onBack,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
           children: [
-            _GroupAction(
-              label: t.detail.backToLibrary,
-              icon: LucideIcons.arrowLeft,
-              onPressed: onBack,
+            Icon(LucideIcons.arrowLeft, size: 16, color: foreground),
+            Text(
+              widget.label.toUpperCase(),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .72,
+                color: foreground,
+              ),
             ),
-            if (group != null) ...[
-              _GroupAction(
-                label: t.franchise.editGrouping,
-                icon: LucideIcons.pencil,
-                onPressed: busy ? null : onEdit,
-              ),
-              _GroupAction(
-                label: t.franchise.ungroup,
-                icon: LucideIcons.unlink,
-                onPressed: busy ? null : onUngroup,
-              ),
-            ],
           ],
         ),
-        if (group != null && tab != _GroupTab.overview)
-          Text(
-            group!.summary.title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+class _GroupDetailColumns extends StatelessWidget {
+  const _GroupDetailColumns({required this.sidebar, required this.content});
+
+  final Widget sidebar;
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final sidebarRegion = KeyedSubtree(
+        key: const ValueKey('franchise-detail-sidebar'),
+        child: sidebar,
+      );
+      final contentRegion = KeyedSubtree(
+        key: const ValueKey('franchise-detail-content'),
+        child: content,
+      );
+      const bottomPadding = EdgeInsets.only(bottom: 24);
+      if (constraints.maxWidth < 1024) {
+        return TsundokuSmoothScrollView(
+          padding: bottomPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 24,
+            children: [sidebarRegion, contentRegion],
           ),
-        if (group != null)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final (item, label) in [
-                (_GroupTab.overview, t.detail.tabOverview),
-                (_GroupTab.gallery, t.detail.tabGallery),
-                (_GroupTab.related, t.detail.tabRelatedMedia),
-                (_GroupTab.recommendations, t.detail.tabRecommendations),
-              ])
-                Semantics(
-                  selected: tab == item,
-                  child: _GroupAction(
-                    label: label,
-                    variant: tab == item
-                        ? ButtonVariant.secondary
-                        : ButtonVariant.ghost,
-                    onPressed: () => onTab(item),
-                  ),
-                ),
-            ],
+        );
+      }
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 24,
+        children: [
+          SizedBox(
+            width: _groupSidebarWidth,
+            child: TsundokuSmoothScrollView(
+              padding: bottomPadding,
+              child: sidebarRegion,
+            ),
+          ),
+          Expanded(
+            child: TsundokuSmoothScrollView(
+              padding: bottomPadding,
+              child: contentRegion,
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _GroupSkeletonPoster extends StatelessWidget {
+  const _GroupSkeletonPoster();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _groupSidebarWidth),
+      child: AspectRatio(
+        aspectRatio: 2 / 3,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: TsundokuTheme.of(context).bgCard,
+            borderRadius: BorderRadius.circular(TsundokuPalette.radiusBox),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GroupSkeletonContent extends StatelessWidget {
+  const _GroupSkeletonContent();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        for (final (height, radius) in [
+          (36.0, 4.0),
+          (16.0, 4.0),
+          (160.0, 12.0),
+        ])
+          Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: theme.bgCard,
+              borderRadius: BorderRadius.circular(radius),
+            ),
           ),
       ],
-    ),
+    );
+  }
+}
+
+class _GroupOverviewColumns extends StatelessWidget {
+  const _GroupOverviewColumns({
+    required this.facts,
+    required this.main,
+    required this.aside,
+  });
+
+  final Widget facts;
+  final List<Widget> main;
+  final List<Widget> aside;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 20,
+    children: [
+      facts,
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final leftColumn = Column(
+            key: const ValueKey('franchise-overview-main'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: main,
+          );
+          final rightColumn = Column(
+            key: const ValueKey('franchise-overview-aside'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: aside,
+          );
+          if (constraints.maxWidth < 640) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [leftColumn, rightColumn],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              Expanded(child: leftColumn),
+              SizedBox(
+                width: (constraints.maxWidth / 2).clamp(320, 400),
+                child: rightColumn,
+              ),
+            ],
+          );
+        },
+      ),
+    ],
   );
 }
 
@@ -157,29 +277,23 @@ class _GroupLoadState extends StatelessWidget {
   });
 
   final Translations t;
-  final Object? error;
+  final Object error;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final error = this.error;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: error == null
-            ? Text(t.common.loading)
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [
-                  Text(t.franchise.loadingFailed),
-                  Text(
-                    errorMessage(error, t.locale),
-                    textAlign: TextAlign.center,
-                  ),
-                  _GroupAction(label: t.common.retry, onPressed: onRetry),
-                ],
-              ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Text(t.franchise.loadingFailed),
+            Text(errorMessage(error, t.locale), textAlign: TextAlign.center),
+            _GroupAction(label: t.common.retry, onPressed: onRetry),
+          ],
+        ),
       ),
     );
   }
@@ -192,6 +306,7 @@ class _GroupAction extends StatelessWidget {
     this.onPressed,
     this.iconOnly = false,
     this.variant = ButtonVariant.outline,
+    this.foreground,
   });
 
   final String label;
@@ -199,6 +314,7 @@ class _GroupAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool iconOnly;
   final ButtonVariant variant;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -214,157 +330,271 @@ class _GroupAction extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
-                if (icon != null) Icon(icon, size: 15),
+                if (icon != null) Icon(icon, size: 15, color: foreground),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: foreground == null
+                        ? null
+                        : TextStyle(color: foreground),
                   ),
                 ),
               ],
             ),
     );
-    return iconOnly ? Tooltip(message: label, child: visual) : visual;
+    return iconOnly
+        ? Tooltip(message: label, child: visual)
+        : IntrinsicWidth(child: visual);
   }
 }
 
 class _GroupSection extends StatelessWidget {
   const _GroupSection({
+    super.key,
     required this.title,
     required this.children,
     this.actions = const [],
+    this.icon,
   });
 
   final String title;
   final List<Widget> children;
   final List<Widget> actions;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = TsundokuTheme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        border: Border.all(color: theme.borderSubtle),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
+  Widget build(BuildContext context) => TsundokuPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (actions.isNotEmpty)
-                  Wrap(spacing: 6, runSpacing: 6, children: actions),
-              ],
-            ),
-            ...children,
+            _GroupSectionLabel(title: title, icon: icon),
+            if (actions.isNotEmpty)
+              Wrap(spacing: 6, runSpacing: 6, children: actions),
           ],
         ),
-      ),
-    );
-  }
+        ...children,
+      ],
+    ),
+  );
 }
 
-class _GroupOverviewHeader extends StatelessWidget {
-  const _GroupOverviewHeader({
+class _GroupSectionLabel extends StatelessWidget {
+  const _GroupSectionLabel({required this.title, this.icon});
+
+  final String title;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (icon != null)
+          Icon(icon, size: 16, color: TsundokuTheme.of(context).textMuted),
+        Flexible(
+          child: Text(
+            title.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .6,
+              color: Color(0xFFCBD5E1),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GroupSidebar extends StatelessWidget {
+  const _GroupSidebar({
     required this.t,
     required this.group,
     required this.coverId,
     required this.coverBusy,
+    required this.actionsBusy,
     required this.onCover,
     required this.onPrimaryCover,
+    required this.onEdit,
+    required this.onUngroup,
   });
 
   final Translations t;
   final FranchiseDetails group;
   final String? coverId;
   final bool coverBusy;
+  final bool actionsBusy;
   final ValueChanged<String> onCover;
   final ValueChanged<String> onPrimaryCover;
+  final VoidCallback onEdit;
+  final VoidCallback onUngroup;
 
   @override
   Widget build(BuildContext context) {
     final summary = group.summary;
     final theme = TsundokuTheme.of(context);
-    final content = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 24,
       children: [
-        Text(
-          summary.title,
-          style: const TextStyle(
-            fontSize: 30,
-            height: 1.15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: theme.borderStrong),
-              borderRadius: BorderRadius.circular(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _groupSidebarWidth),
+            child: _GroupCoverViewer(
+              t: t,
+              group: group,
+              coverId: coverId,
+              busy: coverBusy,
+              onCover: onCover,
+              onPrimaryCover: onPrimaryCover,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: Text(statusLabel(summary.completionStatus, t)),
-            ),
+          ),
+        ),
+        _GroupSidebarStatus(t: t, group: group),
+        _GroupSidebarPanel(
+          title: t.detail.historyTitle,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: _GroupFactList(
+            facts: [
+              (t.detail.startedLabel, detail.formatDate(summary.startedAt, t)),
+              (t.detail.endedLabel, detail.formatDate(summary.completedAt, t)),
+            ],
+          ),
+        ),
+        _GroupSidebarPanel(
+          title: t.detail.actionsTitle,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Column(
+            key: const ValueKey('franchise-group-actions'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              _GroupAction(
+                label: t.franchise.editGrouping,
+                icon: LucideIcons.pencil,
+                variant: ButtonVariant.ghost,
+                foreground: theme.textPrimary,
+                onPressed: actionsBusy ? null : onEdit,
+              ),
+              _GroupAction(
+                label: t.franchise.ungroup,
+                icon: LucideIcons.unlink,
+                variant: ButtonVariant.ghost,
+                foreground: theme.danger,
+                onPressed: actionsBusy ? null : onUngroup,
+              ),
+            ],
           ),
         ),
         _GroupCharacteristics(t: t, summary: summary),
-        _GroupRatings(t: t, group: group),
       ],
     );
-    final cover = _GroupCoverViewer(
-      t: t,
-      group: group,
-      coverId: coverId,
-      busy: coverBusy,
-      onCover: onCover,
-      onPrimaryCover: onPrimaryCover,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 630) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SizedBox(width: 210, child: cover),
+  }
+}
+
+class _GroupSidebarPanel extends StatelessWidget {
+  const _GroupSidebarPanel({
+    required this.title,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final String title;
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      _GroupSectionLabel(title: title),
+      TsundokuPanel(padding: padding, child: child),
+    ],
+  );
+}
+
+class _GroupSidebarStatus extends StatelessWidget {
+  const _GroupSidebarStatus({required this.t, required this.group});
+
+  final Translations t;
+  final FranchiseDetails group;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    final status = group.summary.completionStatus;
+    final colors = statusBadgeClasses(status);
+    final score = group.summary.userRating;
+    final ratingLabel = group.userRatingOverride == null
+        ? t.franchise.userAverage
+        : t.franchise.userOverride;
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            alignment: AlignmentDirectional.centerStart,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colors.border),
+              color: colors.background,
+            ),
+            child: Text(
+              statusLabel(status, t),
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
-              content,
-            ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 20,
-          children: [
-            SizedBox(width: 206, child: cover),
-            Expanded(child: content),
-          ],
-        );
-      },
+            ),
+          ),
+        ),
+        Tooltip(
+          message: ratingLabel,
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(
+              color: theme.bgSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: theme.borderSubtle),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                Icon(
+                  LucideIcons.star,
+                  size: 14,
+                  color: score == null
+                      ? theme.textMuted
+                      : const Color(0xFFFBBF24),
+                ),
+                Text(
+                  score?.toStringAsFixed(1) ?? '—',
+                  style: _numbers.copyWith(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -405,14 +635,15 @@ class _GroupCoverViewer extends StatelessWidget {
           aspectRatio: 2 / 3,
           child: _GroupImage(
             url: heroUrl,
-            width: 206,
-            height: 309,
+            width: _groupSidebarWidth,
+            height: _groupSidebarWidth * 1.5,
             label: selected?.title ?? group.summary.title,
           ),
         ),
         if (selected != null) ...[
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 8,
             children: [
               _GroupAction(
                 label: t.franchise.previousCover,
@@ -474,14 +705,17 @@ class _GroupCoverViewer extends StatelessWidget {
               },
             ),
           ),
-          _GroupAction(
-            label: primary
-                ? t.franchise.primaryCover
-                : t.franchise.markPrimaryCover,
-            icon: primary ? LucideIcons.check : LucideIcons.image,
-            onPressed: busy || primary
-                ? null
-                : () => onPrimaryCover(selected.mediaId),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _GroupAction(
+              label: primary
+                  ? t.franchise.primaryCover
+                  : t.franchise.markPrimaryCover,
+              icon: primary ? LucideIcons.check : LucideIcons.image,
+              onPressed: busy || primary
+                  ? null
+                  : () => onPrimaryCover(selected.mediaId),
+            ),
           ),
         ],
       ],
@@ -533,6 +767,13 @@ class _GroupImage extends StatelessWidget {
   }
 }
 
+String? _groupReleaseLabel(String releaseStatus, Translations t) =>
+    switch (releaseStatus.toUpperCase()) {
+      'RELEASING' || 'ONGOING' || 'ANNOUNCED' => t.detail.statusOngoing,
+      'FINISHED' || 'COMPLETED' => t.detail.statusFinished,
+      _ => null,
+    };
+
 class _GroupCharacteristics extends StatelessWidget {
   const _GroupCharacteristics({required this.t, required this.summary});
 
@@ -552,13 +793,7 @@ class _GroupCharacteristics extends StatelessWidget {
                 t['detail.mangaFormats.$format'] as String?) ??
             format,
     ];
-    final release = switch (summary.releaseStatus.toUpperCase()) {
-      'RELEASING' ||
-      'ONGOING' ||
-      'ANNOUNCED' => t.detail.releaseStatuses.releasing,
-      'FINISHED' || 'COMPLETED' => t.detail.releaseStatuses.finished,
-      _ => '—',
-    };
+    final theme = TsundokuTheme.of(context);
     final facts = [
       (
         t.detail.formatLabel,
@@ -566,25 +801,140 @@ class _GroupCharacteristics extends StatelessWidget {
       ),
       (t.franchise.startedAt, detail.formatDate(summary.startedAt, t)),
       (t.franchise.completedAt, detail.formatDate(summary.completedAt, t)),
-      (t.franchise.releaseStatus, release),
+      (
+        t.franchise.releaseStatus,
+        _groupReleaseLabel(summary.releaseStatus, t) ?? '—',
+      ),
       if (summary.totalEpisodes > 0)
         (t.detail.episodesLabel, '${summary.totalEpisodes}'),
       if (summary.totalChapters > 0)
         (t.detail.chaptersLabel, '${summary.totalChapters}'),
       if (summary.totalPages > 0)
         (t.detail.pagesLabel, '${summary.totalPages}'),
+      if (summary.mediaType == 'game' && summary.sumCurrent > 0)
+        (t.detail.hoursLabel, _groupHours(summary.sumCurrent, t)),
       if (summary.authors.isNotEmpty)
         (t.franchise.authors, summary.authors.join(' · ')),
-      if (genres.isNotEmpty) (t.detail.genresLabel, genres.join(' · ')),
     ];
-    return _GroupSection(
+    return _GroupSidebarPanel(
       title: t.franchise.characteristics,
-      children: [
-        for (final (label, value) in facts)
-          _GroupFact(label: label, value: value),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (genres.isNotEmpty) ...[
+            Text(
+              t.detail.genresLabel,
+              style: TextStyle(fontSize: 12, color: theme.textMuted),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final genre in genres) _GroupFactChip(text: genre),
+              ],
+            ),
+            Divider(height: 22, thickness: 1, color: theme.borderSubtle),
+          ],
+          _GroupFactList(facts: facts),
+        ],
+      ),
     );
   }
+}
+
+class _GroupQuickFacts extends StatelessWidget {
+  const _GroupQuickFacts({required this.t, required this.summary});
+
+  final Translations t;
+  final FranchiseSummary summary;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 8,
+    children: [
+      Text(
+        t.detail.quickFacts.toUpperCase(),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.68,
+          color: TsundokuTheme.of(context).textMuted,
+        ),
+      ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _GroupFactChip(text: _mediaTypeLabel(summary.mediaType, t)),
+          if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
+            _GroupFactChip(text: status),
+          if (summary.totalEpisodes > 0)
+            _GroupFactChip(
+              text: t.detail.factsEpisodes(count: summary.totalEpisodes),
+            ),
+          if (summary.totalChapters > 0)
+            _GroupFactChip(
+              text: t.detail.factsChapters(count: summary.totalChapters),
+            ),
+          if (summary.totalPages > 0)
+            _GroupFactChip(
+              text: t.detail.factsPages(count: summary.totalPages),
+            ),
+          if (summary.mediaType == 'game' && summary.sumCurrent > 0)
+            _GroupFactChip(text: _groupHours(summary.sumCurrent, t)),
+        ],
+      ),
+    ],
+  );
+}
+
+class _GroupFactChip extends StatelessWidget {
+  const _GroupFactChip({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: theme.bgSurface.withAlpha(153),
+        border: Border.all(color: theme.borderSubtle),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: _numbers.copyWith(color: theme.textMuted, fontSize: 12),
+      ),
+    );
+  }
+}
+
+class _GroupFactList extends StatelessWidget {
+  const _GroupFactList({required this.facts});
+
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (index, (label, value)) in facts.indexed) ...[
+        if (index > 0)
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: TsundokuTheme.of(context).borderSubtle,
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: _GroupFact(label: label, value: value),
+        ),
+      ],
+    ],
+  );
 }
 
 class _GroupFact extends StatelessWidget {
@@ -602,10 +952,20 @@ class _GroupFact extends StatelessWidget {
         flex: 2,
         child: Text(
           label,
-          style: TextStyle(color: TsundokuTheme.of(context).textSecondary),
+          style: TextStyle(
+            fontSize: 12,
+            color: TsundokuTheme.of(context).textMuted,
+          ),
         ),
       ),
-      Expanded(flex: 3, child: Text(value, style: _numbers)),
+      Expanded(
+        flex: 3,
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: _numbers.copyWith(fontSize: 12, fontWeight: FontWeight.w500),
+        ),
+      ),
     ],
   );
 }
@@ -640,6 +1000,7 @@ class _GroupProgressPanel extends StatelessWidget {
     required this.t,
     required this.progress,
     required this.unitLabel,
+    required this.isGame,
     required this.members,
     required this.busy,
     required this.onOpen,
@@ -649,6 +1010,7 @@ class _GroupProgressPanel extends StatelessWidget {
   final Translations t;
   final FranchiseProgress progress;
   final String unitLabel;
+  final bool isGame;
   final List<FranchiseMemberProgress> members;
   final Set<String> busy;
   final ValueChanged<String> onOpen;
@@ -665,110 +1027,115 @@ class _GroupProgressPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
     final ratio = progress.sumTotal > 0
         ? (progress.sumCurrent / progress.sumTotal).clamp(0.0, 1.0)
         : progress.totalMembers > 0
         ? (progress.completedMembers / progress.totalMembers).clamp(0.0, 1.0)
         : 0.0;
-    return _GroupSection(
-      title: t.franchise.progressTitle,
-      children: [
-        Row(
-          spacing: 16,
-          children: [
-            SizedBox.square(
-              dimension: 54,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: CircularProgressIndicator(
-                      value: ratio,
-                      strokeWidth: 4,
-                    ),
-                  ),
-                  Text(
-                    '${(ratio * 100).round()}%',
-                    style: _numbers.copyWith(fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(
-                    t.franchise.membersCompleted(
-                      current: progress.completedMembers,
-                      total: progress.totalMembers,
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        '$unitLabel · ${_groupProgressValue(progress.sumCurrent, progress.sumTotal, t)}',
-                        style: _numbers,
-                      ),
-                      Tooltip(
-                        message: t.franchise.timeSpent,
-                        child: Text(
-                          t.detail.factsMinutes(
-                            minutes: progress.totalTimeMinutes.round(),
-                          ),
-                          style: _numbers,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (members.isNotEmpty)
+    final minutes = progress.totalTimeMinutes.round();
+    final totalLabel = [
+      if (isGame)
+        _groupHours(progress.sumCurrent, t)
+      else
+        '$unitLabel · ${_groupProgressValue(progress.sumCurrent, progress.sumTotal, t)}',
+      if (minutes > 0) _groupMinutes(minutes, t),
+    ].join(' · ');
+    return TsundokuPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
           Row(
-            spacing: 3,
+            spacing: 16,
             children: [
-              for (final (index, member) in members.indexed)
-                Expanded(
-                  flex: member.totalProgress.clamp(1, 100000),
-                  child: Tooltip(
-                    key: ValueKey(
-                      'franchise-progress-segment-${member.mediaId}',
+              SizedBox.square(
+                dimension: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: CircularProgressIndicator(
+                        value: ratio,
+                        strokeWidth: 5,
+                        strokeCap: StrokeCap.round,
+                        color: theme.accent,
+                        backgroundColor: theme.borderSubtle,
+                      ),
                     ),
-                    message:
-                        '${member.title} · ${_groupProgressValue(member.currentProgress, member.totalProgress, t)}',
-                    child: LinearProgressIndicator(
-                      borderRadius: BorderRadius.circular(3),
-                      minHeight: 8,
-                      color: _colors[index % _colors.length],
-                      backgroundColor: _colors[index % _colors.length]
-                          .withValues(alpha: .28),
-                      value: member.totalProgress > 0
-                          ? (member.currentProgress / member.totalProgress)
-                                .clamp(0.0, 1.0)
-                          : member.completionStatus == MediaStatus.completed
-                          ? 1
-                          : 0,
+                    Text(
+                      '${(ratio * 100).round()}%',
+                      style: _numbers.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    _GroupSectionLabel(title: t.franchise.progressTitle),
+                    Text(
+                      t.franchise.membersCompleted(
+                        current: progress.completedMembers,
+                        total: progress.totalMembers,
+                      ),
+                    ),
+                    Tooltip(
+                      message: t.franchise.timeSpent,
+                      child: Text(totalLabel, style: _numbers),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-        for (final (index, member) in members.indexed)
-          _GroupMemberProgressRow(
-            t: t,
-            progress: member,
-            color: _colors[index % _colors.length],
-            busy: busy.contains(member.mediaId),
-            onOpen: () => onOpen(member.mediaId),
-            onStep: (delta) => onStep(member, delta),
-          ),
-      ],
+          if (members.isNotEmpty)
+            Row(
+              spacing: 3,
+              children: [
+                for (final (index, member) in members.indexed)
+                  Expanded(
+                    flex: member.totalProgress.clamp(1, 100000),
+                    child: Tooltip(
+                      key: ValueKey(
+                        'franchise-progress-segment-${member.mediaId}',
+                      ),
+                      message:
+                          '${member.title} · ${_groupProgressValue(member.currentProgress, member.totalProgress, t)}',
+                      child: LinearProgressIndicator(
+                        borderRadius: BorderRadius.circular(3),
+                        minHeight: 10,
+                        color: _colors[index % _colors.length],
+                        backgroundColor: _colors[index % _colors.length]
+                            .withValues(alpha: .28),
+                        value: member.totalProgress > 0
+                            ? (member.currentProgress / member.totalProgress)
+                                  .clamp(0.0, 1.0)
+                            : member.completionStatus == MediaStatus.completed
+                            ? 1
+                            : 0,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          for (final (index, member) in members.indexed)
+            _GroupMemberProgressRow(
+              t: t,
+              progress: member,
+              color: _colors[index % _colors.length],
+              busy: busy.contains(member.mediaId),
+              onOpen: () => onOpen(member.mediaId),
+              onStep: (delta) => onStep(member, delta),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -977,6 +1344,7 @@ class _GroupRelated extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GroupSection(
+    key: const ValueKey('franchise-related-members'),
     title: t.detail.tabRelatedMedia,
     children: [
       for (final member in members)
@@ -1021,6 +1389,7 @@ class _GroupRecommendations extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GroupSection(
+    key: const ValueKey('franchise-recommendation-items'),
     title: t.detail.tabRecommendations,
     children: [
       if (recommendations.isEmpty) Text(t.detail.noRecommendations),
@@ -1144,6 +1513,7 @@ class _GroupFiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _GroupSection(
     title: t.detail.filesTitle,
+    icon: LucideIcons.paperclip,
     children: [
       if (files.isEmpty) Text(t.franchise.noFiles),
       for (final entry in files)
@@ -1215,10 +1585,11 @@ class _GroupPeople extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth < 400
+            final width = constraints.maxWidth < 260
                 ? constraints.maxWidth
                 : (constraints.maxWidth - 10) / 2;
             return Wrap(
+              key: const ValueKey('franchise-staff-grid'),
               spacing: 10,
               runSpacing: 10,
               children: [
@@ -1242,12 +1613,14 @@ class _GroupPeople extends StatelessWidget {
                               Text(
                                 name,
                                 style: const TextStyle(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
                                 roles.join(' · '),
                                 style: TextStyle(
+                                  fontSize: 12,
                                   color: TsundokuTheme.of(context)
                                       .textSecondary,
                                 ),

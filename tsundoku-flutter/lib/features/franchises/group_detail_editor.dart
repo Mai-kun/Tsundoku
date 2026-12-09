@@ -35,29 +35,8 @@ class _GroupRecords extends StatelessWidget {
       spacing: 16,
       children: [
         _GroupSection(
-          title: t.detail.yourNotes,
-          actions: [
-            _GroupAction(
-              label: t.franchise.addNote,
-              icon: LucideIcons.plus,
-              onPressed: onAddNote,
-            ),
-          ],
-          children: [
-            if (group.notes.isEmpty) Text(t.detail.notesHint),
-            for (final note in group.notes)
-              _GroupRecord(
-                title: note.memberTitle,
-                text: note.notes,
-                editLabel: t.franchise.editNote,
-                deleteLabel: t.common.delete,
-                onEdit: () => onEditNote(note),
-                onDelete: () => onDeleteNote(note),
-              ),
-          ],
-        ),
-        _GroupSection(
           title: t.detail.quotesTitle,
+          icon: LucideIcons.quote,
           actions: [
             _GroupAction(
               label: t.detail.quotesAdd,
@@ -93,6 +72,29 @@ class _GroupRecords extends StatelessWidget {
                           : () => onDeleteQuote(entry),
                     ),
                 ],
+              ),
+          ],
+        ),
+        _GroupSection(
+          title: t.detail.yourNotes,
+          icon: LucideIcons.bookOpen,
+          actions: [
+            _GroupAction(
+              label: t.franchise.addNote,
+              icon: LucideIcons.plus,
+              onPressed: onAddNote,
+            ),
+          ],
+          children: [
+            if (group.notes.isEmpty) Text(t.detail.notesHint),
+            for (final note in group.notes)
+              _GroupRecord(
+                title: note.memberTitle,
+                text: note.notes,
+                editLabel: t.franchise.editNote,
+                deleteLabel: t.common.delete,
+                onEdit: () => onEditNote(note),
+                onDelete: () => onDeleteNote(note),
               ),
           ],
         ),

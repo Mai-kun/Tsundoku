@@ -2227,6 +2227,12 @@ class Translations$franchise$en {
 	/// en: 'Characteristics'
 	String get characteristics => 'Characteristics';
 
+	/// en: '(one) {{count: num} part} (other) {{count: num} parts}'
+	String partCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} part',
+		other: '${count} parts',
+	);
+
 	/// en: 'Group progress'
 	String get progressTitle => 'Group progress';
 
@@ -9890,6 +9896,7 @@ extension on Translations {
 			'franchise.expandAll' => 'Expand all',
 			'franchise.collapseAll' => 'Collapse all',
 			'franchise.characteristics' => 'Characteristics',
+			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ),
 			'franchise.progressTitle' => 'Group progress',
 			'franchise.progressUnits' => 'Units tracked',
 			'franchise.titles' => 'Titles',
@@ -10212,9 +10219,9 @@ extension on Translations {
 			'importModal.mangalibAuth.logout' => 'Sign out',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'SocialLib bearer token (eyJ…)',
 			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
-			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
 			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
 			'importModal.mangalibAuth.openLoginPage' => 'Sign in at lib.social',
 			'importModal.mangalibAuth.profileInputLabel' => 'MangaLib user ID or profile URL',
@@ -10726,9 +10733,9 @@ extension on Translations {
 			'settingsModal.apiTokens.scopesValidationError' => 'Select at least one API section.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Create token and bind to profile',
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
-			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.',
 			'settingsModal.apiTokens.selfLockoutTitle' => 'No API token in active profile',
 			'settingsModal.apiTokens.title' => 'API & Access',
@@ -11240,9 +11247,9 @@ extension on Translations {
 			'stats.taste.paradoxCompletion' => 'Completion',
 			'stats.taste.paradoxDrop' => 'Dropped',
 			'stats.taste.paradoxTitle' => 'Genre paradox',
-			'stats.taste.personaBadge' => 'Taste archetype',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.personaBadge' => 'Taste archetype',
 			'stats.taste.personas.action_junkie.description' => 'Action, shounen, and thriller titles make up the core of your library.',
 			'stats.taste.personas.action_junkie.title' => 'Action Junkie',
 			'stats.taste.personas.action_junkie.traits.0' => 'High tempo',

@@ -132,6 +132,11 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 		zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}',
 	);
 
+	@override String candidateCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: '${count} вар.',
+		other: '${count} вар.',
+	);
+
 	/// Button in the review modal to select a matching external candidate
 	@override String get choose => 'Выбрать';
 
@@ -157,6 +162,7 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	@override String get gotoReview => 'Перейти к выбору →';
 	@override String get hotkeysHint => '1–4 — выбрать · S или Space — пропустить · Delete — удалить';
 	@override String get keepAll => 'Оставить все как есть';
+	@override String get keepAllHelp => 'Оставить все тайтлы без привязки';
 	@override String get keepAsIs => 'Оставить как есть';
 
 	/// Toast shown after leaving {count} ambiguous titles unlinked
@@ -170,7 +176,7 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 
 	@override String get listSearchPlaceholder => 'Поиск по списку…';
 
-	/// Similarity percentage badge on a candidate match card ({score})
+	/// Similarity percentage badge on a candidate match row ({score})
 	@override String matchScore({required num score}) => '${score}% совпадение';
 
 	@override String get noCandidates => 'Точных совпадений не найдено. Воспользуйтесь кнопкой «Найти вручную» или оставьте запись как есть.';
@@ -187,8 +193,6 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 		zero: 'Требуют уточнения: ${count}',
 	);
 
-	@override String get pendingShort => 'тайтлов';
-
 	/// Task queue progress text showing completed {current} out of {total} items
 	@override String progress({required num current, required num total}) => 'Прогресс: ${current} / ${total}';
 
@@ -200,7 +204,8 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	/// Estimated minutes remaining for a background enrichment job ({min})
 	@override String remainingMin({required num min}) => '~${min} мин. осталось';
 
-	@override String get resolveAllPriority => 'Выбрать все по приоритету';
+	@override String get resolveAllPriority => 'Авто-выбор по приоритету';
+	@override String resolveAllPriorityHelp({required num score}) => 'Автоматически привязать совпадения с оценкой от ${score}%';
 	@override String get resolvedAsyncToast => 'Выбор сохранен. Данные обновляются в фоне.';
 
 	/// Toast summarizing bulk auto-resolution: {applied} matched, {skipped} weak matches skipped
@@ -215,7 +220,6 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	/// Toast confirming that {title} was linked to the selected source
 	@override String resolvedToast({required String title}) => '«${title}» привязан к выбранному источнику.';
 
-	@override String get reviewIntro => 'Для этих тайтлов найдено несколько похожих вариантов или нет 100% уверенности. Выберите правильное совпадение или оставьте запись без привязки.';
 	@override String get searchPlaceholder => 'Поиск по названию или вставьте прямую ссылку (AniList, Shikimori, MangaDex...)';
 	@override String get skipNext => 'Пропустить (следующий)';
 	@override String get suggestions => 'Результаты ручного поиска';
@@ -4295,6 +4299,7 @@ extension on TranslationsRu {
 			'activity.resetReady' => 'Сброс готов',
 			'activity.syncing' => 'Синхронизация',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
+			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} вар.', other: '${count} вар.', ),
 			'backgroundJobs.choose' => 'Выбрать',
 			'backgroundJobs.close' => 'Закрыть',
 			'backgroundJobs.delete' => 'Удалить',
@@ -4309,6 +4314,7 @@ extension on TranslationsRu {
 			'backgroundJobs.gotoReview' => 'Перейти к выбору →',
 			'backgroundJobs.hotkeysHint' => '1–4 — выбрать · S или Space — пропустить · Delete — удалить',
 			'backgroundJobs.keepAll' => 'Оставить все как есть',
+			'backgroundJobs.keepAllHelp' => 'Оставить все тайтлы без привязки',
 			'backgroundJobs.keepAsIs' => 'Оставить как есть',
 			'backgroundJobs.keptToast' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Оставлено без привязки ${count} тайтла.', many: 'Оставлено без привязки ${count} тайтлов.', one: 'Оставлен без привязки ${count} тайтл.', other: 'Оставлено без привязки ${count} тайтла.', zero: 'Тайтлов оставлено без привязки: ${count}.', ), 
 			'backgroundJobs.listSearchPlaceholder' => 'Поиск по списку…',
@@ -4318,16 +4324,15 @@ extension on TranslationsRu {
 			'backgroundJobs.openProcesses' => 'Открыть фоновые процессы',
 			'backgroundJobs.openWindow' => 'Открыть окно процессов',
 			'backgroundJobs.pendingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Требуют уточнения: ${count}', many: 'Требуют уточнения: ${count}', one: 'Требует уточнения: ${count}', other: 'Требуют уточнения: ${count}', zero: 'Требуют уточнения: ${count}', ), 
-			'backgroundJobs.pendingShort' => 'тайтлов',
 			'backgroundJobs.progress' => ({required num current, required num total}) => 'Прогресс: ${current} / ${total}',
 			'backgroundJobs.progressPercentFailed' => ({required String percent}) => 'Ошибка · ${percent}%',
 			'backgroundJobs.refineBadge' => 'Уточнить',
 			'backgroundJobs.remainingMin' => ({required num min}) => '~${min} мин. осталось',
-			'backgroundJobs.resolveAllPriority' => 'Выбрать все по приоритету',
+			'backgroundJobs.resolveAllPriority' => 'Авто-выбор по приоритету',
+			'backgroundJobs.resolveAllPriorityHelp' => ({required num score}) => 'Автоматически привязать совпадения с оценкой от ${score}%',
 			'backgroundJobs.resolvedAsyncToast' => 'Выбор сохранен. Данные обновляются в фоне.',
 			'backgroundJobs.resolvedByPriorityToast' => ({required num applied, required num skipped}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(applied, few: 'Автоматически применено ${applied} совпадения. Пропущено тайтлов со слабыми совпадениями: ${skipped}.', many: 'Автоматически применено ${applied} совпадений. Пропущено тайтлов со слабыми совпадениями: ${skipped}.', one: 'Автоматически применено ${applied} совпадение. Пропущено тайтлов со слабыми совпадениями: ${skipped}.', other: 'Автоматически применено ${applied} совпадения. Пропущено тайтлов со слабыми совпадениями: ${skipped}.', zero: 'Автоматически применено 0 совпадений. Пропущено тайтлов со слабыми совпадениями: ${skipped}.', ), 
 			'backgroundJobs.resolvedToast' => ({required String title}) => '«${title}» привязан к выбранному источнику.',
-			'backgroundJobs.reviewIntro' => 'Для этих тайтлов найдено несколько похожих вариантов или нет 100% уверенности. Выберите правильное совпадение или оставьте запись без привязки.',
 			'backgroundJobs.searchPlaceholder' => 'Поиск по названию или вставьте прямую ссылку (AniList, Shikimori, MangaDex...)',
 			'backgroundJobs.skipNext' => 'Пропустить (следующий)',
 			'backgroundJobs.suggestions' => 'Результаты ручного поиска',
@@ -4785,9 +4790,9 @@ extension on TranslationsRu {
 			'detail.source' => 'Источник данных',
 			'detail.starAria' => ({required num score}) => 'Поставить оценку ${score}',
 			'detail.startDateLabel' => 'Дата начала',
-			'detail.startedLabel' => 'Начало',
 			_ => null,
 		} ?? switch (path) {
+			'detail.startedLabel' => 'Начало',
 			'detail.statusAnnounced' => 'Анонс',
 			'detail.statusFinished' => 'Завершён',
 			'detail.statusOngoing' => 'Онгоинг',
@@ -5299,9 +5304,9 @@ extension on TranslationsRu {
 			'importModal.preview.hintOnlyCompletedMixed' => 'По умолчанию отмечены завершённые тайтлы. Остальное добавьте вручную.',
 			'importModal.preview.statuses.game.inProgress' => 'Играю',
 			'importModal.preview.statuses.game.completed' => 'Пройдено',
-			'importModal.preview.statuses.game.planned' => 'В планах',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.preview.statuses.game.planned' => 'В планах',
 			'importModal.preview.statuses.game.onHold' => 'Отложено',
 			'importModal.preview.statuses.game.dropped' => 'Брошено',
 			'importModal.preview.statuses.video.inProgress' => 'Смотрю',
@@ -5813,9 +5818,9 @@ extension on TranslationsRu {
 			'sort.shortCriteria.createdAt' => 'Добавлено',
 			'sort.shortCriteria.progress' => 'Прогресс',
 			'staleTriage.actionDrop' => 'Бросить',
-			'staleTriage.actionFocus' => 'В фокус',
 			_ => null,
 		} ?? switch (path) {
+			'staleTriage.actionFocus' => 'В фокус',
 			'staleTriage.actionOnHold' => 'На паузу',
 			'staleTriage.actionToPlanned' => 'В планы',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Без активности: ${days} дн. (с ${date})',
@@ -6327,9 +6332,9 @@ extension on TranslationsRu {
 			'views.smartUnitMinutes' => 'мин.',
 			'views.smartUnitPages' => 'стр.',
 			'views.smartYearFrom' => 'Год от',
-			'views.smartYearTo' => 'Год до',
 			_ => null,
 		} ?? switch (path) {
+			'views.smartYearTo' => 'Год до',
 			'views.statusPrefix' => 'Статус:',
 			'views.storageMigrate' => 'Перенести текущую базу и обложки',
 			'views.storageTitle' => 'Где хранить данные?',

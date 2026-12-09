@@ -172,6 +172,12 @@ class Translations$backgroundJobs$en {
 		zero: 'No titles require match verification',
 	);
 
+	/// en: '(one) {{count: num} option} (other) {{count: num} options}'
+	String candidateCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} option',
+		other: '${count} options',
+	);
+
 	/// Button in the review modal to select a matching external candidate
 	///
 	/// en: 'Choose'
@@ -224,6 +230,9 @@ class Translations$backgroundJobs$en {
 	/// en: 'Keep all as is'
 	String get keepAll => 'Keep all as is';
 
+	/// en: 'Leave all titles unlinked'
+	String get keepAllHelp => 'Leave all titles unlinked';
+
 	/// en: 'Keep as is'
 	String get keepAsIs => 'Keep as is';
 
@@ -239,7 +248,7 @@ class Translations$backgroundJobs$en {
 	/// en: 'Search the list…'
 	String get listSearchPlaceholder => 'Search the list…';
 
-	/// Similarity percentage badge on a candidate match card ({score})
+	/// Similarity percentage badge on a candidate match row ({score})
 	///
 	/// en: '{score: num}% match'
 	String matchScore({required num score}) => '${score}% match';
@@ -265,9 +274,6 @@ class Translations$backgroundJobs$en {
 		zero: 'Needs review: ${count}',
 	);
 
-	/// en: 'titles'
-	String get pendingShort => 'titles';
-
 	/// Task queue progress text showing completed {current} out of {total} items
 	///
 	/// en: 'Progress: {current: num} / {total: num}'
@@ -286,8 +292,11 @@ class Translations$backgroundJobs$en {
 	/// en: '~{min: num} min remaining'
 	String remainingMin({required num min}) => '~${min} min remaining';
 
-	/// en: 'Pick all by priority'
-	String get resolveAllPriority => 'Pick all by priority';
+	/// en: 'Auto-pick by priority'
+	String get resolveAllPriority => 'Auto-pick by priority';
+
+	/// en: 'Automatically link matches scoring {score: num}% or higher'
+	String resolveAllPriorityHelp({required num score}) => 'Automatically link matches scoring ${score}% or higher';
 
 	/// en: 'Choice saved. Data refreshes in the background.'
 	String get resolvedAsyncToast => 'Choice saved. Data refreshes in the background.';
@@ -305,9 +314,6 @@ class Translations$backgroundJobs$en {
 	///
 	/// en: '"{title: String}" was linked to the chosen source.'
 	String resolvedToast({required String title}) => '"${title}" was linked to the chosen source.';
-
-	/// en: 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.'
-	String get reviewIntro => 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.';
 
 	/// en: 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)'
 	String get searchPlaceholder => 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)';
@@ -7833,6 +7839,7 @@ extension on Translations {
 			'activity.resetReady' => 'Reset ready',
 			'activity.syncing' => 'Syncing',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
+			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} option', other: '${count} options', ),
 			'backgroundJobs.choose' => 'Choose',
 			'backgroundJobs.close' => 'Close',
 			'backgroundJobs.delete' => 'Delete',
@@ -7847,6 +7854,7 @@ extension on Translations {
 			'backgroundJobs.gotoReview' => 'Go to review →',
 			'backgroundJobs.hotkeysHint' => '1–4 — choose · S or Space — skip · Delete — delete',
 			'backgroundJobs.keepAll' => 'Keep all as is',
+			'backgroundJobs.keepAllHelp' => 'Leave all titles unlinked',
 			'backgroundJobs.keepAsIs' => 'Keep as is',
 			'backgroundJobs.keptToast' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title left unlinked.', other: '${count} titles left unlinked.', zero: 'No titles left unlinked.', ), 
 			'backgroundJobs.listSearchPlaceholder' => 'Search the list…',
@@ -7856,16 +7864,15 @@ extension on Translations {
 			'backgroundJobs.openProcesses' => 'Open background processes',
 			'backgroundJobs.openWindow' => 'Open processes window',
 			'backgroundJobs.pendingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Needs review: ${count}', other: 'Needs review: ${count}', zero: 'Needs review: ${count}', ), 
-			'backgroundJobs.pendingShort' => 'titles',
 			'backgroundJobs.progress' => ({required num current, required num total}) => 'Progress: ${current} / ${total}',
 			'backgroundJobs.progressPercentFailed' => ({required String percent}) => 'Failed · ${percent}%',
 			'backgroundJobs.refineBadge' => 'Review',
 			'backgroundJobs.remainingMin' => ({required num min}) => '~${min} min remaining',
-			'backgroundJobs.resolveAllPriority' => 'Pick all by priority',
+			'backgroundJobs.resolveAllPriority' => 'Auto-pick by priority',
+			'backgroundJobs.resolveAllPriorityHelp' => ({required num score}) => 'Automatically link matches scoring ${score}% or higher',
 			'backgroundJobs.resolvedAsyncToast' => 'Choice saved. Data refreshes in the background.',
 			'backgroundJobs.resolvedByPriorityToast' => ({required num applied, required num skipped}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(applied, one: 'Applied ${applied} match automatically. Skipped titles with weak matches: ${skipped}.', other: 'Applied ${applied} matches automatically. Skipped titles with weak matches: ${skipped}.', zero: 'Applied 0 matches automatically. Skipped titles with weak matches: ${skipped}.', ), 
 			'backgroundJobs.resolvedToast' => ({required String title}) => '"${title}" was linked to the chosen source.',
-			'backgroundJobs.reviewIntro' => 'Several similar options were found for these titles, or there is no full confidence. Pick the correct match or leave the entry unlinked.',
 			'backgroundJobs.searchPlaceholder' => 'Search by title or paste direct link (AniList, Shikimori, MangaDex...)',
 			'backgroundJobs.skipNext' => 'Skip (next)',
 			'backgroundJobs.suggestions' => 'Manual search results',
@@ -8323,9 +8330,9 @@ extension on Translations {
 			'detail.source' => 'Data source',
 			'detail.starAria' => ({required num score}) => 'Rate ${score}',
 			'detail.startDateLabel' => 'Start date',
-			'detail.startedLabel' => 'Started',
 			_ => null,
 		} ?? switch (path) {
+			'detail.startedLabel' => 'Started',
 			'detail.statusAnnounced' => 'Announced',
 			'detail.statusFinished' => 'Finished',
 			'detail.statusOngoing' => 'Ongoing',
@@ -8837,9 +8844,9 @@ extension on Translations {
 			'importModal.preview.hintOnlyCompletedMixed' => 'Completed titles are checked by default. Add the rest manually.',
 			'importModal.preview.statuses.game.inProgress' => 'Playing',
 			'importModal.preview.statuses.game.completed' => 'Completed',
-			'importModal.preview.statuses.game.planned' => 'Plan to play',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.preview.statuses.game.planned' => 'Plan to play',
 			'importModal.preview.statuses.game.onHold' => 'On hold',
 			'importModal.preview.statuses.game.dropped' => 'Dropped',
 			'importModal.preview.statuses.video.inProgress' => 'Watching',
@@ -9351,9 +9358,9 @@ extension on Translations {
 			'sort.shortCriteria.createdAt' => 'Added',
 			'sort.shortCriteria.progress' => 'Progress',
 			'staleTriage.actionDrop' => 'Drop',
-			'staleTriage.actionFocus' => 'Focus',
 			_ => null,
 		} ?? switch (path) {
+			'staleTriage.actionFocus' => 'Focus',
 			'staleTriage.actionOnHold' => 'Pause',
 			'staleTriage.actionToPlanned' => 'To Planned',
 			'staleTriage.daysInactive' => ({required num days, required String date}) => '⏱ Inactive: ${days} d (since ${date})',
@@ -9865,9 +9872,9 @@ extension on Translations {
 			'views.smartUnitMinutes' => 'min',
 			'views.smartUnitPages' => 'pp.',
 			'views.smartYearFrom' => 'Year from',
-			'views.smartYearTo' => 'Year to',
 			_ => null,
 		} ?? switch (path) {
+			'views.smartYearTo' => 'Year to',
 			'views.statusPrefix' => 'Status:',
 			'views.storageMigrate' => 'Migrate existing database and covers',
 			'views.storageTitle' => 'Where to store data?',

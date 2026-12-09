@@ -7,6 +7,10 @@
     "other": "Найдено {count: num} тайтла, где алгоритм сомневается в точном совпадении",
     "zero": "Найдено тайтлов, где алгоритм сомневается в точном совпадении: {count: num}"
   },
+  "candidateCount(param=count)": {
+    "one": "{count: num} вар.",
+    "other": "{count: num} вар."
+  },
   "@choose": "Button in the review modal to select a matching external candidate",
   "choose": "Выбрать",
   "@close": "Close button on the background jobs modal",
@@ -26,6 +30,7 @@
   "gotoReview": "Перейти к выбору →",
   "hotkeysHint": "1–4 — выбрать · S или Space — пропустить · Delete — удалить",
   "keepAll": "Оставить все как есть",
+  "keepAllHelp": "Оставить все тайтлы без привязки",
   "keepAsIs": "Оставить как есть",
   "@keptToast": "Toast shown after leaving {count} ambiguous titles unlinked",
   "keptToast(param=count)": {
@@ -36,7 +41,7 @@
     "zero": "Тайтлов оставлено без привязки: {count: num}."
   },
   "listSearchPlaceholder": "Поиск по списку…",
-  "@matchScore": "Similarity percentage badge on a candidate match card ({score})",
+  "@matchScore": "Similarity percentage badge on a candidate match row ({score})",
   "matchScore": "{score: num}% совпадение",
   "noCandidates": "Точных совпадений не найдено. Воспользуйтесь кнопкой «Найти вручную» или оставьте запись как есть.",
   "noListResults": "Ничего не найдено",
@@ -50,7 +55,6 @@
     "other": "Требуют уточнения: {count: num}",
     "zero": "Требуют уточнения: {count: num}"
   },
-  "pendingShort": "тайтлов",
   "@progress": "Task queue progress text showing completed {current} out of {total} items",
   "progress": "Прогресс: {current: num} / {total: num}",
   "@progressPercentFailed": "Failed job percentage indicator ({percent})",
@@ -58,7 +62,8 @@
   "refineBadge": "Уточнить",
   "@remainingMin": "Estimated minutes remaining for a background enrichment job ({min})",
   "remainingMin": "~{min: num} мин. осталось",
-  "resolveAllPriority": "Выбрать все по приоритету",
+  "resolveAllPriority": "Авто-выбор по приоритету",
+  "resolveAllPriorityHelp": "Автоматически привязать совпадения с оценкой от {score: num}%",
   "resolvedAsyncToast": "Выбор сохранен. Данные обновляются в фоне.",
   "@resolvedByPriorityToast": "Toast summarizing bulk auto-resolution: {applied} matched, {skipped} weak matches skipped",
   "resolvedByPriorityToast(param=applied)": {
@@ -70,7 +75,6 @@
   },
   "@resolvedToast": "Toast confirming that {title} was linked to the selected source",
   "resolvedToast": "«{title: String}» привязан к выбранному источнику.",
-  "reviewIntro": "Для этих тайтлов найдено несколько похожих вариантов или нет 100% уверенности. Выберите правильное совпадение или оставьте запись без привязки.",
   "searchPlaceholder": "Поиск по названию или вставьте прямую ссылку (AniList, Shikimori, MangaDex...)",
   "skipNext": "Пропустить (следующий)",
   "suggestions": "Результаты ручного поиска",

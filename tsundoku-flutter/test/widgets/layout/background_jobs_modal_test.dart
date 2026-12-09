@@ -108,16 +108,19 @@ void main() {
     container.read(jobsClientProvider.notifier).setPendingMatchesForTest(matches);
   }
 
-  Future<void> pumpModal(WidgetTester tester) async {
-    // Канонический desktop-вьюпорт (golden-эталон 1440×900 @ dpr 1.0):
-    // review-раскладка md/xl-брейкпоинты рассчитаны на него.
-    tester.view.physicalSize = const Size(1440, 900);
+  Future<void> pumpModal(
+    WidgetTester tester, {
+    Size size = const Size(1440, 900),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: BackgroundJobsModal()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: BackgroundJobsModal()),
+      ),
+    );
     await tester.pump();
   }
 
@@ -309,95 +312,126 @@ void main() {
       expect(find.text('23 гл.'), findsNothing);
     });
 
-    testWidgets('строка без кандидатов: авто-поиск по romaji + карточки '
-        'кандидатов с бейджем источника и match-баллом', (tester) async {
-      handler = (options) {
-        if (options.path == '/api/external/search') {
-          expect(options.queryParameters['source'], 'anilist'); // топ-приоритет
-          expect(options.queryParameters['query'], 'Frieren'); // romaji
-          return jsonBody([
-            candidateJson('anilist', 'a1'),
-            candidateJson('kitsu', 'k1', title: 'Frieren: KN'),
-          ]);
-        }
-        return jsonBody(<String, Object?>{});
-      };
-      setupApi();
-      setPending([pendingJson({})]);
-      container
-          .read(jobsClientProvider.notifier)
-          .setModalTab(JobsModalTab.review);
-      await pumpModal(tester);
-      await tester.pumpAndSettle();
+    testWidgets(
+      'automatic search updates the queue count and candidate metadata',
+      (tester) async {
+        handler = (options) {
+          if (options.path == '/api/external/search') {
+            if (options.queryParameters['source'] != 'anilist') {
+              return jsonBody(<Object?>[]);
+            }
+            expect(options.queryParameters['query'], 'Frieren'); // romaji
+            return jsonBody([
+              candidateJson('anilist', 'a1'),
+              candidateJson('anilist', 'a2', title: 'Frieren: KN'),
+            ]);
+          }
+          return jsonBody(<String, Object?>{});
+        };
+        setupApi();
+        setPending([
+          pendingJson({}),
+          pendingJson({
+            'id': 'anime1',
+            'title': 'Аниме для уточнения',
+            'romajiTitle': null,
+            'type': 'tvshow',
+            'isAnime': true,
+            'candidates': [
+              {
+                ...candidateJson('anilist', 'a3', title: 'Candidate'),
+                'type': 'anime',
+                'releaseYear': 2012,
+                'studio': 'WHITE FOX',
+                'matchScore': 95,
+              },
+            ],
+          }),
+        ]);
+        container
+            .read(jobsClientProvider.notifier)
+            .setModalTab(JobsModalTab.review);
+        await pumpModal(tester);
+        await tester.pumpAndSettle();
 
-      // Master list: заголовок + тип + счётчик кандидатов.
-      expect(find.text('Фрирен'), findsOneWidget);
-      expect(find.text('2'), findsWidgets); // счётчик кандидатов + [ 1 / 2 ]
-      // Detail: карточки кандидатов (название + бейдж источника + балл);
-      // «Frieren» также в единственном поисковом поле (query pre-fill) → 2.
-      expect(find.text('Frieren'), findsNWidgets(2));
-      expect(find.text('Frieren: KN'), findsOneWidget);
-      expect(find.text('anilist'), findsOneWidget); // бейдж источника — сырое имя
-      expect(find.textContaining('%'), findsWidgets); // match-баллы
-    });
+        expect(find.text('Фрирен'), findsOneWidget);
+        expect(find.text('Манга · 2 вар.'), findsOneWidget);
+        // The detail search field also displays the prefilled title.
+        expect(find.text('Frieren'), findsNWidgets(2));
+        expect(find.text('Frieren: KN'), findsOneWidget);
+        expect(find.text('100% совпадение'), findsOneWidget);
+
+        await tester.tap(find.text('Аниме · 1 вар.'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('AniList · 2012 · 12 эп. · WHITE FOX'),
+          findsOneWidget,
+        );
+        expect(find.text('95% совпадение'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'ровно 1 поле поиска в detail-панели и серый (не зелёный) бейдж для 15%',
-        (tester) async {
-      // title: 'Steins;Gate' vs candidate 'Stein' (5 chars, contains -> base 40,
-      // year diff > 2 -> -25 => 15% match).
-      final steinsItem = pendingJson({
-        'id': 'sg1',
-        'title': 'Врата Штейна',
-        'romajiTitle': 'Steins;Gate',
-        'releaseYear': 2011,
-        'author': null,
-        'totalCount': null,
-        'candidates': [
-          {
-            'externalId': 'c-low',
-            'externalSource': 'anilist',
-            'title': 'Stein',
-            'type': 'manga',
-            'releaseYear': 1995,
-          },
-        ],
-      });
-      expect(
-        scoreCandidate(
-          PendingMatchItemDto.fromJson(steinsItem as Map<String, dynamic>),
-          ExternalMedia.fromJson(
-              (steinsItem['candidates'] as List).first as Map<String, dynamic>),
-        ),
-        15,
-      );
+      'the detail pane has one search field and weak and medium scores are muted',
+      (tester) async {
+        // title: 'Steins;Gate' vs candidate 'Stein' (5 chars, contains -> base 40,
+        // year diff > 2 -> -25 => 15% match).
+        final steinsItem = pendingJson({
+          'id': 'sg1',
+          'title': 'Врата Штейна',
+          'romajiTitle': 'Steins;Gate',
+          'releaseYear': 2011,
+          'author': null,
+          'totalCount': null,
+          'candidates': [
+            {
+              'externalId': 'c-low',
+              'externalSource': 'anilist',
+              'title': 'Stein',
+              'type': 'manga',
+              'releaseYear': 1995,
+            },
+            {
+              ...candidateJson('anilist', 'c-medium', title: 'Steins'),
+              'matchScore': 75,
+            },
+          ],
+        });
+        expect(
+          scoreCandidate(
+            PendingMatchItemDto.fromJson(steinsItem as Map<String, dynamic>),
+            ExternalMedia.fromJson(
+              (steinsItem['candidates'] as List).first as Map<String, dynamic>,
+            ),
+          ),
+          15,
+        );
 
-      setupApi();
-      setPending([steinsItem]);
-      container
-          .read(jobsClientProvider.notifier)
-          .setModalTab(JobsModalTab.review);
-      await pumpModal(tester);
-      await tester.pumpAndSettle();
+        setupApi();
+        setPending([steinsItem]);
+        container
+            .read(jobsClientProvider.notifier)
+            .setModalTab(JobsModalTab.review);
+        await pumpModal(tester);
+        await tester.pumpAndSettle();
 
-      // Ровно 1 поле поиска кандидата в правой панели (итого 2 TextField:
-      // 1 фильтр в левом списке + 1 поиск кандидата справа).
-      expect(find.byType(TextField), findsNWidgets(2));
-      expect(find.text('Steins;Gate'), findsOneWidget);
-      expect(find.text('RU'), findsOneWidget);
-      expect(find.text('EN'), findsOneWidget);
+        // Ровно 1 поле поиска кандидата в правой панели (итого 2 TextField:
+        // 1 фильтр в левом списке + 1 поиск кандидата справа).
+        expect(find.byType(TextField), findsNWidgets(2));
+        expect(find.text('Steins;Gate'), findsOneWidget);
+        expect(find.text('RU'), findsOneWidget);
+        expect(find.text('EN'), findsOneWidget);
 
-      final scoreFinder = find.text('15% совпадение');
-      expect(scoreFinder, findsOneWidget);
-      final scoreText = tester.widget<Text>(scoreFinder);
-      expect(scoreText.style?.color, const Color(0xFF9CA3AF)); // textMuted, не зелёный
-
-      final badgeBox = tester.widget<Container>(find
-          .ancestor(of: scoreFinder, matching: find.byType(Container))
-          .first);
-      final deco = badgeBox.decoration as BoxDecoration;
-      expect(deco.color, const Color(0xFF171B24)); // bgElevated
-    });
+        for (final score in [15, 75]) {
+          final scoreFinder = find.text('$score% совпадение');
+          expect(scoreFinder, findsOneWidget);
+          expect(
+            tester.widget<Text>(scoreFinder).style?.color,
+            const Color(0xFF9CA3AF),
+          ); // textMuted
+        }
+      },
+    );
 
     testWidgets('resolve: POST resolve-match с payload, строка уходит, '
         'тост', (tester) async {
@@ -459,6 +493,58 @@ void main() {
       final toasts = container.read(toastStoreProvider);
       expect(toasts.any((t) => t.title.contains('2')), isTrue); // keptToast(2)
     });
+
+    testWidgets(
+      'bulk actions stay available when the queue filter hides all rows',
+      (tester) async {
+        final weakMatch = pendingJson({
+          'candidates': [
+            {...candidateJson('anilist', 'a1'), 'matchScore': 84},
+          ],
+        });
+        handler = (options) => switch (options.path) {
+          '/api/media/resolve-all-by-priority' => jsonBody({
+            'resolvedCount': 0,
+            'skippedCount': 1,
+          }),
+          '/api/media/pending-matches' => jsonBody([weakMatch]),
+          _ => jsonBody(<String, Object?>{}),
+        };
+        setupApi();
+        setPending([weakMatch]);
+        container
+            .read(jobsClientProvider.notifier)
+            .setModalTab(JobsModalTab.review);
+        await pumpModal(tester, size: const Size(390, 844));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextField).first,
+          'No matching titles',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Ничего не найдено'), findsOneWidget);
+        expect(
+          find.text('Оставить все как есть').hitTestable(),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Авто-выбор по приоритету'));
+        await tester.pumpAndSettle();
+        expect(
+          adapter.seen.where(
+            (request) =>
+                request.method == 'POST' &&
+                request.path == '/api/media/resolve-all-by-priority',
+          ),
+          hasLength(1),
+        );
+        expect(
+          container.read(jobsClientProvider).pendingMatches.single.id,
+          'm1',
+        );
+      },
+    );
 
     testWidgets('duplicate-вердикт: intro + merge → POST merge-duplicate',
         (tester) async {
@@ -540,7 +626,7 @@ void main() {
           isTrue);
     });
 
-    testWidgets('превью: «Подробнее» открывает ExternalDetailModal, '
+    testWidgets('превью: Space на «Подробнее» открывает ExternalDetailModal, '
         'кнопка-действие резолвит кандидата', (tester) async {
       handler = (options) {
         if (options.path == '/api/external/search') {
@@ -576,7 +662,9 @@ void main() {
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Подробнее'));
+      Focus.of(tester.element(find.text('Подробнее'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
 
       // ExternalDetailModal отрисован поверх.

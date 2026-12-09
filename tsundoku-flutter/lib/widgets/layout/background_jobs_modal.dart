@@ -342,46 +342,47 @@ bool isCancellableJob(JobProgress job) {
   return job.status == JobStatus.queued || job.status == JobStatus.running;
 }
 
-/// Tailwind-палитра бейджей источников (sourceBadges из Svelte).
-({Color background, Color text, Color border})? sourceBadgeColors(String? source) {
-  if (source == null) return null;
-  const colors = {
-    'anilist': (Color(0x3310B981), Color(0xFF6EE7B7), Color(0x4D10B981)),
-    'shikimori': (Color(0x330EA5E9), Color(0xFF7DD3FC), Color(0x4D0EA5E9)),
-    'mangadex': (Color(0x33F43F5E), Color(0xFFFDA4AF), Color(0x4DF43F5E)),
-    'tmdb': (Color(0x33F59E0B), Color(0xFFFCD34D), Color(0x4DF59E0B)),
-    'kinopoisk': (Color(0x33F97316), Color(0xFFFDBA74), Color(0x4DF97316)),
-    'imdb': (Color(0x33EAB308), Color(0xFFFDE047), Color(0x4DEAB308)),
-    'steam': (Color(0x333B82F6), Color(0xFF93C5FD), Color(0x4D3B82F6)),
-    'rawg': (Color(0x33A855F7), Color(0xFFD8B4FE), Color(0x4DA855F7)),
+const _priorityMatchThreshold = 85;
+
+String _reviewTypeLabel(Translations t, PendingMatchItemDto item) {
+  if (item.isAnime == true || item.type == 'anime') return t.navigation.anime;
+  return switch (item.type) {
+    'book' => t.types.book,
+    'game' => t.types.game,
+    'manga' => t.types.manga,
+    'movie' => t.types.movie,
+    'tvshow' => t.types.tvshow,
+    _ => item.type,
   };
-  final entry = colors[source.toLowerCase()];
-  if (entry == null) return null;
-  return (background: entry.$1, text: entry.$2, border: entry.$3);
 }
 
-({Color background, Color border, Color text}) _matchScoreColors(
-    int match, TsundokuTheme th) {
-  if (match >= 80) {
-    return (
-      background: th.success.withValues(alpha: 0.16),
-      border: th.success.withValues(alpha: 0.35),
-      text: const Color(0xFF6EE7B7),
+String _candidateSourceLabel(String source) => switch (source.toLowerCase()) {
+  'anilist' => 'AniList',
+  'shikimori' => 'Shikimori',
+  'mangadex' => 'MangaDex',
+  'mangaupdates' => 'MangaUpdates',
+  'kitsu' => 'Kitsu',
+  'simkl' => 'SIMKL',
+  'sociallib' => 'SocialLib',
+  'tmdb' => 'TMDB',
+  'kinopoisk' => 'Kinopoisk',
+  'imdb' => 'IMDb',
+  'openlibrary' => 'Open Library',
+  'steam' => 'Steam',
+  'rawg' => 'RAWG',
+  _ => source,
+};
+
+ButtonStyle _reviewButtonStyle(TsundokuTheme th, Color foreground) =>
+    TextButton.styleFrom(
+      foregroundColor: foreground,
+      disabledForegroundColor: th.textMuted,
+      overlayColor: th.accentSoft,
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     );
-  }
-  if (match >= 50) {
-    return (
-      background: th.warning.withValues(alpha: 0.16),
-      border: th.warning.withValues(alpha: 0.35),
-      text: th.warningText,
-    );
-  }
-  return (
-    background: th.bgElevated,
-    border: th.borderSubtle,
-    text: th.textMuted,
-  );
-}
 
 /// Manual-search panel state per review card. `results` stays null until the
 /// user searches.
@@ -822,11 +823,15 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
 
   // ─── Таб «Review» ─────────────────────────────────────────────────────────
 
-  Widget _buildReviewTab(Translations t, TsundokuTheme th, JobsState jobs,
-      List<PendingMatchItemDto> visible,
-      PendingMatchItemDto? selectedItem,
-      int selectedIndex,
-      int pendingCount) {
+  Widget _buildReviewTab(
+    Translations t,
+    TsundokuTheme th,
+    JobsState jobs,
+    List<PendingMatchItemDto> visible,
+    PendingMatchItemDto? selectedItem,
+    int selectedIndex,
+    int pendingCount,
+  ) {
     if (jobs.pendingMatches.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20), // p-4 sm:p-5
@@ -834,486 +839,386 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       );
     }
 
-    final isDesktop = MediaQuery.sizeOf(context).width >= 768; // md:
+    final isDesktop = MediaQuery.sizeOf(context).width >= 768;
+    final bulkActionInProgress = _resolvingAll || _dismissingAll;
+    final bulkActionsEnabled = pendingCount > 0 && !bulkActionInProgress;
+    final master = _masterList(
+      t,
+      th,
+      visible,
+      selectedItem,
+      selectedIndex,
+      showHotkeys: isDesktop,
+    );
+    final detail = _detailPane(t, th, selectedItem);
 
-    return Padding(
-      padding: EdgeInsets.all(isDesktop ? 20 : 16), // p-4 sm:p-5
-      child: Column(
-        children: [
-          // Intro-панель: reviewIntro + resolveAll + keepAll.
-          Container(
-            margin: const EdgeInsets.only(bottom: 16), // mb-4
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withAlpha(21)), // /[0.08]
-              color: Colors.white.withAlpha(8), // bg-white/[0.03]
-            ),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-                  child: Text(
-                    t.backgroundJobs.reviewIntro,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.625, // leading-relaxed
-                      color: th.textMuted,
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: th.borderSubtle)),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Tooltip(
+                message: t.backgroundJobs.resolveAllPriorityHelp(
+                  score: _priorityMatchThreshold,
+                ),
+                child: TextButton.icon(
+                  onPressed: bulkActionsEnabled
+                      ? () => unawaited(_resolveAllByPriority())
+                      : null,
+                  style: _reviewButtonStyle(th, th.accentSoft),
+                  icon: _resolvingAll
+                      ? _ReviewProgress(color: th.accentSoft)
+                      : const Icon(LucideIcons.zap, size: 14),
+                  label: Text(t.backgroundJobs.resolveAllPriority),
+                ),
+              ),
+              Tooltip(
+                message: t.backgroundJobs.keepAllHelp,
+                child: TextButton.icon(
+                  onPressed: bulkActionsEnabled
+                      ? () => unawaited(_keepAll())
+                      : null,
+                  style: _reviewButtonStyle(th, th.textSecondary),
+                  icon: _dismissingAll
+                      ? _ReviewProgress(color: th.textMuted)
+                      : const Icon(LucideIcons.listChecks, size: 14),
+                  label: Text(t.backgroundJobs.keepAll),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 300, child: master),
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: th.borderSubtle,
                     ),
-                  ),
+                    Expanded(child: detail),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(flex: 2, child: master),
+                    Divider(height: 1, thickness: 1, color: th.borderSubtle),
+                    Expanded(flex: 3, child: detail),
+                  ],
                 ),
-                _ReviewActionButton(
-                  th: th,
-                  icon: LucideIcons.zap,
-                  label: t.backgroundJobs.resolveAllPriority,
-                  tooltip: 'Автоматически привязать кандидатов с надежным совпадением (балл ≥ 50)',
-                  disabled: _resolvingAll || pendingCount == 0,
-                  loading: _resolvingAll,
-                  onTap: () => unawaited(_resolveAllByPriority()),
-                ),
-                _ReviewSecondaryButton(
-                  th: th,
-                  label: t.backgroundJobs.keepAll,
-                  tooltip: 'Оставить все как есть (без привязки)',
-                  disabled: _dismissingAll || pendingCount == 0,
-                  loading: _dismissingAll,
-                  onTap: () => unawaited(_keepAll()),
-                ),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: isDesktop
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 320, // md:w-80
-                        child: _masterList(t, th, visible, selectedItem,
-                            selectedIndex),
-                      ),
-                      const SizedBox(width: 16), // gap-4
-                      Expanded(
-                        child: _detailPane(t, th, selectedItem),
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(maxHeight: 256), // max-h-64
-                        child: _masterList(t, th, visible, selectedItem,
-                            selectedIndex),
-                      ),
-                      const SizedBox(height: 16), // gap-4
-                      Expanded(child: _detailPane(t, th, selectedItem)),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   /// Master list: every unresolved title, filterable and keyboard-driven.
-  Widget _masterList(Translations t, TsundokuTheme th,
-      List<PendingMatchItemDto> visible,
-      PendingMatchItemDto? selectedItem,
-      int selectedIndex) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16), // rounded-2xl
-        border: Border.all(color: Colors.white.withAlpha(21)),
-        color: Colors.white.withAlpha(8),
-      ),
-      child: Column(
-        children: [
-          // Поиск + счётчик.
-          Container(
-            padding: const EdgeInsets.all(12), // p-3
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
-            ),
-            child: Column(
-              children: [
-                TsundokuTextField(
-                  controller: _pendingQueryController,
-                  onChanged: (_) => setState(() {}),
-                  backgroundColor: th.bgSurface,
-                  borderColor: Colors.white.withAlpha(26),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  prefixIcon: Icon(LucideIcons.search,
-                      size: 14, color: th.textMuted),
-                  placeholder: t.backgroundJobs.listSearchPlaceholder,
-                  hintStyle: TextStyle(color: th.textMuted, fontSize: 12),
-                  style: TextStyle(
-                      fontSize: 12, color: th.textPrimary), // text-xs
+  Widget _masterList(
+    Translations t,
+    TsundokuTheme th,
+    List<PendingMatchItemDto> visible,
+    PendingMatchItemDto? selectedItem,
+    int selectedIndex, {
+    required bool showHotkeys,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TsundokuTextField(
+                controller: _pendingQueryController,
+                onChanged: (_) => setState(() {}),
+                backgroundColor: th.bgSurface,
+                borderColor: th.borderStrong,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                prefixIcon: Icon(
+                  LucideIcons.search,
+                  size: 14,
+                  color: th.textMuted,
                 ),
-                const SizedBox(height: 8), // space-y-2
-                Row(
-                  children: [
-                    Text(
-                      '[ ${selectedIndex >= 0 ? selectedIndex + 1 : 0} / ${visible.length} ]',
-                      style: TextStyle(
-                        fontSize: 11, // text-[11px]
-                        fontWeight: FontWeight.w500,
-                        color: th.textMuted,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      t.backgroundJobs.pendingShort,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: th.textMuted,
-                      ),
-                    ),
-                  ],
+                placeholder: t.backgroundJobs.listSearchPlaceholder,
+                hintStyle: TextStyle(color: th.textMuted, fontSize: 12),
+                style: TextStyle(fontSize: 12, color: th.textPrimary),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${selectedIndex + 1} / ${visible.length}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: th.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          // Список строк.
-          Expanded(
-            child: visible.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      t.backgroundJobs.noListResults,
-                      style: TextStyle(fontSize: 12, color: th.textMuted),
-                    ),
-                  )
-                : TsundokuSmoothScrollView(
-                    key: const ValueKey('jobs-pending-list'),
-                    padding: const EdgeInsets.all(8), // p-2
-                    child: Column(
-                      children: [
-                        for (final item in visible)
-                          _PendingRow(
-                            item: item,
-                            active: item.id == selectedItem?.id,
-                            candidateCount: _candidateCount(item),
-                            th: th,
-                            suggestionsTitle: t.backgroundJobs.suggestions,
-                            onTap: () =>
-                                setState(() => _selectedMatchId = item.id),
-                          ),
-                      ],
-                    ),
-                  ),
-          ),
-          // Футер: подсказка + Skip.
-          Container(
-            padding: const EdgeInsets.all(8), // p-2
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Text(
-                    t.backgroundJobs.hotkeysHint,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10, // text-[10px]
-                      height: 1.625,
-                      color: th.textMuted,
-                    ),
+                    t.backgroundJobs.noListResults,
+                    style: TextStyle(fontSize: 12, color: th.textMuted),
+                  ),
+                )
+              : TsundokuSmoothScrollView(
+                  key: const ValueKey('jobs-pending-list'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final item in visible)
+                        _PendingRow(
+                          title: item.title,
+                          typeLabel: _reviewTypeLabel(t, item),
+                          matchLabel: switch (item.duplicate?.matchPercentage) {
+                            final percentage? => '$percentage%',
+                            null => t.backgroundJobs.candidateCount(
+                              count: _candidateCount(item),
+                            ),
+                          },
+                          selected: item.id == selectedItem?.id,
+                          th: th,
+                          onTap: () =>
+                              setState(() => _selectedMatchId = item.id),
+                        ),
+                    ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: _skipCurrent,
-                  child: Container(
-                    height: 36, // px-3 py-2 ≈ h-9
-                    decoration: BoxDecoration(
-                      color: th.bgSurface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: Colors.white.withAlpha(26)), // white/10
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.chevronRight,
-                            size: 14, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(
-                          t.backgroundJobs.skipNext,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600, // font-semibold
-                            color: Color(0xFFCBD5E1), // text-slate-300
-                          ),
-                        ),
-                      ],
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: th.borderSubtle)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showHotkeys)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      t.backgroundJobs.hotkeysHint,
+                      style: TextStyle(fontSize: 11, color: th.textMuted),
                     ),
                   ),
+                TextButton.icon(
+                  onPressed: selectedItem == null ? null : _skipCurrent,
+                  style: _reviewButtonStyle(th, th.textSecondary),
+                  icon: const Icon(LucideIcons.chevronRight, size: 14),
+                  label: Text(t.backgroundJobs.skipNext),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  /// Detail: the selected title and its candidate grid.
+  /// Detail: the selected title and its candidates.
   Widget _detailPane(
-      Translations t, TsundokuTheme th, PendingMatchItemDto? selectedItem) {
+    Translations t,
+    TsundokuTheme th,
+    PendingMatchItemDto? selectedItem,
+  ) {
     if (selectedItem == null) return const SizedBox.shrink();
     final item = selectedItem;
-    final search =
-        _manualSearches[item.id] ?? _emptySearch(item);
+    final search = _manualSearches[item.id] ?? _emptySearch(item);
     final candidates = _candidatesFor(item);
     final duplicate = item.duplicate;
-    final isWide = MediaQuery.sizeOf(context).width >= 1280; // xl:
     final progressText =
         '${item.currentProgress}${item.totalCount != null ? ' / ${item.totalCount}' : ''}';
     final progressUnit = switch (item.type) {
       'game' => t.stats.hoursShort,
       'tvshow' || 'anime' => t.stats.episodesShort,
-      _ => (item.isAnime ?? false) ? t.stats.episodesShort : t.stats.chaptersShort,
+      _ =>
+        (item.isAnime ?? false) ? t.stats.episodesShort : t.stats.chaptersShort,
     };
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16), // rounded-2xl
-        border: Border.all(color: Colors.white.withAlpha(21)),
-        color: Colors.white.withAlpha(5), // bg-white/[0.02]
-      ),
-      child: Column(
-        children: [
-          // Sticky-шапка: identity + quick actions + search (не для duplicates).
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFF151A26), // bg-[#151a26]
-              border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
-            ),
-            child: Column(
-              children: [
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: th.borderSubtle)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: item.title,
+                        style: TextStyle(
+                          fontSize: 14, // text-sm
+                          fontWeight: FontWeight.w700, // font-bold
+                          color: th.textPrimary,
+                        ),
+                        children: [
+                          if (item.originalTitle != null ||
+                              (item.romajiTitle != null &&
+                                  item.romajiTitle != item.title)) ...[
+                            const WidgetSpan(child: SizedBox(width: 4)),
+                            TextSpan(
+                              text:
+                                  '(${item.originalTitle ?? item.romajiTitle})',
+                              style: TextStyle(
+                                fontSize: 12, // text-xs
+                                fontWeight: FontWeight.w400, // font-normal
+                                color: th.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (item.currentProgress != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '$progressText $progressUnit',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: th.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 12),
+                  _IconActionButton(
+                    icon: LucideIcons.x,
+                    size: 15,
+                    tooltip: t.backgroundJobs.keepAsIs,
+                    semanticLabel: t.backgroundJobs.keepAsIs,
+                    th: th,
+                    onTap: () => unawaited(_keep(item)),
+                  ),
+                  const SizedBox(width: 6), // gap-1.5
+                  _DeleteActionButton(
+                    semanticLabel: t.backgroundJobs.delete,
+                    onTap: () => _deleteItem(item.id),
+                  ),
+                ],
+              ),
+              if (duplicate == null) ...[
+                const SizedBox(height: 8), // mt-2
                 Row(
                   children: [
-                    _typePill(t, th, item),
-                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          text: item.title,
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
-                            fontWeight: FontWeight.w700, // font-bold
-                            color: th.textPrimary,
-                          ),
+                      child: TsundokuTextField(
+                        controller: _queryControllerFor(item.id, search.query),
+                        backgroundColor: th.bgSurface,
+                        borderColor: Colors.white.withAlpha(26),
+                        contentPadding: const EdgeInsets.only(
+                          left: 12,
+                          right: 8,
+                        ),
+                        onSubmitted: (_) => unawaited(_runSearch(item)),
+                        onChanged: (value) {
+                          search.query = value;
+                          setState(() {}); // активность RU/EN-тогглов
+                        },
+                        placeholder: t.backgroundJobs.searchPlaceholder,
+                        hintStyle: TextStyle(
+                          color: Colors.white.withAlpha(115),
+                          fontSize: 14,
+                        ), // placeholder:text-zinc-500
+                        style: TextStyle(fontSize: 14, color: th.textPrimary),
+                        suffix: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (item.originalTitle != null ||
-                                (item.romajiTitle != null &&
-                                    item.romajiTitle != item.title)) ...[
-                              const WidgetSpan(child: SizedBox(width: 4)),
-                              TextSpan(
-                                text:
-                                    '(${item.originalTitle ?? item.romajiTitle})',
-                                style: TextStyle(
-                                  fontSize: 12, // text-xs
-                                  fontWeight: FontWeight.w400, // font-normal
-                                  color: th.textMuted,
-                                ),
-                              ),
-                            ],
+                            // RU/EN языковые переключатели в поле.
+                            _LanguageToggle(
+                              label: 'RU',
+                              active:
+                                  search.query == extractRussian(item.title),
+                              th: th,
+                              onTap: () {
+                                search.query = extractRussian(item.title);
+                                _queryControllerFor(
+                                  item.id,
+                                  search.query,
+                                ).text = search.query;
+                                setState(() {});
+                                unawaited(_runSearch(item));
+                              },
+                            ),
+                            _LanguageToggle(
+                              label: 'EN',
+                              active:
+                                  search.query == _preferredSearchQuery(item),
+                              th: th,
+                              onTap: () {
+                                search.query = _preferredSearchQuery(item);
+                                _queryControllerFor(
+                                  item.id,
+                                  search.query,
+                                ).text = search.query;
+                                setState(() {});
+                                unawaited(_runSearch(item));
+                              },
+                            ),
                           ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (item.currentProgress != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6), // rounded-md
-                          color: Colors.white.withAlpha(15), // bg-white/[0.06]
-                        ),
-                        child: Text(
-                          '$progressText $progressUnit',
-                          style: TextStyle(
-                            fontSize: 10, // text-[10px]
-                            fontWeight: FontWeight.w500,
-                            color: th.textMuted,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 12),
-                    _IconActionButton(
-                      icon: LucideIcons.x,
-                      size: 15,
-                      tooltip: 'Оставить как есть (без привязки)',
-                      semanticLabel: t.backgroundJobs.keepAsIs,
+                    const SizedBox(width: 8), // gap-2
+                    _SearchRunButton(
                       th: th,
-                      onTap: () => unawaited(_keep(item)),
-                    ),
-                    const SizedBox(width: 6), // gap-1.5
-                    _DeleteActionButton(
-                      semanticLabel: t.backgroundJobs.delete,
-                      onTap: () => _deleteItem(item.id),
+                      loading: search.loading,
+                      semanticLabel: t.backgroundJobs.findManually,
+                      onTap: () => unawaited(_runSearch(item)),
                     ),
                   ],
                 ),
-                if (duplicate == null) ...[
-                  const SizedBox(height: 8), // mt-2
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TsundokuTextField(
-                          controller:
-                              _queryControllerFor(item.id, search.query),
-                          backgroundColor: th.bgSurface,
-                          borderColor: Colors.white.withAlpha(26),
-                          contentPadding: const EdgeInsets.only(left: 12, right: 8),
-                          onSubmitted: (_) => unawaited(_runSearch(item)),
-                          onChanged: (value) {
-                            search.query = value;
-                            setState(() {}); // активность RU/EN-тогглов
-                          },
-                          placeholder:
-                              t.backgroundJobs.searchPlaceholder,
-                          hintStyle: TextStyle(
-                              color: Colors.white.withAlpha(115),
-                              fontSize: 14), // placeholder:text-zinc-500
-                          style: TextStyle(
-                              fontSize: 14, color: th.textPrimary),
-                          suffix: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // RU/EN языковые переключатели в поле.
-                              _LanguageToggle(
-                                label: 'RU',
-                                active:
-                                    search.query == extractRussian(item.title),
-                                th: th,
-                                onTap: () {
-                                  search.query = extractRussian(item.title);
-                                  _queryControllerFor(item.id, search.query)
-                                      .text = search.query;
-                                  setState(() {});
-                                  unawaited(_runSearch(item));
-                                },
-                              ),
-                              _LanguageToggle(
-                                label: 'EN',
-                                active:
-                                    search.query == _preferredSearchQuery(item),
-                                th: th,
-                                onTap: () {
-                                  search.query = _preferredSearchQuery(item);
-                                  _queryControllerFor(item.id, search.query)
-                                      .text = search.query;
-                                  setState(() {});
-                                  unawaited(_runSearch(item));
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8), // gap-2
-                      _SearchRunButton(
-                        th: th,
-                        loading: search.loading,
-                        semanticLabel: t.backgroundJobs.findManually,
-                        onTap: () => unawaited(_runSearch(item)),
-                      ),
-                    ],
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
-          // Контент: duplicate-вердикт или кандидаты.
-          Expanded(
-            child: TsundokuSmoothScrollView(
-              key: ValueKey('jobs-pending-detail-${item.id}'),
-              padding: const EdgeInsets.all(16), // p-4
-              child: duplicate != null
-                  ? _duplicateCard(t, th, item, duplicate)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (candidates.isEmpty)
-                          Text(
+        ),
+        Expanded(
+          child: TsundokuSmoothScrollView(
+            key: ValueKey('jobs-pending-detail-${item.id}'),
+            child: duplicate != null || candidates.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: duplicate != null
+                        ? _duplicateCard(t, th, item, duplicate)
+                        : Text(
                             t.backgroundJobs.noCandidates,
                             style: TextStyle(
                               fontSize: 12,
-                              height: 1.625, // leading-relaxed
+                              height: 1.625,
                               color: th.textMuted,
                             ),
-                          )
-                        else
-                          // grid xl:grid-cols-2 gap-4: две колонки при
-                          // окне ≥1280 (xl), ширина от фактической панели.
-                          LayoutBuilder(builder: (context, constraints) {
-                            final columns = isWide &&
-                                    constraints.maxWidth.isFinite &&
-                                    constraints.maxWidth > 400
-                                ? 2
-                                : 1;
-                            final gap = 16.0; // gap-4
-                            final cardWidth = columns == 2
-                                ? (constraints.maxWidth - gap) / 2
-                                : constraints.maxWidth;
-                            return Wrap(
-                              spacing: gap,
-                              runSpacing: gap,
-                              children: [
-                                for (var index = 0;
-                                    index < candidates.length;
-                                    index++)
-                                  SizedBox(
-                                    width: cardWidth,
-                                    child: _candidateCard(
-                                        t, th, item, candidates[index], index),
-                                  ),
-                              ],
-                            );
-                          }),
-                      ],
-                    ),
-            ),
+                          ),
+                  )
+                : Column(
+                    children: [
+                      for (final candidate in candidates)
+                        _candidateRow(t, th, item, candidate),
+                    ],
+                  ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _typePill(Translations t, TsundokuTheme th, PendingMatchItemDto item) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6), // rounded-md
-        color: th.accentBright.withAlpha(51), // bg-accent-bright/20
-      ),
-      child: Text(
-        '${item.type}${(item.isAnime ?? false) ? ' · anime' : ''}',
-        style: const TextStyle(
-          fontSize: 10, // text-[10px]
-          fontWeight: FontWeight.w600, // font-semibold
-          color: Color(0xFF8F7FFF),
         ),
-      ),
+      ],
     );
   }
 
@@ -1321,8 +1226,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       PendingMatchItemDto item, DuplicateConflictDto duplicate) {
     final merging = _mergingDuplicates[item.id] ?? false;
     final matchPct = duplicate.matchPercentage;
-    final matchColors =
-        matchPct != null ? _matchScoreColors(matchPct, th) : null;
     final countUnit =
         (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
             ? 'эп.'
@@ -1450,25 +1353,13 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (matchPct != null && matchColors != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: matchColors.background,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: matchColors.border),
-              ),
-              child: Text(
-                t.backgroundJobs.matchScore(score: matchPct),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: matchColors.text,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
+          if (matchPct != null) ...[
+            _MatchBadge(
+              score: matchPct,
+              label: t.backgroundJobs.matchScore(score: matchPct),
+              th: th,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
           ],
           Text(
             t.backgroundJobs.duplicateIntro(
@@ -1607,300 +1498,163 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _candidateCard(Translations t, TsundokuTheme th,
-      PendingMatchItemDto item, ExternalMedia candidate, int index) {
-    final key = '${candidate.externalSource}${candidate.externalId}';
-    final candKey =
-        '${item.id}:${candidate.externalSource}:${candidate.externalId}';
-    final isResolving = _resolvingCandidates[candKey] ?? false;
+  Widget _candidateRow(
+    Translations t,
+    TsundokuTheme th,
+    PendingMatchItemDto item,
+    ExternalMedia candidate,
+  ) {
+    final candidateKey = '${candidate.externalSource}:${candidate.externalId}';
+    final isResolving =
+        _resolvingCandidates['${item.id}:$candidateKey'] ?? false;
     final match = scoreCandidate(item, candidate);
-    final badgeColors = sourceBadgeColors(candidate.externalSource);
-    final countValue = candidate.totalCount ?? candidate.chapters;
-    final countSuffix =
-        (candidate.type == 'anime' || (item.isAnime ?? false)) ? 'эп.' : 'гл.';
+    final directLink = candidate.isDirectUrl == true;
+    final source = candidate.externalSource?.trim();
+    final count = candidate.totalCount ?? candidate.chapters;
+    final units = t.searchModal.countUnits;
+    final unit = switch (candidateType(candidate, item)) {
+      'anime' || 'tvshow' => units.tvshow,
+      'book' => units.book,
+      'game' => units.game,
+      'movie' => units.movie,
+      _ => units.manga,
+    };
+    final studio = candidate.studio?.trim();
+    final author = candidate.author?.trim();
+    final credit = studio != null && studio.isNotEmpty ? studio : author;
+    final metadata = [
+      if (source != null && source.isNotEmpty) _candidateSourceLabel(source),
+      if (candidate.releaseYear case final year?) '$year',
+      if (count != null) '$count $unit',
+      if (credit != null && credit.isNotEmpty) credit,
+      if (directLink) t.searchModal.foundViaDirectLink,
+    ].join(' · ');
+    final alternateTitle = candidate.originalTitle ?? candidate.romajiTitle;
+    void openPreview() =>
+        setState(() => _previewCandidate = (item: candidate, parentItem: item));
 
     return Container(
-      padding: const EdgeInsets.all(16), // sm:p-4
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16), // rounded-2xl
-        border: Border.all(color: Colors.white.withAlpha(21)),
-        color: Colors.white.withAlpha(8), // bg-white/[0.03]
-        boxShadow: const [
-          // shadow-sm
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Постер: aspect 2/3, w-24 sm:w-28; hover — Eye-оверлей.
-          _CandidatePoster(
-            candidate: candidate,
-            imgError: _candidateImgErrors[key] ?? false,
-            th: th,
-            viewLabel: 'Нажмите для подробного просмотра',
-            onPreview: () => setState(() => _previewCandidate =
-                (item: candidate, parentItem: item)),
-            onImgError: () => setState(() => _candidateImgErrors[key] = true),
-          ),
-          const SizedBox(width: 16), // gap-4
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final inlineActions = constraints.maxWidth >= 540;
+          final buttons = Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: isResolving ? null : () => _resolve(item, candidate),
+                style: _reviewButtonStyle(th, th.accentSoft),
+                icon: isResolving
+                    ? _ReviewProgress(color: th.accentSoft)
+                    : const Icon(LucideIcons.check, size: 14),
+                label: Text(t.backgroundJobs.choose),
+              ),
+              TextButton.icon(
+                onPressed: openPreview,
+                style: _reviewButtonStyle(th, th.textSecondary),
+                icon: const Icon(LucideIcons.eye, size: 14),
+                label: Text(t.backgroundJobs.details),
+              ),
+            ],
+          );
+          final actions = Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            children: [
+              if (!directLink)
+                _MatchBadge(
+                  score: match,
+                  label: t.backgroundJobs.matchScore(score: match),
+                  th: th,
+                ),
+              buttons,
+            ],
+          );
+          final identity = Row(
+            children: [
+              _CandidatePoster(
+                candidate: candidate,
+                imgError: _candidateImgErrors[candidateKey] ?? false,
+                viewLabel: t.backgroundJobs.details,
+                onPreview: openPreview,
+                onImgError: () {
+                  if (mounted) {
+                    setState(() => _candidateImgErrors[candidateKey] = true);
+                  }
+                },
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (index < 4) ...[
-                      Container(
-                        width: 20, // h-5 w-5
-                        height: 20,
-                        margin: const EdgeInsets.only(top: 2), // mt-0.5
-                        decoration: BoxDecoration(
-                          borderRadius:
-                              BorderRadius.circular(6), // rounded-md
-                          color: th.accentBright, // bg-accent-bright
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${index + 1}',
-                            style: const TextStyle(
-                              fontSize: 10, // text-[10px]
-                              fontWeight: FontWeight.w700, // font-bold
-                              color: Colors.white,
+                    Text.rich(
+                      TextSpan(
+                        text: candidate.title,
+                        children: [
+                          if (alternateTitle != null &&
+                              alternateTitle.isNotEmpty &&
+                              alternateTitle != candidate.title)
+                            TextSpan(
+                              text: ' ($alternateTitle)',
+                              style: TextStyle(
+                                color: th.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                              ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 6), // gap-1.5
-                    ],
-                    Expanded(
-                      child: Text(
-                        candidate.title,
-                        maxLines: 2, // line-clamp-2
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14, // text-sm
-                          height: 1.375, // leading-snug
-                          fontWeight: FontWeight.w700, // font-bold
-                          letterSpacing: -0.25, // tracking-tight
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (candidate.originalTitle != null ||
-                    candidate.romajiTitle != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2), // mt-0.5
-                    child: Text(
-                      candidate.originalTitle ?? candidate.romajiTitle ?? '',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12, // text-xs
-                        color: th.textMuted,
+                        color: th.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                const SizedBox(height: 8), // mt-2
-                Wrap(
-                  spacing: 6, // gap-1.5
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (candidate.externalSource?.isNotEmpty ?? false)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2), // px-2 py-0.5
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          color: badgeColors?.background ??
-                              Colors.white.withAlpha(18), // bg-white/[0.07]
-                          border: badgeColors != null
-                              ? Border.all(color: badgeColors.border)
-                              : null,
-                        ),
-                        child: Text(
-                          candidate.externalSource!,
-                          style: TextStyle(
-                            fontSize: 10, // text-[10px]
-                            fontWeight: FontWeight.w700, // font-bold
-                            letterSpacing: 0.5, // tracking-wide
-                            color: badgeColors?.text ??
-                                const Color(0xFFCBD5E1), // text-slate-300
-                          ),
-                        ),
-                      ),
-                    if (candidate.releaseYear != null)
-                      _metaPill(
-                        th,
-                        '${candidate.releaseYear}',
-                        tabular: true,
-                      ),
-                    if (countValue != null)
-                      _metaPill(
-                        th,
-                        '$countValue$countSuffix',
-                        tabular: true,
-                      ),
-                    if ((candidate.author?.isNotEmpty ?? false) ||
-                        (candidate.studio?.isNotEmpty ?? false))
-                      _metaPill(
-                        th,
-                        candidate.author ?? candidate.studio ?? '',
-                        maxWidth: 140, // max-w-[140px] truncate
-                      ),
-                    // Семантическая шкала совпадения: >=80 success, 50..79 warning, <50 neutral.
-                    if (candidate.isDirectUrl == true)
-                      _metaPill(th, t.searchModal.foundViaDirectLink)
-                    else
-                      Builder(builder: (context) {
-                      final matchColors = _matchScoreColors(match, th);
-                      return Tooltip(
-                        message: t.backgroundJobs.matchScore(score: match),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: matchColors.border),
-                            color: matchColors.background,
-                          ),
-                          child: Text(
-                            t.backgroundJobs.matchScore(score: match),
-                            style: TextStyle(
-                              fontSize: 10, // text-[10px]
-                              fontWeight: FontWeight.w700, // font-bold
-                              color: matchColors.text,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 12), // pt-3
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: isResolving
-                              ? null
-                              : () => _resolve(item, candidate),
-                          child: Container(
-                            height: 34, // px-3 py-2
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: th.accent, // bg-accent
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (isResolving)
-                                  const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white),
-                                  )
-                                else
-                                  const Icon(LucideIcons.check,
-                                      size: 14, color: Colors.white),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    t.backgroundJobs.choose,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8), // gap-2
-                      Tooltip(
-                        message: 'Подробнее',
-                        child: GestureDetector(
-                          onTap: () => setState(() => _previewCandidate =
-                              (item: candidate, parentItem: item)),
-                          child: Container(
-                            height: 34,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12), // px-3
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: th.bgSurface,
-                              border: Border.all(
-                                  color:
-                                      Colors.white.withAlpha(26)), // white/10
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.eye,
-                                    size: 14, color: Color(0xFFCBD5E1)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  t.backgroundJobs.details,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFFCBD5E1),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                    if (metadata.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metadata,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: th.textMuted,
+                          fontSize: 12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+              ),
+            ],
+          );
 
-  Widget _metaPill(TsundokuTheme th, String text,
-      {bool tabular = false, double? maxWidth}) {
-    final style = TextStyle(
-      fontSize: 10, // text-[10px]
-      fontWeight: FontWeight.w500, // font-medium
-      color: th.textMuted, // text-muted
-      fontFeatures: tabular ? [FontFeature.tabularFigures()] : null,
-    );
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 8, vertical: 2), // px-2 py-0.5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        color: Colors.white.withAlpha(18), // bg-white/[0.07]
+          return inlineActions
+              ? Row(
+                  children: [
+                    Expanded(child: identity),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.6,
+                      ),
+                      child: actions,
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [identity, actions],
+                );
+        },
       ),
-      constraints:
-          maxWidth != null ? BoxConstraints(maxWidth: maxWidth) : null,
-      child: maxWidth != null
-          ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: style)
-          : Text(text, style: style),
     );
   }
 
@@ -2317,6 +2071,13 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     }
     if (event.logicalKey == LogicalKeyboardKey.keyS ||
         event.logicalKey == LogicalKeyboardKey.space) {
+      // Let focused rows and buttons handle Space as their activation key.
+      if (event.logicalKey == LogicalKeyboardKey.space &&
+          FocusManager.instance.primaryFocus?.context
+                  ?.findAncestorWidgetOfExactType<InkWell>() !=
+              null) {
+        return KeyEventResult.ignored;
+      }
       _skipCurrent();
       return KeyEventResult.handled;
     }
@@ -2669,253 +2430,118 @@ class _JobCard extends StatelessWidget {
   }
 }
 
-/// Кнопки intro-панели review: resolveAll (accent) / keepAll (secondary).
-class _ReviewActionButton extends StatelessWidget {
-  final TsundokuTheme th;
-  final IconData? icon;
-  final String label;
-  final String tooltip;
-  final bool disabled;
-  final bool loading;
-  final VoidCallback onTap;
-
-  const _ReviewActionButton({
-    required this.th,
-    this.icon,
+class _MatchBadge extends StatelessWidget {
+  const _MatchBadge({
+    required this.score,
     required this.label,
-    required this.tooltip,
-    required this.disabled,
-    required this.loading,
-    required this.onTap,
+    required this.th,
   });
+
+  final int score;
+  final String label;
+  final TsundokuTheme th;
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          height: 36, // h-9
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14), // px-3.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-                color: th.accent.withAlpha(102)), // border-accent/40
-            color: th.accent.withAlpha(51), // bg-accent/20
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (loading) ...[
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Color(0xFFA5B4FC)),
-                ),
-                const SizedBox(width: 6), // gap-1.5
-              ] else if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 14,
-                  color: disabled ? th.textMuted : th.accentSoft,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: disabled ? th.textMuted : th.accentSoft,
-                ),
-              ),
-            ],
-          ),
+    final strongMatch = score >= _priorityMatchThreshold;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        color: strongMatch ? th.success.withAlpha(40) : th.bgElevated,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: strongMatch
+              ? Color.lerp(th.success, th.textPrimary, 0.45)
+              : th.textMuted,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
   }
 }
 
-class _ReviewSecondaryButton extends StatelessWidget {
-  final TsundokuTheme th;
-  final String label;
-  final String tooltip;
-  final bool disabled;
-  final bool loading;
-  final VoidCallback onTap;
+class _ReviewProgress extends StatelessWidget {
+  const _ReviewProgress({required this.color});
 
-  const _ReviewSecondaryButton({
-    required this.th,
-    required this.label,
-    required this.tooltip,
-    required this.disabled,
-    required this.loading,
-    required this.onTap,
-  });
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-                color: Colors.white.withAlpha(26)), // border-white/10
-            color: th.bgSurface, // bg-field
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (loading)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Color(0xFF94A3B8)),
-                ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: disabled
-                      ? th.textMuted
-                      : const Color(0xFFCBD5E1), // text-slate-300
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 14,
+    child: CircularProgressIndicator(strokeWidth: 2, color: color),
+  );
 }
 
-/// Строка master-списка: активная — border-accent/60 bg-accent/15.
 class _PendingRow extends StatelessWidget {
-  final PendingMatchItemDto item;
-  final bool active;
-  final int candidateCount;
-  final TsundokuTheme th;
-  final String suggestionsTitle;
-  final VoidCallback onTap;
-
   const _PendingRow({
-    required this.item,
-    required this.active,
-    required this.candidateCount,
+    required this.title,
+    required this.typeLabel,
+    required this.matchLabel,
+    required this.selected,
     required this.th,
-    required this.suggestionsTitle,
     required this.onTap,
   });
 
+  final String title;
+  final String typeLabel;
+  final String matchLabel;
+  final bool selected;
+  final TsundokuTheme th;
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4), // space-y-1
-      child: Semantics(
-        button: true,
-        selected: active, // aria-current
-        child: GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? th.bgActive : Colors.transparent,
+        child: InkWell(
           onTap: onTap,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-                horizontal: 10, vertical: 8), // px-2.5 py-2
+          hoverColor: th.bgHover,
+          focusColor: th.bgActive,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12), // rounded-xl
-              border: Border.all(
-                color: active
-                    ? th.accent.withAlpha(153) // border-accent/60
-                    : Colors.transparent,
+              border: BorderDirectional(
+                start: BorderSide(
+                  width: 2,
+                  color: selected ? th.accentBright : Colors.transparent,
+                ),
               ),
-              color: active
-                  ? th.accent.withAlpha(38) // bg-accent/15
-                  : Colors.transparent,
-              boxShadow: active
-                  ? const [
-                      // shadow-sm
-                      BoxShadow(
-                        color: Color(0x0D000000),
-                        offset: Offset(0, 1),
-                        blurRadius: 2,
-                      ),
-                    ]
-                  : null,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: active
-                        ? Colors.white
-                        : const Color(0xFFCBD5E1), // text-slate-300
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: th.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4), // mt-1
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2), // px-1.5 py-0.5
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        color: th.accentBright
-                            .withAlpha(51), // bg-accent-bright/20
-                      ),
-                      child: Text(
-                        '${item.type}${(item.isAnime ?? false) ? ' · anime' : ''}',
-                        style: const TextStyle(
-                          fontSize: 10, // text-[10px]
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF8F7FFF),
-                        ),
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$typeLabel · $matchLabel',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: th.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    const SizedBox(width: 6), // gap-1.5
-                    Tooltip(
-                      message: suggestionsTitle,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          color: Colors.white.withAlpha(15), // bg-white/[0.06]
-                        ),
-                        child: Text(
-                          item.duplicate?.matchPercentage != null
-                              ? '${item.duplicate!.matchPercentage}%'
-                              : '$candidateCount',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                            color: item.duplicate?.matchPercentage != null
-                                ? th.warningText
-                                : th.textMuted,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -3224,106 +2850,54 @@ class _PreviewChooseButtonState extends State<_PreviewChooseButton> {
   }
 }
 
-/// Постер кандидата: aspect 2/3, w-24 sm:w-28; hover — Eye-оверлей.
-class _CandidatePoster extends StatefulWidget {
-  final ExternalMedia candidate;
-  final bool imgError;
-  final TsundokuTheme th;
-  final String viewLabel;
-  final VoidCallback onPreview;
-  final VoidCallback onImgError;
-
+class _CandidatePoster extends StatelessWidget {
   const _CandidatePoster({
     required this.candidate,
     required this.imgError,
-    required this.th,
     required this.viewLabel,
     required this.onPreview,
     required this.onImgError,
   });
 
-  @override
-  State<_CandidatePoster> createState() => _CandidatePosterState();
-}
-
-class _CandidatePosterState extends State<_CandidatePoster> {
-  bool _hovered = false;
+  final ExternalMedia candidate;
+  final bool imgError;
+  final String viewLabel;
+  final VoidCallback onPreview;
+  final VoidCallback onImgError;
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width >= 640 ? 112.0 : 96.0; // sm:w-28
-    final hasCover = widget.candidate.coverUrl?.isNotEmpty ?? false;
+    final hasCover = candidate.coverUrl?.isNotEmpty ?? false;
     return Tooltip(
-      message: widget.viewLabel,
-      child: GestureDetector(
-        onTap: widget.onPreview,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: Container(
-            width: width,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12), // rounded-xl
-              boxShadow: const [
-                // shadow-md
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  offset: Offset(0, 4),
-                  blurRadius: 6,
-                  spreadRadius: -1,
-                ),
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  offset: Offset(0, 2),
-                  blurRadius: 4,
-                  spreadRadius: -2,
-                ),
-              ],
-            ),
-            child: AspectRatio(
-              aspectRatio: 2 / 3, // aspect-[2/3]
-              child: Stack(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: Colors.white.withAlpha(26)), // ring-white/10
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: hasCover && !widget.imgError
-                        ? TsundokuImage(
-                            imageUrl: widget.candidate.coverUrl,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            errorWidget: Builder(
-                              builder: (context) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                  widget.onImgError();
-                                });
-                                return Container(
-                                    color: TsundokuTheme.of(context).bgCanvas);
-                              },
-                            ),
-                          )
-                        : const Placeholder404(),
+      message: viewLabel,
+      child: SizedBox(
+        width: 40,
+        height: 60,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (hasCover && !imgError)
+                TsundokuImage(
+                  imageUrl: candidate.coverUrl,
+                  fit: BoxFit.cover,
+                  errorWidget: Builder(
+                    builder: (context) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        onImgError();
+                      });
+                      return const Placeholder404();
+                    },
                   ),
-                  // Eye-оверлей: bg-black/40, opacity 0 → 1 при hover.
-                  if (_hovered)
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: Colors.black.withAlpha(102), // bg-black/40
-                      ),
-                      child: const Center(
-                        child: Icon(LucideIcons.eye,
-                            size: 20, color: Colors.white),
-                      ),
-                    ),
-                ],
+                )
+              else
+                const Placeholder404(),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: onPreview),
               ),
-            ),
+            ],
           ),
         ),
       ),

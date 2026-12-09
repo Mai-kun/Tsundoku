@@ -347,6 +347,14 @@ class MediaItem {
   final String? franchiseId;
   final String? franchiseName;
   final int? franchiseOrder;
+  final bool isGroup;
+  final int memberCount;
+  final Map<int, int> memberStatusCounts;
+  final List<String> coverUrls;
+  final String? sortActivityDate;
+  final double? userRating;
+  final int? sumCurrent;
+  final int? sumTotal;
   final String? externalId;
   final String? externalSource;
   final String? importSource;
@@ -414,6 +422,14 @@ class MediaItem {
     required this.franchiseId,
     required this.franchiseName,
     required this.franchiseOrder,
+    this.isGroup = false,
+    this.memberCount = 0,
+    this.memberStatusCounts = const {},
+    this.coverUrls = const [],
+    this.sortActivityDate,
+    this.userRating,
+    this.sumCurrent,
+    this.sumTotal,
     required this.externalId,
     required this.externalSource,
     required this.importSource,
@@ -548,6 +564,14 @@ MediaItem copyWithFields({
       franchiseId: franchiseId ?? this.franchiseId,
       franchiseName: franchiseName ?? this.franchiseName,
       franchiseOrder: franchiseOrder ?? this.franchiseOrder,
+      isGroup: isGroup,
+      memberCount: memberCount,
+      memberStatusCounts: memberStatusCounts,
+      coverUrls: coverUrls,
+      sortActivityDate: sortActivityDate,
+      userRating: userRating,
+      sumCurrent: sumCurrent,
+      sumTotal: sumTotal,
       externalId: externalId ?? this.externalId,
       externalSource: externalSource ?? this.externalSource,
       importSource: importSource ?? this.importSource,
@@ -619,8 +643,19 @@ MediaItem copyWithFields({
         createdAt: json['createdAt'] as String,
         updatedAt: _str(json['updatedAt']),
         franchiseId: _str(json['franchiseId']),
-        franchiseName: _str(json['franchiseName']),
+        franchiseName: _str(json['franchiseTitle']) ?? _str(json['franchiseName']),
         franchiseOrder: _int(json['franchiseOrder']),
+        isGroup: json['isGroup'] == true,
+        memberCount: _int(json['memberCount']) ?? 0,
+        memberStatusCounts: {
+          for (final entry in (json['memberStatusCounts'] as Map<String, dynamic>? ?? const {}).entries)
+            ?int.tryParse(entry.key): ?_int(entry.value),
+        },
+        coverUrls: (json['coverUrls'] as List?)?.whereType<String>().toList(growable: false) ?? const [],
+        sortActivityDate: _str(json['sortActivityDate']),
+        userRating: _double(json['userRating']),
+        sumCurrent: _int(json['sumCurrent']),
+        sumTotal: _int(json['sumTotal']),
         externalId: _str(json['externalId']),
         externalSource: _str(json['externalSource']),
         importSource: _str(json['importSource']),
@@ -682,6 +717,18 @@ MediaItem copyWithFields({
         'franchiseId': franchiseId,
         'franchiseName': franchiseName,
         'franchiseOrder': franchiseOrder,
+        if (isGroup) ...{
+          'isGroup': true,
+          'memberCount': memberCount,
+          'memberStatusCounts': {
+            for (final entry in memberStatusCounts.entries) '${entry.key}': entry.value,
+          },
+          'coverUrls': coverUrls,
+          'sortActivityDate': sortActivityDate,
+          'userRating': userRating,
+          'sumCurrent': sumCurrent,
+          'sumTotal': sumTotal,
+        },
         'externalId': externalId,
         'externalSource': externalSource,
         'importSource': importSource,

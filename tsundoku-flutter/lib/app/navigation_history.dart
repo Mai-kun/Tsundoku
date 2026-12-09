@@ -119,6 +119,24 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
     );
   }
 
+  /// Remove a deleted franchise without leaving an invalid forward destination.
+  AppNavigationState removeFranchise(String franchiseId) {
+    bool keep(AppNavigationState entry) =>
+        entry.view != AppViews.franchise || entry.mediaId != franchiseId;
+    final previous = state.history.take(state.currentIndex).where(keep).toList();
+    if (previous.isEmpty) {
+      previous.add(const AppNavigationState(view: AppViews.home));
+    }
+    state = NavigationHistoryState(
+      history: [
+        ...previous,
+        ...state.history.skip(state.currentIndex + 1).where(keep),
+      ],
+      currentIndex: previous.length - 1,
+    );
+    return state.current;
+  }
+
   /// Move back, returning the restored snapshot or null.
   AppNavigationState? goBack() {
     if (!state.canGoBack) return null;

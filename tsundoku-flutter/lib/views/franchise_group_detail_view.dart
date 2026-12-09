@@ -1,0 +1,604 @@
+/// Displays a franchise from its live member records.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../entities/media/model/genre_label.dart';
+import '../entities/media/model/media_labels.dart';
+import '../entities/media/model/progress_rules.dart';
+import '../entities/media/model/series_step.dart';
+import '../features/franchises/franchise_dialogs.dart';
+import '../features/prefetch-details/media_detail_prefetch.dart';
+import '../shared/api/api.dart';
+import '../shared/api/franchises.dart';
+import '../shared/api/server_connections.dart';
+import '../shared/i18n/index.dart';
+import '../shared/platform/platform.dart';
+import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/types/index.dart';
+import '../shared/ui/button.dart';
+import '../shared/ui/confirm_dialog.dart';
+import '../shared/ui/lightbox.dart';
+import '../shared/ui/text_field.dart';
+import '../shared/ui/toast.dart';
+import '../shared/ui/tsundoku_image.dart';
+import '../shared/ui/tsundoku_scroll.dart';
+import '../widgets/media-detail/detail_formatters.dart' as detail;
+
+part '../features/franchises/group_detail_sections.dart';
+part '../features/franchises/group_detail_editor.dart';
+
+enum _GroupTab { overview, gallery, related, recommendations }
+
+class FranchiseGroupDetailView extends ConsumerStatefulWidget {
+  const FranchiseGroupDetailView({
+    super.key,
+    required this.franchiseId,
+    required this.onOpenMember,
+    required this.onBack,
+    required this.onLibraryChanged,
+    this.refreshKey = 0,
+    this.initialTab = 'overview',
+    this.onTabChanged,
+    this.onUngrouped,
+  });
+
+  final String franchiseId;
+  final ValueChanged<String> onOpenMember;
+  final VoidCallback onBack;
+  final VoidCallback onLibraryChanged;
+  final int refreshKey;
+  final String initialTab;
+  final ValueChanged<String>? onTabChanged;
+  final VoidCallback? onUngrouped;
+
+  @override
+  ConsumerState<FranchiseGroupDetailView> createState() =>
+      _FranchiseGroupDetailViewState();
+}
+
+class _FranchiseGroupDetailViewState
+    extends ConsumerState<FranchiseGroupDetailView> {
+  FranchiseDetails? _group;
+  Object? _loadError;
+  int _loadVersion = 0;
+  CancelToken? _loadCancellation;
+  _GroupTab _tab = _GroupTab.overview;
+  String? _viewedCoverId;
+  Set<String>? _expandedSynopses;
+  final _busy = <String>{};
+
+  TsundokuApi get _api => ref.read(apiClientProvider);
+
+  _GroupTab get _initialTab =>
+      _GroupTab.values
+          .where((tab) => tab.name == widget.initialTab)
+          .firstOrNull ??
+      _GroupTab.overview;
+
+  bool _isCurrent(String id, TsundokuApi client) =>
+      mounted && id == widget.franchiseId && identical(client, _api);
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = _initialTab;
+    ref.listenManual(
+      apiClientProvider,
+      (_, _) => unawaited(_load(reset: true)),
+    );
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant FranchiseGroupDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.franchiseId != oldWidget.franchiseId) {
+      unawaited(_load(reset: true));
+    } else if (widget.refreshKey != oldWidget.refreshKey) {
+      unawaited(_load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadCancellation?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    final client = _api;
+    final id = widget.franchiseId;
+    final version = ++_loadVersion;
+    _loadCancellation?.cancel();
+    final cancellation = CancelToken();
+    _loadCancellation = cancellation;
+    if (reset) {
+      setState(() {
+        _group = null;
+        _loadError = null;
+        _expandedSynopses = null;
+        _viewedCoverId = null;
+        _tab = _initialTab;
+        _busy.clear();
+      });
+    } else if (_loadError != null) {
+      setState(() => _loadError = null);
+    }
+
+    try {
+      final group = await client.getFranchiseDetails(
+        id,
+        cancelToken: cancellation,
+      );
+      if (!mounted || version != _loadVersion) return;
+      setState(() {
+        _group = group;
+        final synopses = _availableSynopses(group);
+        final activeSynopsis = synopses
+            .where(
+              (synopsis) => group.memberProgress.any(
+                (member) =>
+                    member.mediaId == synopsis.mediaId &&
+                    member.completionStatus == MediaStatus.inProgress,
+              ),
+            )
+            .firstOrNull;
+        _expandedSynopses ??= {
+          if ((activeSynopsis ?? synopses.firstOrNull) case final synopsis?)
+            synopsis.mediaId,
+        };
+        final covers = _availableCovers(group);
+        if (!covers.any((cover) => cover.mediaId == _viewedCoverId)) {
+          _viewedCoverId =
+              covers
+                  .where(
+                    (cover) =>
+                        cover.mediaId == group.summary.primaryCoverMediaId,
+                  )
+                  .firstOrNull
+                  ?.mediaId ??
+              covers.firstOrNull?.mediaId;
+        }
+      });
+    } catch (error) {
+      if (!mounted || version != _loadVersion) return;
+      setState(() => _loadError = error);
+    }
+  }
+
+  void _reportError(Object error) {
+    final t = ref.read(tProvider);
+    showToast(
+      ref,
+      ToastOptions(
+        title: t.toast.actionFailed,
+        description: errorMessage(error, t.locale),
+        type: ToastType.error,
+      ),
+    );
+  }
+
+  Future<void> _write(
+    String key,
+    Future<void> Function(TsundokuApi client, String franchiseId) action, {
+    bool libraryChanged = true,
+    VoidCallback? onDone,
+  }) async {
+    if (!_busy.add(key)) return;
+    final client = _api;
+    final id = widget.franchiseId;
+    setState(() {});
+    try {
+      await action(client, id);
+      if (!_isCurrent(id, client)) return;
+      if (libraryChanged) widget.onLibraryChanged();
+      if (!mounted) return;
+      if (onDone == null) {
+        await _load();
+      } else {
+        onDone();
+      }
+    } catch (error) {
+      if (!_isCurrent(id, client)) return;
+      _reportError(error);
+      if (onDone == null) await _load();
+    } finally {
+      if (_isCurrent(id, client)) {
+        setState(() => _busy.remove(key));
+      }
+    }
+  }
+
+  Future<void> _editGroup(FranchiseDetails group) async {
+    final id = widget.franchiseId;
+    final client = _api;
+    final changed = await showEditFranchiseDialog(
+      context,
+      group,
+      onUngrouped: () {
+        if (!_isCurrent(id, client)) return;
+        widget.onLibraryChanged();
+        (widget.onUngrouped ?? widget.onBack)();
+      },
+    );
+    if (!changed || !_isCurrent(id, client)) return;
+    widget.onLibraryChanged();
+    if (mounted) await _load();
+  }
+
+  Future<void> _ungroup() async {
+    final t = ref.read(tProvider);
+    final id = widget.franchiseId;
+    final client = _api;
+    final confirmed = await confirmAction(
+      ref,
+      ConfirmRequest(
+        key: 'ungroup-franchise',
+        title: t.franchise.ungroupConfirm,
+        description: t.franchise.ungroupHint,
+        confirmLabel: t.franchise.ungroup,
+        danger: true,
+        allowRemember: false,
+      ),
+    );
+    if (!confirmed || !_isCurrent(id, client)) return;
+    await _write(
+      'group',
+      (api, id) => api.deleteFranchise(id),
+      onDone: widget.onUngrouped ?? widget.onBack,
+    );
+  }
+
+  Future<void> _step(
+    MediaItem item,
+    FranchiseMemberProgress progress,
+    int delta,
+  ) => _write(item.id, (api, _) async {
+    final next = clampProgress(
+      progress.currentProgress + delta,
+      progress.totalProgress,
+    );
+    if (next == progress.currentProgress) return;
+    switch (item.type) {
+      case MediaType.movie:
+        await api.updateStatus(
+          item.id,
+          next > 0 ? MediaStatus.completed : MediaStatus.planned,
+        );
+      case MediaType.tvshow:
+        final current = await api.getMediaItem(item.id);
+        for (final step in seriesStepsToTotal(current.seasons ?? [], next)) {
+          await api.setSeasonProgress(step.seasonId, step.currentEpisode);
+        }
+      case MediaType.book:
+        await _writeBookProgress(api, item, next);
+      case MediaType.manga:
+      case MediaType.game:
+        await api.setProgress(item.id, next);
+    }
+    if (mounted && identical(api, _api)) {
+      ref.read(mediaDetailCacheProvider).invalidate(item.id);
+    }
+  });
+
+  Future<void> _writeBookProgress(
+    TsundokuApi api,
+    MediaItem book,
+    int next,
+  ) async {
+    final novel = book.format == 'light_novel' || book.format == 'web_novel';
+    final hasPages = (book.totalPages ?? 0) > 0 || (book.currentPage ?? 0) > 0;
+    final hasChapters =
+        (book.totalChapters ?? 0) > 0 || (book.currentChapter ?? 0) > 0;
+    final hasVolumes =
+        (book.totalVolumes ?? 0) > 0 || (book.currentVolume ?? 0) > 0;
+    final unit = switch ((hasPages, hasChapters, hasVolumes, novel)) {
+      (true, _, _, true) => 'pages',
+      (false, true, _, false) => 'chapters',
+      (false, false, true, _) => 'volumes',
+      _ => null,
+    };
+    if (unit == null) {
+      await api.setProgress(book.id, next);
+    } else {
+      await api.setFranchiseBookProgress(book.id, next, unit);
+    }
+  }
+
+  Future<void> _editRecord({
+    FranchiseNote? note,
+    FranchiseQuote? quote,
+    bool isQuote = false,
+  }) async {
+    final group = _group;
+    if (group == null) return;
+    final client = _api;
+    final id = widget.franchiseId;
+    final t = ref.read(tProvider);
+    final value = await showDialog<_RecordInput>(
+      context: context,
+      builder: (context) => _GroupRecordEditor(
+        key: const ValueKey('franchise-record-editor'),
+        group: group,
+        t: t,
+        note: note,
+        quote: quote,
+        isQuote: isQuote,
+      ),
+    );
+    if (value == null || !_isCurrent(id, client)) return;
+    if (isQuote) {
+      await _writeQuote(value.memberId, quote?.quote.id, value);
+    } else {
+      await _writeNote(value.memberId, value.text);
+    }
+  }
+
+  Future<void> _writeNote(String memberId, String text) =>
+      _write(memberId, (api, _) async {
+        await api.updateMedia(memberId, UpdateMediaPayload(notes: text));
+        if (mounted && identical(api, _api)) {
+          ref.read(mediaDetailCacheProvider).invalidate(memberId);
+        }
+      }, libraryChanged: false);
+
+  Future<void> _writeQuote(
+    String memberId,
+    String? quoteId,
+    _RecordInput? value,
+  ) => _write(memberId, (api, _) async {
+    final member = await api.getMediaItem(memberId);
+    final raw = member.quotesJson;
+    final quotes = raw == null || raw.trim().isEmpty
+        ? <Object?>[]
+        : List<Object?>.of(jsonDecode(raw) as List);
+    final index = quotes.indexWhere(
+      (existing) =>
+          quoteId != null &&
+          existing is Map &&
+          (existing['id'] ?? existing['Id']) == quoteId,
+    );
+    if (quoteId != null && index < 0) return;
+    if (value == null) {
+      quotes.removeAt(index);
+    } else {
+      final now = DateTime.now().toUtc();
+      final updated = <String, Object?>{
+        if (index >= 0)
+          if (quotes[index] case final Map<String, dynamic> prior) ...prior,
+        'id': quoteId ?? now.microsecondsSinceEpoch.toString(),
+        'text': value.text,
+        'pageOrContext': value.position,
+      };
+      updated.putIfAbsent('createdAt', () => now.toIso8601String());
+      if (index >= 0) {
+        quotes[index] = updated;
+      } else {
+        quotes.insert(0, updated);
+      }
+    }
+    await api.updateMedia(
+      memberId,
+      UpdateMediaPayload(quotesJson: jsonEncode(quotes)),
+    );
+    if (mounted && identical(api, _api)) {
+      ref.read(mediaDetailCacheProvider).invalidate(memberId);
+    }
+  }, libraryChanged: false);
+
+  Future<void> _deleteRecord(String memberId, {String? quoteId}) async {
+    final t = ref.read(tProvider);
+    final id = widget.franchiseId;
+    final client = _api;
+    final confirmed = await confirmAction(
+      ref,
+      ConfirmRequest(
+        key: quoteId == null
+            ? 'delete-franchise-member-note'
+            : 'delete-franchise-member-quote',
+        title: quoteId == null
+            ? t.franchise.deleteNote
+            : t.franchise.deleteQuote,
+        confirmLabel: t.common.delete,
+        danger: true,
+        allowRemember: false,
+      ),
+    );
+    if (!confirmed || !_isCurrent(id, client)) return;
+    if (quoteId == null) {
+      await _writeNote(memberId, '');
+    } else {
+      await _writeQuote(memberId, quoteId, null);
+    }
+  }
+
+  Future<void> _useFile(FranchiseFile entry, {required bool download}) async {
+    final api = _api;
+    try {
+      if (download) {
+        final bytes = await api.downloadMediaFile(entry.mediaId, entry.file.id);
+        await platformService.saveFile(
+          suggestedName: entry.file.fileName,
+          bytes: bytes,
+        );
+      } else {
+        await api.openMediaFile(entry.mediaId, entry.file.id);
+      }
+    } catch (error) {
+      if (mounted && identical(api, _api)) _reportError(error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final group = _group;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GroupToolbar(
+          t: t,
+          group: group,
+          tab: _tab,
+          busy: _busy.contains('group'),
+          onBack: widget.onBack,
+          onEdit: group == null ? null : () => unawaited(_editGroup(group)),
+          onUngroup: group == null ? null : () => unawaited(_ungroup()),
+          onTab: (tab) {
+            if (tab == _tab) return;
+            setState(() => _tab = tab);
+            widget.onTabChanged?.call(tab.name);
+          },
+        ),
+        Expanded(
+          child: group == null
+              ? _GroupLoadState(
+                  t: t,
+                  error: _loadError,
+                  onRetry: () => unawaited(_load()),
+                )
+              : TsundokuSmoothScrollView(
+                  key: ValueKey(_tab),
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1200),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_loadError != null)
+                            _GroupLoadState(
+                              t: t,
+                              error: _loadError,
+                              onRetry: () => unawaited(_load()),
+                            ),
+                          _buildTab(group, t),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTab(FranchiseDetails group, Translations t) => switch (_tab) {
+    _GroupTab.overview => _buildOverview(group, t),
+    _GroupTab.gallery => _GroupGallery(
+      t: t,
+      gallery: group.gallery,
+      onOpen: (url) => ref.read(lightboxProvider.notifier).openLightbox(url),
+    ),
+    _GroupTab.related => _GroupRelated(
+      t: t,
+      members: group.members,
+      onOpen: widget.onOpenMember,
+    ),
+    _GroupTab.recommendations => _GroupRecommendations(
+      t: t,
+      recommendations: group.recommendations,
+      busy: _busy,
+      onOpen: widget.onOpenMember,
+      onAdd: (itemId) => unawaited(
+        _write(
+          itemId,
+          (api, id) => api.updateFranchise(id, {
+            'addMemberIds': [itemId],
+          }),
+        ),
+      ),
+      onBlacklist: (itemId) => unawaited(
+        _write(
+          itemId,
+          (api, id) => api.blacklistFranchiseRecommendation(id, itemId),
+          libraryChanged: false,
+        ),
+      ),
+    ),
+  };
+
+  Widget _buildOverview(FranchiseDetails group, Translations t) {
+    final memberById = {for (final member in group.members) member.id: member};
+    final localServer = ref.watch(
+      serverConnectionsProvider.select((server) => server.isLocalServer),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _GroupOverviewHeader(
+          t: t,
+          group: group,
+          coverId: _viewedCoverId,
+          coverBusy: _busy.contains('cover'),
+          onCover: (id) => setState(() => _viewedCoverId = id),
+          onPrimaryCover: (id) => unawaited(
+            _write(
+              'cover',
+              (api, groupId) =>
+                  api.updateFranchise(groupId, {'primaryCoverMediaId': id}),
+            ),
+          ),
+        ),
+        _GroupProgressPanel(
+          t: t,
+          progress: group.progress,
+          unitLabel: _groupProgressUnitLabel(group.members, t),
+          members: group.memberProgress,
+          busy: _busy,
+          onOpen: widget.onOpenMember,
+          onStep: (progress, delta) {
+            final member = memberById[progress.mediaId];
+            if (member != null) unawaited(_step(member, progress, delta));
+          },
+        ),
+        _GroupSynopsisPanel(
+          t: t,
+          synopses: _availableSynopses(group),
+          expanded: _expandedSynopses ?? const {},
+          onToggle: (id) => setState(() {
+            final open = _expandedSynopses ??= {};
+            if (!open.remove(id)) open.add(id);
+          }),
+          onToggleAll: (all) => setState(() {
+            _expandedSynopses = all
+                ? _availableSynopses(group)
+                      .map((synopsis) => synopsis.mediaId)
+                      .toSet()
+                : {};
+          }),
+        ),
+        _GroupRecords(
+          t: t,
+          group: group,
+          onAddNote: () => unawaited(_editRecord()),
+          onEditNote: (entry) => unawaited(_editRecord(note: entry)),
+          onDeleteNote: (entry) => unawaited(_deleteRecord(entry.mediaId)),
+          onAddQuote: () => unawaited(_editRecord(isQuote: true)),
+          onEditQuote: (entry) =>
+              unawaited(_editRecord(isQuote: true, quote: entry)),
+          onDeleteQuote: (entry) =>
+              unawaited(_deleteRecord(entry.mediaId, quoteId: entry.quote.id)),
+        ),
+        _GroupFiles(
+          t: t,
+          files: group.files,
+          onOpen: localServer
+              ? (entry) => unawaited(_useFile(entry, download: false))
+              : null,
+          onDownload: (entry) => unawaited(_useFile(entry, download: true)),
+        ),
+        _GroupPeople(t: t, group: group),
+      ],
+    );
+  }
+}

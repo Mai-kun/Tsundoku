@@ -13,6 +13,7 @@ typedef LibrarySort = String;
 /// Criteria for sorting the library with multiple priorities.
 enum SortCriterion {
   completedAt('completedAt', SortOrder.desc),
+  activityDate('sortActivityDate', SortOrder.desc),
   title('title', SortOrder.asc),
   userRating('userRating', SortOrder.desc),
   releaseYear('releaseYear', SortOrder.desc),
@@ -34,6 +35,7 @@ enum SortCriterion {
 
   SortBy toSortBy() => switch (this) {
         SortCriterion.completedAt => SortBy.completedAt,
+        SortCriterion.activityDate => SortBy.activityDate,
         SortCriterion.title => SortBy.title,
         SortCriterion.userRating => SortBy.score,
         SortCriterion.releaseYear => SortBy.releaseYear,
@@ -124,6 +126,10 @@ const List<SortRule> defaultSortPriorities = <SortRule>[
       criterion: SortCriterion.progress,
       enabled: false,
       direction: SortOrder.desc),
+  SortRule(
+      criterion: SortCriterion.activityDate,
+      enabled: false,
+      direction: SortOrder.desc),
 ];
 
 /// Populates missing sort criteria and removes duplicates.
@@ -174,12 +180,15 @@ List<MediaItem> sortMediaItems(
   if (activeRules.isEmpty) return List<MediaItem>.of(items);
 
   var needCompletedAt = false;
+  var needActivityAt = false;
   var needTitle = false;
   var needCreatedAt = false;
   for (final r in activeRules) {
     switch (r.criterion) {
       case SortCriterion.completedAt:
         needCompletedAt = true;
+      case SortCriterion.activityDate:
+        needActivityAt = true;
       case SortCriterion.title:
         needTitle = true;
       case SortCriterion.createdAt:
@@ -193,12 +202,14 @@ List<MediaItem> sortMediaItems(
 
   final n = items.length;
   final completedMs = needCompletedAt ? List<int?>.filled(n, null) : null;
+  final activityMs = needActivityAt ? List<int?>.filled(n, null) : null;
   final lowerTitles = needTitle ? List<String>.filled(n, '') : null;
   final createdMs = needCreatedAt ? List<int?>.filled(n, null) : null;
 
   for (var i = 0; i < n; i++) {
     final item = items[i];
     if (completedMs != null) completedMs[i] = _readingTimestampMs(item);
+    if (activityMs != null) activityMs[i] = _activityTimestampMs(item);
     if (lowerTitles != null) lowerTitles[i] = item.title.trim().toLowerCase();
     if (createdMs != null) {
       createdMs[i] = DateTime.tryParse(item.createdAt)?.millisecondsSinceEpoch;
@@ -214,18 +225,20 @@ List<MediaItem> sortMediaItems(
       int cmp;
       switch (rule.criterion) {
         case SortCriterion.completedAt:
-          cmp = _compareNullableInt(completedMs![ia], completedMs[ib], desc);
+          cmp = _compareNullableNumber(completedMs![ia], completedMs[ib], desc);
+        case SortCriterion.activityDate:
+          cmp = _compareNullableNumber(activityMs![ia], activityMs[ib], desc);
         case SortCriterion.title:
           cmp = lowerTitles![ia].compareTo(lowerTitles[ib]);
           if (desc) cmp = -cmp;
         case SortCriterion.userRating:
-          cmp = _compareNullableInt(
-              _validPositive(a.score), _validPositive(b.score), desc);
+          cmp = _compareNullableNumber(
+              _validPositive(a.userRating ?? a.score), _validPositive(b.userRating ?? b.score), desc);
         case SortCriterion.releaseYear:
-          cmp = _compareNullableInt(
+          cmp = _compareNullableNumber(
               _validPositive(a.releaseYear), _validPositive(b.releaseYear), desc);
         case SortCriterion.createdAt:
-          cmp = _compareNullableInt(createdMs![ia], createdMs[ib], desc);
+          cmp = _compareNullableNumber(createdMs![ia], createdMs[ib], desc);
         case SortCriterion.progress:
           cmp = readCardProgress(a).compareTo(readCardProgress(b));
           if (desc) cmp = -cmp;
@@ -241,18 +254,20 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
   final desc = rule.direction == SortOrder.desc;
   switch (rule.criterion) {
     case SortCriterion.completedAt:
-      return _compareNullableInt(_readingTimestampMs(a), _readingTimestampMs(b), desc);
+      return _compareNullableNumber(_readingTimestampMs(a), _readingTimestampMs(b), desc);
+    case SortCriterion.activityDate:
+      return _compareNullableNumber(_activityTimestampMs(a), _activityTimestampMs(b), desc);
     case SortCriterion.title:
       final cmp =
           a.title.trim().toLowerCase().compareTo(b.title.trim().toLowerCase());
       return desc ? -cmp : cmp;
     case SortCriterion.userRating:
-      return _compareNullableInt(_validPositive(a.score), _validPositive(b.score), desc);
+      return _compareNullableNumber(_validPositive(a.userRating ?? a.score), _validPositive(b.userRating ?? b.score), desc);
     case SortCriterion.releaseYear:
-      return _compareNullableInt(
+      return _compareNullableNumber(
           _validPositive(a.releaseYear), _validPositive(b.releaseYear), desc);
     case SortCriterion.createdAt:
-      return _compareNullableInt(
+      return _compareNullableNumber(
         DateTime.tryParse(a.createdAt)?.millisecondsSinceEpoch,
         DateTime.tryParse(b.createdAt)?.millisecondsSinceEpoch,
         desc,
@@ -264,14 +279,19 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
 }
 
 int? _readingTimestampMs(MediaItem item) {
-  final raw = item.finishedAt ?? item.lastActivityAt;
+  final raw = item.finishedAt ?? item.sortActivityDate ?? item.lastActivityAt;
   if (raw == null || raw.isEmpty) return null;
   return DateTime.tryParse(raw)?.millisecondsSinceEpoch;
 }
 
-int? _validPositive(int? value) => (value != null && value > 0) ? value : null;
+int? _activityTimestampMs(MediaItem item) => DateTime.tryParse(
+        item.sortActivityDate ?? item.lastActivityAt ?? item.finishedAt ??
+            item.updatedAt ?? item.createdAt)
+    ?.millisecondsSinceEpoch;
 
-int _compareNullableInt(int? a, int? b, bool desc) {
+num? _validPositive(num? value) => (value != null && value > 0) ? value : null;
+
+int _compareNullableNumber(num? a, num? b, bool desc) {
   if (a == null && b == null) return 0;
   if (a == null) return 1;
   if (b == null) return -1;

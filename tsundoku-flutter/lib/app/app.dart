@@ -51,6 +51,8 @@ import '../views/history_view.dart';
 import '../views/home_view.dart';
 import '../views/lists_view.dart';
 import '../views/media_detail_view.dart';
+import '../views/franchise_group_detail_view.dart';
+import '../shared/api/franchise_counting.dart';
 import '../views/settings_view.dart';
 import '../views/show_seasons_view.dart';
 import '../views/stats_view.dart';
@@ -355,7 +357,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   bool _isTransientView(AppView view) =>
-      view == AppViews.detail || view == AppViews.seasons;
+      view == AppViews.detail || view == AppViews.seasons || view == AppViews.franchise;
 
   // ------------------------------------------------------------------
   // ------------------------------------------------------------------
@@ -393,7 +395,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       _detailTabRequest = target.detailTab;
       switchView(target.view);
     });
-    if (target.view == AppViews.detail || target.view == AppViews.seasons) {
+    if (_isTransientView(target.view)) {
       _resetDetailScroll();
     } else {
       ref.read(uiSettingsProvider.notifier).setLastView(target.view);
@@ -428,8 +430,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   /// Every caller (card click, related tile, search result) lands here.
   void openDetail(MediaItem item) {
+    if (item.isGroup) {
+      openFranchise(item.franchiseId ?? item.id);
+      return;
+    }
     _userNavigated = true;
-    if (_activeView != AppViews.detail) {
+    if (!_isTransientView(_activeView)) {
       _previousView = _activeView;
     }
     final nextState = AppNavigationState(
@@ -444,7 +450,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   void openDetailById(String id) {
     _userNavigated = true;
-    if (_activeView != AppViews.detail) {
+    if (!_isTransientView(_activeView)) {
       _previousView = _activeView;
     }
     final nextState = AppNavigationState(
@@ -454,6 +460,37 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     );
     ref.read(navigationHistoryProvider.notifier).push(nextState);
     _applyNavigationState(nextState);
+  }
+
+  void openFranchise(String id) {
+    _userNavigated = true;
+    if (!_isTransientView(_activeView)) _previousView = _activeView;
+    final nextState = AppNavigationState(view: AppViews.franchise, mediaId: id);
+    ref.read(navigationHistoryProvider.notifier).push(nextState);
+    _applyNavigationState(nextState);
+  }
+
+  void _franchiseChanged() =>
+      ref.read(franchiseRevisionProvider.notifier).changed();
+
+  void _openNewFranchise(String id) {
+    _franchiseChanged();
+    openFranchise(id);
+  }
+
+  void _rememberFranchiseTab(String tab) {
+    if (_activeView != AppViews.franchise) return;
+    final history = ref.read(navigationHistoryProvider.notifier);
+    final current = ref.read(navigationHistoryProvider).current;
+    _detailTabRequest = tab;
+    history.replaceCurrent(current.copyWith(detailTab: tab));
+  }
+
+  void _closeUngroupedFranchise() {
+    final id = _selectedMediaId;
+    if (_activeView != AppViews.franchise || id == null) return;
+    final history = ref.read(navigationHistoryProvider.notifier);
+    _applyNavigationState(history.removeFranchise(id));
   }
 
   void mediaChanged() {
@@ -872,6 +909,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         return t.navigation.seasons;
       case 'detail':
         return t.detail.eyebrow;
+      case AppViews.franchise:
+        return t.franchiseNavigation.groupTitle;
       case 'settings':
         return t.navigation.settings;
       default:
@@ -900,6 +939,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               active: _cachedKey(_renderedView) == viewKey,
               refreshKey: _mediaRevision,
               onOpen: openDetail,
+              onGroupCreated: _openNewFranchise,
               onMediaChanged: mediaChanged,
               onEdit: (item) => openCreate(item),
               onOpenStaleBacklog: () =>
@@ -1022,6 +1062,19 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   Widget? _buildTransientView(AppView rendered) {
+    if (rendered == AppViews.franchise && _selectedMediaId != null) {
+      return FranchiseGroupDetailView(
+        key: ValueKey('franchise-$_selectedMediaId'),
+        franchiseId: _selectedMediaId!,
+        refreshKey: _mediaRevision,
+        initialTab: _detailTabRequest,
+        onTabChanged: _rememberFranchiseTab,
+        onOpenMember: openDetailById,
+        onBack: _closeDetail,
+        onUngrouped: _closeUngroupedFranchise,
+        onLibraryChanged: _franchiseChanged,
+      );
+    }
     if (rendered == AppViews.detail && _selectedMediaId != null) {
       return SingleChildScrollView(
         key: ValueKey('scroll-detail-$_selectedMediaId'),
@@ -1037,6 +1090,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           onDelete: _deleteFromDetail,
           onEdit: (item) => openCreate(item),
           onOpenRelated: openDetail,
+          onOpenFranchise: openFranchise,
+          onGroupCreated: _openNewFranchise,
           onSearch: openSearch,
           onOpenLists: () => navigate(AppViews.lists),
           initialSubTab: _detailTabRequest == 'episodes'
@@ -1071,6 +1126,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
+    ref.listen(franchiseRevisionProvider, (_, _) {
+      ref.read(mediaDetailCacheProvider).clear();
+      mediaChanged();
+    });
     ref.listen(navigationCategoriesProvider, (_, next) {
       if (!mounted) return;
       _cachedViewKeys.removeWhere((view) => !_isValidView(view));

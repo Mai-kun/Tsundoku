@@ -177,6 +177,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   String? _creatorFilter;
 
   List<ExternalMedia> _results = [];
+  List<MediaItem> _libraryResults = [];
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
   Map<String, bool> _loadingByCategory = {};
 
@@ -664,6 +665,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _debounceTimer = null;
       setState(() {
         _results = [];
+        _libraryResults = [];
         _resultsByCategory = {};
         _loadingByCategory = {};
         _searching = false;
@@ -696,6 +698,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     setState(() {
       _searching = true;
       _searchError = null;
+      _libraryResults = [];
       _coverForceRefresh = forceRefresh;
     });
 
@@ -719,6 +722,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
       return;
     }
 
+    unawaited(_searchLibrary(term, sequence));
+
     await _loadResults(
       type: _activeType,
       term: term,
@@ -728,6 +733,24 @@ class SearchModalState extends ConsumerState<SearchModal> {
       byCreator: _creatorFilter != null,
       forceRefresh: forceRefresh,
     );
+  }
+
+  Future<void> _searchLibrary(String term, int sequence) async {
+    try {
+      final items = await ref.read(apiClientProvider).getMedia(
+        MediaFilters(
+          search: term,
+          type: MediaType.tryFromWire(_activeType),
+          isAnime: _activeType == 'anime' ? true : null,
+          sortBy: SortBy.searchRelevance,
+          limit: 30,
+        ),
+      );
+      if (!mounted || sequence != _requestSequence) return;
+      setState(() => _libraryResults = items);
+    } catch (_) {
+      // Provider results can still be displayed if the library request fails.
+    }
   }
 
   Future<void> _loadUrlResult(
@@ -1475,6 +1498,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
     bool canSearch,
     Set<String> disabledSources,
   ) {
+    final results = _buildInnerBody(t, locale, canSearch, disabledSources);
+    final th = TsundokuTheme.of(context);
     if (_addError != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1495,13 +1520,63 @@ class SearchModalState extends ConsumerState<SearchModal> {
             ),
           ),
           const SizedBox(height: 12),
-          Expanded(child: _buildInnerBody(t, locale, canSearch, disabledSources)),
+          if (_libraryResults.isNotEmpty) _buildLibraryResults(t, th),
+          Expanded(child: results),
         ],
       );
     }
 
-    return _buildInnerBody(t, locale, canSearch, disabledSources);
+    if (_libraryResults.isEmpty) return results;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildLibraryResults(t, th),
+        Expanded(child: results),
+      ],
+    );
   }
+
+  Widget _buildLibraryResults(Translations t, TsundokuTheme th) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.franchiseNavigation.libraryResults,
+              style: TextStyle(fontWeight: FontWeight.w600, color: th.textSecondary)),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (MediaQuery.sizeOf(context).height * .24).clamp(0, 170).toDouble(),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              primary: false,
+              padding: EdgeInsets.zero,
+              itemCount: _libraryResults.length,
+              separatorBuilder: (_, _) => Divider(
+                  height: 1, thickness: 1, color: th.borderSubtle),
+              itemBuilder: (_, index) {
+                final item = _libraryResults[index];
+                final groupTitle = item.franchiseName;
+                return ListTile(
+                  key: ValueKey('library-search-${item.id}'),
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                  title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: groupTitle == null
+                      ? null
+                      : Text(t.franchiseNavigation.inGroup(title: groupTitle),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: th.textMuted)),
+                  trailing: const Icon(LucideIcons.arrowUpRight, size: 15),
+                  onTap: widget.onNavigateToMedia == null ? null : () {
+                    widget.onClose();
+                    widget.onNavigateToMedia!(item.id);
+                  },
+                );
+              },
+            ),
+          ),
+          Divider(height: 12, thickness: 1, color: th.borderSubtle),
+        ],
+      );
 
   Widget _buildInnerBody(
     Translations t,

@@ -25,6 +25,7 @@ class MediaCardProps {
   final void Function(MediaItem item, MediaStatus newStatus)? onStatusChange;
   final Future<void> Function(MediaItem item)? onDelete;
   final void Function(MediaItem item)? onEdit;
+  final void Function(String franchiseId)? onGroupCreated;
 
   /// Callbacks may be synchronous or asynchronous.
   final FutureOr<void> Function(MediaItem item, int newWatched)? onEpisodeStep;
@@ -40,6 +41,7 @@ class MediaCardProps {
     this.onStatusChange,
     this.onDelete,
     this.onEdit,
+    this.onGroupCreated,
     this.onEpisodeStep,
   });
 
@@ -55,6 +57,7 @@ class MediaCardProps {
         onStatusChange: onStatusChange,
         onDelete: onDelete,
         onEdit: onEdit,
+        onGroupCreated: onGroupCreated,
         onEpisodeStep: onEpisodeStep,
       );
 }

@@ -88,6 +88,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final VoidCallback onFillMissing;
   final VoidCallback onRelink;
   final VoidCallback onStartEdit;
+  final VoidCallback? onGroupTitles;
   final bool deleteBusy;
   final Object? deleteError;
   final Future<void> Function() onDelete;
@@ -130,6 +131,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.onFillMissing,
     required this.onRelink,
     required this.onStartEdit,
+    this.onGroupTitles,
     required this.deleteBusy,
     required this.deleteError,
     required this.onDelete,
@@ -1224,6 +1226,14 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
+              if (widget.onGroupTitles case final groupTitles?)
+                _ActionRow(
+                  th: th,
+                  icon: LucideIcons.layers,
+                  iconColor: _kAccentSoft,
+                  label: t.franchiseNavigation.manualGrouping,
+                  onTap: groupTitles,
+                ),
               // A one-second hold confirms deletion without an additional dialog.
               _HoldDeleteButton(
                 th: th,

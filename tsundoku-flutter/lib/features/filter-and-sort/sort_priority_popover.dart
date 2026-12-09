@@ -659,6 +659,7 @@ class _SortPriorityRow extends StatelessWidget {
 String criterionLabel(SortCriterion criterion, Translations t) =>
     switch (criterion) {
       SortCriterion.completedAt => t.sort.criteria.completedAt,
+      SortCriterion.activityDate => t.franchiseNavigation.activityDate,
       SortCriterion.title => t.sort.criteria.title,
       SortCriterion.userRating => t.sort.criteria.userRating,
       SortCriterion.releaseYear => t.sort.criteria.releaseYear,
@@ -669,6 +670,7 @@ String criterionLabel(SortCriterion criterion, Translations t) =>
 String shortCriterionLabel(SortCriterion criterion, Translations t) =>
     switch (criterion) {
       SortCriterion.completedAt => t.sort.shortCriteria.completedAt,
+      SortCriterion.activityDate => t.franchiseNavigation.activityDate,
       SortCriterion.title => t.sort.shortCriteria.title,
       SortCriterion.userRating => t.sort.shortCriteria.userRating,
       SortCriterion.releaseYear => t.sort.shortCriteria.releaseYear,

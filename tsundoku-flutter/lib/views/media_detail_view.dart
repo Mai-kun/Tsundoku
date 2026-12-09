@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
+import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../features/update-progress/status_promotion_toast.dart';
@@ -448,6 +449,8 @@ class MediaDetailView extends ConsumerStatefulWidget {
   final Future<void> Function(String id) onDelete;
   final void Function(MediaItem item) onEdit;
   final void Function(MediaItem item) onOpenRelated;
+  final ValueChanged<String>? onOpenFranchise;
+  final ValueChanged<String>? onGroupCreated;
   final void Function(Object? context) onSearch;
   final VoidCallback onOpenLists;
   final SubTab initialSubTab;
@@ -462,6 +465,8 @@ class MediaDetailView extends ConsumerStatefulWidget {
     required this.onDelete,
     required this.onEdit,
     required this.onOpenRelated,
+    this.onOpenFranchise,
+    this.onGroupCreated,
     required this.onSearch,
     required this.onOpenLists,
     this.initialSubTab = SubTab.overview,
@@ -3743,6 +3748,17 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _BackRow(t: t, th: th, onBack: widget.onBack),
+            if (media?.franchiseId case final franchiseId?)
+              if (media?.franchiseName case final franchiseTitle?)
+                if (widget.onOpenFranchise case final openFranchise?)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => openFranchise(franchiseId),
+                      icon: const Icon(LucideIcons.layers, size: 14),
+                      label: Text(t.franchiseNavigation.partOfGroup(title: franchiseTitle)),
+                    ),
+                  ),
             const SizedBox(height: 20), // space-y-5
             if (media == null && isLoading)
               _DetailSkeleton(th: th)
@@ -3800,6 +3816,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                         setState(() => _fillMissingOpen = true),
                     onRelink: () => setState(() => _relinkOpen = true),
                     onStartEdit: _startEdit,
+                    onGroupTitles: media.franchiseId == null && widget.onGroupCreated != null
+                        ? () async {
+                            final id = await showManualFranchiseDialog(context, media);
+                            if (mounted && id != null) widget.onGroupCreated?.call(id);
+                          }
+                        : null,
                     deleteBusy: _deleteBusy,
                     deleteError: _deleteError,
                     onDelete: _removeMedia,

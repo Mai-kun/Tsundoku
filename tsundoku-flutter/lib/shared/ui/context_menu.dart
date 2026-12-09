@@ -18,6 +18,7 @@ import 'tsundoku_scroll.dart';
 /// Maps configured icon names to their Lucide icons.
 const Map<String, IconData> contextMenuIcons = <String, IconData>{
   'edit': LucideIcons.pencil,
+  'layers': LucideIcons.layers,
   'status': LucideIcons.listChecks,
   'list': LucideIcons.list,
   'copy': LucideIcons.copy,

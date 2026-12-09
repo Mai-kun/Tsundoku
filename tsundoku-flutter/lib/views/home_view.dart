@@ -14,6 +14,7 @@ import '../features/filter-and-sort/filter_bar.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
+import '../shared/api/franchise_counting.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
 import '../shared/i18n/index.dart';
@@ -46,6 +47,7 @@ class HomeView extends ConsumerStatefulWidget {
   final ValueChanged<MediaItem> onOpen;
   final VoidCallback onMediaChanged;
   final ValueChanged<MediaItem>? onEdit;
+  final ValueChanged<String>? onGroupCreated;
   final VoidCallback? onOpenStaleBacklog;
   final bool initiallyOpenTimeBudget;
 
@@ -57,6 +59,7 @@ class HomeView extends ConsumerStatefulWidget {
     required this.onOpen,
     required this.onMediaChanged,
     this.onEdit,
+    this.onGroupCreated,
     this.onOpenStaleBacklog,
     this.initiallyOpenTimeBudget = false,
   });
@@ -78,6 +81,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
   bool _refreshing = false;
   bool _refreshQueued = false;
   int _searchSequence = 0;
+  int _groupScopeSequence = 0;
+  ({String category, Set<String> ids})? _groupScope;
   Timer? _stuckReloadTimer;
   (int, int)? _stuckRevision;
   List<MediaItem> _randomPool = const [];
@@ -106,6 +111,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _refresh();
     }
     if (widget.active && !oldWidget.active) _useSearchSignal();
+    if (widget.active && oldWidget.selectedCategory != widget.selectedCategory) {
+      unawaited(_loadGroupScope());
+    }
   }
 
   @override
@@ -118,6 +126,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   Future<List<MediaItem>> _loadPages({
     String? search,
+    MediaFilters filters =
+        const MediaFilters(sortBy: SortBy.createdAt, sortOrder: SortOrder.desc),
     required bool Function() current,
   }) async {
     final api = ref.read(apiClientProvider);
@@ -125,10 +135,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final items = <String, MediaItem>{};
     for (var offset = 0; current(); offset += pageSize) {
       final page = await api.getMediaWithCount(
-        MediaFilters(
+        filters.copyWithFields(
           search: search,
-          sortBy: SortBy.createdAt,
-          sortOrder: SortOrder.desc,
           limit: pageSize,
           offset: offset,
         ),
@@ -177,12 +185,41 @@ class _HomeViewState extends ConsumerState<HomeView> {
         _loadError = null;
         homeCache.set(homeKey, reconciled);
       });
+      unawaited(_loadGroupScope());
     } catch (error) {
       if (!current()) return;
       setState(() {
         _loading = false;
         _loadError = error;
       });
+    }
+  }
+
+  Future<void> _loadGroupScope() async {
+    final sequence = ++_groupScopeSequence;
+    final selected = widget.selectedCategory;
+    final promoted = ref.read(navigationCategoriesProvider);
+    if (selected == null ||
+        !_items.any((item) => item.isGroup) ||
+        !promoted.any((category) =>
+            category.id == selected || category.parentType.toLowerCase() == selected)) {
+      return;
+    }
+
+    bool current() => mounted && widget.active && sequence == _groupScopeSequence;
+    try {
+      final scoped = await _loadPages(
+        filters: categoryFilters(selected, '', 'newest', promoted: promoted),
+        current: current,
+      );
+      if (current()) {
+        setState(() => _groupScope = (
+          category: selected,
+          ids: {for (final item in scoped) if (item.isGroup) item.id},
+        ));
+      }
+    } catch (_) {
+      // The visible snapshot can still be filtered locally.
     }
   }
 
@@ -241,6 +278,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(navigationCategoriesProvider, (_, _) {
+      if (widget.active) unawaited(_loadGroupScope());
+    });
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       if (!widget.active || previous == null) return;
       final settled = previous.settledVersion != next.settledVersion;
@@ -263,6 +303,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     _checkStuckReload(ref.read(jobsClientProvider));
     final settings = ref.watch(uiSettingsProvider);
+    final countMembers = ref.watch(franchiseCountingProvider).value?.mode ==
+        FranchiseCountingMode.countMembers;
     final promoted = ref.watch(navigationCategoriesProvider);
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
@@ -281,6 +323,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _items,
       _search,
       _searchIds,
+      _groupScope,
       widget.selectedCategory,
       promoted,
       selectedStatus,
@@ -291,6 +334,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _timeBudget,
       settings.bookPageMinutes,
       settings.mangaChapterMinutes,
+      countMembers,
       t,
       th,
     );
@@ -304,6 +348,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         selectedStatus,
         group,
         limit,
+        countMembers,
       );
     }
 
@@ -379,6 +424,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           },
           onDelete: _removeItem,
           onEdit: widget.onEdit,
+          onGroupCreated: widget.onGroupCreated,
           onEpisodeStep: (item, watched) => ref
               .read(optimisticProgressProvider.notifier)
               .reconcile(item.id, watched),
@@ -395,6 +441,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     StatusFilter status,
     GroupBy group,
     int? limit,
+    bool countMembers,
   ) {
     final selected = widget.selectedCategory;
     final selectedSub = promoted.where((category) => category.id == selected).firstOrNull;
@@ -405,6 +452,23 @@ class _HomeViewState extends ConsumerState<HomeView> {
     };
     final typeKeys = <String, String>{};
     final finishes = <String>{};
+    int itemCount(MediaItem item, [int? matchingStatus]) {
+      if (!countMembers || !item.isGroup) {
+        return matchingStatus == null || item.status.value == matchingStatus ? 1 : 0;
+      }
+      final size = item.memberCount > 0 ? item.memberCount : 1;
+      if (matchingStatus == null) return size;
+      if (item.memberStatusCounts.isNotEmpty) {
+        return item.memberStatusCounts[matchingStatus] ?? 0;
+      }
+      return item.status.value == matchingStatus
+          ? size
+          : 0;
+    }
+
+    int visibleCount(Iterable<MediaItem> items) => items.fold(
+        0, (total, item) => total + itemCount(item, status.status));
+
     var total = 0;
     for (final item in _items) {
       if (needle.isNotEmpty &&
@@ -421,20 +485,30 @@ class _HomeViewState extends ConsumerState<HomeView> {
         typeKey =
             promotedCategoryOfItem(item, promoted)?.id ??
             ((item.isAnime ?? false) ? searchTypeAnime : item.type.wire);
-        final matches = switch (selected) {
+        final scoped = _groupScope;
+        final scopedGroupMatch = item.isGroup && selected == scoped?.category
+            ? scoped?.ids.contains(item.id) : null;
+        final matches = scopedGroupMatch ?? switch (selected) {
           null => true,
           searchTypeAnime => item.isAnime ?? false,
           _ when selectedSub != null => matchesSubcategory(item, selectedSub),
           _ => typeKey == selected,
         };
         if (!matches) continue;
-        if (selectedSub != null) typeKey = selectedSub.id;
+        if (selectedSub != null || scopedGroupMatch == true) typeKey = selected;
       }
 
-      total++;
-      final itemStatus = StatusFilter.of(item.status);
-      counts.update(itemStatus, (count) => count + 1);
-      if (!status.isAll && status != itemStatus) continue;
+      final size = itemCount(item);
+      total += size;
+      if (countMembers && item.isGroup && item.memberStatusCounts.isNotEmpty) {
+        for (final entry in item.memberStatusCounts.entries) {
+          counts.update(StatusFilter.status(entry.key), (count) => count + entry.value,
+              ifAbsent: () => entry.value);
+        }
+      } else {
+        counts.update(StatusFilter.of(item.status), (count) => count + size);
+      }
+      if (itemCount(item, status.status) == 0) continue;
       if (_timeBudget case final budget?) {
         if (item.status != MediaStatus.inProgress &&
             item.status != MediaStatus.planned) {
@@ -499,7 +573,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               backgroundColor: th.bgCard,
               textColor: th.textMuted,
               label: Text(
-                '${items.length}',
+                '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontFeatures: [FontFeature.tabularFigures()],
@@ -527,7 +601,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
     if (group == groupByStatus) {
       final buckets = <MediaStatus, List<MediaItem>>{};
       for (final item in ordered) {
-        buckets.putIfAbsent(item.status, () => []).add(item);
+        final bucket = countMembers && status.status != null
+            ? MediaStatus.fromValue(status.status!)
+            : item.status;
+        buckets.putIfAbsent(bucket, () => []).add(item);
       }
       _sections = [
         for (final status in settings.statusGroupOrder)
@@ -564,7 +641,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           (key: null, heading: null, items: clamp(ordered)),
       ];
     }
-    _shown = _sections.fold(0, (total, section) => total + section.items.length);
+    _shown = _sections.fold(0, (total, section) => total + visibleCount(section.items));
   }
 
   Map<String, List<MediaItem>> _franchiseGroups(

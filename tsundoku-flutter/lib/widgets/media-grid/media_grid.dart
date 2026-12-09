@@ -46,6 +46,7 @@ class MediaGrid extends ConsumerWidget {
   final void Function(MediaItem item, MediaStatus newStatus)? onStatusChange;
   final Future<void> Function(MediaItem item)? onDelete;
   final void Function(MediaItem item)? onEdit;
+  final ValueChanged<String>? onGroupCreated;
   final FutureOr<void> Function(MediaItem item, int newWatched)? onEpisodeStep;
   final Future<void> Function(MediaItem item)? onRemoveFromList;
 
@@ -70,6 +71,7 @@ class MediaGrid extends ConsumerWidget {
     this.onStatusChange,
     this.onDelete,
     this.onEdit,
+    this.onGroupCreated,
     this.onEpisodeStep,
     this.onRemoveFromList,
     this.forceFlat = false,
@@ -111,6 +113,7 @@ class MediaGrid extends ConsumerWidget {
         onStatusChange: onStatusChange,
         onDelete: onDelete,
         onEdit: onEdit,
+        onGroupCreated: onGroupCreated,
         onEpisodeStep: onEpisodeStep,
       ),
     );

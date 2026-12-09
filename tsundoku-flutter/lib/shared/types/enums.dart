@@ -222,6 +222,7 @@ abstract final class AppViews {
   static const String seasons = 'seasons';
   static const String settings = 'settings';
   static const String detail = 'detail';
+  static const String franchise = 'franchise';
 
   /// Built-in navigation views.
   static final Set<String> builtin = <String>{
@@ -234,6 +235,7 @@ abstract final class AppViews {
     seasons,
     settings,
     detail,
+    franchise,
     home,
   };
 }
@@ -271,6 +273,8 @@ enum SortBy {
   score('score'),
   title('title'),
   completedAt('completedAt'),
+  activityDate('sortActivityDate'),
+  searchRelevance('searchRelevance'),
   releaseYear('releaseYear'),
   progress('progress');
 

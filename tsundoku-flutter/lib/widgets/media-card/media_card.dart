@@ -6,6 +6,7 @@ import '../../shared/types/enums.dart' show MediaType;
 import '../../shared/types/models.dart';
 import 'book_card.dart';
 import 'card_types.dart';
+import 'franchise_group_card.dart';
 import 'game_card.dart';
 import 'manga_card.dart';
 import 'movie_card.dart';
@@ -19,6 +20,7 @@ class MediaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final MediaItem item = props.item;
+    if (item.isGroup) return FranchiseGroupCard(props: props);
     switch (item.type) {
       case MediaType.game:
         return GameCard(props: props);

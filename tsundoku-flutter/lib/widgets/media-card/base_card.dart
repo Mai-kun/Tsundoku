@@ -14,6 +14,7 @@ import '../../entities/media/ui/media_poster.dart';
 import '../../entities/media/ui/media_score_badge.dart';
 import '../../entities/media/ui/media_status_badge.dart';
 import '../../features/change-status/status_controller.dart';
+import '../../features/franchises/franchise_dialogs.dart';
 import '../../features/prefetch-details/media_detail_prefetch.dart';
 import '../media-detail/detail_formatters.dart';
 import '../../shared/api/api.dart';
@@ -159,6 +160,16 @@ class _BaseCardState extends ConsumerState<BaseCard> {
             ? widget.props.onEdit!(item)
             : widget.props.onOpen?.call(item),
       ),
+      if (item.franchiseId == null && widget.props.onGroupCreated != null)
+        MenuItem(
+          id: 'group-titles',
+          label: t.franchiseNavigation.manualGrouping,
+          icon: 'layers',
+          action: () async {
+            final id = await showManualFranchiseDialog(context, item);
+            if (mounted && id != null) widget.props.onGroupCreated?.call(id);
+          },
+        ),
       MenuItem(
         id: 'status',
         label: t.status.label,

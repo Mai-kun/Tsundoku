@@ -17,6 +17,7 @@ bool _isNovel(MediaItem item) =>
 /// Games, books, manga and shows expose the user-driven field each of these
 /// reads.
 int readCardProgress(MediaItem item) {
+  if (item.sumCurrent case final aggregate?) return aggregate;
   switch (item.type) {
     case MediaType.game:
       return item.hoursPlayed ?? 0;
@@ -32,6 +33,7 @@ int readCardProgress(MediaItem item) {
 }
 
 int? cardProgressTotal(MediaItem item) {
+  if (item.sumTotal case final aggregate?) return aggregate;
   switch (item.type) {
     case MediaType.book:
       return _isNovel(item) ? item.totalChapters : item.totalPages;

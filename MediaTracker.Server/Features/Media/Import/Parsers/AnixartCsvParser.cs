@@ -98,8 +98,9 @@ public static class AnixartCsvParser
             var releaseYear = ParseOptionalInt(Get(row, "Год выпуска"), Get(row, "Год"));
             var totalEpisodes = ParseOptionalInt(Get(row, "Эпизоды"), Get(row, "Всего серий"), Get(row, "Серии"));
             var currentEpisodes = ParseOptionalInt(Get(row, "Просмотрено серий"));
-            var externalId = CleanUnspecified(Get(row, "ID"));
             var externalUrl = CleanUnspecified(Get(row, "Ссылка"));
+            var externalId = CleanUnspecified(Get(row, "ID"))
+                ?? (LibraryDuplicateDetector.LooksLikeUrl(externalUrl) ? externalUrl : null);
 
             items.Add(new ParsedMediaItemDto(
                 Title: title,

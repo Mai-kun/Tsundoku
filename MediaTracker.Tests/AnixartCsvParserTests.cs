@@ -65,6 +65,23 @@ public class AnixartCsvParserTests
     }
 
     [Fact]
+    public void Parse_PreservesExplicitReleaseIdentityButDoesNotUseRowNumbers()
+    {
+        const string csv = """
+            #,Русское название,Оригинальное название,Статус просмотра,ID,Ссылка
+            1,Без идентификатора,,Просмотрено,,
+            2,С идентификатором,,Просмотрено,42,https://example.org/release/42
+            3,Только ссылка,,Просмотрено,,https://example.org/release/number-three
+            """;
+
+        var items = AnixartCsvParser.Parse(csv);
+
+        items.Select(item => item.ExternalId).Should().Equal(null, "42", "https://example.org/release/number-three");
+        items[1].ExternalUrl.Should().Be("https://example.org/release/42");
+        items[2].ExternalUrl.Should().Be(items[2].ExternalId);
+    }
+
+    [Fact]
     public void AnixartCsvParser_ShouldParseTitlesAndMapStatuses()
     {
         var items = AnixartCsvParser.Parse(SampleCsv, unwatchingStatus: MediaStatus.Planned, createFavoritesList: true);

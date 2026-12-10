@@ -16,6 +16,7 @@ import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 
@@ -56,6 +57,7 @@ MediaItem bookItem() => MediaItem.fromJson(const {
 void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
+  late bool legacyBlurEndpoint;
   var openCount = 0;
   MediaItem? openedItem;
   final statusCalls = <MediaStatus>[];
@@ -98,8 +100,13 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    legacyBlurEndpoint = false;
     adapter = StubAdapter((options) {
-      if (options.path == '/api/media/m1/cover-blur') return jsonBody(null, 204);
+      if (options.path == '/api/media/m1/cover-blur') {
+        if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
+        final blurred = (options.data as Map)['isCoverBlurred'];
+        return jsonBody({'isCoverBlurred': blurred, 'coverBlurOverride': blurred});
+      }
       if (options.method == 'PUT' && options.path == '/api/media/m1') {
         return jsonBody(bookItem().toJson());
       }
@@ -119,15 +126,17 @@ void main() {
     deleteError = null;
   });
 
-  testWidgets('keeps the poster above the opaque footer', (tester) async {
+  testWidgets('paints the poster behind the footer and clips both as one layer', (tester) async {
     await pumpCard(tester);
 
     final poster = tester.getRect(find.byType(MediaPoster));
     final footerContent = tester.getRect(find.byKey(const Key('passive')));
     final card = tester.getRect(find.byType(BaseCard));
 
-    expect(poster.bottom, lessThanOrEqualTo(footerContent.top));
-    expect(poster.bottom, lessThan(card.bottom));
+    expect(poster.bottom, greaterThan(footerContent.top));
+    expect(card.bottom - poster.bottom, lessThanOrEqualTo(1));
+    final clip = find.ancestor(of: find.byType(MediaPoster), matching: find.byType(ClipRRect));
+    expect(tester.widget<ClipRRect>(clip.first).clipBehavior, Clip.antiAliasWithSaveLayer);
   });
 
   testWidgets('рендерит пассивный слой, timeHint-чип, бейджи статуса/оценки',
@@ -326,6 +335,24 @@ void main() {
       {'isCoverBlurred': true},
       {'isCoverBlurred': false},
     ]);
+    expect(writes.first.contentType, Headers.jsonContentType);
+  });
+
+  testWidgets('explains an older server and restores the original cover', (
+    tester,
+  ) async {
+    legacyBlurEndpoint = true;
+    await pumpCard(tester, showMenu: true);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скрыть обложку (Блюр)'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, isFalse);
+    expect(
+      container.read(toastStoreProvider).single.description,
+      'Обновите подключённый сервер Tsundoku, чтобы включить размытие обложек.',
+    );
   });
 
   testWidgets('удаление карточки срабатывает после удержания пункта меню', (

@@ -28,6 +28,7 @@ import '../../shared/types/models.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
 import 'card_presentation_actions.dart';
+import 'poster_card_surface.dart';
 import 'card_types.dart';
 
 const _pngSignature = <int>[0x89, 0x50, 0x4E, 0x47];
@@ -433,7 +434,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
     final props = widget.props;
     final item = props.item;
     final th = TsundokuTheme.of(context);
-    final resolvedHover = widget.hover ??
+    final resolvedHover =
+        widget.hover ??
         (props.deferHover && !_hoverActivated
             ? null
             : widget.hoverBuilder?.call());
@@ -454,38 +456,35 @@ class _BaseCardState extends ConsumerState<BaseCard>
         widget.children,
       ],
     );
-    final footer = ColoredBox(
-      color: th.bgCanvas,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Stack(
-          children: [
-            if (useAnimatedHover)
-              AnimatedOpacity(
-                opacity: _hoverActive ? 0 : 1,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: passiveLayer,
-              )
-            else
-              passiveLayer,
-            if (resolvedHover != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !_hoverActive,
-                  child: AnimatedOpacity(
-                    opacity: _hoverActive ? 1 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    child: resolvedHover,
-                  ),
+    final footer = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Stack(
+        children: [
+          if (useAnimatedHover)
+            AnimatedOpacity(
+              opacity: _hoverActive ? 0 : 1,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              child: passiveLayer,
+            )
+          else
+            passiveLayer,
+          if (resolvedHover != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !_hoverActive,
+                child: AnimatedOpacity(
+                  opacity: _hoverActive ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  child: resolvedHover,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
 
@@ -517,16 +516,15 @@ class _BaseCardState extends ConsumerState<BaseCard>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOutCubic,
-              clipBehavior: Clip.antiAlias, // overflow-hidden
               decoration: BoxDecoration(
-                color: th.bgCanvas, // bg-canvas
+                color: TsundokuPalette.posterSurface,
                 borderRadius: borderRadius, // rounded-xl
                 border: Border.all(
                   color: _focused
                       ? th.accentSoft
                       : _hovered
-                          ? th.borderHover
-                          : th.borderSubtle,
+                      ? th.borderHover
+                      : th.borderSubtle,
                 ),
                 boxShadow: const [
                   // shadow-lg: 0 10px 15px -3px rgb(0 0 0/0.1),
@@ -545,67 +543,65 @@ class _BaseCardState extends ConsumerState<BaseCard>
                   ),
                 ],
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: PosterCardSurface(
+                borderRadius: BorderRadius.circular(
+                  TsundokuPalette.radiusBox - 1,
+                ),
+                poster: MediaPoster(
+                  src: item.coverUrl != null
+                      ? proxiedExternalCoverUrl(item.coverUrl!)
+                      : null,
+                  alt: item.title,
+                  blurred: coverBlurred,
+                  cacheWidth: 360,
+                  syncing: item.syncStatus == SyncStatus.syncing,
+                  needsReview: item.syncStatus == SyncStatus.needsReview,
+                  badges: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: MediaPoster(
-                          src: item.coverUrl != null
-                              ? proxiedExternalCoverUrl(item.coverUrl!)
-                              : null,
-                          alt: item.title,
-                          blurred: coverBlurred,
-                          cacheWidth: 360,
-                          syncing: item.syncStatus == SyncStatus.syncing,
-                          needsReview: item.syncStatus == SyncStatus.needsReview,
-                          badges: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              MediaStatusBadge(
-                                id: 'status-${item.id}',
-                                status: item.status,
-                                onSelect: (next) => unawaited(
-                                  _buildStatus().changeStatus(next),
-                                ),
-                              ),
-                              MediaScoreBadge(score: cardRating),
-                            ],
-                          ),
-                        ),
+                      MediaStatusBadge(
+                        id: 'status-${item.id}',
+                        status: item.status,
+                        onSelect: (next) =>
+                            unawaited(_buildStatus().changeStatus(next)),
                       ),
-                      footer,
+                      MediaScoreBadge(score: cardRating),
                     ],
                   ),
-
-                  // deleteError alert (role="alert").
-                  if (_deleteError != null)
-                    Positioned(
-                      left: 8, // inset-x-2
-                      right: 8,
-                      top: 48, // top-12
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4), // px-2 py-1
-                        decoration: BoxDecoration(
-                          color: const Color(0xE64C0526), // bg-rose-950/90
-                          borderRadius: BorderRadius.circular(6), // rounded-md
-                        ),
-                        child: Text(
-                          errorMessage(_deleteError!, ref.watch(i18nProvider)),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12, // text-xs
-                            height: 16 / 12, // leading-4
-                            color: Color(0xFFFECDD3), // text-rose-200
+                ),
+                footer: footer,
+                foreground: _deleteError == null
+                    ? null
+                    : Positioned(
+                        left: 8, // inset-x-2
+                        right: 8,
+                        top: 48, // top-12
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ), // px-2 py-1
+                          decoration: BoxDecoration(
+                            color: const Color(0xE64C0526), // bg-rose-950/90
+                            borderRadius: BorderRadius.circular(
+                              6,
+                            ), // rounded-md
+                          ),
+                          child: Text(
+                            errorMessage(
+                              _deleteError!,
+                              ref.watch(i18nProvider),
+                            ),
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12, // text-xs
+                              height: 16 / 12, // leading-4
+                              color: Color(0xFFFECDD3), // text-rose-200
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
               ),
             ),
           ),

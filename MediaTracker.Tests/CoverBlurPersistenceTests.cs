@@ -22,7 +22,7 @@ public sealed class CoverBlurPersistenceTests
         Assert.Equal("/covers/older", stale.CoverUrl);
         Assert.Null(stale.IsCoverBlurred);
 
-        Assert.True(await db.SetMediaCoverBlurAsync(item.Id, true));
+        Assert.True((await db.SetMediaCoverBlurAsync(item.Id, true)).Updated);
         stale.Notes = "An unrelated update";
         await db.UpdateMediaItemAsync(stale);
 

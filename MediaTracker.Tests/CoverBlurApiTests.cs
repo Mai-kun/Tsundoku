@@ -26,8 +26,8 @@ public sealed class CoverBlurApiTests(CustomWebApplicationFactory factory)
         {
             blurredCoverSources = new[] { " AniList ", "ANILIST" },
         });
-        update.EnsureSuccessStatusCode();
-        var settings = await ReadAsync("/api/settings");
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var settings = await update.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("anilist", settings.GetProperty("blurredCoverSources")[0].GetString());
         Assert.Equal(1, settings.GetProperty("blurredCoverSources").GetArrayLength());
         Assert.True((await ReadAsync(path)).GetProperty("isCoverBlurred").GetBoolean());
@@ -40,12 +40,12 @@ public sealed class CoverBlurApiTests(CustomWebApplicationFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.PatchAsJsonAsync($"{path}/cover-blur", new { })).StatusCode);
         Assert.False((await ReadAsync(path)).GetProperty("isCoverBlurred").GetBoolean());
 
-        await SetOverrideAsync(id, null);
+        await SetOverrideAsync(id, null, inheritedBlur: true);
         Assert.True((await ReadCardAsync(id)).GetProperty("isCoverBlurred").GetBoolean());
         await SetOverrideAsync(id, true);
 
         update = await _client.PutAsJsonAsync("/api/settings", new { blurredCoverSources = Array.Empty<string>() });
-        update.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         Assert.True((await ReadAsync(path)).GetProperty("isCoverBlurred").GetBoolean());
         Assert.True((await ReadCardAsync(id)).GetProperty("coverBlurOverride").GetBoolean());
     }
@@ -128,10 +128,17 @@ public sealed class CoverBlurApiTests(CustomWebApplicationFactory factory)
         return movie.Id;
     }
 
-    private async Task SetOverrideAsync(Guid id, bool? isCoverBlurred)
+    private async Task SetOverrideAsync(Guid id, bool? isCoverBlurred, bool inheritedBlur = false)
     {
         var update = await _client.PatchAsJsonAsync($"/api/media/{id}/cover-blur", new { isCoverBlurred });
-        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var result = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(isCoverBlurred ?? inheritedBlur, result.GetProperty("isCoverBlurred").GetBoolean());
+        var savedOverride = result.GetProperty("coverBlurOverride");
+        if (isCoverBlurred is { } value)
+            Assert.Equal(value, savedOverride.GetBoolean());
+        else
+            Assert.Equal(JsonValueKind.Null, savedOverride.ValueKind);
     }
 
     private async Task<JsonElement> ReadAsync(string path) => await _client.GetFromJsonAsync<JsonElement>(path);

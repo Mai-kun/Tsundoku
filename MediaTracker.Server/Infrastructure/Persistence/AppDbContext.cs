@@ -1296,16 +1296,19 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         return result;
     }
 
-    public async Task<bool> SetMediaCoverBlurAsync(Guid id, bool? isCoverBlurred, CancellationToken ct = default)
+    public async Task<(bool Updated, string? ExternalSource)> SetMediaCoverBlurAsync(
+        Guid id, bool? isCoverBlurred, CancellationToken ct = default)
     {
         await EnsureSchemaAsync(ct);
         using var cmd = Connection.CreateCommand();
         // Metadata and progress writers can hold older item snapshots. Only this preference write
         // updates the stored override, so those writes cannot inadvertently revert it.
-        cmd.CommandText = "UPDATE MediaItems SET IsCoverBlurred = @isCoverBlurred WHERE Id = @id;";
+        cmd.CommandText = "UPDATE MediaItems SET IsCoverBlurred = @isCoverBlurred WHERE Id = @id RETURNING ExternalSource;";
         cmd.Parameters.AddWithValue("@id", id.ToString().ToUpperInvariant());
         cmd.Parameters.AddWithValue("@isCoverBlurred", (object?)isCoverBlurred ?? DBNull.Value);
-        return await cmd.ExecuteNonQueryAsync(ct) > 0;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return (false, null);
+        return (true, reader.IsDBNull(0) ? null : reader.GetString(0));
     }
 
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>

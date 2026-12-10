@@ -1,6 +1,7 @@
 using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.External.RefreshMetadata;
@@ -352,12 +353,16 @@ public static class MediaEndpoints
                 if (!request.HasOverride)
                     return Results.BadRequest(new ApiErrorDetail("isCoverBlurred is required. Use null to inherit the source default."));
 
-                if (!await db.SetMediaCoverBlurAsync(id, request.IsCoverBlurred, ct))
+                var (updated, source) = await db.SetMediaCoverBlurAsync(id, request.IsCoverBlurred, ct);
+                if (!updated)
                     return Results.NotFound(new ApiErrorDetail($"Media item '{id}' was not found."));
 
                 MediaListCache.Invalidate();
-                return Results.NoContent();
+                var effectiveBlur = request.IsCoverBlurred
+                    ?? CoverBlurSettings.IsSourceBlurred(source, await CoverBlurSettings.ReadAsync(db, ct));
+                return Results.Ok(new CoverBlurStateDto(effectiveBlur, request.IsCoverBlurred));
             })
+            .Produces<CoverBlurStateDto>()
             .WithTags("Медиатека / Media")
             .WithSummary("Размытие обложки тайтла")
             .WithDescription("Значение null восстанавливает настройку источника.");

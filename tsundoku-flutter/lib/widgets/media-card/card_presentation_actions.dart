@@ -121,7 +121,9 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
         ref,
         ToastOptions(
           title: t.toast.actionFailed,
-          description: errorMessage(error, t.locale),
+          description: error is CoverBlurUnavailable
+              ? t.errors.coverBlurUnavailable
+              : errorMessage(error, t.locale),
           type: ToastType.error,
         ),
       );

@@ -8,9 +8,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart' show ScrollbarTheme, SelectionArea;
+import 'package:material_ui/material_ui.dart'
+    show AlertDialog, ScrollbarTheme, SelectionArea;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
@@ -310,6 +312,54 @@ class _FakeClosePlatformService implements PlatformService {
 }
 
 void main() {
+  testWidgets('source defaults refresh the library and a per-card override wins', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final oldPlatform = platformService;
+    platformService = _FakeClosePlatformService();
+    addTearDown(() => platformService = oldPlatform);
+
+    final adapter = _CoverBlurFlowAdapter();
+    final dio = Dio()..httpClientAdapter = adapter;
+    await tester.pumpWidget(TsundokuApp(providerOverrides: [
+      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      jobsClientProvider.overrideWith(_NoopJobs.new),
+    ]));
+    await tester.pumpAndSettle();
+    final poster = find.byType(MediaPoster);
+    expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
+
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    final choose = find.text('Выбрать источники');
+    await tester.ensureVisible(choose);
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HentaiLib'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Сохранить'),
+    ));
+    await tester.pumpAndSettle();
+    expect(adapter.sources, ['hentailib']);
+
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaPoster>(poster).blurred, isTrue);
+
+    await tester.tap(poster, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Показать обложку'));
+    await tester.pumpAndSettle();
+    expect(adapter.coverOverride, isFalse);
+    expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
+  });
+
   testWidgets('group and child routes honor mouse and keyboard history and count members',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -946,6 +996,50 @@ void main() {
     expect(find.byType(SearchModal), findsNothing);
     expect(find.byType(SettingsView), findsOneWidget);
   });
+}
+
+class _CoverBlurFlowAdapter extends _StubAdapter {
+  static const id = 'ef9cb632-4415-465f-8407-927ecbe4032f';
+  List<String> sources = [];
+  bool? coverOverride;
+
+  bool get blurred => coverOverride ?? sources.contains('hentailib');
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    ResponseBody ok(Object data) => ResponseBody.fromString(
+      jsonEncode(data),
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+
+    switch (options.path) {
+      case '/api/settings':
+        if (options.method == 'PUT') {
+          sources = List<String>.from((options.data as Map)['blurredCoverSources'] as List);
+        }
+        return ok({'franchiseCountingMode': 'GroupAsOne', 'blurredCoverSources': sources});
+      case '/api/settings/sources':
+        return ok([]);
+      case '/api/media/$id/cover-blur':
+        coverOverride = (options.data as Map)['isCoverBlurred'] as bool?;
+        return ok({'isCoverBlurred': blurred, 'coverBlurOverride': coverOverride});
+      case '/api/media':
+        return ok([
+          {
+            'id': id,
+            'type': 'manga',
+            'title': 'Cover blur fixture',
+            'externalSource': 'hentailib',
+            'status': 1,
+            'createdAt': '2026-01-01T00:00:00Z',
+            'isCoverBlurred': blurred,
+          },
+        ]);
+    }
+    return super.fetch(options, requestStream, cancelFuture);
+  }
 }
 
 class _DetailFlowAdapter extends _StubAdapter {

@@ -30,6 +30,10 @@ public sealed class SetCoverBlurRequest
     internal bool HasOverride { get; private set; }
 }
 
+public sealed record CoverBlurStateDto(
+    bool IsCoverBlurred,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? CoverBlurOverride);
+
 /// <summary>
 /// Reads and writes the <c>CoversJson</c> gallery column. Lives next to
 /// <see cref="MediaJsonCache"/> because a cover added by one slice must survive whatever writes the

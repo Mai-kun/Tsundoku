@@ -12,8 +12,11 @@ public static class CoverBlurSettings
     private static readonly IReadOnlyDictionary<string, string> KnownSources = MetadataSourceRegistry.BuildSourceKeyAliases();
 
     public static bool IsBlurred(MediaItem item, IReadOnlyList<string>? blurredSources = null) =>
-        item.IsCoverBlurred ?? (blurredSources is { Count: > 0 } && !string.IsNullOrWhiteSpace(item.ExternalSource)
-            && blurredSources.Contains(NormalizeSource(item.ExternalSource), StringComparer.OrdinalIgnoreCase));
+        item.IsCoverBlurred ?? IsSourceBlurred(item.ExternalSource, blurredSources);
+
+    public static bool IsSourceBlurred(string? externalSource, IReadOnlyList<string>? blurredSources) =>
+        blurredSources is { Count: > 0 } && !string.IsNullOrWhiteSpace(externalSource)
+        && blurredSources.Contains(NormalizeSource(externalSource), StringComparer.OrdinalIgnoreCase);
 
     public static string[]? Normalize(IEnumerable<string> sources)
     {

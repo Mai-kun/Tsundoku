@@ -6,20 +6,36 @@ import 'api.dart';
 import 'franchises.dart';
 import 'server_connections.dart';
 
+final class CoverBlurUnavailable implements Exception {
+  const CoverBlurUnavailable();
+}
+
 extension CoverBlurApi on TsundokuApi {
-  Future<void> setCoverBlur(String id, bool? blurred) => requestVoid(
-    '$mediaEndpoint/${Uri.encodeComponent(id)}/cover-blur',
-    method: 'PATCH',
-    body: {'isCoverBlurred': blurred},
-  );
+  Future<void> setCoverBlur(String id, bool? blurred) async {
+    try {
+      await requestVoid(
+        '$mediaEndpoint/${Uri.encodeComponent(id)}/cover-blur',
+        method: 'PATCH',
+        contentType: 'application/json',
+        body: {'isCoverBlurred': blurred},
+      );
+    } on ApiError catch (error) {
+      // Old servers return an empty 404. Supported servers return a problem
+      // response when the requested title no longer exists.
+      if (error.status == 404 && error.detail.isEmpty) {
+        throw const CoverBlurUnavailable();
+      }
+      rethrow;
+    }
+  }
 
   Future<List<String>> getBlurredCoverSources() => requestJson(
     '/api/settings',
-    parse: (json) =>
-        ((json as Map<String, dynamic>)['blurredCoverSources'] as List?)
-            ?.whereType<String>()
-            .toList() ??
-        const [],
+    parse: (json) {
+      final sources = (json as Map<String, dynamic>)['blurredCoverSources'];
+      if (sources is! List) throw const CoverBlurUnavailable();
+      return sources.whereType<String>().toList();
+    },
   );
 }
 

@@ -133,6 +133,10 @@ internal static class SettingsSchemaComposer
             "Порядок категорий в сайдбаре и в сводном поиске «Все»: anime, movie, tvshow, manga, game, book.");
         writer.WritePropertyName("promotedSubcategories");
         WritePromotedSubcategoryArray(writer);
+        writer.WriteStartObject("autoExternalSearch");
+        writer.WriteString("description", "Автоматический внешний поиск при отсутствии совпадений в медиатеке.");
+        WriteTypeUnion(writer, "boolean", "null");
+        writer.WriteEndObject();
         writer.WriteStartObject("searchAliases");
         writer.WriteString("description", "Список алиасов поиска. Без поля используются стандартные алиасы.");
         WriteTypeUnion(writer, "array", "null");

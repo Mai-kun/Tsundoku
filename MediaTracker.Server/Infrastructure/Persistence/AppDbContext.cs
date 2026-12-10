@@ -423,7 +423,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         include ? reader.GetOrdinal(name) : -1;
 
     /// <summary>Pre-cached column ordinals for MediaItems rows.</summary>
-    internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true, bool includeSearchTitles = false)
+    internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true,
+        bool includeSearchTitles = false, bool includeSearchFields = false)
     {
         public readonly int Id = reader.GetOrdinal("Id");
         public readonly int Title = reader.GetOrdinal("Title");
@@ -481,7 +482,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int UnlockedAchievements = OptionalOrdinal(reader, "UnlockedAchievements", includeDetailBlobs);
         public readonly int UserPlatform = reader.GetOrdinal("UserPlatform");
         public readonly int RelatedMediaJson = OptionalOrdinal(reader, "RelatedMediaJson", includeDetailBlobs);
-        public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs);
+        public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs || includeSearchFields);
         public readonly int PendingMatchesJson = reader.GetOrdinal("PendingMatchesJson");
         public readonly int RelatedSource = reader.GetOrdinal("RelatedSource");
         public readonly int RelationsCheckedAt = reader.GetOrdinal("RelationsCheckedAt");
@@ -751,7 +752,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
         bool includeDetailBlobs = true,
         bool unbounded = false,
-        string? source = null)
+        string? source = null,
+        bool includeSearchFields = false)
     {
         // Server-side safety default: cap payloads so a missing client limit can never
         // serialize a multi-hundred-megabyte JSON string that blows past V8's string limit.
@@ -772,9 +774,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         await EnsureSchemaAsync(ct);
 
         var cmd = conn.CreateCommand();
-        var includeSearchTitles = !string.IsNullOrWhiteSpace(search);
-        var selectCols = includeDetailBlobs ? "m.*"
-            : includeSearchTitles ? $"{ListMediaItemColumns}, m.AltTitles" : ListMediaItemColumns;
+        var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
+        var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns
+            + (includeSearchTitles ? ", m.AltTitles" : "")
+            + (includeSearchFields ? ", m.LinkedSourcesJson" : "");
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             FROM MediaItems m
@@ -903,7 +906,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         var rows = new List<MediaItemRow>();
         var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
-        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs, includeSearchTitles);
+        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs, includeSearchTitles, includeSearchFields);
         var franNameOrd = reader.GetOrdinal("FranchiseName");
         var franDescOrd = reader.GetOrdinal("FranchiseDescription");
         var franCoverOrd = reader.GetOrdinal("FranchiseCoverUrl");

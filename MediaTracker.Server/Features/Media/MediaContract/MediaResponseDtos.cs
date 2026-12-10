@@ -19,6 +19,8 @@ public record MediaListDto
 
     public required string Title { get; init; }
     public string? MatchedAlternativeTitle { get; init; }
+    public IReadOnlyList<string>? SearchTitles { get; init; }
+    public IReadOnlyList<string>? SearchSources { get; init; }
 
     public required MediaStatus Status { get; init; }
 

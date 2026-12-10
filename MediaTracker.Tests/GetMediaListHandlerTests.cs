@@ -84,6 +84,27 @@ public class GetMediaListHandlerTests
     }
 
     [Fact]
+    public async Task Handler_ExposesSearchMetadataOnlyWhenRequested()
+    {
+        using var db = CreateContext();
+        db.MediaItems.Add(new Manga
+        {
+            Title = "Hero", OriginalTitle = "Original Hero", AltTitles = """["Alias Hero"]""",
+            ExternalSource = "AniList",
+            LinkedSourcesJson = """[{"source":"MangaLib","externalId":"42"}]"""
+        });
+        await db.SaveChangesAsync();
+
+        var handler = new GetMediaListHandler(db);
+        var (regular, _) = await handler.HandleWithCountAsync(new GetMediaListQuery(), default);
+        var (indexed, _) = await handler.HandleWithCountAsync(new GetMediaListQuery(IncludeSearchFields: true), default);
+        regular.Single().SearchTitles.Should().BeNull();
+        regular.Single().SearchSources.Should().BeNull();
+        indexed.Single().SearchTitles.Should().BeEquivalentTo(["Original Hero", "Alias Hero"]);
+        indexed.Single().SearchSources.Should().BeEquivalentTo(["anilist", "mangalib"]);
+    }
+
+    [Fact]
     public async Task Handler_ReturnsMatchedAlternateTitleOnlyForAlternateTitleMatches()
     {
         using var db = CreateContext();

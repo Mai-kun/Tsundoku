@@ -113,7 +113,7 @@ public class SettingsJsoncTests : IDisposable
         using var harness = CreateStore();
         await harness.Store.InitializeAsync();
         using var initial = JsonDocument.Parse("""
-            { "sourcesAndSearch": { "searchAliases": [{"alias":"st","target":"steam"},{"alias":"ма","target":"manga"}] } }
+            { "sourcesAndSearch": { "autoExternalSearch": false, "searchAliases": [{"alias":"st","target":"steam"},{"alias":"ма","target":"manga"}] } }
             """);
         (await harness.Store.PatchAsync(initial.RootElement, merge: true)).IsSuccess.Should().BeTrue();
         using var replace = JsonDocument.Parse("""
@@ -122,6 +122,7 @@ public class SettingsJsoncTests : IDisposable
         (await harness.Store.PatchAsync(replace.RootElement, merge: true)).IsSuccess.Should().BeTrue();
         var saved = JsonSerializer.Deserialize(harness.Store.ReadRawText(), UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig)!;
         saved.SourcesAndSearch.SearchAliases.Should().Equal(new SearchAliasSetting("al", "anilist"));
+        saved.SourcesAndSearch.AutoExternalSearch.Should().BeFalse();
         using var duplicate = JsonDocument.Parse("""
             { "sourcesAndSearch": { "searchAliases": [{"alias":"ST","target":"game"},{"alias":"st","target":"steam"}] } }
             """);

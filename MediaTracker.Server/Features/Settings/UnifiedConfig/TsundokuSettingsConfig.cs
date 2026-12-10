@@ -149,6 +149,7 @@ public sealed class SourcesAndSearchSettings
 
     /// <summary>Null uses built-in aliases. An empty list turns off all aliases.</summary>
     public List<SearchAliasSetting>? SearchAliases { get; set; }
+    public bool? AutoExternalSearch { get; set; }
 }
 
 public sealed record SearchAliasSetting(string Alias, string Target);

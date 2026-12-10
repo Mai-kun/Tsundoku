@@ -7,6 +7,7 @@ using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -33,7 +34,7 @@ public static class MediaListCache
     public static int Version => Volatile.Read(ref _version);
     public static void Invalidate() => Interlocked.Increment(ref _version);
     public static string BuildKey(GetMediaListQuery q) =>
-        $"media:list:v{Version}:{q.IncludeGroupMembers}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Source}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}:{q.Search}";
+        $"media:list:v{Version}:{q.IncludeGroupMembers}:{q.IncludeSearchFields}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Source}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}:{q.Search}";
 }
 
 /// <summary>
@@ -81,9 +82,9 @@ public sealed class GetMediaListHandler(
             var rows = await db.LoadMediaItemsAsync(
                 resolved.Type, query.Status, query.IsAnime, query.Search, query.SortBy, query.SortOrder,
                 ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false,
-                source: query.Source);
+                source: query.Source, includeSearchFields: query.IncludeSearchFields);
             var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
-            items = rows.Select(item => ToListResult(item, blurredSources, query.Search)).ToArray();
+            items = rows.Select(item => ToListResult(item, blurredSources, query.Search, query.IncludeSearchFields)).ToArray();
             cache?.Set(key, items, TimeSpan.FromMinutes(10));
         }
         if (!includeCount) return (items, items.Count);
@@ -121,7 +122,7 @@ public sealed class GetMediaListHandler(
         var candidates = await db.LoadMediaItemsAsync(
             resolved.Type, null, query.IsAnime, query.Search, null, null, ct,
             includeSubcategory: resolved.Include, excludeSubcategories: resolved.Exclude,
-            includeDetailBlobs: false, unbounded: true, source: query.Source);
+            includeDetailBlobs: false, unbounded: true, source: query.Source, includeSearchFields: query.IncludeSearchFields);
         var confirmedIds = franchises.Select(franchise => franchise.Id).ToHashSet();
         var relevantFranchiseIds = new HashSet<Guid>();
         var cards = new List<MediaListDto>();
@@ -131,7 +132,7 @@ public sealed class GetMediaListHandler(
             if (item.FranchiseId is { } id && confirmedIds.Contains(id))
                 relevantFranchiseIds.Add(id);
             else
-                cards.Add(ToListResult(item, blurredSources, query.Search));
+                cards.Add(ToListResult(item, blurredSources, query.Search, query.IncludeSearchFields));
         }
         if (relevantFranchiseIds.Count > 0)
         {
@@ -155,9 +156,19 @@ public sealed class GetMediaListHandler(
         return sorted;
     }
 
-    private static MediaListDto ToListResult(MediaItem item, IReadOnlyList<string> blurredSources, string? search)
+    private static MediaListDto ToListResult(MediaItem item, IReadOnlyList<string> blurredSources, string? search, bool includeSearchFields)
     {
         var dto = MediaResponseMapper.ToListDto(item, blurredSources);
+        if (includeSearchFields)
+        {
+            var titles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles)
+                .Concat([item.OriginalTitle, dto.RomajiTitle]).OfType<string>()
+                .Where(title => !string.IsNullOrWhiteSpace(title)).Distinct(StringComparer.OrdinalIgnoreCase);
+            var sources = LinkedSourceCatalog.Parse(item.LinkedSourcesJson).Select(link => link?.Source)
+                .Concat([item.ExternalSource, item.ImportSource]).OfType<string>()
+                .Where(source => !string.IsNullOrWhiteSpace(source)).Select(MediaMerger.NormalizeSourceIdentity).Distinct();
+            dto = dto with { SearchTitles = titles.ToArray(), SearchSources = sources.ToArray() };
+        }
         if (string.IsNullOrWhiteSpace(search) || item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
             return dto;
 

@@ -113,6 +113,12 @@ internal static class SettingsJsoncComposer
             sb.Append("        \"searchAliases\": " +
                 Indent(aliases, UnifiedSettingsJsonContext.Default.ListSearchAliasSetting, 8));
         }
+        if (sources.AutoExternalSearch is { } autoExternal)
+        {
+            sb.AppendLine(",");
+            sb.AppendLine("        // Автоматический внешний поиск, если в медиатеке нет совпадений.");
+            sb.Append("        \"autoExternalSearch\": " + (autoExternal ? "true" : "false"));
+        }
         sb.AppendLine();
         sb.AppendLine("    },");
 

@@ -12,7 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/search/search_command_field.dart';
-import 'package:tsundoku_flutter/shared/search/search_commands.dart';
+import 'package:tsundoku_flutter/shared/search/omni_library.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -129,7 +130,9 @@ class _FakeSearchAdapter implements HttpClientAdapter {
 
 Widget _buildSubject({
   bool isOpen = true,
-  bool quickSearch = false,
+  bool initialExternal = true,
+  bool autoExternal = true,
+  bool libraryReady = true,
   String initialType = 'all',
   String initialQuery = '',
   _FakeSearchAdapter? adapter,
@@ -137,19 +140,33 @@ Widget _buildSubject({
   void Function(String)? onMediaRemoved,
   void Function(String)? onNavigateToMedia,
   ValueChanged<MediaItem>? onOpenLibraryItem,
-  ValueChanged<SearchCommand>? onOpenExternalSearch,
+  ValueChanged<String>? onOpenSettings,
+  Map<String, String> appSections = const {},
   VoidCallback? onClose,
   VoidCallback? onSearchCommandSettings,
   Map<String, String>? aliases,
   int debounceMs = 50,
 }) {
-  final dio = Dio();
-  dio.httpClientAdapter = adapter ?? _FakeSearchAdapter();
+  final fixture = adapter ?? _FakeSearchAdapter();
+  final dio = Dio()..httpClientAdapter = fixture;
+  final index = OmniLibraryIndex(
+    [
+      ...fixture.recent,
+      ...fixture.librarySearchResults,
+    ].map(MediaItem.fromJson),
+    groups: fixture.groups.map(MediaItem.fromJson),
+  );
   final api = TsundokuApi(dio);
 
   return ProviderScope(
     overrides: [
       apiClientProvider.overrideWithValue(api),
+      omniLibraryProvider.overrideWith(
+        () => _SearchLibraryFixture(index, libraryReady),
+      ),
+      uiSettingsProvider.overrideWith(
+        () => _SearchSettingsFixture(autoExternal),
+      ),
       if (aliases != null) searchAliasesProvider.overrideWithValue(aliases),
     ],
     child: MaterialApp(
@@ -157,7 +174,7 @@ Widget _buildSubject({
       home: Scaffold(
         body: SearchModal(
           isOpen: isOpen,
-          quickSearch: quickSearch,
+          initialExternal: initialExternal,
           initialType: initialType,
           initialQuery: initialQuery,
           onClose: onClose ?? () {},
@@ -165,13 +182,30 @@ Widget _buildSubject({
           onMediaRemoved: onMediaRemoved,
           onNavigateToMedia: onNavigateToMedia,
           onOpenLibraryItem: onOpenLibraryItem,
-          onOpenExternalSearch: onOpenExternalSearch,
+          onOpenSettings: onOpenSettings,
+          appSections: appSections,
           onSearchCommandSettings: onSearchCommandSettings,
           debounceMs: debounceMs,
         ),
       ),
     ),
   );
+}
+
+class _SearchLibraryFixture extends OmniLibrary {
+  _SearchLibraryFixture(this.index, this.ready);
+  final OmniLibraryIndex index;
+  final bool ready;
+  @override
+  OmniLibraryState build() => (snapshot: index, isCurrent: ready);
+}
+
+class _SearchSettingsFixture extends UiSettingsController {
+  _SearchSettingsFixture(this.autoExternal);
+  final bool autoExternal;
+  @override
+  UiSettingsState build() =>
+      UiSettingsState(isLoaded: true, autoExternalSearch: autoExternal);
 }
 
 Map<String, dynamic> _libraryItem(
@@ -195,7 +229,8 @@ Map<String, dynamic> _libraryItem(
   'mangaFormat': 'manhwa',
   'currentChapter': 169,
   'totalChapters': 169,
-  if (!isGroup) 'matchedAlternativeTitle': 'Cradle One',
+  if (!isGroup) 'searchTitles': ['Cradle One'],
+  if (id.startsWith('recent-')) 'updatedAt': '2026-03-01T00:00:00Z',
 };
 
 void main() {
@@ -210,7 +245,7 @@ void main() {
     expect(find.text('Поиск тайтлов'), findsNothing);
   });
 
-  testWidgets('Add Media labels a group member and opens the child ID', (
+  testWidgets('Omni Search opens a group member without a library request', (
     tester,
   ) async {
     String? opened;
@@ -230,6 +265,7 @@ void main() {
     await tester.pumpWidget(
       _buildSubject(
         adapter: adapter,
+        initialExternal: false,
         initialType: 'book',
         initialQuery: 'Cradle',
         onNavigateToMedia: (id) => opened = id,
@@ -239,12 +275,7 @@ void main() {
     expect(find.text('В группе «Cradle»'), findsOneWidget);
     await tester.tap(find.text('Cradle, volume 1'));
     expect(opened, '0e926cb5-7df0-44aa-a885-a6eae9c8b32e');
-    final request = adapter.requests.singleWhere(
-      (call) =>
-          call.path == '/api/media' &&
-          call.queryParameters['search'] == 'Cradle',
-    );
-    expect(request.queryParameters['includeGroupMembers'], isTrue);
+    expect(adapter.requests, isEmpty);
   });
 
   testWidgets('renders header, inputs and empty query placeholder', (
@@ -281,6 +312,7 @@ void main() {
       expect(openedSettings, isTrue);
 
       await tester.enterText(find.byType(TextField), '/COMIC-AL villain');
+      await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('search-category-filter')),
@@ -300,6 +332,7 @@ void main() {
       });
 
       await tester.tap(find.byTooltip('Убрать фильтр «AniList»'));
+      await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('search-category-filter')),
@@ -313,75 +346,107 @@ void main() {
     },
   );
 
-  testWidgets('Quick Search fits inline slash commands above the footer', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    SearchCommand? external;
-    var openedSettings = false;
-    await tester.pumpWidget(
-      _buildSubject(
-        quickSearch: true,
-        onOpenExternalSearch: (command) => external = command,
-        onSearchCommandSettings: () => openedSettings = true,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Omni Search aligns command targets and synchronizes its filters',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final adapter = _FakeSearchAdapter();
+      var openedSettings = false;
+      await tester.pumpWidget(
+        _buildSubject(
+          initialExternal: false,
+          adapter: adapter,
+          autoExternal: false,
+          onSearchCommandSettings: () => openedSettings = true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final palette = find.byKey(const ValueKey('quick-search-palette'));
-    expect(tester.getSize(palette), const Size(720, 600));
-    final field = find.byType(SearchCommandField);
-    final hint = find.descendant(
-      of: field,
-      matching: find.byTooltip('Команды поиска'),
-    );
-    expect(find.descendant(of: hint, matching: find.text('/')), findsOneWidget);
-    await tester.tap(hint);
-    await tester.pumpAndSettle();
-    final commands = find.byKey(const ValueKey('quick-search-commands'));
-    final footer = find.text('Поиск во внешних источниках');
-    expect(tester.getSize(commands).width, tester.getSize(palette).width);
-    expect(
-      tester.getTopLeft(commands).dy,
-      greaterThan(tester.getBottomLeft(field).dy),
-    );
-    expect(
-      tester.getBottomLeft(commands).dy,
-      lessThan(tester.getTopLeft(footer).dy),
-    );
-    expect(find.text('Введите название для поиска…'), findsNothing);
+      final palette = find.byKey(const ValueKey('omni-search-modal'));
+      expect(tester.getSize(palette), const Size(800, 600));
+      final field = find.byType(SearchCommandField);
+      final hint = find.descendant(
+        of: field,
+        matching: find.byTooltip('Команды поиска'),
+      );
+      expect(
+        find.descendant(of: hint, matching: find.text('/')),
+        findsOneWidget,
+      );
+      await tester.tap(hint);
+      await tester.pumpAndSettle();
+      final commands = find.byKey(const ValueKey('omni-search-commands'));
+      final footer = find.textContaining('Shift+Enter');
+      expect(tester.getSize(commands).width, tester.getSize(palette).width);
+      expect(
+        tester.getTopLeft(commands).dy,
+        greaterThan(tester.getBottomLeft(field).dy),
+      );
+      expect(
+        tester.getBottomLeft(commands).dy,
+        lessThan(tester.getTopLeft(footer).dy),
+      );
+      expect(find.text('Введите название для поиска…'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), '/an-');
-    await tester.pumpAndSettle();
-    expect(find.text('/an-anilist'), findsOneWidget);
-    expect(find.text('/an-animelib'), findsOneWidget);
-    expect(find.text('/an-steam'), findsNothing);
-    final settings = find.text('Настроить алиасы поиска');
-    expect(
-      tester.getTopLeft(settings).dy,
-      greaterThan(tester.getBottomLeft(find.text('/an-animelib')).dy),
-    );
-    await tester.tap(settings);
-    expect(openedSettings, isTrue);
+      await tester.enterText(find.byType(TextField), '/an-');
+      await tester.pumpAndSettle();
+      expect(find.text('/an-anilist'), findsOneWidget);
+      expect(find.text('/an-animelib'), findsOneWidget);
+      expect(find.text('/an-steam'), findsNothing);
+      final aligned = [
+        for (final source in ['anilist', 'animelib', 'kitsu'])
+          tester
+              .getTopRight(
+                find.byKey(ValueKey('omni-command-target-/an-$source')),
+              )
+              .dx,
+      ];
+      expect(aligned.toSet(), hasLength(1));
+      final settings = find.text('Настроить алиасы поиска');
+      expect(
+        tester.getTopLeft(settings).dy,
+        greaterThan(tester.getBottomLeft(find.text('/an-animelib')).dy),
+      );
+      await tester.tap(settings);
+      expect(openedSettings, isTrue);
 
-    await tester.tap(find.byType(TextField));
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(commands, findsNothing);
-    expect(
-      find.byKey(const ValueKey('search-category-filter')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
-    await tester.tap(footer);
-    expect(external?.mediaType, 'anime');
-    expect(external?.source, 'animelib');
-  });
+      await tester.tap(find.byType(TextField));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(commands, findsNothing);
+      expect(
+        find.byKey(const ValueKey('search-category-filter')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('search-source-filter')),
+        findsOneWidget,
+      );
+      TsundokuSelect<String> select(String id) => tester
+          .widgetList<TsundokuSelect<String>>(
+            find.byType(TsundokuSelect<String>),
+          )
+          .singleWhere((select) => select.id == id);
+      expect(select('search-modal-category').value, 'anime');
+      expect(select('search-modal-source').value, 'animelib');
+      select('search-modal-category').onChange('game');
+      await tester.pumpAndSettle();
+      expect(select('search-modal-source').value, '');
+      expect(
+        select('search-modal-source').options.map((option) => option.value),
+        contains('steam'),
+      );
+      select('search-modal-source').onChange('steam');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Убрать фильтр «Steam»'), findsOneWidget);
+      expect(adapter.requests, isEmpty);
+    },
+  );
 
   testWidgets(
     'Quick Search shows rich group and child rows and activates with Enter',
@@ -393,7 +458,7 @@ void main() {
       );
       await tester.pumpWidget(
         _buildSubject(
-          quickSearch: true,
+          initialExternal: false,
           initialQuery: 'Cradle',
           adapter: adapter,
           onOpenLibraryItem: (item) => opened = item,
@@ -460,7 +525,7 @@ void main() {
       );
       await tester.pumpWidget(
         _buildSubject(
-          quickSearch: true,
+          initialExternal: false,
           adapter: adapter,
           onOpenLibraryItem: (item) => opened = item,
         ),
@@ -470,6 +535,8 @@ void main() {
       expect(find.text('Recent 4'), findsOneWidget);
       expect(find.text('Recent 5'), findsNothing);
       await tester.enterText(find.byType(TextField), 'Result');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
@@ -497,12 +564,14 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(_buildSubject(
-      adapter: adapter,
-      initialQuery: 'Elden',
-      initialType: 'game',
-      debounceMs: 10,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        initialQuery: 'Elden',
+        initialType: 'game',
+        debounceMs: 10,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Elden Ring'), findsOneWidget);
@@ -510,6 +579,147 @@ void main() {
     expect(find.text('rawg'), findsOneWidget);
     expect(find.text('9.5'), findsOneWidget);
   });
+
+  testWidgets(
+    'a local match holds external requests until the action is pressed',
+    (tester) async {
+      final adapter = _FakeSearchAdapter(
+        librarySearchResults: [_libraryItem('match', 'Unsouled')],
+      );
+      await tester.pumpWidget(
+        _buildSubject(
+          initialExternal: false,
+          initialType: 'manga',
+          adapter: adapter,
+          debounceMs: 500,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final modal = tester.state<SearchModalState>(find.byType(SearchModal));
+      await tester.enterText(find.byType(TextField), 'Unsouled');
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('library-search-match')),
+        findsOneWidget,
+      );
+      final action = find.text('Искать «Unsouled» во внешних источниках');
+      expect(action, findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(adapter.requests, isEmpty);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      final external = adapter.requests
+          .where((r) => r.path == '/api/external/search')
+          .single;
+      expect(external.queryParameters, {'type': 'manga', 'query': 'Unsouled'});
+      expect(adapter.requests.where((r) => r.path == '/api/media'), isEmpty);
+      expect(
+        tester.state<SearchModalState>(find.byType(SearchModal)),
+        same(modal),
+      );
+      await tester.tap(find.text('Вернуться к поиску в медиатеке'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.where((r) => r.path == '/api/external/search'),
+        hasLength(2),
+      );
+    },
+  );
+
+  testWidgets(
+    'a confirmed miss automatically searches the selected provider after the debounce',
+    (tester) async {
+      final adapter = _FakeSearchAdapter();
+      await tester.pumpWidget(
+        _buildSubject(
+          initialExternal: false,
+          adapter: adapter,
+          debounceMs: 500,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), r'\gm-steam Hollow');
+      await tester.pump(const Duration(milliseconds: 499));
+      expect(adapter.requests, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+      final external = adapter.requests
+          .where((r) => r.path == '/api/external/search')
+          .single;
+      expect(external.queryParameters, {
+        'type': 'game',
+        'source': 'steam',
+        'query': 'Hollow',
+      });
+    },
+  );
+
+  testWidgets(
+    'an unconfirmed miss or disabled automatic search makes no requests',
+    (tester) async {
+      for (final (ready, auto) in [(false, true), (true, false)]) {
+        final adapter = _FakeSearchAdapter();
+        await tester.pumpWidget(
+          _buildSubject(
+            initialExternal: false,
+            adapter: adapter,
+            libraryReady: ready,
+            autoExternal: auto,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '/game Hollow');
+        await tester.pump(const Duration(seconds: 1));
+        expect(adapter.requests, isEmpty);
+        expect(
+          find.byKey(const ValueKey('omni-search-external-action')),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets(
+    'Omni Search reuses Settings matches and isolates the /set scope',
+    (tester) async {
+      final adapter = _FakeSearchAdapter();
+      String? opened;
+      await tester.pumpWidget(
+        _buildSubject(
+          initialExternal: false,
+          adapter: adapter,
+          onOpenSettings: (tab) => opened = tab,
+          appSections: {'history': 'История'},
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'История');
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.byKey(const ValueKey('omni-section-history')),
+        findsOneWidget,
+      );
+      expect(adapter.requests, isEmpty);
+      await tester.enterText(field, '/set темп чтения');
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Только настройки'), findsOneWidget);
+      final reading = find.text('Темп чтения · Общие');
+      expect(reading, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('omni-search-external-action')),
+        findsNothing,
+      );
+      expect(adapter.requests, isEmpty);
+      await tester.tap(reading);
+      expect(opened, 'reading');
+    },
+  );
 
   testWidgets('clicking Add creates media and shows Added button',
       (tester) async {

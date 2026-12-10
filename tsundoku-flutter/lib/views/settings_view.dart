@@ -86,6 +86,103 @@ enum _SettingsSection {
   };
 }
 
+String settingsTabLabel(SettingsTab tab, Translations t) => switch (tab) {
+  SettingsTab.sources => t.settingsModal.sections.providers,
+  SettingsTab.search => t.settingsModal.tabs.search,
+  SettingsTab.network =>
+    t.settingsModal.sections.networkAndOfflineDatabases,
+  SettingsTab.storage => t.settingsModal.tabs.storage,
+  SettingsTab.importTab => t.settingsModal.tabs.import,
+  SettingsTab.backup => t.settingsModal.sections.backupsAndExport,
+  SettingsTab.reading => t.settingsModal.reading.title,
+  SettingsTab.update => t.settingsModal.tabs.update,
+  SettingsTab.appearance => t.settingsModal.tabs.appearance,
+  SettingsTab.desktop => t.settingsModal.closeBehavior.title,
+  SettingsTab.apiTokens => t.settingsModal.apiTokens.title,
+};
+
+
+String settingsSearchResultLabel(SettingsTab tab, Translations t) =>
+    '${settingsTabLabel(tab, t)} · ${tab._section.copy(t).$1}';
+
+class SettingsSearchIndex {
+  final _searchIndex = <SettingsTab, ({String title, String terms})>{};
+  Translations? _indexedTranslations;
+  String? _lastSearch;
+  List<SettingsTab> _searchMatches = const [];
+
+  String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
+    SettingsTab.appearance =>
+      t.settingsModal.sections.appearanceSearchTerms,
+    SettingsTab.sources =>
+      t.settingsModal.sections.sourcesSearchTerms,
+    SettingsTab.search =>
+      '${t.settingsModal.sections.searchSearchTerms} ${t.searchAliases.autoExternalSearch}',
+    SettingsTab.network =>
+      t.settingsModal.sections.networkSearchTerms,
+    SettingsTab.storage =>
+      t.settingsModal.sections.storageSearchTerms,
+    SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
+    SettingsTab.backup =>
+      t.settingsModal.sections.backupSearchTerms,
+    SettingsTab.apiTokens =>
+      t.settingsModal.sections.apiTokensSearchTerms,
+    SettingsTab.desktop =>
+      t.settingsModal.sections.desktopSearchTerms,
+    SettingsTab.update =>
+      t.settingsModal.sections.updateSearchTerms,
+    SettingsTab.reading =>
+      t.settingsModal.sections.readingSearchTerms,
+  };
+
+  static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
+
+  static String normalizeSettingsSearch(String value) => value
+      .toLowerCase()
+      .replaceAll(legacy.russianYo, legacy.russianYe)
+      .replaceAll(_searchSeparators, ' ')
+      .trim();
+
+  void update(Translations t) {
+    if (identical(_indexedTranslations, t)) return;
+    _indexedTranslations = t;
+    _lastSearch = null;
+    _searchIndex.clear();
+    for (final tab in SettingsTab.values) {
+      final label = settingsTabLabel(tab, t);
+      _searchIndex[tab] = (
+        title: normalizeSettingsSearch(label),
+        terms: normalizeSettingsSearch(
+          '$label ${tab._section.copy(t).$1} ${_searchTerms(tab, t)}',
+        ),
+      );
+    }
+  }
+
+  List<SettingsTab> match(String value) {
+    final query = normalizeSettingsSearch(value);
+    if (_lastSearch == query) return _searchMatches;
+    _lastSearch = query;
+    if (query.isEmpty) return _searchMatches = const [];
+
+    final words = query.split(' ');
+    final exact = <SettingsTab>[];
+    final titles = <SettingsTab>[];
+    final terms = <SettingsTab>[];
+    for (final entry in _searchIndex.entries) {
+      final search = entry.value;
+      if (search.title == query) {
+        exact.add(entry.key);
+      } else if (words.every(search.title.contains)) {
+        titles.add(entry.key);
+      } else if (words.every(search.terms.contains)) {
+        terms.add(entry.key);
+      }
+    }
+    return _searchMatches = [...exact, ...titles, ...terms];
+  }
+}
+
 class SettingsView extends ConsumerStatefulWidget {
   final SettingsTab initialTab;
   final ValueChanged<SettingsTab>? onTabChanged;
@@ -144,10 +241,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
   final _subtabControllers = <_SettingsSection, TabController>{};
   Duration? _subtabAnimationDuration;
   ({Translations t, bool narrow, TsundokuTheme theme})? _paneLayout;
-  final _searchIndex = <SettingsTab, ({String title, String terms})>{};
-  Translations? _indexedTranslations;
-  String? _lastSearch;
-  List<SettingsTab> _searchMatches = const [];
+  final _settingsSearch = SettingsSearchIndex();
   SettingsTab _sourcesPane = SettingsTab.sources;
 
   SettingsTab get activeTab => _activeTab;
@@ -272,94 +366,8 @@ class SettingsViewState extends ConsumerState<SettingsView>
     setTab(tab, fromSearch: true);
   }
 
-  String _tabLabel(SettingsTab tab, Translations t) => switch (tab) {
-    SettingsTab.sources => t.settingsModal.sections.providers,
-    SettingsTab.search => t.settingsModal.tabs.search,
-    SettingsTab.network =>
-      t.settingsModal.sections.networkAndOfflineDatabases,
-    SettingsTab.storage => t.settingsModal.tabs.storage,
-    SettingsTab.importTab => t.settingsModal.tabs.import,
-    SettingsTab.backup => t.settingsModal.sections.backupsAndExport,
-    SettingsTab.reading => t.settingsModal.reading.title,
-    SettingsTab.update => t.settingsModal.tabs.update,
-    SettingsTab.appearance => t.settingsModal.tabs.appearance,
-    SettingsTab.desktop => t.settingsModal.closeBehavior.title,
-    SettingsTab.apiTokens => t.settingsModal.apiTokens.title,
-  };
-
-  String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
-    SettingsTab.appearance =>
-      t.settingsModal.sections.appearanceSearchTerms,
-    SettingsTab.sources =>
-      t.settingsModal.sections.sourcesSearchTerms,
-    SettingsTab.search =>
-      t.settingsModal.sections.searchSearchTerms,
-    SettingsTab.network =>
-      t.settingsModal.sections.networkSearchTerms,
-    SettingsTab.storage =>
-      t.settingsModal.sections.storageSearchTerms,
-    SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
-    SettingsTab.backup =>
-      t.settingsModal.sections.backupSearchTerms,
-    SettingsTab.apiTokens =>
-      t.settingsModal.sections.apiTokensSearchTerms,
-    SettingsTab.desktop =>
-      t.settingsModal.sections.desktopSearchTerms,
-    SettingsTab.update =>
-      t.settingsModal.sections.updateSearchTerms,
-    SettingsTab.reading =>
-      t.settingsModal.sections.readingSearchTerms,
-  };
-
-  static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
-
-  String _normalizeSearch(String value) => value
-      .toLowerCase()
-      .replaceAll(legacy.russianYo, legacy.russianYe)
-      .replaceAll(_searchSeparators, ' ')
-      .trim();
-
-  void _indexSearch(Translations t) {
-    if (identical(_indexedTranslations, t)) return;
-    _indexedTranslations = t;
-    _lastSearch = null;
-    _searchIndex.clear();
-    for (final tab in SettingsTab.values) {
-      final label = _tabLabel(tab, t);
-      _searchIndex[tab] = (
-        title: _normalizeSearch(label),
-        terms: _normalizeSearch(
-          '$label ${tab._section.copy(t).$1} ${_searchTerms(tab, t)}',
-        ),
-      );
-    }
-  }
-
-  List<SettingsTab> _matchSearch(String value) {
-    final query = _normalizeSearch(value);
-    if (_lastSearch == query) return _searchMatches;
-    _lastSearch = query;
-    if (query.isEmpty) return _searchMatches = const [];
-
-    final words = query.split(' ');
-    final exact = <SettingsTab>[];
-    final titles = <SettingsTab>[];
-    final terms = <SettingsTab>[];
-    for (final entry in _searchIndex.entries) {
-      final search = entry.value;
-      if (search.title == query) {
-        exact.add(entry.key);
-      } else if (words.every(search.title.contains)) {
-        titles.add(entry.key);
-      } else if (words.every(search.terms.contains)) {
-        terms.add(entry.key);
-      }
-    }
-    return _searchMatches = [...exact, ...titles, ...terms];
-  }
-
   Widget _buildHeader(Translations t, TsundokuTheme theme, bool narrow) {
-    _indexSearch(t);
+    _settingsSearch.update(t);
     final title = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
@@ -401,11 +409,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final stackSearch = constraints.maxWidth < 430;
-                final search = _buildHeaderSearch(
-                  t,
-                  theme,
-                  showShortcut: !narrow && close == null,
-                );
+                final search = _buildHeaderSearch(t, theme);
                 if (stackSearch) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -445,17 +449,13 @@ class SettingsViewState extends ConsumerState<SettingsView>
     );
   }
 
-  Widget _buildHeaderSearch(
-    Translations t,
-    TsundokuTheme theme, {
-    required bool showShortcut,
-  }) => Autocomplete<SettingsTab>(
+  Widget _buildHeaderSearch(Translations t, TsundokuTheme theme) => Autocomplete<SettingsTab>(
     textEditingController: _searchController,
     focusNode: _searchFocus,
     optionsMaxHeight: 180,
-    optionsBuilder: (value) => _matchSearch(value.text),
+    optionsBuilder: (value) => _settingsSearch.match(value.text),
     displayStringForOption: (tab) =>
-        '${_tabLabel(tab, t)} · ${tab._section.copy(t).$1}',
+        settingsSearchResultLabel(tab, t),
     onSelected: _openSearchResult,
     fieldViewBuilder: (context, controller, focus, submit) =>
         ValueListenableBuilder<TextEditingValue>(
@@ -471,34 +471,21 @@ class SettingsViewState extends ConsumerState<SettingsView>
               hintText: t.settingsModal.sections.searchHint,
               prefixIcon:
                   value.text.trim().isNotEmpty &&
-                      _matchSearch(value.text).isEmpty
+                      _settingsSearch.match(value.text).isEmpty
                   ? Tooltip(
                       message: t.settingsModal.sections.noSettingsFound,
                       child: const Icon(LucideIcons.searchX, size: 16),
                     )
                   : const Icon(LucideIcons.search, size: 16),
               prefixIconConstraints: const BoxConstraints(minWidth: 34),
+              suffixIconConstraints: const BoxConstraints.tightFor(width: 36, height: 36),
               suffixIcon: value.text.isNotEmpty
                   ? IconButton(
                       onPressed: controller.clear,
                       tooltip: t.settingsModal.sections.clearSearch,
                       icon: const Icon(LucideIcons.x, size: 15),
                     )
-                  : !showShortcut
-                  ? null
-                  : Center(
-                      widthFactor: 1,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: Text(
-                          t.common.searchShortcut,
-                          style: TextStyle(
-                            color: theme.textMuted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ),
+                  : null,
               filled: true,
               fillColor: theme.bgSurface,
               contentPadding: const EdgeInsets.symmetric(
@@ -637,7 +624,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(_tabLabel(tab, t)),
+                child: Text(settingsTabLabel(tab, t)),
               ),
             ),
           ),

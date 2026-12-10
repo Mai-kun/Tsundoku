@@ -24,6 +24,7 @@ class SearchCommandField extends ConsumerStatefulWidget {
     this.autofocus = false,
     this.clearable = false,
     this.inlineCommands = false,
+    this.settingsCommand = false,
   });
 
   final TextEditingController controller;
@@ -37,6 +38,7 @@ class SearchCommandField extends ConsumerStatefulWidget {
   final bool autofocus;
   final bool clearable;
   final bool inlineCommands;
+  final bool settingsCommand;
 
   @override
   ConsumerState<SearchCommandField> createState() => _SearchCommandFieldState();
@@ -80,7 +82,10 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
   }
 
   void _emit(String text, {bool submit = false}) {
-    final command = parseSearchCommand(text, ref.read(searchAliasesProvider));
+    final aliases = ref.read(searchAliasesProvider);
+    final command = widget.settingsCommand
+        ? parseOmniSearchCommand(text, aliases)
+        : parseSearchCommand(text, aliases);
     if (command.prefix != null) {
       widget.controller.value = TextEditingValue(
         text: command.query,

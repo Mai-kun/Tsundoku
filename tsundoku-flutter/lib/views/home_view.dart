@@ -46,6 +46,8 @@ class HomeView extends ConsumerStatefulWidget {
   final Category? selectedCategory;
   final bool active;
   final int refreshKey;
+  final Future<List<MediaItem>> Function()? loadLibraryCards;
+  final VoidCallback? invalidateLibraryCards;
   final ValueChanged<MediaItem> onOpen;
   final VoidCallback onMediaChanged;
   final ValueChanged<MediaItem>? onEdit;
@@ -59,6 +61,8 @@ class HomeView extends ConsumerStatefulWidget {
     this.selectedCategory,
     this.active = true,
     required this.refreshKey,
+    this.loadLibraryCards,
+    this.invalidateLibraryCards,
     required this.onOpen,
     required this.onMediaChanged,
     this.onEdit,
@@ -181,7 +185,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     if (_hasSearch) unawaited(_loadSearch());
     bool current() => mounted && widget.active;
     try {
-      final items = await _loadPages(current: current);
+      final items = await (widget.loadLibraryCards?.call() ?? _loadPages(current: current));
       if (!mounted || !widget.active) return;
       final reconciled = reconcileListProgress(
         ProviderScope.containerOf(context, listen: false),
@@ -303,6 +307,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         return;
       }
       _stuckRevision = revision;
+      widget.invalidateLibraryCards?.call();
       unawaited(_refresh());
     });
   }
@@ -325,6 +330,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _stuckReloadTimer = null;
         }
         ref.read(mediaDetailCacheProvider).clear();
+        widget.invalidateLibraryCards?.call();
         unawaited(_refresh());
       }
     });

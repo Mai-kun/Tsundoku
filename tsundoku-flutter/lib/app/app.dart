@@ -27,6 +27,7 @@ import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
 import '../shared/platform/app_icon.dart';
+import '../shared/search/omni_library.dart';
 import '../shared/search/search_commands.dart';
 import '../shared/theme/tsundoku_theme.dart'
     show TsundokuPalette, buildTsundokuTheme;
@@ -169,7 +170,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
   bool _isSearchOpen = false; // SearchModal ✓
-  bool _quickSearchMode = false;
+  bool _initialExternalSearch = false;
   final GlobalKey<SearchModalState> _searchModalKey =
       GlobalKey<SearchModalState>();
   String _initialSearchType = 'all';
@@ -202,6 +203,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(offlineModeProvider.notifier).init();
+      _warmSearch();
     });
     unawaited(platformService.setPreventClose(true));
     _removeWindowCloseListener = platformService.addWindowCloseListener(() {
@@ -499,6 +501,17 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   void mediaChanged() {
     if (!mounted) return;
     setState(() => _mediaRevision += 1);
+    ref.read(omniLibraryProvider.notifier).refresh();
+  }
+
+  void _warmSearch({bool serverChanged = false}) {
+    final library = ref.read(omniLibraryProvider.notifier);
+    if (serverChanged) {
+      library.refresh(clear: true, immediate: true);
+    } else {
+      library.loadCards().ignore();
+    }
+    ref.read(apiClientProvider).getSources().ignore();
   }
 
   bool _hasBlockingModalOpen() {
@@ -632,9 +645,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
-  void openSearch([Object? context]) {
+  void openSearch([Object? context]) => _openSearch(context, external: context != null);
+
+  void _openSearch(Object? context, {required bool external}) {
     setState(() {
-      _quickSearchMode = false;
+      _initialExternalSearch = external;
       if (context is SearchCommand) {
         _initialSearchType = context.mediaType ?? 'all';
         _initialSearchQuery = context.query;
@@ -660,16 +675,22 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
-  void _openQuickSearch() {
-    setState(() {
-      _initialSearchType = 'all';
-      _initialSearchQuery = '';
-      _initialSearchSource = '';
-      _initialSearchByCreator = false;
-      _quickSearchMode = true;
-      _isSearchOpen = true;
-    });
-  }
+  Map<String, String> _searchSections(Translations t) => {
+    AppViews.home: t.navigation.home,
+    'tvshow': t.navigation.tvshow,
+    'movie': t.navigation.movie,
+    'anime': t.navigation.anime,
+    'manga': t.navigation.manga,
+    'game': t.navigation.game,
+    'book': t.navigation.book,
+    for (final category in ref.read(navigationCategoriesProvider)) category.id: category.label,
+    AppViews.stats: t.navigation.stats,
+    AppViews.lists: t.navigation.lists,
+    AppViews.history: t.navigation.history,
+    AppViews.calendar: t.navigation.calendar,
+    AppViews.goals: t.navigation.goals,
+    AppViews.settings: t.navigation.settings,
+  };
 
   void _openSearchCommandSettings() {
     if (_isSearchOpen) setState(() => _isSearchOpen = false);
@@ -766,11 +787,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       if (!_isSearchOpen && _hasBlockingModalOpen()) return false;
       if (_isSearchOpen) {
         setState(() => _isSearchOpen = false);
-      } else if (_activeView == AppViews.settings &&
-          _settingsViewKey.currentState != null) {
-        _settingsViewKey.currentState!.focusSearch();
       } else {
-        _openQuickSearch();
+        openSearch();
       }
       return true;
     }
@@ -968,6 +986,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               selectedCategory: _activeCategory,
               active: _cachedKey(_renderedView) == viewKey,
               refreshKey: _mediaRevision,
+              loadLibraryCards: ref.read(omniLibraryProvider.notifier).loadCards,
+              invalidateLibraryCards: ref.read(omniLibraryProvider.notifier).refresh,
               onOpen: openDetail,
               onGroupCreated: _openNewFranchise,
               onMediaChanged: mediaChanged,
@@ -1158,6 +1178,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
+    ref.listen(apiClientProvider, (_, _) => _warmSearch(serverChanged: true));
     ref.listen(franchiseRevisionProvider, (_, _) {
       ref.read(mediaDetailCacheProvider).clear();
       mediaChanged();
@@ -1247,12 +1268,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                       sidebar: Sidebar(
                         activeView: _activeView,
                         onNavigate: navigate,
-                        onCreate: openCreate,
+                        onCreate: () => _openSearch(null, external: true),
                       ),
                       header: Header(
                         title: title,
                         onSearch: () => openSearch(),
-                        showSearchShortcut: _activeView != AppViews.settings,
                         onExitClick: () =>
                             unawaited(handleExitClick(forcePrompt: true)),
                       ),
@@ -1303,14 +1323,25 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                     initialQuery: _initialSearchQuery,
                     initialSource: _initialSearchSource,
                     byCreator: _initialSearchByCreator,
-                    quickSearch: _quickSearchMode,
+                    initialExternal: _initialExternalSearch,
                     onOpenLibraryItem: openDetail,
-                    onOpenExternalSearch: openSearch,
+                    appSections: _searchSections(ref.read(tProvider)),
+                    onOpenSection: (view) {
+                      setState(() => _isSearchOpen = false);
+                      navigate(view);
+                    },
+                    onOpenSettings: (tab) {
+                      setState(() => _isSearchOpen = false);
+                      openSettings(tab);
+                    },
+                    onCreateManually: () {
+                      setState(() => _isSearchOpen = false);
+                      openCreate();
+                    },
                     onSearchCommandSettings: _openSearchCommandSettings,
                     onClose: () => setState(() => _isSearchOpen = false),
-                    onMediaAdded: (media) {
-                      mediaChanged();
-                    },
+                    onMediaAdded: (_) => mediaChanged(),
+                    onMediaRemoved: (_) => mediaChanged(),
                     onNavigateToMedia: (id) {
                       setState(() => _isSearchOpen = false);
                       openDetailById(id);

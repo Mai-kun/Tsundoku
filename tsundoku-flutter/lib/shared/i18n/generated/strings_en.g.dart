@@ -3729,6 +3729,9 @@ class Translations$searchAliases$en {
 	/// en: 'Restore default search aliases'
 	String get resetHint => 'Restore default search aliases';
 
+	/// en: 'Automatically search external sources when the library has no matches'
+	String get autoExternalSearch => 'Automatically search external sources when the library has no matches';
+
 	/// en: 'Add alias for {target: String}'
 	String add({required String target}) => 'Add alias for ${target}';
 
@@ -3795,11 +3798,29 @@ class Translations$searchModal$en {
 	/// en: 'Search external sources'
 	String get quickSearchExternal => 'Search external sources';
 
+	/// en: 'Search external sources for “{query: String}”'
+	String searchExternalFor({required String query}) => 'Search external sources for “${query}”';
+
+	/// en: 'Settings and sections'
+	String get settingsAndSections => 'Settings and sections';
+
+	/// en: 'Settings only'
+	String get settingsScope => 'Settings only';
+
+	/// en: 'External sources'
+	String get externalResults => 'External sources';
+
+	/// en: 'Back to library search'
+	String get backToLocal => 'Back to library search';
+
+	/// en: 'Add manually'
+	String get createManually => 'Add manually';
+
 	/// en: 'Recent activity'
 	String get quickSearchRecent => 'Recent activity';
 
-	/// en: '↑↓ Select · Enter Open · Tab Command · Esc Close'
-	String get quickSearchShortcuts => '↑↓ Select · Enter Open · Tab Command · Esc Close';
+	/// en: '↑↓ Select · Enter Open · Tab Command · Shift+Enter External · Esc Close'
+	String get quickSearchShortcuts => '↑↓ Select · Enter Open · Tab Command · Shift+Enter External · Esc Close';
 
 	/// en: 'No matching commands'
 	String get quickSearchNoCommands => 'No matching commands';
@@ -10878,6 +10899,7 @@ extension on Translations {
 			'searchAliases.sources' => ({required int count}) => 'Sources (${count})',
 			'searchAliases.reset' => 'Reset',
 			'searchAliases.resetHint' => 'Restore default search aliases',
+			'searchAliases.autoExternalSearch' => 'Automatically search external sources when the library has no matches',
 			'searchAliases.add' => ({required String target}) => 'Add alias for ${target}',
 			'searchAliases.remove' => ({required String alias}) => 'Remove alias ${alias}',
 			'searchAliases.placeholder' => 'Alias',
@@ -10898,8 +10920,14 @@ extension on Translations {
 			'searchModal.removeFilter' => ({required String name}) => 'Remove ${name} filter',
 			'searchModal.quickSearchTitle' => 'Quick Search',
 			'searchModal.quickSearchExternal' => 'Search external sources',
+			'searchModal.searchExternalFor' => ({required String query}) => 'Search external sources for “${query}”',
+			'searchModal.settingsAndSections' => 'Settings and sections',
+			'searchModal.settingsScope' => 'Settings only',
+			'searchModal.externalResults' => 'External sources',
+			'searchModal.backToLocal' => 'Back to library search',
+			'searchModal.createManually' => 'Add manually',
 			'searchModal.quickSearchRecent' => 'Recent activity',
-			'searchModal.quickSearchShortcuts' => '↑↓ Select · Enter Open · Tab Command · Esc Close',
+			'searchModal.quickSearchShortcuts' => '↑↓ Select · Enter Open · Tab Command · Shift+Enter External · Esc Close',
 			'searchModal.quickSearchNoCommands' => 'No matching commands',
 			'searchModal.quickSearchMatched' => ({required String title}) => 'Also known as ${title}',
 			'searchModal.quickSearchReading' => 'Reading',
@@ -10976,6 +11004,8 @@ extension on Translations {
 			'serverConnect.localServer' => 'Local server',
 			'serverConnect.localPort' => ({required int port}) => 'Port ${port}',
 			'serverConnect.tokenRequired' => 'A valid API token is required.',
+			_ => null,
+		} ?? switch (path) {
 			'serverConnect.insecureToken' => 'Use HTTPS to send an API token to a remote server.',
 			'serverConnect.serverStatusCode' => ({required int code}) => 'The server returned status ${code}.',
 			'serverConnect.serverSwitched' => 'Server switched',
@@ -10983,8 +11013,6 @@ extension on Translations {
 			'serverConnect.addTsundokuServer' => 'Add Tsundoku server',
 			'serverConnect.serverAddressWithPort' => 'Server address (URL:port)',
 			'serverConnect.connectionSaved' => 'Connection saved',
-			_ => null,
-		} ?? switch (path) {
 			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			'serverConnect.serversAndConnections' => 'Servers and connections',
 			'serverConnect.serversAndConnectionsDescription' => 'Connect to a local or remote Tsundoku server. Switching clears the cache and loads the selected library immediately.',
@@ -11490,6 +11518,8 @@ extension on Translations {
 			'stats.badges.streakMaster.description' => 'Maintain an activity streak of 7 days',
 			'stats.badges.streakMaster.title' => 'Streak Master',
 			'stats.badges.timeKeeper.description' => 'Spend 100+ hours with media',
+			_ => null,
+		} ?? switch (path) {
 			'stats.badges.timeKeeper.title' => 'Time Keeper',
 			'stats.balancedVerdict' => '🟡 A healthy cultural balance. Your collection keeps growing and getting explored.',
 			'stats.books' => 'Books',
@@ -11497,8 +11527,6 @@ extension on Translations {
 			'stats.chapters' => 'Chapters read',
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.completed' => 'Completed',
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
@@ -12004,6 +12032,8 @@ extension on Translations {
 			'views.calendarPageUnit' => 'p.',
 			'views.calendarBacklogRemaining' => ({required int count, required String unit}) => '${count} ${unit} left',
 			'views.calendarFinishFirst' => ({required String title}) => 'Finish first: ${title}',
+			_ => null,
+		} ?? switch (path) {
 			'views.calendarRelease' => 'Release',
 			'views.calendarEpisodeShort' => 'Ep.',
 			'views.calendarEveryDays' => ({required int days}) => 'every ${days} d.',

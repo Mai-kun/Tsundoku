@@ -85,6 +85,9 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
     final t = ref.watch(tProvider);
     final copy = t.searchAliases;
     final aliases = ref.watch(searchAliasesProvider);
+    final autoExternal = ref.watch(
+      uiSettingsProvider.select((state) => state.autoExternalSearch),
+    );
     final theme = TsundokuTheme.of(context);
     final categories = {
       'game': (t.types.game, LucideIcons.gamepad2),
@@ -170,7 +173,8 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
               value: _group,
               itemHeight: 28,
               fontSize: 12,
-              activeColor: theme.accent.withAlpha(42),
+              backgroundColor: Colors.transparent,
+              activeColor: theme.bgHover,
               activeTextColor: theme.textPrimary,
               options: [
                 SegmentedOption(
@@ -216,6 +220,16 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                 ],
               );
             },
+          ),
+          SwitchListTile(
+            key: const ValueKey('auto-external-search'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(copy.autoExternalSearch),
+            value: autoExternal,
+            onChanged: ref
+                .read(uiSettingsProvider.notifier)
+                .setAutoExternalSearch,
           ),
         ],
       ),
@@ -294,8 +308,10 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                           labelPadding: const EdgeInsets.symmetric(
                             horizontal: 6,
                           ),
-                          shape: const StadiumBorder(),
-                          side: BorderSide(color: theme.borderSubtle),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          side: BorderSide.none,
                           backgroundColor: theme.bgElevated,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
@@ -310,18 +326,21 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                     if (editing != null && editing.alias == null)
                       _editor(target, t, theme)
                     else
-                      IconButton.outlined(
+                      IconButton.filled(
                         key: ValueKey('search-alias-add-$target'),
                         tooltip: addTooltip,
                         onPressed: () => _edit(target),
                         icon: const Icon(LucideIcons.plus, size: 14),
                         style: IconButton.styleFrom(
+                          backgroundColor: theme.bgElevated,
                           foregroundColor: theme.textMuted,
                           minimumSize: const Size.square(26),
                           maximumSize: const Size.square(26),
                           padding: EdgeInsets.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          side: BorderSide(color: theme.borderSubtle),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
                       ),
                   ],
@@ -355,7 +374,7 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
           placeholder: t.searchAliases.placeholder,
           width: 136,
           height: 28,
-          borderRadius: 14,
+          borderRadius: 6,
           focusedBorderColor: _error == null ? null : theme.danger,
           contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 3),
           textInputAction: TextInputAction.done,

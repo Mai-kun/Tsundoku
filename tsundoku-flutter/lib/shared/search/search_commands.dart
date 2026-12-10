@@ -45,18 +45,27 @@ const _sourceCategories = {
   'tmdb': {'movie', 'tvshow'},
 };
 
+Set<String>? searchSourceCategories(String source) =>
+    _sourceCategories[source.toLowerCase()];
+
 List<String> searchCommandSuggestions(
   String token,
-  Map<String, String> aliases,
-) {
+  Map<String, String> aliases, {
+  bool includeSettings = false,
+}) {
   final prefix = token[0];
   final segments = token.substring(1).toLowerCase().split('-');
   if (segments.length == 1) {
     final lead = segments.single;
     return [
-      if (aliases.containsKey(lead)) '$prefix$lead',
+      if (includeSettings && 'set'.startsWith(lead)) '${prefix}set',
+      if (aliases.containsKey(lead) && !(includeSettings && lead == 'set'))
+        '$prefix$lead',
       for (final alias in aliases.keys)
-        if (alias != lead && alias.startsWith(lead)) '$prefix$alias',
+        if (alias != lead &&
+            alias.startsWith(lead) &&
+            !(includeSettings && alias == 'set'))
+          '$prefix$alias',
     ];
   }
   if (segments.length != 2 || !aliases.containsKey(segments.first)) return [];
@@ -88,16 +97,33 @@ class SearchCommand {
     this.mediaType,
     this.source,
     this.prefix,
+    this.settingsOnly = false,
   });
 
   final String query;
   final String? mediaType;
   final String? source;
   final String? prefix;
+  final bool settingsOnly;
 }
 
 final _commandPattern = RegExp(r'^([\\/])([^\s]+)(?:\s+([\s\S]*))?$');
 final _invalidAliasChars = RegExp(r'[\s\\/\-]');
+
+SearchCommand parseOmniSearchCommand(
+  String input,
+  Map<String, String> aliases,
+) {
+  final match = _commandPattern.firstMatch(input.trim());
+  if (match?[2]?.toLowerCase() == 'set') {
+    return SearchCommand(
+      query: match?[3]?.trim() ?? '',
+      prefix: match?[1],
+      settingsOnly: true,
+    );
+  }
+  return parseSearchCommand(input, aliases);
+}
 
 SearchCommand parseSearchCommand(String input, [Map<String, String>? aliases]) {
   final text = input.trim();

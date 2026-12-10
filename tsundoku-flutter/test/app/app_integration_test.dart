@@ -619,6 +619,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(SearchModal), findsOneWidget);
+    expect(find.byKey(const ValueKey('omni-search-modal')), findsOneWidget);
     final input = find.descendant(
       of: find.byType(SearchModal),
       matching: find.byType(EditableText),
@@ -637,7 +638,7 @@ void main() {
     }
   });
 
-  testWidgets('Sidebar create button opens CreateModal', (tester) async {
+  testWidgets('Sidebar Add Media opens external mode in the same modal', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -663,6 +664,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    expect(find.byKey(const ValueKey('omni-search-modal')), findsOneWidget);
+    expect(find.text('Внешние источники'), findsOneWidget);
+    expect(find.byType(CreateModal), findsNothing);
+    await tester.tap(find.byTooltip('Добавить вручную'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(SearchModal), findsNothing);
     expect(find.byType(CreateModal), findsOneWidget);
   });
 
@@ -810,17 +818,15 @@ void main() {
     expect(tester.widget<EditableText>(quickSearchField).controller.text, 'Hollow');
     expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
     expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
-    expect(adapter.searchRequests, hasLength(2));
-    expect(adapter.searchRequests.map((r) => r.queryParameters['includeGroupMembers']),
-        unorderedEquals([false, true]));
-    for (final request in adapter.searchRequests) {
-      expect(request.path, '/api/media');
-      expect(request.queryParameters, containsPair('type', 'game'));
-      expect(request.queryParameters, containsPair('source', 'steam'));
-    }
+    expect(find.byKey(const ValueKey('omni-search-modal')), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-search-hollow-library')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(adapter.searchRequests, isEmpty);
 
-    await tester.tap(find.text('Поиск во внешних источниках'));
+    final searchState = tester.state<SearchModalState>(find.byType(SearchModal));
+    await tester.tap(find.byKey(const ValueKey('omni-search-external-action')));
     await tester.pumpAndSettle();
+    expect(tester.state<SearchModalState>(find.byType(SearchModal)), same(searchState));
     expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
     expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
     final external = adapter.searchRequests.singleWhere(
@@ -874,17 +880,9 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
 
-    final settingsFields = find.descendant(
-      of: find.byType(SettingsView),
-      matching: find.byType(EditableText),
-    );
-    expect(find.text('Поиск по настройкам'), findsOneWidget);
-    expect(
-      tester.widgetList<EditableText>(settingsFields)
-          .where((field) => field.focusNode.hasFocus),
-      hasLength(1),
-    );
-    expect(find.byType(SearchModal), findsNothing);
+    expect(find.byKey(const ValueKey('omni-search-modal')), findsOneWidget);
+    expect(find.byType(SearchModal), findsOneWidget);
+
   });
 
   testWidgets(
@@ -1056,6 +1054,18 @@ class _SearchFlowAdapter extends _StubAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (options.path == '/api/media' && options.queryParameters['includeSearchFields'] == true) {
+      return ResponseBody.fromString(jsonEncode([
+        {
+          'id': 'hollow-library',
+          'title': 'Hollow Knight',
+          'type': 'game',
+          'status': 2,
+          'externalSource': 'Steam',
+          'createdAt': '2026-01-01T00:00:00Z',
+        },
+      ]), 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    }
     if (options.path == '/api/external/search' ||
         options.path == '/api/media' && options.queryParameters.containsKey('search')) {
       searchRequests.add(options);

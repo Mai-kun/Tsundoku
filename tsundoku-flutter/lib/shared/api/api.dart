@@ -541,6 +541,9 @@ class TsundokuApi {
   void Function()? onRequestEnd;
 
   Future<List<SourceInfo>>? _sourcesCachePromise;
+  List<SourceInfo> _cachedSources = const [];
+
+  List<SourceInfo> get cachedSources => _cachedSources;
 
   TsundokuApi(
     this.dio, {
@@ -783,13 +786,23 @@ class TsundokuApi {
     return page.items;
   }
 
-  Future<List<MediaItem>> getAllMediaMembers() async {
+  Future<List<MediaItem>> getAllMediaMembers({bool includeSearchFields = false}) =>
+      _getAllMedia(includeGroupMembers: true, includeSearchFields: includeSearchFields);
+
+  Future<List<MediaItem>> getAllLibraryCards({bool includeSearchFields = false}) =>
+      _getAllMedia(includeGroupMembers: false, includeSearchFields: includeSearchFields);
+
+  Future<List<MediaItem>> _getAllMedia({
+    required bool includeGroupMembers,
+    bool includeSearchFields = false,
+  }) async {
     const pageSize = 500;
     final members = <MediaItem>[];
     for (var offset = 0;; offset += pageSize) {
       final page = await _getMediaPage(
         MediaFilters(limit: pageSize, offset: offset),
-        includeGroupMembers: true,
+        includeGroupMembers: includeGroupMembers,
+        includeSearchFields: includeSearchFields,
       );
       members.addAll(page.items);
       if (page.items.length < pageSize ||
@@ -806,11 +819,13 @@ class TsundokuApi {
   Future<MediaListPage> _getMediaPage(
     MediaFilters filters, {
     bool includeGroupMembers = false,
+    bool includeSearchFields = false,
   }) async {
     final query = <String, dynamic>{
       'sortBy': SortBy.createdAt.wire,
       'sortOrder': SortOrder.desc.wire,
       'includeGroupMembers': includeGroupMembers,
+      if (includeSearchFields) 'includeSearchFields': true,
       ...filters.toQueryParameters(),
     };
     query.removeWhere((_, v) => v == null || v == '');
@@ -1326,16 +1341,19 @@ class TsundokuApi {
   Future<List<SourceInfo>> getSources({bool forceRefresh = false}) {
     final cached = _sourcesCachePromise;
     if (!forceRefresh && cached != null) return cached;
-    final promise = requestJson<List<SourceInfo>>(
+    late final Future<List<SourceInfo>> promise;
+    promise = requestJson<List<SourceInfo>>(
       '/api/settings/sources',
       parse: (json) => (json as List<dynamic>)
           .map((e) => SourceInfo.fromJson(e as Map<String, dynamic>))
           .toList(),
     ).then<List<SourceInfo>>((list) {
-      // Cache the completed request until invalidated or until it fails.
+      if (identical(_sourcesCachePromise, promise)) {
+        _cachedSources = List.unmodifiable(list);
+      }
       return list;
     }, onError: (Object err) {
-      _sourcesCachePromise = null;
+      if (identical(_sourcesCachePromise, promise)) _sourcesCachePromise = null;
       throw err;
     });
     _sourcesCachePromise = promise;
@@ -1343,6 +1361,7 @@ class TsundokuApi {
   }
   void invalidateSourcesCache() {
     _sourcesCachePromise = null;
+    _cachedSources = const [];
   }
 
   Future<ToggleResult> toggleSourceEnabled(String sourceId, bool enabled) {

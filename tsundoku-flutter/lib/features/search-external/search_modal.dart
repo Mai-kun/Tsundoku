@@ -1,6 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/features/search-external/SearchModal.svelte`.
-///
-/// External title search with provider filters, detail preview, and direct URL or ISBN lookup.
+/// Unified library, Settings, and external media search.
 library;
 
 import 'dart:async';
@@ -16,10 +14,11 @@ import '../prefetch-details/external_detail_prefetch.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/search/omni_library.dart';
 import '../../shared/search/search_command_field.dart';
 import '../../shared/search/search_commands.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
-import '../../shared/types/index.dart';
+import '../../shared/types/index.dart' hide SettingsTab;
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
@@ -28,7 +27,9 @@ import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../../shared/utils/ui_settings.dart';
 import '../../widgets/media-detail/external_detail_modal.dart';
-import 'quick_search_palette.dart';
+import '../../views/settings_view.dart'
+    show SettingsSearchIndex, SettingsTab, settingsSearchResultLabel;
+import 'quick_search_result.dart';
 
 const List<String> kSearchCategories = [
   'all',
@@ -40,7 +41,7 @@ const List<String> kSearchCategories = [
   'book',
 ];
 
-const int kSearchDebounceMs = 450;
+const int kSearchDebounceMs = 500;
 const int kMinQueryLength = 3;
 const String kFallbackPlatform = 'PC';
 
@@ -142,19 +143,28 @@ const String kFallbackPlatform = 'PC';
   );
 }
 
+typedef _SearchRow = ({
+  double height,
+  VoidCallback? activate,
+  Widget Function(bool) build,
+});
+
 class SearchModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final String initialType;
   final String initialQuery;
   final String initialSource;
   final bool byCreator;
-  final bool quickSearch;
+  final bool initialExternal;
   final VoidCallback onClose;
   final void Function(MediaItem media) onMediaAdded;
   final void Function(String id)? onMediaRemoved;
   final void Function(String id)? onNavigateToMedia;
   final ValueChanged<MediaItem>? onOpenLibraryItem;
-  final ValueChanged<SearchCommand>? onOpenExternalSearch;
+  final Map<String, String> appSections;
+  final ValueChanged<String>? onOpenSection;
+  final ValueChanged<String>? onOpenSettings;
+  final VoidCallback? onCreateManually;
   final VoidCallback? onSearchCommandSettings;
   final int debounceMs;
 
@@ -165,13 +175,16 @@ class SearchModal extends ConsumerStatefulWidget {
     this.initialQuery = '',
     this.initialSource = '',
     this.byCreator = false,
-    this.quickSearch = false,
+    this.initialExternal = false,
     required this.onClose,
     required this.onMediaAdded,
     this.onMediaRemoved,
     this.onNavigateToMedia,
     this.onOpenLibraryItem,
-    this.onOpenExternalSearch,
+    this.appSections = const {},
+    this.onOpenSection,
+    this.onOpenSettings,
+    this.onCreateManually,
     this.onSearchCommandSettings,
     this.debounceMs = kSearchDebounceMs,
   });
@@ -189,7 +202,14 @@ class SearchModalState extends ConsumerState<SearchModal> {
   String? _creatorFilter;
 
   List<ExternalMedia> _results = [];
-  List<MediaItem> _libraryResults = [];
+  final _settingsIndex = SettingsSearchIndex();
+  final _localScroll = ScrollController();
+  bool _settingsOnly = false;
+  bool _externalActive = false;
+  bool _preferExternal = false;
+  bool _automaticSuppressed = false;
+  int _highlighted = 0;
+  String _lastFieldText = '';
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
   Map<String, bool> _loadingByCategory = {};
 
@@ -197,7 +217,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   Object? _searchError;
   Object? _addError;
   String _addingKey = '';
-  Map<String, String> _addedKeys = {};
+  final Map<String, String?> _addedOverrides = {};
 
   ExternalMedia? _previewItem;
   List<String> _categoryOrder = [
@@ -209,7 +229,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     'book',
   ];
   List<SourceInfo> _availableSources = [];
-  Future<List<SourceInfo>>? _sourcesRequest;
+  Future<void>? _preparedExternal;
 
   int _requestSequence = 0;
   CancelToken? _cancelToken;
@@ -229,10 +249,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
   @override
   void initState() {
     super.initState();
-    _queryController = TextEditingController();
+    _queryController = TextEditingController()
+      ..addListener(_onSearchFieldChanged);
     _resetQuery();
 
-    if (widget.isOpen && !widget.quickSearch) {
+    if (widget.isOpen) {
       _initModal();
     }
   }
@@ -241,22 +262,35 @@ class SearchModalState extends ConsumerState<SearchModal> {
   void didUpdateWidget(SearchModal oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isOpen &&
-        (!oldWidget.isOpen || oldWidget.quickSearch != widget.quickSearch)) {
+        (!oldWidget.isOpen ||
+            oldWidget.initialExternal != widget.initialExternal ||
+            oldWidget.initialQuery != widget.initialQuery ||
+            oldWidget.initialType != widget.initialType ||
+            oldWidget.initialSource != widget.initialSource ||
+            oldWidget.byCreator != widget.byCreator)) {
       _resetQuery();
       _previewItem = null;
-      if (!widget.quickSearch) _initModal();
+      _initModal();
     }
   }
 
   void _resetQuery() {
+    _availableSources = ref.read(apiClientProvider).cachedSources;
     final command = widget.byCreator
         ? SearchCommand(query: widget.initialQuery)
-        : parseSearchCommand(widget.initialQuery, ref.read(searchAliasesProvider));
+        : parseOmniSearchCommand(
+            widget.initialQuery,
+            ref.read(searchAliasesProvider),
+          );
     _query = command.query;
     _queryController.text = _query;
     _activeType = command.mediaType ?? widget.initialType;
     _selectedSource = command.source ?? widget.initialSource;
     _creatorFilter = widget.byCreator ? widget.initialQuery : null;
+    _settingsOnly = command.settingsOnly;
+    _preferExternal = widget.initialExternal;
+    _externalActive = widget.initialExternal && !command.settingsOnly;
+    _highlighted = 0;
   }
 
   @override
@@ -266,6 +300,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _hoverTimer?.cancel();
     _hoverCancelToken?.cancel();
     _searchFocusNode.dispose();
+    _localScroll.dispose();
     _queryController.dispose();
     _groupedScrollController.dispose();
     _singleCategoryScrollController.dispose();
@@ -288,51 +323,48 @@ class SearchModalState extends ConsumerState<SearchModal> {
         _searchFocusNode.requestFocus();
       }
     });
+    _cancelSearch();
+    if (_preferExternal && _canSearchExternal) {
+      _searchExternal();
+    } else {
+      _scheduleAutomatic();
+    }
+  }
+
+  Future<void> _prepareExternal() =>
+      _preparedExternal ??= _loadExternalOptions();
+
+  Future<void> _loadExternalOptions() async {
     final api = ref.read(apiClientProvider);
-
-    final sources = api.getSources(forceRefresh: true).catchError((_) => <SourceInfo>[]);
-    _sourcesRequest = sources;
-    sources.then((res) {
-      if (mounted && _sourcesRequest == sources) {
-        setState(() => _availableSources = res);
-      }
-    });
-
-    // Load category order
-    api.getCategoryOrder().then((order) {
-      if (mounted && order.isNotEmpty) {
-        setState(() => _categoryOrder = order);
-      }
-    }).catchError((_) {});
-
-    // Load library media to populate addedKeys
-    api.getAllMediaMembers().then((items) {
-      if (!mounted) return;
-      final map = <String, String>{};
-      for (final item in items) {
-        if (item.externalId != null && item.externalId!.isNotEmpty) {
-          final isAnime = (item.type == MediaType.tvshow ||
-                  item.type == MediaType.movie) &&
-              item.isAnime == true;
-          final effectiveType =
-              item.type == MediaType.tvshow && isAnime ? 'anime' : item.type.name;
-          map['$effectiveType:${item.externalId}'] = item.id;
-          map['title:${item.title.toLowerCase()}'] = item.id;
-        }
-      }
-      setState(() => _addedKeys = map);
-    }).catchError((_) {});
-
-    _triggerSearch(immediate: true);
+    await Future.wait([
+      api
+          .getSources()
+          .then((sources) {
+            if (mounted) setState(() => _availableSources = sources);
+          })
+          .catchError((Object _) {}),
+      api
+          .getCategoryOrder()
+          .then((order) {
+            if (mounted && order.isNotEmpty) {
+              setState(() => _categoryOrder = order);
+            }
+          })
+          .catchError((Object _) {}),
+    ]);
   }
 
   bool _sourceSupports(String sourceId, String type) {
     final id = sourceId.toLowerCase();
-    final direct = _availableSources.where(
-      (source) => source.id.toLowerCase() == id || source.name.toLowerCase() == id,
-    ).firstOrNull;
+    final direct = _availableSources
+        .where(
+          (source) =>
+              source.id.toLowerCase() == id || source.name.toLowerCase() == id,
+        )
+        .firstOrNull;
     if (direct != null) {
-      return direct.isEnabled && (type == 'all' || direct.mediaTypes.contains(type));
+      return direct.isEnabled &&
+          (type == 'all' || direct.mediaTypes.contains(type));
     }
 
     final libType = switch (id) {
@@ -341,8 +373,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
       'animelib' => 'anime',
       _ => null,
     };
-    return libType != null && (type == 'all' || type == libType) &&
-        _availableSources.any((source) => source.isEnabled && source.id == 'sociallib');
+    if (libType != null &&
+        _availableSources.any(
+          (source) => source.id == 'sociallib' && !source.isEnabled,
+        )) {
+      return false;
+    }
+    final compatible =
+        searchSourceCategories(id) ?? (libType == null ? null : {libType});
+    return type == 'all' || compatible?.contains(type) != false;
   }
 
   String _formatSourceLabel(SourceInfo source) {
@@ -686,99 +725,172 @@ class SearchModalState extends ConsumerState<SearchModal> {
     }
   }
 
-  bool get _hasLibraryFilters => _activeType != 'all' || _selectedSource.isNotEmpty;
+  bool get _hasLibraryFilters =>
+      _activeType != 'all' || _selectedSource.isNotEmpty;
+  bool get _canSearchExternal =>
+      !_settingsOnly && _query.trim().length >= kMinQueryLength;
+  ({String token, String query})? get _draft =>
+      searchCommandDraft(_queryController.value);
 
-  bool _canSearchLibrary(String query) => _hasLibraryFilters ||
-      query.length >= kMinQueryLength;
+  List<OmniLibraryMatch> _localMatches(OmniLibraryIndex? library) =>
+      _settingsOnly
+      ? const []
+      : library?.find(_query, category: _activeType, source: _selectedSource) ??
+            const [];
 
-  void _updateQuery(SearchCommand command, {bool immediate = false}) {
-    setState(() {
-      _query = command.query;
-      _activeType = command.mediaType ?? _activeType;
-      _selectedSource = command.source ?? _selectedSource;
-    });
-    _triggerSearch(immediate: immediate || command.prefix != null);
+  List<SettingsTab> _settingsMatches(Translations t) {
+    if (_hasLibraryFilters && !_settingsOnly) return const [];
+    _settingsIndex.update(t);
+    if (_settingsOnly && _query.trim().isEmpty) return SettingsTab.values;
+    return _settingsIndex.match(_query);
   }
 
-  void _triggerSearch({bool immediate = false, bool forceRefresh = false}) {
-    final term = _query.trim();
-    _cancelToken?.cancel();
-    _requestSequence++;
-    if (!_canSearchLibrary(term)) {
-      _debounceTimer?.cancel();
-      _debounceTimer = null;
-      setState(() {
-        _results = [];
-        _libraryResults = [];
-        _resultsByCategory = {};
-        _loadingByCategory = {};
-        _searching = false;
-        _searchError = null;
-      });
-      return;
-    }
+  Iterable<MapEntry<String, String>> _sectionMatches() {
+    if (_settingsOnly || _hasLibraryFilters) return const [];
+    final query = SettingsSearchIndex.normalizeSettingsSearch(_query);
+    if (query.isEmpty) return const [];
+    final words = query.split(' ');
+    return widget.appSections.entries.where((entry) {
+      final label = SettingsSearchIndex.normalizeSettingsSearch(entry.value);
+      return words.every(label.contains);
+    });
+  }
 
+  void _onSearchFieldChanged() {
+    // The controller also changes when the slash hint opens a command draft.
+    if (_queryController.text == _lastFieldText) return;
+    _lastFieldText = _queryController.text;
+    if (_draft == null) return;
+    _cancelSearch();
+    if (_localScroll.hasClients) _localScroll.jumpTo(0);
+    setState(() => _highlighted = 0);
+  }
+
+  void _updateQuery(SearchCommand command) {
+    _changeSearch(() {
+      _query = command.query;
+      if (command.prefix == null) return;
+      _settingsOnly = command.settingsOnly;
+      if (_settingsOnly) {
+        _activeType = 'all';
+        _selectedSource = '';
+        return;
+      }
+      if (command.mediaType case final type?) _setCategory(type);
+      if (command.source case final source?) {
+        _selectedSource = source;
+        if (!_sourceSupports(source, _activeType) &&
+            command.mediaType == null) {
+          _activeType = 'all';
+        }
+      }
+    });
+  }
+
+  void _setCategory(String category) {
+    _activeType = category;
+    if (_selectedSource.isNotEmpty &&
+        !_sourceSupports(_selectedSource, category)) {
+      _selectedSource = '';
+    }
+  }
+
+  void _changeSearch(VoidCallback update) {
+    _cancelSearch();
+    setState(() {
+      update();
+      _automaticSuppressed = false;
+      _highlighted = 0;
+      _results = [];
+      _resultsByCategory = {};
+      _loadingByCategory = {};
+      _searching = false;
+      _searchError = null;
+      _addError = null;
+      _externalActive =
+          _preferExternal && !_settingsOnly && _query.trim().isEmpty;
+    });
+    if (_localScroll.hasClients) _localScroll.jumpTo(0);
+    _scheduleAutomatic();
+  }
+
+  void _cancelSearch() {
     _debounceTimer?.cancel();
     _debounceTimer = null;
-
-    if (immediate || parseMediaUrl(term) != null) {
-      _executeSearch(forceRefresh: forceRefresh);
-    } else {
-      _debounceTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
-        _executeSearch(forceRefresh: forceRefresh);
-      });
-    }
+    _cancelToken?.cancel();
+    ++_requestSequence;
   }
 
-  Future<void> _executeSearch({bool forceRefresh = false}) async {
-    final term = _query.trim();
-    if (!_canSearchLibrary(term)) return;
+  bool _shouldSearchAutomatically() {
+    if (!_canSearchExternal ||
+        _externalActive ||
+        _automaticSuppressed ||
+        _draft != null) {
+      return false;
+    }
+    final settings = ref.read(uiSettingsProvider);
+    if (!_preferExternal &&
+        (!settings.isLoaded || !settings.autoExternalSearch)) {
+      return false;
+    }
+    final library = ref.read(omniLibraryProvider);
+    return library.isCurrent &&
+        _localMatches(library.snapshot).isEmpty &&
+        _settingsMatches(ref.read(tProvider)).isEmpty &&
+        _sectionMatches().isEmpty;
+  }
 
-    final sequence = ++_requestSequence;
-    _cancelToken?.cancel();
+  void _scheduleAutomatic() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    if (!_shouldSearchAutomatically()) return;
+    _debounceTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
+      if (mounted && _shouldSearchAutomatically()) _searchExternal();
+    });
+  }
+
+  void _showLocal() {
+    _changeSearch(() => _preferExternal = false);
+    // Switching back is an explicit choice to stay local for this query.
+    _automaticSuppressed = true;
+    _debounceTimer?.cancel();
+    _searchFocusNode.requestFocus();
+  }
+
+  Future<void> _searchExternal({bool forceRefresh = false}) async {
+    if (!_canSearchExternal || _draft != null) return;
+    _cancelSearch();
+    final sequence = _requestSequence;
     final token = CancelToken();
     _cancelToken = token;
+    final term = _query.trim();
 
     setState(() {
+      _externalActive = true;
       _searching = true;
       _searchError = null;
-      _libraryResults = [];
+      _addError = null;
       _coverForceRefresh = forceRefresh;
       _results = [];
       _resultsByCategory = {};
       _loadingByCategory = {};
     });
 
-    if (term.length < kMinQueryLength) {
-      await _searchLibrary(term, sequence);
-      if (mounted && sequence == _requestSequence) {
-        setState(() => _searching = false);
-      }
-      return;
-    }
-
     final parsedUrl = parseMediaUrl(term);
     if (parsedUrl != null) {
       await _loadUrlResult(parsedUrl, sequence, token);
       return;
     }
-
     if (term.startsWith('http://') || term.startsWith('https://')) {
       final t = ref.read(tProvider);
-      if (mounted) {
-        setState(() {
-          _results = [];
-          _resultsByCategory = {};
-          _loadingByCategory = {};
-          _searching = false;
-          _searchError = t.searchModal.unsupportedLinkError;
-        });
-      }
+      setState(() {
+        _searching = false;
+        _searchError = t.searchModal.unsupportedLinkError;
+      });
       return;
     }
-
-    unawaited(_searchLibrary(term, sequence));
-
+    await _prepareExternal();
+    if (!mounted || token.isCancelled || sequence != _requestSequence) return;
     await _loadResults(
       type: _activeType,
       term: term,
@@ -788,25 +900,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
       byCreator: _creatorFilter != null,
       forceRefresh: forceRefresh,
     );
-  }
-
-  Future<void> _searchLibrary(String term, int sequence) async {
-    try {
-      final items = await ref.read(apiClientProvider).getMedia(
-        MediaFilters(
-          search: term,
-          type: MediaType.tryFromWire(_activeType),
-          isAnime: _activeType == 'anime' ? true : null,
-          source: _selectedSource.isEmpty ? null : _selectedSource,
-          sortBy: SortBy.searchRelevance,
-          limit: 30,
-        ),
-      );
-      if (!mounted || sequence != _requestSequence) return;
-      setState(() => _libraryResults = items);
-    } catch (_) {
-      // Library suggestions are optional during external search.
-    }
   }
 
   Future<void> _loadUrlResult(
@@ -885,12 +978,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
     if (token.isCancelled) return;
     final api = ref.read(apiClientProvider);
 
-    if (source != null) {
-      await _sourcesRequest;
-      if (token.isCancelled || sequence != _requestSequence || !mounted) return;
-    }
     if (type != 'all') {
-      if (source != null && _availableSources.isNotEmpty && !_sourceSupports(source, type)) {
+      if (source != null && !_sourceSupports(source, type)) {
         setState(() => _searching = false);
         return;
       }
@@ -939,9 +1028,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     await Future.wait(ordered.map((cat) async {
       List<ExternalMedia> found = [];
       try {
-        if (source != null &&
-            _availableSources.isNotEmpty &&
-            !_sourceSupports(source, cat)) {
+        if (source != null && !_sourceSupports(source, cat)) {
           found = [];
         } else {
           found = await api.searchExternal(
@@ -1081,6 +1168,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
     }
   }
 
+  String? _addedId(ExternalMedia result) {
+    final key = _resultKey(result);
+    if (_addedOverrides.containsKey(key)) return _addedOverrides[key];
+    return ref
+        .read(omniLibraryProvider)
+        .snapshot
+        ?.addedId(_effectiveType(result), result.externalId, result.title);
+  }
+
   Future<void> _addResult(ExternalMedia result) async {
     final key = _resultKey(result);
     if (_addingKey.isNotEmpty) return;
@@ -1089,21 +1185,17 @@ class SearchModalState extends ConsumerState<SearchModal> {
     final t = ref.read(tProvider);
 
     // Toggle: if already in library, remove it
-    final existingId = _addedKeys[key];
+    final existingId = _addedId(result);
     if (existingId != null) {
-      final updated = Map<String, String>.from(_addedKeys);
-      updated.remove(key);
-      setState(() => _addedKeys = updated);
+      setState(() => _addedOverrides[key] = null);
 
-      widget.onMediaRemoved?.call(existingId);
       try {
         await api.deleteMedia(existingId);
+        if (mounted) widget.onMediaRemoved?.call(existingId);
       } catch (e) {
         if (mounted) {
-          final rollback = Map<String, String>.from(_addedKeys);
-          rollback[key] = existingId;
           setState(() {
-            _addedKeys = rollback;
+            _addedOverrides[key] = existingId;
             _addError = e;
           });
         }
@@ -1132,8 +1224,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
             targetResult = result.copyWith(
               releaseDate: details.releaseDate ?? result.releaseDate,
               releaseYear: details.releaseYear ?? result.releaseYear,
-              releaseStatus:
-                  details.releaseStatus ?? result.releaseStatus,
+              releaseStatus: details.releaseStatus ?? result.releaseStatus,
               genres: details.genres ?? result.genres,
               platform: details.platform ?? result.platform,
             );
@@ -1145,9 +1236,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       final created = await api.createMedia(payload);
 
       if (mounted) {
-        final updated = Map<String, String>.from(_addedKeys);
-        updated[key] = created.id;
-        setState(() => _addedKeys = updated);
+        setState(() => _addedOverrides[key] = created.id);
       }
 
       widget.onMediaAdded(created);
@@ -1185,324 +1274,129 @@ class SearchModalState extends ConsumerState<SearchModal> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isOpen) return const SizedBox.shrink();
-    if (widget.quickSearch) {
-      return QuickSearchPalette(
-        initial: SearchCommand(
-          query: _query,
-          mediaType: _activeType == 'all' ? null : _activeType,
-          source: _selectedSource.isEmpty ? null : _selectedSource,
-        ),
-        debounce: Duration(milliseconds: widget.debounceMs),
-        onClose: widget.onClose,
-        onOpenItem: widget.onOpenLibraryItem == null && widget.onNavigateToMedia == null
-            ? null
-            : (item) {
-                widget.onClose();
-                if (widget.onOpenLibraryItem case final open?) {
-                  open(item);
-                } else {
-                  widget.onNavigateToMedia?.call(item.id);
-                }
-              },
-        onOpenExternal: widget.onOpenExternalSearch,
-        onCommandSettings: widget.onSearchCommandSettings,
-      );
-    }
-
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final term = _query.trim();
-    final canSearch = term.length >= kMinQueryLength;
-    final badge = detectQueryBadge(term);
-
-    final disabledSources = _availableSources
-        .where((s) => !s.isEnabled)
-        .expand((s) => [s.name.toLowerCase(), s.id.toLowerCase()])
-        .toSet();
-
-    final enabledSources = _availableSources
-        .where((s) =>
-            s.isEnabled &&
-            (_activeType == 'all' || s.mediaTypes.contains(_activeType)))
-        .toList();
+    final theme = TsundokuTheme.of(context);
+    final aliases = ref.watch(searchAliasesProvider);
+    final library = ref.watch(omniLibraryProvider);
+    ref.listen(omniLibraryProvider, (_, _) => _scheduleAutomatic());
+    ref.listen(
+      uiSettingsProvider.select(
+        (state) => (state.autoExternalSearch, state.isLoaded),
+      ),
+      (_, _) => _scheduleAutomatic(),
+    );
+    final draft = _draft;
+    final rows = draft != null
+        ? _commandRows(draft, aliases, t, theme)
+        : _externalActive
+        ? const <_SearchRow>[]
+        : _localRows(library.snapshot, t, locale, theme);
+    final actions = [
+      for (var index = 0; index < rows.length; index++)
+        if (rows[index].activate != null) index,
+    ];
+    final selected = actions.isEmpty
+        ? -1
+        : actions[_highlighted.clamp(0, actions.length - 1)];
 
     return Stack(
       children: [
         TsundokuModal(
-          isOpen: widget.isOpen,
+          isOpen: true,
           onEscape: () {
             if (!handleEscape()) widget.onClose();
           },
           onClose: widget.onClose,
           size: ModalSize.search,
           contentPadding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t.searchModal.title,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+          child: Focus(
+            canRequestFocus: false,
+            onKeyEvent: (_, event) =>
+                _handleNavigation(event, rows, actions, draft != null),
+            child: Column(
+              key: const ValueKey('omni-search-modal'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t.searchModal.title,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(LucideIcons.x, size: 18),
-                      color: const Color(0xFF94A3B8),
-                      hoverColor: Theme.of(context).hoverColor,
-                      tooltip: t.searchModal.close,
-                      onPressed: widget.onClose,
-                    ),
-                  ],
-                ),
-              ),
-
-              // Search bar + filter controls
-              Container(
-                decoration: const BoxDecoration(
-                  border: Border.symmetric(
-                    horizontal: BorderSide(color: Color(0x1AFFFFFF)),
+                      if (widget.onCreateManually case final create?)
+                        IconButton(
+                          tooltip: t.searchModal.createManually,
+                          icon: const Icon(LucideIcons.plus, size: 18),
+                          onPressed: create,
+                        ),
+                      IconButton(
+                        tooltip: t.searchModal.close,
+                        icon: const Icon(LucideIcons.x, size: 18),
+                        onPressed: widget.onClose,
+                      ),
+                    ],
                   ),
                 ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        // Search text field
-                        Expanded(
-                          child: CallbackShortcuts(
-                            bindings: {
-                              const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
-                                  _triggerSearch(immediate: true, forceRefresh: true),
-                              const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
-                                  _triggerSearch(immediate: true, forceRefresh: true),
-                            },
-                            child: SearchCommandField(
-                              controller: _queryController,
-                              focusNode: _searchFocusNode,
-                              autofocus: true,
-                              onCommandSettings: widget.onSearchCommandSettings,
-                              suffix: badge != null
-                                  ? Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0x0FFFFFFF),
-                                        borderRadius:
-                                            BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: const Color(0x1AFFFFFF),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        badge.type == QueryBadgeType.link
-                                            ? t.searchModal.badgeLink
-                                            : t.searchModal.badgeIsbn,
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontFamily: 'monospace',
-                                          color: Color(0xB3FFFFFF),
-                                        ),
-                                      ),
-                                    )
-                                  : null,
-                              placeholder: t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
-                              onChanged: _updateQuery,
-                              onSubmitted: (command) => _updateQuery(command, immediate: true),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Force refresh button
-                        SizedBox(
-                          height: 40,
-                          width: 40,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              side: const BorderSide(color: Color(0x1AFFFFFF)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              backgroundColor: const Color(0x0AFFFFFF),
-                            ),
-                            onPressed: () => _triggerSearch(
-                              immediate: true,
-                              forceRefresh: true,
-                            ),
-                            child: _searching
-                                ? const SizedBox(
-                                    height: 16,
-                                    width: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFFA78BFA),
-                                    ),
-                                  )
-                                : const Icon(
-                                    LucideIcons.refreshCw,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Category selector dropdown
-                        TsundokuSelect<String>(
-                          id: 'search-modal-category',
-                          width: 130,
-                          height: 40,
-                          value: _activeType,
-                          options: kSearchCategories
-                              .map((cat) => PopoverOption<String>(
-                                    value: cat,
-                                    label: _labelForCategory(cat, t),
-                                  ))
-                              .toList(),
-                          onChange: (val) {
-                            setState(() {
-                              _activeType = val;
-                              if (_selectedSource.isNotEmpty &&
-                                  _availableSources.isNotEmpty &&
-                                  !_sourceSupports(_selectedSource, val)) {
-                                _selectedSource = '';
-                              }
-                            });
-                            _triggerSearch(immediate: true);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Source selector dropdown
-                        TsundokuSelect<String>(
-                          id: 'search-modal-source',
-                          width: 220,
-                          height: 40,
-                          value: _selectedSource,
-                          placeholder: t.searchModal.allSources,
-                          options: [
-                            PopoverOption<String>(
-                              value: '',
-                              label: t.searchModal.allSources,
-                            ),
-                            if (_selectedSource.isNotEmpty &&
-                                !enabledSources.any((source) => source.id == _selectedSource))
-                              PopoverOption<String>(
-                                value: _selectedSource,
-                                label: searchSourceLabels[_selectedSource.toLowerCase()] ?? _selectedSource,
-                              ),
-                            ...enabledSources.map((s) => PopoverOption<String>(
-                                  value: s.id,
-                                  label: _formatSourceLabel(s),
-                                )),
-                          ],
-                          onChange: (val) {
-                            setState(() => _selectedSource = val);
-                            _triggerSearch(immediate: true);
-                          },
-                        ),
-                      ],
-                    ),
-
-                    if (_hasLibraryFilters) ...[
-                      const SizedBox(height: 8),
-                      SearchFilterChips(
-                        category: _activeType == 'all' ? null : _activeType,
-                        source: _selectedSource.isEmpty ? null : _selectedSource,
-                        sourceLabel: _availableSources
-                            .where((source) => source.id.toLowerCase() == _selectedSource.toLowerCase())
-                            .map(_formatSourceLabel)
-                            .firstOrNull,
-                        onRemoveCategory: () {
-                          setState(() => _activeType = 'all');
-                          _triggerSearch(immediate: true);
-                        },
-                        onRemoveSource: () {
-                          setState(() => _selectedSource = '');
-                          _triggerSearch(immediate: true);
-                        },
-                      ),
-                    ],
-
-                    // Creator chip
-                    if (_creatorFilter != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x1A6366F1),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: const Color(0x4D6366F1),
+                _buildSearchControls(t),
+                const Divider(height: 1),
+                Expanded(
+                  child: draft != null
+                      ? Column(
+                          key: const ValueKey('omni-search-commands'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildLocalList(
+                                rows,
+                                selected,
+                                t.searchModal.quickSearchNoCommands,
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  t.searchModal.creatorFilter(name: _creatorFilter!),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFFA78BFA),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                InkWell(
-                                  onTap: () {
-                                    setState(() => _creatorFilter = null);
-                                    _triggerSearch(immediate: true);
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: const Icon(
-                                    LucideIcons.x,
+                            if (widget.onSearchCommandSettings
+                                case final settings?)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextButton.icon(
+                                  onPressed: settings,
+                                  icon: const Icon(
+                                    LucideIcons.settings2,
                                     size: 14,
-                                    color: Color(0xFFA78BFA),
                                   ),
+                                  label: Text(t.searchModal.commandSettings),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
+                              ),
+                          ],
+                        )
+                      : _externalActive
+                      ? _buildExternalPane(t, locale)
+                      : _buildLocalList(
+                          rows,
+                          selected,
+                          _query.trim().isEmpty
+                              ? t.searchModal.emptyQueryTitle
+                              : t.searchModal.emptyTitle,
+                        ),
                 ),
-              ),
-
-              // Content body
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 6, 16),
-                  child: _buildBody(t, locale, canSearch, disabledSources),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    t.searchModal.quickSearchShortcuts,
+                    style: TextStyle(fontSize: 11, color: theme.textMuted),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-
-        // Preview modal
         if (_previewItem != null)
           ExternalDetailModal(
             item: _previewItem!,
@@ -1514,13 +1408,517 @@ class SearchModalState extends ConsumerState<SearchModal> {
     );
   }
 
+  Widget _buildSearchControls(Translations t) {
+    final badge = detectQueryBadge(_query.trim());
+    final sources = <String, String>{
+      for (final entry in searchSourceLabels.entries)
+        if (_sourceSupports(entry.key, _activeType)) entry.key: entry.value,
+      for (final source in _availableSources)
+        if (source.isEnabled &&
+            (_activeType == 'all' || source.mediaTypes.contains(_activeType)))
+          source.id: _formatSourceLabel(source),
+    };
+    if (_selectedSource.isNotEmpty) {
+      sources.putIfAbsent(
+        _selectedSource,
+        () => searchSourceLabels[_selectedSource] ?? _selectedSource,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              Expanded(
+                child: SearchCommandField(
+                  controller: _queryController,
+                  focusNode: _searchFocusNode,
+                  autofocus: true,
+                  clearable: true,
+                  inlineCommands: true,
+                  settingsCommand: true,
+                  placeholder: t.searchModal.placeholder(
+                    category: _labelForCategory(_activeType, t).toLowerCase(),
+                  ),
+                  suffix: badge == null
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            badge.type == QueryBadgeType.link
+                                ? t.searchModal.badgeLink
+                                : t.searchModal.badgeIsbn,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                  onChanged: _updateQuery,
+                  onSubmitted: (command) {
+                    if (command.query != _query || command.prefix != null) {
+                      _updateQuery(command);
+                    } else {
+                      _searchExternal();
+                    }
+                  },
+                ),
+              ),
+              IconButton.outlined(
+                key: const ValueKey('omni-external-trigger'),
+                onPressed: _canSearchExternal && _draft == null
+                    ? () => _searchExternal(
+                        forceRefresh: _externalActive && !_searching,
+                      )
+                    : null,
+                tooltip: t.searchModal.quickSearchExternal,
+                icon: Icon(
+                  _externalActive ? LucideIcons.refreshCw : LucideIcons.search,
+                  size: 16,
+                ),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          if (!_settingsOnly)
+            Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TsundokuSelect<String>(
+                    id: 'search-modal-category',
+                    height: 34,
+                    value: _activeType,
+                    options: [
+                      for (final cat in kSearchCategories)
+                        PopoverOption(
+                          value: cat,
+                          label: _labelForCategory(cat, t),
+                        ),
+                    ],
+                    onChange: (value) =>
+                        _changeSearch(() => _setCategory(value)),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: TsundokuSelect<String>(
+                    id: 'search-modal-source',
+                    height: 34,
+                    value: _selectedSource,
+                    options: [
+                      PopoverOption(value: '', label: t.searchModal.allSources),
+                      for (final entry in sources.entries)
+                        PopoverOption(value: entry.key, label: entry.value),
+                    ],
+                    onChange: (value) =>
+                        _changeSearch(() => _selectedSource = value),
+                  ),
+                ),
+              ],
+            ),
+          if (_hasLibraryFilters)
+            SearchFilterChips(
+              category: _activeType == 'all' ? null : _activeType,
+              source: _selectedSource.isEmpty ? null : _selectedSource,
+              sourceLabel: sources[_selectedSource],
+              onRemoveCategory: () => _changeSearch(() => _activeType = 'all'),
+              onRemoveSource: () => _changeSearch(() => _selectedSource = ''),
+            ),
+          if (_settingsOnly || _creatorFilter != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InputChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: Text(
+                  _settingsOnly
+                      ? t.searchModal.settingsScope
+                      : t.searchModal.creatorFilter(name: _creatorFilter!),
+                ),
+                deleteIcon: const Icon(LucideIcons.x, size: 14),
+                onDeleted: () => _changeSearch(() {
+                  _settingsOnly = false;
+                  _creatorFilter = null;
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExternalPane(Translations t, Locale locale) {
+    final disabled = _availableSources
+        .where((item) => !item.isEnabled)
+        .expand((item) => [item.id.toLowerCase(), item.name.toLowerCase()])
+        .toSet();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: _showLocal,
+                icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                label: Text(t.searchModal.backToLocal),
+              ),
+              Expanded(
+                child: Text(
+                  t.searchModal.externalResults,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+            child: _buildBody(t, locale, _canSearchExternal, disabled),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<_SearchRow> _commandRows(
+    ({String token, String query}) draft,
+    Map<String, String> aliases,
+    Translations t,
+    TsundokuTheme theme,
+  ) => [
+    for (final token in searchCommandSuggestions(
+      draft.token,
+      aliases,
+      includeSettings: true,
+    ))
+      _commandRow(token, draft.query, aliases, t, theme),
+  ];
+
+  _SearchRow _commandRow(
+    String token,
+    String query,
+    Map<String, String> aliases,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
+    final command = parseOmniSearchCommand('$token $query', aliases);
+    final target = command.settingsOnly
+        ? t.searchModal.settingsScope
+        : searchCommandTargetLabels(
+            t,
+            command.mediaType,
+            command.source,
+          ).join(' · ');
+    void activate() {
+      _queryController.value = TextEditingValue(
+        text: command.query,
+        selection: TextSelection.collapsed(offset: command.query.length),
+      );
+      _updateQuery(command);
+      _searchFocusNode.requestFocus();
+    }
+
+    return (
+      height: 42,
+      activate: activate,
+      build: (selected) => _highlightedRow(
+        key: ValueKey('omni-command-$token'),
+        theme: theme,
+        selected: selected,
+        activate: activate,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            spacing: 8,
+            children: [
+              const Icon(LucideIcons.terminal, size: 15),
+              Expanded(
+                child: Text(
+                  token,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  target,
+                  key: ValueKey('omni-command-target-$token'),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<_SearchRow> _localRows(
+    OmniLibraryIndex? library,
+    Translations t,
+    Locale locale,
+    TsundokuTheme theme,
+  ) {
+    final matches = _localMatches(library);
+    final settings = _settingsMatches(t);
+    final sections = _sectionMatches();
+    final recent = _query.trim().isEmpty;
+    return [
+      if (matches.isNotEmpty) ...[
+        _heading(
+          recent
+              ? t.searchModal.quickSearchRecent
+              : t.franchiseNavigation.libraryResults,
+          theme,
+        ),
+        for (final match in matches) _libraryRow(match, t, locale),
+      ],
+      if (_canSearchExternal)
+        _actionRow(
+          key: const ValueKey('omni-search-external-action'),
+          title: t.searchModal.searchExternalFor(query: _query.trim()),
+          subtitle: searchCommandTargetLabels(
+            t,
+            _activeType == 'all' ? null : _activeType,
+            _selectedSource.isEmpty ? null : _selectedSource,
+          ).join(' · '),
+          icon: LucideIcons.globe,
+          activate: () => _searchExternal(),
+          theme: theme,
+        ),
+      if (settings.isNotEmpty || sections.isNotEmpty) ...[
+        _heading(t.searchModal.settingsAndSections, theme),
+        for (final tab in settings)
+          _actionRow(
+            title: settingsSearchResultLabel(tab, t),
+            icon: LucideIcons.settings2,
+            activate: () => widget.onOpenSettings?.call(tab.wire),
+            theme: theme,
+          ),
+        for (final section in sections)
+          _actionRow(
+            key: ValueKey('omni-section-${section.key}'),
+            title: section.value,
+            icon: LucideIcons.layoutGrid,
+            activate: () => widget.onOpenSection?.call(section.key),
+            theme: theme,
+          ),
+      ],
+    ];
+  }
+
+  _SearchRow _heading(String label, TsundokuTheme theme) => (
+    height: 30,
+    activate: null,
+    build: (_) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: theme.textMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  _SearchRow _libraryRow(
+    OmniLibraryMatch match,
+    Translations t,
+    Locale locale,
+  ) {
+    void open() {
+      widget.onClose();
+      if (widget.onOpenLibraryItem case final openItem?) {
+        openItem(match.item);
+      } else {
+        widget.onNavigateToMedia?.call(match.item.id);
+      }
+    }
+
+    return (
+      height: QuickSearchResult.height,
+      activate: open,
+      build: (selected) => QuickSearchResult(
+        key: ValueKey('library-search-${match.item.id}'),
+        item: match.item,
+        query: _query,
+        alternateTitle: match.alternateTitle,
+        active: selected,
+        translations: t,
+        locale: locale,
+        onTap: open,
+      ),
+    );
+  }
+
+  _SearchRow _actionRow({
+    Key? key,
+    required String title,
+    String subtitle = '',
+    required IconData icon,
+    required VoidCallback activate,
+    required TsundokuTheme theme,
+  }) => (
+    height: subtitle.isEmpty ? 44 : 56,
+    activate: activate,
+    build: (selected) => _highlightedRow(
+      key: key,
+      theme: theme,
+      selected: selected,
+      activate: activate,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          spacing: 8,
+          children: [
+            Icon(icon, size: 16, color: theme.accentSoft),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: theme.textMuted, fontSize: 11),
+                    ),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.arrowUpRight, size: 14, color: theme.textMuted),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _highlightedRow({
+    Key? key,
+    required TsundokuTheme theme,
+    required bool selected,
+    required VoidCallback activate,
+    required Widget child,
+  }) => Semantics(
+    key: key,
+    selected: selected,
+    child: Material(
+      color: selected
+          ? theme.accent.withAlpha(32)
+          : theme.bgElevated.withAlpha(110),
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(canRequestFocus: false, onTap: activate, child: child),
+    ),
+  );
+
+  Widget _buildLocalList(
+    List<_SearchRow> rows,
+    int selected,
+    String emptyText,
+  ) {
+    if (rows.isEmpty) return Center(child: Text(emptyText));
+    return ListView.builder(
+      controller: _localScroll,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      itemCount: rows.length,
+      itemExtentBuilder: (index, _) => rows[index].height,
+      itemBuilder: (_, index) => rows[index].build(index == selected),
+    );
+  }
+
+  KeyEventResult _handleNavigation(
+    KeyEvent event,
+    List<_SearchRow> rows,
+    List<int> actions,
+    bool commands,
+  ) {
+    if (event is KeyUpEvent || !_searchFocusNode.hasFocus) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final enter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (keyboard.isShiftPressed) {
+      if (enter && !commands && _canSearchExternal) {
+        if (event is KeyDownEvent) _searchExternal();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (actions.isEmpty) return KeyEventResult.ignored;
+    final index = _highlighted.clamp(0, actions.length - 1);
+    if (enter || commands && key == LogicalKeyboardKey.tab) {
+      if (event is KeyDownEvent) rows[actions[index]].activate?.call();
+      return KeyEventResult.handled;
+    }
+    if (key != LogicalKeyboardKey.arrowDown &&
+        key != LogicalKeyboardKey.arrowUp) {
+      return KeyEventResult.ignored;
+    }
+    final next =
+        (index + (key == LogicalKeyboardKey.arrowDown ? 1 : -1)) %
+        actions.length;
+    setState(() => _highlighted = next);
+    if (_localScroll.hasClients) {
+      final row = actions[next];
+      final top = rows.take(row).fold(0.0, (total, row) => total + row.height);
+      final position = _localScroll.position;
+      final bottom = top + rows[row].height - position.viewportDimension;
+      final offset = top < position.pixels
+          ? top
+          : bottom > position.pixels
+          ? bottom
+          : position.pixels;
+      final target = offset.clamp(0.0, position.maxScrollExtent).toDouble();
+      if (target != position.pixels) {
+        unawaited(
+          _localScroll.animateTo(
+            target,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
   Widget _buildPreviewActions(ExternalMedia item, Translations t) {
     final key = _resultKey(item);
-    final isAdded = _addedKeys.containsKey(key);
+    final targetId = _addedId(item);
     final isAdding = _addingKey == key;
 
-    if (isAdded) {
-      final targetId = _addedKeys[key]!;
+    if (targetId != null) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1610,84 +2008,22 @@ class SearchModalState extends ConsumerState<SearchModal> {
     Set<String> disabledSources,
   ) {
     final results = _buildInnerBody(t, locale, canSearch, disabledSources);
-    final th = TsundokuTheme.of(context);
-    if (_addError != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0x1AF43F5E),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0x4DF43F5E)),
-              ),
-              child: Text(
-                _formatErrorMessage(_addError, locale),
-                style: const TextStyle(fontSize: 13, color: Color(0xFFFECDD3)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_libraryResults.isNotEmpty) _buildLibraryResults(t, th),
-          Expanded(child: results),
-        ],
-      );
-    }
-
-    if (_libraryResults.isEmpty) return results;
+    final error = _addError;
+    if (error == null) return results;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildLibraryResults(t, th),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            _formatErrorMessage(error, locale),
+            style: TextStyle(color: TsundokuTheme.of(context).dangerText),
+          ),
+        ),
         Expanded(child: results),
       ],
     );
   }
-
-  Widget _buildLibraryResults(Translations t, TsundokuTheme th) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(t.franchiseNavigation.libraryResults,
-              style: TextStyle(fontWeight: FontWeight.w600, color: th.textSecondary)),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: (MediaQuery.sizeOf(context).height * .24).clamp(0, 170).toDouble(),
-            ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              primary: false,
-              padding: EdgeInsets.zero,
-              itemCount: _libraryResults.length,
-              separatorBuilder: (_, _) => Divider(
-                  height: 1, thickness: 1, color: th.borderSubtle),
-              itemBuilder: (_, index) {
-                final item = _libraryResults[index];
-                final groupTitle = item.franchiseName;
-                return ListTile(
-                  key: ValueKey('library-search-${item.id}'),
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                  title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: groupTitle == null
-                      ? null
-                      : Text(t.franchiseNavigation.inGroup(title: groupTitle),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: th.textMuted)),
-                  trailing: const Icon(LucideIcons.arrowUpRight, size: 15),
-                  onTap: widget.onNavigateToMedia == null ? null : () {
-                    widget.onClose();
-                    widget.onNavigateToMedia!(item.id);
-                  },
-                );
-              },
-            ),
-          ),
-          Divider(height: 12, thickness: 1, color: th.borderSubtle),
-        ],
-      );
 
   Widget _buildInnerBody(
     Translations t,
@@ -1914,8 +2250,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                         if (!loading)
                           InkWell(
                             onTap: () {
-                              setState(() => _activeType = cat);
-                              _triggerSearch(immediate: true);
+                              _changeSearch(() => _setCategory(cat));
+                              _searchExternal();
                             },
                             child: Row(
                               children: [
@@ -1998,7 +2334,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     bool isGrouped = false,
   }) {
     final key = _resultKey(result);
-    final isAdded = _addedKeys.containsKey(key);
+    final isAdded = _addedId(result) != null;
     final isAdding = _addingKey == key;
     final isNovel = result.type == 'book' &&
         (result.mangaFormat == 'light_novel' ||
@@ -2145,7 +2481,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                               ),
                               tooltip: t.searchModal.goToTitle,
                               onPressed: () {
-                                final targetId = _addedKeys[key];
+                                final targetId = _addedId(result);
                                 if (targetId != null) {
                                   widget.onClose();
                                   widget.onNavigateToMedia?.call(targetId);

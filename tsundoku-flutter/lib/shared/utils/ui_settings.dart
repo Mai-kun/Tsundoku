@@ -324,6 +324,7 @@ class UiSettingsState {
   final bool quotesNotesSideBySide;
   final double quotesNotesRatio;
   final Map<String, String>? _searchAliases;
+  final bool autoExternalSearch;
 
   Map<String, String> get searchAliases => _searchAliases ?? defaultSearchAliases;
 
@@ -356,6 +357,7 @@ class UiSettingsState {
     this.quotesNotesSideBySide = false,
     this.quotesNotesRatio = 0.5,
     this._searchAliases,
+    this.autoExternalSearch = true,
     this.theme = 'obsidian',
     this.importPresets = const <String, ImportPreset>{},
     this.paceByKind = const <String, int>{},
@@ -381,6 +383,7 @@ class UiSettingsState {
     bool? quotesNotesSideBySide,
     double? quotesNotesRatio,
     Map<String, String>? searchAliases,
+    bool? autoExternalSearch,
     String? theme,
     Map<String, ImportPreset>? importPresets,
     Map<String, int>? paceByKind,
@@ -404,6 +407,7 @@ class UiSettingsState {
     quotesNotesSideBySide: quotesNotesSideBySide ?? this.quotesNotesSideBySide,
     quotesNotesRatio: quotesNotesRatio ?? this.quotesNotesRatio,
     searchAliases: searchAliases ?? this.searchAliases,
+    autoExternalSearch: autoExternalSearch ?? this.autoExternalSearch,
     theme: theme ?? this.theme,
     importPresets: importPresets ?? this.importPresets,
     paceByKind: paceByKind ?? this.paceByKind,
@@ -728,6 +732,12 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     });
   }
 
+  void setAutoExternalSearch(bool enabled) {
+    if (state.autoExternalSearch == enabled) return;
+    state = state.copyWith(autoExternalSearch: enabled);
+    _writeUnifiedSection('sourcesAndSearch', {'autoExternalSearch': enabled});
+  }
+
   Future<void> setTheme(String theme) async {
     state = state.copyWith(theme: theme);
     _writeUnifiedAppearance(theme: theme);
@@ -1027,7 +1037,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         mangaChapterMinutes: reading.mangaChapterMinutes,
       );
     }
-    state = state.copyWith(searchAliases: defaultSearchAliases);
+    state = state.copyWith(searchAliases: defaultSearchAliases, autoExternalSearch: true);
     disposeWatchers();
     _unified = <String, dynamic>{};
     _pendingUnifiedPatch = <String, dynamic>{};
@@ -1174,6 +1184,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
           : 0.5,
       searchAliases:
           readSearchAliases(sources['searchAliases']) ?? defaultSearchAliases,
+      autoExternalSearch: sources['autoExternalSearch'] != false,
       theme: _readWire(appearance['theme'], const {'obsidian'}) ?? state.theme,
       importPresets: presets.isNotEmpty ? presets : state.importPresets,
       paceByKind: pace.isNotEmpty ? pace : state.paceByKind,

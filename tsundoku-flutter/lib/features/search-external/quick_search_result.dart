@@ -13,6 +13,7 @@ class QuickSearchResult extends StatelessWidget {
     super.key,
     required this.item,
     required this.query,
+    this.alternateTitle,
     required this.active,
     required this.translations,
     required this.locale,
@@ -23,6 +24,7 @@ class QuickSearchResult extends StatelessWidget {
 
   final MediaItem item;
   final String query;
+  final String? alternateTitle;
   final bool active;
   final Translations translations;
   final Locale locale;
@@ -37,6 +39,7 @@ class QuickSearchResult extends StatelessWidget {
     final needle = query.trim().toLowerCase();
     final romaji = item.romajiTitle;
     final matched =
+        alternateTitle ??
         item.matchedAlternativeTitle ??
         (needle.isNotEmpty &&
                 !item.title.toLowerCase().contains(needle) &&

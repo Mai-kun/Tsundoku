@@ -177,6 +177,7 @@ void main() {
   test('search aliases hydrate, replace old names, and survive the JSONC mirror', () async {
     final config = serverConfig()
       ..['sourcesAndSearch'] = {
+        'autoExternalSearch': false,
         'searchAliases': [
           {'alias': 'st', 'target': 'steam'},
           {'alias': 'ма', 'target': 'manga'},
@@ -186,7 +187,9 @@ void main() {
     addTearDown(h.container.dispose);
     await h.ctrl.loadPersisted();
     expect(h.container.read(searchAliasesProvider), {'st': 'steam', 'ма': 'manga'});
+    expect(h.container.read(uiSettingsProvider).autoExternalSearch, isFalse);
     h.ctrl.setSearchAliases({'steam': 'steam'});
+    h.ctrl.setAutoExternalSearch(true);
     await h.ctrl.flushUnifiedSync();
     final patch = jsonDecode(h.lastPatchBody());
     expect(patch['sourcesAndSearch']['searchAliases'], [
@@ -194,6 +197,8 @@ void main() {
     ]);
     final mirror = parseJsonc(await File(h.mirrorPath).readAsString()) as Map;
     expect(mirror['sourcesAndSearch']['searchAliases'], patch['sourcesAndSearch']['searchAliases']);
+    expect(patch['sourcesAndSearch']['autoExternalSearch'], isTrue);
+    expect(mirror['sourcesAndSearch']['autoExternalSearch'], isTrue);
   });
 
   test('quotes and notes layout and split ratio survive unified settings sync', () async {

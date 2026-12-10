@@ -57,6 +57,16 @@ void main() {
     expect(tester.getTopLeft(aniList).dx - tester.getTopRight(steam).dx, 6);
     final steamChip = find.byKey(const ValueKey('search-alias-steam'));
     final addSteam = find.byKey(const ValueKey('search-alias-add-steam'));
+    final chip = tester.widget<InputChip>(steamChip);
+    expect(
+      chip.shape,
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    );
+    expect(chip.side, BorderSide.none);
+    expect(
+      tester.widget<IconButton>(addSteam).style!.shape!.resolve({}),
+      chip.shape,
+    );
     expect(
       tester.getTopLeft(addSteam).dx - tester.getTopRight(steamChip).dx,
       4,
@@ -99,6 +109,9 @@ void main() {
     expect(container.read(searchAliasesProvider).containsKey('steam'), isFalse);
     await tap(find.text('Сбросить'));
     expect(container.read(searchAliasesProvider), defaultSearchAliases);
+
+    await tap(find.byKey(const ValueKey('auto-external-search')));
+    expect(container.read(uiSettingsProvider).autoExternalSearch, isFalse);
 
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1;

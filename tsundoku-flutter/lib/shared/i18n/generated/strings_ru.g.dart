@@ -1995,6 +1995,7 @@ class _Translations$searchAliases$ru extends Translations$searchAliases$en {
 	@override String sources({required int count}) => 'Источники (${count})';
 	@override String get reset => 'Сбросить';
 	@override String get resetHint => 'Восстановить алиасы поиска по умолчанию';
+	@override String get autoExternalSearch => 'Автоматический внешний поиск при отсутствии совпадений в библиотеке';
 	@override String add({required String target}) => 'Добавить алиас для ${target}';
 	@override String remove({required String alias}) => 'Удалить алиас ${alias}';
 	@override String get placeholder => 'Алиас';
@@ -2026,8 +2027,14 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String removeFilter({required String name}) => 'Убрать фильтр «${name}»';
 	@override String get quickSearchTitle => 'Быстрый поиск';
 	@override String get quickSearchExternal => 'Поиск во внешних источниках';
+	@override String searchExternalFor({required String query}) => 'Искать «${query}» во внешних источниках';
+	@override String get settingsAndSections => 'Настройки и разделы';
+	@override String get settingsScope => 'Только настройки';
+	@override String get externalResults => 'Внешние источники';
+	@override String get backToLocal => 'Вернуться к поиску в медиатеке';
+	@override String get createManually => 'Добавить вручную';
 	@override String get quickSearchRecent => 'Недавняя активность';
-	@override String get quickSearchShortcuts => '↑↓ выбор · Enter открыть · Tab команда · Esc закрыть';
+	@override String get quickSearchShortcuts => '↑↓ выбор · Enter открыть · Tab команда · Shift+Enter внешний поиск · Esc закрыть';
 	@override String get quickSearchNoCommands => 'Подходящих команд нет';
 	@override String quickSearchMatched({required String title}) => 'Также известно как ${title}';
 	@override String get quickSearchReading => 'Читаю';
@@ -6389,6 +6396,7 @@ extension on TranslationsRu {
 			'searchAliases.sources' => ({required int count}) => 'Источники (${count})',
 			'searchAliases.reset' => 'Сбросить',
 			'searchAliases.resetHint' => 'Восстановить алиасы поиска по умолчанию',
+			'searchAliases.autoExternalSearch' => 'Автоматический внешний поиск при отсутствии совпадений в библиотеке',
 			'searchAliases.add' => ({required String target}) => 'Добавить алиас для ${target}',
 			'searchAliases.remove' => ({required String alias}) => 'Удалить алиас ${alias}',
 			'searchAliases.placeholder' => 'Алиас',
@@ -6409,8 +6417,14 @@ extension on TranslationsRu {
 			'searchModal.removeFilter' => ({required String name}) => 'Убрать фильтр «${name}»',
 			'searchModal.quickSearchTitle' => 'Быстрый поиск',
 			'searchModal.quickSearchExternal' => 'Поиск во внешних источниках',
+			'searchModal.searchExternalFor' => ({required String query}) => 'Искать «${query}» во внешних источниках',
+			'searchModal.settingsAndSections' => 'Настройки и разделы',
+			'searchModal.settingsScope' => 'Только настройки',
+			'searchModal.externalResults' => 'Внешние источники',
+			'searchModal.backToLocal' => 'Вернуться к поиску в медиатеке',
+			'searchModal.createManually' => 'Добавить вручную',
 			'searchModal.quickSearchRecent' => 'Недавняя активность',
-			'searchModal.quickSearchShortcuts' => '↑↓ выбор · Enter открыть · Tab команда · Esc закрыть',
+			'searchModal.quickSearchShortcuts' => '↑↓ выбор · Enter открыть · Tab команда · Shift+Enter внешний поиск · Esc закрыть',
 			'searchModal.quickSearchNoCommands' => 'Подходящих команд нет',
 			'searchModal.quickSearchMatched' => ({required String title}) => 'Также известно как ${title}',
 			'searchModal.quickSearchReading' => 'Читаю',
@@ -6522,6 +6536,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.createdToast' => 'Токен создан',
 			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
 			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.editButton' => 'Изменить права',
 			'settingsModal.apiTokens.editModalTitle' => 'Настроить права токена',
 			'settingsModal.apiTokens.emptyState' => 'У вас пока нет активных API-токенов',
@@ -6529,8 +6545,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			'settingsModal.apiTokens.generateSubmit' => 'Сгенерировать',
 			'settingsModal.apiTokens.generating' => 'Генерация...',
@@ -7036,6 +7050,8 @@ extension on TranslationsRu {
 			'stats.hoursShort' => 'ч.',
 			'stats.hoursValue' => ({required num hours}) => '${hours} ч.',
 			'stats.inProgress' => 'В процессе',
+			_ => null,
+		} ?? switch (path) {
 			'stats.inProgressItems' => 'В процессе',
 			'stats.less' => 'Меньше',
 			'stats.manga' => 'Манга',
@@ -7043,8 +7059,6 @@ extension on TranslationsRu {
 			'stats.months.apr' => 'Апр',
 			'stats.months.aug' => 'Авг',
 			'stats.months.dec' => 'Дек',
-			_ => null,
-		} ?? switch (path) {
 			'stats.months.feb' => 'Фев',
 			'stats.months.jan' => 'Янв',
 			'stats.months.jul' => 'Июл',

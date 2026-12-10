@@ -3557,8 +3557,9 @@ class _Translations$settingsModal$appearance$ru extends Translations$settingsMod
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
-	@override String get blurredCoverSources => 'Скрывать (блюрить) обложки для источников';
-	@override String get blurredCoverSourcesDescription => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.';
+	@override String get blurredCoverSources => 'Скрывать обложки для источников';
+	@override String get blurredCoverSourcesDescription => 'Обложки выбранных источников размываются автоматически. Правый клик по обложке позволяет изменить настройку для отдельного тайтла.';
+	@override late final _Translations$settingsModal$appearance$coverBlurPicker$ru coverBlurPicker = _Translations$settingsModal$appearance$coverBlurPicker$ru._(_root);
 	@override String get quotesNotesTitle => 'Цитаты и заметки';
 	@override String get quotesNotesStacked => 'Друг под другом';
 	@override String get quotesNotesSideBySide => 'В два столбца (рядом)';
@@ -4220,6 +4221,21 @@ class _Translations$settingsModal$apiTokens$scopes$ru extends Translations$setti
 	@override String get seasons => 'Сезоны и серии';
 	@override String get settings => 'Настройки';
 	@override String get system => 'Система и логи';
+}
+
+// Path: settingsModal.appearance.coverBlurPicker
+class _Translations$settingsModal$appearance$coverBlurPicker$ru extends Translations$settingsModal$appearance$coverBlurPicker$en {
+	_Translations$settingsModal$appearance$coverBlurPicker$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get selectAdult => 'Выбрать 18+ (HentaiLib, SlashLib)';
+	@override String get clearAll => 'Сбросить все';
+	@override String selectedCount({required int count}) => 'Выбрано: ${count}';
+	@override String get libPlatforms => 'Lib-платформы';
+	@override String get animeManga => 'Аниме и манга';
+	@override String get otherMedia => 'Кино, игры и книги';
 }
 
 // Path: settingsModal.search.navCategories
@@ -6503,8 +6519,14 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.warningText' => 'Обязательно скопируйте этот токен сейчас. В целях безопасности вы больше никогда не сможете его увидеть!',
 			'settingsModal.apiTokens.warningTitle' => 'Внимание!',
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Укажите допустимое количество дней (целое число больше нуля).',
-			'settingsModal.appearance.blurredCoverSources' => 'Скрывать (блюрить) обложки для источников',
-			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.',
+			'settingsModal.appearance.blurredCoverSources' => 'Скрывать обложки для источников',
+			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Обложки выбранных источников размываются автоматически. Правый клик по обложке позволяет изменить настройку для отдельного тайтла.',
+			'settingsModal.appearance.coverBlurPicker.selectAdult' => 'Выбрать 18+ (HentaiLib, SlashLib)',
+			'settingsModal.appearance.coverBlurPicker.clearAll' => 'Сбросить все',
+			'settingsModal.appearance.coverBlurPicker.selectedCount' => ({required int count}) => 'Выбрано: ${count}',
+			'settingsModal.appearance.coverBlurPicker.libPlatforms' => 'Lib-платформы',
+			'settingsModal.appearance.coverBlurPicker.animeManga' => 'Аниме и манга',
+			'settingsModal.appearance.coverBlurPicker.otherMedia' => 'Кино, игры и книги',
 			'settingsModal.appearance.quotesNotesTitle' => 'Цитаты и заметки',
 			'settingsModal.appearance.quotesNotesStacked' => 'Друг под другом',
 			'settingsModal.appearance.quotesNotesSideBySide' => 'В два столбца (рядом)',
@@ -6979,14 +7001,14 @@ extension on TranslationsRu {
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.comparisonDivider' => 'и',
 			'stats.taste.disappointment' => 'Главное разочарование',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.disappointmentHint' => 'Мир в восторге, а вы — нет',
 			'stats.taste.divergenceBadge' => 'Разрыв',
 			'stats.taste.divergenceEmpty' => 'Пока нет тайтлов с оценкой и внешним рейтингом.',
 			'stats.taste.divergenceTitle' => 'Я против всего мира',
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'ср. ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',

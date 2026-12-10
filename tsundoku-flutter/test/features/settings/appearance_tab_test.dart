@@ -104,19 +104,54 @@ void main() {
     expect(find.text('В два столбца (рядом)'), findsOneWidget);
   });
 
-  testWidgets('AppearanceTab saves selected cover blur sources', (tester) async {
+  testWidgets('Cover blur picker groups sources and saves preset selections', (
+    tester,
+  ) async {
     final requests = <RequestOptions>[];
     final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5000'));
-    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
-      requests.add(request);
-      handler.resolve(Response<Object?>(
-        requestOptions: request,
-        statusCode: 200,
-        data: request.path == '/api/settings/sources'
-            ? <Object?>[]
-            : {'blurredCoverSources': ['hentailib']},
-      ));
-    }));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          requests.add(request);
+          handler.resolve(
+            Response<Object?>(
+              requestOptions: request,
+              statusCode: 200,
+              data: request.path == '/api/settings/sources'
+                  ? [
+                      for (final (id, name, types) in [
+                        ('rawg', 'RAWG Video Games Database', ['game']),
+                        ('offline', 'Offline Database', ['anime']),
+                        ('offline:anime', 'Offline Anime', ['anime']),
+                        ('sociallib', 'SocialLib', ['anime', 'manga', 'book']),
+                        ('kitsu', 'Kitsu', ['anime', 'manga', 'book']),
+                        ('anilist', 'AniList', ['anime', 'manga', 'book']),
+                      ])
+                        {
+                          'id': id,
+                          'name': name,
+                          'mediaTypes': types,
+                          'description': '',
+                          'requiresApiKey': false,
+                          'optionalApiKey': false,
+                          'isConfigured': true,
+                          'hasKey': false,
+                          'isEnabled': true,
+                          'isScraper': false,
+                        },
+                    ]
+                  : {
+                      'blurredCoverSources': [
+                        'hentailib',
+                        'offline',
+                        'sociallib',
+                      ],
+                    },
+            ),
+          );
+        },
+      ),
+    );
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_buildSubject(api: TsundokuApi(dio)));
@@ -124,15 +159,98 @@ void main() {
 
     await tester.tap(find.text('Выбрать источники'));
     await tester.pumpAndSettle();
-    final hentaiLib = find.widgetWithText(CheckboxListTile, 'HentaiLib');
-    expect(tester.widget<CheckboxListTile>(hentaiLib).value, true);
-    await tester.tap(find.text('MangaLib'));
+    final dialog = find.byType(Dialog);
+    final close = find.descendant(
+      of: dialog,
+      matching: find.byTooltip('Закрыть'),
+    );
+    Finder inDialog(String text) =>
+        find.descendant(of: dialog, matching: find.text(text));
+    bool checked(String id) => tester
+        .firstWidget<Semantics>(
+          find.descendant(
+            of: find.byKey(ValueKey('cover-blur-source-$id')),
+            matching: find.byType(Semantics),
+          ),
+        )
+        .properties
+        .checked!;
+
+    expect(inDialog('Скрывать обложки для источников'), findsOneWidget);
+    expect(close, findsOneWidget);
+    expect(inDialog('Lib-платформы'), findsOneWidget);
+    expect(inDialog('Аниме и манга'), findsOneWidget);
+    expect(inDialog('Кино, игры и книги'), findsOneWidget);
+    expect(inDialog('Kitsu'), findsOneWidget);
+    expect(inDialog('AniList'), findsOneWidget);
+    expect(
+      tester.getTopLeft(inDialog('Kitsu')).dy,
+      lessThan(tester.getTopLeft(inDialog('Кино, игры и книги')).dy),
+    );
+    expect(inDialog('RAWG'), findsOneWidget);
+    expect(inDialog('RAWG Video Games Database'), findsNothing);
+    expect(inDialog('Offline Database'), findsNothing);
+    expect(inDialog('Offline Anime'), findsNothing);
+    expect(inDialog('SocialLib'), findsNothing);
+    final panel = find.byKey(const ValueKey('cover-blur-source-picker'));
+    expect(tester.getSize(panel).width, 520);
+    expect(
+      tester.getTopLeft(inDialog('AnimeLib')).dy,
+      tester.getTopLeft(inDialog('HentaiLib')).dy,
+    );
+    expect(checked('hentailib'), isTrue);
+    expect(inDialog('Выбрано: 1'), findsOneWidget);
+
+    await tester.tap(inDialog('MangaLib'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Сохранить'));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(requests.where((request) => request.method == 'PUT'), isEmpty);
+    await tester.tap(find.text('Выбрать источники'));
+    await tester.pumpAndSettle();
+    expect(checked('mangalib'), isFalse);
+
+    await tester.tap(inDialog('Сбросить все'));
+    await tester.pumpAndSettle();
+    expect(checked('hentailib'), isFalse);
+    expect(inDialog('Выбрано: 0'), findsOneWidget);
+    expect(inDialog('Сбросить все'), findsNothing);
+    await tester.tap(inDialog('MangaLib'));
+    await tester.tap(inDialog('Выбрать 18+ (HentaiLib, SlashLib)'));
+    await tester.pumpAndSettle();
+    expect(checked('hentailib'), isTrue);
+    expect(checked('slashlib'), isTrue);
+    expect(checked('mangalib'), isTrue);
+    expect(inDialog('Выбрано: 3'), findsOneWidget);
+    await tester.tap(inDialog('RAWG'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.setSurfaceSize(const Size(380, 540));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(inDialog('AnimeLib')).dy,
+      tester.getTopLeft(inDialog('HentaiLib')).dy,
+    );
+    expect(
+      tester.getTopLeft(inDialog('MangaLib')).dy,
+      greaterThan(tester.getTopLeft(inDialog('HentaiLib')).dy),
+    );
+    expect(inDialog('Выбрано: 4'), findsOneWidget);
+    await tester.tap(inDialog('Сохранить'));
     await tester.pumpAndSettle();
 
     final write = requests.singleWhere((request) => request.method == 'PUT');
     expect(write.path, '/api/settings');
-    expect(write.data, {'blurredCoverSources': ['hentailib', 'mangalib']});
+    expect(write.data, {
+      'blurredCoverSources': [
+        'hentailib',
+        'mangalib',
+        'offline',
+        'rawg',
+        'slashlib',
+        'sociallib',
+      ],
+    });
   });
 }

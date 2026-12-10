@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, ScrollbarTheme, SelectionArea;
+    show Dialog, ScrollbarTheme, SelectionArea;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
@@ -342,7 +342,7 @@ void main() {
     await tester.tap(find.text('HentaiLib'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byType(Dialog),
       matching: find.text('Сохранить'),
     ));
     await tester.pumpAndSettle();

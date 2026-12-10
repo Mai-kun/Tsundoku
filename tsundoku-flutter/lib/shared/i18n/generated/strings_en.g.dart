@@ -6798,8 +6798,10 @@ class Translations$settingsModal$appearance$en {
 	/// en: 'Blur covers by source'
 	String get blurredCoverSources => 'Blur covers by source';
 
-	/// en: 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.'
-	String get blurredCoverSourcesDescription => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.';
+	/// en: 'Covers from selected sources blur automatically. Right-click a cover to change the setting for that title.'
+	String get blurredCoverSourcesDescription => 'Covers from selected sources blur automatically. Right-click a cover to change the setting for that title.';
+
+	late final Translations$settingsModal$appearance$coverBlurPicker$en coverBlurPicker = Translations$settingsModal$appearance$coverBlurPicker$en.internal(_root);
 
 	/// en: 'Quotes and notes'
 	String get quotesNotesTitle => 'Quotes and notes';
@@ -8122,6 +8124,33 @@ class Translations$settingsModal$apiTokens$scopes$en {
 
 	/// en: 'System & logs'
 	String get system => 'System & logs';
+}
+
+// Path: settingsModal.appearance.coverBlurPicker
+class Translations$settingsModal$appearance$coverBlurPicker$en {
+	Translations$settingsModal$appearance$coverBlurPicker$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Select 18+ (HentaiLib, SlashLib)'
+	String get selectAdult => 'Select 18+ (HentaiLib, SlashLib)';
+
+	/// en: 'Clear all'
+	String get clearAll => 'Clear all';
+
+	/// en: 'Selected: {count: int}'
+	String selectedCount({required int count}) => 'Selected: ${count}';
+
+	/// en: 'Lib platforms'
+	String get libPlatforms => 'Lib platforms';
+
+	/// en: 'Anime and manga'
+	String get animeManga => 'Anime and manga';
+
+	/// en: 'Movies, games, and books'
+	String get otherMedia => 'Movies, games, and books';
 }
 
 // Path: settingsModal.search.navCategories
@@ -10844,7 +10873,13 @@ extension on Translations {
 			'settingsModal.apiTokens.warningTitle' => 'Warning!',
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Enter a valid number of days (a positive whole number).',
 			'settingsModal.appearance.blurredCoverSources' => 'Blur covers by source',
-			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.',
+			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Covers from selected sources blur automatically. Right-click a cover to change the setting for that title.',
+			'settingsModal.appearance.coverBlurPicker.selectAdult' => 'Select 18+ (HentaiLib, SlashLib)',
+			'settingsModal.appearance.coverBlurPicker.clearAll' => 'Clear all',
+			'settingsModal.appearance.coverBlurPicker.selectedCount' => ({required int count}) => 'Selected: ${count}',
+			'settingsModal.appearance.coverBlurPicker.libPlatforms' => 'Lib platforms',
+			'settingsModal.appearance.coverBlurPicker.animeManga' => 'Anime and manga',
+			'settingsModal.appearance.coverBlurPicker.otherMedia' => 'Movies, games, and books',
 			'settingsModal.appearance.quotesNotesTitle' => 'Quotes and notes',
 			'settingsModal.appearance.quotesNotesStacked' => 'Stacked',
 			'settingsModal.appearance.quotesNotesSideBySide' => 'Side by side',
@@ -11319,14 +11354,14 @@ extension on Translations {
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.comparisonDivider' => 'vs',
 			'stats.taste.disappointment' => 'The big letdown',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.disappointmentHint' => 'The world loved it, you didn\'t',
 			'stats.taste.divergenceBadge' => 'Gap',
 			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',
 			'stats.taste.divergenceTitle' => 'Me against the world',
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'avg ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',

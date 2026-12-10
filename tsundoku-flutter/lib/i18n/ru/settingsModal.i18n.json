@@ -93,8 +93,16 @@
     "invalidExpirationDays": "Укажите допустимое количество дней (целое число больше нуля)."
   },
   "appearance": {
-    "blurredCoverSources": "Скрывать (блюрить) обложки для источников",
-    "blurredCoverSourcesDescription": "Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.",
+    "blurredCoverSources": "Скрывать обложки для источников",
+    "blurredCoverSourcesDescription": "Обложки выбранных источников размываются автоматически. Правый клик по обложке позволяет изменить настройку для отдельного тайтла.",
+    "coverBlurPicker": {
+      "selectAdult": "Выбрать 18+ (HentaiLib, SlashLib)",
+      "clearAll": "Сбросить все",
+      "selectedCount": "Выбрано: {count: int}",
+      "libPlatforms": "Lib-платформы",
+      "animeManga": "Аниме и манга",
+      "otherMedia": "Кино, игры и книги"
+    },
     "quotesNotesTitle": "Цитаты и заметки",
     "quotesNotesStacked": "Друг под другом",
     "quotesNotesSideBySide": "В два столбца (рядом)",

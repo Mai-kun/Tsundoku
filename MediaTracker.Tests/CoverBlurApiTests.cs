@@ -50,29 +50,50 @@ public sealed class CoverBlurApiTests(CustomWebApplicationFactory factory)
         Assert.True((await ReadCardAsync(id)).GetProperty("coverBlurOverride").GetBoolean());
     }
 
-    [Fact]
-    public async Task BlurDefaultsKeepSocialLibSitesSeparate()
+    [Theory]
+    [InlineData("animelib")]
+    [InlineData("hentailib")]
+    [InlineData("mangalib")]
+    [InlineData("ranobelib")]
+    [InlineData("slashlib")]
+    [InlineData("sociallib")]
+    public async Task BlurDefaultsKeepSocialLibSitesSeparate(string selectedSource)
     {
-        var hentaiId = await AddMovieAsync("Cover blur HentaiLib test", "HentaiLib");
-        var mangaId = await AddMovieAsync("Cover blur MangaLib test", "MangaLib");
-        var update = await _client.PutAsJsonAsync("/api/settings", new { blurredCoverSources = new[] { "HentaiLib" } });
-        update.EnsureSuccessStatusCode();
+        var sourceNames = new[] { "AnimeLib", "HentaiLib", "MangaLib", "RanobeLib", "SlashLib", "SocialLib" };
+        var ids = new Dictionary<string, Guid>();
+        foreach (var source in sourceNames)
+            ids[source.ToLowerInvariant()] = await AddMovieAsync($"Cover blur {source} test", source);
+
         try
         {
-            var settings = await ReadAsync("/api/settings");
-            Assert.Equal("hentailib", settings.GetProperty("blurredCoverSources")[0].GetString());
-            Assert.True((await ReadAsync($"/api/media/{hentaiId}")).GetProperty("isCoverBlurred").GetBoolean());
-            Assert.False((await ReadAsync($"/api/media/{mangaId}")).GetProperty("isCoverBlurred").GetBoolean());
-            Assert.Equal(HttpStatusCode.BadRequest, (await _client.PutAsJsonAsync("/api/settings", new
+            using var update = await _client.PutAsJsonAsync("/api/settings", new
             {
-                blurredCoverSources = new[] { "unknown-provider" },
-            })).StatusCode);
+                blurredCoverSources = new[] { selectedSource },
+            });
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+            var settings = await ReadAsync("/api/settings");
+            Assert.Equal(selectedSource, settings.GetProperty("blurredCoverSources").EnumerateArray().Single().GetString());
+            foreach (var (source, id) in ids)
+            {
+                var media = await ReadAsync($"/api/media/{id}");
+                Assert.Equal(source == selectedSource, media.GetProperty("isCoverBlurred").GetBoolean());
+            }
         }
         finally
         {
-            update = await _client.PutAsJsonAsync("/api/settings", new { blurredCoverSources = Array.Empty<string>() });
+            using var update = await _client.PutAsJsonAsync("/api/settings", new { blurredCoverSources = Array.Empty<string>() });
             update.EnsureSuccessStatusCode();
         }
+    }
+
+    [Fact]
+    public async Task BlurDefaultsRejectUnknownSource()
+    {
+        using var update = await _client.PutAsJsonAsync("/api/settings", new
+        {
+            blurredCoverSources = new[] { "unknown-provider" },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
     }
 
     [Fact]

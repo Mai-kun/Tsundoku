@@ -94,7 +94,15 @@
   },
   "appearance": {
     "blurredCoverSources": "Blur covers by source",
-    "blurredCoverSourcesDescription": "Covers from these sources are blurred by default. A title’s cover setting takes precedence.",
+    "blurredCoverSourcesDescription": "Covers from selected sources blur automatically. Right-click a cover to change the setting for that title.",
+    "coverBlurPicker": {
+      "selectAdult": "Select 18+ (HentaiLib, SlashLib)",
+      "clearAll": "Clear all",
+      "selectedCount": "Selected: {count: int}",
+      "libPlatforms": "Lib platforms",
+      "animeManga": "Anime and manga",
+      "otherMedia": "Movies, games, and books"
+    },
     "quotesNotesTitle": "Quotes and notes",
     "quotesNotesStacked": "Stacked",
     "quotesNotesSideBySide": "Side by side",

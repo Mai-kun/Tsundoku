@@ -767,51 +767,25 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     th: th,
                   ),
           ),
-          Tooltip(
-            message: t.home.randomPick,
-            child: InkWell(
-              onTap: _pickRandomTitle,
-              borderRadius: BorderRadius.circular(8),
-              child: _PanelIconButton(
-                tooltip: '',
-                icon: LucideIcons.dices,
-                th: th,
-              ),
-            ),
+          _PanelIconButton(
+            tooltip: t.home.randomPick,
+            icon: LucideIcons.dices,
+            th: th,
+            onPressed: _pickRandomTitle,
           ),
-          Tooltip(
-            message: t.home.limitTooltip,
-            child: TextButton.icon(
-              key: const ValueKey('library-row-limit'),
-              style: TextButton.styleFrom(
-                backgroundColor: th.bgElevated,
-                foregroundColor: th.textPrimary,
-                iconColor: th.textMuted,
-                iconSize: 16,
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                side: BorderSide(color: Colors.white.withAlpha(26)),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontFeatures: [FontFeature.tabularFigures()],
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              onPressed: () => setState(() {
-                if (widget.selectedCategory == null) {
-                  _compactHome = !_compactHome;
-                } else {
-                  _compactCategory = !_compactCategory;
-                }
-              }),
-              icon: const Icon(LucideIcons.layoutGrid),
-              label: Text(compact ? t.home.limitRows : t.home.limitAll),
-            ),
+          _PanelIconButton(
+            key: const ValueKey('library-row-limit'),
+            tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
+            icon: LucideIcons.layoutGrid,
+            th: th,
+            selected: !compact,
+            onPressed: () => setState(() {
+              if (widget.selectedCategory == null) {
+                _compactHome = !_compactHome;
+              } else {
+                _compactCategory = !_compactCategory;
+              }
+            }),
           ),
         if (_searchType != null || _searchSource != null)
           SearchFilterChips(
@@ -1193,28 +1167,42 @@ class _PanelIconButton extends StatelessWidget {
   final IconData icon;
   final TsundokuTheme th;
   final bool showTooltip;
+  final bool? selected;
+  final VoidCallback? onPressed;
 
   const _PanelIconButton({
+    super.key,
     required this.tooltip,
     required this.icon,
     required this.th,
     this.showTooltip = true,
+    this.selected,
+    this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final body = IgnorePointer(
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: th.bgElevated,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)), // white/10
+    final active = selected == true;
+    final radius = BorderRadius.circular(8);
+    final square = Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: active ? th.accent.withAlpha(32) : th.bgElevated,
+        borderRadius: radius,
+        border: Border.all(
+          color: active ? th.accent.withAlpha(102) : Colors.white.withAlpha(26),
         ),
-        child: Icon(icon, size: 16, color: th.textMuted),
       ),
+      child: Icon(icon, size: 16, color: active ? th.accentSoft : th.textMuted),
     );
+    final body = onPressed == null
+        ? IgnorePointer(child: square)
+        : Semantics(
+            button: true,
+            selected: selected,
+            child: InkWell(onTap: onPressed, borderRadius: radius, child: square),
+          );
     if (showTooltip && tooltip.isNotEmpty) {
       return Tooltip(message: tooltip, child: body);
     }

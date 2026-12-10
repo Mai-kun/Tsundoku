@@ -1571,12 +1571,8 @@ class _Translations$home$ru extends Translations$home$en {
 	@override String get groupByType => 'По типу медиа';
 	@override String get groupNone => 'Без группировки';
 	@override String get grouping => 'Группировка';
-
-	/// Toggle showing all items instead of capping at six rows
-	@override String get limitAll => 'Все';
-
-	@override String get limitRows => '6 рядов';
-	@override String get limitTooltip => 'Переключить лимит: 6 полных рядов / Все';
+	@override String get showAllRows => 'Показать все (сейчас до 6 рядов)';
+	@override String get limitToSixRows => 'Ограничить до 6 рядов';
 	@override String get randomEmpty => 'Нет тайтлов для выбора — измените фильтры';
 	@override String get randomPick => 'Случайный тайтл';
 
@@ -5939,9 +5935,8 @@ extension on TranslationsRu {
 			'home.groupByType' => 'По типу медиа',
 			'home.groupNone' => 'Без группировки',
 			'home.grouping' => 'Группировка',
-			'home.limitAll' => 'Все',
-			'home.limitRows' => '6 рядов',
-			'home.limitTooltip' => 'Переключить лимит: 6 полных рядов / Все',
+			'home.showAllRows' => 'Показать все (сейчас до 6 рядов)',
+			'home.limitToSixRows' => 'Ограничить до 6 рядов',
 			'home.randomEmpty' => 'Нет тайтлов для выбора — измените фильтры',
 			'home.randomPick' => 'Случайный тайтл',
 			'home.randomPickToast' => ({required String title}) => 'Выбор пал на: ${title} 🎲',
@@ -6018,9 +6013,9 @@ extension on TranslationsRu {
 			'importModal.importing' => 'Импорт…',
 			'importModal.importingStatus' => 'Импортируем...',
 			'importModal.instantCollector' => 'Мгновенный сборщик закладок',
+			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
 			_ => null,
 		} ?? switch (path) {
-			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
 			'importModal.instantCollectorTitle' => 'Сбор закладок за 1 секунду прямо из браузера',
 			'importModal.invalidFile' => 'Формат файла не поддерживается для этого источника.',
 			'importModal.linkCopied' => 'Ссылка скопирована!',
@@ -6532,9 +6527,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
+			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			_ => null,
 		} ?? switch (path) {
-			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			'settingsModal.apiTokens.generateSubmit' => 'Сгенерировать',
 			'settingsModal.apiTokens.generating' => 'Генерация...',
 			'settingsModal.apiTokens.lastUsed' => 'Использовался',
@@ -7046,9 +7041,9 @@ extension on TranslationsRu {
 			'stats.months.apr' => 'Апр',
 			'stats.months.aug' => 'Авг',
 			'stats.months.dec' => 'Дек',
+			'stats.months.feb' => 'Фев',
 			_ => null,
 		} ?? switch (path) {
-			'stats.months.feb' => 'Фев',
 			'stats.months.jan' => 'Янв',
 			'stats.months.jul' => 'Июл',
 			'stats.months.jun' => 'Июн',

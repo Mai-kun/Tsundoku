@@ -2767,16 +2767,11 @@ class Translations$home$en {
 	/// en: 'Grouping'
 	String get grouping => 'Grouping';
 
-	/// Toggle showing all items instead of capping at six rows
-	///
-	/// en: 'All'
-	String get limitAll => 'All';
+	/// en: 'Show all (currently limited to 6 rows)'
+	String get showAllRows => 'Show all (currently limited to 6 rows)';
 
-	/// en: '6 rows'
-	String get limitRows => '6 rows';
-
-	/// en: 'Toggle limit: 6 full rows / All'
-	String get limitTooltip => 'Toggle limit: 6 full rows / All';
+	/// en: 'Limit to 6 rows'
+	String get limitToSixRows => 'Limit to 6 rows';
 
 	/// en: 'Nothing to pick from — adjust the filters'
 	String get randomEmpty => 'Nothing to pick from — adjust the filters';
@@ -10392,9 +10387,8 @@ extension on Translations {
 			'home.groupByType' => 'By media type',
 			'home.groupNone' => 'No grouping',
 			'home.grouping' => 'Grouping',
-			'home.limitAll' => 'All',
-			'home.limitRows' => '6 rows',
-			'home.limitTooltip' => 'Toggle limit: 6 full rows / All',
+			'home.showAllRows' => 'Show all (currently limited to 6 rows)',
+			'home.limitToSixRows' => 'Limit to 6 rows',
 			'home.randomEmpty' => 'Nothing to pick from — adjust the filters',
 			'home.randomPick' => 'Random title',
 			'home.randomPickToast' => ({required String title}) => 'Selected: ${title} 🎲',
@@ -10471,9 +10465,9 @@ extension on Translations {
 			'importModal.importing' => 'Importing…',
 			'importModal.importingStatus' => 'Importing...',
 			'importModal.instantCollector' => 'Instant bookmark collector',
+			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
 			_ => null,
 		} ?? switch (path) {
-			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
 			'importModal.instantCollectorTitle' => '1-second bookmarks export directly from your browser',
 			'importModal.invalidFile' => 'This file format is not supported for this source.',
 			'importModal.linkCopied' => 'Link copied!',
@@ -10985,9 +10979,9 @@ extension on Translations {
 			'serverConnect.addTsundokuServer' => 'Add Tsundoku server',
 			'serverConnect.serverAddressWithPort' => 'Server address (URL:port)',
 			'serverConnect.connectionSaved' => 'Connection saved',
+			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			_ => null,
 		} ?? switch (path) {
-			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			'serverConnect.serversAndConnections' => 'Servers and connections',
 			'serverConnect.serversAndConnectionsDescription' => 'Connect to a local or remote Tsundoku server. Switching clears the cache and loads the selected library immediately.',
 			'serverConnect.addServer' => 'Add server',
@@ -11499,9 +11493,9 @@ extension on Translations {
 			'stats.chapters' => 'Chapters read',
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
+			'stats.completed' => 'Completed',
 			_ => null,
 		} ?? switch (path) {
-			'stats.completed' => 'Completed',
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',

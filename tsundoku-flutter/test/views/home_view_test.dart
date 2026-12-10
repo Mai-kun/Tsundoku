@@ -248,7 +248,7 @@ void main() {
   });
 
   for (final (label, category) in [('Home', null), ('Library', 'book')]) {
-    testWidgets('$label toggles between six rows and all items at 36 px', (
+    testWidgets('$label toggles the row limit with a matching square icon', (
       tester,
     ) async {
       final capped = columnsForWidth(1440) * 6;
@@ -279,23 +279,48 @@ void main() {
       final limit = find.byKey(const ValueKey('library-row-limit'));
       final clock = find.byIcon(LucideIcons.clock3);
       final dice = find.byIcon(LucideIcons.dices);
-      expect(tester.getSize(limit).height, 36);
+      Finder buttonSurface(Finder icon) =>
+          find.ancestor(of: icon, matching: find.byType(Container)).first;
+      final toggleIcon = find.descendant(
+        of: limit,
+        matching: find.byIcon(LucideIcons.layoutGrid),
+      );
+      final size = tester.getSize(buttonSurface(dice));
+      expect(size, const Size.square(36));
+      expect(tester.getSize(buttonSurface(clock)), size);
+      expect(tester.getSize(limit), size);
       expect(tester.getCenter(limit).dy, tester.getCenter(clock).dy);
       expect(tester.getCenter(limit).dy, tester.getCenter(dice).dy);
+      expect(toggleIcon, findsOneWidget);
       expect(
-        find.descendant(of: limit, matching: find.byIcon(LucideIcons.layoutGrid)),
-        findsOneWidget,
+        find.descendant(of: limit, matching: find.byType(Text)),
+        findsNothing,
       );
-      expect(
-        find.byTooltip('Переключить лимит: 6 полных рядов / Все'),
-        findsOneWidget,
+      BoxDecoration decoration(Finder icon) =>
+          tester.widget<Container>(buttonSurface(icon)).decoration!
+              as BoxDecoration;
+      final neighbor = decoration(dice);
+      final selection = find.descendant(
+        of: limit,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.selected != null,
+        ),
       );
 
       void expectMode(bool compact) {
+        final surface = decoration(toggleIcon);
+        expect(surface.borderRadius, neighbor.borderRadius);
+        expect(surface.border!.dimensions, neighbor.border!.dimensions);
+        expect(surface.color, compact ? neighbor.color : isNot(neighbor.color));
         expect(
-          find.descendant(
-            of: limit,
-            matching: find.text(compact ? '6 рядов' : 'Все'),
+          tester.widget<Semantics>(selection).properties.selected,
+          !compact,
+        );
+        expect(
+          find.byTooltip(
+            compact
+                ? 'Показать все (сейчас до 6 рядов)'
+                : 'Ограничить до 6 рядов',
           ),
           findsOneWidget,
         );

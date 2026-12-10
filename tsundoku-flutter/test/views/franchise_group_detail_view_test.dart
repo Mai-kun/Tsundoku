@@ -22,11 +22,13 @@ class _GroupAdapter implements HttpClientAdapter {
     this.includeStaff = true,
     this.hollowKnight = false,
     this.mixedUnits = false,
+    this.genres,
   });
 
   final bool includeStaff;
   final bool hollowKnight;
   final bool mixedUnits;
+  final List<String>? genres;
   final requests = <RequestOptions>[];
   final recommendations = ['book-3', 'book-4'];
   int progress = 30;
@@ -83,7 +85,7 @@ class _GroupAdapter implements HttpClientAdapter {
       if (!hollowKnight) 'totalPages': 250,
       'sumCurrent': hollowKnight ? 123 : 100 + progress,
       'userRating': 10,
-      'genres': [hollowKnight ? 'adventure' : 'fantasy'],
+      'genres': genres ?? [hollowKnight ? 'adventure' : 'fantasy'],
       'authors': ['An Author'],
     },
     'userRatingOverride': 10,
@@ -275,6 +277,42 @@ Future<void> _pumpGroup(
 }
 
 void main() {
+  testWidgets('shows all twelve franchise genres without a toggle', (
+    tester,
+  ) async {
+    const genres = [
+      'action',
+      'adventure',
+      'comedy',
+      'crime',
+      'drama',
+      'historical',
+      'horror',
+      'mecha',
+      'music',
+      'romance',
+      'school',
+      'sports',
+    ];
+    await _pumpGroup(tester, _GroupAdapter(genres: genres));
+
+    final panel = find.byKey(const ValueKey('franchise-hero-characteristics'));
+    final t = translationsFor(Locale.en);
+    for (final genre in genres) {
+      expect(
+        find.descendant(
+          of: panel,
+          matching: find.text(t.genres.genres[genre]!),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.descendant(of: panel, matching: find.byType(IconButton)),
+      findsNothing,
+    );
+  });
+
   testWidgets(
     'aligns the hero, shares the page scroll, and uses wide action rows',
     (tester) async {

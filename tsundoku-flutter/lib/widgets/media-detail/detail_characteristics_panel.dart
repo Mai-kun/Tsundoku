@@ -33,6 +33,8 @@ class DetailCharacteristicsPanel extends ConsumerStatefulWidget {
 
 class _DetailCharacteristicsPanelState
     extends ConsumerState<DetailCharacteristicsPanel> {
+  static const _genrePreviewLimit = 12;
+
   bool _showAllGenres = false;
 
   List<String> get _genreChips {
@@ -52,6 +54,7 @@ class _DetailCharacteristicsPanelState
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final genreChips = _genreChips;
+    final hiddenGenreCount = genreChips.length - _genrePreviewLimit;
     final locale = ref.watch(i18nProvider);
     final specRows = widget.rows
         .where((row) => row.label != t.detail.genresLabel)
@@ -93,12 +96,12 @@ class _DetailCharacteristicsPanelState
                               color: th.textMuted,
                             ),
                           ),
-                          if (genreChips.length > 6)
+                          if (hiddenGenreCount > 0)
                             IconButton(
                               tooltip: _showAllGenres
                                   ? t.detail.collapse
                                   : t.detail.genresMore(
-                                      count: genreChips.length - 6,
+                                      count: hiddenGenreCount,
                                     ),
                               onPressed: () => setState(
                                 () => _showAllGenres = !_showAllGenres,
@@ -129,7 +132,7 @@ class _DetailCharacteristicsPanelState
                           for (final genre
                               in _showAllGenres
                                   ? genreChips
-                                  : genreChips.take(6))
+                                  : genreChips.take(_genrePreviewLimit))
                             TsundokuBadge(
                               tone: BadgeTone.neutral,
                               size: BadgeSize.sm,

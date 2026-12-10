@@ -1024,8 +1024,8 @@ class Translations$detail$en {
 
 	/// Overflow chip showing how many additional alternative titles are hidden ({count})
 	///
-	/// en: '+ {count: num} more'
-	String altTitlesMore({required num count}) => '+ ${count} more';
+	/// en: '+{count: num} more'
+	String altTitlesMore({required num count}) => '+${count} more';
 
 	/// en: 'Titles ({count: num})'
 	String altTitlesTab({required num count}) => 'Titles (${count})';
@@ -9516,7 +9516,7 @@ extension on Translations {
 			'detail.addVolume' => 'Add volume',
 			'detail.altTitlesLabel' => 'Alternative titles',
 			'detail.altTitlesLess' => 'Show less',
-			'detail.altTitlesMore' => ({required num count}) => '+ ${count} more',
+			'detail.altTitlesMore' => ({required num count}) => '+${count} more',
 			'detail.altTitlesTab' => ({required num count}) => 'Titles (${count})',
 			'detail.applyScore' => 'Apply',
 			'detail.autoRefreshCheckNow' => 'Check for updates',

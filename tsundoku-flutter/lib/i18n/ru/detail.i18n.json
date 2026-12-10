@@ -16,7 +16,7 @@
   "altTitlesLabel": "Альтернативные названия",
   "altTitlesLess": "Свернуть",
   "@altTitlesMore": "Overflow chip showing how many additional alternative titles are hidden ({count})",
-  "altTitlesMore": "+ {count: num} ещё",
+  "altTitlesMore": "+{count: num} ещё",
   "altTitlesTab": "Названия ({count: num})",
   "@applyScore": "Button to apply the detailed criteria score",
   "applyScore": "Применить",

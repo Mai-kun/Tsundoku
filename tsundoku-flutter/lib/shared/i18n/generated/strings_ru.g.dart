@@ -621,7 +621,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get altTitlesLess => 'Свернуть';
 
 	/// Overflow chip showing how many additional alternative titles are hidden ({count})
-	@override String altTitlesMore({required num count}) => '+ ${count} ещё';
+	@override String altTitlesMore({required num count}) => '+${count} ещё';
 
 	@override String altTitlesTab({required num count}) => 'Названия (${count})';
 
@@ -5200,7 +5200,7 @@ extension on TranslationsRu {
 			'detail.addVolume' => 'Добавить том',
 			'detail.altTitlesLabel' => 'Альтернативные названия',
 			'detail.altTitlesLess' => 'Свернуть',
-			'detail.altTitlesMore' => ({required num count}) => '+ ${count} ещё',
+			'detail.altTitlesMore' => ({required num count}) => '+${count} ещё',
 			'detail.altTitlesTab' => ({required num count}) => 'Названия (${count})',
 			'detail.applyScore' => 'Применить',
 			'detail.autoRefreshCheckNow' => 'Проверить обновления',

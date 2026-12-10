@@ -224,6 +224,12 @@ void main() {
                   'school',
                   'sports',
                   'fantasy',
+                  'romance',
+                  'comedy',
+                  'crime',
+                  'music',
+                  'historical',
+                  'supernatural',
                 ],
                 'author': 'An author with a long name joined by another author',
               }),
@@ -237,16 +243,19 @@ void main() {
       matching: find.text(text, findRichText: true),
     );
 
-    expect(fact('Фэнтези'), findsNothing);
+    final lastGenre = fact('Сверхъестественное');
+    expect(fact('Фэнтези'), findsOneWidget);
+    expect(lastGenre, findsNothing);
     await tester.tap(find.byTooltip('+ ещё 1'));
     await tester.pumpAndSettle();
+    expect(lastGenre, findsOneWidget);
     expect(
       tester.getTopLeft(fact('Фэнтези')).dy,
       tester.getTopLeft(fact('Спорт')).dy,
     );
     expect(
       find
-          .ancestor(of: fact('Фэнтези'), matching: find.byType(Wrap))
+          .ancestor(of: lastGenre, matching: find.byType(Wrap))
           .evaluate()
           .single,
       find
@@ -254,6 +263,10 @@ void main() {
           .evaluate()
           .single,
     );
+    await tester.tap(find.byTooltip('Свернуть'));
+    await tester.pumpAndSettle();
+    expect(fact('Фэнтези'), findsOneWidget);
+    expect(lastGenre, findsNothing);
 
     final format = tester.getTopLeft(fact('Формат'));
     final startDate = tester.getTopLeft(fact('Дата начала'));
@@ -301,7 +314,7 @@ void main() {
     final facts = find.byType(DetailCharacteristicsPanel);
     final synopsisTab = find.text('Синопсис');
     final titlesTab = find.text('Названия (18)');
-    final more = find.text('+ 16 ещё');
+    final more = find.text('+16 ещё');
     expect(find.text('Native title'), findsOneWidget);
     expect(find.text('Romanized title'), findsOneWidget);
     expect(titlesTab, findsOneWidget);

@@ -71,6 +71,7 @@ class DetailHeader extends ConsumerStatefulWidget {
 
 class _DetailHeaderState extends ConsumerState<DetailHeader> {
   static const _numberStyle = TextStyle(
+    fontFamily: 'Inter',
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
@@ -230,14 +231,13 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
           ),
         ),
         if (titles.length > 2)
-          ActionChip(
-            label: Text(
-              t.detail.altTitlesMore(count: titles.length - 2),
-              style: _numberStyle,
+          TextButton(
+            style: _headerButtonStyle(
+              th,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             ),
-            shape: const StadiumBorder(),
-            visualDensity: VisualDensity.compact,
             onPressed: () => setState(() => _showTitles = true),
+            child: Text(t.detail.altTitlesMore(count: titles.length - 2)),
           ),
       ],
     );
@@ -263,14 +263,10 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    _tab(
-                      t.detail.synopsisTitle,
-                      selected: !showTitles,
-                      titles: false,
-                    ),
+                    _tab(t.detail.synopsisTitle, th, titles: false),
                     _tab(
                       t.detail.altTitlesTab(count: titles.length),
-                      selected: showTitles,
+                      th,
                       titles: true,
                     ),
                   ],
@@ -309,21 +305,48 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
   }
 
-  Widget _tab(String label, {required bool selected, required bool titles}) =>
-      ChoiceChip(
-        label: Text(
-          label,
-          style: _numberStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+  Widget _tab(String label, TsundokuTheme th, {required bool titles}) {
+    final selected = _showTitles == titles;
+    return Semantics(
+      selected: selected,
+      child: TextButton(
+        style: _headerButtonStyle(th, selected: selected),
+        onPressed: () => setState(() => _showTitles = titles),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? th.accentSoft : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ),
-        selected: selected,
-        showCheckmark: false,
-        visualDensity: VisualDensity.compact,
-        onSelected: (selected) {
-          if (selected) setState(() => _showTitles = titles);
-        },
-      );
+      ),
+    );
+  }
+
+  ButtonStyle _headerButtonStyle(
+    TsundokuTheme th, {
+    bool selected = false,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) => TextButton.styleFrom(
+    foregroundColor: selected ? th.textPrimary : th.textMuted,
+    backgroundColor: Colors.transparent,
+    overlayColor: th.textMuted,
+    splashFactory: NoSplash.splashFactory,
+    padding: padding,
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    textStyle: _numberStyle.copyWith(
+      fontSize: 12,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+    ),
+  );
 
   Widget _synopsis(Translations t, TsundokuTheme th, {required bool expanded}) {
     final original = widget.synopsisText;

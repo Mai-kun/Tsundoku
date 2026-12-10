@@ -17,6 +17,7 @@
   "altTitlesLess": "Show less",
   "@altTitlesMore": "Overflow chip showing how many additional alternative titles are hidden ({count})",
   "altTitlesMore": "+ {count: num} more",
+  "altTitlesTab": "Titles ({count: num})",
   "@applyScore": "Button to apply the detailed criteria score",
   "applyScore": "Apply",
   "autoRefreshCheckNow": "Check for updates",

@@ -1027,6 +1027,9 @@ class Translations$detail$en {
 	/// en: '+ {count: num} more'
 	String altTitlesMore({required num count}) => '+ ${count} more';
 
+	/// en: 'Titles ({count: num})'
+	String altTitlesTab({required num count}) => 'Titles (${count})';
+
 	/// Button to apply the detailed criteria score
 	///
 	/// en: 'Apply'
@@ -9514,6 +9517,7 @@ extension on Translations {
 			'detail.altTitlesLabel' => 'Alternative titles',
 			'detail.altTitlesLess' => 'Show less',
 			'detail.altTitlesMore' => ({required num count}) => '+ ${count} more',
+			'detail.altTitlesTab' => ({required num count}) => 'Titles (${count})',
 			'detail.applyScore' => 'Apply',
 			'detail.autoRefreshCheckNow' => 'Check for updates',
 			'detail.autoRefreshDone' => 'Auto-check finished',
@@ -9743,9 +9747,9 @@ extension on Translations {
 			'detail.quotesDelete' => 'Delete',
 			'detail.quotesDeleteConfirmBtn' => 'Delete',
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
-			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			_ => null,
 		} ?? switch (path) {
+			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
 			'detail.rateButton' => 'Rate',
@@ -10257,9 +10261,9 @@ extension on Translations {
 			'importModal.mangalibAuth.detectFromBrowser' => 'Detect session from browser',
 			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
 			'importModal.mangalibAuth.detectNotFound' => 'No session found. Sign in at lib.social and try again',
-			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
 			'importModal.mangalibAuth.disconnectedToast' => 'MangaLib account disconnected',
 			'importModal.mangalibAuth.enterOtherId' => 'Enter another ID / URL',
 			'importModal.mangalibAuth.importNow' => 'Import bookmarks',
@@ -10771,9 +10775,9 @@ extension on Translations {
 			'settingsModal.apiTokens.scopes.history' => 'History',
 			'settingsModal.apiTokens.scopes.jobs' => 'Background jobs',
 			'settingsModal.apiTokens.scopes.lists' => 'Lists',
-			'settingsModal.apiTokens.scopes.media' => 'Library',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.scopes.media' => 'Library',
 			'settingsModal.apiTokens.scopes.seasons' => 'Seasons & episodes',
 			'settingsModal.apiTokens.scopes.settings' => 'Settings',
 			'settingsModal.apiTokens.scopes.system' => 'System & logs',
@@ -11285,9 +11289,9 @@ extension on Translations {
 			'stats.taste.dropAnalytics.title' => 'Drop Analysis',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Top drop reasons',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Total dropped: ${count}',
-			'stats.taste.emptyData' => 'Not enough data yet — add and rate titles to reveal your taste profile.',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.emptyData' => 'Not enough data yet — add and rate titles to reveal your taste profile.',
 			'stats.taste.eraHint' => 'Decades of your favorite titles (rated 8+ or completed)',
 			'stats.taste.eraTitle' => 'Golden era',
 			'stats.taste.eras.1980s' => '1980s',

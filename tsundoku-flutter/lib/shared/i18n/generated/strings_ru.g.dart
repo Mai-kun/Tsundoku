@@ -621,7 +621,9 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get altTitlesLess => 'Свернуть';
 
 	/// Overflow chip showing how many additional alternative titles are hidden ({count})
-	@override String altTitlesMore({required num count}) => '+ ещё ${count}';
+	@override String altTitlesMore({required num count}) => '+ ${count} ещё';
+
+	@override String altTitlesTab({required num count}) => 'Названия (${count})';
 
 	/// Button to apply the detailed criteria score
 	@override String get applyScore => 'Применить';
@@ -5198,7 +5200,8 @@ extension on TranslationsRu {
 			'detail.addVolume' => 'Добавить том',
 			'detail.altTitlesLabel' => 'Альтернативные названия',
 			'detail.altTitlesLess' => 'Свернуть',
-			'detail.altTitlesMore' => ({required num count}) => '+ ещё ${count}',
+			'detail.altTitlesMore' => ({required num count}) => '+ ${count} ещё',
+			'detail.altTitlesTab' => ({required num count}) => 'Названия (${count})',
 			'detail.applyScore' => 'Применить',
 			'detail.autoRefreshCheckNow' => 'Проверить обновления',
 			'detail.autoRefreshDone' => 'Автопроверка выполнена',
@@ -5428,9 +5431,9 @@ extension on TranslationsRu {
 			'detail.quotesDelete' => 'Удалить',
 			'detail.quotesDeleteConfirmBtn' => 'Удалить',
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
-			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			_ => null,
 		} ?? switch (path) {
+			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
 			'detail.rateButton' => 'Оценить',
@@ -5942,9 +5945,9 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.detectFromBrowser' => 'Подхватить сессию из браузера',
 			'importModal.mangalibAuth.detectHint' => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.',
 			'importModal.mangalibAuth.detectNotFound' => 'Сессия не найдена. Войдите на сайте lib.social и повторите',
-			'importModal.mangalibAuth.detectTitle' => 'Авторизация MangaLib (SocialLib)',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.mangalibAuth.detectTitle' => 'Авторизация MangaLib (SocialLib)',
 			'importModal.mangalibAuth.disconnectedToast' => 'Аккаунт MangaLib отключён',
 			'importModal.mangalibAuth.enterOtherId' => 'Ввести другой ID / ссылку',
 			'importModal.mangalibAuth.importNow' => 'Импортировать закладки',
@@ -6456,9 +6459,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.scopes.history' => 'История',
 			'settingsModal.apiTokens.scopes.jobs' => 'Фоновые задачи',
 			'settingsModal.apiTokens.scopes.lists' => 'Списки',
-			'settingsModal.apiTokens.scopes.media' => 'Медиатека',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.scopes.media' => 'Медиатека',
 			'settingsModal.apiTokens.scopes.seasons' => 'Сезоны и серии',
 			'settingsModal.apiTokens.scopes.settings' => 'Настройки',
 			'settingsModal.apiTokens.scopes.system' => 'Система и логи',
@@ -6970,9 +6973,9 @@ extension on TranslationsRu {
 			'stats.taste.dropAnalytics.title' => 'Анатомия дропа',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Топ причин дропа',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Всего брошено: ${count}',
-			'stats.taste.emptyData' => 'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.emptyData' => 'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
 			'stats.taste.eraHint' => 'Десятилетия ваших любимых произведений (оценка 8+ или завершенные)',
 			'stats.taste.eraTitle' => 'Золотая эпоха',
 			'stats.taste.eras.1980s' => '1980-е',

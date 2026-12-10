@@ -42,6 +42,8 @@ class OverviewTab extends ConsumerWidget {
   final Map<String, String> unlockedAchievementNames;
   final Future<void> Function(String name) onToggleAchievement;
   final Future<void> Function() onToggleAllAchievements;
+  final Future<void> Function()? onSyncAchievements;
+  final bool achievementsSyncing;
   final void Function(MediaItem item) onOpenMedia;
   final void Function(String query) onSearch;
   final VoidCallback onEdit;
@@ -69,6 +71,8 @@ class OverviewTab extends ConsumerWidget {
     required this.unlockedAchievementNames,
     required this.onToggleAchievement,
     required this.onToggleAllAchievements,
+    this.onSyncAchievements,
+    this.achievementsSyncing = false,
     required this.onOpenMedia,
     required this.onSearch,
     required this.onEdit,
@@ -197,6 +201,7 @@ class OverviewTab extends ConsumerWidget {
       final support = this.support;
       if (media.type == MediaType.game) {
         return GameDetailSection(
+          key: ValueKey(media.id),
           progressValue: progressValue,
           progressLabel: support?.label ?? t.detail.hoursLabel,
           progressError: progressError,
@@ -209,6 +214,9 @@ class OverviewTab extends ConsumerWidget {
           unlockedNames: unlockedAchievementNames.keys.toSet(),
           onToggleAchievement: onToggleAchievement,
           onToggleAllAchievements: onToggleAllAchievements,
+          onSyncAchievements: onSyncAchievements,
+          achievementsSyncing: achievementsSyncing,
+          achievementsStored: media.achievementsJson?.isNotEmpty ?? false,
         );
       }
       if (isBook && support != null) {

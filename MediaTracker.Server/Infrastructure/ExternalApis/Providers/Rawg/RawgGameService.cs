@@ -351,6 +351,14 @@ public sealed partial class RawgGameService(
         string appId,
         CancellationToken ct,
         string? steamApiKey = null
+    ) => (await TryGetPlayerAchievementsAsync(steamId64, appId, ct, steamApiKey))?.Unlocked ?? [];
+
+    /// <summary>A missing result distinguishes an unavailable player profile from zero unlocks.</summary>
+    public async Task<(IReadOnlyList<string> Unlocked, int Total)?> TryGetPlayerAchievementsAsync(
+        string steamId64,
+        string appId,
+        CancellationToken ct,
+        string? steamApiKey = null
     )
     {
         var apiKey = steamApiKey ?? SteamApiKey;
@@ -358,7 +366,7 @@ public sealed partial class RawgGameService(
             || string.IsNullOrWhiteSpace(steamId64)
             || string.IsNullOrWhiteSpace(appId))
         {
-            return [];
+            return null;
         }
 
         try
@@ -369,16 +377,19 @@ public sealed partial class RawgGameService(
             var payload = await httpClientFactory.CreateClient().GetFromJsonAsync(
                 url, AppJsonSerializerContext.Default.SteamPlayerAchievementsRoot, ct);
 
-            if (payload?.Playerstats?.Success is not true)
+            if (payload?.Playerstats is not { Success: true } stats)
             {
-                return [];
+                return null;
             }
 
-            return [.. (payload.Playerstats.Achievements ?? [])
+            var achievements = stats.Achievements ?? [];
+            var unlocked = achievements
                 .Where(a => a.Achieved == 1)
                 .Select(a => !string.IsNullOrWhiteSpace(a.Name) ? a.Name : a.Apiname)
                 .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(n => n!)];
+                .Select(n => n!)
+                .ToList();
+            return (unlocked, achievements.Count);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -392,7 +403,7 @@ public sealed partial class RawgGameService(
                 steamId64,
                 appId
             );
-            return [];
+            return null;
         }
     }
 

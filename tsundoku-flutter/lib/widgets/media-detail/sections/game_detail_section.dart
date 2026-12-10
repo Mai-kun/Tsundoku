@@ -11,6 +11,7 @@ import '../../../entities/media/model/media_labels.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
@@ -31,6 +32,9 @@ class GameDetailSection extends ConsumerStatefulWidget {
   final Set<String> unlockedNames;
   final Future<void> Function(String name) onToggleAchievement;
   final Future<void> Function() onToggleAllAchievements;
+  final Future<void> Function()? onSyncAchievements;
+  final bool achievementsSyncing;
+  final bool achievementsStored;
 
   const GameDetailSection({
     super.key,
@@ -46,6 +50,9 @@ class GameDetailSection extends ConsumerStatefulWidget {
     required this.unlockedNames,
     required this.onToggleAchievement,
     required this.onToggleAllAchievements,
+    this.onSyncAchievements,
+    this.achievementsSyncing = false,
+    this.achievementsStored = false,
   });
 
   @override
@@ -66,6 +73,12 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
   }
 
   @override
+  void didUpdateWidget(covariant GameDetailSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _currentPage = math.min(_currentPage, _totalPages);
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -73,10 +86,6 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
 
   bool _isUnlocked(GameAchievementItem ach) =>
       widget.unlockedNames.contains(ach.name.toLowerCase().trim());
-
-  bool get _allUnlocked =>
-      widget.achievements.isNotEmpty &&
-      widget.achievements.every(_isUnlocked);
 
   List<GameAchievementItem> get _filteredAchievements {
     final q = _searchQuery.toLowerCase().trim();
@@ -165,13 +174,15 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
     final paged = _pagedAchievements;
     final strings = t.detail.gameAchievements;
     final title = strings.title;
-    final unlocked = widget.unlockedNames.length;
+    final unlocked = widget.achievements.where(_isUnlocked).length;
     final total = widget.achievementsTotal;
     final count = unlocked > 0 ? '$unlocked / $total' : '$total';
     final countLabel = unlocked > 0
         ? strings.unlockedCountLabel(title: title, count: count)
         : strings.totalCountLabel(title: title, count: count);
-    final allUnlocked = _allUnlocked;
+    final allUnlocked = unlocked > 0 && unlocked == widget.achievements.length;
+    final sync = widget.onSyncAchievements;
+    final search = _achievementSearch(strings.searchPlaceholder, th);
 
     return Container(
       padding: const EdgeInsets.all(20), // p-5
@@ -217,42 +228,7 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                 ),
               ),
               if (widget.achievements.isNotEmpty)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                      maxWidth: 256), // w-56 sm:w-64
-                  child: TsundokuTextField(
-                    controller: _searchController,
-                    height: 30,
-                    borderRadius: 6,
-                    backgroundColor: const Color(0xFF161A24),
-                    borderColor: Colors.white.withAlpha(26),
-                    focusedBorderColor: th.accentBright,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    onChanged: (value) => setState(() {
-                      _searchQuery = value;
-                      _currentPage = 1;
-                    }),
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.white), // text-xs text-white
-                    placeholder: strings.searchPlaceholder,
-                    hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withAlpha(115)), // zinc-500
-                    suffix: _searchQuery.isNotEmpty
-                        ? GestureDetector(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                                _currentPage = 1;
-                              });
-                            },
-                            child: const Icon(LucideIcons.x,
-                                size: 14, color: Color(0xFFA1A1AA)),
-                          )
-                        : null,
-                  ),
-                ),
+                sync == null ? search : Flexible(child: search),
               const SizedBox(width: 8), // gap-2
               _ToggleAllButton(
                 label: allUnlocked ? strings.clearAll : strings.markAll,
@@ -263,6 +239,30 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                     widget.achievementsBusy || widget.achievements.isEmpty,
                 onTap: () => widget.onToggleAllAchievements(),
               ),
+              if (sync != null) ...[
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: strings.syncTooltip,
+                  child: TsundokuButton(
+                    variant: ButtonVariant.outline,
+                    size: ButtonSize.xs,
+                    loading: widget.achievementsSyncing,
+                    disabled:
+                        widget.achievementsBusy || widget.achievementsLoading,
+                    onPressed: sync,
+                    child: widget.achievementsSyncing
+                        ? Text(strings.sync)
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.refreshCw, size: 13),
+                              const SizedBox(width: 4),
+                              Text(strings.sync),
+                            ],
+                          ),
+                  ),
+                ),
+              ],
               if (widget.achievementsLoading) ...[
                 const SizedBox(width: 8),
                 SizedBox(
@@ -332,8 +332,11 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                                     unlockedTooltip: strings.unlockedTooltip,
                                     lockedTooltip: strings.lockedTooltip,
                                     th: th,
-                                    onToggle: () =>
-                                        widget.onToggleAchievement(ach.name),
+                                    onToggle: widget.achievementsBusy
+                                        ? null
+                                        : () => widget.onToggleAchievement(
+                                            ach.name,
+                                          ),
                                   ),
                                 ),
                             ],
@@ -363,10 +366,49 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
             )
           else
             Text(
-              strings.notLoaded,
+              sync == null
+                  ? strings.notLoaded
+                  : widget.achievementsStored
+                      ? strings.syncEmpty
+                      : strings.syncNotLoaded,
               style: TextStyle(fontSize: 12, color: th.textMuted), // text-xs
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _achievementSearch(String placeholder, TsundokuTheme th) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 256),
+      child: TsundokuTextField(
+        controller: _searchController,
+        height: 30,
+        borderRadius: 6,
+        backgroundColor: const Color(0xFF161A24),
+        borderColor: Colors.white.withAlpha(26),
+        focusedBorderColor: th.accentBright,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        onChanged: (value) => setState(() {
+          _searchQuery = value;
+          _currentPage = 1;
+        }),
+        style: const TextStyle(fontSize: 12, color: Colors.white),
+        placeholder: placeholder,
+        hintStyle: TextStyle(fontSize: 12, color: Colors.white.withAlpha(115)),
+        suffix: _searchQuery.isNotEmpty
+            ? GestureDetector(
+                onTap: () {
+                  _searchController.clear();
+                  setState(() {
+                    _searchQuery = '';
+                    _currentPage = 1;
+                  });
+                },
+                child: const Icon(LucideIcons.x,
+                    size: 14, color: Color(0xFFA1A1AA)),
+              )
+            : null,
       ),
     );
   }
@@ -440,7 +482,7 @@ class _AchievementCard extends StatelessWidget {
   final String unlockedTooltip;
   final String lockedTooltip;
   final TsundokuTheme th;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
 
   const _AchievementCard({
     required this.ach,

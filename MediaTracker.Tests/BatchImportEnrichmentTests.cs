@@ -8,6 +8,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
+using MediaTracker.Server.Features.External.GetGameAchievements;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.Import;
@@ -117,6 +118,78 @@ public class BatchImportEnrichmentTests : IDisposable
         requests.Should().Contain(uri => uri.Query.Contains("appid=300") && uri.Query.Contains("key=configured-key"));
         options.Value.SteamApiKey.Should().Be("configured-key");
         (await db.Events.CountAsync()).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ManualAchievementSync_RefreshesSteamLinkedGameAndPreservesManualUnlocks()
+    {
+        await using var db = CreateDbContext();
+        var game = new VideoGame
+        {
+            Title = "Linked game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "20",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([new LinkedSourceDto("Steam", "300", null, false, "Linked game", null)]),
+            AchievementsJson = """{"total":1,"items":[{"name":"Old schema"}],"steamAppId":"300"}""",
+            UnlockedAchievements = """["Manual"]""",
+        };
+        await db.InsertMediaItemAsync(game);
+        await AppSettingStore.SetAsync(db, "Steam_SteamId64", "76561198000000000");
+        var failPlayerRequest = true;
+        var factory = new StubHttpFactory(request =>
+        {
+            var uri = request.RequestUri!;
+            var payload = uri.AbsolutePath.Split('/')[2] switch
+            {
+                "GetSchemaForGame" when uri.Query.Contains("appid=300") => """{"game":{"availableGameStats":{"achievements":[{"name":"FIRST","displayName":"First"},{"name":"MANUAL","displayName":"Manual"}]}}}""",
+                "GetGlobalAchievementPercentagesForApp" => """{"achievementpercentages":{"achievements":[{"name":"FIRST","percent":72.5}]}}""",
+                "GetPlayerAchievements" when uri.Query.Contains("steamid=76561198000000000") && uri.Query.Contains("appid=300") => failPlayerRequest
+                    ? """{"playerstats":{"success":false}}"""
+                    : """{"playerstats":{"success":true,"achievements":[{"apiname":"FIRST","name":"First","achieved":1},{"apiname":"MANUAL","name":"Manual","achieved":0}]}}""",
+                _ => throw new InvalidOperationException($"Unexpected request {uri.AbsolutePath}"),
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
+        });
+        var service = new RawgGameService(factory, Options.Create(new ExternalApiOptions { SteamApiKey = "configured-key" }), NullLogger<RawgGameService>.Instance);
+        var handler = new GetGameAchievementsHandler(service, db);
+
+        var failed = await handler.SyncSteamAsync(game.Id, CancellationToken.None);
+        failed.Error!.Type.Should().Be(ErrorType.Unavailable);
+        var unchanged = await db.LoadMediaItemAsync(game.Id, CancellationToken.None);
+        unchanged!.AchievementsJson.Should().Contain("Old schema");
+        unchanged.UnlockedAchievements.Should().Be("""["Manual"]""");
+
+        failPlayerRequest = false;
+        var result = await handler.SyncSteamAsync(game.Id, CancellationToken.None);
+        result.IsSuccess.Should().BeTrue();
+        var saved = await db.LoadMediaItemAsync(game.Id, CancellationToken.None);
+        saved!.AchievementsJson.Should().Contain("First").And.Contain("72.5").And.NotContain("Old schema");
+        saved.UnlockedAchievements.Should().Be("""["Manual","First"]""");
+        (await db.Events.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ManualAchievementStore_RejectsSteamLinkChangedAfterValidation()
+    {
+        await using var db = CreateDbContext();
+        const string previousSchema = """{"total":0,"items":[],"steamAppId":"300"}""";
+        var game = new VideoGame
+        {
+            Title = "Linked game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "20",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([new LinkedSourceDto("Steam", "300", null, false, "Linked game", null)]),
+            AchievementsJson = previousSchema,
+        };
+        await db.InsertMediaItemAsync(game);
+
+        var relinked = (VideoGame)(await db.LoadMediaItemAsync(game.Id, CancellationToken.None))!;
+        relinked.LinkedSourcesJson = LinkedSourceCatalog.Serialize([new LinkedSourceDto("Steam", "301", null, false, "Linked game", null)]);
+        await db.UpdateMediaItemAsync(relinked, CancellationToken.None);
+
+        var stored = await db.StoreGameAchievementsAsync(game, "stale schema", ["Stale unlock"], CancellationToken.None, requireUnchangedLinks: true);
+
+        stored.Should().BeFalse();
+        var current = await db.LoadMediaItemAsync(game.Id, CancellationToken.None);
+        current!.AchievementsJson.Should().Be(previousSchema);
+        current.UnlockedAchievements.Should().BeNull();
+        (await db.Events.CountAsync()).Should().Be(0);
     }
 
     [Fact]

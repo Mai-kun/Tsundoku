@@ -1424,23 +1424,32 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 CreatedAt = evt.CreatedAt.ToString("o"),
             }, transaction: tx);
 
-    /// <summary>Persists achievement fields and their new events together for an existing game.</summary>
-    public async Task StoreGameAchievementsAsync(VideoGame game, string? schema, IReadOnlyList<string> unlocked, CancellationToken ct)
+    /// <summary>Persists achievement fields and events, optionally requiring the supplied source binding to still match.</summary>
+    public async Task<bool> StoreGameAchievementsAsync(
+        VideoGame game, string? schema, IReadOnlyList<string> unlocked, CancellationToken ct,
+        bool requireUnchangedLinks = false)
     {
         var conn = Connection;
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
-        using var tx = conn.BeginTransaction();
+        using var tx = conn.BeginTransaction(deferred: false);
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.Parameters.AddWithValue("@id", game.Id.ToString().ToUpperInvariant());
-        cmd.CommandText = "SELECT UnlockedAchievements FROM MediaItems WHERE Id = @id AND MediaType = 'Game';";
+        cmd.CommandText = "SELECT UnlockedAchievements FROM MediaItems WHERE Id = @id AND MediaType = 'Game'";
+        if (requireUnchangedLinks)
+        {
+            cmd.CommandText += " AND ExternalSource IS @source AND ExternalId IS @externalId AND LinkedSourcesJson IS @linkedSources";
+            cmd.Parameters.AddWithValue("@source", (object?)game.ExternalSource ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@externalId", (object?)game.ExternalId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@linkedSources", (object?)game.LinkedSourcesJson ?? DBNull.Value);
+        }
         var previous = await cmd.ExecuteScalarAsync(ct);
-        if (previous is null) return;
+        if (previous is null) return false;
 
         var storedUnlocked = previous as string;
         var merged = MediaAchievements.MergeUnlocked(storedUnlocked, unlocked);
-        if (schema is null && merged == storedUnlocked) return;
+        if (schema is null && merged == storedUnlocked) return true;
 
         cmd.CommandText = """
             UPDATE MediaItems
@@ -1459,6 +1468,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         game.AchievementsJson = schema ?? game.AchievementsJson;
         game.UnlockedAchievements = merged;
+        return true;
     }
 
     // ------------------------------------------------------------------

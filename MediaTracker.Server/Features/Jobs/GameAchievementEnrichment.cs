@@ -47,9 +47,7 @@ internal static class GameAchievementEnrichment
                     import?.ApiKey);
                 if (result.Achievements.Count > 0)
                 {
-                    schema = JsonSerializer.Serialize(
-                        new CachedAchievementsPayload(result.TotalCount, result.Achievements, steamAppId),
-                        AppJsonSerializerContext.Default.CachedAchievementsPayload);
+                    schema = SerializeSchema(result, steamAppId);
                 }
             }
 
@@ -72,6 +70,11 @@ internal static class GameAchievementEnrichment
             await db.StoreGameAchievementsAsync(game, schema, unlocked, ct);
         }
     }
+
+    internal static string SerializeSchema(GameAchievementsResponse result, string? steamAppId) =>
+        JsonSerializer.Serialize(
+            new CachedAchievementsPayload(result.TotalCount, result.Achievements, steamAppId),
+            AppJsonSerializerContext.Default.CachedAchievementsPayload);
 
     private static bool HasCachedSchema(string? json, string? steamAppId)
     {

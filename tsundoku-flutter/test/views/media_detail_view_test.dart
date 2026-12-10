@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -21,7 +22,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final List<RequestOptions> seen = <RequestOptions>[];
   StubAdapter(this.handler);
 
@@ -77,7 +78,7 @@ void main() {
 
   Future<ProviderContainer> pumpView(
     WidgetTester tester, {
-    required ResponseBody Function(RequestOptions options) handler,
+    required FutureOr<ResponseBody> Function(RequestOptions options) handler,
     Size size = const Size(1440, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -149,6 +150,70 @@ void main() {
     expect(find.text('В процессе'), findsOneWidget);
     // Sources-фетч случился ($effect на монтировании).
     expect(container.read(apiClientProvider), isNotNull);
+    await flushTimers(tester);
+  });
+
+  testWidgets('Steam achievement sync preserves the panel on failure and retries', (
+    tester,
+  ) async {
+    var syncs = 0;
+    final firstSync = Completer<ResponseBody>();
+    final oldAchievements = jsonEncode({
+      'total': 1,
+      'items': [{'name': 'Old achievement'}],
+    });
+    final newAchievements = jsonEncode({
+      'total': 2,
+      'items': [
+        {'name': 'First unlock'},
+        {'name': 'Still locked'},
+      ],
+    });
+    final game = mediaPayload({
+      'type': 'game',
+      'externalSource': 'Steam',
+      'externalId': '123',
+      'achievementsJson': oldAchievements,
+    });
+    await pumpView(tester, handler: (options) {
+      if (options.uri.path == '/api/external/games/achievements' &&
+          options.method == 'POST' &&
+          options.queryParameters['mediaId'] == 'm1') {
+        if (++syncs == 1) return firstSync.future;
+        return jsonBody({
+          ...game,
+          'achievementsJson': newAchievements,
+          'unlockedAchievements': '["First unlock"]',
+        });
+      }
+      if (options.uri.path == '/api/media/m1') return jsonBody(game);
+      return jsonBody([]);
+    });
+
+    final sync = find.byTooltip('Синхронизировать достижения со Steam');
+    expect(find.text('Old achievement'), findsOneWidget);
+    await tester.tap(sync);
+    await tester.pump();
+    expect(
+      find.descendant(of: sync, matching: find.byType(CircularProgressIndicator)),
+      findsOneWidget,
+    );
+    expect(find.text('Old achievement'), findsOneWidget);
+    await tester.tap(sync);
+
+    firstSync.complete(jsonBody({'error': 'Steam unavailable'}, 503));
+    await tester.pumpAndSettle();
+    expect(syncs, 1);
+    expect(find.text('Old achievement'), findsOneWidget);
+
+    await tester.tap(sync);
+    await tester.pumpAndSettle();
+    expect(syncs, 2);
+    expect(find.text('Old achievement'), findsNothing);
+    expect(find.text('First unlock'), findsOneWidget);
+    expect(find.text('Still locked'), findsOneWidget);
+    expect(find.byTooltip('Получено (нажмите, чтобы снять)'), findsOneWidget);
+    expect(find.byTooltip('Не получено (нажмите, чтобы отметить)'), findsOneWidget);
     await flushTimers(tester);
   });
 

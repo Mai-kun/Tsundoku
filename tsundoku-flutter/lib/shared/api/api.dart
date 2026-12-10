@@ -1619,6 +1619,15 @@ class TsundokuApi {
     );
   }
 
+  Future<MediaDetail> syncSteamAchievements(String mediaId) =>
+      requestJson<MediaDetail>(
+        '/api/external/games/achievements',
+        method: 'POST',
+        query: {'mediaId': mediaId},
+        receiveTimeout: const Duration(seconds: 20),
+        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+      );
+
   Future<List<GameRelatedItem>> getGameRelated({
     String? rawgId,
     String? mediaId,

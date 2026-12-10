@@ -405,11 +405,11 @@ List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
 /// Achievements are an external payload that only changes when the provider
 /// updates, so they are stored on the row on first fetch and replayed on every
 /// later open.
-void _persistGamePayloads(
+Future<void> _persistGamePayloads(
     ProviderContainer container,
     MediaDetail item,
     List<GameAchievementItem> achievements,
-    int total) {
+    int total) async {
   if (item.syncStatus == SyncStatus.syncing) return;
   if (item.achievementsJson != null) return;
   if (achievements.isEmpty) return;
@@ -425,10 +425,23 @@ void _persistGamePayloads(
         },
     ],
   });
-  unawaited(container
+  await container
       .read(apiClientProvider)
       .updateMedia(item.id, UpdateMediaPayload(achievementsJson: payload))
-      .then((_) {}, onError: (Object _) {}));
+      .then((_) {}, onError: (Object _) {});
+}
+
+String? _steamAchievementAppId(MediaDetail item) {
+  final id = item.externalId;
+  if (item.externalSource?.toLowerCase() == 'steam' &&
+      id != null && id.trim().isNotEmpty) {
+    return id;
+  }
+  return item.linkedSources
+      ?.where((source) => source.source.toLowerCase() == 'steam' &&
+          source.externalId.trim().isNotEmpty)
+      .firstOrNull
+      ?.externalId;
 }
 
 
@@ -555,7 +568,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   List<GameAchievementItem> _gameAchievements = const <GameAchievementItem>[];
   int _gameAchievementsTotal = 0;
   bool _gameAchievementsLoading = false;
+  int _gameAchievementsRequest = 0;
   bool _achievementsBusy = false;
+  final Set<String> _syncingAchievementIds = <String>{};
+
+  bool get _achievementsSyncing =>
+      _syncingAchievementIds.contains(widget.mediaId);
 
   String _watchedOnInput = '';
   bool _watchedOnDirty = false;
@@ -692,6 +710,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     _hasCachedMedia = false;
     _hasInitialItemFallback = false;
     _didSyncInitialMedia = false;
+    _gameAchievementsRequest++;
+    _gameAchievementsLoading = false;
+    _gameAchievements = const [];
+    _gameAchievementsTotal = 0;
 
     final cached = ref.read(mediaDetailCacheProvider).peek(widget.mediaId);
     if (cached != null && cached.syncStatus != SyncStatus.syncing) {
@@ -702,6 +724,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       _scoreValue = cached.score;
       _watchedOnInput = cached.watchedOn ?? '';
       _hasCachedMedia = true;
+      _readStoredGamePayloads(cached);
       return;
     }
 
@@ -737,7 +760,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           _related = storedRelated;
           _lastRelatedSource = item.relatedSource;
         }
-        _readStoredGamePayloads(item);
       }
     }
   }
@@ -926,7 +948,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         final parsed = jsonDecode(item.achievementsJson!);
         if (parsed is Map<String, Object?>) {
           final items = parsed['items'];
-          if (items is List && items.isNotEmpty) {
+          if (items is List) {
             _gameAchievements = items
                 .whereType<Map<String, Object?>>()
                 .map(GameAchievementItem.fromJson)
@@ -934,7 +956,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             _gameAchievementsTotal = (parsed['total'] is num)
                 ? (parsed['total'] as num).toInt()
                 : items.length;
-            hasStoredAchievements = _gameAchievements.isNotEmpty;
+            hasStoredAchievements =
+                items.isEmpty || _gameAchievements.isNotEmpty;
           }
         }
       } catch (_) {
@@ -969,8 +992,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   // Game achievements.
   // ------------------------------------------------------------------
 
-  Future<void> _loadGameAchievements(MediaItem item, {bool force = false}) async {
-    if (item.type != MediaType.game) return;
+  Future<void> _loadGameAchievements(
+    MediaDetail item, {
+    bool force = false,
+  }) async {
+    if (item.type != MediaType.game ||
+        item.id != widget.mediaId ||
+        _achievementsSyncing) {
+      return;
+    }
     if (force) _achievementsCache.invalidate(item.id);
     final cached = _achievementsCache.peek(item.id);
     if (cached != null) {
@@ -980,17 +1010,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       });
       return;
     }
+    final request = ++_gameAchievementsRequest;
+    bool isCurrent() => mounted && _gameAchievementsRequest == request;
     setState(() => _gameAchievementsLoading = true);
     try {
       // Reuse an in-flight request for the same media ID.
       final result = await _achievementsCache.load(item.id, () async {
-        final steamAppId = item.externalSource?.toLowerCase() == 'steam'
-            ? item.externalId
-            : (item is MediaDetail ? item.linkedSources : null)
-                ?.where((source) => source.source.toLowerCase() == 'steam' &&
-                    source.externalId.isNotEmpty)
-                .firstOrNull
-                ?.externalId;
+        final steamAppId = _steamAchievementAppId(item);
         final res = await ref.read(apiClientProvider).getGameAchievements(
               steamAppId: steamAppId,
               rawgId:
@@ -1004,7 +1030,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           total: res.totalCount,
         );
       });
-      if (!mounted) return;
+      if (!isCurrent()) return;
       setState(() {
         _gameAchievements = result.achievements;
         _gameAchievementsTotal = result.total;
@@ -1013,16 +1039,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       // is instant.
       final media = _media;
       if (media != null && media.id == item.id) {
-        _persistGamePayloads(_container, media, result.achievements, result.total);
+        await _persistGamePayloads(
+          _container,
+          media,
+          result.achievements,
+          result.total,
+        );
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!isCurrent()) return;
       setState(() {
         _gameAchievements = const <GameAchievementItem>[];
         _gameAchievementsTotal = 0;
       });
     } finally {
-      if (mounted) setState(() => _gameAchievementsLoading = false);
+      if (isCurrent()) setState(() => _gameAchievementsLoading = false);
     }
   }
 
@@ -2847,7 +2878,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   Future<void> _handleRefreshMetadata([bool fillMissing = false]) async {
     final target = _media;
-    if (target == null || _refreshBusy) return;
+    if (target == null || _refreshBusy || _achievementsSyncing) return;
     setState(() {
       _refreshInFlight = true;
       _refreshError = null;
@@ -3136,7 +3167,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   Future<void> _toggleAchievement(String name) async {
     final media = _media;
-    if (media == null || _achievementsBusy) return;
+    if (media == null || _achievementsBusy || _achievementsSyncing) return;
     // Match case-insensitively but persist the source spelling.
     final key = name.toLowerCase().trim();
     final nextMap = Map<String, String>.from(_unlockedAchievementNames);
@@ -3152,7 +3183,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   Future<void> _toggleAllAchievements() async {
     final media = _media;
-    if (media == null || _achievementsBusy || _gameAchievements.isEmpty) return;
+    if (media == null ||
+        _achievementsBusy ||
+        _achievementsSyncing ||
+        _gameAchievements.isEmpty) {
+      return;
+    }
 
     final nextMap = Map<String, String>.from(_unlockedAchievementNames);
 
@@ -3167,6 +3203,71 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
 
     await _saveUnlockedAchievements(media, nextMap);
+  }
+
+  Future<void> _syncSteamAchievements() async {
+    final media = _media;
+    if (media == null ||
+        media.id != widget.mediaId ||
+        _steamAchievementAppId(media) == null ||
+        _achievementsBusy ||
+        _achievementsSyncing ||
+        _gameAchievementsLoading ||
+        _refreshBusy ||
+        _isEnriching) {
+      return;
+    }
+
+    final id = media.id;
+    final container = _container;
+    final api = container.read(apiClientProvider);
+    final detailCache = container.read(mediaDetailCacheProvider);
+    bool isCurrent() =>
+        mounted &&
+        widget.mediaId == id &&
+        _media?.id == id &&
+        ref.read(apiClientProvider) == api;
+    setState(() => _syncingAchievementIds.add(id));
+
+    try {
+      final synced = await api.syncSteamAchievements(id);
+      if (container.read(apiClientProvider) != api) return;
+
+      final current = isCurrent() ? _media! : detailCache.peek(id) ?? synced;
+      final updated = _clearFields(current, const [], {
+        'achievementsJson': synced.achievementsJson,
+        'unlockedAchievements': synced.unlockedAchievements,
+      });
+      detailCache.set(id, updated);
+      _achievementsCache.invalidate(id);
+      if (!isCurrent()) return;
+
+      setState(() {
+        _media = updated;
+        _readStoredGamePayloads(updated);
+      });
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.detail.gameAchievements.syncSuccess,
+          description: _t.toast.descUpdated,
+          type: ToastType.success,
+        ),
+      );
+    } catch (error) {
+      if (!isCurrent()) return;
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.detail.gameAchievements.syncFailed,
+          description: errorMessage(error, _t.locale),
+          type: ToastType.error,
+        ),
+      );
+    } finally {
+      _syncingAchievementIds.remove(id);
+      if (mounted && widget.mediaId == id) setState(() {});
+    }
   }
 
   Future<void> _saveUnlockedAchievements(
@@ -4228,7 +4329,11 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           achievements: st._gameAchievements,
           achievementsTotal: st._gameAchievementsTotal,
           achievementsLoading: st._gameAchievementsLoading,
-          achievementsBusy: st._achievementsBusy,
+          achievementsBusy: st._achievementsBusy ||
+              st._achievementsSyncing ||
+              st._refreshBusy ||
+              st._isEnriching,
+          achievementsSyncing: st._achievementsSyncing,
           achievementsTruncated: st._achievementsTruncated,
           unlockedAchievementNames: st._unlockedAchievementNames,
           onOpenMedia: widget.state.widget.onOpenRelated,
@@ -4264,6 +4369,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           },
           onToggleAchievement: st._toggleAchievement,
           onToggleAllAchievements: st._toggleAllAchievements,
+          onSyncAchievements: _steamAchievementAppId(media) == null
+              ? null
+              : st._syncSteamAchievements,
           onChangeStatus: st._changeStatus,
         );
       case SubTab.gallery:

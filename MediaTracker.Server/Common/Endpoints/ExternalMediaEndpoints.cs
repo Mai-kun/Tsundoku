@@ -65,6 +65,13 @@ public static class ExternalMediaEndpoints
             .WithTags("Внешний поиск / External")
             .WithSummary("Список достижений игры");
 
+        group.MapPost("/games/achievements", (
+                Guid mediaId,
+                [FromServices] IGetGameAchievementsHandler handler,
+                CancellationToken ct) => handler.SyncSteamAsync(mediaId, ct).ToOk())
+            .WithTags("Внешний поиск / External")
+            .WithSummary("Синхронизация достижений игры со Steam");
+
         group.MapGet("/games/related", (
                 string? rawgId,
                 string? title,

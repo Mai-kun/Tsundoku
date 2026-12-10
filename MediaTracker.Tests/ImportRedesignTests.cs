@@ -401,21 +401,37 @@ public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public void SteamRealLocalFiles_KeepAll65CompletedGamesIncludingItTakesTwo()
+    public void SteamLocalFiles_KeepEveryCompletedGameIncludingItTakesTwo()
     {
-        const string steamId64 = "76561198361073991";
-        var localData = SteamCollectionReader.ReadLocalAccountData(steamId64);
-        if (localData.CollectionsByAppId.Count == 0) return;
+        const string steamId64 = "76561197960265729";
+        var root = Directory.CreateTempSubdirectory("tsundoku-steam-test-");
+        try
+        {
+            var config = Path.Combine(root.FullName, "userdata", "1", "config");
+            var cloud = Directory.CreateDirectory(Path.Combine(config, "cloudstorage"));
+            var appIds = Enumerable.Range(100, 64).Concat([1426210, 3862670]).ToArray();
+            var collection = JsonSerializer.Serialize(new { id = "completed", name = "Пройдено", added = appIds });
+            var storedCollections = new object[][] { ["user-collections.completed", new { value = collection }] };
+            File.WriteAllText(Path.Combine(cloud.FullName, "cloud-storage-namespace-1.json"),
+                JsonSerializer.Serialize(storedCollections));
+            File.WriteAllText(Path.Combine(config, "localconfig.vdf"), """
+                "UserLocalConfigStore"
+                {
+                    "Software" { "Valve" { "Steam" { "apps" { "1426210" { "Playtime" "818" } } } } }
+                }
+                """);
 
-        var completedIds = localData.CollectionsByAppId
-            .Where(kvp => kvp.Value == "Пройдено")
-            .Select(kvp => kvp.Key)
-            .ToList();
-
-        completedIds.Should().HaveCount(65);
-        completedIds.Should().Contain("1426210");
-        completedIds.Should().Contain("3862670");
-        localData.AppStatsByAppId.Should().ContainKey("1426210");
-        localData.AppStatsByAppId["1426210"].PlaytimeMinutes.Should().Be(818);
+            var localData = SteamCollectionReader.ReadLocalAccountData(root.FullName, steamId64);
+            var completedIds = localData.CollectionsByAppId
+                .Where(entry => entry.Value == "Пройдено")
+                .Select(entry => int.Parse(entry.Key));
+            completedIds.Should().BeEquivalentTo(appIds);
+            localData.AppStatsByAppId.Should().ContainKey("1426210");
+            localData.AppStatsByAppId["1426210"].PlaytimeMinutes.Should().Be(818);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }

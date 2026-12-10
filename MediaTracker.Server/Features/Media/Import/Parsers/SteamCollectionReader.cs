@@ -27,9 +27,11 @@ public static class SteamCollectionReader
     public static IReadOnlyDictionary<string, string> ReadLocalCollections(string? steamId64 = null) =>
         ReadLocalAccountData(steamId64).CollectionsByAppId;
 
-    public static SteamLocalAccountData ReadLocalAccountData(string? steamId64 = null)
+    public static SteamLocalAccountData ReadLocalAccountData(string? steamId64 = null) =>
+        ReadLocalAccountData(FindSteamDirectory(), steamId64);
+
+    internal static SteamLocalAccountData ReadLocalAccountData(string? steamRoot, string? steamId64)
     {
-        var steamRoot = FindSteamDirectory();
         if (string.IsNullOrWhiteSpace(steamRoot))
         {
             return new SteamLocalAccountData(

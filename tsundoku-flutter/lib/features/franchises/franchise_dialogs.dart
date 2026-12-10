@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart';
 import '../../shared/api/franchises.dart';
+import '../../shared/api/server_connections.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
@@ -24,7 +25,7 @@ Future<String?> showManualFranchiseDialog(
   if (item.franchiseId != null) return Future.value(null);
   return showDialog<String>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: true,
     builder: (_) => _ManualFranchiseDialog(item: item),
   );
 }
@@ -135,6 +136,23 @@ class _CachedRelations {
       _titles.contains(_words(item.romajiTitle).join(' '));
 }
 
+typedef _ManualFranchiseDraft = ({
+  bool existing,
+  String title,
+  bool titleEdited,
+  String itemSearch,
+  String groupSearch,
+  String? groupId,
+  Map<String, MediaItem> members,
+});
+
+final _manualFranchiseDrafts = Provider<Map<String, _ManualFranchiseDraft>>((
+  ref,
+) {
+  ref.watch(serverSessionEpochProvider);
+  return {};
+});
+
 class _ManualFranchiseDialog extends ConsumerStatefulWidget {
   final MediaItem item;
 
@@ -148,19 +166,22 @@ class _ManualFranchiseDialog extends ConsumerStatefulWidget {
 class _ManualFranchiseDialogState
     extends ConsumerState<_ManualFranchiseDialog> {
   late final _api = ref.read(apiClientProvider);
-  late var _library = _api.getAllMediaMembers();
-  final _title = TextEditingController();
-  final _itemSearch = TextEditingController();
-  final _groupSearch = TextEditingController();
-  final _selected = <String, MediaItem>{};
+  late final _drafts = ref.read(_manualFranchiseDrafts);
+  late final _draft = _drafts[widget.item.id];
+  late var _library = _loadLibrary();
+  late final _title = TextEditingController(text: _draft?.title);
+  late final _itemSearch = TextEditingController(text: _draft?.itemSearch);
+  late final _groupSearch = TextEditingController(text: _draft?.groupSearch);
+  late final _selected = <String, MediaItem>{...?_draft?.members};
   late final _seedWords = _words(widget.item.title);
   late final _seedAuthor = _words(widget.item.author).join(' ');
   var _related = _CachedRelations();
-  String? _groupId;
+  late String? _groupId = _draft?.groupId;
   String? _error;
-  bool _existing = false;
+  late bool _existing = _draft?.existing ?? false;
   bool _saving = false;
-  bool _titleEdited = false;
+  bool _libraryReady = false;
+  late bool _titleEdited = _draft?.titleEdited ?? false;
 
   @override
   void initState() {
@@ -180,6 +201,51 @@ class _ManualFranchiseDialogState
     } on Exception {
       // The title picker remains usable when the optional detail cache is unavailable.
     }
+  }
+
+  Future<List<MediaItem>> _loadLibrary() async {
+    final items = await _api.getAllMediaMembers();
+    if (!mounted) return items;
+
+    final category = _category(widget.item);
+    setState(() {
+      if (_selected.isNotEmpty) {
+        final available = {
+          for (final item in _ungrouped(items, category, {widget.item.id}))
+            item.id: item,
+        };
+        _selected.removeWhere((id, _) => !available.containsKey(id));
+        _selected.updateAll((id, _) => available[id]!);
+        _updateAutomaticTitle();
+      }
+      if (_groupId != null &&
+          !items.any(
+            (item) =>
+                item.franchiseId == _groupId && _category(item) == category,
+          )) {
+        _groupId = null;
+      }
+      _libraryReady = true;
+    });
+    return items;
+  }
+
+  void _saveDraftOnDismiss(Object? result) {
+    final id = widget.item.id;
+    if (result != null) {
+      _drafts.remove(id);
+      return;
+    }
+
+    _drafts[id] = (
+      existing: _existing,
+      title: _title.text,
+      titleEdited: _titleEdited,
+      itemSearch: _itemSearch.text,
+      groupSearch: _groupSearch.text,
+      groupId: _groupId,
+      members: Map.of(_selected),
+    );
   }
 
   @override
@@ -293,7 +359,8 @@ class _ManualFranchiseDialogState
     final t = ref.watch(tProvider);
     final labels = t.franchiseDialog;
     final theme = TsundokuTheme.of(context);
-    final enabled = _existing ? _groupId != null : _selected.isNotEmpty;
+    final enabled =
+        _libraryReady && (_existing ? _groupId != null : _selected.isNotEmpty);
     final search = _existing ? _groupSearch : _itemSearch;
     final selected = _selected.values.toList(growable: false);
     return _DialogFrame(
@@ -301,10 +368,21 @@ class _ManualFranchiseDialogState
       subtitle: widget.item.title,
       busy: _saving,
       error: _error,
+      onDismissed: _saveDraftOnDismiss,
+      leading: Tooltip(
+        message: t.common.close,
+        child: TsundokuButton(
+          variant: ButtonVariant.ghost,
+          size: ButtonSize.sm,
+          iconOnly: true,
+          disabled: _saving,
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Icon(LucideIcons.x, size: 18),
+        ),
+      ),
       width: 600,
       height: 640,
       actions: [
-        _CancelButton(disabled: _saving),
         TsundokuButton(
           variant: ButtonVariant.primary,
           disabled: !enabled,
@@ -332,8 +410,16 @@ class _ManualFranchiseDialogState
               ),
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? theme.bgHover
+                    ? Color.alphaBlend(
+                        theme.accent.withValues(alpha: .16),
+                        theme.bgSurface,
+                      )
                     : theme.bgSurface,
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? theme.textPrimary
+                    : theme.textMuted,
               ),
             ),
             segments: [
@@ -413,8 +499,7 @@ class _ManualFranchiseDialogState
                       ))
                         _itemChoice(item),
                     ],
-              onRetry: () =>
-                  setState(() => _library = _api.getAllMediaMembers()),
+              onRetry: () => setState(() => _library = _loadLibrary()),
               onSelect: (choice) {
                 if (_existing) {
                   setState(() => _groupId = choice.id);
@@ -468,7 +553,7 @@ class _EditFranchiseDialogState extends ConsumerState<_EditFranchiseDialog> {
   Future<void> _pickMembers() async {
     final selected = await showDialog<List<MediaItem>>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (_) => _MemberPicker(
         api: _api,
         category: widget.details.summary.mediaType,
@@ -967,8 +1052,10 @@ class _CancelButton extends ConsumerWidget {
 class _DialogFrame extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final Widget child;
   final List<Widget> actions;
+  final ValueChanged<Object?>? onDismissed;
   final String? error;
   final bool busy;
   final double width;
@@ -979,6 +1066,8 @@ class _DialogFrame extends StatelessWidget {
     required this.child,
     required this.actions,
     this.subtitle,
+    this.leading,
+    this.onDismissed,
     this.error,
     this.busy = false,
     this.width = 540,
@@ -990,6 +1079,9 @@ class _DialogFrame extends StatelessWidget {
     final theme = TsundokuTheme.of(context);
     return PopScope(
       canPop: !busy,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) onDismissed?.call(result);
+      },
       child: Dialog(
         insetPadding: const EdgeInsets.all(16),
         elevation: 0,
@@ -1006,19 +1098,33 @@ class _DialogFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    ?leading,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (subtitle != null)
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: theme.textMuted),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: theme.textMuted),
-                  ),
                 const SizedBox(height: 12),
                 Expanded(child: child),
                 if (error != null)

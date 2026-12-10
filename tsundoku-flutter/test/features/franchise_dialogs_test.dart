@@ -10,6 +10,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/franchises.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
@@ -133,6 +134,123 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets(
+    'group picker restores per-title drafts after backdrop and close',
+    (tester) async {
+      final article = _media('first', 'Volume 1');
+      final other = _media('other', 'Another book');
+      final adapter = _LibraryAdapter([
+        article,
+        other,
+        _media('second', 'Volume 2'),
+        _media('grouped', 'Grouped volume', franchise: 'existing'),
+      ]);
+      var anchor = article;
+      String? result;
+      await _open(tester, adapter, (context) async {
+        result = await showManualFranchiseDialog(
+          context,
+          MediaItem.fromJson(anchor),
+        );
+      });
+
+      final title = find.text('Group library items');
+      final close = find.byTooltip('Close');
+      expect(ModalRoute.of(tester.element(title))!.barrierDismissible, isTrue);
+      expect(find.text('Cancel'), findsNothing);
+      expect(
+        find.descendant(of: close, matching: find.byIcon(LucideIcons.x)),
+        findsOneWidget,
+      );
+      expect(tester.getRect(close).right, lessThan(tester.getRect(title).left));
+      expect(
+        tester.getCenter(close).dy,
+        closeTo(tester.getCenter(title).dy, 3),
+      );
+
+      final segmented = find.byType(SegmentedButton<bool>);
+      final theme = TsundokuTheme.of(tester.element(segmented));
+      final style = tester.widget<SegmentedButton<bool>>(segmented).style!;
+      expect(
+        style.foregroundColor!.resolve({WidgetState.selected}),
+        theme.textPrimary,
+      );
+      expect(style.foregroundColor!.resolve({}), theme.textMuted);
+      expect(
+        style.backgroundColor!.resolve({WidgetState.selected}),
+        isNot(style.backgroundColor!.resolve({})),
+      );
+    Color? tabColor(String label) =>
+        DefaultTextStyle.of(tester.element(find.text(label))).style.color;
+    expect(tabColor('New group'), theme.textPrimary);
+    expect(tabColor('Existing group'), theme.textMuted);
+
+      Finder input(String label) =>
+          find.widgetWithText(TsundokuTextField, label);
+      String value(String label) =>
+          tester.widget<TsundokuTextField>(input(label)).controller!.text;
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Volume 2'));
+      await tester.enterText(input('Group title'), 'My collection');
+      await tester.enterText(input('Search library titles'), 'Volume');
+      await tap(find.text('Existing group'));
+    expect(tabColor('New group'), theme.textMuted);
+    expect(tabColor('Existing group'), theme.textPrimary);
+      await tester.enterText(input('Search groups'), 'Existing');
+      await tap(find.text('Existing cycle'));
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(title, findsNothing);
+      expect(result, isNull);
+      expect(
+        adapter.requests.every((request) => request.method == 'GET'),
+        isTrue,
+      );
+
+      await tap(find.text('Open picker'));
+      expect(tester.widget<SegmentedButton<bool>>(segmented).selected, {true});
+      expect(value('Search groups'), 'Existing');
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Existing cycle'))
+            .selected,
+        isTrue,
+      );
+      await tap(find.text('New group'));
+      expect(value('Group title'), 'My collection');
+      expect(value('Search library titles'), 'Volume');
+      expect(find.widgetWithText(InputChip, 'Volume 2'), findsOneWidget);
+      await tap(close);
+      expect(title, findsNothing);
+
+      anchor = other;
+      await tap(find.text('Open picker'));
+      expect(value('Group title'), isEmpty);
+      expect(value('Search library titles'), isEmpty);
+      expect(find.widgetWithText(InputChip, 'Volume 2'), findsNothing);
+      await tap(close);
+
+      anchor = article;
+      await tap(find.text('Open picker'));
+      expect(tester.widget<SegmentedButton<bool>>(segmented).selected, {false});
+      expect(value('Group title'), 'My collection');
+      await tap(find.text('Existing group'));
+      expect(value('Search groups'), 'Existing');
+      await tap(find.text('Add to group'));
+      expect(result, 'existing');
+      await tap(find.text('Open picker'));
+      expect(tester.widget<SegmentedButton<bool>>(segmented).selected, {false});
+      expect(value('Group title'), isEmpty);
+      expect(value('Search library titles'), isEmpty);
+      expect(find.widgetWithText(InputChip, 'Volume 2'), findsNothing);
+    },
+  );
+
   testWidgets('creates a group with ungrouped peers from later pages', (
     tester,
   ) async {
@@ -173,6 +291,10 @@ void main() {
       'mediaItemIds': ['first', 'second', 'third'],
       'title': 'New cycle',
     });
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create group (1)'), findsOneWidget);
+    expect(find.text('New cycle'), findsNothing);
   });
 
   testWidgets('ranks cached and whole-word matches above other titles', (
@@ -342,6 +464,15 @@ void main() {
     await tester.tap(find.text('Add members'));
     await tester.pumpAndSettle();
     expect(find.text('Film'), findsNothing);
+    await tester.tap(find.text('Volume 4'));
+    await tester.pump();
+    final pickerRoute = ModalRoute.of(tester.element(find.text('Volume 4')));
+    expect(pickerRoute!.barrierDismissible, isTrue);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Volume 4'), findsNothing);
+    await tester.tap(find.text('Add members'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Volume 4'));
     await tester.pump();
     await tester.tap(find.text('Add'));

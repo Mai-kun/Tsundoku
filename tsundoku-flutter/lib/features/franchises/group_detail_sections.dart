@@ -1265,40 +1265,35 @@ class _GroupSynopsisPanel extends StatelessWidget {
               _pill(null, t.franchise.allParts),
             ],
           ),
-        AnimatedSize(
+        AnimatedSwitcher(
           duration: duration,
-          curve: Curves.easeInOut,
-          alignment: Alignment.topCenter,
-          child: AnimatedSwitcher(
-            duration: duration,
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topLeft,
-              children: [
-                for (final child in previous)
-                  Positioned(top: 0, left: 0, right: 0, child: child),
-                ?current,
-              ],
-            ),
-            child: Column(
-              key: ValueKey(selectedId),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                if (visible.isEmpty) Text(t.detail.previewModal.noDescription),
-                for (final part in visible) ...[
-                  if (selectedId == null && synopses.length > 1)
-                    Text(
-                      '${part.orderIndex}. ${part.title}',
-                      style: _numbers.copyWith(fontWeight: FontWeight.w600),
-                    ),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              for (final child in previous)
+                Positioned(top: 0, left: 0, right: 0, child: child),
+              ?current,
+            ],
+          ),
+          child: Column(
+            key: ValueKey(selectedId),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              if (visible.isEmpty) Text(t.detail.previewModal.noDescription),
+              for (final part in visible) ...[
+                if (selectedId == null && synopses.length > 1)
                   Text(
-                    part.synopsis?.trim().isNotEmpty == true
-                        ? part.synopsis!
-                        : t.detail.previewModal.noDescription,
+                    '${part.orderIndex}. ${part.title}',
+                    style: _numbers.copyWith(fontWeight: FontWeight.w600),
                   ),
-                ],
+                Text(
+                  part.synopsis?.trim().isNotEmpty == true
+                      ? part.synopsis!
+                      : t.detail.previewModal.noDescription,
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ],

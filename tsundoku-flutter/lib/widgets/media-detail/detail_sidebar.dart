@@ -405,8 +405,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 const SizedBox(height: 24),
                 DetailCharacteristicsPanel(
                   rows: rows,
-                  primaryTitle: widget.media.title,
-                  alternateTitles: widget.media.altTitles ?? const [],
                   genres: widget.media.genres ?? const [],
                 ),
               ],

@@ -376,7 +376,7 @@ void main() {
     expect(find.textContaining('offline'), findsOneWidget);
   });
 
-  testWidgets('жанры: чипы с genreLabel-локализацией + alt-тайтлы, без типов медиа',
+  testWidgets('характеристики: локализованные жанры без типов медиа и названий',
       (tester) async {
     await pumpSidebar(
       tester,
@@ -391,8 +391,8 @@ void main() {
     expect(find.text('Драма'), findsOneWidget);
     expect(find.text('Аниме'), findsNothing);
     expect(find.text('Book'), findsNothing);
-    expect(find.text('• Sousou no Frieren'), findsOneWidget);
-    expect(find.text('• 葬送のフリーレン'), findsOneWidget);
+    expect(find.textContaining('Sousou no Frieren'), findsNothing);
+    expect(find.textContaining('葬送のフリーレン'), findsNothing);
   });
 
   testWidgets('voice/reading combobox открывает список при вводе текста и фильтрует опции',

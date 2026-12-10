@@ -187,6 +187,7 @@ void main() {
       if (isWide) {
         expect(facts.left, greaterThan(header.right));
         expect(facts.top, closeTo(header.top, 1));
+        expect(facts.bottom, closeTo(header.bottom, 1));
         expect(facts.width / (facts.width + header.width), closeTo(0.4, 0.03));
       } else {
         expect(facts.top, greaterThan(header.bottom));
@@ -205,6 +206,150 @@ void main() {
       await flushTimers(tester);
     });
   }
+
+  testWidgets('hero facts use two columns and genres share a wrap', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      size: const Size(1800, 900),
+      handler: (options) => options.uri.path == '/api/media/m1'
+          ? jsonBody(
+              mediaPayload({
+                'genres': [
+                  'action',
+                  'drama',
+                  'horror',
+                  'mecha',
+                  'school',
+                  'sports',
+                  'fantasy',
+                ],
+                'author': 'An author with a long name joined by another author',
+              }),
+            )
+          : jsonBody(<String, Object?>{}),
+    );
+
+    final panel = find.byType(DetailCharacteristicsPanel);
+    Finder fact(String text) => find.descendant(
+      of: panel,
+      matching: find.text(text, findRichText: true),
+    );
+
+    expect(fact('Фэнтези'), findsNothing);
+    await tester.tap(find.byTooltip('+ ещё 1'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(fact('Фэнтези')).dy,
+      tester.getTopLeft(fact('Спорт')).dy,
+    );
+    expect(
+      find
+          .ancestor(of: fact('Фэнтези'), matching: find.byType(Wrap))
+          .evaluate()
+          .single,
+      find
+          .ancestor(of: fact('Спорт'), matching: find.byType(Wrap))
+          .evaluate()
+          .single,
+    );
+
+    final format = tester.getTopLeft(fact('Формат'));
+    final startDate = tester.getTopLeft(fact('Дата начала'));
+    final formatValue = tester.getTopLeft(fact('Манга'));
+    expect(startDate.dy, format.dy);
+    expect(startDate.dx, greaterThan(format.dx));
+    expect(formatValue.dx, format.dx);
+    expect(formatValue.dy, greaterThan(format.dy));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            widget.message ==
+                'An author with a long name joined by another author',
+      ),
+      findsOneWidget,
+    );
+    await flushTimers(tester);
+  });
+
+  testWidgets('the subtitle and synopsis card switch between text and titles', (
+    tester,
+  ) async {
+    final synopsis = List.filled(90, 'An adventure continues.').join(' ');
+    await pumpView(
+      tester,
+      handler: (options) => options.uri.path == '/api/media/m1'
+          ? jsonBody(
+              mediaPayload({
+                'originalTitle': 'Native title',
+                'romajiTitle': 'Romanized title',
+                'altTitles': [
+                  'frieren',
+                  'Romanized title',
+                  'Alternate title 3 / Alternate title 4, Alternate title 5',
+                  for (var i = 6; i <= 18; i++) 'Alternate title $i',
+                ],
+                'description': synopsis,
+              }),
+            )
+          : jsonBody(<String, Object?>{}),
+    );
+
+    final header = find.byType(DetailHeader);
+    final facts = find.byType(DetailCharacteristicsPanel);
+    final synopsisTab = find.text('Синопсис');
+    final titlesTab = find.text('Названия (18)');
+    final more = find.text('+ 16 ещё');
+    expect(find.text('Native title'), findsOneWidget);
+    expect(find.text('Romanized title'), findsOneWidget);
+    expect(titlesTab, findsOneWidget);
+    expect(find.text(synopsis), findsOneWidget);
+    expect(find.text('Перевести'), findsOneWidget);
+    expect(find.text('Alternate title 3'), findsNothing);
+    final collapsedHeight = tester.getSize(header).height;
+
+    await tester.tap(find.text('Читать далее'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(header).height, greaterThan(collapsedHeight));
+    expect(
+      tester.getRect(facts).bottom,
+      closeTo(tester.getRect(header).bottom, 1),
+    );
+    await tester.ensureVisible(find.text('Свернуть'));
+    await tester.tap(find.text('Свернуть'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(more);
+
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text(synopsis).hitTestable(), findsNothing);
+    expect(find.text('Перевести').hitTestable(), findsNothing);
+    expect(find.text('Alternate title 18'), findsOneWidget);
+    expect(tester.getSize(header).height, greaterThan(collapsedHeight));
+    final third = tester.getTopLeft(find.text('Alternate title 3'));
+    final fourth = tester.getTopLeft(find.text('Alternate title 4'));
+    expect(fourth.dy, third.dy);
+    expect(fourth.dx, greaterThan(third.dx));
+    expect(
+      find.descendant(of: facts, matching: find.textContaining('title')),
+      findsNothing,
+    );
+    expect(
+      tester.getRect(facts).bottom,
+      closeTo(tester.getRect(header).bottom, 1),
+    );
+
+    await tester.tap(synopsisTab);
+    await tester.pumpAndSettle();
+    expect(find.text(synopsis), findsOneWidget);
+    expect(tester.getSize(header).height, closeTo(collapsedHeight, 1));
+    await tester.tap(titlesTab);
+    await tester.pumpAndSettle();
+    expect(find.text('Alternate title 18'), findsOneWidget);
+    await flushTimers(tester);
+  });
 
   testWidgets('ошибка → error-box + retry перезагружает', (tester) async {
     var fail = true;

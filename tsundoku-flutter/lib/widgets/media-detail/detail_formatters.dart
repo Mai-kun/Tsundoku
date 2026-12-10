@@ -376,6 +376,22 @@ String? readOriginalTitle(MediaDetail item) {
   return joinOriginalTitle(item.title, item.originalTitle, item.romajiTitle);
 }
 
+/// Keeps the native and romanized titles first, followed by provider variants.
+List<String> alternativeTitles(MediaDetail item) {
+  final seen = {item.title.trim().toLowerCase(), ''};
+  final separators = RegExp(r'\s*[/,]\s*');
+  return [
+    for (final raw in [item.originalTitle, item.romajiTitle])
+      if (raw?.trim() case final title? when seen.add(title.toLowerCase()))
+        title,
+    // Older entries may contain multiple aliases in one string.
+    for (final raw in item.altTitles ?? const <String>[])
+      if (!seen.contains(raw.trim().toLowerCase()))
+        for (final title in raw.trim().split(separators))
+          if (seen.add(title.toLowerCase())) title,
+  ];
+}
+
 /// The transliterated title, for every type that stores one. Game and book
 /// have none.
 String? readRomajiTitle(MediaItem item) {

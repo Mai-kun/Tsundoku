@@ -308,6 +308,10 @@ void main() {
       );
       expect(tester.getTopLeft(characteristics).dy, tester.getTopLeft(hero).dy);
       expect(
+        tester.getBottomLeft(characteristics).dy,
+        tester.getBottomLeft(hero).dy,
+      );
+      expect(
         tester.getTopLeft(characteristics).dx,
         greaterThan(tester.getTopRight(hero).dx),
       );
@@ -315,6 +319,13 @@ void main() {
         tester.getSize(hero).width / tester.getSize(characteristics).width,
         closeTo(3 / 2, .01),
       );
+      final t = translationsFor(Locale.en);
+      Finder fact(String label) =>
+          find.descendant(of: characteristics, matching: find.text(label));
+      final format = tester.getTopLeft(fact(t.detail.formatLabel));
+      final startDate = tester.getTopLeft(fact(t.franchise.startedAt));
+      expect(startDate.dy, format.dy);
+      expect(startDate.dx, greaterThan(format.dx));
       expect(find.text('2 parts'), findsOneWidget);
       expect(find.text('Hollow Knight: Silksong'), findsWidgets);
       expect(

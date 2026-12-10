@@ -514,6 +514,7 @@ class _FranchiseGroupDetailViewState
       DetailHeroColumns(
         primary: Column(
           key: const ValueKey('franchise-hero-primary'),
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -534,14 +535,16 @@ class _FranchiseGroupDetailViewState
               ),
             ),
             const SizedBox(height: 16),
-            _GroupSynopsisPanel(
-              t: t,
-              synopses: _availableSynopses(group),
-              selectedId: _showAllSynopses ? null : _selectedSynopsisId,
-              onSelect: (id) => setState(() {
-                _showAllSynopses = id == null;
-                _selectedSynopsisId = id;
-              }),
+            Flexible(
+              child: _GroupSynopsisPanel(
+                t: t,
+                synopses: _availableSynopses(group),
+                selectedId: _showAllSynopses ? null : _selectedSynopsisId,
+                onSelect: (id) => setState(() {
+                  _showAllSynopses = id == null;
+                  _selectedSynopsisId = id;
+                }),
+              ),
             ),
           ],
         ),

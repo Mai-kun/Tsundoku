@@ -1,4 +1,4 @@
-/// Shows the title, original title, provider ratings, and expandable synopsis.
+/// Shows the title, provider ratings, and synopsis or alternate titles.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,11 +33,12 @@ class RatingBadge {
   const RatingBadge({required this.source, required this.score, this.votes});
 }
 
-class DetailHeader extends ConsumerWidget {
+class DetailHeader extends ConsumerStatefulWidget {
   final String title;
 
   /// Romaji / original title; null for types that do not carry one.
   final String? originalTitle;
+  final List<String> alternateTitles;
   final List<RatingBadge> ratings;
   final String? synopsisText;
   final bool synopsisExpanded;
@@ -51,7 +52,8 @@ class DetailHeader extends ConsumerWidget {
   const DetailHeader({
     super.key,
     required this.title,
-    required this.originalTitle,
+    this.originalTitle,
+    this.alternateTitles = const [],
     required this.ratings,
     required this.synopsisText,
     required this.synopsisExpanded,
@@ -63,11 +65,28 @@ class DetailHeader extends ConsumerWidget {
     required this.onToggleExpand,
   });
 
+  @override
+  ConsumerState<DetailHeader> createState() => _DetailHeaderState();
+}
+
+class _DetailHeaderState extends ConsumerState<DetailHeader> {
+  static const _numberStyle = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const _titleSize = 13.0;
+  static const _titleHeight = 1.35;
+  static const _titleGap = 8.0;
+
+  bool _showTitles = false;
+
   String _sourceLabel(String src, Translations t) {
     if (src.contains('anilist')) return 'AniList';
     if (src.contains('shikimori')) return 'Shikimori';
     if (src.contains('mangadex')) return 'MangaDex';
-    if (src.contains('myanimelist') || src.contains('jikan') || src.contains('mal')) {
+    if (src.contains('myanimelist') ||
+        src.contains('jikan') ||
+        src.contains('mal')) {
       return 'MAL';
     }
     if (src.contains('tmdb')) return 'TMDB';
@@ -87,44 +106,43 @@ class DetailHeader extends ConsumerWidget {
   SourceBadgeColors _sourceColors(String src) => sourceBadgeClasses(src);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-
-    final visibleRatings = ratings
-        .where((r) => !isOfflineRatingSource(r.source))
-        .toList();
-
-    final hasSynopsis = synopsisText != null && synopsisText!.isNotEmpty;
+    final titles = widget.alternateTitles;
+    final shortTitleRows = (titles.length / 2).ceil().clamp(0, 2);
+    final titleLineHeight =
+        (MediaQuery.textScalerOf(context).scale(_titleSize) * _titleHeight)
+            .ceilToDouble();
+    final minContentHeight = shortTitleRows == 0
+        ? 0.0
+        : shortTitleRows * titleLineHeight + (shortTitleRows - 1) * _titleGap;
+    final visibleRatings = widget.ratings.where(
+      (rating) => !isOfflineRatingSource(rating.source),
+    );
+    final showTitles = _showTitles && titles.isNotEmpty;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // header > h1.mt-1: title + originalTitle.
         Padding(
-          padding: const EdgeInsets.only(top: 4), // mt-1
+          padding: const EdgeInsets.only(top: 4),
           child: Text(
-            title,
+            widget.title,
             style: const TextStyle(
-              fontSize: 30, // text-3xl
-              fontWeight: FontWeight.w800, // font-extrabold
-              letterSpacing: -0.75, // tracking-tight
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.75,
               color: Colors.white,
               height: 1.2,
             ),
           ),
         ),
-        if (originalTitle != null && originalTitle!.isNotEmpty)
+        if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
           Padding(
-            padding: const EdgeInsets.only(top: 6), // mt-1.5
-            child: Text(
-              originalTitle!,
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                fontWeight: FontWeight.w500, // font-medium
-                color: th.textMuted, // text-muted
-              ),
-            ),
+            padding: const EdgeInsets.only(top: 6),
+            child: _subtitle(t, th),
           ),
         if (visibleRatings.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -143,139 +161,252 @@ class DetailHeader extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 16),
-        TsundokuPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t.detail.synopsisTitle.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w700, // font-bold
-                        letterSpacing: 0.6, // tracking-wider
-                        color: Color(0xFFCBD5E1), // text-slate-300
-                      ),
-                    ),
-                  ),
-                  if (hasSynopsis)
-                    TsundokuButton(
-                      variant: ButtonVariant.ghost,
-                      size: ButtonSize.sm,
-                      loading: translatingSynopsis,
-                      disabled: translatingSynopsis,
-                      onPressed: onToggleTranslate,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.languages,
-                              size: 15, color: th.accentSoft),
-                          const SizedBox(width: 6),
-                          Text(
-                            translatingSynopsis
-                                ? t.detail.translating
-                                : synopsisTranslated
-                                    ? t.detail.showOriginal
-                                    : t.detail.translate,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: th.accentSoft,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8), // space-y-2
-              if (hasSynopsis) ...[
-                _SynopsisText(
-                  text: synopsisTranslated && translatedSynopsis != null
-                      ? translatedSynopsis!
-                      : synopsisText!,
-                  expanded: synopsisExpanded,
-                  expandable: synopsisExpandable,
-                  th: th,
-                ),
-                const SizedBox(height: 8), // space-y-2
-                if (synopsisExpandable)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: onToggleExpand,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4), // pt-1
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+        Flexible(
+          child: TsundokuPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                _cardHeader(t, th, showTitles),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minContentHeight),
+                  child: showTitles
+                      ? Stack(
+                          alignment: AlignmentDirectional.topStart,
                           children: [
-                            Text(
-                              synopsisExpanded
-                                  ? t.detail.collapse
-                                  : t.detail.readMore,
-                              style: TextStyle(
-                                  color: th.accentSoft, fontSize: 12),
+                            // A short titles list keeps the collapsed synopsis height.
+                            Visibility(
+                              visible: false,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: _synopsis(t, th, expanded: false),
                             ),
-                            AnimatedRotation(
-                              turns: synopsisExpanded ? 0.5 : 0.0,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              child: Icon(LucideIcons.chevronDown,
-                                  size: 14, color: th.accentSoft),
-                            ),
+                            _titles(titles, th),
                           ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ] else
-                Text(
-                  t.detail.noSynopsis,
-                  style: TextStyle(
-                    fontSize: 14, // text-sm
-                    color: th.textMuted, // text-muted
-                  ),
+                        )
+                      : _synopsis(t, th, expanded: widget.synopsisExpanded),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
-}
 
-class _SynopsisText extends StatelessWidget {
-  final String text;
-  final bool expanded;
-  final bool expandable;
-  final TsundokuTheme th;
+  Widget _subtitle(Translations t, TsundokuTheme th) {
+    final titles = widget.alternateTitles;
+    final style = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      color: th.textMuted,
+    );
+    if (titles.isEmpty) return Text(widget.originalTitle!, style: style);
 
-  const _SynopsisText({
-    required this.text,
-    required this.expanded,
-    required this.expandable,
-    required this.th,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 200), // transition-[height] 200ms
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: Text(
-        text,
-        maxLines: expandable && !expanded ? 4 : null, // COLLAPSED_LINES = 4
-        overflow: expandable && !expanded
-            ? TextOverflow.ellipsis
-            : TextOverflow.visible,
-        style: TextStyle(
-          fontSize: 14, // text-sm
-          height: 1.625, // leading-relaxed
-          color: th.textSecondary, // text-[var(--color-ink-dim)]
+    return Row(
+      spacing: 8,
+      children: [
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, title) in titles.take(2).indexed) ...[
+                if (index > 0) Text(' · ', style: style),
+                Flexible(
+                  child: Tooltip(
+                    message: title,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-      ),
+        if (titles.length > 2)
+          ActionChip(
+            label: Text(
+              t.detail.altTitlesMore(count: titles.length - 2),
+              style: _numberStyle,
+            ),
+            shape: const StadiumBorder(),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _showTitles = true),
+          ),
+      ],
+    );
+  }
+
+  Widget _cardHeader(Translations t, TsundokuTheme th, bool showTitles) {
+    final titles = widget.alternateTitles;
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: titles.isEmpty
+              ? Text(
+                  t.detail.synopsisTitle.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: th.textSecondary,
+                  ),
+                )
+              : Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _tab(
+                      t.detail.synopsisTitle,
+                      selected: !showTitles,
+                      titles: false,
+                    ),
+                    _tab(
+                      t.detail.altTitlesTab(count: titles.length),
+                      selected: showTitles,
+                      titles: true,
+                    ),
+                  ],
+                ),
+        ),
+        if (widget.synopsisText?.isNotEmpty ?? false)
+          Visibility(
+            visible: !showTitles,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: TsundokuButton(
+              variant: ButtonVariant.ghost,
+              size: ButtonSize.sm,
+              loading: widget.translatingSynopsis,
+              disabled: widget.translatingSynopsis,
+              onPressed: widget.onToggleTranslate,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Icon(LucideIcons.languages, size: 15, color: th.accentSoft),
+                  Text(
+                    widget.translatingSynopsis
+                        ? t.detail.translating
+                        : widget.synopsisTranslated
+                        ? t.detail.showOriginal
+                        : t.detail.translate,
+                    style: TextStyle(fontSize: 13, color: th.accentSoft),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tab(String label, {required bool selected, required bool titles}) =>
+      ChoiceChip(
+        label: Text(
+          label,
+          style: _numberStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        selected: selected,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onSelected: (selected) {
+          if (selected) setState(() => _showTitles = titles);
+        },
+      );
+
+  Widget _synopsis(Translations t, TsundokuTheme th, {required bool expanded}) {
+    final original = widget.synopsisText;
+    if (original == null || original.isEmpty) {
+      return Text(
+        t.detail.noSynopsis,
+        style: TextStyle(fontSize: 14, color: th.textMuted),
+      );
+    }
+    final text = widget.synopsisTranslated
+        ? widget.translatedSynopsis ?? original
+        : original;
+    final collapsed = widget.synopsisExpandable && !expanded;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(
+          text,
+          maxLines: collapsed ? 4 : null,
+          overflow: collapsed ? TextOverflow.ellipsis : TextOverflow.visible,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.625,
+            color: th.textSecondary,
+          ),
+        ),
+        if (widget.synopsisExpandable)
+          IntrinsicWidth(
+            child: TsundokuButton(
+              variant: ButtonVariant.ghost,
+              size: ButtonSize.xs,
+              onPressed: widget.onToggleExpand,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Text(
+                    expanded ? t.detail.collapse : t.detail.readMore,
+                    style: TextStyle(color: th.accentSoft),
+                  ),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      LucideIcons.chevronDown,
+                      size: 14,
+                      color: th.accentSoft,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _titles(List<String> titles, TsundokuTheme th) {
+    final style = TextStyle(
+      fontSize: _titleSize,
+      height: _titleHeight,
+      color: th.textSecondary,
+    );
+    return Column(
+      spacing: _titleGap,
+      children: [
+        for (var index = 0; index < titles.length; index += 2)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Expanded(child: Text(titles[index], style: style)),
+              Expanded(
+                child: index + 1 < titles.length
+                    ? Text(titles[index + 1], style: style)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -353,8 +484,11 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                           const SizedBox(width: 6), // gap-1.5
                         ],
                         if (!known) ...[
-                          Icon(LucideIcons.star,
-                              size: 13, color: widget.colors.text),
+                          Icon(
+                            LucideIcons.star,
+                            size: 13,
+                            color: widget.colors.text,
+                          ),
                           const SizedBox(width: 6), // gap-1.5
                         ],
                         Text(
@@ -372,12 +506,12 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                           style: TextStyle(
                             fontSize: 14, // text-sm
                             fontWeight: hasScore
-                                ? FontWeight.w800 // font-extrabold
+                                ? FontWeight
+                                      .w800 // font-extrabold
                                 : FontWeight.w500, // font-medium
                             color: hasScore
                                 ? Colors.white
-                                : Colors.white
-                                    .withAlpha(102), // text-white/40
+                                : Colors.white.withAlpha(102), // text-white/40
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -402,8 +536,11 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.max,
                           children: [
-                            Icon(LucideIcons.users,
-                                size: 11, color: Colors.white),
+                            Icon(
+                              LucideIcons.users,
+                              size: 11,
+                              color: Colors.white,
+                            ),
                             const SizedBox(width: 4), // gap-1
                             Text(
                               formatVotes(rating.votes ?? 0),
@@ -435,7 +572,10 @@ class _AniListMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(size: const Size.square(14), painter: _AniListPainter(color));
+    return CustomPaint(
+      size: const Size.square(14),
+      painter: _AniListPainter(color),
+    );
   }
 }
 

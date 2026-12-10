@@ -615,19 +615,24 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DetailHeader(
-          title: media.title,
-          originalTitle: originalTitle,
-          ratings: _ratings(media),
-          synopsisText: synopsisText,
-          synopsisExpanded: _synopsisExpanded,
-          synopsisExpandable: synopsisExpandable,
-          synopsisTranslated: _isSynopsisTranslated,
-          translatedSynopsis: _translatedSynopsis,
-          translatingSynopsis: _translatingSynopsis,
-          onToggleTranslate: () => unawaited(_toggleTranslateSynopsis()),
-          onToggleExpand: () =>
-              setState(() => _synopsisExpanded = !_synopsisExpanded),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: DetailHeader(
+            title: media.title,
+            originalTitle: originalTitle,
+            ratings: _ratings(media),
+            synopsisText: synopsisText,
+            synopsisExpanded: _synopsisExpanded,
+            synopsisExpandable: synopsisExpandable,
+            synopsisTranslated: _isSynopsisTranslated,
+            translatedSynopsis: _translatedSynopsis,
+            translatingSynopsis: _translatingSynopsis,
+            onToggleTranslate: () => unawaited(_toggleTranslateSynopsis()),
+            onToggleExpand: () =>
+                setState(() => _synopsisExpanded = !_synopsisExpanded),
+          ),
         ),
         if (_loadError != null)
           Padding(

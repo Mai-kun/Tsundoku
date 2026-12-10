@@ -4163,8 +4163,10 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
       children: [
         DetailHeroColumns(
           primary: detail_header.DetailHeader(
+            key: ValueKey(('detail-header', media.id)),
             title: media.title,
-            originalTitle: st._originalTitle,
+            originalTitle: null,
+            alternateTitles: alternativeTitles(media),
             ratings: [
               for (final r in st._externalRatings)
                 detail_header.RatingBadge(
@@ -4182,9 +4184,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           ),
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),
-            rows: specRows(media, t),
-            primaryTitle: media.title,
-            alternateTitles: media.altTitles ?? const [],
+            rows: specRows(media, t)
+                .where((row) => row.label != t.detail.romajiTitle)
+                .toList(),
             genres: media.genres ?? const [],
           ),
         ),

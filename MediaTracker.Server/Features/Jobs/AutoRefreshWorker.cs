@@ -76,12 +76,14 @@ public sealed class AutoRefreshWorker(
             SELECT * FROM MediaItems
             WHERE NextAutoRefreshAt IS NOT NULL
               AND NextAutoRefreshAt <= @now
+              AND MediaType != @game
               AND ReleaseStatus != @finished
               AND Status != @dropped
             ORDER BY NextAutoRefreshAt
             LIMIT @batchSize;
             """;
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@now", DateTime.UtcNow.ToString("o")));
+        cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@game", SqliteSchemaInitializer.MediaTypes.Game));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@finished", ReleaseStatusRules.Finished));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@dropped", (int)MediaStatus.Dropped));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@batchSize", BatchSize));

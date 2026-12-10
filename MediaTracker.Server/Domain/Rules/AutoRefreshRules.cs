@@ -56,12 +56,12 @@ public static class AutoRefreshRules
     }
 
     /// <summary>
-    /// Writes the next check date onto the item. A finished release gets no further check, so the
-    /// scheduler stops picking the row up at all.
+    /// Writes the next check date onto the item. Games and finished releases cannot retain a
+    /// scheduled check.
     /// </summary>
     public static void ApplyRefreshSchedule(MediaItem item, bool hasNewContent, DateTime now)
     {
-        if (IsFinished(item))
+        if (item is VideoGame || IsFinished(item))
         {
             item.NextAutoRefreshAt = null;
             return;

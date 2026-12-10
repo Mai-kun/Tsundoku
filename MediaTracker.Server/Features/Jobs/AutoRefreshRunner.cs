@@ -31,6 +31,12 @@ public static class AutoRefreshRunner
         MediaItem item,
         CancellationToken ct)
     {
+        if (item is VideoGame)
+        {
+            item.NextAutoRefreshAt = null;
+            return new AutoRefreshOutcome(false, false);
+        }
+
         const string logTag = "[AutoRefresh]";
 
         var oldChapters = item is Manga manga ? manga.TotalChapters : null;

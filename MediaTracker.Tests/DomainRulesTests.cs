@@ -165,6 +165,27 @@ public class DomainRulesTests
     }
 
     [Fact]
+    public void AutoRefreshRules_ApplyRefreshSchedule_ClearsLegacyGameCheckWithoutSchedulingAnother()
+    {
+        var now = DateTime.UtcNow;
+        var game = new VideoGame
+        {
+            Title = "Legacy game",
+            Platform = "PC",
+            ReleaseStatus = "RELEASING",
+            NextAutoRefreshAt = now.AddDays(1),
+            LastAutoRefreshedAt = now.AddDays(-10),
+            AutoRefreshIntervalDays = 10,
+        };
+
+        AutoRefreshRules.ApplyRefreshSchedule(game, hasNewContent: true, now);
+
+        game.NextAutoRefreshAt.Should().BeNull();
+        game.LastAutoRefreshedAt.Should().Be(now.AddDays(-10));
+        game.AutoRefreshIntervalDays.Should().Be(10);
+    }
+
+    [Fact]
     public void AutoRefreshRules_ApplyRefreshSchedule_ShouldUpdateIntervalAndDates()
     {
         var now = new DateTime(2026, 3, 15, 12, 0, 0, DateTimeKind.Utc);

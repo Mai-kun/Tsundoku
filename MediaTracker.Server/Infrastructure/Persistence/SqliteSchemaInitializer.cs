@@ -25,8 +25,9 @@ public static class SqliteSchemaInitializer
     /// v5: explicit franchise confirmation and detachment of legacy auto-groups.
     /// v6: durable timestamps for completed external relation checks.
     /// v7: per-item cover blur overrides and Steam last-played timestamps.
+    /// v8: remove scheduled update checks left on game rows.
     /// </summary>
-    private const int CurrentSchemaVersion = 7;
+    private const int CurrentSchemaVersion = 8;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -186,6 +187,20 @@ public static class SqliteSchemaInitializer
 
         if (previousVersion < 3)
             await MigrateLegacyMediaAsync(connection, ct);
+
+        if (previousVersion < 8)
+        {
+            using var cleanup = connection.CreateCommand();
+            cleanup.CommandText = """
+                UPDATE MediaItems SET NextAutoRefreshAt = NULL
+                WHERE MediaType = @game AND NextAutoRefreshAt IS NOT NULL;
+                """;
+            var game = cleanup.CreateParameter();
+            game.ParameterName = "@game";
+            game.Value = MediaTypes.Game;
+            cleanup.Parameters.Add(game);
+            await cleanup.ExecuteNonQueryAsync(ct);
+        }
 
         await MigrateApiTokensColumnsAsync(connection, ct);
         await MigrateFranchisesAsync(connection, ct);

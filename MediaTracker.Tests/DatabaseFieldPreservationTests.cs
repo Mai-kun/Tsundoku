@@ -432,7 +432,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal($"Tag One {k}, Tag Two {k}", d.Tags);
         Assert.Equal($"UserPlatform {k}", d.UserPlatform);
         Assert.Equal(13, d.AutoRefreshIntervalDays);
-        Assert.Equal(T7, d.NextAutoRefreshAt);
+        Assert.Equal(e is VideoGame ? null : T7, d.NextAutoRefreshAt);
         Assert.Equal(T6, d.LastAutoRefreshedAt);
         Assert.Equal(e.PendingMatchesJson, d.PendingMatchesJson);
     }

@@ -86,6 +86,32 @@ public class ReleaseStatusRulesTests
     }
 
     [Fact]
+    public async Task Migration_ShouldClearGameChecksFromVersionSeven()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.Connection.OpenAsync();
+        await db.Database.EnsureCreatedAsync();
+        var date = DateTime.UtcNow.AddDays(2);
+        var game = new VideoGame { Title = "Legacy game", Platform = "PC", NextAutoRefreshAt = date };
+        var manga = new Manga { Title = "Ongoing manga", ReleaseStatus = "RELEASING", NextAutoRefreshAt = date };
+        await db.InsertMediaItemAsync(game);
+        await db.InsertMediaItemAsync(manga);
+
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM MediaItems WHERE MediaType = 'Game' AND NextAutoRefreshAt IS NOT NULL;";
+        Assert.Equal(0L, await command.ExecuteScalarAsync());
+        command.CommandText = "UPDATE MediaItems SET NextAutoRefreshAt = @date WHERE MediaType = 'Game'; PRAGMA user_version = 7;";
+        command.Parameters.AddWithValue("@date", date);
+        await command.ExecuteNonQueryAsync();
+        await db.Database.EnsureCreatedAsync();
+
+        command.CommandText = "SELECT MediaType FROM MediaItems WHERE NextAutoRefreshAt IS NOT NULL;";
+        Assert.Equal("Manga", await command.ExecuteScalarAsync());
+        command.CommandText = "SELECT COUNT(*) FROM MediaItems WHERE NextAutoRefreshAt IS NOT NULL;";
+        Assert.Equal(1L, await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task Migration_ShouldCanonicalizeLegacyReleasedRows()
     {
         using var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");

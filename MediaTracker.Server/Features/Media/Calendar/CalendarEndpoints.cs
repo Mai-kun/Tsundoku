@@ -233,6 +233,13 @@ public static class CalendarEndpoints
                     return Results.NotFound();
                 }
 
+                if (item is VideoGame)
+                {
+                    return Results.Problem(
+                        title: "Scheduled update checks are unavailable for games.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
                 await AutoRefreshRunner.RunAsync(db, aggregator, loggerFactory.CreateLogger("AutoRefresh"), item, ct);
 
                 return Results.Ok(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
@@ -270,11 +277,13 @@ public static class CalendarEndpoints
         cmd.CommandText = """
             SELECT * FROM MediaItems
             WHERE NextAutoRefreshAt IS NOT NULL
+              AND MediaType != @game
               AND NextAutoRefreshAt >= @start AND NextAutoRefreshAt <= @end
             ORDER BY NextAutoRefreshAt;
             """;
         cmd.Parameters.Add(new SqliteParameter("@start", windowStart.ToString("yyyy-MM-dd HH:mm:ss.fffffff")));
         cmd.Parameters.Add(new SqliteParameter("@end", windowEnd.ToString("yyyy-MM-dd HH:mm:ss.fffffff")));
+        cmd.Parameters.Add(new SqliteParameter("@game", SqliteSchemaInitializer.MediaTypes.Game));
         using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))

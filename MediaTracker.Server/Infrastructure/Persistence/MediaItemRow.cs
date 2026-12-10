@@ -209,7 +209,7 @@ public sealed class MediaItemRow
         item.ExternalRating = ExternalRating;
         item.ExternalRatingVotes = ExternalRatingVotes;
         item.ExternalRatingsJson = ExternalRatingsJson;
-        item.NextAutoRefreshAt = NextAutoRefreshAt;
+        item.NextAutoRefreshAt = item is VideoGame ? null : NextAutoRefreshAt;
         item.AutoRefreshIntervalDays = AutoRefreshIntervalDays;
         item.LastAutoRefreshedAt = LastAutoRefreshedAt;
         item.ReleaseDate = ReleaseDate;
@@ -282,7 +282,7 @@ public sealed class MediaItemRow
             ExternalRating = item.ExternalRating,
             ExternalRatingVotes = item.ExternalRatingVotes,
             ExternalRatingsJson = item.ExternalRatingsJson,
-            NextAutoRefreshAt = item.NextAutoRefreshAt,
+            NextAutoRefreshAt = item is VideoGame ? null : item.NextAutoRefreshAt,
             AutoRefreshIntervalDays = item.AutoRefreshIntervalDays,
             LastAutoRefreshedAt = item.LastAutoRefreshedAt,
             ReleaseDate = item.ReleaseDate,

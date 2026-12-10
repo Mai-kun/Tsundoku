@@ -72,6 +72,42 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
     }
 
     [Fact]
+    public async Task CalendarAndIcs_ShouldExcludeLegacyGameChecksAndKeepGameReleases()
+    {
+        var date = new DateTime(2030, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+        var game = new VideoGame { Title = "Planned game", Platform = "PC", Status = MediaStatus.Planned, ReleaseDate = date };
+        var manga = new Manga { Title = "Ongoing manga", ReleaseStatus = "RELEASING", NextAutoRefreshAt = date, AutoRefreshIntervalDays = 10 };
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.InsertMediaItemAsync(game);
+            await db.InsertMediaItemAsync(manga);
+            using var command = db.Connection.CreateCommand();
+            command.CommandText = "UPDATE MediaItems SET NextAutoRefreshAt = @date, AutoRefreshIntervalDays = 10 WHERE Id = @id;";
+            command.Parameters.AddWithValue("@id", game.Id);
+            command.Parameters.AddWithValue("@date", date);
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        const string range = "?from=2030-12-17&to=2030-12-17";
+        var schedule = await _client.GetFromJsonAsync<CalendarScheduleDto>($"/api/media/calendar{range}", JsonOptions);
+        var events = schedule!.Days.SelectMany(day => day.Items).ToList();
+        Assert.Equal("release", Assert.Single(events, e => e.MediaId == game.Id).Kind);
+        var check = Assert.Single(events, e => e.MediaId == manga.Id);
+        Assert.Equal("auto_refresh", check.Kind);
+        Assert.Contains("10", check.Details);
+
+        var ics = await _client.GetStringAsync($"/api/media/calendar/ics{range}");
+        Assert.Contains($"UID:{game.Id:D}-release-", ics);
+        Assert.DoesNotContain($"UID:{game.Id:D}-auto_refresh-", ics);
+
+        var detail = await _client.GetFromJsonAsync<JsonElement>($"/api/media/{game.Id}");
+        Assert.False(detail.TryGetProperty("nextAutoRefreshAt", out var nextCheck) && nextCheck.ValueKind != JsonValueKind.Null);
+        using var trigger = await _client.PostAsync($"/api/media/{game.Id}/auto-refresh/trigger", null);
+        Assert.Equal(HttpStatusCode.BadRequest, trigger.StatusCode);
+    }
+
+    [Fact]
     public async Task SeasonProgress_ShouldClamp_AndPromoteShowOnlyOnZeroToOne()
     {
         var seasonId = Guid.NewGuid();

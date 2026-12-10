@@ -68,12 +68,10 @@ void main() {
                   alignment: Alignment.centerLeft,
                   child: SizedBox(
                     width: 240,
-                    child: SelectionArea(
-                      child: Sidebar(
-                        activeView: activeView,
-                        onNavigate: navigated.add,
-                        onCreate: () => created += 1,
-                      ),
+                    child: Sidebar(
+                      activeView: activeView,
+                      onNavigate: navigated.add,
+                      onCreate: () => created += 1,
                     ),
                   ),
                 ),
@@ -112,7 +110,7 @@ void main() {
     expect(navigated, ['book', 'stats']);
   });
 
-  testWidgets('текст пункта использует курсор навигации внутри SelectionArea',
+  testWidgets('текст пункта использует курсор навигации',
       (tester) async {
     await pumpSidebar(tester, activeView: 'home');
     final mouse = await tester.createGesture(

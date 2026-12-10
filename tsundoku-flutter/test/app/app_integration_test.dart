@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' show SelectionArea;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
@@ -493,6 +494,7 @@ void main() {
 
     // Initially modal is not open
     expect(find.byType(SearchModal), findsNothing);
+    expect(find.byType(SelectionArea), findsNothing);
 
     final searchLabel = find.text('Поиск тайтлов');
     final labelRect = tester.getRect(searchLabel);

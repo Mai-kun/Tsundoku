@@ -124,6 +124,16 @@ void main() {
       );
     });
 
+    test('uses ordinary text outside input fields', () {
+      final violations = scanForPatterns(libFiles, [
+        (
+          'selectable non-input UI text',
+          RegExp(r'\b(?:SelectionArea|SelectableRegion|SelectableText)(?:\.rich)?\s*\('),
+        ),
+      ]);
+      expect(violations, isEmpty, reason: violations.join('\n'));
+    });
+
     test('strips media type names from genres and translates Board & Card to Russian', () {
       final t = translationsFor(Locale.ru);
       const mediaTypes = <String>[

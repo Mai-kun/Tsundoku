@@ -9,6 +9,26 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 void main() {
+  testWidgets('a read-only TsundokuTextField uses the basic mouse cursor', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTsundokuTheme(),
+      home: const Scaffold(
+        body: Center(child: TsundokuTextField(readOnly: true)),
+      ),
+    ));
+
+    final editable = find.byType(EditableText);
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(editable));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.basic,
+    );
+  });
+
   testWidgets('TsundokuTextField: renders with default 36px height, collapsed InputDecoration, and 0px inset', (tester) async {
     final controller = TextEditingController(text: 'Initial');
 

@@ -219,12 +219,16 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       _ => Alignment.centerLeft,
     };
 
+    final mouseCursor = widget.enabled && !widget.readOnly
+        ? SystemMouseCursors.text
+        : SystemMouseCursors.basic;
     final Widget field = TextField(
       controller: _effectiveController,
       focusNode: _effectiveFocusNode,
       autofocus: widget.autofocus,
       enabled: widget.enabled,
       readOnly: widget.readOnly,
+      mouseCursor: mouseCursor,
       obscureText: widget.obscureText,
       keyboardType: widget.keyboardType ??
           (widget.multiline ? TextInputType.multiline : TextInputType.text),
@@ -315,9 +319,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
               ));
 
     return MouseRegion(
-      cursor: widget.enabled
-          ? SystemMouseCursors.text
-          : SystemMouseCursors.basic,
+      cursor: mouseCursor,
       onEnter: (_) {
         if (mounted && !_isHovered) setState(() => _isHovered = true);
       },

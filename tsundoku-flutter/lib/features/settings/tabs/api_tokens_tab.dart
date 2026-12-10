@@ -612,15 +612,13 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: SelectionArea(
-                              child: Text(
-                                token.rawToken,
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF34D399),
-                                ),
+                            child: Text(
+                              token.rawToken,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF34D399),
                               ),
                             ),
                           ),

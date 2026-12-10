@@ -156,7 +156,6 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   final SmoothScrollController _detailScroll = createTsundokuScrollController();
   final List<String> _cachedViewKeys = <String>[AppViews.home];
   VoidCallback? _removeJobSettledListener;
-  String? _selectedText;
   bool _userNavigated = false;
   Map<String, String> get _routeParameters =>
       kIsWeb ? Uri.base.queryParameters : const {};
@@ -880,7 +879,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         return controller.selection.textInside(controller.text).trim();
       }
     }
-    return _selectedText?.trim() ?? '';
+    return '';
   }
 
   void _showAppContextMenu(Offset position) {
@@ -1203,39 +1202,23 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                     behavior: HitTestBehavior.opaque,
                     onSecondaryTapUp: (details) =>
                         _showAppContextMenu(details.globalPosition),
-                    child: SelectionArea(
-                      onSelectionChanged: (content) =>
-                          _selectedText = content?.plainText,
-                      contextMenuBuilder: (_, selection) {
-                        if ((_selectedText ?? '').isNotEmpty) {
-                          final anchor =
-                              selection.contextMenuAnchors.primaryAnchor;
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!mounted || !selection.mounted) return;
-                            selection.hideToolbar(false);
-                            _showAppContextMenu(anchor);
-                          });
-                        }
-                        return const SizedBox.shrink();
-                      },
-                      child: AppShell(
-                        includeGlobalOverlays: false,
-                        onListsChanged: mediaChanged,
-                        noPadding: rendered == 'settings',
-                        sidebar: Sidebar(
-                          activeView: _activeView,
-                          onNavigate: navigate,
-                          onCreate: openCreate,
-                        ),
-                        header: Header(
-                          title: title,
-                          onSearch: () => openSearch(),
-                          showSearchShortcut: _activeView != AppViews.settings,
-                          onExitClick: () =>
-                              unawaited(handleExitClick(forcePrompt: true)),
-                        ),
-                        bodyOverride: mainContent,
+                    child: AppShell(
+                      includeGlobalOverlays: false,
+                      onListsChanged: mediaChanged,
+                      noPadding: rendered == 'settings',
+                      sidebar: Sidebar(
+                        activeView: _activeView,
+                        onNavigate: navigate,
+                        onCreate: openCreate,
                       ),
+                      header: Header(
+                        title: title,
+                        onSearch: () => openSearch(),
+                        showSearchShortcut: _activeView != AppViews.settings,
+                        onExitClick: () =>
+                            unawaited(handleExitClick(forcePrompt: true)),
+                      ),
+                      bodyOverride: mainContent,
                     ),
                   ),
                 ),

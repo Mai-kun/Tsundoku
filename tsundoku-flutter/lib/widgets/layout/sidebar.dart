@@ -612,16 +612,14 @@ class _NavItemState extends State<_NavItem> {
                     if (widget.desktop) ...[
                       const SizedBox(width: 12), // lg:gap-3
                       Expanded(
-                        child: SelectionContainer.disabled(
-                          child: Text(
-                            widget.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis, // truncate
-                            style: TextStyle(
-                              fontSize: 14, // text-sm
-                              fontWeight: FontWeight.w500, // font-medium
-                              color: fg,
-                            ),
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis, // truncate
+                          style: TextStyle(
+                            fontSize: 14, // text-sm
+                            fontWeight: FontWeight.w500, // font-medium
+                            color: fg,
                           ),
                         ),
                       ),

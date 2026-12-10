@@ -2561,15 +2561,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectionArea(
-                            child: Text(
-                              _templateJson,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 11,
-                                color: Color(0xFF6EE7B7),
-                                height: 1.4,
-                              ),
+                          child: const Text(
+                            _templateJson,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: Color(0xFF6EE7B7),
+                              height: 1.4,
                             ),
                           ),
                         ),
@@ -2612,14 +2610,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               color: Colors.white.withAlpha(25),
                             ),
                           ),
-                          child: const SelectionArea(
-                            child: Text(
-                              _templateCsv,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 11,
-                                color: Color(0xFF6EE7B7),
-                              ),
+                          child: const Text(
+                            _templateCsv,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: Color(0xFF6EE7B7),
                             ),
                           ),
                         ),

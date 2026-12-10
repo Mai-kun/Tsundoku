@@ -10,10 +10,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/ui/total_badge.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
+import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -45,7 +48,7 @@ void main() {
   late StubAdapter adapter;
   var openedId = '';
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester, {String? category}) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -54,10 +57,12 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        theme: buildTsundokuTheme(),
         home: Scaffold(
           body: CustomScrollView(
             slivers: [
               HomeView(
+                selectedCategory: category,
                 refreshKey: 0,
                 onOpen: (item) => openedId = item.id,
                 onMediaChanged: () {},
@@ -217,6 +222,76 @@ void main() {
     expect(searchRect.height, 36.0);
     expect(buttonRect.height, searchRect.height);
   });
+
+  for (final (label, category) in [('Home', null), ('Library', 'book')]) {
+    testWidgets('$label toggles between six rows and all items at 36 px', (
+      tester,
+    ) async {
+      final capped = columnsForWidth(1440) * 6;
+      final total = capped + 2;
+      adapter = StubAdapter(
+        (options) => jsonBody(
+          options.path == '/api/media'
+              ? [
+                  for (var index = 0; index < total; index++)
+                    {
+                      'id': 'book-$index',
+                      'title': 'Book $index',
+                      'type': 'book',
+                      'status': 1,
+                      'createdAt': '2026-01-01T00:00:00Z',
+                    },
+                ]
+              : [],
+        ),
+      );
+      final dio = Dio()..httpClientAdapter = adapter;
+      container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
+      addTearDown(container.dispose);
+      await pumpHome(tester, category: category);
+
+      final limit = find.byKey(const ValueKey('library-row-limit'));
+      final clock = find.byIcon(LucideIcons.clock3);
+      final dice = find.byIcon(LucideIcons.dices);
+      expect(tester.getSize(limit).height, 36);
+      expect(tester.getCenter(limit).dy, tester.getCenter(clock).dy);
+      expect(tester.getCenter(limit).dy, tester.getCenter(dice).dy);
+      expect(
+        find.descendant(of: limit, matching: find.byIcon(LucideIcons.layoutGrid)),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip('Переключить лимит: 6 полных рядов / Все'),
+        findsOneWidget,
+      );
+
+      void expectMode(bool compact) {
+        expect(
+          find.descendant(
+            of: limit,
+            matching: find.text(compact ? '6 рядов' : 'Все'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<TsundokuTotalBadge>(find.byType(TsundokuTotalBadge))
+              .shown,
+          compact ? capped : total,
+        );
+      }
+
+      expectMode(category == null);
+      await tester.tap(limit);
+      await tester.pumpAndSettle();
+      expectMode(category != null);
+      await tester.tap(limit);
+      await tester.pumpAndSettle();
+      expectMode(category == null);
+    });
+  }
 
   testWidgets(
     'завершение фоновой задачи в jobsClient снимает плашку «Синхронизация» без сброса в скелетон',

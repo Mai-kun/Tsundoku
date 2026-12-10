@@ -23,7 +23,8 @@ class DetailCharacteristicsPanel extends ConsumerStatefulWidget {
     this.genres = const [],
   });
 
-  final List<SpecRow> rows;
+  /// Cells in reading order. Null reserves a column for a missing fact.
+  final List<SpecRow?> rows;
   final List<String> genres;
 
   @override
@@ -57,7 +58,7 @@ class _DetailCharacteristicsPanelState
     final hiddenGenreCount = genreChips.length - _genrePreviewLimit;
     final locale = ref.watch(i18nProvider);
     final specRows = widget.rows
-        .where((row) => row.label != t.detail.genresLabel)
+        .where((row) => row?.label != t.detail.genresLabel)
         .toList();
 
     return Column(
@@ -157,14 +158,18 @@ class _DetailCharacteristicsPanelState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 12,
                         children: [
-                          Expanded(
-                            child: _SpecCell(row: specRows[index], th: th),
-                          ),
-                          Expanded(
-                            child: index + 1 < specRows.length
-                                ? _SpecCell(row: specRows[index + 1], th: th)
-                                : const SizedBox.shrink(),
-                          ),
+                          for (final row in [
+                            specRows[index],
+                            if (index + 1 < specRows.length)
+                              specRows[index + 1]
+                            else
+                              null,
+                          ])
+                            Expanded(
+                              child: row == null
+                                  ? const SizedBox.shrink()
+                                  : _SpecCell(row: row, th: th),
+                            ),
                         ],
                       ),
                   ],

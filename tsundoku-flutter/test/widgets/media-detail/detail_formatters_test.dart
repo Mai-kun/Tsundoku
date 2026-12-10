@@ -4,6 +4,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_formatters.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 
 /// Тесты `detailFormatters.ts` → detail_formatters.dart: типы/форматы,
 /// providerLink по всем источникам, статусы релиза, прогресс, серии, specRows.
@@ -543,72 +544,83 @@ void main() {
   });
 
   group('specRows', () {
+    Iterable<SpecRow> facts(MediaItem media) =>
+        specRows(media, ruT).whereType<SpecRow>();
+
     test('book novel: главы + тома; обычная книга: страницы', () {
-      final novel = specRows(
-          item({
-            'format': 'light_novel',
-            'totalChapters': 24,
-            'totalVolumes': 4,
-            'genres': ['Фэнтези'],
-          }),
-          ruT);
+      final novel = facts(
+        item({
+          'format': 'light_novel',
+          'totalChapters': 24,
+          'totalVolumes': 4,
+          'genres': ['Фэнтези'],
+        }),
+      );
       final labels = novel.map((r) => r.label).toList();
       expect(labels, contains('Главы'));
       expect(labels, contains('Тома'));
       expect(novel.firstWhere((r) => r.label == 'Тома').value, '4');
-      final pages = specRows(
-          item({'totalPages': 500, 'genres': ['Фэнтези']}), ruT);
+      final pages = facts(
+        item({
+          'totalPages': 500,
+          'genres': ['Фэнтези'],
+        }),
+      );
       expect(pages.firstWhere((r) => r.label == 'Страницы').value, '500 стр.');
     });
 
     test('movie: продолжительность + студия + ромадзи только у аниме', () {
-      final rows = specRows(
-          item({
-            'type': 'movie',
-            'durationMinutes': 126,
-            'studio': 'Warner',
-            'genres': ['Драма'],
-          }),
-          ruT);
-      expect(rows.firstWhere((r) => r.label == 'Хронометраж').value,
-          '126 мин.');
-      expect(rows.firstWhere((r) => r.label == 'Студия').value, 'Warner');
-      final animeTv = specRows(
-          item({
-            'type': 'tvshow',
-            'isAnime': true,
-            'romajiTitle': 'Shingeki',
-            'genres': [],
-          }),
-          ruT);
+      final rows = facts(
+        item({
+          'type': 'movie',
+          'durationMinutes': 126,
+          'studio': 'Warner',
+          'genres': ['Драма'],
+        }),
+      );
       expect(
-          animeTv.any((r) => r.label == 'Название на ромадзи'), isTrue);
+        rows.firstWhere((r) => r.label == 'Хронометраж').value,
+        '126 мин.',
+      );
+      expect(rows.firstWhere((r) => r.label == 'Студия').value, 'Warner');
+      final animeTv = facts(
+        item({
+          'type': 'tvshow',
+          'isAnime': true,
+          'romajiTitle': 'Shingeki',
+          'genres': [],
+        }),
+      );
+      expect(animeTv.any((r) => r.label == 'Название на ромадзи'), isTrue);
     });
 
-    test('источник + lineage: importSource отличается → строка показывается',
-        () {
-      final rows = specRows(
-          item({
-            'externalSource': 'shikimori',
-            'importSource': 'anilist',
-          }),
-          ruT);
-      final sourceRow = rows.last;
-      expect(sourceRow.label, 'Источник данных');
-      expect(sourceRow.importSource, 'anilist');
-      // Совпадающий importSource скрыт.
-      final same = specRows(
+    test(
+      'источник + lineage: importSource отличается → строка показывается',
+      () {
+        final rows = facts(
+          item({'externalSource': 'shikimori', 'importSource': 'anilist'}),
+        );
+        final sourceRow = rows.firstWhere(
+          (row) => row.label == ruT.detail.source,
+        );
+        expect(sourceRow.label, 'Источник данных');
+        expect(sourceRow.importSource, 'anilist');
+        // Совпадающий importSource скрыт.
+        final same = facts(
           item({'externalSource': 'shikimori', 'importSource': 'Shikimori'}),
-          ruT);
-      expect(same.last.importSource, isNull);
-    });
+        );
+        expect(
+          same.firstWhere((row) => row.label == ruT.detail.source).importSource,
+          isNull,
+        );
+      },
+    );
 
     test('жанры: строка-JSON и запятые нормализуются, пустые → —', () {
-      final rows = specRows(
-          item({'genres': '["Фэнтези","Драма"]'}), ruT);
+      final rows = facts(item({'genres': '["Фэнтези","Драма"]'}));
       final genreRow = rows.firstWhere((r) => r.label == 'Жанры');
       expect(genreRow.badges, ['Фэнтези', 'Драма']);
-      final empty = specRows(item(), ruT);
+      final empty = facts(item());
       expect(empty.firstWhere((r) => r.label == 'Жанры').value, '—');
     });
   });

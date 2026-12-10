@@ -5,21 +5,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
-import '../../shared/ui/button.dart';
 import '../../shared/ui/panel.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
+import 'detail_synopsis_tab.dart';
 
 class DetailSynopsisPanel extends StatelessWidget {
   const DetailSynopsisPanel({
     super.key,
     required this.header,
     required this.body,
-    this.spacing = 8,
+    this.footer,
   });
 
   final Widget header;
   final Widget body;
-  final double spacing;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => TsundokuPanel(
@@ -29,10 +29,18 @@ class DetailSynopsisPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: spacing,
         children: [
           header,
+          const SizedBox(height: 18),
           Flexible(child: body),
+          if (footer case final footer?)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: footer,
+              ),
+            ),
         ],
       ),
     ),
@@ -61,8 +69,7 @@ class DetailSynopsisBody extends StatefulWidget {
   final String expandLabel;
   final Widget content;
   final double previewHeight;
-  final Widget Function(Widget body, Widget Function(bool compact)? toggle)
-  builder;
+  final Widget Function(Widget body, Widget? toggle) builder;
 
   /// A short preview for grouped content that exceeds the full viewport.
   final Widget? overflowPreview;
@@ -131,7 +138,6 @@ class _DetailSynopsisBodyState extends State<DetailSynopsisBody> {
     final chevron = Icon(
       _expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
       size: 14,
-      color: theme.accentSoft,
     );
     final fitHeight = widget.overflowPreview == null
         ? _previewHeight
@@ -176,33 +182,23 @@ class _DetailSynopsisBodyState extends State<DetailSynopsisBody> {
     return widget.builder(
       body,
       _hasMore
-          ? (compact) {
-              final button = Semantics(
-                expanded: _expanded,
-                child: TsundokuButton(
-                  variant: ButtonVariant.ghost,
-                  size: ButtonSize.xs,
-                  iconOnly: compact,
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                  child: compact
-                      ? chevron
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            Text(
-                              toggleLabel,
-                              style: TextStyle(color: theme.accentSoft),
-                            ),
-                            chevron,
-                          ],
-                        ),
+          ? Semantics(
+              expanded: _expanded,
+              child: TextButton(
+                style: DetailSynopsisTabs.buttonStyle(
+                  theme,
+                  foregroundColor: theme.accentSoft,
+                  minimumSize: const Size(0, 24),
+                  fontSize: 12,
                 ),
-              );
-              return compact
-                  ? Tooltip(message: toggleLabel, child: button)
-                  : button;
-            }
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [Text(toggleLabel), chevron],
+                ),
+              ),
+            )
           : null,
     );
   }

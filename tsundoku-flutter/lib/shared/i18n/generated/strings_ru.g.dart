@@ -1571,10 +1571,11 @@ class _Translations$home$ru extends Translations$home$en {
 	@override String get groupNone => 'Без группировки';
 	@override String get grouping => 'Группировка';
 
-	/// Toggle chip showing all items instead of capping at 3 rows
+	/// Toggle showing all items instead of capping at six rows
 	@override String get limitAll => 'Все';
 
-	@override String get limitTooltip => 'Переключить лимит: 3 полных ряда / Все';
+	@override String get limitRows => '6 рядов';
+	@override String get limitTooltip => 'Переключить лимит: 6 полных рядов / Все';
 	@override String get randomEmpty => 'Нет тайтлов для выбора — измените фильтры';
 	@override String get randomPick => 'Случайный тайтл';
 
@@ -5899,7 +5900,8 @@ extension on TranslationsRu {
 			'home.groupNone' => 'Без группировки',
 			'home.grouping' => 'Группировка',
 			'home.limitAll' => 'Все',
-			'home.limitTooltip' => 'Переключить лимит: 3 полных ряда / Все',
+			'home.limitRows' => '6 рядов',
+			'home.limitTooltip' => 'Переключить лимит: 6 полных рядов / Все',
 			'home.randomEmpty' => 'Нет тайтлов для выбора — измените фильтры',
 			'home.randomPick' => 'Случайный тайтл',
 			'home.randomPickToast' => ({required String title}) => 'Выбор пал на: ${title} 🎲',
@@ -5976,9 +5978,9 @@ extension on TranslationsRu {
 			'importModal.importing' => 'Импорт…',
 			'importModal.importingStatus' => 'Импортируем...',
 			'importModal.instantCollector' => 'Мгновенный сборщик закладок',
-			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
 			'importModal.instantCollectorTitle' => 'Сбор закладок за 1 секунду прямо из браузера',
 			'importModal.invalidFile' => 'Формат файла не поддерживается для этого источника.',
 			'importModal.linkCopied' => 'Ссылка скопирована!',
@@ -6490,9 +6492,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'Этот ПК (localhost) работает без токена, любые другие устройства требуют токен.',
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'Все внешние подключения (LAN и Интернет)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Локальный ПК и домашняя сеть Wi-Fi (LAN) работают без токена, подключения из интернета требуют токен.',
-			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Только публичные IP (Интернет)',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Только публичные IP (Интернет)',
 			'settingsModal.apiTokens.policySavedToast' => 'Политика доступа обновлена',
 			'settingsModal.apiTokens.policyTitle' => 'Режим проверки токенов (Требовать токен)',
 			'settingsModal.apiTokens.revokeButton' => 'Отозвать',
@@ -7004,9 +7006,9 @@ extension on TranslationsRu {
 			'stats.scopeCompleted' => '✓ Только завершённые',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'Сериалы',
-			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ), 
 			_ => null,
 		} ?? switch (path) {
+			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ),
 			'stats.tabSummary' => 'Сводка',
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.comparisonDivider' => 'и',

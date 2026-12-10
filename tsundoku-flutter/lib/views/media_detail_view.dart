@@ -4231,7 +4231,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),
             rows: specRows(media, t)
-                .where((row) => row.label != t.detail.romajiTitle)
+                .where((row) => row?.label != t.detail.romajiTitle)
                 .toList(),
             genres: media.genres ?? const [],
           ),

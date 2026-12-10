@@ -2766,13 +2766,16 @@ class Translations$home$en {
 	/// en: 'Grouping'
 	String get grouping => 'Grouping';
 
-	/// Toggle chip showing all items instead of capping at 3 rows
+	/// Toggle showing all items instead of capping at six rows
 	///
 	/// en: 'All'
 	String get limitAll => 'All';
 
-	/// en: 'Toggle limit: 3 full rows / All'
-	String get limitTooltip => 'Toggle limit: 3 full rows / All';
+	/// en: '6 rows'
+	String get limitRows => '6 rows';
+
+	/// en: 'Toggle limit: 6 full rows / All'
+	String get limitTooltip => 'Toggle limit: 6 full rows / All';
 
 	/// en: 'Nothing to pick from — adjust the filters'
 	String get randomEmpty => 'Nothing to pick from — adjust the filters';
@@ -10263,7 +10266,8 @@ extension on Translations {
 			'home.groupNone' => 'No grouping',
 			'home.grouping' => 'Grouping',
 			'home.limitAll' => 'All',
-			'home.limitTooltip' => 'Toggle limit: 3 full rows / All',
+			'home.limitRows' => '6 rows',
+			'home.limitTooltip' => 'Toggle limit: 6 full rows / All',
 			'home.randomEmpty' => 'Nothing to pick from — adjust the filters',
 			'home.randomPick' => 'Random title',
 			'home.randomPickToast' => ({required String title}) => 'Selected: ${title} 🎲',
@@ -10340,9 +10344,9 @@ extension on Translations {
 			'importModal.importing' => 'Importing…',
 			'importModal.importingStatus' => 'Importing...',
 			'importModal.instantCollector' => 'Instant bookmark collector',
-			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
 			'importModal.instantCollectorTitle' => '1-second bookmarks export directly from your browser',
 			'importModal.invalidFile' => 'This file format is not supported for this source.',
 			'importModal.linkCopied' => 'Link copied!',
@@ -10854,9 +10858,9 @@ extension on Translations {
 			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'This PC (localhost) works without a token; all other devices require a token.',
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'All external connections (LAN & Internet)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.',
-			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Public IPs only (Internet)',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Public IPs only (Internet)',
 			'settingsModal.apiTokens.policySavedToast' => 'Access policy updated',
 			'settingsModal.apiTokens.policyTitle' => 'Token Check Mode (Require Token)',
 			'settingsModal.apiTokens.revokeButton' => 'Revoke',
@@ -11368,9 +11372,9 @@ extension on Translations {
 			'stats.scopeCompleted' => 'Completed only',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'TV shows',
-			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ), 
 			_ => null,
 		} ?? switch (path) {
+			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ),
 			'stats.tabSummary' => 'Summary',
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.comparisonDivider' => 'vs',

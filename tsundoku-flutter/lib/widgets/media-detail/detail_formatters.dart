@@ -621,191 +621,144 @@ List<String> _parseGenresList(Object? genres) {
   return const [];
 }
 
-List<SpecRow> specRows(MediaItem item, Translations t) {
+List<SpecRow?> specRows(MediaItem item, Translations t) {
   final empty = t.detailModal.valueEmpty;
-  final rows = <SpecRow>[
-    SpecRow(label: t.detail.formatLabel, value: formatLabel(item, t)),
-  ];
-
-  if (item.type == MediaType.game) {
-    rows.add(SpecRow(
-      label: t.detail.releaseDateLabel,
-      value: formatReleaseDate(item, t),
-    ));
-    rows.add(SpecRow(
-      label: t.status.label,
-      value: releaseStatusLabel(item, t),
-    ));
-    final tagsValue = (item.tags ?? const <String>[]).join(', ').trim();
-    rows.add(SpecRow(
-      label: t.mediaDetailUi.tags,
-      value: tagsValue.isNotEmpty ? tagsValue : '—',
-    ));
-  } else if (item.type == MediaType.movie || item.type == MediaType.book) {
-    // A film and a book are released once: the "start / end" pair was a
-    // series-shaped row pair shown on items that cannot have an end, so one
-    // row reads as an unfinished run.
-    rows.add(SpecRow(
-      label: item.type == MediaType.movie
-          ? t.detail.releaseDateLabel
-          : t.mediaDetailUi.publicationDate,
-      value: formatReleaseDate(item, t),
-    ));
-
-    // Ignore stale ongoing provider statuses for released films and books.
-    final isOngoing =
-        item.releaseStatus == 'RELEASING' || item.releaseStatus == 'releasing';
-    if (!isOngoing || !_hasAlreadyReleased(item)) {
-      rows.add(SpecRow(
-        label: t.status.label,
-        value: releaseStatusLabel(item, t),
-      ));
-    }
-  } else {
-    rows.add(SpecRow(
-      label: t.detail.startDateLabel,
-      value: formatReleaseDate(item, t),
-    ));
-    rows.add(SpecRow(
-      label: t.detail.endDateLabel,
-      value: formatReleaseDate(item, t,
-          explicitDate: item.endDate, isEndDate: true),
-    ));
-    rows.add(SpecRow(
-      label: t.status.label,
-      value: releaseStatusLabel(item, t),
-    ));
-  }
-
-  switch (item.type) {
-    // Totals only: the current progress lives in the main progress card, a
-    // "0 / 12" repeat next to it read as a second, competing counter.
-    case MediaType.tvshow:
-      rows.add(SpecRow(
-        label: t.detail.episodesLabel,
-        value: t.card.episodesTotal(total: item.totalEpisodesCount ?? 0),
-      ));
-      break;
-    case MediaType.book:
-      final isNovel =
-          item.format == 'light_novel' || item.format == 'web_novel';
-      if (isNovel) {
-        final totalChapters = item.totalChapters;
-        final totalVolumes = item.totalVolumes;
-        rows.add(SpecRow(
-          label: t.detail.chaptersLabel,
-          value: t.card.chaptersTotal(total: totalChapters ?? 0),
-        ));
-        if (totalVolumes != null && totalVolumes > 0) {
-          rows.add(SpecRow(
-            label: t.detail.volumesLabel,
-            value: '$totalVolumes',
-          ));
-        }
-      } else {
-        rows.add(SpecRow(
-          label: t.detail.pagesLabel,
-          value: t.card.pagesTotal(total: item.totalPages ?? 0),
-        ));
-      }
-      break;
-    case MediaType.manga:
-      final chapters = mangaChapterProgress(item);
-      rows.add(SpecRow(
-        label: t.detail.chaptersLabel,
-        value: t.card.chaptersTotal(total: chapters.total ?? 0),
-      ));
-
-      // Volume metadata is only present on MediaDetail.
-      final vols = item is MediaDetail ? item.volumes : null;
-      final totalVols = item.totalVolumes ?? vols?.length;
-      rows.add(SpecRow(
-        label: t.detail.volumesLabel,
-        value: totalVols != null && totalVols > 0 ? '$totalVols' : '—',
-      ));
-      break;
-    case MediaType.game:
-      // Playtime is shown in the dedicated progress panel.
-      break;
-    case MediaType.movie:
-      break;
-  }
-
-  if (item.type == MediaType.movie || item.type == MediaType.tvshow) {
-    final durationMinutes = item.durationMinutes ?? 0;
-    final duration = durationMinutes > 0
-        ? item.type == MediaType.movie
-            ? t.card.movie(minutes: durationMinutes)
-            : t.detail.minutesPerEpisodeValue(minutes: durationMinutes)
-        : empty;
-    rows.add(SpecRow(label: t.detail.durationLabel, value: duration));
-  }
-
-  switch (item.type) {
-    case MediaType.tvshow:
-    case MediaType.movie:
-      rows.add(SpecRow(
-        label: t.detailModal.studio,
-        value: item.studio?.isNotEmpty ?? false ? item.studio! : empty,
-      ));
-      // A romaji title only means something for anime; a live-action show or
-      // film has an original title, not a romanized one, so showing the row
-      // there is just noise.
-      if (isAnime(item) && (item.romajiTitle?.isNotEmpty ?? false)) {
-        rows.add(SpecRow(
-          label: t.detail.romajiTitle,
-          value: item.romajiTitle!,
-        ));
-      }
-      break;
-    case MediaType.book:
-    case MediaType.manga:
-      rows.add(SpecRow(
-        label: t.detailModal.author,
-        value: item.author?.isNotEmpty ?? false ? item.author! : empty,
-      ));
-      // A romaji title only means something for anime; see the comment above.
-      if (item.type == MediaType.manga &&
-          (item.romajiTitle?.isNotEmpty ?? false)) {
-        rows.add(SpecRow(
-          label: t.detail.romajiTitle,
-          value: item.romajiTitle!,
-        ));
-      }
-      break;
-    case MediaType.game:
-      rows.add(SpecRow(
-        label: t.detailModal.platform,
-        value: item.platform?.isNotEmpty ?? false ? item.platform! : empty,
-      ));
-      break;
-  }
-
-  final genreList = formatGenresList(_parseGenresList(item.genres), t, t.locale);
-  rows.add(SpecRow(
-    label: t.detail.genresLabel,
-    value: genreList.isNotEmpty ? genreList.join(', ') : '—',
-    badges: genreList.isNotEmpty ? genreList : null,
-  ));
+  final singleRelease =
+      item.type == MediaType.movie || item.type == MediaType.book;
+  final isOngoing = item.releaseStatus?.toUpperCase() == 'RELEASING';
+  final showStatus = !(singleRelease && isOngoing && _hasAlreadyReleased(item));
+  final releaseDate = formatReleaseDate(item, t);
+  final durationMinutes = item.durationMinutes ?? 0;
+  final duration = SpecRow(
+    label: t.detail.durationLabel,
+    value: durationMinutes <= 0
+        ? empty
+        : item.type == MediaType.movie
+        ? t.card.movie(minutes: durationMinutes)
+        : t.detail.minutesPerEpisodeValue(minutes: durationMinutes),
+  );
+  final isNovel = item.format == 'light_novel' || item.format == 'web_novel';
+  final tags = (item.tags ?? const <String>[]).join(', ').trim();
+  final volumeCount =
+      item.totalVolumes ?? (item is MediaDetail ? item.volumes?.length : null);
+  final volumes = SpecRow(
+    label: t.detail.volumesLabel,
+    value: volumeCount != null && volumeCount > 0 ? '$volumeCount' : empty,
+  );
 
   final link = providerLink(item, t);
   final primarySource = primaryLinkedSource(item)?.source;
-  final targetSource = link?.name ??
-      (primarySource ?? item.externalSource ?? dataSource(item));
+  final targetSource =
+      link?.name ?? primarySource ?? item.externalSource ?? dataSource(item);
   final importSrc = item.importSource?.trim();
-  final showLineage = (importSrc?.isNotEmpty ?? false) &&
+  final showLineage =
+      (importSrc?.isNotEmpty ?? false) &&
       (item.externalSource?.isNotEmpty ?? false) &&
       importSrc!.toLowerCase() != item.externalSource!.toLowerCase() &&
       importSrc.toLowerCase() != targetSource.toLowerCase();
 
-  rows.add(SpecRow(
-    label: t.detail.source,
-    value: targetSource,
-    href: link?.url,
-    importSource: showLineage ? importSrc : null,
-  ));
+  final genreList = formatGenresList(
+    _parseGenresList(item.genres),
+    t,
+    t.locale,
+  );
+  final romaji = item.romajiTitle;
 
-  return rows;
+  return [
+    SpecRow(label: t.detail.formatLabel, value: formatLabel(item, t)),
+    // Released films and books can retain a stale ongoing status from a provider.
+    showStatus
+        ? SpecRow(label: t.status.label, value: releaseStatusLabel(item, t))
+        : null,
+    switch (item.type) {
+      MediaType.book => SpecRow(
+        label: t.mediaDetailUi.publicationDate,
+        value: releaseDate,
+      ),
+      MediaType.game || MediaType.movie => SpecRow(
+        label: t.detail.releaseDateLabel,
+        value: releaseDate,
+      ),
+      MediaType.manga || MediaType.tvshow => SpecRow(
+        label: t.detail.startDateLabel,
+        value: releaseDate,
+      ),
+    },
+    switch (item.type) {
+      MediaType.movie => duration,
+      MediaType.game => SpecRow(
+        label: t.mediaDetailUi.tags,
+        value: tags.isNotEmpty ? tags : empty,
+      ),
+      MediaType.book =>
+        isNovel
+            ? null
+            : SpecRow(
+                label: t.detail.pagesLabel,
+                value: t.card.pagesTotal(total: item.totalPages ?? 0),
+              ),
+      MediaType.manga || MediaType.tvshow => SpecRow(
+        label: t.detail.endDateLabel,
+        value: formatReleaseDate(
+          item,
+          t,
+          explicitDate: item.endDate,
+          isEndDate: true,
+        ),
+      ),
+    },
+    // The characteristics show totals. Current progress stays in its own card.
+    if (item.type == MediaType.tvshow) ...[
+      SpecRow(
+        label: t.detail.episodesLabel,
+        value: t.card.episodesTotal(total: item.totalEpisodesCount ?? 0),
+      ),
+      duration,
+    ],
+    if (item.type == MediaType.manga ||
+        (item.type == MediaType.book && isNovel)) ...[
+      volumes,
+      SpecRow(
+        label: t.detail.chaptersLabel,
+        value: t.card.chaptersTotal(
+          total:
+              (item.type == MediaType.manga
+                  ? mangaChapterProgress(item).total
+                  : item.totalChapters) ??
+              0,
+        ),
+      ),
+    ],
+    switch (item.type) {
+      MediaType.tvshow || MediaType.movie => SpecRow(
+        label: t.detailModal.studio,
+        value: item.studio?.isNotEmpty ?? false ? item.studio! : empty,
+      ),
+      MediaType.book || MediaType.manga => SpecRow(
+        label: t.detailModal.author,
+        value: item.author?.isNotEmpty ?? false ? item.author! : empty,
+      ),
+      MediaType.game => SpecRow(
+        label: t.detailModal.platform,
+        value: item.platform?.isNotEmpty ?? false ? item.platform! : empty,
+      ),
+    },
+    SpecRow(
+      label: t.detail.source,
+      value: targetSource,
+      href: link?.url,
+      importSource: showLineage ? importSrc : null,
+    ),
+    if ((isAnime(item) || item.type == MediaType.manga) &&
+        romaji != null &&
+        romaji.isNotEmpty)
+      SpecRow(label: t.detail.romajiTitle, value: romaji),
+    SpecRow(
+      label: t.detail.genresLabel,
+      value: genreList.isNotEmpty ? genreList.join(', ') : '—',
+      badges: genreList.isNotEmpty ? genreList : null,
+    ),
+  ];
 }
 
 /// Interpret dates without a time component as midnight UTC.

@@ -69,6 +69,8 @@ class HomeView extends ConsumerStatefulWidget {
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
+  static const _compactRows = 6;
+
   late List<MediaItem> _items = homeCache.peek(homeKey) ?? const [];
   late bool _loading = homeCache.peek(homeKey) == null;
   Object? _loadError;
@@ -318,7 +320,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final compact = widget.selectedCategory == null
         ? _compactHome
         : _compactCategory;
-    final limit = compact ? columns * 6 : null;
+    final limit = compact ? columns * _compactRows : null;
     final viewKey = (
       _items,
       _search,
@@ -380,7 +382,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
             ),
             onSearchChange: _updateSearch,
-            footer: _tools(t, th, limit),
+            footer: _tools(t, th, compact),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -677,7 +679,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return groups;
   }
 
-  Widget _tools(Translations t, TsundokuTheme th, int? limit) =>
+  Widget _tools(Translations t, TsundokuTheme th, bool compact) =>
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -735,7 +737,27 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
           Tooltip(
             message: t.home.limitTooltip,
-            child: TextButton(
+            child: TextButton.icon(
+              key: const ValueKey('library-row-limit'),
+              style: TextButton.styleFrom(
+                backgroundColor: th.bgElevated,
+                foregroundColor: th.textPrimary,
+                iconColor: th.textMuted,
+                iconSize: 16,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                side: BorderSide(color: Colors.white.withAlpha(26)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               onPressed: () => setState(() {
                 if (widget.selectedCategory == null) {
                   _compactHome = !_compactHome;
@@ -743,13 +765,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   _compactCategory = !_compactCategory;
                 }
               }),
-              child: Text(
-                limit?.toString() ?? t.home.limitAll,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
+              icon: const Icon(LucideIcons.layoutGrid),
+              label: Text(compact ? t.home.limitRows : t.home.limitAll),
             ),
           ),
         if (_search.trim().isNotEmpty)

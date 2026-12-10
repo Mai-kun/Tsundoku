@@ -78,6 +78,58 @@ void main() {
     expect(find.text('СИНОПСИС'), findsOneWidget);
   });
 
+  testWidgets('synopsis text has a top gap and actions hover without a fill', (
+    tester,
+  ) async {
+    final synopsis = 'Длинное описание синопсиса. ' * 60;
+    await pumpHeader(
+      tester,
+      alternateTitles: ['First title', 'Second title', 'Third title'],
+      synopsis: synopsis,
+    );
+    final translate = find.text('Перевести');
+    final toggle = find.text('Читать далее');
+    final body = find.byKey(const ValueKey('detail-synopsis-body'));
+    final underline = find.byKey(const ValueKey('synopsis-tab-underline'));
+
+    expect(
+      tester.getTopLeft(body).dy - tester.getBottomLeft(underline).dy,
+      inInclusiveRange(16, 20),
+    );
+    expect(
+      tester.getBottomLeft(translate).dy,
+      lessThan(tester.getTopLeft(body).dy),
+    );
+    expect(
+      tester.getTopLeft(toggle).dy,
+      greaterThan(tester.getBottomLeft(body).dy),
+    );
+    expect(tester.getTopLeft(toggle).dx, tester.getTopLeft(body).dx);
+
+    const hover = {WidgetState.hovered};
+    for (final finder in [find.text('Названия (3)'), translate, toggle]) {
+      final style = tester
+          .element(finder)
+          .findAncestorWidgetOfExactType<TextButton>()!
+          .style!;
+      expect(
+        style.foregroundColor!.resolve(hover),
+        isNot(style.foregroundColor!.resolve({})),
+      );
+      expect(style.backgroundColor!.resolve(hover), Colors.transparent);
+      expect(style.overlayColor!.resolve(hover), Colors.transparent);
+    }
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final collapse = find.text('Свернуть');
+    expect(
+      tester.getTopLeft(collapse).dy,
+      greaterThan(tester.getBottomLeft(body).dy),
+    );
+    expect(tester.getTopLeft(collapse).dx, tester.getTopLeft(body).dx);
+  });
+
   testWidgets('короткий синопсис → без кнопки разворота', (tester) async {
     await pumpHeader(tester, synopsis: 'Короткое описание');
     expect(find.textContaining('Читать далее'), findsNothing);
@@ -109,6 +161,11 @@ void main() {
     expect(titleStyle?.fontWeight, FontWeight.w500);
 
     final indicator = find.byKey(const ValueKey('synopsis-tab-underline'));
+    expect(
+      tester.getRect(indicator).top -
+          tester.getRect(find.text('Синопсис')).bottom,
+      greaterThanOrEqualTo(10),
+    );
     final start = tester.getTopLeft(indicator).dx;
     await tester.tap(titleTab);
     await tester.pump();
@@ -120,6 +177,10 @@ void main() {
     expect(moving, greaterThan(start));
     expect(moving, lessThan(end));
     expect(tester.getRect(titleTab), titleRect);
+    expect(
+      tester.getRect(indicator).top - tester.getRect(titleTab).bottom,
+      greaterThanOrEqualTo(10),
+    );
   });
 
   testWidgets('the outgoing synopsis cannot take focus during a tab switch', (
@@ -165,7 +226,7 @@ void main() {
       final height = tester.getSize(header).height;
       expect(tester.getSize(find.text('Second title')).width, greaterThan(0));
       if (synopsis != null) {
-        expect(find.byTooltip('Читать далее').hitTestable(), findsOneWidget);
+        expect(find.text('Читать далее').hitTestable(), findsOneWidget);
         expect(find.byTooltip('Перевести').hitTestable(), findsOneWidget);
       }
 

@@ -467,6 +467,9 @@ void main() {
                   'supernatural',
                 ],
                 'author': 'An author with a long name joined by another author',
+                'externalSource': 'mangadex',
+                'totalVolumes': 4,
+                'totalChapters': 88,
               }),
             )
           : jsonBody(<String, Object?>{}),
@@ -504,10 +507,22 @@ void main() {
     expect(lastGenre, findsNothing);
 
     final format = tester.getTopLeft(fact('Формат'));
-    final startDate = tester.getTopLeft(fact('Дата начала'));
     final formatValue = tester.getTopLeft(fact('Манга'));
-    expect(startDate.dy, format.dy);
-    expect(startDate.dx, greaterThan(format.dx));
+    var previousRow = double.negativeInfinity;
+    for (final (leftLabel, rightLabel) in [
+      ('Формат', 'Статус'),
+      ('Дата начала', 'Дата окончания'),
+      ('Тома', 'Главы'),
+      ('Автор', 'Источник данных'),
+    ]) {
+      final left = tester.getTopLeft(fact(leftLabel));
+      final right = tester.getTopLeft(fact(rightLabel));
+      expect(right.dy, left.dy);
+      expect(left.dx, format.dx);
+      expect(right.dx, greaterThan(left.dx));
+      expect(left.dy, greaterThan(previousRow));
+      previousRow = left.dy;
+    }
     expect(formatValue.dx, format.dx);
     expect(formatValue.dy, greaterThan(format.dy));
     expect(
@@ -565,12 +580,12 @@ void main() {
 
     final readMore = find.text('Читать далее');
     expect(
-      tester.getCenter(readMore).dy,
-      closeTo(tester.getCenter(synopsisTab).dy, 1),
+      tester.getTopLeft(readMore).dy,
+      greaterThan(tester.getBottomLeft(body).dy),
     );
     expect(
       tester.getTopLeft(readMore).dx,
-      greaterThan(tester.getTopLeft(synopsisTab).dx),
+      closeTo(tester.getTopLeft(body).dx, 1),
     );
     await tester.tap(readMore);
     await tester.pumpAndSettle();

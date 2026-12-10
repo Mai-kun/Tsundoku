@@ -25,6 +25,7 @@ class _GroupAdapter implements HttpClientAdapter {
     this.includeStaff = true,
     this.hollowKnight = false,
     this.mixedUnits = false,
+    this.volumeSeries = false,
     this.genres,
     this.synopsisCount = 2,
     this.secondSynopsis = 'Second synopsis',
@@ -34,6 +35,7 @@ class _GroupAdapter implements HttpClientAdapter {
   final bool includeStaff;
   final bool hollowKnight;
   final bool mixedUnits;
+  final bool volumeSeries;
   final List<String>? genres;
   final int synopsisCount;
   final String secondSynopsis;
@@ -123,7 +125,8 @@ class _GroupAdapter implements HttpClientAdapter {
       'primaryCoverMediaId': primary,
       'completionStatus': 1,
       'releaseStatus': 'RELEASING',
-      if (!hollowKnight) 'totalPages': 250,
+      if (!hollowKnight && !volumeSeries) 'totalPages': 250,
+      if (volumeSeries) 'totalChapters': 88,
       'sumCurrent': hollowKnight ? 123 : 100 + progress,
       'userRating': 10,
       'genres': genres ?? [hollowKnight ? 'adventure' : 'fantasy'],
@@ -226,6 +229,7 @@ class _GroupAdapter implements HttpClientAdapter {
         'status': 2,
         'createdAt': '2026-01-01T00:00:00Z',
         'franchiseId': 'group-1',
+        if (volumeSeries) ...{'totalVolumes': 4, 'externalSource': 'MangaDex'},
       },
       {
         'id': 'book-2',
@@ -234,6 +238,7 @@ class _GroupAdapter implements HttpClientAdapter {
         'status': 1,
         'createdAt': '2026-01-01T00:00:00Z',
         'franchiseId': 'group-1',
+        if (volumeSeries) ...{'totalVolumes': 3, 'externalSource': 'mangadex'},
       },
     ],
     'externalRatings': [
@@ -490,6 +495,40 @@ void main() {
   });
 
   testWidgets(
+    'pairs the franchise metadata and derives volumes and sources from members',
+    (tester) async {
+      await _pumpGroup(tester, _GroupAdapter(volumeSeries: true));
+
+      final panel = find.byKey(
+        const ValueKey('franchise-hero-characteristics'),
+      );
+      final t = translationsFor(Locale.en);
+      Finder fact(String label) =>
+          find.descendant(of: panel, matching: find.text(label));
+
+      final first = tester.getTopLeft(fact(t.detail.formatLabel));
+      var previousRow = double.negativeInfinity;
+      for (final (leftLabel, rightLabel) in [
+        (t.detail.formatLabel, t.franchise.releaseStatus),
+        (t.franchise.startedAt, t.franchise.completedAt),
+        (t.detail.volumesLabel, t.detail.chaptersLabel),
+        (t.franchise.authors, t.detail.source),
+      ]) {
+        final left = tester.getTopLeft(fact(leftLabel));
+        final right = tester.getTopLeft(fact(rightLabel));
+        expect(right.dy, left.dy);
+        expect(left.dx, first.dx);
+        expect(right.dx, greaterThan(left.dx));
+        expect(left.dy, greaterThan(previousRow));
+        previousRow = left.dy;
+      }
+      expect(fact('7'), findsOneWidget);
+      expect(fact('88'), findsOneWidget);
+      expect(fact('MangaDex'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'aligns the franchise detail hero, pins the sidebar, and uses wide action rows',
     (tester) async {
       await _pumpGroup(
@@ -537,9 +576,15 @@ void main() {
       Finder fact(String label) =>
           find.descendant(of: characteristics, matching: find.text(label));
       final format = tester.getTopLeft(fact(t.detail.formatLabel));
+      final status = tester.getTopLeft(fact(t.franchise.releaseStatus));
       final startDate = tester.getTopLeft(fact(t.franchise.startedAt));
-      expect(startDate.dy, format.dy);
-      expect(startDate.dx, greaterThan(format.dx));
+      final endDate = tester.getTopLeft(fact(t.franchise.completedAt));
+      expect(status.dy, format.dy);
+      expect(status.dx, greaterThan(format.dx));
+      expect(startDate.dy, greaterThan(format.dy));
+      expect(startDate.dx, format.dx);
+      expect(endDate.dy, startDate.dy);
+      expect(endDate.dx, status.dx);
       expect(find.text('2 parts'), findsOneWidget);
       expect(find.text('Hollow Knight: Silksong'), findsWidgets);
       expect(

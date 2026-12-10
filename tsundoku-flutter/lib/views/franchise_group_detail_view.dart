@@ -531,7 +531,7 @@ class _FranchiseGroupDetailViewState
         ),
         characteristics: KeyedSubtree(
           key: const ValueKey('franchise-hero-characteristics'),
-          child: _GroupCharacteristics(t: t, summary: group.summary),
+          child: _GroupCharacteristics(t: t, group: group),
         ),
       ),
       const SizedBox(height: 12),

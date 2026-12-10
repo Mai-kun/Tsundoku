@@ -163,7 +163,16 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                 MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
             content: _synopsis(t, th),
             builder: (synopsis, toggle) => DetailSynopsisPanel(
-              header: _cardHeader(t, th, showTitles, toggle),
+              header: _cardHeader(t, th, showTitles),
+              footer: toggle == null
+                  ? null
+                  : Visibility(
+                      visible: !showTitles,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: toggle,
+                    ),
               body: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: minContentHeight),
                 child: AnimatedSize(
@@ -250,12 +259,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
   }
 
-  Widget _cardHeader(
-    Translations t,
-    TsundokuTheme th,
-    bool showTitles,
-    Widget Function(bool compact)? toggle,
-  ) {
+  Widget _cardHeader(Translations t, TsundokuTheme th, bool showTitles) {
     final titles = widget.alternateTitles;
     final label = titles.isEmpty
         ? Text(
@@ -288,57 +292,69 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         : widget.synopsisTranslated
         ? t.detail.showOriginal
         : t.detail.translate;
-    final translateIcon = Icon(
-      LucideIcons.languages,
-      size: 15,
-      color: th.accentSoft,
-    );
+    final translateIcon = widget.translatingSynopsis
+        ? SizedBox.square(
+            dimension: 15,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: th.textMuted,
+            ),
+          )
+        : const Icon(LucideIcons.languages, size: 15);
     // A fixed header height lets the hero measure its intrinsic height while
     // the row adapts to the width left by the adjacent characteristics card.
-    final headerHeight = math.max(
-      ButtonGeometry.sm.height,
-      MediaQuery.textScalerOf(context).scale(14) + 18,
-    );
+    final underlineSpacing = titles.isEmpty
+        ? 0.0
+        : DetailSynopsisTabs.underlineSpacing;
+    final actionPadding = EdgeInsets.only(bottom: underlineSpacing);
+    final headerHeight =
+        math.max(
+          ButtonGeometry.sm.height,
+          MediaQuery.textScalerOf(context).scale(14) + 18,
+        ) +
+        underlineSpacing;
     return SizedBox(
       height: headerHeight,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 400;
-          final translate = TsundokuButton(
-            variant: ButtonVariant.ghost,
-            size: ButtonSize.sm,
-            iconOnly: compact,
-            loading: widget.translatingSynopsis,
-            disabled: widget.translatingSynopsis,
-            onPressed: widget.onToggleTranslate,
+          final translate = TextButton(
+            style: DetailSynopsisTabs.buttonStyle(
+              th,
+              foregroundColor: th.accentSoft,
+              padding: compact
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: Size.square(ButtonGeometry.sm.height),
+              fontSize: 13,
+            ),
+            onPressed: widget.translatingSynopsis
+                ? null
+                : widget.onToggleTranslate,
             child: compact
                 ? translateIcon
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 6,
-                    children: [
-                      translateIcon,
-                      Text(
-                        translateLabel,
-                        style: TextStyle(fontSize: 13, color: th.accentSoft),
-                      ),
-                    ],
+                    children: [translateIcon, Text(translateLabel)],
                   ),
           );
           return Row(
             spacing: 8,
             children: [
               Expanded(child: label),
-              Visibility(
-                visible: !showTitles,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: compact
-                    ? Tooltip(message: translateLabel, child: translate)
-                    : translate,
+              Padding(
+                padding: actionPadding,
+                child: Visibility(
+                  visible: !showTitles,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: compact
+                      ? Tooltip(message: translateLabel, child: translate)
+                      : translate,
+                ),
               ),
-              if (!showTitles) ?toggle?.call(compact),
             ],
           );
         },

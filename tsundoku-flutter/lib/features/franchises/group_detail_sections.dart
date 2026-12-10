@@ -825,13 +825,14 @@ String? _groupReleaseLabel(String releaseStatus, Translations t) =>
     };
 
 class _GroupCharacteristics extends StatelessWidget {
-  const _GroupCharacteristics({required this.t, required this.summary});
+  const _GroupCharacteristics({required this.t, required this.group});
 
   final Translations t;
-  final FranchiseSummary summary;
+  final FranchiseDetails group;
 
   @override
   Widget build(BuildContext context) {
+    final summary = group.summary;
     final type = _mediaTypeLabel(summary.mediaType, t);
     final formats = [
       for (final format in summary.formats)
@@ -839,32 +840,71 @@ class _GroupCharacteristics extends StatelessWidget {
                 t['detail.mangaFormats.$format'] as String?) ??
             format,
     ];
-    final facts = [
-      (
-        t.detail.formatLabel,
-        [type, ...formats.where((format) => format != type)].join(' · '),
-      ),
-      (t.franchise.startedAt, detail.formatDate(summary.startedAt, t)),
-      (t.franchise.completedAt, detail.formatDate(summary.completedAt, t)),
-      (
-        t.franchise.releaseStatus,
-        _groupReleaseLabel(summary.releaseStatus, t) ?? '—',
-      ),
-      if (summary.totalEpisodes > 0)
-        (t.detail.episodesLabel, '${summary.totalEpisodes}'),
-      if (summary.totalChapters > 0)
-        (t.detail.chaptersLabel, '${summary.totalChapters}'),
-      if (summary.totalPages > 0)
-        (t.detail.pagesLabel, '${summary.totalPages}'),
-      if (summary.mediaType == 'game' && summary.sumCurrent > 0)
-        (t.detail.hoursLabel, _groupHours(summary.sumCurrent, t)),
-      if (summary.authors.isNotEmpty)
-        (t.franchise.authors, summary.authors.join(' · ')),
-    ];
+    var volumeTotal = 0;
+    final sources = <String, String>{};
+    for (final member in group.members) {
+      if (member.totalVolumes case final total? when total > 0) {
+        volumeTotal += total;
+      }
+      final source = member.externalSource?.trim();
+      if (source != null && source.isNotEmpty) {
+        sources.putIfAbsent(
+          source.toLowerCase(),
+          () => detail.providerLink(member, t)?.name ?? source,
+        );
+      }
+    }
+    SpecRow? count(String label, int value) =>
+        value > 0 ? SpecRow(label: label, value: '$value') : null;
+
+    final volumes = count(t.detail.volumesLabel, volumeTotal);
+    final chapters = count(t.detail.chaptersLabel, summary.totalChapters);
+    final episodes = count(t.detail.episodesLabel, summary.totalEpisodes);
+    final pages = count(t.detail.pagesLabel, summary.totalPages);
+    final author = summary.authors.isEmpty
+        ? null
+        : SpecRow(
+            label: t.franchise.authors,
+            value: summary.authors.join(' · '),
+          );
+    final source = sources.isEmpty
+        ? null
+        : SpecRow(label: t.detail.source, value: sources.values.join(' · '));
     return DetailCharacteristicsPanel(
       genres: summary.genres,
       rows: [
-        for (final (label, value) in facts) SpecRow(label: label, value: value),
+        SpecRow(
+          label: t.detail.formatLabel,
+          value: [
+            type,
+            ...formats.where((format) => format != type),
+          ].join(' · '),
+        ),
+        SpecRow(
+          label: t.franchise.releaseStatus,
+          value: _groupReleaseLabel(summary.releaseStatus, t) ?? '—',
+        ),
+        SpecRow(
+          label: t.franchise.startedAt,
+          value: detail.formatDate(summary.startedAt, t),
+        ),
+        SpecRow(
+          label: t.franchise.completedAt,
+          value: detail.formatDate(summary.completedAt, t),
+        ),
+        if (volumes != null || chapters != null) ...[volumes, chapters],
+        if (episodes != null || pages != null) ...[
+          episodes ?? pages,
+          if (episodes != null) pages else null,
+        ],
+        if (summary.mediaType == 'game' && summary.sumCurrent > 0) ...[
+          SpecRow(
+            label: t.detail.hoursLabel,
+            value: _groupHours(summary.sumCurrent, t),
+          ),
+          null,
+        ],
+        if (author != null || source != null) ...[author, source],
       ],
     );
   }
@@ -1382,7 +1422,6 @@ class _GroupSynopsisPanel extends StatelessWidget {
         ],
       ),
       builder: (body, toggle) => DetailSynopsisPanel(
-        spacing: 12,
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
@@ -1395,7 +1434,7 @@ class _GroupSynopsisPanel extends StatelessWidget {
                   Expanded(
                     child: _GroupSectionLabel(title: t.detail.synopsisTitle),
                   ),
-                  ?toggle?.call(false),
+                  ?toggle,
                 ],
               ),
             ),

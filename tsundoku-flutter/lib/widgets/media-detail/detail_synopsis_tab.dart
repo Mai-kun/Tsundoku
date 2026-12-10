@@ -13,7 +13,8 @@ class DetailSynopsisTabs extends StatelessWidget {
     required this.onSelect,
   });
 
-  static const _padding = EdgeInsets.fromLTRB(8, 6, 8, 8);
+  static const underlineSpacing = 6.0;
+  static const _padding = EdgeInsets.fromLTRB(8, 6, 8, 8 + underlineSpacing);
   static const _gap = 6.0;
   static const _style = TextStyle(
     fontFamily: 'Inter',
@@ -29,19 +30,34 @@ class DetailSynopsisTabs extends StatelessWidget {
 
   static ButtonStyle buttonStyle(
     TsundokuTheme theme, {
-    bool selected = false,
+    Color? foregroundColor,
     EdgeInsetsGeometry padding = EdgeInsets.zero,
+    Size minimumSize = Size.zero,
     double? fontSize,
-  }) => TextButton.styleFrom(
-    foregroundColor: selected ? theme.textPrimary : theme.textMuted,
-    backgroundColor: Colors.transparent,
-    overlayColor: theme.textMuted,
-    splashFactory: NoSplash.splashFactory,
-    padding: padding,
-    minimumSize: Size.zero,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    textStyle: _style.copyWith(fontSize: fontSize),
-  );
+  }) {
+    final foreground = WidgetStateProperty.resolveWith<Color>((states) {
+      if (states.contains(WidgetState.disabled)) return theme.textMuted;
+      if (states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused) ||
+          states.contains(WidgetState.pressed)) {
+        return foregroundColor == theme.textPrimary
+            ? theme.accentSoft
+            : theme.textPrimary;
+      }
+      return foregroundColor ?? theme.textMuted;
+    });
+    return ButtonStyle(
+      foregroundColor: foreground,
+      iconColor: foreground,
+      backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      padding: WidgetStatePropertyAll(padding),
+      minimumSize: WidgetStatePropertyAll(minimumSize),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: WidgetStatePropertyAll(_style.copyWith(fontSize: fontSize)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +105,9 @@ class DetailSynopsisTabs extends StatelessWidget {
                       child: TextButton(
                         style: buttonStyle(
                           theme,
-                          selected: index == selectedIndex,
+                          foregroundColor: index == selectedIndex
+                              ? theme.textPrimary
+                              : null,
                           padding: _padding,
                         ),
                         onPressed: () => onSelect(index),

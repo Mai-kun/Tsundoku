@@ -55,7 +55,7 @@ class ToastOptions {
   final String description;
   final ToastType? type;
 
-  /// Auto-dismiss delay; 0 disables the timer and the countdown bar.
+  /// Auto-dismiss delay. A value of 0 disables the countdown.
   final int? durationMs;
 
   /// Standard "OK" button — confirm and close.

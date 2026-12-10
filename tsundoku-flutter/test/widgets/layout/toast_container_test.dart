@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/layout/toast_container.dart';
 
@@ -163,27 +164,121 @@ void main() {
     expect(closed, 0); // onClose зарезервирован за X (1-в-1)
   });
 
-  testWidgets('expand: клик по шеврону → описание + подписанные кнопки',
-      (tester) async {
-    container.read(toastStoreProvider.notifier).show(ToastOptions(
-          title: 'Развёрнутый',
-          description: 'Длинное описание действия',
-          durationMs: 10000,
-          showOk: true,
-          undo: () {},
-        ));
+  testWidgets('expand: клик по шеврону → описание + подписанные кнопки', (
+    tester,
+  ) async {
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: 'Развёрнутый',
+            description: 'Длинное описание действия',
+            durationMs: 10000,
+            showOk: true,
+            undo: () {},
+          ),
+        );
     await pumpToasts(tester);
 
-    // До разворота описание скрыто (AnimatedSize), компактные кнопки видны.
-    expect(find.byIcon(LucideIcons.chevronDown), findsOneWidget);
-    await tester.tap(find.byIcon(LucideIcons.chevronDown));
+    final status = find.byIcon(LucideIcons.circleCheck);
+    final expand = find.byIcon(LucideIcons.chevronDown);
+    final collapse = find.byIcon(LucideIcons.chevronUp);
+    expect(tester.getRect(status).overlaps(tester.getRect(expand)), isFalse);
+    expect(find.byTooltip('Развернуть'), findsOneWidget);
+    expect(collapse, findsNothing);
+    expect(find.text('Длинное описание действия'), findsNothing);
+    await tester.tap(expand);
     await tester.pumpAndSettle();
 
     expect(find.text('Длинное описание действия'), findsOneWidget);
     // Подписанные кнопки в футере.
     expect(find.text('Ок'), findsOneWidget);
     expect(find.text('Откатить'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.chevronUp), findsOneWidget);
+    expect(tester.getRect(status).overlaps(tester.getRect(collapse)), isFalse);
+    expect(find.byTooltip('Свернуть'), findsOneWidget);
+    expect(expand, findsNothing);
+    await tester.tap(collapse);
+    await tester.pumpAndSettle();
+
+    expect(expand, findsOneWidget);
+    expect(find.text('Длинное описание действия'), findsNothing);
+  });
+
+  testWidgets('countdown paints a rounded perimeter and pauses on hover', (
+    tester,
+  ) async {
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          const ToastOptions(
+            title: 'Операция завершена',
+            description: 'Подробности',
+            type: ToastType.error,
+            durationMs: 2000,
+          ),
+        );
+    await pumpToasts(tester);
+
+    final title = find.text('Операция завершена');
+    final border = find.ancestor(
+      of: title,
+      matching: find.descendant(
+        of: find.byType(ToastContainer),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is CustomPaint && widget.foregroundPainter != null,
+        ),
+      ),
+    );
+    expect(border, findsOneWidget);
+    expect(
+      find.descendant(of: border, matching: find.byType(FractionallySizedBox)),
+      findsNothing,
+    );
+
+    final size = tester.getSize(border);
+    final theme = TsundokuTheme.of(tester.element(border));
+    List<(Path, Paint)> strokes() {
+      final canvas = TestRecordingCanvas();
+      tester.widget<CustomPaint>(border).foregroundPainter!.paint(canvas, size);
+      return canvas.invocations
+          .map((invocation) => invocation.invocation)
+          .where((invocation) => invocation.memberName == #drawPath)
+          .map((invocation) {
+            final [path as Path, paint as Paint] =
+                invocation.positionalArguments;
+            return (path, paint);
+          })
+          .toList();
+    }
+
+    double length(Path path) => path.computeMetrics().single.length;
+
+    final [(outline, trackPaint), (fullProgress, progressPaint)] = strokes();
+    final bounds = outline.getBounds();
+    expect(bounds.inflate(trackPaint.strokeWidth / 2), Offset.zero & size);
+    final outlineLength = length(outline);
+    expect(outlineLength, lessThan(2 * (bounds.width + bounds.height)));
+    expect(length(fullProgress), closeTo(outlineLength, .001));
+    expect(trackPaint.style, PaintingStyle.stroke);
+    expect(trackPaint.color.toARGB32(), theme.borderStrong.toARGB32());
+    expect(progressPaint.style, PaintingStyle.stroke);
+    expect(progressPaint.color.toARGB32(), theme.dangerText.toARGB32());
+
+    await tester.pump(const Duration(milliseconds: 400));
+    final partialLength = length(strokes().last.$1);
+    expect(partialLength, lessThan(outlineLength));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(title));
+    addTearDown(mouse.removePointer);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(length(strokes().last.$1), partialLength);
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(length(strokes().last.$1), partialLength);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(length(strokes().last.$1), lessThan(partialLength));
   });
 
   testWidgets('несколько тостов — стек до 5 (MAX_TOASTS)', (tester) async {

@@ -10,6 +10,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_theme.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/toast.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
@@ -36,9 +38,7 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   final Set<String> _expanded = <String>{};
   final Set<String> _hovered = <String>{};
 
-  // ---------- JS-driven countdown (pause on hover, 1s grace on leave) ----------
-  // The bar and the auto-dismiss share one periodic clock: pausing freezes the
-  // bar exactly where it is and delays the dismissal by the same amount.
+  // The border and auto-dismiss share one clock, including the hover pause.
 
   final Map<String, _TimerState> _timers = <String, _TimerState>{};
   final Map<String, ValueNotifier<double>> _progressNotifiers =
@@ -129,17 +129,13 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   }
 
   void _enterCard(ToastItem toast) {
-    setState(() {
-      _hovered.add(toast.id);
-    });
+    _hovered.add(toast.id);
     final timer = _timers[toast.id];
     if (timer != null) timer.grace = null; // return cancels pending resume
   }
 
   void _leaveCard(ToastItem toast) {
-    setState(() {
-      _hovered.remove(toast.id);
-    });
+    _hovered.remove(toast.id);
     final timer = _timers[toast.id];
     // While expanded the clock stays frozen; otherwise hold exactly 1s.
     if (timer != null && !_expanded.contains(toast.id)) {
@@ -205,7 +201,6 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
                   toast: toast,
                   t: t,
                   isExpanded: _expanded.contains(toast.id),
-                  isHovered: _hovered.contains(toast.id),
                   progressListenable: _progressNotifiers[toast.id],
                   hasButtons: _hasButtons(toast),
                   onEnter: () => _enterCard(toast),
@@ -222,81 +217,6 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   }
 }
 
-class _ToastTypeStyle {
-  final Color badgeBg;
-  final Color badgeBorder;
-  final Color text;
-  final Color bar;
-
-  const _ToastTypeStyle({
-    required this.badgeBg,
-    required this.badgeBorder,
-    required this.text,
-    required this.bar,
-  });
-
-  static const _ToastTypeStyle error = _ToastTypeStyle(
-    badgeBg: Color(0x26F43F5E), // bg-rose-500/15
-    badgeBorder: Color(0x4DF43F5E), // border-rose-500/30
-    text: Color(0xFFFB7185), // text-rose-400
-    bar: Color(0xE6FB7185), // bg-rose-400/90
-  );
-
-  static const _ToastTypeStyle success = _ToastTypeStyle(
-    badgeBg: Color(0x2610B981), // bg-emerald-500/15
-    badgeBorder: Color(0x4D10B981), // border-emerald-500/30
-    text: Color(0xFF34D399), // text-emerald-400
-    bar: Color(0xE634D399), // bg-emerald-400/90
-  );
-
-  static const _ToastTypeStyle warning = _ToastTypeStyle(
-    badgeBg: Color(0x26F59E0B), // bg-amber-500/15
-    badgeBorder: Color(0x4DF59E0B), // border-amber-500/30
-    text: Color(0xFFFBBF24), // text-amber-400
-    bar: Color(0xE6FBBF24), // bg-amber-400/90
-  );
-
-  static const _ToastTypeStyle info = _ToastTypeStyle(
-    badgeBg: Color(0x260EA5E9), // bg-sky-500/15
-    badgeBorder: Color(0x4D0EA5E9), // border-sky-500/30
-    text: Color(0xFF38BDF8), // text-sky-400
-    bar: Color(0xE638BDF8), // bg-sky-400/90
-  );
-
-  static _ToastTypeStyle of(ToastType type) {
-    switch (type) {
-      case ToastType.error:
-        return error;
-      case ToastType.success:
-        return success;
-      case ToastType.warning:
-        return warning;
-      case ToastType.info:
-        return info;
-    }
-  }
-
-  IconData get icon {
-    switch (_currentType) {
-      case ToastType.error:
-        return LucideIcons.circleAlert;
-      case ToastType.success:
-        return LucideIcons.circleCheck;
-      case ToastType.warning:
-        return LucideIcons.triangleAlert;
-      case ToastType.info:
-        return LucideIcons.info;
-    }
-  }
-
-  ToastType get _currentType {
-    if (identical(this, error)) return ToastType.error;
-    if (identical(this, success)) return ToastType.success;
-    if (identical(this, warning)) return ToastType.warning;
-    return ToastType.info;
-  }
-}
-
 IconData? _actionIcon(String actionId) {
   switch (actionId) {
     case 'keepStatus':
@@ -310,7 +230,6 @@ class _ToastCard extends StatelessWidget {
   final ToastItem toast;
   final Translations t;
   final bool isExpanded;
-  final bool isHovered;
   final ValueListenable<double>? progressListenable;
   final bool hasButtons;
   final VoidCallback onEnter;
@@ -324,7 +243,6 @@ class _ToastCard extends StatelessWidget {
     required this.toast,
     required this.t,
     required this.isExpanded,
-    required this.isHovered,
     required this.progressListenable,
     required this.hasButtons,
     required this.onEnter,
@@ -336,178 +254,131 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _ToastTypeStyle.of(toast.type);
-    final showChevron = isHovered || isExpanded;
+    final theme = TsundokuTheme.of(context);
+    final (accent, statusIcon) = switch (toast.type) {
+      ToastType.error => (theme.dangerText, LucideIcons.circleAlert),
+      ToastType.success => (
+        TsundokuPalette.successLine,
+        LucideIcons.circleCheck,
+      ),
+      ToastType.warning => (theme.warningText, LucideIcons.triangleAlert),
+      ToastType.info => (theme.accentSoft, LucideIcons.info),
+    };
+    final headerButtonStyle = IconButton.styleFrom(
+      foregroundColor: theme.textSecondary,
+      overlayColor: theme.bgHover,
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(24),
+      maximumSize: const Size.square(24),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      splashFactory: NoSplash.splashFactory,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: MouseRegion(
         onEnter: (_) => onEnter(),
         onExit: (_) => onLeave(),
-        child: Container(
-          padding: const EdgeInsets.all(14), // p-3.5
-          decoration: BoxDecoration(
-            color: const Color(0xF2151A26), // bg-[#151a26]/95
-            borderRadius: BorderRadius.circular(12), // rounded-xl
-            border: Border.all(color: Colors.white.withAlpha(26)), // white/10
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x80000000),
-                offset: Offset(0, 25),
-                blurRadius: 50,
-                spreadRadius: -12,
-              ),
-              BoxShadow(
-                color: Color(0x66000000),
-                offset: Offset(0, 8),
-                blurRadius: 20,
-                spreadRadius: -6,
-              ),
-            ],
+        child: CustomPaint(
+          foregroundPainter: _ToastBorderPainter(
+            track: theme.borderStrong,
+            accent: accent,
+            progress: progressListenable,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _IconSlot(
-                    toast: toast,
-                    style: style,
-                    showChevron: showChevron,
-                    isExpanded: isExpanded,
-                    t: t,
-                    onToggle: onToggle,
-                  ),
-                  const SizedBox(width: 10), // gap-2.5
-                  Expanded(
-                    child: Text(
-                      toast.title,
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        height: 1.375, // leading-snug
-                        fontWeight: FontWeight.w600, // font-semibold
-                        color: Colors.white,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.bgCard.withValues(alpha: .95),
+              borderRadius: BorderRadius.circular(TsundokuPalette.radiusBox),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x80000000),
+                  offset: Offset(0, 25),
+                  blurRadius: 50,
+                  spreadRadius: -12,
+                ),
+                BoxShadow(
+                  color: Color(0x66000000),
+                  offset: Offset(0, 8),
+                  blurRadius: 20,
+                  spreadRadius: -6,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: accent.withValues(alpha: .3)),
+                      ),
+                      child: Icon(statusIcon, size: 16, color: accent),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        toast.title,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.375,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  if (!isExpanded && hasButtons)
-                    _CompactButtons(
-                      toast: toast,
-                      t: t,
-                      onRunAction: onRunAction,
-                    ),
-                  const SizedBox(width: 4),
-                  _CloseButton(onClose: onClose, t: t),
-                ],
-              ),
-              // Expansion grows upward from the bottom of the toast stack.
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: const Cubic(0.16, 1, 0.3, 1), // cubic-bezier(0.16,1,0.3,1)
-                alignment: Alignment.bottomCenter,
-                child: isExpanded
-                    ? _ExpandedBody(
+                    if (!isExpanded && hasButtons)
+                      _CompactButtons(
                         toast: toast,
                         t: t,
-                        hasButtons: hasButtons,
                         onRunAction: onRunAction,
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-              if (toast.durationMs > 0 && progressListenable != null)
-                ValueListenableBuilder<double>(
-                  valueListenable: progressListenable!,
-                  builder: (context, fraction, _) => PositionedFillBar(
-                    fraction: fraction,
-                    color: style.bar,
-                  ),
+                      ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      style: headerButtonStyle,
+                      tooltip: isExpanded ? t.toast.collapse : t.toast.expand,
+                      onPressed: onToggle,
+                      icon: Icon(
+                        isExpanded
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.chevronDown,
+                        size: 16,
+                      ),
+                    ),
+                    IconButton(
+                      style: headerButtonStyle,
+                      tooltip: t.toast.close,
+                      onPressed: onClose,
+                      icon: const Icon(LucideIcons.x, size: 16),
+                    ),
+                  ],
                 ),
-            ],
+                // Expansion grows upward from the bottom of the toast stack.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 250),
+                  curve: const Cubic(0.16, 1, 0.3, 1),
+                  alignment: Alignment.bottomCenter,
+                  child: isExpanded
+                      ? _ExpandedBody(
+                          toast: toast,
+                          t: t,
+                          hasButtons: hasButtons,
+                          onRunAction: onRunAction,
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Fixed icon slot: the type badge and the expand chevron crossfade in place.
-class _IconSlot extends StatelessWidget {
-  final ToastItem toast;
-  final _ToastTypeStyle style;
-  final bool showChevron;
-  final bool isExpanded;
-  final Translations t;
-  final VoidCallback onToggle;
-
-  const _IconSlot({
-    required this.toast,
-    required this.style,
-    required this.showChevron,
-    required this.isExpanded,
-    required this.t,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 32, // size-8
-      height: 32,
-      child: Stack(
-        children: [
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            opacity: showChevron ? 0 : 1,
-            child: AnimatedScale(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              scale: showChevron ? 0.75 : 1,
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: style.badgeBg,
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
-                  border: Border.all(color: style.badgeBorder),
-                ),
-                child: Icon(style.icon, size: 16, color: style.text),
-              ),
-            ),
-          ),
-          // Chevron button (hover:text-white, title expand/collapse).
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            opacity: showChevron ? 1 : 0,
-            child: AnimatedScale(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              scale: showChevron ? 1 : 0.75,
-              child: GestureDetector(
-                onTap: onToggle,
-                child: Tooltip(
-                  message: isExpanded ? t.toast.collapse : t.toast.expand,
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: Colors.transparent,
-                    ),
-                    child: Icon(
-                      isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                      size: 16,
-                      color: const Color(0xFFCBD5E1), // text-slate-300
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -637,48 +508,6 @@ class _SquareButtonState extends State<_SquareButton> {
                         color: fg,
                       ),
                     ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CloseButton extends StatefulWidget {
-  final VoidCallback onClose;
-  final Translations t;
-
-  const _CloseButton({required this.onClose, required this.t});
-
-  @override
-  State<_CloseButton> createState() => _CloseButtonState();
-}
-
-class _CloseButtonState extends State<_CloseButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onClose,
-        child: Tooltip(
-          message: widget.t.toast.close,
-          child: Container(
-            padding: const EdgeInsets.all(4), // p-1
-            decoration: BoxDecoration(
-              color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
-              borderRadius: BorderRadius.circular(6), // rounded-md
-            ),
-            child: Icon(
-              LucideIcons.x, // X size={16}
-              size: 16,
-              color: _hovered
-                  ? Colors.white
-                  : const Color(0xFF94A3B8), // text-slate-400
             ),
           ),
         ),
@@ -820,38 +649,58 @@ class _PillButtonState extends State<_PillButton> {
   }
 }
 
-/// The countdown bar shrinks from the right as time runs out.
-class PositionedFillBar extends StatelessWidget {
-  final double fraction;
-  final Color color;
+/// Paints the countdown on the same outline as the card, without relayout.
+class _ToastBorderPainter extends CustomPainter {
+  static const double _strokeWidth = 1.5;
 
-  const PositionedFillBar({
-    super.key,
-    required this.fraction,
-    required this.color,
-  });
+  final Color track;
+  final Color accent;
+  final ValueListenable<double>? progress;
+
+  _ToastBorderPainter({
+    required this.track,
+    required this.accent,
+    required this.progress,
+  }) : super(repaint: progress);
 
   @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        bottom: Radius.circular(12),
-      ),
-      child: Stack(
-        children: [
-          Container(
-            height: 2, // h-0.5
-            color: Colors.white.withAlpha(13), // bg-white/5
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: fraction.clamp(0.0, 1.0),
-              child: Container(height: 2, color: color),
-            ),
-          ),
-        ],
-      ),
+  void paint(Canvas canvas, Size size) {
+    final bounds = (Offset.zero & size).deflate(_strokeWidth / 2);
+    if (bounds.isEmpty) return;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          bounds,
+          const Radius.circular(TsundokuPalette.radiusBox - _strokeWidth / 2),
+        ),
+      );
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeWidth,
+    );
+
+    final remaining = progress?.value ?? 0;
+    if (remaining <= 0) return;
+    final metric = outline.computeMetrics().single;
+    final segment = remaining >= 1
+        ? outline
+        : metric.extractPath(0, remaining * metric.length);
+    canvas.drawPath(
+      segment,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeWidth
+        ..strokeCap = StrokeCap.round,
     );
   }
+
+  @override
+  bool shouldRepaint(_ToastBorderPainter oldDelegate) =>
+      track != oldDelegate.track ||
+      accent != oldDelegate.accent ||
+      progress != oldDelegate.progress;
 }

@@ -17,11 +17,13 @@ class QuotesSection extends ConsumerStatefulWidget {
   final MediaDetail media;
 
   final void Function(String nextJson)? onQuotesJsonChanged;
+  final Future<void> Function(String nextJson)? onSaveQuotesJson;
 
   const QuotesSection({
     super.key,
     required this.media,
     this.onQuotesJsonChanged,
+    this.onSaveQuotesJson,
   });
 
   @override
@@ -72,6 +74,17 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
       },
   ]);
 
+  Future<void> _writeQuotes(String json) async {
+    if (widget.onSaveQuotesJson case final save?) {
+      await save(json);
+      return;
+    }
+    await ref.read(apiClientProvider).updateMedia(
+      widget.media.id,
+      UpdateMediaPayload(quotesJson: json),
+    );
+  }
+
   Future<void> _handleSave(
     TextEditingController textController,
     TextEditingController contextController,
@@ -103,12 +116,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     update?.call(nextJson);
 
     try {
-      await ref
-          .read(apiClientProvider)
-          .updateMedia(
-            widget.media.id,
-            UpdateMediaPayload(quotesJson: nextJson),
-          );
+      await _writeQuotes(nextJson);
     } catch (error) {
       update?.call(previousJson ?? '');
       if (!mounted) return;
@@ -133,12 +141,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     update?.call(nextJson);
 
     try {
-      await ref
-          .read(apiClientProvider)
-          .updateMedia(
-            widget.media.id,
-            UpdateMediaPayload(quotesJson: nextJson),
-          );
+      await _writeQuotes(nextJson);
     } catch (error) {
       update?.call(previousJson ?? '');
       if (!mounted) return;
@@ -453,6 +456,30 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final th = widget.th;
+    final contextField = TsundokuTextField(
+      controller: _context,
+      height: 32,
+      style: TextStyle(fontSize: 12, color: th.textPrimary),
+      placeholder: t.detail.quotesContextPlaceholder,
+      hintStyle: TextStyle(fontSize: 12, color: th.textMuted.withAlpha(153)),
+      backgroundColor: Colors.black.withAlpha(51),
+      borderColor: Colors.white.withAlpha(26),
+      focusedBorderColor: const Color(0x99FBBF24),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+    );
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        _CancelButton(t: t, th: th, onTap: widget.onCancel),
+        _SaveButton(
+          t: t,
+          enabled: _canSave,
+          onTap: () => widget.onSave(_text, _context),
+        ),
+      ],
+    );
     return Container(
       margin: const EdgeInsets.only(top: 14), // space-y-3.5
       padding: const EdgeInsets.all(14), // p-3.5
@@ -504,36 +531,17 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
             ),
           ),
           const SizedBox(height: 12), // space-y-3
-          Row(
-            children: [
-              Expanded(
-                child: TsundokuTextField(
-                  controller: _context,
-                  height: 32,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textPrimary,
+          LayoutBuilder(
+            builder: (context, constraints) => constraints.maxWidth >= 280
+                ? Row(
+                    spacing: 10,
+                    children: [Expanded(child: contextField), actions],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [contextField, actions],
                   ),
-                  placeholder: t.detail.quotesContextPlaceholder,
-                  hintStyle: TextStyle(
-                    fontSize: 12,
-                    color: th.textMuted.withAlpha(153),
-                  ),
-                  backgroundColor: Colors.black.withAlpha(51),
-                  borderColor: Colors.white.withAlpha(26),
-                  focusedBorderColor: const Color(0x99FBBF24),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-              ),
-              const SizedBox(width: 10), // gap-2.5
-              _CancelButton(t: t, th: th, onTap: widget.onCancel),
-              const SizedBox(width: 8), // gap-2
-              _SaveButton(
-                t: t,
-                enabled: _canSave,
-                onTap: () => widget.onSave(_text, _context),
-              ),
-            ],
           ),
         ],
       ),

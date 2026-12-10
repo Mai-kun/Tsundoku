@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/api/api.dart' show errorMessage;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/button.dart';
+import '../../../shared/ui/text_field.dart';
+import '../../../shared/ui/toast.dart';
 
 class NotesSection extends ConsumerStatefulWidget {
   final String? notes;
-  final VoidCallback onEdit;
+  final Future<bool> Function(String) onSave;
 
-  const NotesSection({super.key, required this.notes, required this.onEdit});
+  const NotesSection({super.key, required this.notes, required this.onSave});
 
   @override
   ConsumerState<NotesSection> createState() => _NotesSectionState();
@@ -19,6 +23,9 @@ class NotesSection extends ConsumerStatefulWidget {
 
 class _NotesSectionState extends ConsumerState<NotesSection> {
   bool _hovered = false;
+  bool _editing = false;
+
+  void _startEdit() => setState(() => _editing = true);
 
   @override
   Widget build(BuildContext context) {
@@ -29,11 +36,21 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
     final title = t.detail.yourNotes;
     final placeholder = t.detail.notesPlaceholder;
 
+    if (_editing) {
+      return DetailNotesPanel(
+        child: InlineNoteEditor(
+          initialText: widget.notes ?? '',
+          onSave: widget.onSave,
+          onClose: () => setState(() => _editing = false),
+        ),
+      );
+    }
+
     if (hasNotes) {
       return DetailNotesPanel(
-        onAdd: widget.onEdit,
+        onAdd: _startEdit,
         addAction: false,
-        child: DetailNoteText(text: widget.notes!),
+        child: DetailNoteText(text: widget.notes!, onTap: _startEdit),
       );
     }
 
@@ -42,7 +59,7 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onEdit,
+        onTap: _startEdit,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
@@ -88,6 +105,12 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
                   color: th.textMuted.withAlpha(204), // text-muted/80
                 ),
               ),
+              const SizedBox(height: 8),
+              _EditNotesButton(
+                label: t.common.add,
+                icon: LucideIcons.plus,
+                onTap: _startEdit,
+              ),
             ],
           ),
         ),
@@ -100,12 +123,12 @@ class DetailNotesPanel extends ConsumerWidget {
   const DetailNotesPanel({
     super.key,
     required this.child,
-    required this.onAdd,
+    this.onAdd,
     this.addAction = true,
   });
 
   final Widget child;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final bool addAction;
 
   @override
@@ -127,37 +150,37 @@ class DetailNotesPanel extends ConsumerWidget {
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.bookOpen,
-                      size: 16,
-                      color: th.textMuted,
-                    ), // text-muted
-                    const SizedBox(width: 8), // gap-2
-                    Flexible(
-                      child: Text(
-                        t.detail.yourNotes,
-                        style: TextStyle(
-                          fontSize: 14, // text-sm
-                          fontWeight: FontWeight.w600, // font-semibold
-                          color: th.textPrimary, // text-ink
-                        ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.bookOpen, size: 16, color: th.textMuted),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      t.detail.yourNotes,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: th.textPrimary,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              if (onAdd case final action?)
+                _EditNotesButton(
+                  label: addAction ? t.common.add : t.detailModal.edit,
+                  icon: addAction ? LucideIcons.plus : LucideIcons.pencil,
+                  onTap: action,
                 ),
-              ),
-              _EditNotesButton(
-                label: addAction ? t.common.add : t.detailModal.edit,
-                icon: addAction ? LucideIcons.plus : LucideIcons.pencil,
-                onTap: onAdd,
-              ),
             ],
           ),
           const SizedBox(height: 8), // space-y-2
@@ -169,22 +192,122 @@ class DetailNotesPanel extends ConsumerWidget {
 }
 
 class DetailNoteText extends StatelessWidget {
-  const DetailNoteText({super.key, required this.text});
+  const DetailNoteText({super.key, required this.text, this.onTap});
 
   final String text;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(
-      fontSize: 14,
-      height: 1.625,
-      color: TsundokuTheme.of(context).textSecondary,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final label = Text(
+      text,
+      style: TextStyle(
+        fontSize: 14,
+        height: 1.625,
+        color: TsundokuTheme.of(context).textSecondary,
+      ),
+    );
+    if (onTap == null) return label;
+    return InkWell(
+      onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(width: double.infinity, child: label),
+    );
+  }
 }
 
-class _EditNotesButton extends StatefulWidget {
+class InlineNoteEditor extends ConsumerStatefulWidget {
+  const InlineNoteEditor({
+    super.key,
+    required this.initialText,
+    required this.onSave,
+    required this.onClose,
+  });
+
+  final String initialText;
+  final Future<bool> Function(String) onSave;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<InlineNoteEditor> createState() => _InlineNoteEditorState();
+}
+
+class _InlineNoteEditorState extends ConsumerState<InlineNoteEditor> {
+  late final _draft = TextEditingController(text: widget.initialText);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _draft.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final saved = await widget.onSave(_draft.text.trim());
+      if (saved && mounted) widget.onClose();
+    } catch (error) {
+      if (!mounted) return;
+      final t = ref.read(tProvider);
+      showToast(
+        ref,
+        ToastOptions(
+          title: t.toast.actionFailed,
+          description: errorMessage(error, t.locale),
+          type: ToastType.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final changed = _draft.text.trim() != widget.initialText.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        TsundokuTextField(
+          controller: _draft,
+          autofocus: true,
+          multiline: true,
+          minLines: 3,
+          maxLines: 8,
+          placeholder: t.detail.notesHint,
+          enabled: !_saving,
+          onChanged: (_) => setState(() {}),
+        ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            TsundokuButton(
+              size: ButtonSize.sm,
+              onPressed: _saving ? null : widget.onClose,
+              child: Text(t.common.cancel),
+            ),
+            TsundokuButton(
+              size: ButtonSize.sm,
+              variant: ButtonVariant.primary,
+              loading: _saving,
+              onPressed: changed ? _save : null,
+              child: Text(t.common.save),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _EditNotesButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onTap;
@@ -196,55 +319,19 @@ class _EditNotesButton extends StatefulWidget {
   });
 
   @override
-  State<_EditNotesButton> createState() => _EditNotesButtonState();
-}
-
-class _EditNotesButtonState extends State<_EditNotesButton> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 6,
-          ), // px-2.5 py-1.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-            color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                widget.icon,
-                size: 13,
-                color: _hovered
-                    ? th
-                          .textPrimary // hover:text-ink
-                    : th.textMuted,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  color: _hovered ? th.textPrimary : th.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        foregroundColor: th.textMuted,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        minimumSize: const Size(0, 30),
+        splashFactory: NoSplash.splashFactory,
+        textStyle: const TextStyle(fontSize: 12),
       ),
+      onPressed: onTap,
+      icon: Icon(icon, size: 13),
+      label: Text(label),
     );
   }
 }

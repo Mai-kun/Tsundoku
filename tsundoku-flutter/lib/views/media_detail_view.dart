@@ -564,6 +564,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   bool _translatingSynopsis = false;
   String? _translatedSynopsis;
 
+  Future<void> _recordWrite = Future<void>.value();
+
   List<GameAchievementItem> _gameAchievements = const <GameAchievementItem>[];
   int _gameAchievementsTotal = 0;
   bool _gameAchievementsLoading = false;
@@ -2544,6 +2546,20 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     return MediaDetail.fromJson(json);
   }
 
+  Future<MediaDetail?> _queueRecordWrite(
+    TsundokuApi api,
+    String mediaId,
+    UpdateMediaPayload payload,
+  ) {
+    // Both records share the media row, so each write needs the latest snapshot.
+    final next = _recordWrite.then<MediaDetail?>((_) async {
+      if (_container.read(apiClientProvider) != api) return null;
+      return api.updateMedia(mediaId, payload);
+    });
+    _recordWrite = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
+  }
+
   Future<void> _clearScore() async {
     final target = _media;
     if (target == null || _ratingBusy) return;
@@ -4331,8 +4347,32 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           unlockedAchievementNames: st._unlockedAchievementNames,
           onOpenMedia: widget.state.widget.onOpenRelated,
           onEdit: st._startEdit,
+          onSaveNotes: (text) async {
+            final saved = await st._queueRecordWrite(
+              originalApi,
+              media.id,
+              UpdateMediaPayload(notes: text),
+            );
+            if (saved == null || container.read(apiClientProvider) != originalApi) return false;
+            final current = st.mounted && st._media?.id == media.id
+                ? st._media!
+                : detailCache.peek(media.id) ?? media;
+            final updated = current.copyWithFields(notes: saved.notes ?? '');
+            detailCache.set(media.id, updated);
+            if (st.mounted && st._media?.id == media.id) {
+              st.setState(() => st._media = updated);
+            }
+            return true;
+          },
           onOpenRelink: () => st.setState(() => st._relinkOpen = true),
           onChanged: () => unawaited(st._refreshAfterSourceChange()),
+          onSaveQuotesJson: (json) async {
+            await st._queueRecordWrite(
+              originalApi,
+              media.id,
+              UpdateMediaPayload(quotesJson: json),
+            );
+          },
           onQuotesJsonChanged: (json) {
             if (container.read(apiClientProvider) != originalApi) return;
             final current = st.mounted && st._media?.id == media.id

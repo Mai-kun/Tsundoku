@@ -4,8 +4,8 @@ class _GroupRecords extends StatelessWidget {
   const _GroupRecords({
     required this.t,
     required this.group,
-    required this.onAddNote,
-    required this.onEditNote,
+    required this.busy,
+    required this.onSaveNote,
     required this.onDeleteNote,
     required this.onAddQuote,
     required this.onEditQuote,
@@ -14,8 +14,8 @@ class _GroupRecords extends StatelessWidget {
 
   final Translations t;
   final FranchiseDetails group;
-  final VoidCallback onAddNote;
-  final ValueChanged<FranchiseNote> onEditNote;
+  final Set<String> busy;
+  final Future<bool> Function(String memberId, String text) onSaveNote;
   final ValueChanged<FranchiseNote> onDeleteNote;
   final VoidCallback onAddQuote;
   final ValueChanged<FranchiseQuote> onEditQuote;
@@ -26,53 +26,152 @@ class _GroupRecords extends StatelessWidget {
     final quotes = group.quotes
         .where((entry) => entry.quote.text.trim().isNotEmpty)
         .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        DetailQuotePanel(
-          count: quotes.length,
-          onAdd: onAddQuote,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              if (quotes.isEmpty) DetailNoteText(text: t.detail.quotesEmpty),
-              for (final (index, entry) in quotes.indexed)
-                DetailQuoteCard(
-                  key: ValueKey((entry.mediaId, entry.quote.id, index)),
-                  quote: entry.quote,
-                  memberTitle: entry.memberTitle,
-                  onEdit: entry.quote.id.isEmpty
-                      ? null
-                      : () => onEditQuote(entry),
-                  onDelete: entry.quote.id.isEmpty
-                      ? null
-                      : () => onDeleteQuote(entry),
-                ),
-            ],
-          ),
+    return DetailRecordsLayout(
+      quotes: DetailQuotePanel(
+        count: quotes.length,
+        onAdd: onAddQuote,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (quotes.isEmpty) DetailNoteText(text: t.detail.quotesEmpty),
+            for (final (index, entry) in quotes.indexed)
+              DetailQuoteCard(
+                key: ValueKey((entry.mediaId, entry.quote.id, index)),
+                quote: entry.quote,
+                memberTitle: entry.memberTitle,
+                onEdit: entry.quote.id.isEmpty
+                    ? null
+                    : () => onEditQuote(entry),
+                onDelete: entry.quote.id.isEmpty
+                    ? null
+                    : () => onDeleteQuote(entry),
+              ),
+          ],
         ),
-        DetailNotesPanel(
-          onAdd: onAddNote,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              if (group.notes.isEmpty) DetailNoteText(text: t.detail.notesHint),
-              for (final note in group.notes)
-                _GroupNote(
-                  title: note.memberTitle,
-                  text: note.notes,
-                  editLabel: t.franchise.editNote,
-                  deleteLabel: t.common.delete,
-                  onEdit: () => onEditNote(note),
-                  onDelete: () => onDeleteNote(note),
-                ),
+      ),
+      notes: _GroupNotes(
+        t: t,
+        group: group,
+        busy: busy,
+        onSaveNote: onSaveNote,
+        onDeleteNote: onDeleteNote,
+      ),
+    );
+  }
+}
+
+class _GroupNotes extends StatefulWidget {
+  const _GroupNotes({
+    required this.t,
+    required this.group,
+    required this.busy,
+    required this.onSaveNote,
+    required this.onDeleteNote,
+  });
+
+  final Translations t;
+  final FranchiseDetails group;
+  final Set<String> busy;
+  final Future<bool> Function(String memberId, String text) onSaveNote;
+  final ValueChanged<FranchiseNote> onDeleteNote;
+
+  @override
+  State<_GroupNotes> createState() => _GroupNotesState();
+}
+
+class _GroupNotesState extends State<_GroupNotes> {
+  String? _memberId;
+  bool _chooseMember = false;
+
+  void _edit(String memberId, {bool chooseMember = false}) => setState(() {
+    _memberId = memberId;
+    _chooseMember = chooseMember;
+  });
+
+  void _add() {
+    final notedMembers = widget.group.notes.map((note) => note.mediaId).toSet();
+    final members = widget.group.members;
+    final member =
+        members
+            .where((member) => !notedMembers.contains(member.id))
+            .firstOrNull ??
+        members.first;
+    _edit(member.id, chooseMember: members.length > 1);
+  }
+
+  Widget _editor(String memberId, String initialText) => InlineNoteEditor(
+    key: ValueKey(memberId),
+    initialText: initialText,
+    onSave: (text) async {
+      final saved = await widget.onSaveNote(memberId, text);
+      if (saved && mounted) _close(memberId);
+      return saved;
+    },
+    onClose: () => _close(memberId),
+  );
+
+  void _close(String memberId) {
+    if (_memberId == memberId) setState(() => _memberId = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final members = widget.group.members;
+    final notes = widget.group.notes;
+    final member = members
+        .where((member) => member.id == _memberId)
+        .firstOrNull;
+    final existing = notes
+        .where((note) => note.mediaId == member?.id)
+        .firstOrNull;
+    final adding = member != null && (_chooseMember || existing == null);
+    return DetailNotesPanel(
+      onAdd: member == null && members.isNotEmpty ? _add : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (adding) ...[
+            if (_chooseMember)
+              TsundokuSelect<String>(
+                id: 'franchise-note-member',
+                label: t.franchise.chooseMember,
+                value: member.id,
+                disabled: widget.busy.contains(member.id),
+                options: [
+                  for (final part in members)
+                    PopoverOption(value: part.id, label: part.title),
+                ],
+                onChange: (id) => _edit(id, chooseMember: true),
+              ),
+            _editor(member.id, existing?.notes ?? ''),
+          ],
+          if (notes.isEmpty && !adding)
+            DetailNoteText(
+              text: t.detail.notesHint,
+              onTap: members.isNotEmpty ? _add : null,
+            ),
+          for (final note in notes)
+            if (note.mediaId != member?.id)
+              _GroupNote(
+                title: note.memberTitle,
+                text: note.notes,
+                editLabel: t.franchise.editNote,
+                deleteLabel: t.common.delete,
+                onEdit: () => _edit(note.mediaId),
+                onDelete: () => widget.onDeleteNote(note),
+              )
+            else if (!adding) ...[
+              Text(
+                note.memberTitle,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              _editor(note.mediaId, note.notes),
             ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -112,7 +211,7 @@ class _GroupNote extends StatelessWidget {
             spacing: 4,
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              DetailNoteText(text: text),
+              DetailNoteText(text: text, onTap: onEdit),
             ],
           ),
         ),
@@ -141,38 +240,34 @@ class _RecordInput {
   final String? position;
 }
 
-class _GroupRecordEditor extends StatefulWidget {
-  const _GroupRecordEditor({
+class _GroupQuoteEditor extends StatefulWidget {
+  const _GroupQuoteEditor({
     super.key,
     required this.group,
     required this.t,
-    required this.note,
     required this.quote,
-    required this.isQuote,
   });
 
   final FranchiseDetails group;
   final Translations t;
-  final FranchiseNote? note;
   final FranchiseQuote? quote;
-  final bool isQuote;
 
   @override
-  State<_GroupRecordEditor> createState() => _GroupRecordEditorState();
+  State<_GroupQuoteEditor> createState() => _GroupQuoteEditorState();
 }
 
-class _GroupRecordEditorState extends State<_GroupRecordEditor> {
+class _GroupQuoteEditorState extends State<_GroupQuoteEditor> {
   final _text = TextEditingController();
   final _position = TextEditingController();
   String? _memberId;
 
-  String? get _fixedMember => widget.note?.mediaId ?? widget.quote?.mediaId;
+  String? get _fixedMember => widget.quote?.mediaId;
 
   @override
   void initState() {
     super.initState();
     _memberId = _fixedMember;
-    _text.text = widget.note?.notes ?? widget.quote?.quote.text ?? '';
+    _text.text = widget.quote?.quote.text ?? '';
     _position.text = widget.quote?.quote.pageOrContext ?? '';
   }
 
@@ -183,24 +278,12 @@ class _GroupRecordEditorState extends State<_GroupRecordEditor> {
     super.dispose();
   }
 
-  void _selectMember(String? memberId) => setState(() {
-    _memberId = memberId;
-    if (!widget.isQuote) {
-      _text.text =
-          widget.group.notes
-              .where((note) => note.mediaId == memberId)
-              .firstOrNull
-              ?.notes ??
-          '';
-    }
-  });
-
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
-    final title = widget.isQuote
-        ? (widget.quote == null ? t.detail.quotesAdd : t.franchise.editQuote)
-        : (widget.note == null ? t.franchise.addNote : t.franchise.editNote);
+    final title = widget.quote == null
+        ? t.detail.quotesAdd
+        : t.franchise.editQuote;
     final position = _position.text.trim();
     return AlertDialog(
       title: Text(title),
@@ -228,25 +311,22 @@ class _GroupRecordEditorState extends State<_GroupRecordEditor> {
                       ),
                     ),
                 ],
-                onChanged: _selectMember,
+                onChanged: (id) => setState(() => _memberId = id),
               )
             else
-              Text(widget.note?.memberTitle ?? widget.quote?.memberTitle ?? ''),
+              Text(widget.quote?.memberTitle ?? ''),
             TsundokuTextField(
               controller: _text,
               onChanged: (_) => setState(() {}),
-              placeholder: widget.isQuote
-                  ? t.detail.quotesPlaceholder
-                  : t.detail.notesHint,
+              placeholder: t.detail.quotesPlaceholder,
               minLines: 3,
               maxLines: 7,
             ),
-            if (widget.isQuote)
-              TsundokuTextField(
-                controller: _position,
-                onChanged: (_) => setState(() {}),
-                placeholder: t.detail.quotesContextPlaceholder,
-              ),
+            TsundokuTextField(
+              controller: _position,
+              onChanged: (_) => setState(() {}),
+              placeholder: t.detail.quotesContextPlaceholder,
+            ),
           ],
         ),
       ),

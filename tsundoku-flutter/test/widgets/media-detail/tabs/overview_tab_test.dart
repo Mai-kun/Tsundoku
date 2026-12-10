@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
@@ -30,7 +31,7 @@ void main() {
         ...extra,
       });
 
-  Future<void> pumpTab(
+  Future<ProviderContainer> pumpTab(
     WidgetTester tester, {
     required MediaDetail media,
     ProgressInfo? support,
@@ -71,6 +72,7 @@ void main() {
               onOpenMedia: (_) {},
               onSearch: (_) {},
               onEdit: () {},
+              onSaveNotes: (_) async => true,
             ),
           ),
         ),
@@ -80,7 +82,31 @@ void main() {
     await tester.pump();
     // dio/секционные таймеры (0ms) — флаш перед teardown.
     await tester.pump(const Duration(milliseconds: 10));
+    return container;
   }
+
+  testWidgets('keeps an inline note draft when the empty quotes pane appears and disappears', (tester) async {
+    final container = await pumpTab(
+      tester,
+      media: media('movie', {'notes': 'Original note'}),
+    );
+    final notes = find.byType(NotesSection);
+    final editor = find.descendant(of: notes, matching: find.byType(TextField));
+    expect(find.byType(QuotesSection), findsNothing);
+    await tester.tap(find.text('Original note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, 'Keep this draft');
+
+    final settings = container.read(uiSettingsProvider.notifier);
+    settings.setQuotesNotesSideBySide(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(QuotesSection), findsOneWidget);
+    expect(tester.widget<TextField>(editor).controller?.text, 'Keep this draft');
+    settings.setQuotesNotesSideBySide(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(QuotesSection), findsNothing);
+    expect(tester.widget<TextField>(editor).controller?.text, 'Keep this draft');
+  });
 
   testWidgets('книга: БЫСТРЫЕ ФАКТЫ + прогресс-страницы + Об издании + заметки',
       (tester) async {

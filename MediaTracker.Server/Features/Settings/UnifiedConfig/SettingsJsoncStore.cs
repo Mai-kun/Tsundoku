@@ -359,6 +359,10 @@ public sealed class SettingsJsoncStore(
         ValidateValue(errors, "appearance.theme", appearance.Theme, UnifiedSettingValues.Theme);
         ValidateValue(errors, "appearance.accentColor", appearance.AccentColor, UnifiedSettingValues.AccentColor);
         ValidateValue(errors, "appearance.appIcon", appearance.AppIcon, UnifiedSettingValues.AppIcon);
+        if (!double.IsFinite(appearance.QuotesNotesRatio) || appearance.QuotesNotesRatio is < 0 or > 1)
+        {
+            errors.Add("appearance.quotesNotesRatio должен быть в диапазоне от 0 до 1.");
+        }
         ValidateValue(errors, "appearance.defaultCastSize", appearance.DefaultCastSize, UnifiedSettingValues.CastSize);
         ValidateValue(errors, "appearance.defaultStaffSize", appearance.DefaultStaffSize, UnifiedSettingValues.CastSize);
         ValidateSizeMap(errors, "appearance.castSizeByCategory", appearance.CastSizeByCategory);

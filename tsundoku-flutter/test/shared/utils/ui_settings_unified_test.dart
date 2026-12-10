@@ -174,6 +174,28 @@ void main() {
     expect(mirrorText, contains('"proxyUrl": "http://127.0.0.1:2080"'));
   });
 
+  test('quotes and notes layout and split ratio survive unified settings sync', () async {
+    final config = serverConfig();
+    (config['appearance'] as Map).addAll(<String, Object>{
+      'quotesNotesSideBySide': true,
+      'quotesNotesRatio': 0.68,
+    });
+    final h = buildHarness(serverResponse: config);
+    addTearDown(h.container.dispose);
+    await h.ctrl.loadPersisted();
+
+    expect(h.container.read(uiSettingsProvider).quotesNotesSideBySide, isTrue);
+    expect(h.container.read(uiSettingsProvider).quotesNotesRatio, 0.68);
+    h.ctrl.setQuotesNotesSideBySide(false);
+    h.ctrl.setQuotesNotesRatio(0.27);
+    await h.ctrl.flushUnifiedSync();
+    expect(jsonDecode(h.lastPatchBody()), {
+      'appearance': {'quotesNotesSideBySide': false, 'quotesNotesRatio': 0.27},
+    });
+    final mirror = parseJsonc(await File(h.mirrorPath).readAsString());
+    expect((mirror['appearance'] as Map)['quotesNotesRatio'], 0.27);
+  });
+
   test('loadUnified: сервер недоступен → читаем локальный файл', () async {
     final mirrorPath =
         '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';

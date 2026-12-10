@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/utils/ui_settings.dart';
 import '../detail_types.dart';
 import '../progress_stepper.dart';
 import '../sections/book_edition_section.dart';
 import '../sections/book_progress_section.dart';
 import '../sections/cast_section.dart';
 import '../sections/creator_section.dart';
+import '../sections/detail_records_layout.dart';
 import '../sections/game_detail_section.dart';
 import '../sections/linked_sources_section.dart';
 import '../sections/manga_progress_section.dart';
@@ -47,11 +49,13 @@ class OverviewTab extends ConsumerWidget {
   final void Function(MediaItem item) onOpenMedia;
   final void Function(String query) onSearch;
   final VoidCallback onEdit;
+  final Future<bool> Function(String) onSaveNotes;
 
   final VoidCallback? onOpenRelink;
 
   final VoidCallback? onChanged;
   final ValueChanged<String>? onQuotesJsonChanged;
+  final Future<void> Function(String)? onSaveQuotesJson;
   final void Function(MediaStatus status)? onChangeStatus;
 
   const OverviewTab({
@@ -76,9 +80,11 @@ class OverviewTab extends ConsumerWidget {
     required this.onOpenMedia,
     required this.onSearch,
     required this.onEdit,
+    required this.onSaveNotes,
     this.onOpenRelink,
     this.onChanged,
     this.onQuotesJsonChanged,
+    this.onSaveQuotesJson,
     this.onChangeStatus,
   });
 
@@ -192,7 +198,9 @@ class OverviewTab extends ConsumerWidget {
     final isTvShow = media.type == MediaType.tvshow;
     final hasQuotes =
         media.quotesJson != null && media.quotesJson != '[]';
-    final showQuotes = isBook || isManga || hasQuotes;
+    final showQuotes = isBook || isManga || hasQuotes || ref.watch(
+      uiSettingsProvider.select((s) => s.quotesNotesSideBySide),
+    );
     final creator = _creator(t);
     final staff = media.staff ?? const <StaffMember>[];
     final statusLabel = _statusLabel(t);
@@ -359,14 +367,29 @@ class OverviewTab extends ConsumerWidget {
       );
     }
 
+    final notes = NotesSection(
+      key: ValueKey(('notes', media.id)),
+      notes: media.notes,
+      onSave: onSaveNotes,
+    );
+    final records = DetailRecordsLayout(
+      quotes: showQuotes
+          ? QuotesSection(
+              key: ValueKey(('quotes', media.id)),
+              media: media,
+              onQuotesJsonChanged: onQuotesJsonChanged,
+              onSaveQuotesJson: onSaveQuotesJson,
+            )
+          : null,
+      notes: notes,
+    );
+
     final leftColumn = <Widget>[
       progressBlock(),
-      if (showQuotes)
-        QuotesSection(media: media, onQuotesJsonChanged: onQuotesJsonChanged),
+      records,
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
             trailerVideoId: media.trailerVideoId, title: media.title),
-      NotesSection(notes: media.notes, onEdit: onEdit),
       MediaFilesSection(
         mediaId: media.id,
         attachments: media.attachments ?? const <MediaAttachment>[],
@@ -427,14 +450,12 @@ class OverviewTab extends ConsumerWidget {
     final mobileBlocks = <Widget>[
       progressBlock(),
       if (_hasCast) CastSection(media: media),
-      if (showQuotes)
-        QuotesSection(media: media, onQuotesJsonChanged: onQuotesJsonChanged),
+      records,
       creatorBlock(),
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
             trailerVideoId: media.trailerVideoId, title: media.title),
       if (isBook) BookEditionSection(media: media),
-      NotesSection(notes: media.notes, onEdit: onEdit),
       MediaFilesSection(
         mediaId: media.id,
         attachments: media.attachments ?? const <MediaAttachment>[],

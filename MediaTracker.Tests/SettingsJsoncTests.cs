@@ -108,6 +108,19 @@ public class SettingsJsoncTests : IDisposable
     }
 
     [Fact]
+    public void QuotesNotesAppearance_RoundTripsInJsonc()
+    {
+        const string input = """
+            { "appearance": { "quotesNotesSideBySide": true, "quotesNotesRatio": 0.73 } }
+            """;
+        var config = JsonSerializer.Deserialize(input, UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig)!;
+        var jsonc = SettingsJsoncComposer.Compose(config);
+
+        jsonc.Should().Contain("\"quotesNotesSideBySide\": true");
+        jsonc.Should().Contain("\"quotesNotesRatio\": 0.73");
+    }
+
+    [Fact]
     public void RoundTrip_ImportPresets_Window_SourcesAndSearch_Appearance_KeepsAllValues()
     {
         var original = new TsundokuSettingsConfig

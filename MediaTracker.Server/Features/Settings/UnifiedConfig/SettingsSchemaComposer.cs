@@ -75,6 +75,8 @@ internal static class SettingsSchemaComposer
         WriteStringEnum(writer, "theme", "Тема оформления.", UnifiedSettingValues.Theme);
         WriteStringEnum(writer, "accentColor", "Акцентный цвет интерфейса.", UnifiedSettingValues.AccentColor);
         WriteStringEnum(writer, "appIcon", "Иконка приложения.", UnifiedSettingValues.AppIcon);
+        WriteBool(writer, "quotesNotesSideBySide", "Показывать цитаты и заметки рядом.");
+        WriteDouble(writer, "quotesNotesRatio", "Доля ширины панели цитат.", 0, 1);
         WriteStringEnum(writer, "defaultCastSize", "Размер постеров актёров по умолчанию.", UnifiedSettingValues.CastSize);
         WriteStringEnum(writer, "defaultStaffSize", "Размер постеров персонала по умолчанию.", UnifiedSettingValues.CastSize);
         WriteStringMap(writer, "castSizeByCategory", "Переопределения размера постеров каста по категориям.", UnifiedSettingValues.CastSize);

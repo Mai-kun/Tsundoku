@@ -38,6 +38,7 @@ class _GroupAdapter implements HttpClientAdapter {
   int progress = 30;
   String primary = 'book-1';
   String? customCover;
+  final memberNotes = {'book-2': 'A member note'};
 
   String get _groupTitle =>
       hollowKnight ? 'Hollow Knight' : 'Collected stories';
@@ -70,6 +71,21 @@ class _GroupAdapter implements HttpClientAdapter {
     if (options.path == '/api/media/book-2/progress') {
       final values = body is String ? jsonDecode(body) as Map : body as Map;
       progress = values['currentProgress'] as int;
+    }
+    final noteMember = options.path.split('/').last;
+    if (options.method == 'PUT' && options.path.startsWith('/api/media/book-')) {
+      final values = body is String ? jsonDecode(body) as Map : body as Map;
+      if (values['notes'] case final String note) {
+        memberNotes[noteMember] = note;
+        return ResponseBody.fromString(jsonEncode({
+          'id': noteMember,
+          'title': noteMember == 'book-1' ? _firstTitle : _secondTitle,
+          'type': _mediaType,
+          'status': 1,
+          'notes': note,
+          'createdAt': '2026-01-01T00:00:00Z',
+        }), 200, headers: {Headers.contentTypeHeader: ['application/json']});
+      }
     }
     final response = options.path.endsWith('/details') ? details : null;
     return ResponseBody.fromString(
@@ -216,11 +232,13 @@ class _GroupAdapter implements HttpClientAdapter {
         },
     ],
     'notes': [
-      {
-        'mediaId': 'book-2',
-        'memberTitle': _secondTitle,
-        'notes': 'A member note',
-      },
+      for (final entry in memberNotes.entries)
+        if (entry.value.isNotEmpty)
+          {
+            'mediaId': entry.key,
+            'memberTitle': entry.key == 'book-1' ? _firstTitle : _secondTitle,
+            'notes': entry.value,
+          },
     ],
     'files': [
       {
@@ -293,6 +311,36 @@ Future<void> _pumpGroup(
 }
 
 void main() {
+  testWidgets('edits and adds franchise member notes inline', (tester) async {
+    final adapter = _GroupAdapter();
+    await _pumpGroup(tester, adapter);
+    final panel = find.byType(DetailNotesPanel);
+    final editor = find.descendant(of: panel, matching: find.byType(TextField));
+    final note = find.text('A member note');
+    await tester.ensureVisible(note);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller?.text, 'A member note');
+    expect(find.byType(Dialog), findsNothing);
+    await tester.enterText(editor, 'Updated member note');
+    await tester.pump();
+    await tester.tap(find.descendant(of: panel, matching: find.text('Save')));
+    await tester.pumpAndSettle();
+    expect(adapter.memberNotes['book-2'], 'Updated member note');
+    expect(find.text('Updated member note'), findsOneWidget);
+
+    await tester.tap(find.descendant(of: panel, matching: find.text('Add')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.text('First book')), findsOneWidget);
+    await tester.enterText(editor, 'A note for the first book');
+    await tester.pump();
+    await tester.tap(find.descendant(of: panel, matching: find.text('Save')));
+    await tester.pumpAndSettle();
+    expect(adapter.memberNotes['book-1'], 'A note for the first book');
+    expect(find.text('A note for the first book'), findsOneWidget);
+    expect(editor, findsNothing);
+  });
+
   testWidgets('shows all twelve franchise genres without a toggle', (
     tester,
   ) async {

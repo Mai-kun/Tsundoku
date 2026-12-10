@@ -320,6 +320,8 @@ class UiSettingsState {
   final OnCloseActionPref onCloseAction;
   final VoiceOptionMemoryMap voiceOptionMemory;
   final String appIcon;
+  final bool quotesNotesSideBySide;
+  final double quotesNotesRatio;
   /// Color theme id (`ThemeId = "obsidian"`).
   final String theme;
   /// Import presets by provider.
@@ -346,6 +348,8 @@ class UiSettingsState {
     this.onCloseAction = OnCloseActionPref.ask,
     this.voiceOptionMemory = const VoiceOptionMemoryMap(),
     this.appIcon = 'default',
+    this.quotesNotesSideBySide = false,
+    this.quotesNotesRatio = 0.5,
     this.theme = 'obsidian',
     this.importPresets = const <String, ImportPreset>{},
     this.paceByKind = const <String, int>{},
@@ -368,6 +372,8 @@ class UiSettingsState {
     OnCloseActionPref? onCloseAction,
     VoiceOptionMemoryMap? voiceOptionMemory,
     String? appIcon,
+    bool? quotesNotesSideBySide,
+    double? quotesNotesRatio,
     String? theme,
     Map<String, ImportPreset>? importPresets,
     Map<String, int>? paceByKind,
@@ -388,6 +394,8 @@ class UiSettingsState {
     onCloseAction: onCloseAction ?? this.onCloseAction,
     voiceOptionMemory: voiceOptionMemory ?? this.voiceOptionMemory,
     appIcon: appIcon ?? this.appIcon,
+    quotesNotesSideBySide: quotesNotesSideBySide ?? this.quotesNotesSideBySide,
+    quotesNotesRatio: quotesNotesRatio ?? this.quotesNotesRatio,
     theme: theme ?? this.theme,
     importPresets: importPresets ?? this.importPresets,
     paceByKind: paceByKind ?? this.paceByKind,
@@ -685,6 +693,20 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     state = state.copyWith(appIcon: iconId);
     _writeUnifiedAppearance(appIcon: iconId);
     await _write('app_icon', iconId);
+  }
+
+  void setQuotesNotesSideBySide(bool sideBySide) {
+    if (state.quotesNotesSideBySide == sideBySide) return;
+    state = state.copyWith(quotesNotesSideBySide: sideBySide);
+    _writeUnifiedAppearance(quotesNotesSideBySide: sideBySide);
+  }
+
+  void setQuotesNotesRatio(double ratio) {
+    if (!ratio.isFinite) return;
+    final next = ratio.clamp(0.0, 1.0);
+    if (state.quotesNotesRatio == next) return;
+    state = state.copyWith(quotesNotesRatio: next);
+    _writeUnifiedAppearance(quotesNotesRatio: next);
   }
 
   Future<void> setTheme(String theme) async {
@@ -1103,6 +1125,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         state.onCloseAction;
     final castSize = _readPeopleSizeMap(appearance['castSizeByCategory']);
     final staffSize = _readPeopleSizeMap(appearance['staffSizeByCategory']);
+    final quotesNotesSideBySide = appearance['quotesNotesSideBySide'];
+    final quotesNotesRatio = appearance['quotesNotesRatio'];
 
     state = state.copyWith(
       onCloseAction: closeBehavior,
@@ -1118,6 +1142,11 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       appIcon:
           _readWire(appearance['appIcon'], const {'default', 'alt'}) ??
           state.appIcon,
+      quotesNotesSideBySide:
+          quotesNotesSideBySide is bool && quotesNotesSideBySide,
+      quotesNotesRatio: quotesNotesRatio is num && quotesNotesRatio.isFinite
+          ? quotesNotesRatio.toDouble().clamp(0.0, 1.0)
+          : 0.5,
       theme: _readWire(appearance['theme'], const {'obsidian'}) ?? state.theme,
       importPresets: presets.isNotEmpty ? presets : state.importPresets,
       paceByKind: pace.isNotEmpty ? pace : state.paceByKind,
@@ -1222,12 +1251,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     String? language,
     String? theme,
     String? appIcon,
+    bool? quotesNotesSideBySide,
+    double? quotesNotesRatio,
     Map<String, String>? castSizeByCategory,
     Map<String, String>? staffSizeByCategory,
   }) => _writeUnifiedSection('appearance', {
     'language': ?language,
     'theme': ?theme,
     'appIcon': ?appIcon,
+    'quotesNotesSideBySide': ?quotesNotesSideBySide,
+    'quotesNotesRatio': ?quotesNotesRatio,
     'castSizeByCategory': ?castSizeByCategory,
     'staffSizeByCategory': ?staffSizeByCategory,
   });
@@ -1338,6 +1371,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
           'language': 'ru',
           'theme': state.theme,
           'appIcon': state.appIcon,
+          'quotesNotesSideBySide': false,
+          'quotesNotesRatio': 0.5,
           'castSizeByCategory':
               state.castSizeByCategory.map((k, v) => MapEntry(k, v.wire)),
           'staffSizeByCategory':

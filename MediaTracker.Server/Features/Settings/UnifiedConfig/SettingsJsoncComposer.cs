@@ -64,6 +64,9 @@ internal static class SettingsJsoncComposer
         sb.AppendLine("        \"accentColor\": " + Quote(appearance.AccentColor) + ',');
         sb.AppendLine("        // Иконка приложения: \"default\" | \"alt\".");
         sb.AppendLine("        \"appIcon\": " + Quote(appearance.AppIcon) + ',');
+        sb.AppendLine("        // Цитаты и заметки рядом; доля ширины панели цитат от 0 до 1.");
+        sb.AppendLine("        \"quotesNotesSideBySide\": " + Flag(appearance.QuotesNotesSideBySide) + ',');
+        sb.AppendLine("        \"quotesNotesRatio\": " + Fraction(appearance.QuotesNotesRatio) + ',');
         sb.AppendLine("        // Размер постеров актёров и персонала по умолчанию: \"large\" | \"compact\".");
         sb.AppendLine("        \"defaultCastSize\": " + Quote(appearance.DefaultCastSize) + ',');
         sb.AppendLine("        \"defaultStaffSize\": " + Quote(appearance.DefaultStaffSize) + ',');

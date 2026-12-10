@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/utils/ui_settings.dart';
 import '../settings_layout.dart';
@@ -23,6 +24,9 @@ class AppearanceTab extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
     final appIcon = ref.watch(uiSettingsProvider.select((s) => s.appIcon));
+    final quotesNotesSideBySide = ref.watch(
+      uiSettingsProvider.select((s) => s.quotesNotesSideBySide),
+    );
     final currentLocale = ref.watch(i18nProvider);
 
     return SettingsTabLayout(
@@ -157,6 +161,39 @@ class AppearanceTab extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           const CoverBlurSourcesSetting(),
+          const SizedBox(height: 16),
+          SettingsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Text(
+                  t.settingsModal.appearance.quotesNotesTitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                TsundokuSelect<bool>(
+                  id: 'quotes-notes-layout',
+                  label: t.settingsModal.appearance.quotesNotesTitle,
+                  value: quotesNotesSideBySide,
+                  options: [
+                    PopoverOption(
+                      value: false,
+                      label: t.settingsModal.appearance.quotesNotesStacked,
+                    ),
+                    PopoverOption(
+                      value: true,
+                      label: t.settingsModal.appearance.quotesNotesSideBySide,
+                    ),
+                  ],
+                  onChange: ref.read(uiSettingsProvider.notifier).setQuotesNotesSideBySide,
+                ),
+              ],
+            ),
+          ),
           if (!embedded) ...[
             const SizedBox(height: 16),
             SettingsCard(

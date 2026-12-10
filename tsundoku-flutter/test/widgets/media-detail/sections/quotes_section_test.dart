@@ -150,8 +150,7 @@ void main() {
     expect(find.textContaining('Цитата раз'), findsOneWidget);
     expect(find.textContaining('Цитата два'), findsOneWidget);
 
-    // Delete-кнопки рендерятся для обеих цитат (Semantics labels).
-    await tester.tap(find.bySemanticsLabel('Удалить').first);
+    await tester.tap(find.byTooltip('Удалить').first);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Цитата раз'), findsNothing);

@@ -20,6 +20,8 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_pan
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 class StubAdapter implements HttpClientAdapter {
@@ -120,6 +122,108 @@ void main() {
     }
     return container;
   }
+
+  testWidgets('saves notes inline and keeps the draft after a failed write', (
+    tester,
+  ) async {
+    var noteText = 'Saved note';
+    var writes = 0;
+    await pumpView(tester, handler: (request) {
+      if (request.uri.path != '/api/media/m1') return jsonBody([]);
+      if (request.method == 'PUT') {
+        if (++writes == 1) return jsonBody({'error': 'Save failed'}, 500);
+        final data = request.data;
+        final values = data is String ? jsonDecode(data) as Map : data as Map;
+        noteText = values['notes'] as String;
+      }
+      return jsonBody(mediaPayload({'notes': noteText}));
+    });
+
+    final note = find.text('Saved note');
+    await tester.ensureVisible(note);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    final editor = find.descendant(
+      of: find.byType(NotesSection),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(editor).controller?.text, 'Saved note');
+    expect(find.byType(Dialog), findsNothing);
+    await tester.enterText(editor, 'Draft note');
+    await tester.pump();
+    final save = find.text('Сохранить');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller?.text, 'Draft note');
+    expect(noteText, 'Saved note');
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(noteText, 'Draft note');
+    expect(find.text('Draft note'), findsOneWidget);
+    expect(editor, findsNothing);
+    await flushTimers(tester);
+  });
+
+  testWidgets('serializes overlapping note and quote saves for the media row', (
+    tester,
+  ) async {
+    final pendingNote = Completer<ResponseBody>();
+    final writes = <String>[];
+    await pumpView(tester, handler: (request) {
+      if (request.uri.path != '/api/media/m1') return jsonBody([]);
+      if (request.method == 'PUT') {
+        final data = request.data;
+        final values = data is String ? jsonDecode(data) as Map : data as Map;
+        if (values['notes'] != null) {
+          writes.add('notes');
+          return pendingNote.future;
+        }
+        if (values['quotesJson'] != null) {
+          writes.add('quotes');
+          return jsonBody(mediaPayload({'notes': 'New note', 'quotesJson': values['quotesJson']}));
+        }
+      }
+      return jsonBody(mediaPayload({'notes': 'Original note'}));
+    });
+
+    final note = find.text('Original note');
+    await tester.ensureVisible(note);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    final noteField = find.descendant(
+      of: find.byType(NotesSection),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(noteField, 'New note');
+    await tester.pump();
+    final save = find.text('Сохранить');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final quotes = find.byType(QuotesSection);
+    final quoteInvitation = find.descendant(of: quotes, matching: find.byIcon(LucideIcons.quote));
+    await tester.ensureVisible(quoteInvitation);
+    await tester.tap(quoteInvitation);
+    await tester.pump(const Duration(milliseconds: 150));
+    final quoteFields = find.descendant(of: quotes, matching: find.byType(TextField));
+    await tester.enterText(quoteFields.first, 'Concurrent quote');
+    await tester.pump();
+    final saveQuote = find.text('Сохранить цитату');
+    await tester.ensureVisible(saveQuote);
+    await tester.tap(saveQuote);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(writes, ['notes']);
+
+    pendingNote.complete(jsonBody(mediaPayload({'notes': 'New note'})));
+    await tester.pumpAndSettle();
+    expect(writes, ['notes', 'quotes']);
+    expect(find.text('New note'), findsOneWidget);
+    expect(find.textContaining('Concurrent quote', findRichText: true), findsOneWidget);
+    await flushTimers(tester);
+  });
 
   testWidgets('скелетон → композиция: sidebar + overview-таб', (tester) async {
     final container = await pumpView(

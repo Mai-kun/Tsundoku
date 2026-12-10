@@ -7,6 +7,7 @@ import 'package:tsundoku_flutter/features/settings/tabs/appearance_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 Widget _buildSubject({TsundokuApi? api}) {
@@ -85,6 +86,22 @@ void main() {
     await tester.tap(find.text('Основная (Tsundoku)'));
     await tester.pumpAndSettle();
     expect(container.read(uiSettingsProvider).appIcon, 'default');
+  });
+
+  testWidgets('AppearanceTab selects side-by-side quotes and notes', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TsundokuSelect<bool>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('В два столбца (рядом)'));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceTab)));
+    expect(container.read(uiSettingsProvider).quotesNotesSideBySide, isTrue);
+    expect(find.text('В два столбца (рядом)'), findsOneWidget);
   });
 
   testWidgets('AppearanceTab saves selected cover blur sources', (tester) async {

@@ -159,7 +159,7 @@ void main() {
         child: MaterialApp(
           home: Material(
             child: SingleChildScrollView(
-              child: NotesSection(notes: notes, onEdit: () {}),
+              child: NotesSection(notes: notes, onSave: (_) async => true),
             ),
           ),
         ),
@@ -174,6 +174,25 @@ void main() {
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
       expect(find.text('Редактировать'), findsOneWidget);
       expect(find.text('Первая строка\nВторая строка'), findsOneWidget);
+    });
+
+    testWidgets('clicking the saved note opens the editor inside its panel', (
+      tester,
+    ) async {
+      await pumpNotes(tester, notes: 'Existing note');
+
+      await tester.tap(find.text('Existing note'));
+      await tester.pumpAndSettle();
+
+      final editor = find.descendant(
+        of: find.byType(NotesSection),
+        matching: find.byType(TextField),
+      );
+      expect(tester.widget<TextField>(editor).controller?.text, 'Existing note');
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
     });
 
     testWidgets('пусто: dashed-приглашение с плейсхолдером', (tester) async {

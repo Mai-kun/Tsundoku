@@ -28,6 +28,7 @@ import '../shared/ui/confirm_dialog.dart';
 import '../shared/ui/lightbox.dart';
 import '../shared/ui/panel.dart';
 import '../shared/ui/text_field.dart';
+import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
@@ -44,6 +45,7 @@ import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
 import '../widgets/media-detail/sections/media_files_section.dart';
 import '../widgets/media-detail/sections/notes_section.dart';
 import '../widgets/media-detail/sections/quotes_section.dart';
+import '../widgets/media-detail/sections/detail_records_layout.dart';
 import '../widgets/media-grid/media_grid.dart' show columnsForWidth;
 
 part '../features/franchises/group_detail_sections.dart';
@@ -327,11 +329,7 @@ class _FranchiseGroupDetailViewState
     }
   }
 
-  Future<void> _editRecord({
-    FranchiseNote? note,
-    FranchiseQuote? quote,
-    bool isQuote = false,
-  }) async {
+  Future<void> _editQuote([FranchiseQuote? quote]) async {
     final group = _group;
     if (group == null) return;
     final client = _api;
@@ -339,30 +337,28 @@ class _FranchiseGroupDetailViewState
     final t = ref.read(tProvider);
     final value = await showDialog<_RecordInput>(
       context: context,
-      builder: (context) => _GroupRecordEditor(
+      builder: (context) => _GroupQuoteEditor(
         key: const ValueKey('franchise-record-editor'),
         group: group,
         t: t,
-        note: note,
         quote: quote,
-        isQuote: isQuote,
       ),
     );
     if (value == null || !_isCurrent(id, client)) return;
-    if (isQuote) {
-      await _writeQuote(value.memberId, quote?.quote.id, value);
-    } else {
-      await _writeNote(value.memberId, value.text);
-    }
+    await _writeQuote(value.memberId, quote?.quote.id, value);
   }
 
-  Future<void> _writeNote(String memberId, String text) =>
-      _write(memberId, (api, _) async {
-        await api.updateMedia(memberId, UpdateMediaPayload(notes: text));
-        if (mounted && identical(api, _api)) {
-          ref.read(mediaDetailCacheProvider).invalidate(memberId);
-        }
-      }, libraryChanged: false);
+  Future<bool> _writeNote(String memberId, String text) async {
+    var saved = false;
+    await _write(memberId, (api, _) async {
+      await api.updateMedia(memberId, UpdateMediaPayload(notes: text));
+      if (mounted && identical(api, _api)) {
+        ref.read(mediaDetailCacheProvider).invalidate(memberId);
+        saved = true;
+      }
+    }, libraryChanged: false);
+    return saved;
+  }
 
   Future<void> _writeQuote(
     String memberId,
@@ -645,12 +641,11 @@ class _FranchiseGroupDetailViewState
         _GroupRecords(
           t: t,
           group: group,
-          onAddNote: () => unawaited(_editRecord()),
-          onEditNote: (entry) => unawaited(_editRecord(note: entry)),
+          busy: _busy,
+          onSaveNote: _writeNote,
           onDeleteNote: (entry) => unawaited(_deleteRecord(entry.mediaId)),
-          onAddQuote: () => unawaited(_editRecord(isQuote: true)),
-          onEditQuote: (entry) =>
-              unawaited(_editRecord(isQuote: true, quote: entry)),
+          onAddQuote: () => unawaited(_editQuote()),
+          onEditQuote: (entry) => unawaited(_editQuote(entry)),
           onDeleteQuote: (entry) =>
               unawaited(_deleteRecord(entry.mediaId, quoteId: entry.quote.id)),
         ),

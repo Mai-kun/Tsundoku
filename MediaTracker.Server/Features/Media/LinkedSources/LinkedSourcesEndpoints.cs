@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -65,6 +66,7 @@ public static class LinkedSourcesEndpoints
             LinkedSourceCatalog.SaveFor(item, sources);
             item.RelationsCheckedAt = null;
             await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
+            MediaListCache.Invalidate();
 
             // A freshly bound source has data to give right now: fill the gaps from it
             // immediately, the same way the "Дополнить данные" action does.
@@ -101,6 +103,7 @@ public static class LinkedSourcesEndpoints
                 item.RelatedSource = null;
             }
             await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
+            MediaListCache.Invalidate();
             return Results.Ok(sources);
         }).WithTags("Медиа / Media").WithSummary("Отвязать внешний источник");
 
@@ -149,6 +152,7 @@ public static class LinkedSourcesEndpoints
 
             LinkedSourceCatalog.SaveFor(item, result);
             await db.UpdateMediaItemAsync(item, ct);
+            MediaListCache.Invalidate();
 
             // Force overwrite from the newly promoted primary source (falling back to secondary
             // sources for gaps). Runs even when normalizedTargetId was blank so title search can resolve it.

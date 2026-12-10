@@ -5,8 +5,10 @@ using System.Linq.Expressions;
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using Microsoft.Data.Sqlite;
 using System.Reflection;
 
@@ -39,6 +41,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 !string.IsNullOrEmpty(source)
                 && !string.IsNullOrEmpty(query)
                 && source.Contains(query, StringComparison.OrdinalIgnoreCase));
+        _connection.CreateFunction(
+            "matches_media_source",
+            (string? externalSource, string? linkedSourcesJson, string source) =>
+                (externalSource is not null && MediaMerger.NormalizeSourceIdentity(externalSource) == source)
+                || LinkedSourceCatalog.Parse(linkedSourcesJson).Any(
+                    link => link?.Source is { } linked && MediaMerger.NormalizeSourceIdentity(linked) == source),
+            isDeterministic: true);
     }
 
     private readonly SqliteConnection _connection;
@@ -734,7 +743,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         PromotedSubcategory? includeSubcategory = null,
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
         bool includeDetailBlobs = true,
-        bool unbounded = false)
+        bool unbounded = false,
+        string? source = null)
     {
         // Server-side safety default: cap payloads so a missing client limit can never
         // serialize a multi-hundred-megabyte JSON string that blows past V8's string limit.
@@ -837,6 +847,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             sb.Append(" OR contains_ci(COALESCE(f.CustomTitle, f.Name), @search) = 1)");
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
+
+        AppendMediaSourceFilter(sb, cmd, source);
 
         // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
         // title or keep as separate), not a library card: it sits in NeedsReview carrying an
@@ -1046,7 +1058,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         string? search,
         CancellationToken ct = default,
         PromotedSubcategory? includeSubcategory = null,
-        IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null)
+        IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
+        string? source = null)
     {
         if (string.Equals(mediaType, "anime", StringComparison.OrdinalIgnoreCase))
         {
@@ -1111,6 +1124,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
 
+        AppendMediaSourceFilter(sb, cmd, source);
+
         // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
         // title or keep as separate), not a library card: it sits in NeedsReview carrying an
         // object-shaped marker. Import rows keep the candidate array shape there, so the first
@@ -1122,6 +1137,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.CommandText = sb.ToString();
         var result = await cmd.ExecuteScalarAsync(ct);
         return Convert.ToInt32(result);
+    }
+
+    private static void AppendMediaSourceFilter(System.Text.StringBuilder sql, SqliteCommand command, string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return;
+        sql.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
+        command.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
     }
 
     /// <summary>Loads seasons for many TV shows in one batched query, chunked to stay inside

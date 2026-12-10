@@ -13,6 +13,11 @@
   "categoriesLabel": "Search categories",
   "@close": "Close button on the external search modal",
   "close": "Close",
+  "commandHint": "Search commands",
+  "commandSettings": "Customize search aliases",
+  "removeFilter": "Remove {name: String} filter",
+  "quickSearchTitle": "Quick Search",
+  "quickSearchExternal": "Search external sources",
   "offlineDatabaseName": "💾 {name: String} (Offline)",
   "countUnits": {
     "anime": "ep.",

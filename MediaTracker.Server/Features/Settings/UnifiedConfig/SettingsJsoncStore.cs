@@ -92,6 +92,12 @@ public sealed class SettingsJsoncStore(
     public const string SchemaFileName = "settings.schema.json";
     private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly HashSet<string> SearchAliasTargets = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "game", "anime", "manga", "book", "movie", "tvshow",
+        "steam", "anilist", "mangalib", "hentailib", "shikimori", "anixart", "rawg",
+        "tmdb", "openlibrary", "livelib", "kitsu", "mangadex", "mangaupdates",
+    };
 
     private volatile TsundokuSettingsConfig _current = new();
     private readonly string _settingsFilePath = appDirectoryOverride is null
@@ -397,6 +403,24 @@ public sealed class SettingsJsoncStore(
                 != sources.CategoryOrder.Count)
         {
             errors.Add("sourcesAndSearch.categoryOrder содержит дубликаты.");
+        }
+
+        if (sources.SearchAliases is { } aliases)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in aliases)
+            {
+                if (entry?.Alias is not { Length: > 0 } alias ||
+                    alias.Any(c => char.IsWhiteSpace(c) || c is '-' or '\\' or '/'))
+                {
+                    errors.Add("sourcesAndSearch.searchAliases: алиас не может быть пустым или содержать пробелы, дефис или косую черту.");
+                    continue;
+                }
+                if (!seen.Add(alias))
+                    errors.Add($"sourcesAndSearch.searchAliases: повторяющийся алиас «{alias}».");
+                if (!SearchAliasTargets.Contains(entry.Target))
+                    errors.Add($"sourcesAndSearch.searchAliases: неизвестная категория или источник «{entry.Target}».");
+            }
         }
 
         if (sources.PromotedSubcategories is { Count: > 0 })

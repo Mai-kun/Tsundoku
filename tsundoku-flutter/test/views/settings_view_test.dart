@@ -202,7 +202,7 @@ void main() {
 
     expect(find.byType(SourcesTab), findsOneWidget);
 
-    await tester.tap(find.text('Приоритет и порядок'));
+    await tester.tap(find.text('Поиск'));
     await tester.pump();
     final paneFade = find
         .descendant(
@@ -300,7 +300,7 @@ void main() {
       expect(end, closeTo(tester.getCenter(button).dx, 1));
     }
 
-    await checkSlide('Приоритет и порядок', SearchTab);
+    await checkSlide('Поиск', SearchTab);
     await tester.tap(find.text('Библиотека и данные'));
     await tester.pumpAndSettle();
     await checkSlide('Импорт', ImportTab);

@@ -2426,6 +2426,7 @@ class MediaFilters {
   /// matches out of the parent.
   final String? subId;
   final String? search;
+  final String? source;
   final SortBy? sortBy;
   final SortOrder? sortOrder;
   final int? limit;
@@ -2437,6 +2438,7 @@ class MediaFilters {
     this.isAnime,
     this.subId,
     this.search,
+    this.source,
     this.sortBy,
     this.sortOrder,
     this.limit,
@@ -2451,6 +2453,7 @@ class MediaFilters {
     bool? isAnime,
     String? subId,
     String? search,
+    String? source,
     SortBy? sortBy,
     SortOrder? sortOrder,
     int? limit,
@@ -2462,6 +2465,7 @@ class MediaFilters {
         isAnime: isAnime ?? this.isAnime,
         subId: subId ?? this.subId,
         search: search ?? this.search,
+        source: source ?? this.source,
         sortBy: sortBy ?? this.sortBy,
         sortOrder: sortOrder ?? this.sortOrder,
         limit: limit ?? this.limit,
@@ -2474,6 +2478,7 @@ class MediaFilters {
         if (isAnime != null) 'isAnime': isAnime,
         if (subId != null) 'subId': subId,
         if (search != null && search!.isNotEmpty) 'search': search,
+        if (source != null && source!.isNotEmpty) 'source': source,
         if (sortBy != null) 'sortBy': sortBy!.wire,
         if (sortOrder != null) 'sortOrder': sortOrder!.wire,
         if (limit != null) 'limit': limit,
@@ -2488,13 +2493,14 @@ class MediaFilters {
       other.isAnime == isAnime &&
       other.subId == subId &&
       other.search == search &&
+      other.source == source &&
       other.sortBy == sortBy &&
       other.sortOrder == sortOrder &&
       other.limit == limit &&
       other.offset == offset;
 
   @override
-  int get hashCode => Object.hash(type, status, isAnime, subId, search, sortBy,
+  int get hashCode => Object.hash(type, status, isAnime, subId, search, source, sortBy,
       sortOrder, limit, offset);
 }
 

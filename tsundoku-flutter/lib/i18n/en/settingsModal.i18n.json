@@ -511,7 +511,7 @@
     "systemGroup": "System",
     "appearanceSearchTerms": "language icon sidebar subcategories",
     "sourcesSearchTerms": "sources API keys web scrapers",
-    "searchSearchTerms": "categories search order sources",
+    "searchSearchTerms": "categories search order sources aliases commands",
     "networkSearchTerms": "proxy offline mode databases",
     "storageSearchTerms": "storage location folder cache franchises maintenance statistics counting count as one count each title separately quick library search",
     "backupSearchTerms": "backup restore reset library settings JSON CSV",

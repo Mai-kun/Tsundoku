@@ -13,6 +13,11 @@
   "categoriesLabel": "Категории поиска",
   "@close": "Close button on the external search modal",
   "close": "Закрыть",
+  "commandHint": "Команды поиска",
+  "commandSettings": "Настроить алиасы поиска",
+  "removeFilter": "Убрать фильтр «{name: String}»",
+  "quickSearchTitle": "Быстрый поиск",
+  "quickSearchExternal": "Поиск во внешних источниках",
   "offlineDatabaseName": "💾 {name: String} (Офлайн)",
   "countUnits": {
     "anime": "эп.",

@@ -255,6 +255,7 @@ public static class MediaEndpoints
                 int? offset,
                 string? sub,
                 bool? includeGroupMembers,
+                string? source,
                 CancellationToken ct) =>
             {
                 // Неизвестная вынесенная категория — честный 404, а не пустая выборка.
@@ -265,7 +266,7 @@ public static class MediaEndpoints
 
                 var (items, totalCount) = await handler.HandleWithCountAsync(
                     new GetMediaListQuery(type, status, isAnime, search, sortBy, sortOrder, limit, offset, sub,
-                        includeGroupMembers),
+                        includeGroupMembers, source),
                     ct);
 
                 // True DB-side total behind the limit/offset window, so the UI can
@@ -276,7 +277,7 @@ public static class MediaEndpoints
             })
             .WithTags("Медиатека / Media")
             .WithSummary("Список тайтлов медиатеки")
-            .WithDescription("Возвращает плоский список медиа с поддержкой фильтрации по типу, статусу, аниме-признаку, вынесенной подкатегории (sub), текстовому поиску и сортировке.");
+            .WithDescription("Возвращает плоский список медиа с фильтрами по типу, статусу, аниме-признаку, подкатегории (sub) и внешнему источнику (source), текстовым поиском и сортировкой.");
 
         group.MapGet("/stats", ([FromServices] IGetMediaStatsHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToOk())

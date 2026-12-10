@@ -72,6 +72,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$mediaDetailUi$en mediaDetailUi = Translations$mediaDetailUi$en.internal(_root);
 	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
 	late final Translations$progress$en progress = Translations$progress$en.internal(_root);
+	late final Translations$searchAliases$en searchAliases = Translations$searchAliases$en.internal(_root);
 	late final Translations$searchModal$en searchModal = Translations$searchModal$en.internal(_root);
 	late final Translations$serverConnect$en serverConnect = Translations$serverConnect$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
@@ -3665,6 +3666,89 @@ class Translations$progress$en {
 	String get watchedVerb => 'Watched';
 }
 
+// Path: searchAliases
+class Translations$searchAliases$en {
+	Translations$searchAliases$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Quick search aliases'
+	String get title => 'Quick search aliases';
+
+	/// en: 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.'
+	String get description => 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.';
+
+	/// en: '\gm-steam Hollow /an Frieren \steam Hollow'
+	String get examples => '\gm-steam Hollow    /an Frieren    \steam Hollow';
+
+	/// Command tokens shared by all app languages. Keep both the aliases and their targets unchanged.
+	Map<String, String> get defaults => {
+		'gm': 'game',
+		'game': 'game',
+		'games': 'game',
+		'игры': 'game',
+		'an': 'anime',
+		'anime': 'anime',
+		'аниме': 'anime',
+		'mg': 'manga',
+		'manga': 'manga',
+		'манга': 'manga',
+		'bk': 'book',
+		'book': 'book',
+		'books': 'book',
+		'книги': 'book',
+		'mv': 'movie',
+		'movie': 'movie',
+		'movies': 'movie',
+		'фильмы': 'movie',
+		'tv': 'tvshow',
+		'series': 'tvshow',
+		'сериалы': 'tvshow',
+		'steam': 'steam',
+		'anilist': 'anilist',
+		'mangalib': 'mangalib',
+		'hentailib': 'hentailib',
+		'shikimori': 'shikimori',
+		'anixart': 'anixart',
+		'rawg': 'rawg',
+		'tmdb': 'tmdb',
+		'openlibrary': 'openlibrary',
+		'livelib': 'livelib',
+		'kitsu': 'kitsu',
+		'mangadex': 'mangadex',
+		'mangaupdates': 'mangaupdates',
+	};
+
+	/// en: 'Categories'
+	String get categories => 'Categories';
+
+	/// en: 'Sources'
+	String get sources => 'Sources';
+
+	/// en: 'Restore defaults'
+	String get reset => 'Restore defaults';
+
+	/// en: 'Add alias for {target: String}'
+	String add({required String target}) => 'Add alias for ${target}';
+
+	/// en: 'Remove alias {alias: String}'
+	String remove({required String alias}) => 'Remove alias ${alias}';
+
+	/// en: 'Alias'
+	String get placeholder => 'Alias';
+
+	/// en: 'Enter an alias without spaces, hyphens, or slashes.'
+	String get invalid => 'Enter an alias without spaces, hyphens, or slashes.';
+
+	/// en: 'This alias is already in use.'
+	String get duplicate => 'This alias is already in use.';
+
+	/// en: 'The settings file contains invalid or duplicate search aliases.'
+	String get invalidConfig => 'The settings file contains invalid or duplicate search aliases.';
+}
+
 // Path: searchModal
 class Translations$searchModal$en {
 	Translations$searchModal$en.internal(this._root);
@@ -3696,6 +3780,21 @@ class Translations$searchModal$en {
 	///
 	/// en: 'Close'
 	String get close => 'Close';
+
+	/// en: 'Search commands'
+	String get commandHint => 'Search commands';
+
+	/// en: 'Customize search aliases'
+	String get commandSettings => 'Customize search aliases';
+
+	/// en: 'Remove {name: String} filter'
+	String removeFilter({required String name}) => 'Remove ${name} filter';
+
+	/// en: 'Quick Search'
+	String get quickSearchTitle => 'Quick Search';
+
+	/// en: 'Search external sources'
+	String get quickSearchExternal => 'Search external sources';
 
 	/// en: '💾 {name: String} (Offline)'
 	String offlineDatabaseName({required String name}) => '💾 ${name} (Offline)';
@@ -7699,8 +7798,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'sources API keys web scrapers'
 	String get sourcesSearchTerms => 'sources API keys web scrapers';
 
-	/// en: 'categories search order sources'
-	String get searchSearchTerms => 'categories search order sources';
+	/// en: 'categories search order sources aliases commands'
+	String get searchSearchTerms => 'categories search order sources aliases commands';
 
 	/// en: 'proxy offline mode databases'
 	String get networkSearchTerms => 'proxy offline mode databases';
@@ -10712,6 +10811,52 @@ extension on Translations {
 			'progress.unitsHours' => 'Hours',
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
+			'searchAliases.title' => 'Quick search aliases',
+			'searchAliases.description' => 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.',
+			'searchAliases.examples' => '\gm-steam Hollow    /an Frieren    \steam Hollow',
+			'searchAliases.defaults.gm' => 'game',
+			'searchAliases.defaults.game' => 'game',
+			'searchAliases.defaults.games' => 'game',
+			'searchAliases.defaults.игры' => 'game',
+			'searchAliases.defaults.an' => 'anime',
+			'searchAliases.defaults.anime' => 'anime',
+			'searchAliases.defaults.аниме' => 'anime',
+			'searchAliases.defaults.mg' => 'manga',
+			'searchAliases.defaults.manga' => 'manga',
+			'searchAliases.defaults.манга' => 'manga',
+			'searchAliases.defaults.bk' => 'book',
+			'searchAliases.defaults.book' => 'book',
+			'searchAliases.defaults.books' => 'book',
+			'searchAliases.defaults.книги' => 'book',
+			'searchAliases.defaults.mv' => 'movie',
+			'searchAliases.defaults.movie' => 'movie',
+			'searchAliases.defaults.movies' => 'movie',
+			'searchAliases.defaults.фильмы' => 'movie',
+			'searchAliases.defaults.tv' => 'tvshow',
+			'searchAliases.defaults.series' => 'tvshow',
+			'searchAliases.defaults.сериалы' => 'tvshow',
+			'searchAliases.defaults.steam' => 'steam',
+			'searchAliases.defaults.anilist' => 'anilist',
+			'searchAliases.defaults.mangalib' => 'mangalib',
+			'searchAliases.defaults.hentailib' => 'hentailib',
+			'searchAliases.defaults.shikimori' => 'shikimori',
+			'searchAliases.defaults.anixart' => 'anixart',
+			'searchAliases.defaults.rawg' => 'rawg',
+			'searchAliases.defaults.tmdb' => 'tmdb',
+			'searchAliases.defaults.openlibrary' => 'openlibrary',
+			'searchAliases.defaults.livelib' => 'livelib',
+			'searchAliases.defaults.kitsu' => 'kitsu',
+			'searchAliases.defaults.mangadex' => 'mangadex',
+			'searchAliases.defaults.mangaupdates' => 'mangaupdates',
+			'searchAliases.categories' => 'Categories',
+			'searchAliases.sources' => 'Sources',
+			'searchAliases.reset' => 'Restore defaults',
+			'searchAliases.add' => ({required String target}) => 'Add alias for ${target}',
+			'searchAliases.remove' => ({required String alias}) => 'Remove alias ${alias}',
+			'searchAliases.placeholder' => 'Alias',
+			'searchAliases.invalid' => 'Enter an alias without spaces, hyphens, or slashes.',
+			'searchAliases.duplicate' => 'This alias is already in use.',
+			'searchAliases.invalidConfig' => 'The settings file contains invalid or duplicate search aliases.',
 			'searchModal.actions.addToLibrary' => 'Add',
 			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
@@ -10721,6 +10866,11 @@ extension on Translations {
 			'searchModal.badgeLink' => 'Link',
 			'searchModal.categoriesLabel' => 'Search categories',
 			'searchModal.close' => 'Close',
+			'searchModal.commandHint' => 'Search commands',
+			'searchModal.commandSettings' => 'Customize search aliases',
+			'searchModal.removeFilter' => ({required String name}) => 'Remove ${name} filter',
+			'searchModal.quickSearchTitle' => 'Quick Search',
+			'searchModal.quickSearchExternal' => 'Search external sources',
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Offline)',
 			'searchModal.countUnits.anime' => 'ep.',
 			'searchModal.countUnits.book' => 'pp.',
@@ -10807,6 +10957,8 @@ extension on Translations {
 			'serverConnect.switchServer' => 'Switch',
 			'settings.storageApplying' => 'Restarting the server...',
 			'settings.storageConfirm' => 'Start',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageCustom' => 'Custom path',
 			'settings.storageDefault' => 'Default (System folder)',
 			'settings.storagePortable' => 'Near application (Portable mode)',
@@ -10858,8 +11010,6 @@ extension on Translations {
 			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'This PC (localhost) works without a token; all other devices require a token.',
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'All external connections (LAN & Internet)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Public IPs only (Internet)',
 			'settingsModal.apiTokens.policySavedToast' => 'Access policy updated',
 			'settingsModal.apiTokens.policyTitle' => 'Token Check Mode (Require Token)',
@@ -11233,7 +11383,7 @@ extension on Translations {
 			'settingsModal.sections.systemGroup' => 'System',
 			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories',
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
-			'settingsModal.sections.searchSearchTerms' => 'categories search order sources',
+			'settingsModal.sections.searchSearchTerms' => 'categories search order sources aliases commands',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
 			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately quick library search',
 			'settingsModal.sections.backupSearchTerms' => 'backup restore reset library settings JSON CSV',
@@ -11321,6 +11471,8 @@ extension on Translations {
 			'stats.episodes' => 'Episodes watched',
 			'stats.episodesFormattedValue' => ({required String count}) => '${count} ep.',
 			'stats.episodesShort' => 'ep.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.games' => 'Games',
 			'stats.gamesCompleted' => 'Games completed',
 			'stats.genreCategories.all' => 'All',
@@ -11372,8 +11524,6 @@ extension on Translations {
 			'stats.scopeCompleted' => 'Completed only',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'TV shows',
-			_ => null,
-		} ?? switch (path) {
 			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ),
 			'stats.tabSummary' => 'Summary',
 			'stats.tabTaste' => 'Taste profile',

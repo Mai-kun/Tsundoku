@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class _FakeSearchAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> searchResults;
@@ -117,6 +118,8 @@ Widget _buildSubject({
   void Function(String)? onMediaRemoved,
   void Function(String)? onNavigateToMedia,
   VoidCallback? onClose,
+  VoidCallback? onSearchCommandSettings,
+  Map<String, String>? aliases,
   int debounceMs = 50,
 }) {
   final dio = Dio();
@@ -126,6 +129,7 @@ Widget _buildSubject({
   return ProviderScope(
     overrides: [
       apiClientProvider.overrideWithValue(api),
+      if (aliases != null) searchAliasesProvider.overrideWithValue(aliases),
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
@@ -138,6 +142,7 @@ Widget _buildSubject({
           onMediaAdded: onMediaAdded ?? (_) {},
           onMediaRemoved: onMediaRemoved,
           onNavigateToMedia: onNavigateToMedia,
+          onSearchCommandSettings: onSearchCommandSettings,
           debounceMs: debounceMs,
         ),
       ),
@@ -193,6 +198,41 @@ void main() {
     expect(find.text('Поиск тайтлов'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Введите название для поиска…'), findsOneWidget);
+  });
+
+  testWidgets('Add Media uses custom aliases and removes filters individually', (tester) async {
+    final adapter = _FakeSearchAdapter();
+    var openedSettings = false;
+    await tester.pumpWidget(_buildSubject(
+      adapter: adapter,
+      aliases: {'comic': 'manga', 'al': 'anilist'},
+      onSearchCommandSettings: () => openedSettings = true,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Команды поиска'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'\comic'), findsOneWidget);
+    expect(find.text(r'\gm'), findsNothing);
+    await tester.tap(find.text('Настроить алиасы поиска'));
+    expect(openedSettings, isTrue);
+
+    await tester.enterText(find.byType(TextField), '/COMIC-AL villain');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
+    final requests = adapter.requests.where((request) => request.path == '/api/external/search');
+    expect(requests.single.queryParameters, {
+      'type': 'manga',
+      'source': 'anilist',
+      'query': 'villain',
+    });
+
+    await tester.tap(find.byTooltip('Убрать фильтр «AniList»'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-source-filter')), findsNothing);
+    expect(requests.last.queryParameters, {'type': 'manga', 'query': 'villain'});
   });
 
   testWidgets('searches external and displays result cards', (tester) async {

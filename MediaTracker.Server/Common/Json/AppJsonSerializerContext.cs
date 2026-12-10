@@ -167,6 +167,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(StorageSettings))]
 [JsonSerializable(typeof(NetworkSettings))]
 [JsonSerializable(typeof(SourcesAndSearchSettings))]
+[JsonSerializable(typeof(List<SearchAliasSetting>))]
 [JsonSerializable(typeof(ProviderImportPreset))]
 [JsonSerializable(typeof(Dictionary<string, ProviderImportPreset>))]
 [JsonSerializable(typeof(ReadingAndPaceSettings))]

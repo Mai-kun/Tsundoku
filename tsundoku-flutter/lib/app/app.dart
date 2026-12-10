@@ -27,6 +27,7 @@ import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
 import '../shared/platform/app_icon.dart';
+import '../shared/search/search_commands.dart';
 import '../shared/theme/tsundoku_theme.dart'
     show TsundokuPalette, buildTsundokuTheme;
 import '../shared/theme/tsundoku_tokens.dart';
@@ -168,6 +169,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
   bool _isSearchOpen = false; // SearchModal ✓
+  bool _quickSearchMode = false;
   final GlobalKey<SearchModalState> _searchModalKey =
       GlobalKey<SearchModalState>();
   String _initialSearchType = 'all';
@@ -632,7 +634,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   void openSearch([Object? context]) {
     setState(() {
-      if (context is String) {
+      _quickSearchMode = false;
+      if (context is SearchCommand) {
+        _initialSearchType = context.mediaType ?? 'all';
+        _initialSearchQuery = context.query;
+        _initialSearchSource = context.source ?? '';
+        _initialSearchByCreator = false;
+      } else if (context is String) {
         _initialSearchType = 'all';
         _initialSearchQuery = context;
         _initialSearchSource = '';
@@ -650,6 +658,22 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       }
       _isSearchOpen = true;
     });
+  }
+
+  void _openQuickSearch() {
+    setState(() {
+      _initialSearchType = 'all';
+      _initialSearchQuery = '';
+      _initialSearchSource = '';
+      _initialSearchByCreator = false;
+      _quickSearchMode = true;
+      _isSearchOpen = true;
+    });
+  }
+
+  void _openSearchCommandSettings() {
+    if (_isSearchOpen) setState(() => _isSearchOpen = false);
+    openSettings('search');
   }
 
   void openSettings([String tab = 'appearance']) {
@@ -746,7 +770,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           _settingsViewKey.currentState != null) {
         _settingsViewKey.currentState!.focusSearch();
       } else {
-        openSearch();
+        _openQuickSearch();
       }
       return true;
     }
@@ -950,6 +974,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               onEdit: (item) => openCreate(item),
               onOpenStaleBacklog: () =>
                   setState(() => _isStaleBacklogOpen = true),
+              onSearchCommandSettings: _openSearchCommandSettings,
               initiallyOpenTimeBudget: _routeParameters['popover'] == 'time',
             ),
           ),
@@ -1278,6 +1303,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                     initialQuery: _initialSearchQuery,
                     initialSource: _initialSearchSource,
                     byCreator: _initialSearchByCreator,
+                    quickSearch: _quickSearchMode,
+                    onOpenExternalSearch: openSearch,
+                    onSearchCommandSettings: _openSearchCommandSettings,
                     onClose: () => setState(() => _isSearchOpen = false),
                     onMediaAdded: (media) {
                       mediaChanged();

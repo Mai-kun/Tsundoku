@@ -70,6 +70,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$mediaDetailUi$ru mediaDetailUi = _Translations$mediaDetailUi$ru._(_root);
 	@override late final _Translations$navigation$ru navigation = _Translations$navigation$ru._(_root);
 	@override late final _Translations$progress$ru progress = _Translations$progress$ru._(_root);
+	@override late final _Translations$searchAliases$ru searchAliases = _Translations$searchAliases$ru._(_root);
 	@override late final _Translations$searchModal$ru searchModal = _Translations$searchModal$ru._(_root);
 	@override late final _Translations$serverConnect$ru serverConnect = _Translations$serverConnect$ru._(_root);
 	@override late final _Translations$settings$ru settings = _Translations$settings$ru._(_root);
@@ -1984,6 +1985,27 @@ class _Translations$progress$ru extends Translations$progress$en {
 	@override String get watchedVerb => 'Просмотрено';
 }
 
+// Path: searchAliases
+class _Translations$searchAliases$ru extends Translations$searchAliases$en {
+	_Translations$searchAliases$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Быстрые алиасы поиска';
+	@override String get description => 'Начните запрос с \ или /. Алиасы категории и источника можно соединить дефисом.';
+	@override String get examples => '\gm-steam Hollow    /an Frieren    \steam Hollow';
+	@override String get categories => 'Категории';
+	@override String get sources => 'Источники';
+	@override String get reset => 'Сбросить по умолчанию';
+	@override String add({required String target}) => 'Добавить алиас для ${target}';
+	@override String remove({required String alias}) => 'Удалить алиас ${alias}';
+	@override String get placeholder => 'Алиас';
+	@override String get invalid => 'Введите алиас без пробелов, дефисов и косых черт.';
+	@override String get duplicate => 'Этот алиас уже используется.';
+	@override String get invalidConfig => 'В файле настроек есть некорректные или повторяющиеся алиасы поиска.';
+}
+
 // Path: searchModal
 class _Translations$searchModal$ru extends Translations$searchModal$en {
 	_Translations$searchModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2002,6 +2024,11 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	/// Close button on the external search modal
 	@override String get close => 'Закрыть';
 
+	@override String get commandHint => 'Команды поиска';
+	@override String get commandSettings => 'Настроить алиасы поиска';
+	@override String removeFilter({required String name}) => 'Убрать фильтр «${name}»';
+	@override String get quickSearchTitle => 'Быстрый поиск';
+	@override String get quickSearchExternal => 'Поиск во внешних источниках';
 	@override String offlineDatabaseName({required String name}) => '💾 ${name} (Офлайн)';
 	@override late final _Translations$searchModal$countUnits$ru countUnits = _Translations$searchModal$countUnits$ru._(_root);
 
@@ -3981,7 +4008,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get systemGroup => 'Система';
 	@override String get appearanceSearchTerms => 'язык иконка боковая панель подкатегории';
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
-	@override String get searchSearchTerms => 'категории поиск порядок источники';
+	@override String get searchSearchTerms => 'категории поиск порядок источники алиасы команды';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
 	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно быстрый поиск по библиотеке';
 	@override String get backupSearchTerms => 'резервная копия восстановление сброс библиотеки настройки JSON CSV';
@@ -6346,6 +6373,18 @@ extension on TranslationsRu {
 			'progress.unitsHours' => 'Часы',
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
+			'searchAliases.title' => 'Быстрые алиасы поиска',
+			'searchAliases.description' => 'Начните запрос с \ или /. Алиасы категории и источника можно соединить дефисом.',
+			'searchAliases.examples' => '\gm-steam Hollow    /an Frieren    \steam Hollow',
+			'searchAliases.categories' => 'Категории',
+			'searchAliases.sources' => 'Источники',
+			'searchAliases.reset' => 'Сбросить по умолчанию',
+			'searchAliases.add' => ({required String target}) => 'Добавить алиас для ${target}',
+			'searchAliases.remove' => ({required String alias}) => 'Удалить алиас ${alias}',
+			'searchAliases.placeholder' => 'Алиас',
+			'searchAliases.invalid' => 'Введите алиас без пробелов, дефисов и косых черт.',
+			'searchAliases.duplicate' => 'Этот алиас уже используется.',
+			'searchAliases.invalidConfig' => 'В файле настроек есть некорректные или повторяющиеся алиасы поиска.',
 			'searchModal.actions.addToLibrary' => 'Добавить',
 			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
@@ -6355,6 +6394,11 @@ extension on TranslationsRu {
 			'searchModal.badgeLink' => 'Ссылка',
 			'searchModal.categoriesLabel' => 'Категории поиска',
 			'searchModal.close' => 'Закрыть',
+			'searchModal.commandHint' => 'Команды поиска',
+			'searchModal.commandSettings' => 'Настроить алиасы поиска',
+			'searchModal.removeFilter' => ({required String name}) => 'Убрать фильтр «${name}»',
+			'searchModal.quickSearchTitle' => 'Быстрый поиск',
+			'searchModal.quickSearchExternal' => 'Поиск во внешних источниках',
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Офлайн)',
 			'searchModal.countUnits.anime' => 'эп.',
 			'searchModal.countUnits.book' => 'стр.',
@@ -6475,6 +6519,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.modalTitle' => 'Новый токен доступа',
 			'settingsModal.apiTokens.nameLabel' => 'Название токена',
 			'settingsModal.apiTokens.namePlaceholder' => 'Например: Home Assistant в гостиной',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.neverExpires' => 'Бессрочно',
 			'settingsModal.apiTokens.neverUsed' => 'Никогда',
 			'settingsModal.apiTokens.opDelete' => 'Удаление (DELETE)',
@@ -6492,8 +6538,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.policyModes.externalOnlyDesc' => 'Этот ПК (localhost) работает без токена, любые другие устройства требуют токен.',
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'Все внешние подключения (LAN и Интернет)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Локальный ПК и домашняя сеть Wi-Fi (LAN) работают без токена, подключения из интернета требуют токен.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Только публичные IP (Интернет)',
 			'settingsModal.apiTokens.policySavedToast' => 'Политика доступа обновлена',
 			'settingsModal.apiTokens.policyTitle' => 'Режим проверки токенов (Требовать токен)',
@@ -6867,7 +6911,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.systemGroup' => 'Система',
 			'settingsModal.sections.appearanceSearchTerms' => 'язык иконка боковая панель подкатегории',
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
-			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники',
+			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники алиасы команды',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
 			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно быстрый поиск по библиотеке',
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
@@ -6989,6 +7033,8 @@ extension on TranslationsRu {
 			'stats.months.may' => 'Май',
 			'stats.months.nov' => 'Ноя',
 			'stats.months.oct' => 'Окт',
+			_ => null,
+		} ?? switch (path) {
 			'stats.months.sep' => 'Сен',
 			'stats.more' => 'Больше',
 			'stats.movies' => 'Фильмы',
@@ -7006,8 +7052,6 @@ extension on TranslationsRu {
 			'stats.scopeCompleted' => '✓ Только завершённые',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'Сериалы',
-			_ => null,
-		} ?? switch (path) {
 			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ),
 			'stats.tabSummary' => 'Сводка',
 			'stats.tabTaste' => 'Профиль вкуса',

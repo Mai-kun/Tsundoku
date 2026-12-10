@@ -19,6 +19,7 @@ import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../settings_layout.dart';
+import 'search_aliases_section.dart';
 
 enum SearchTabSection { all, order, sidebar }
 
@@ -523,6 +524,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.section != SearchTabSection.sidebar) ...[
+            const SearchAliasesSection(),
+            const SizedBox(height: 24),
             _buildCategoryOrderSection(t, theme),
             const Divider(height: 32),
             _buildSourcePrioritySection(t, theme),

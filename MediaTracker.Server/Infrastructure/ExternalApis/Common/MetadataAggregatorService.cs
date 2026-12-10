@@ -182,7 +182,7 @@ public sealed class MetadataAggregatorService(
     {
         var normalizedType = MediaMerger.NormalizeMediaType(type, source);
         var normalizedQuery = query.Trim();
-        var cacheKey = $"search:v{priorityService.Version}:{normalizedType}:{normalizedQuery.ToLowerInvariant()}:{MediaMerger.NormalizeSourceKey(source)}{(byCreator ? ":creator" : "")}";
+        var cacheKey = $"search:v{priorityService.Version}:{normalizedType}:{normalizedQuery.ToLowerInvariant()}:{MediaMerger.NormalizeSourceIdentity(source)}{(byCreator ? ":creator" : "")}";
 
         if (!bypassCache && cache.TryGetValue(cacheKey, out IReadOnlyList<ExternalMediaDto>? cached) && cached is not null)
         {

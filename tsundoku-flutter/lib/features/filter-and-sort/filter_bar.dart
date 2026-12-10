@@ -11,12 +11,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/search/search_command_field.dart';
+import '../../shared/search/search_commands.dart';
 import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/popover_menu.dart';
-import '../../shared/ui/text_field.dart';
 import '../../shared/ui/total_badge.dart';
 import '../../views/category_model.dart' show SortRule, defaultSortPriorities;
 import 'sort_priority_popover.dart';
@@ -62,6 +63,8 @@ class FilterBar extends ConsumerStatefulWidget {
   final void Function(List<SortRule> priorities) onSortPrioritiesChange;
   final void Function(GroupBy groupBy)? onGroupByChange;
   final void Function(String query) onSearchChange;
+  final ValueChanged<SearchCommand>? onSearchCommand;
+  final VoidCallback? onSearchCommandSettings;
 
   const FilterBar({
     super.key,
@@ -77,6 +80,8 @@ class FilterBar extends ConsumerStatefulWidget {
     required this.onSortPrioritiesChange,
     this.onGroupByChange,
     required this.onSearchChange,
+    this.onSearchCommand,
+    this.onSearchCommandSettings,
   });
 
   @override
@@ -94,11 +99,22 @@ class _FilterBarState extends ConsumerState<FilterBar> {
   ];
 
   Timer? _searchDebounce;
+  late final _searchController = TextEditingController(text: widget.search);
+
+  @override
+  void didUpdateWidget(FilterBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.search != oldWidget.search && widget.search != _searchController.text) {
+      _searchDebounce?.cancel();
+      _searchController.text = widget.search;
+    }
+  }
 
   @override
   void dispose() {
     // $effect(() => () => clearTimeout).
     _searchDebounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -116,6 +132,18 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     _searchDebounce = Timer(const Duration(milliseconds: 220), () {
       widget.onSearchChange(value);
     });
+  }
+
+  void _editSearch(SearchCommand command, {bool immediate = false}) {
+    if (command.prefix != null && widget.onSearchCommand != null) {
+      _searchDebounce?.cancel();
+      widget.onSearchCommand!(command);
+    } else if (immediate) {
+      _searchDebounce?.cancel();
+      widget.onSearchChange(command.query);
+    } else {
+      _debouncedSearch(command.query);
+    }
   }
 
   @override
@@ -201,11 +229,14 @@ class _FilterBarState extends ConsumerState<FilterBar> {
         Flexible(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 220),
-            child: _SearchField(
-              initial: widget.search,
-              hint: t.library.searchPlaceholder,
-              th: th,
-              onChanged: _debouncedSearch,
+            child: SearchCommandField(
+              controller: _searchController,
+              placeholder: t.library.searchPlaceholder,
+              clearable: true,
+              onChanged: _editSearch,
+              onCommandDraft: () => _searchDebounce?.cancel(),
+              onSubmitted: (command) => _editSearch(command, immediate: true),
+              onCommandSettings: widget.onSearchCommandSettings,
             ),
           ),
         ),
@@ -254,7 +285,6 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     );
   }
 }
-
 class _IconButtonTrigger extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -370,81 +400,5 @@ class _StatusTrigger extends StatelessWidget {
       );
     }
     return body;
-  }
-}
-
-class _SearchField extends StatefulWidget {
-  final String initial;
-  final String hint;
-  final TsundokuTheme th;
-  final void Function(String value) onChanged;
-
-  const _SearchField({
-    required this.initial,
-    required this.hint,
-    required this.th,
-    required this.onChanged,
-  });
-
-  @override
-  State<_SearchField> createState() => _SearchFieldState();
-}
-
-class _SearchFieldState extends State<_SearchField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
-
-  @override
-  void didUpdateWidget(_SearchField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.initial != oldWidget.initial &&
-        widget.initial != _controller.text) {
-      _controller.text = widget.initial;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final th = widget.th;
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _controller,
-      builder: (context, val, _) => TsundokuTextField(
-        controller: _controller,
-        height: 36,
-        onChanged: widget.onChanged,
-        placeholder: widget.hint,
-        prefixIcon: Icon(
-          LucideIcons.search,
-          size: 16,
-          color: th.textMuted,
-        ),
-        suffix: val.text.isEmpty
-            ? null
-            : MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    _controller.clear();
-                    widget.onChanged('');
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      LucideIcons.x,
-                      size: 14,
-                      color: th.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-      ),
-    );
   }
 }

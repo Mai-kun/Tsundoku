@@ -174,6 +174,28 @@ void main() {
     expect(mirrorText, contains('"proxyUrl": "http://127.0.0.1:2080"'));
   });
 
+  test('search aliases hydrate, replace old names, and survive the JSONC mirror', () async {
+    final config = serverConfig()
+      ..['sourcesAndSearch'] = {
+        'searchAliases': [
+          {'alias': 'st', 'target': 'steam'},
+          {'alias': 'ма', 'target': 'manga'},
+        ],
+      };
+    final h = buildHarness(serverResponse: config);
+    addTearDown(h.container.dispose);
+    await h.ctrl.loadPersisted();
+    expect(h.container.read(searchAliasesProvider), {'st': 'steam', 'ма': 'manga'});
+    h.ctrl.setSearchAliases({'steam': 'steam'});
+    await h.ctrl.flushUnifiedSync();
+    final patch = jsonDecode(h.lastPatchBody());
+    expect(patch['sourcesAndSearch']['searchAliases'], [
+      {'alias': 'steam', 'target': 'steam'},
+    ]);
+    final mirror = parseJsonc(await File(h.mirrorPath).readAsString()) as Map;
+    expect(mirror['sourcesAndSearch']['searchAliases'], patch['sourcesAndSearch']['searchAliases']);
+  });
+
   test('quotes and notes layout and split ratio survive unified settings sync', () async {
     final config = serverConfig();
     (config['appearance'] as Map).addAll(<String, Object>{

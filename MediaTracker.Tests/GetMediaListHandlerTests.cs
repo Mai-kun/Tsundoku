@@ -56,6 +56,34 @@ public class GetMediaListHandlerTests
     }
 
     [Fact]
+    public async Task Handler_FiltersByPrimaryOrLinkedSourceBeforePagingAndCounting()
+    {
+        using var db = CreateContext();
+        db.MediaItems.AddRange(
+            new Manga { Title = "Hero 1", ExternalSource = "MangaLib" },
+            new Manga { Title = "Hero 2", ExternalSource = "AniList", LinkedSourcesJson = """[{"source":"MANGALIB","externalId":"42"}]""" },
+            new Manga { Title = "Hero 3", ExternalSource = "HentaiLib" },
+            new Manga { Title = "Hero 4", ExternalSource = "AniList", LinkedSourcesJson = """[{"source":"HentaiLib","externalId":"43"}]""" },
+            new Manga { Title = "Villain", ExternalSource = "MangaLib" },
+            new Book { Title = "Hero Book", Author = "Author", ExternalSource = "MangaLib" });
+        await db.SaveChangesAsync();
+
+        var handler = new GetMediaListHandler(db);
+        var query = new GetMediaListQuery(Type: "manga", Search: "Hero", Source: "MaNgALib",
+            Limit: 1, SortBy: "title", SortOrder: "asc");
+        var (first, total) = await handler.HandleWithCountAsync(query, default);
+        var (second, secondTotal) = await handler.HandleWithCountAsync(query with { Offset = 1 }, default);
+        var (hentai, hentaiTotal) = await handler.HandleWithCountAsync(query with { Source = "hentailib", Limit = 2 }, default);
+
+        first.Select(item => item.Title).Should().Equal("Hero 1");
+        second.Select(item => item.Title).Should().Equal("Hero 2");
+        total.Should().Be(2);
+        secondTotal.Should().Be(2);
+        hentai.Select(item => item.Title).Should().Equal("Hero 3", "Hero 4");
+        hentaiTotal.Should().Be(2);
+    }
+
+    [Fact]
     public async Task LoadMediaItems_ShouldSortByTitleAscendingAndDescending()
     {
         using var db = CreateContext();

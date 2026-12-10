@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api.dart';
 import '../i18n/generated/legacy_shared.g.dart' as legacy;
 import '../i18n/index.dart' as app_i18n;
+import '../search/search_commands.dart';
 import '../types/enums.dart';
 import '../../views/category_model.dart';
 import 'jsonc.dart';
@@ -322,6 +323,10 @@ class UiSettingsState {
   final String appIcon;
   final bool quotesNotesSideBySide;
   final double quotesNotesRatio;
+  final Map<String, String>? _searchAliases;
+
+  Map<String, String> get searchAliases => _searchAliases ?? defaultSearchAliases;
+
   /// Color theme id (`ThemeId = "obsidian"`).
   final String theme;
   /// Import presets by provider.
@@ -350,6 +355,7 @@ class UiSettingsState {
     this.appIcon = 'default',
     this.quotesNotesSideBySide = false,
     this.quotesNotesRatio = 0.5,
+    this._searchAliases,
     this.theme = 'obsidian',
     this.importPresets = const <String, ImportPreset>{},
     this.paceByKind = const <String, int>{},
@@ -374,6 +380,7 @@ class UiSettingsState {
     String? appIcon,
     bool? quotesNotesSideBySide,
     double? quotesNotesRatio,
+    Map<String, String>? searchAliases,
     String? theme,
     Map<String, ImportPreset>? importPresets,
     Map<String, int>? paceByKind,
@@ -396,6 +403,7 @@ class UiSettingsState {
     appIcon: appIcon ?? this.appIcon,
     quotesNotesSideBySide: quotesNotesSideBySide ?? this.quotesNotesSideBySide,
     quotesNotesRatio: quotesNotesRatio ?? this.quotesNotesRatio,
+    searchAliases: searchAliases ?? this.searchAliases,
     theme: theme ?? this.theme,
     importPresets: importPresets ?? this.importPresets,
     paceByKind: paceByKind ?? this.paceByKind,
@@ -709,6 +717,17 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _writeUnifiedAppearance(quotesNotesRatio: next);
   }
 
+  void setSearchAliases(Map<String, String> aliases) {
+    if (mapEquals(state.searchAliases, aliases)) return;
+    state = state.copyWith(searchAliases: Map.unmodifiable(aliases));
+    _writeUnifiedSection('sourcesAndSearch', {
+      'searchAliases': [
+        for (final entry in aliases.entries)
+          {'alias': entry.key, 'target': entry.value},
+      ],
+    });
+  }
+
   Future<void> setTheme(String theme) async {
     state = state.copyWith(theme: theme);
     _writeUnifiedAppearance(theme: theme);
@@ -1008,6 +1027,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         mangaChapterMinutes: reading.mangaChapterMinutes,
       );
     }
+    state = state.copyWith(searchAliases: defaultSearchAliases);
     disposeWatchers();
     _unified = <String, dynamic>{};
     _pendingUnifiedPatch = <String, dynamic>{};
@@ -1044,6 +1064,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   Future<String?> applyImportedJsonc(String raw) async {
     final parsed = _tryParseJsoncMap(raw);
     if (parsed == null) return ref.read(app_i18n.tProvider).errors.invalidJsonc;
+    final aliases = _mapOrEmpty(parsed['sourcesAndSearch'])['searchAliases'];
+    if (aliases != null && readSearchAliases(aliases) == null) {
+      return ref.read(app_i18n.tProvider).searchAliases.invalidConfig;
+    }
     final session = _unifiedSession;
     await flushUnifiedSync();
     if (!ref.mounted || session != _unifiedSession) return null;
@@ -1101,6 +1125,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     final appearance = _mapOrEmpty(_unified['appearance']);
     final reading = _mapOrEmpty(_unified['readingAndPace']);
     final library = _mapOrEmpty(_unified['libraryView']);
+    final sources = _mapOrEmpty(_unified['sourcesAndSearch']);
     final presetsRaw = _unified['importPresets'];
 
     final presets = <String, ImportPreset>{};
@@ -1147,6 +1172,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       quotesNotesRatio: quotesNotesRatio is num && quotesNotesRatio.isFinite
           ? quotesNotesRatio.toDouble().clamp(0.0, 1.0)
           : 0.5,
+      searchAliases:
+          readSearchAliases(sources['searchAliases']) ?? defaultSearchAliases,
       theme: _readWire(appearance['theme'], const {'obsidian'}) ?? state.theme,
       importPresets: presets.isNotEmpty ? presets : state.importPresets,
       paceByKind: pace.isNotEmpty ? pace : state.paceByKind,
@@ -1399,3 +1426,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 final uiSettingsProvider =
     NotifierProvider<UiSettingsController, UiSettingsState>(
         UiSettingsController.new);
+
+final searchAliasesProvider = Provider<Map<String, String>>(
+  (ref) => ref.watch(uiSettingsProvider.select((state) => state.searchAliases)),
+);

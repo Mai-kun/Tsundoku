@@ -9,8 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/tsundoku_theme.dart';
 import 'tsundoku_scroll.dart';
 
-/// `"md" | "lg" | "xl" | "search" | "jobs"`.
-enum ModalSize { md, lg, xl, search, jobs }
+enum ModalSize { md, lg, xl, search, quickSearch, jobs }
 
 /// Supported modal sizes.
 class ModalGeometry {
@@ -44,6 +43,12 @@ class ModalGeometry {
           maxWidth: viewportWidth * 0.80,
           height: viewportHeight * 0.80, // h-[80vh] (sm)
           maxHeight: viewportHeight * 0.80,
+          stretchColumn: true,
+        );
+      case ModalSize.quickSearch:
+        return ModalGeometry(
+          maxWidth: 672,
+          maxHeight: (viewportHeight * .8).clamp(0, 400).toDouble(),
           stretchColumn: true,
         );
       case ModalSize.xl:

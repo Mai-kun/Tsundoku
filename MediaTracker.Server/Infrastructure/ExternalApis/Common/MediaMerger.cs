@@ -260,6 +260,15 @@ public static class MediaMerger
         return trimmed.ToLowerInvariant();
     }
 
+    /// <summary>Source identity for filters and caches, including individual SocialLib sites.</summary>
+    public static string NormalizeSourceIdentity(string source)
+    {
+        var trimmed = source.Trim();
+        return SourceKeyAliases.TryGetValue(trimmed, out var id) && id != "sociallib"
+            ? id
+            : trimmed.ToLowerInvariant();
+    }
+
     /// <summary>
     /// Keeps the cast list that actually has faces. Several sources report names only, and a list of
     /// names is worth less than a list with photos, so a photo-bearing answer wins even when it comes

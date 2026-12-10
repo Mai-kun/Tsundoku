@@ -772,7 +772,10 @@ void main() {
     platformService = fakePlatform;
     addTearDown(() => platformService = prevPlatform);
 
-    final api = buildStubApi();
+    final adapter = _SearchFlowAdapter();
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = adapter;
+    final api = TsundokuApi(dio);
 
     await tester.pumpWidget(
       TsundokuApp(
@@ -795,13 +798,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SearchModal), findsOneWidget);
-    final editable = tester.widget<EditableText>(
-      find.descendant(
-        of: find.byType(SearchModal),
-        matching: find.byType(EditableText),
-      ),
+    final quickSearchField = find.descendant(
+      of: find.byType(SearchModal),
+      matching: find.byType(EditableText),
     );
+    final editable = tester.widget<EditableText>(quickSearchField);
     expect(editable.focusNode.hasFocus, isTrue);
+
+    await tester.enterText(quickSearchField, r'\GM-STEAM Hollow');
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(quickSearchField).controller.text, 'Hollow');
+    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
+    expect(adapter.searchRequests.single.path, '/api/media');
+    expect(adapter.searchRequests.single.queryParameters, containsPair('type', 'game'));
+    expect(adapter.searchRequests.single.queryParameters, containsPair('source', 'steam'));
+
+    await tester.tap(find.text('Поиск во внешних источниках'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
+    final external = adapter.searchRequests.singleWhere(
+      (request) => request.path == '/api/external/search',
+    );
+    expect(external.queryParameters, {
+      'query': 'Hollow',
+      'type': 'game',
+      'source': 'steam',
+    });
 
     // 2. Повторный Ctrl + K закрывает SearchModal.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1016,6 +1040,28 @@ void main() {
     expect(find.byType(SearchModal), findsNothing);
     expect(find.byType(SettingsView), findsOneWidget);
   });
+}
+
+class _SearchFlowAdapter extends _StubAdapter {
+  final searchRequests = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.path == '/api/external/search' ||
+        options.path == '/api/media' && options.queryParameters.containsKey('search')) {
+      searchRequests.add(options);
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+    return super.fetch(options, requestStream, cancelFuture);
+  }
 }
 
 class _CoverBlurFlowAdapter extends _StubAdapter {

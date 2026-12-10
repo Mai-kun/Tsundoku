@@ -18,6 +18,8 @@ import '../shared/api/franchise_counting.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
 import '../shared/i18n/index.dart';
+import '../shared/search/search_command_field.dart';
+import '../shared/search/search_commands.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
@@ -49,6 +51,7 @@ class HomeView extends ConsumerStatefulWidget {
   final ValueChanged<MediaItem>? onEdit;
   final ValueChanged<String>? onGroupCreated;
   final VoidCallback? onOpenStaleBacklog;
+  final VoidCallback? onSearchCommandSettings;
   final bool initiallyOpenTimeBudget;
 
   const HomeView({
@@ -61,6 +64,7 @@ class HomeView extends ConsumerStatefulWidget {
     this.onEdit,
     this.onGroupCreated,
     this.onOpenStaleBacklog,
+    this.onSearchCommandSettings,
     this.initiallyOpenTimeBudget = false,
   });
 
@@ -76,6 +80,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Object? _loadError;
   Set<String>? _searchIds;
   String _search = '';
+  String? _searchType;
+  String? _searchSource;
   GroupBy? _groupBy;
   int? _timeBudget;
   bool _compactHome = true;
@@ -172,7 +178,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   }
 
   Future<void> _loadLibrary() async {
-    if (_search.trim().isNotEmpty) unawaited(_loadSearch());
+    if (_hasSearch) unawaited(_loadSearch());
     bool current() => mounted && widget.active;
     try {
       final items = await _loadPages(current: current);
@@ -225,11 +231,25 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
   }
 
-  void _updateSearch(String value) {
-    if (value == _search) return;
-    final queryChanged = value.trim() != _search.trim();
+  bool get _hasSearch =>
+      _search.trim().isNotEmpty || _searchType != null || _searchSource != null;
+
+  void _updateSearch(String value) => _setSearch(value, _searchType, _searchSource);
+
+  void _applySearchCommand(SearchCommand command) => _setSearch(
+    command.query,
+    command.mediaType ?? _searchType,
+    command.source ?? _searchSource,
+  );
+
+  void _setSearch(String value, String? type, String? source) {
+    if (value == _search && type == _searchType && source == _searchSource) return;
+    final queryChanged = value.trim() != _search.trim() ||
+        type != _searchType || source != _searchSource;
     setState(() {
       _search = value;
+      _searchType = type;
+      _searchSource = source;
       if (queryChanged) _searchIds = null;
     });
     if (queryChanged) unawaited(_loadSearch());
@@ -239,16 +259,25 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final query = homeSearchSignal.value;
     if (!widget.active || query == null) return;
     homeSearchSignal.value = null;
-    _updateSearch(query);
+    final command = parseSearchCommand(query, ref.read(searchAliasesProvider));
+    _setSearch(command.query, command.mediaType, command.source);
   }
 
   Future<void> _loadSearch() async {
     final sequence = ++_searchSequence;
     final query = _search.trim();
-    if (query.isEmpty) return;
+    if (!_hasSearch) return;
     bool current() => mounted && widget.active && sequence == _searchSequence;
     try {
-      final results = await _loadPages(search: query, current: current);
+      final results = await _loadPages(
+        search: query,
+        filters: MediaFilters(
+          type: MediaType.tryFromWire(_searchType ?? ''),
+          isAnime: _searchType == 'anime' ? true : null,
+          source: _searchSource,
+        ),
+        current: current,
+      );
       if (current()) {
         setState(() => _searchIds = {for (final item in results) item.id});
       }
@@ -324,6 +353,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final viewKey = (
       _items,
       _search,
+      _searchType,
+      _searchSource,
       _searchIds,
       _groupScope,
       widget.selectedCategory,
@@ -382,6 +413,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
             ),
             onSearchChange: _updateSearch,
+            onSearchCommand: _applySearchCommand,
+            onSearchCommandSettings: widget.onSearchCommandSettings,
             footer: _tools(t, th, compact),
           ),
         ),
@@ -473,13 +506,24 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     var total = 0;
     for (final item in _items) {
-      if (needle.isNotEmpty &&
-          !(_searchIds?.contains(item.id) ??
-              (item.title.toLowerCase().contains(needle) ||
-                  (item.romajiTitle?.toLowerCase().contains(needle) ?? false) ||
-                  (item.franchiseName?.toLowerCase().contains(needle) ??
-                      false)))) {
-        continue;
+      if (_searchIds case final ids?) {
+        if (!ids.contains(item.id)) continue;
+      } else {
+        if (_searchSource != null &&
+            item.externalSource?.toLowerCase() != _searchSource) {
+          continue;
+        }
+        if (_searchType == 'anime' && item.isAnime != true) continue;
+        if (_searchType != null && _searchType != 'anime' &&
+            item.type.wire != _searchType) {
+          continue;
+        }
+        if (needle.isNotEmpty &&
+            !(item.title.toLowerCase().contains(needle) ||
+                (item.romajiTitle?.toLowerCase().contains(needle) ?? false) ||
+                (item.franchiseName?.toLowerCase().contains(needle) ?? false))) {
+          continue;
+        }
       }
 
       String? typeKey;
@@ -769,8 +813,15 @@ class _HomeViewState extends ConsumerState<HomeView> {
               label: Text(compact ? t.home.limitRows : t.home.limitAll),
             ),
           ),
+        if (_searchType != null || _searchSource != null)
+          SearchFilterChips(
+            category: _searchType,
+            source: _searchSource,
+            onRemoveCategory: () => _setSearch(_search, null, _searchSource),
+            onRemoveSource: () => _setSearch(_search, _searchType, null),
+          ),
         if (_search.trim().isNotEmpty)
-            InputChip(
+          InputChip(
             label: Text('"${_search.trim()}"'),
               onDeleted: () => _updateSearch(''),
               deleteIcon: const Icon(LucideIcons.x, size: 14),

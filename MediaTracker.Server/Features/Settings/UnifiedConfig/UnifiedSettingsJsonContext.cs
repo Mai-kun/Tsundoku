@@ -24,6 +24,7 @@ namespace MediaTracker.Server.Features.Settings.UnifiedConfig;
 [JsonSerializable(typeof(StorageSettings))]
 [JsonSerializable(typeof(NetworkSettings))]
 [JsonSerializable(typeof(SourcesAndSearchSettings))]
+[JsonSerializable(typeof(List<SearchAliasSetting>))]
 [JsonSerializable(typeof(Dictionary<string, ProviderImportPreset>))]
 [JsonSerializable(typeof(ProviderImportPreset))]
 [JsonSerializable(typeof(ReadingAndPaceSettings))]

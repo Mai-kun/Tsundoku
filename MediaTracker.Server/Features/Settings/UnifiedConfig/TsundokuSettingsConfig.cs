@@ -146,7 +146,12 @@ public sealed class SourcesAndSearchSettings
 
     /// <summary>Приоритеты источников по каждому типу медиа.</summary>
     public Dictionary<string, List<string>> SourcePriorities { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Null uses built-in aliases. An empty list turns off all aliases.</summary>
+    public List<SearchAliasSetting>? SearchAliases { get; set; }
 }
+
+public sealed record SearchAliasSetting(string Alias, string Target);
 
 /// <summary>Пресет импорта одного провайдера: как пользователь импортировал библиотеку в последний раз.</summary>
 public sealed class ProviderImportPreset

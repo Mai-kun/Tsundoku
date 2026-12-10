@@ -274,7 +274,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   String _tabLabel(SettingsTab tab, Translations t) => switch (tab) {
     SettingsTab.sources => t.settingsModal.sections.providers,
-    SettingsTab.search => t.settingsModal.sections.priorityAndOrder,
+    SettingsTab.search => t.settingsModal.tabs.search,
     SettingsTab.network =>
       t.settingsModal.sections.networkAndOfflineDatabases,
     SettingsTab.storage => t.settingsModal.tabs.storage,

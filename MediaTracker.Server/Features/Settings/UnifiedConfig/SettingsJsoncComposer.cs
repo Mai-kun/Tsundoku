@@ -105,7 +105,15 @@ internal static class SettingsJsoncComposer
         sb.AppendLine("        // Включённые источники: false — источник отключён.");
         sb.AppendLine("        \"enabledSources\": " + Indent(sources.EnabledSources, 8) + ',');
         sb.AppendLine("        // Порядок обхода источников для каждого типа медиа.");
-        sb.AppendLine("        \"sourcePriorities\": " + Indent(sources.SourcePriorities, 8));
+        sb.Append("        \"sourcePriorities\": " + Indent(sources.SourcePriorities, 8));
+        if (sources.SearchAliases is { } aliases)
+        {
+            sb.AppendLine(",");
+            sb.AppendLine("        // Алиасы команд: alias — написание, target — категория или источник.");
+            sb.Append("        \"searchAliases\": " +
+                Indent(aliases, UnifiedSettingsJsonContext.Default.ListSearchAliasSetting, 8));
+        }
+        sb.AppendLine();
         sb.AppendLine("    },");
 
         sb.AppendLine();

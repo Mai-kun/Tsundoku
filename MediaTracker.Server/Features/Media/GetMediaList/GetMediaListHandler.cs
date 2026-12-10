@@ -32,7 +32,7 @@ public static class MediaListCache
     public static int Version => Volatile.Read(ref _version);
     public static void Invalidate() => Interlocked.Increment(ref _version);
     public static string BuildKey(GetMediaListQuery q) =>
-        $"media:list:v{Version}:{q.IncludeGroupMembers}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Search}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}";
+        $"media:list:v{Version}:{q.IncludeGroupMembers}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Source}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}:{q.Search}";
 }
 
 /// <summary>
@@ -65,7 +65,8 @@ public sealed class GetMediaListHandler(
     private async Task<(IReadOnlyList<MediaListDto> Items, int TotalCount)> LoadAsync(
         GetMediaListQuery query, bool includeCount, CancellationToken ct)
     {
-        var includeMembers = query.IncludeGroupMembers ?? !string.IsNullOrWhiteSpace(query.Search);
+        var includeMembers = query.IncludeGroupMembers ??
+            (!string.IsNullOrWhiteSpace(query.Search) || !string.IsNullOrWhiteSpace(query.Source));
         if (!includeMembers && await LoadGroupedLibraryAsync(query, ct) is { } cards)
         {
             var limit = query.Limit is > 0 ? Math.Min(query.Limit.Value, 2000) : 500;
@@ -78,7 +79,8 @@ public sealed class GetMediaListHandler(
         {
             var rows = await db.LoadMediaItemsAsync(
                 resolved.Type, query.Status, query.IsAnime, query.Search, query.SortBy, query.SortOrder,
-                ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false);
+                ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false,
+                source: query.Source);
             var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
             items = rows.Select(item => MediaResponseMapper.ToListDto(item, blurredSources)).ToArray();
             cache?.Set(key, items, TimeSpan.FromMinutes(10));
@@ -93,7 +95,8 @@ public sealed class GetMediaListHandler(
         }
 
         var total = await db.GetMediaTotalCountAsync(
-            resolved.Type, query.Status, query.IsAnime, query.Search, ct, resolved.Include, resolved.Exclude);
+            resolved.Type, query.Status, query.IsAnime, query.Search, ct, resolved.Include, resolved.Exclude,
+            source: query.Source);
         cache?.Set(countKey, total, TimeSpan.FromMinutes(10));
         return (items, total);
     }
@@ -117,7 +120,7 @@ public sealed class GetMediaListHandler(
         var candidates = await db.LoadMediaItemsAsync(
             resolved.Type, null, query.IsAnime, query.Search, null, null, ct,
             includeSubcategory: resolved.Include, excludeSubcategories: resolved.Exclude,
-            includeDetailBlobs: false, unbounded: true);
+            includeDetailBlobs: false, unbounded: true, source: query.Source);
         var confirmedIds = franchises.Select(franchise => franchise.Id).ToHashSet();
         var relevantFranchiseIds = new HashSet<Guid>();
         var cards = new List<MediaListDto>();
@@ -132,7 +135,8 @@ public sealed class GetMediaListHandler(
         if (relevantFranchiseIds.Count > 0)
         {
             // Category filters choose which groups appear. The card still summarizes all of its members.
-            var members = resolved.Type is null && query.IsAnime is null && string.IsNullOrWhiteSpace(query.Search)
+            var members = resolved.Type is null && query.IsAnime is null
+                && string.IsNullOrWhiteSpace(query.Search) && string.IsNullOrWhiteSpace(query.Source)
                 ? candidates
                 : await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
             var byFranchise = members.ToLookup(item => item.FranchiseId);

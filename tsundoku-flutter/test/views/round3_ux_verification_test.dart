@@ -444,7 +444,7 @@ void main() {
     final initialSourcesState = tester.state(find.byType(SourcesTab));
     final initialSourcesCalls = adapter.calls['sources'] ?? 0;
 
-    await tester.tap(find.text('Приоритет и порядок'));
+    await tester.tap(find.text('Поиск'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchTab), findsOneWidget);
     expect(find.byType(SourcesTab, skipOffstage: false), findsOneWidget);

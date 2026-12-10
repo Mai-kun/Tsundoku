@@ -108,6 +108,27 @@ public class SettingsJsoncTests : IDisposable
     }
 
     [Fact]
+    public async Task SearchAliases_AreReplacedByMergePatchAndRoundTripInJsonc()
+    {
+        using var harness = CreateStore();
+        await harness.Store.InitializeAsync();
+        using var initial = JsonDocument.Parse("""
+            { "sourcesAndSearch": { "searchAliases": [{"alias":"st","target":"steam"},{"alias":"ма","target":"manga"}] } }
+            """);
+        (await harness.Store.PatchAsync(initial.RootElement, merge: true)).IsSuccess.Should().BeTrue();
+        using var replace = JsonDocument.Parse("""
+            { "sourcesAndSearch": { "searchAliases": [{"alias":"al","target":"anilist"}] } }
+            """);
+        (await harness.Store.PatchAsync(replace.RootElement, merge: true)).IsSuccess.Should().BeTrue();
+        var saved = JsonSerializer.Deserialize(harness.Store.ReadRawText(), UnifiedSettingsJsonContext.Default.TsundokuSettingsConfig)!;
+        saved.SourcesAndSearch.SearchAliases.Should().Equal(new SearchAliasSetting("al", "anilist"));
+        using var duplicate = JsonDocument.Parse("""
+            { "sourcesAndSearch": { "searchAliases": [{"alias":"ST","target":"game"},{"alias":"st","target":"steam"}] } }
+            """);
+        (await harness.Store.PatchAsync(duplicate.RootElement, merge: true)).IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
     public void QuotesNotesAppearance_RoundTripsInJsonc()
     {
         const string input = """

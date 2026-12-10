@@ -60,7 +60,8 @@ public sealed record FranchiseCoverDto(Guid MediaId, string Title, string? Cover
 public sealed record FranchiseSynopsisDto(Guid MediaId, string Title, int OrderIndex, string? Synopsis);
 public sealed record FranchiseMemberProgressDto(
     Guid MediaId, string Title, int OrderIndex, MediaStatus CompletionStatus,
-    long CurrentProgress, long TotalProgress, int? UserRating, string? CoverUrl, double TimeSpentMinutes);
+    long CurrentProgress, long TotalProgress, int? UserRating, string? CoverUrl, double TimeSpentMinutes,
+    string ProgressUnit, IReadOnlyList<FranchiseExternalRatingDto> ExternalRatings);
 public sealed record FranchiseProgressDto(
     int CompletedMembers, int TotalMembers, long SumCurrent, long SumTotal, double TotalTimeMinutes);
 public sealed record FranchiseQuoteDto(Guid MediaId, string MemberTitle, JsonElement Quote);
@@ -96,10 +97,11 @@ public static class FranchiseAggregation
         var summary = SummarizeOrdered(franchise, ordered);
         var memberProgress = ordered.Select((item, index) =>
         {
-            var (current, total) = ProgressOf(item);
+            var (current, total, unit) = ProgressOf(item);
             return new FranchiseMemberProgressDto(
                 item.Id, item.Title, index + 1, item.Status, current, total, item.Score, item.CoverUrl,
-                TimeSpentMinutes(item, current, readingSettings));
+                TimeSpentMinutes(item, current, readingSettings), unit,
+                [.. RatingsOf(item).Select(rating => new FranchiseExternalRatingDto(rating.Source, rating.Score, 1))]);
         }).ToList();
 
         return new FranchiseDetailsDto(
@@ -131,7 +133,7 @@ public static class FranchiseAggregation
             [.. ordered.SelectMany(item => MediaAttachmentCollection.ParseGallery(item.GalleryJson)
                 .Select(image => new FranchiseGalleryDto(item.Id, item.Title, image)))
                 .DistinctBy(image => image.Image.OriginalUrl, StringComparer.Ordinal)],
-            AverageExternalRatings(ordered),
+            AverageExternalRatings(memberProgress),
             [.. ordered.Select(item => MediaResponseMapper.ToListDto(item) with
             {
                 FranchiseId = franchise.Id,
@@ -198,20 +200,25 @@ public static class FranchiseAggregation
         return MediaStatus.OnHold;
     }
 
-    private static (long Current, long Total) ProgressOf(MediaItem item)
+    private static (long Current, long Total, string Unit) ProgressOf(MediaItem item)
     {
-        var (current, total) = item switch
+        var (current, total, unit) = item switch
         {
-            Book book when book.TotalPages > 0 || book.CurrentPage > 0 => (book.CurrentPage, book.TotalPages),
-            Book book when book.TotalChapters is > 0 || book.CurrentChapter is > 0 => (book.CurrentChapter ?? 0, book.TotalChapters ?? 0),
-            Book book => (book.CurrentVolume ?? 0, book.TotalVolumes ?? 0),
-            Manga manga => (manga.CurrentChapter, manga.TotalChapters ?? 0),
-            TvShow show => (show.TotalEpisodesWatched, show.TotalEpisodesCount),
-            Movie => (0, 1),
-            VideoGame game => (game.HoursPlayed ?? 0, 0),
-            _ => (0, 0),
+            Book book when book.TotalPages > 0 || book.CurrentPage > 0 => (book.CurrentPage, book.TotalPages, "pages"),
+            Book book when book.TotalChapters is > 0 || book.CurrentChapter is > 0 =>
+                (book.CurrentChapter ?? 0, book.TotalChapters ?? 0, "chapters"),
+            Book book when book.TotalVolumes is > 0 || book.CurrentVolume is > 0 =>
+                (book.CurrentVolume ?? 0, book.TotalVolumes ?? 0, "volumes"),
+            Book book when string.Equals(book.Format, "light_novel", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(book.Format, "web_novel", StringComparison.OrdinalIgnoreCase) => (0, 0, "chapters"),
+            Book => (0, 0, "pages"),
+            Manga manga => (manga.CurrentChapter, manga.TotalChapters ?? 0, "chapters"),
+            TvShow show => (show.TotalEpisodesWatched, show.TotalEpisodesCount, "episodes"),
+            Movie => (0, 1, "movies"),
+            VideoGame game => (game.HoursPlayed ?? 0, 0, "hours"),
+            _ => (0, 0, "items"),
         };
-        return (item.Status == MediaStatus.Completed && current == 0 ? total : current, total);
+        return (item.Status == MediaStatus.Completed && current == 0 ? total : current, total, unit);
     }
 
     private static double TimeSpentMinutes(MediaItem item, long current, ReadingSettingsDto? readingSettings) => item switch
@@ -231,10 +238,11 @@ public static class FranchiseAggregation
         _ => 0,
     };
 
-    private static IReadOnlyList<FranchiseExternalRatingDto> AverageExternalRatings(IEnumerable<MediaItem> members) =>
-        [.. members.SelectMany(RatingsOf)
+    private static IReadOnlyList<FranchiseExternalRatingDto> AverageExternalRatings(
+        IEnumerable<FranchiseMemberProgressDto> members) =>
+        [.. members.SelectMany(member => member.ExternalRatings)
             .GroupBy(rating => rating.Source, StringComparer.OrdinalIgnoreCase)
-            .Select(provider => new FranchiseExternalRatingDto(provider.Key, provider.Average(rating => rating.Score), provider.Count()))
+            .Select(provider => new FranchiseExternalRatingDto(provider.Key, provider.Average(rating => rating.Rating), provider.Count()))
             .OrderBy(provider => provider.Source, StringComparer.OrdinalIgnoreCase)];
 
     private static IEnumerable<MediaMetadataApplier.StoredRating> RatingsOf(MediaItem item)

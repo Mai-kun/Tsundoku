@@ -93,6 +93,11 @@ public sealed class FranchiseAggregationTests
         details.Staff.Should().ContainSingle();
         details.Gallery.Should().ContainSingle();
         details.ExternalRatings.Should().Contain(rating => rating.Source == "MangaLib" && rating.Rating == 7 && rating.RatedMembers == 2);
+        details.MemberProgress.Select(member => member.ProgressUnit).Should().Equal("pages", "pages");
+        details.MemberProgress[0].ExternalRatings.Should().BeEquivalentTo(
+            new[] { new FranchiseExternalRatingDto("MangaLib", 6, 1), new FranchiseExternalRatingDto("LiveLib", 7, 1) });
+        details.MemberProgress[1].ExternalRatings.Should().ContainSingle()
+            .Which.Rating.Should().Be(8);
 
         second.SetStatus(MediaStatus.Completed);
         second.FinishedAt = thirdDay;
@@ -124,5 +129,18 @@ public sealed class FranchiseAggregationTests
 
         details.Summary.CompletionStatus.Should().Be(expected);
         details.Members.Select(member => member.Id).Should().Equal(second.Id, first.Id);
+    }
+
+    [Theory]
+    [InlineData("book", 0, "pages")]
+    [InlineData("light_novel", 0, "chapters")]
+    [InlineData("web_novel", 0, "chapters")]
+    [InlineData("book", 2, "volumes")]
+    public void MemberProgressUsesTheBooksTrackedUnit(string format, int volumes, string unit)
+    {
+        var book = new Book { Title = "Title", Author = "Author", Format = format, TotalVolumes = volumes };
+        var details = FranchiseAggregation.Build(new Franchise { Name = "Cycle", MediaType = "book" }, [book]);
+
+        details.MemberProgress.Should().ContainSingle().Which.ProgressUnit.Should().Be(unit);
     }
 }

@@ -330,7 +330,7 @@
   "quotesPlaceholder": "Enter a quote or memorable excerpt...",
   "quotesSave": "Save quote",
   "quotesShort": "Quotes",
-  "quotesTitle": "QUOTES & HIGHLIGHTS",
+  "quotesTitle": "Quotes & highlights",
   "@rateButton": "Button opening the rating popover on the detail sidebar",
   "rateButton": "Rate",
   "@ratingValue": "Formatted 10-point rating display ({score})",

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -151,7 +150,7 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     await tester.enterText(editor, 'Draft note');
     await tester.pump();
-    final save = find.text('Сохранить');
+    final save = find.byTooltip('Сохранить');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -198,7 +197,7 @@ void main() {
     );
     await tester.enterText(noteField, 'New note');
     await tester.pump();
-    final save = find.text('Сохранить');
+    final save = find.byTooltip('Сохранить');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pump(const Duration(milliseconds: 100));
@@ -211,7 +210,7 @@ void main() {
     final quoteFields = find.descendant(of: quotes, matching: find.byType(TextField));
     await tester.enterText(quoteFields.first, 'Concurrent quote');
     await tester.pump();
-    final saveQuote = find.text('Сохранить цитату');
+    final saveQuote = find.byTooltip('Сохранить цитату');
     await tester.ensureVisible(saveQuote);
     await tester.tap(saveQuote);
     await tester.pump(const Duration(milliseconds: 100));
@@ -560,48 +559,38 @@ void main() {
     final collapsedHeight = tester.getSize(header).height;
     final overview = find.byType(DetailTabs);
     final tabsY = tester.getTopLeft(overview).dy;
-    final overflow = find.byKey(const ValueKey('detail-synopsis-overflow'));
+    final body = find.byKey(const ValueKey('detail-synopsis-body'));
+    final previewHeight = tester.getSize(body).height;
 
     await tester.tap(find.text('Читать далее'));
     await tester.pumpAndSettle();
-    expect(overflow, findsOneWidget);
-    expect(tester.getSize(overflow).height, lessThanOrEqualTo(400));
-    expect(tester.getSize(header).height, closeTo(collapsedHeight, 1));
-    expect(tester.getTopLeft(overview).dy, closeTo(tabsY, 1));
+    expect(find.byKey(const ValueKey('detail-synopsis-overflow')), findsNothing);
+    expect(find.descendant(of: header, matching: body), findsOneWidget);
+    expect(tester.getSize(body).height, 300);
+    expect(tester.getSize(header).height, greaterThan(collapsedHeight));
+    final expandedTabsY = tester.getTopLeft(overview).dy;
+    expect(expandedTabsY - tabsY, inInclusiveRange(0, 300 - previewHeight + 1));
     expect(
       tester.getRect(facts).bottom,
       closeTo(tester.getRect(header).bottom, 1),
     );
-    final overlayScroll = find.descendant(
-      of: overflow,
+    final innerScroll = find.descendant(
+      of: body,
       matching: find.byType(Scrollable),
     );
-    final position = tester.state<ScrollableState>(overlayScroll).position;
+    final scrollbar = find.descendant(of: body, matching: find.byType(Scrollbar));
+    expect(tester.widget<Scrollbar>(scrollbar).thickness, 4);
+    final position = tester.state<ScrollableState>(innerScroll).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    await tester.drag(overlayScroll, const Offset(0, -80));
+    await tester.drag(innerScroll, const Offset(0, -80));
     await tester.pumpAndSettle();
     expect(position.pixels, greaterThan(0));
-    expect(tester.getTopLeft(overview).dy, closeTo(tabsY, 1));
+    expect(tester.getTopLeft(overview).dy, closeTo(expandedTabsY, 1));
 
-    tester.view.physicalSize = const Size(1440, 360);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(overflow).bottom, lessThanOrEqualTo(352));
-    tester.view.physicalSize = const Size(1440, 900);
-    await tester.pumpAndSettle();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(overflow, findsNothing);
-    await tester.tap(find.text('Читать далее'));
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(16, 16));
-    await tester.pumpAndSettle();
-    expect(overflow, findsNothing);
-    await tester.tap(find.text('Читать далее'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Свернуть'));
     await tester.pumpAndSettle();
-    expect(overflow, findsNothing);
+    expect(tester.getSize(body).height, closeTo(previewHeight, 1));
+    expect(tester.getSize(header).height, closeTo(collapsedHeight, 1));
     await tester.ensureVisible(more);
 
     await tester.tap(more);

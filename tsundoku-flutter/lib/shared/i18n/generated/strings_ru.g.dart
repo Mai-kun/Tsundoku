@@ -952,7 +952,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get quotesPlaceholder => 'Введите цитату или запоминающийся отрывок...';
 	@override String get quotesSave => 'Сохранить цитату';
 	@override String get quotesShort => 'Цитаты';
-	@override String get quotesTitle => 'ЦИТАТЫ И ВЫПИСКИ';
+	@override String get quotesTitle => 'Цитаты и выписки';
 
 	/// Button opening the rating popover on the detail sidebar
 	@override String get rateButton => 'Оценить';
@@ -1228,6 +1228,7 @@ class _Translations$errors$ru extends Translations$errors$en {
 	@override String get receiveTimeout => 'Сервер не успел завершить операцию вовремя. Попробуйте повторить запрос или выбрать меньше сайтов.';
 	@override String get requestCancelled => 'Запрос был отменён.';
 	@override String get requestFailed => 'Не удалось выполнить запрос.';
+	@override String get coverBlurUnavailable => 'Обновите подключённый сервер Tsundoku, чтобы включить размытие обложек.';
 	@override String get unexpected => 'Произошла непредвиденная ошибка.';
 	@override String get invalidJsonc => 'Файл не является корректным JSON/JSONC.';
 }
@@ -5461,7 +5462,7 @@ extension on TranslationsRu {
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
 			'detail.quotesShort' => 'Цитаты',
-			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
+			'detail.quotesTitle' => 'Цитаты и выписки',
 			'detail.rateButton' => 'Оценить',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
 			'detail.readMore' => 'Читать далее',
@@ -5636,6 +5637,7 @@ extension on TranslationsRu {
 			'errors.receiveTimeout' => 'Сервер не успел завершить операцию вовремя. Попробуйте повторить запрос или выбрать меньше сайтов.',
 			'errors.requestCancelled' => 'Запрос был отменён.',
 			'errors.requestFailed' => 'Не удалось выполнить запрос.',
+			'errors.coverBlurUnavailable' => 'Обновите подключённый сервер Tsundoku, чтобы включить размытие обложек.',
 			'errors.unexpected' => 'Произошла непредвиденная ошибка.',
 			'errors.invalidJsonc' => 'Файл не является корректным JSON/JSONC.',
 			'franchise.editGrouping' => 'Изменить группировку',
@@ -5955,9 +5957,9 @@ extension on TranslationsRu {
 			'importModal.invalidFile' => 'Формат файла не поддерживается для этого источника.',
 			'importModal.linkCopied' => 'Ссылка скопирована!',
 			'importModal.listNameError' => 'Введите название нового списка.',
-			'importModal.listsToImport' => 'Какие списки импортировать',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.listsToImport' => 'Какие списки импортировать',
 			'importModal.mangaLibSub' => 'Манга',
 			'importModal.mangalibAuth.authFailed' => 'Не удалось открыть окно авторизации MangaLib',
 			'importModal.mangalibAuth.browserTimingHint' => 'Если вы только что вошли на сайте, подождите 10–15 секунд или обновите вкладку в Zen Browser, чтобы браузер сохранил сессию на диск.',
@@ -6469,9 +6471,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.policyTitle' => 'Режим проверки токенов (Требовать токен)',
 			'settingsModal.apiTokens.revokeButton' => 'Отозвать',
 			'settingsModal.apiTokens.revokeConfirmText' => 'Все приложения, использующие этот токен, мгновенно потеряют доступ.',
-			'settingsModal.apiTokens.revokeConfirmTitle' => 'Отозвать токен?',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.revokeConfirmTitle' => 'Отозвать токен?',
 			'settingsModal.apiTokens.revokedToast' => 'Токен успешно отозван',
 			'settingsModal.apiTokens.revoking' => 'Отзыв...',
 			'settingsModal.apiTokens.ruleAll' => 'Все разделы',
@@ -6983,9 +6985,9 @@ extension on TranslationsRu {
 			'stats.taste.divergenceTitle' => 'Я против всего мира',
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'ср. ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
-			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',
 			'stats.taste.dropAnalytics.insight' => 'Большинство дропов происходит на раннем этапе (до 20% прогресса).',

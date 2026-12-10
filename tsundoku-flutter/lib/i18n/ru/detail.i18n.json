@@ -350,7 +350,7 @@
   "quotesPlaceholder": "Введите цитату или запоминающийся отрывок...",
   "quotesSave": "Сохранить цитату",
   "quotesShort": "Цитаты",
-  "quotesTitle": "ЦИТАТЫ И ВЫПИСКИ",
+  "quotesTitle": "Цитаты и выписки",
   "@rateButton": "Button opening the rating popover on the detail sidebar",
   "rateButton": "Оценить",
   "@ratingValue": "Formatted 10-point rating display ({score})",

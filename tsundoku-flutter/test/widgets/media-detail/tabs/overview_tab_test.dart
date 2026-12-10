@@ -173,7 +173,7 @@ void main() {
     expect(find.textContaining('Достижения не загружены'), findsOneWidget);
     expect(find.text('РАЗРАБОТЧИК'), findsOneWidget);
     // Цитаты: game без quotesJson → нет.
-    expect(find.textContaining('ЦИТАТЫ И ВЫПИСКИ'), findsNothing);
+    expect(find.byType(DetailQuotePanel), findsNothing);
   });
 
   testWidgets('с цитатами: QuotesSection рендерится',

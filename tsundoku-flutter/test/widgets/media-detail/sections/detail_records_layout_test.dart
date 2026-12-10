@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -113,11 +114,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(quotes).width, closeTo(150, 1));
     expect(tester.getSize(notes).width, closeTo(150, 1));
-    await tester.tap(find.byTooltip('Добавить цитату'));
+    expect(tester.getSize(quotes).height, tester.getSize(notes).height);
+    final addQuote = find.byTooltip('Добавить цитату');
+    final editNote = find.byTooltip('Редактировать');
+    expect(
+      find.descendant(of: addQuote, matching: find.byIcon(LucideIcons.plus)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: editNote, matching: find.byIcon(LucideIcons.pencil)),
+      findsOneWidget,
+    );
+    for (final (panel, action) in [(quotes, addQuote), (notes, editNote)]) {
+      final title = tester.widget<Text>(
+        find.descendant(of: panel, matching: find.byType(Text)).first,
+      );
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getTopLeft(action).dy - tester.getTopLeft(panel).dy,
+        lessThan(24),
+      );
+      expect(
+        tester.getTopRight(panel).dx - tester.getTopRight(action).dx,
+        lessThan(24),
+      );
+    }
+    await tester.tap(addQuote);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Saved note'));
+    expect(tester.getSize(quotes).height, tester.getSize(notes).height);
+    await tester.tap(editNote);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNWidgets(3));
+    expect(tester.getSize(quotes).height, tester.getSize(notes).height);
+
+    for (final (panel, saveLabel) in [
+      (quotes, 'Сохранить цитату'),
+      (notes, 'Сохранить'),
+    ]) {
+      for (final (label, icon) in [
+        (saveLabel, LucideIcons.check),
+        ('Отмена', LucideIcons.x),
+      ]) {
+        final action = find.descendant(
+          of: panel,
+          matching: find.byTooltip(label),
+        );
+        expect(
+          find.descendant(of: action, matching: find.byIcon(icon)),
+          findsOneWidget,
+        );
+        expect(tester.getSize(action).width, lessThanOrEqualTo(32));
+        expect(
+          find.descendant(of: action, matching: find.text(label)),
+          findsNothing,
+        );
+      }
+    }
     expect(tester.takeException(), isNull);
   });
 }

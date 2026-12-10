@@ -4222,7 +4222,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
                     source: r.source, score: r.score, votes: r.votes),
             ],
             synopsisText: st._synopsisText,
-            floatingSynopsis: true,
             synopsisTranslated: st._isSynopsisTranslated,
             translatedSynopsis: st._translatedSynopsis,
             translatingSynopsis: st._translatingSynopsis,

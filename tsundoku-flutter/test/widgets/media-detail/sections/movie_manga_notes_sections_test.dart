@@ -172,7 +172,7 @@ void main() {
       await pumpNotes(tester, notes: 'Первая строка\nВторая строка');
 
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
-      expect(find.text('Редактировать'), findsOneWidget);
+      expect(find.byTooltip('Редактировать'), findsOneWidget);
       expect(find.text('Первая строка\nВторая строка'), findsOneWidget);
     });
 
@@ -190,18 +190,19 @@ void main() {
       );
       expect(tester.widget<TextField>(editor).controller?.text, 'Existing note');
       expect(find.byType(Dialog), findsNothing);
-      await tester.tap(find.text('Отмена'));
+      await tester.tap(find.byTooltip('Отмена'));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
     });
 
-    testWidgets('пусто: dashed-приглашение с плейсхолдером', (tester) async {
+    testWidgets('пусто: плейсхолдер и кнопка добавления в заголовке', (tester) async {
       await pumpNotes(tester, notes: null);
 
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
       expect(find.textContaining('У вас пока нет личных заметок'),
           findsOneWidget);
-      expect(find.byIcon(LucideIcons.pencil), findsOneWidget);
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(find.byTooltip('Добавить'), findsOneWidget);
     });
 
     testWidgets('наведение на приглашение подсвечивает только рамку',

@@ -1688,8 +1688,8 @@ class Translations$detail$en {
 	/// en: 'Quotes'
 	String get quotesShort => 'Quotes';
 
-	/// en: 'QUOTES & HIGHLIGHTS'
-	String get quotesTitle => 'QUOTES & HIGHLIGHTS';
+	/// en: 'Quotes & highlights'
+	String get quotesTitle => 'Quotes & highlights';
 
 	/// Button opening the rating popover on the detail sidebar
 	///
@@ -2208,6 +2208,9 @@ class Translations$errors$en {
 
 	/// en: 'The request could not be completed.'
 	String get requestFailed => 'The request could not be completed.';
+
+	/// en: 'Update the connected Tsundoku server to use cover blur.'
+	String get coverBlurUnavailable => 'Update the connected Tsundoku server to use cover blur.';
 
 	/// en: 'Something went wrong. Please try again.'
 	String get unexpected => 'Something went wrong. Please try again.';
@@ -9799,7 +9802,7 @@ extension on Translations {
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
 			'detail.quotesShort' => 'Quotes',
-			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
+			'detail.quotesTitle' => 'Quotes & highlights',
 			'detail.rateButton' => 'Rate',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
 			'detail.readMore' => 'Read more',
@@ -9974,6 +9977,7 @@ extension on Translations {
 			'errors.receiveTimeout' => 'The server took too long to respond. Try again or select fewer sites.',
 			'errors.requestCancelled' => 'The request was cancelled.',
 			'errors.requestFailed' => 'The request could not be completed.',
+			'errors.coverBlurUnavailable' => 'Update the connected Tsundoku server to use cover blur.',
 			'errors.unexpected' => 'Something went wrong. Please try again.',
 			'errors.invalidJsonc' => 'The file is not valid JSON or JSONC.',
 			'franchise.editGrouping' => 'Edit grouping',
@@ -10293,9 +10297,9 @@ extension on Translations {
 			'importModal.invalidFile' => 'This file format is not supported for this source.',
 			'importModal.linkCopied' => 'Link copied!',
 			'importModal.listNameError' => 'Enter a name for the new list.',
-			'importModal.listsToImport' => 'Lists to import',
 			_ => null,
 		} ?? switch (path) {
+			'importModal.listsToImport' => 'Lists to import',
 			'importModal.mangaLibSub' => 'Manga',
 			'importModal.mangalibAuth.authFailed' => 'Failed to open the MangaLib auth window',
 			'importModal.mangalibAuth.browserTimingHint' => 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.',
@@ -10807,9 +10811,9 @@ extension on Translations {
 			'settingsModal.apiTokens.policyTitle' => 'Token Check Mode (Require Token)',
 			'settingsModal.apiTokens.revokeButton' => 'Revoke',
 			'settingsModal.apiTokens.revokeConfirmText' => 'All applications using this token will instantly lose access.',
-			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
 			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
 			'settingsModal.apiTokens.revoking' => 'Revoking...',
 			'settingsModal.apiTokens.ruleAll' => 'All sections',
@@ -11321,9 +11325,9 @@ extension on Translations {
 			'stats.taste.divergenceTitle' => 'Me against the world',
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'avg ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
-			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',
 			'stats.taste.dropAnalytics.insight' => 'Most drops happen early, before 20% progress.',

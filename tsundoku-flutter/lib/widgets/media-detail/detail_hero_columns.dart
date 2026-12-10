@@ -19,7 +19,7 @@ class DetailHeroColumns extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return AnimatedSize(
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: constraints.maxWidth < 600

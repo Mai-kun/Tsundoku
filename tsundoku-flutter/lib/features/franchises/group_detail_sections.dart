@@ -266,20 +266,18 @@ class _GroupAction extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.iconOnly = false,
-    this.variant = ButtonVariant.outline,
   });
 
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool iconOnly;
-  final ButtonVariant variant;
 
   @override
   Widget build(BuildContext context) {
     final visual = TsundokuButton(
       size: ButtonSize.sm,
-      variant: variant,
+      variant: ButtonVariant.outline,
       disabled: onPressed == null,
       onPressed: onPressed,
       iconOnly: iconOnly,
@@ -1326,87 +1324,93 @@ class _GroupSynopsisPanel extends StatelessWidget {
       height: 1.5,
       color: theme.textSecondary,
     );
-    return _GroupSection(
-      title: t.detail.synopsisTitle,
-      children: [
-        if (hasParts)
-          ScrollConfiguration(
-            behavior: _groupStripScrollBehavior(context),
-            child: TsundokuSmoothScrollView(
+    return DetailSynopsisPanel(
+      spacing: 12,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          _GroupSectionLabel(title: t.detail.synopsisTitle),
+          if (hasParts)
+            DetailSynopsisTabs(
               key: const ValueKey('franchise-synopsis-parts'),
-              scrollDirection: Axis.horizontal,
-              containOverscroll: false,
-              child: Row(
-                spacing: 6,
-                children: [
-                  for (final part in synopses)
-                    _tab(part.mediaId, '${part.orderIndex}. ${part.title}'),
-                  _tab(null, t.franchise.allParts),
-                ],
-              ),
+              selectedIndex: all
+                  ? synopses.length
+                  : synopses.indexWhere((part) => part.mediaId == selectedId),
+              onSelect: (index) {
+                final id = index == synopses.length
+                    ? null
+                    : synopses[index].mediaId;
+                if (id != selectedId) onSelect(id);
+              },
+              tabs: [
+                for (final part in synopses)
+                  (
+                    key: ValueKey('franchise-synopsis-${part.mediaId}'),
+                    label: '${part.orderIndex}. ${part.title}',
+                  ),
+                (
+                  key: const ValueKey('franchise-synopsis-all'),
+                  label: t.franchise.allParts,
+                ),
+              ],
             ),
-          ),
-        DetailSynopsisOverflow(
-          t: t,
-          reservePreviewSpace: hasParts,
-          expandOnSelect: all && hasParts,
-          previewHeight: MediaQuery.textScalerOf(context).scale(14) * 7.5,
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              if (visible.isEmpty)
-                Text(t.detail.previewModal.noDescription, style: bodyStyle),
-              for (final part in visible)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 4,
-                  children: [
-                    if (all && hasParts)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: theme.bgElevated,
-                          border: BorderDirectional(
-                            start: BorderSide(color: theme.accentSoft),
-                          ),
+        ],
+      ),
+      body: DetailSynopsisBody(
+        t: t,
+        selection: selectedId,
+        expandOnSelect: all && hasParts,
+        previewHeight: MediaQuery.textScalerOf(context).scale(14) * 7.5,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (visible.isEmpty)
+              Text(t.detail.previewModal.noDescription, style: bodyStyle),
+            for (final part in visible)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  if (all && hasParts)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.bgElevated,
+                        border: BorderDirectional(
+                          start: BorderSide(color: theme.accentSoft),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                            8, 2, 8, 2,
-                          ),
-                          child: Text(
-                            '${part.orderIndex}. ${part.title}',
-                            style: _numbers.copyWith(
-                              fontSize: 12,
-                              color: theme.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          8,
+                          2,
+                          8,
+                          2,
+                        ),
+                        child: Text(
+                          '${part.orderIndex}. ${part.title}',
+                          style: _numbers.copyWith(
+                            fontSize: 12,
+                            color: theme.textPrimary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    Text(
-                      part.synopsis?.trim().isNotEmpty == true
-                          ? part.synopsis!
-                          : t.detail.previewModal.noDescription,
-                      style: bodyStyle,
                     ),
-                  ],
+                  Text(
+                    part.synopsis?.trim().isNotEmpty == true
+                        ? part.synopsis!
+                        : t.detail.previewModal.noDescription,
+                    style: bodyStyle,
                   ),
-            ],
-          ),
+                ],
+              ),
+          ],
         ),
-      ],
+      ),
     );
   }
-
-  Widget _tab(String? id, String label) => DetailSynopsisTab(
-    key: ValueKey('franchise-synopsis-${id ?? 'all'}'),
-    label: label,
-    selected: selectedId == id,
-    onPressed: () {
-      if (selectedId != id) onSelect(id);
-    },
-  );
 }
 
 class _GroupLink extends StatelessWidget {

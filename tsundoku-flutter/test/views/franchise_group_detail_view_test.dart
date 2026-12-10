@@ -3,15 +3,17 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/franchise_group_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
@@ -39,6 +41,12 @@ class _GroupAdapter implements HttpClientAdapter {
   String primary = 'book-1';
   String? customCover;
   final memberNotes = {'book-2': 'A member note'};
+  final memberQuotes = <String, List<Map<String, dynamic>>>{
+    'book-1': [
+      {'id': 'quote-1', 'text': 'First quote'},
+      {'id': 'quote-2', 'text': 'Second quote'},
+    ],
+  };
 
   String get _groupTitle =>
       hollowKnight ? 'Hollow Knight' : 'Collected stories';
@@ -72,20 +80,26 @@ class _GroupAdapter implements HttpClientAdapter {
       final values = body is String ? jsonDecode(body) as Map : body as Map;
       progress = values['currentProgress'] as int;
     }
-    final noteMember = options.path.split('/').last;
-    if (options.method == 'PUT' && options.path.startsWith('/api/media/book-')) {
-      final values = body is String ? jsonDecode(body) as Map : body as Map;
-      if (values['notes'] case final String note) {
-        memberNotes[noteMember] = note;
-        return ResponseBody.fromString(jsonEncode({
-          'id': noteMember,
-          'title': noteMember == 'book-1' ? _firstTitle : _secondTitle,
-          'type': _mediaType,
-          'status': 1,
-          'notes': note,
-          'createdAt': '2026-01-01T00:00:00Z',
-        }), 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    if (options.path == '/api/media/book-1' ||
+        options.path == '/api/media/book-2') {
+      final member = options.path.split('/').last;
+      if (options.method == 'PUT') {
+        final values = body is String ? jsonDecode(body) as Map : body as Map;
+        if (values['notes'] case final String note) memberNotes[member] = note;
+        if (values['quotesJson'] case final String raw) {
+          memberQuotes[member] = (jsonDecode(raw) as List)
+              .cast<Map<String, dynamic>>();
+        }
       }
+      return ResponseBody.fromString(jsonEncode({
+        'id': member,
+        'title': member == 'book-1' ? _firstTitle : _secondTitle,
+        'type': _mediaType,
+        'status': 1,
+        'notes': memberNotes[member],
+        'quotesJson': jsonEncode(memberQuotes[member] ?? []),
+        'createdAt': '2026-01-01T00:00:00Z',
+      }), 200, headers: {Headers.contentTypeHeader: ['application/json']});
     }
     final response = options.path.endsWith('/details') ? details : null;
     return ResponseBody.fromString(
@@ -224,12 +238,13 @@ class _GroupAdapter implements HttpClientAdapter {
       {'source': 'RAWG', 'rating': 9.0, 'ratedMembers': 2},
     ],
     'quotes': [
-      for (final text in ['First quote', 'Second quote'])
-        {
-          'mediaId': 'book-1',
-          'memberTitle': _firstTitle,
-          'quote': {'text': text},
-        },
+      for (final entry in memberQuotes.entries)
+        for (final quote in entry.value)
+          {
+            'mediaId': entry.key,
+            'memberTitle': entry.key == 'book-1' ? _firstTitle : _secondTitle,
+            'quote': quote,
+          },
     ],
     'notes': [
       for (final entry in memberNotes.entries)
@@ -315,30 +330,125 @@ void main() {
     final adapter = _GroupAdapter();
     await _pumpGroup(tester, adapter);
     final panel = find.byType(DetailNotesPanel);
+    final quotes = find.byType(DetailQuotePanel);
+    ProviderScope.containerOf(tester.element(panel))
+        .read(uiSettingsProvider.notifier)
+        .setQuotesNotesSideBySide(true);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel).dy, tester.getTopLeft(quotes).dy);
+    expect(tester.getSize(panel).height, tester.getSize(quotes).height);
     final editor = find.descendant(of: panel, matching: find.byType(TextField));
     final note = find.text('A member note');
     await tester.ensureVisible(note);
     await tester.tap(note);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(editor).controller?.text, 'A member note');
+    expect(tester.getSize(panel).height, tester.getSize(quotes).height);
     expect(find.byType(Dialog), findsNothing);
     await tester.enterText(editor, 'Updated member note');
     await tester.pump();
-    await tester.tap(find.descendant(of: panel, matching: find.text('Save')));
+    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Save')));
     await tester.pumpAndSettle();
     expect(adapter.memberNotes['book-2'], 'Updated member note');
     expect(find.text('Updated member note'), findsOneWidget);
 
-    await tester.tap(find.descendant(of: panel, matching: find.text('Add')));
+    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Add')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: panel, matching: find.text('First book')), findsOneWidget);
     await tester.enterText(editor, 'A note for the first book');
     await tester.pump();
-    await tester.tap(find.descendant(of: panel, matching: find.text('Save')));
+    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Save')));
     await tester.pumpAndSettle();
     expect(adapter.memberNotes['book-1'], 'A note for the first book');
     expect(find.text('A note for the first book'), findsOneWidget);
     expect(editor, findsNothing);
+  });
+
+  testWidgets('adds and edits franchise member quotes in the split card', (
+    tester,
+  ) async {
+    final adapter = _GroupAdapter();
+    await _pumpGroup(tester, adapter);
+    final panel = find.byType(DetailQuotePanel);
+    final notes = find.byType(DetailNotesPanel);
+    ProviderScope.containerOf(tester.element(panel))
+        .read(uiSettingsProvider.notifier)
+        .setQuotesNotesSideBySide(true);
+    await tester.pumpAndSettle();
+
+    Finder inQuotes(Finder matching) =>
+        find.descendant(of: panel, matching: matching);
+    final add = inQuotes(find.byTooltip('Add quote'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(tester.getSize(panel).height, tester.getSize(notes).height);
+    final choose = inQuotes(find.byType(TsundokuSelect<String>));
+    await tester.ensureVisible(choose);
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    final secondMember = find.descendant(
+      of: choose,
+      matching: find.text('Second book'),
+    );
+    expect(secondMember, findsOneWidget);
+    await tester.tap(secondMember);
+    await tester.pumpAndSettle();
+    expect(secondMember, findsOneWidget);
+
+    final editors = inQuotes(find.byType(TextField));
+    final save = inQuotes(find.byTooltip('Save quote'));
+    final cancel = inQuotes(find.byTooltip('Cancel'));
+    expect(
+      find.descendant(of: save, matching: find.byIcon(LucideIcons.check)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: cancel, matching: find.byIcon(LucideIcons.x)),
+      findsOneWidget,
+    );
+    await tester.enterText(editors.first, 'New franchise quote');
+    await tester.enterText(editors.last, 'p. 7');
+    await tester.pump();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final created = adapter.memberQuotes['book-2']!.single;
+    expect(created['text'], 'New franchise quote');
+    expect(created['pageOrContext'], 'p. 7');
+    expect(adapter.memberQuotes['book-1'], hasLength(2));
+    expect(editors, findsNothing);
+
+    final newCard = find.byWidgetPredicate(
+      (widget) =>
+          widget is DetailQuoteCard && widget.quote.text == 'New franchise quote',
+    );
+    final edit = find.descendant(of: newCard, matching: find.byTooltip('Edit'));
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      tester.widget<TextField>(editors.first).controller?.text,
+      'New franchise quote',
+    );
+    await tester.enterText(editors.first, 'Updated franchise quote');
+    await tester.pump();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final updated = adapter.memberQuotes['book-2']!.single;
+    expect(updated['id'], created['id']);
+    expect(updated['text'], 'Updated franchise quote');
+    expect(updated['pageOrContext'], 'p. 7');
+    expect(
+      adapter.requests.where(
+        (r) => r.method == 'PUT' && r.path == '/api/media/book-2',
+      ),
+      hasLength(2),
+    );
   });
 
   testWidgets('shows all twelve franchise genres without a toggle', (
@@ -658,12 +768,27 @@ void main() {
     final before = tester.getTopLeft(groupTabs);
     await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));
     await tester.pumpAndSettle();
-    final overflow = find.byKey(const ValueKey('detail-synopsis-overflow'));
-    expect(overflow, findsOneWidget);
-    expect(tester.getTopLeft(groupTabs), before);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(find.byKey(const ValueKey('detail-synopsis-overflow')), findsNothing);
+    final body = find.byKey(const ValueKey('detail-synopsis-body'));
+    expect(tester.getSize(body).height, 300);
+    expect(tester.getTopLeft(body).dy, greaterThan(tester.getBottomLeft(tabs).dy));
+    final after = tester.getTopLeft(groupTabs);
+    expect(after.dy - before.dy, inInclusiveRange(0, 300));
+    final innerScroll = find.descendant(of: body, matching: find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(innerScroll).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.drag(innerScroll, const Offset(0, -80));
     await tester.pumpAndSettle();
-    expect(overflow, findsNothing);
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getTopLeft(groupTabs), after);
+
+    await tester.drag(tabs, const Offset(1600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(firstPart);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(body).height, lessThan(300));
+    expect(find.text('First synopsis'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('switches cover and synopsis, and writes the member unit', (

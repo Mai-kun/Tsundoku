@@ -17,8 +17,6 @@ void main() {
       RatingBadge(source: 'Shikimori', score: null, votes: null),
     ],
     String? synopsis,
-    bool expanded = false,
-    bool expandable = true,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -32,20 +30,17 @@ void main() {
                 alternateTitles: alternateTitles,
                 ratings: ratings,
                 synopsisText: synopsis,
-                synopsisExpanded: expanded,
-                synopsisExpandable: expandable,
                 synopsisTranslated: false,
                 translatedSynopsis: null,
                 translatingSynopsis: false,
                 onToggleTranslate: () {},
-                onToggleExpand: () {},
               ),
             ),
           ),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   testWidgets('заголовок + оригинальное название', (tester) async {
@@ -84,7 +79,7 @@ void main() {
   });
 
   testWidgets('короткий синопсис → без кнопки разворота', (tester) async {
-    await pumpHeader(tester, synopsis: 'Короткое описание', expandable: false);
+    await pumpHeader(tester, synopsis: 'Короткое описание');
     expect(find.textContaining('Читать далее'), findsNothing);
     expect(find.text('Короткое описание'), findsOneWidget);
   });
@@ -92,6 +87,63 @@ void main() {
   testWidgets('пустой синопсис → noSynopsis', (tester) async {
     await pumpHeader(tester, synopsis: null);
     expect(find.text('Описание отсутствует.'), findsOneWidget);
+  });
+
+  testWidgets('the underline slides between stable 14px synopsis tabs', (
+    tester,
+  ) async {
+    await pumpHeader(
+      tester,
+      alternateTitles: ['First title', 'Second title', 'Third title'],
+      synopsis: 'A short description.',
+    );
+    final titleTab = find.text('Названия (3)');
+    final titleRect = tester.getRect(titleTab);
+    final titleStyle = tester
+        .element(titleTab)
+        .findAncestorWidgetOfExactType<TextButton>()!
+        .style!
+        .textStyle!
+        .resolve({});
+    expect(titleStyle?.fontSize, 14);
+    expect(titleStyle?.fontWeight, FontWeight.w500);
+
+    final indicator = find.byKey(const ValueKey('synopsis-tab-underline'));
+    final start = tester.getTopLeft(indicator).dx;
+    await tester.tap(titleTab);
+    await tester.pump();
+    expect(tester.getTopLeft(indicator).dx, start);
+    await tester.pump(const Duration(milliseconds: 100));
+    final moving = tester.getTopLeft(indicator).dx;
+    await tester.pumpAndSettle();
+    final end = tester.getTopLeft(indicator).dx;
+    expect(moving, greaterThan(start));
+    expect(moving, lessThan(end));
+    expect(tester.getRect(titleTab), titleRect);
+  });
+
+  testWidgets('the outgoing synopsis cannot take focus during a tab switch', (
+    tester,
+  ) async {
+    await pumpHeader(
+      tester,
+      alternateTitles: ['First title', 'Second title', 'Third title'],
+      synopsis: 'A long description of the story. ' * 60,
+    );
+    await tester.tap(find.text('Читать далее'));
+    await tester.pumpAndSettle();
+    expect(find.text('Свернуть'), findsOneWidget);
+    final outgoingFocus = find.byWidgetPredicate(
+      (widget) => widget is ExcludeFocus && widget.child is ExcludeSemantics,
+      skipOffstage: false,
+    );
+    expect(outgoingFocus, findsNothing);
+
+    await tester.tap(find.text('Названия (3)'));
+    await tester.pump();
+    expect(tester.widget<ExcludeFocus>(outgoingFocus).excluding, isTrue);
+    await tester.pumpAndSettle();
+    expect(outgoingFocus, findsNothing);
   });
 
   for (final (label, synopsis) in [

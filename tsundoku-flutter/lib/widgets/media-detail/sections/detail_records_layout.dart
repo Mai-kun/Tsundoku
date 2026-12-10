@@ -105,41 +105,45 @@ class _DetailRecordsLayoutState extends ConsumerState<DetailRecordsLayout> {
           builder: (context, value, _) {
             final left = split ? value.clamp(0.0, width) : 0.0;
             final right = split ? width - left : 0.0;
+            final collapsedQuotes = split && left < _minPane;
+            final collapsedNotes = split && right < _minPane;
             return Stack(
               children: [
-                Flex(
-                  direction: split ? Axis.horizontal : Axis.vertical,
-                  crossAxisAlignment: split
-                      ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.stretch,
-                  children: [
-                    if (quotes != null) ...[
+                IntrinsicHeight(
+                  child: Flex(
+                    direction: split ? Axis.horizontal : Axis.vertical,
+                    crossAxisAlignment: collapsedQuotes || collapsedNotes
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.stretch,
+                    children: [
+                      if (quotes != null) ...[
+                        _RecordPane(
+                          key: const ValueKey('quotes-pane'),
+                          width: split ? left : null,
+                          collapsed: collapsedQuotes,
+                          title: t.detail.quotesShort,
+                          expandLabel: t.detail.restoreQuotes,
+                          icon: LucideIcons.quote,
+                          onExpand: () => _restore(width),
+                          child: quotes,
+                        ),
+                        SizedBox(
+                          width: split ? _gutter : null,
+                          height: split ? null : 16,
+                        ),
+                      ],
                       _RecordPane(
-                        key: const ValueKey('quotes-pane'),
-                        width: split ? left : null,
-                        collapsed: split && left < _minPane,
-                        title: t.detail.quotesShort,
-                        expandLabel: t.detail.restoreQuotes,
-                        icon: LucideIcons.quote,
+                        key: const ValueKey('notes-pane'),
+                        width: split ? right : null,
+                        collapsed: collapsedNotes,
+                        title: t.detail.notesShort,
+                        expandLabel: t.detail.restoreNotes,
+                        icon: LucideIcons.bookOpen,
                         onExpand: () => _restore(width),
-                        child: quotes,
-                      ),
-                      SizedBox(
-                        width: split ? _gutter : null,
-                        height: split ? null : 16,
+                        child: widget.notes,
                       ),
                     ],
-                    _RecordPane(
-                      key: const ValueKey('notes-pane'),
-                      width: split ? right : null,
-                      collapsed: split && right < _minPane,
-                      title: t.detail.notesShort,
-                      expandLabel: t.detail.restoreNotes,
-                      icon: LucideIcons.bookOpen,
-                      onExpand: () => _restore(width),
-                      child: widget.notes,
-                    ),
-                  ],
+                  ),
                 ),
                 if (split)
                   PositionedDirectional(

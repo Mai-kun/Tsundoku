@@ -27,18 +27,16 @@ import '../shared/ui/button.dart';
 import '../shared/ui/confirm_dialog.dart';
 import '../shared/ui/lightbox.dart';
 import '../shared/ui/panel.dart';
-import '../shared/ui/text_field.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
-import '../shared/ui/tsundoku_scroll.dart';
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';
 import '../widgets/media-detail/detail_page_layout.dart';
-import '../widgets/media-detail/detail_synopsis_overflow.dart';
+import '../widgets/media-detail/detail_synopsis_body.dart';
 import '../widgets/media-detail/detail_synopsis_tab.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
@@ -329,25 +327,6 @@ class _FranchiseGroupDetailViewState
     }
   }
 
-  Future<void> _editQuote([FranchiseQuote? quote]) async {
-    final group = _group;
-    if (group == null) return;
-    final client = _api;
-    final id = widget.franchiseId;
-    final t = ref.read(tProvider);
-    final value = await showDialog<_RecordInput>(
-      context: context,
-      builder: (context) => _GroupQuoteEditor(
-        key: const ValueKey('franchise-record-editor'),
-        group: group,
-        t: t,
-        quote: quote,
-      ),
-    );
-    if (value == null || !_isCurrent(id, client)) return;
-    await _writeQuote(value.memberId, quote?.quote.id, value);
-  }
-
   Future<bool> _writeNote(String memberId, String text) async {
     var saved = false;
     await _write(memberId, (api, _) async {
@@ -360,49 +339,54 @@ class _FranchiseGroupDetailViewState
     return saved;
   }
 
-  Future<void> _writeQuote(
+  Future<bool> _writeQuote(
     String memberId,
     String? quoteId,
     _RecordInput? value,
-  ) => _write(memberId, (api, _) async {
-    final member = await api.getMediaItem(memberId);
-    final raw = member.quotesJson;
-    final quotes = raw == null || raw.trim().isEmpty
-        ? <Object?>[]
-        : List<Object?>.of(jsonDecode(raw) as List);
-    final index = quotes.indexWhere(
-      (existing) =>
-          quoteId != null &&
-          existing is Map &&
-          (existing['id'] ?? existing['Id']) == quoteId,
-    );
-    if (quoteId != null && index < 0) return;
-    if (value == null) {
-      quotes.removeAt(index);
-    } else {
-      final now = DateTime.now().toUtc();
-      final updated = <String, Object?>{
-        if (index >= 0)
-          if (quotes[index] case final Map<String, dynamic> prior) ...prior,
-        'id': quoteId ?? now.microsecondsSinceEpoch.toString(),
-        'text': value.text,
-        'pageOrContext': value.position,
-      };
-      updated.putIfAbsent('createdAt', () => now.toIso8601String());
-      if (index >= 0) {
-        quotes[index] = updated;
+  ) async {
+    var saved = false;
+    await _write(memberId, (api, _) async {
+      final member = await api.getMediaItem(memberId);
+      final raw = member.quotesJson;
+      final quotes = raw == null || raw.trim().isEmpty
+          ? <Object?>[]
+          : List<Object?>.of(jsonDecode(raw) as List);
+      final index = quotes.indexWhere(
+        (existing) =>
+            quoteId != null &&
+            existing is Map &&
+            (existing['id'] ?? existing['Id']) == quoteId,
+      );
+      if (quoteId != null && index < 0) return;
+      if (value == null) {
+        quotes.removeAt(index);
       } else {
-        quotes.insert(0, updated);
+        final now = DateTime.now().toUtc();
+        final updated = <String, Object?>{
+          if (index >= 0)
+            if (quotes[index] case final Map<String, dynamic> prior) ...prior,
+          'id': quoteId ?? now.microsecondsSinceEpoch.toString(),
+          'text': value.text,
+          'pageOrContext': value.position,
+        };
+        updated.putIfAbsent('createdAt', () => now.toIso8601String());
+        if (index >= 0) {
+          quotes[index] = updated;
+        } else {
+          quotes.insert(0, updated);
+        }
       }
-    }
-    await api.updateMedia(
-      memberId,
-      UpdateMediaPayload(quotesJson: jsonEncode(quotes)),
-    );
-    if (mounted && identical(api, _api)) {
-      ref.read(mediaDetailCacheProvider).invalidate(memberId);
-    }
-  }, libraryChanged: false);
+      await api.updateMedia(
+        memberId,
+        UpdateMediaPayload(quotesJson: jsonEncode(quotes)),
+      );
+      if (mounted && identical(api, _api)) {
+        ref.read(mediaDetailCacheProvider).invalidate(memberId);
+        saved = true;
+      }
+    }, libraryChanged: false);
+    return saved;
+  }
 
   Future<void> _deleteRecord(String memberId, {String? quoteId}) async {
     final t = ref.read(tProvider);
@@ -639,13 +623,14 @@ class _FranchiseGroupDetailViewState
           },
         ),
         _GroupRecords(
+          key: ValueKey(group.summary.franchiseId),
           t: t,
           group: group,
           busy: _busy,
           onSaveNote: _writeNote,
           onDeleteNote: (entry) => unawaited(_deleteRecord(entry.mediaId)),
-          onAddQuote: () => unawaited(_editQuote()),
-          onEditQuote: (entry) => unawaited(_editQuote(entry)),
+          onSaveQuote: (input, quoteId) =>
+              _writeQuote(input.memberId, quoteId, input),
           onDeleteQuote: (entry) =>
               unawaited(_deleteRecord(entry.mediaId, quoteId: entry.quote.id)),
         ),

@@ -95,12 +95,13 @@ void main() {
     return container;
   }
 
-  testWidgets('пусто: приглашение «ЦИТАТЫ И ВЫПИСКИ» + Quote-иконка',
+  testWidgets('пусто: «Цитаты и выписки» и кнопка добавления в заголовке',
       (tester) async {
     await pumpSection(tester, media: media());
 
-    expect(find.text('ЦИТАТЫ И ВЫПИСКИ'), findsOneWidget);
+    expect(find.text('Цитаты и выписки'), findsOneWidget);
     expect(find.byIcon(LucideIcons.quote), findsOneWidget);
+    expect(find.byTooltip('Добавить цитату'), findsOneWidget);
     expect(find.textContaining('У вас пока нет сохранённых цитат'),
         findsOneWidget);
   });
@@ -122,7 +123,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Наша цитата');
     await tester.enterText(find.byType(TextField).last, 'стр. 84');
     await tester.pump();
-    await tester.tap(find.textContaining('Сохранить цитату'));
+    await tester.tap(find.byTooltip('Сохранить цитату'));
     await tester.pumpAndSettle();
 
     // PUT с quotesJson: [новая цитата].
@@ -190,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Цитата');
     await tester.pump();
-    await tester.tap(find.textContaining('Сохранить цитату'));
+    await tester.tap(find.byTooltip('Сохранить цитату'));
     await tester.pumpAndSettle();
 
     // Откат: секция вернулась в пустое состояние (приглашение).

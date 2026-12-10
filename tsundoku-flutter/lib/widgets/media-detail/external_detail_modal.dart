@@ -54,7 +54,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   bool _loading = false;
   Object? _loadError;
 
-  bool _synopsisExpanded = false;
   bool _isSynopsisTranslated = false;
   bool _translatingSynopsis = false;
   String? _translatedSynopsis;
@@ -126,7 +125,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     // Reload the preview when the selected result changes.
     if (_hitKey(oldWidget.item) != _hitKey(widget.item)) {
       _imgError = false;
-      _synopsisExpanded = false;
       _translatingSynopsis = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadDetails();
@@ -140,7 +138,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     setState(() {
       _loading = true;
       _loadError = null;
-      _synopsisExpanded = false;
       _isSynopsisTranslated = false;
       _translatedSynopsis = null;
     });
@@ -388,7 +385,6 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     final originalTitle =
         joinOriginalTitle(media.title, media.originalTitle, media.romajiTitle);
     final synopsisText = media.description?.trim() ?? '';
-    final synopsisExpandable = synopsisText.length > 280;
 
     return TsundokuModal(
       isOpen: true,
@@ -453,9 +449,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                         child: _buildRightColumn(
                                             media, t, locale, th,
                                             originalTitle: originalTitle,
-                                            synopsisText: synopsisText,
-                                            synopsisExpandable:
-                                                synopsisExpandable),
+                                            synopsisText: synopsisText),
                                       ),
                                     ],
                                   )
@@ -467,8 +461,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                       const SizedBox(height: 24), // gap-6
                                       _buildRightColumn(media, t, locale, th,
                                           originalTitle: originalTitle,
-                                          synopsisText: synopsisText,
-                                          synopsisExpandable: synopsisExpandable),
+                                          synopsisText: synopsisText),
                                     ],
                                   ),
                           ),
@@ -610,8 +603,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   Widget _buildRightColumn(
       ExternalMedia media, Translations t, Locale locale, TsundokuTheme th,
       {required String? originalTitle,
-      required String synopsisText,
-      required bool synopsisExpandable}) {
+      required String synopsisText}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -620,18 +612,15 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: DetailHeader(
+            key: ValueKey(_hitKey(widget.item)),
             title: media.title,
             originalTitle: originalTitle,
             ratings: _ratings(media),
             synopsisText: synopsisText,
-            synopsisExpanded: _synopsisExpanded,
-            synopsisExpandable: synopsisExpandable,
             synopsisTranslated: _isSynopsisTranslated,
             translatedSynopsis: _translatedSynopsis,
             translatingSynopsis: _translatingSynopsis,
             onToggleTranslate: () => unawaited(_toggleTranslateSynopsis()),
-            onToggleExpand: () =>
-                setState(() => _synopsisExpanded = !_synopsisExpanded),
           ),
         ),
         if (_loadError != null)

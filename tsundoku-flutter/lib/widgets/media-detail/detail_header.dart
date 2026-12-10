@@ -9,8 +9,7 @@ import '../../shared/i18n/index.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
-import '../../shared/ui/panel.dart';
-import 'detail_synopsis_overflow.dart';
+import 'detail_synopsis_body.dart';
 import 'detail_synopsis_tab.dart';
 
 bool isOfflineRatingSource(String source) {
@@ -43,14 +42,10 @@ class DetailHeader extends ConsumerStatefulWidget {
   final List<String> alternateTitles;
   final List<RatingBadge> ratings;
   final String? synopsisText;
-  final bool floatingSynopsis;
-  final bool synopsisExpanded;
-  final bool synopsisExpandable;
   final bool synopsisTranslated;
   final String? translatedSynopsis;
   final bool translatingSynopsis;
   final VoidCallback onToggleTranslate;
-  final VoidCallback? onToggleExpand;
 
   const DetailHeader({
     super.key,
@@ -59,14 +54,10 @@ class DetailHeader extends ConsumerStatefulWidget {
     this.alternateTitles = const [],
     required this.ratings,
     required this.synopsisText,
-    this.floatingSynopsis = false,
-    this.synopsisExpanded = false,
-    this.synopsisExpandable = false,
     required this.synopsisTranslated,
     required this.translatedSynopsis,
     required this.translatingSynopsis,
     required this.onToggleTranslate,
-    this.onToggleExpand,
   });
 
   @override
@@ -162,36 +153,38 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         ],
         const SizedBox(height: 16),
         Flexible(
-          child: TsundokuPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                _cardHeader(t, th, showTitles),
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: minContentHeight),
+          child: DetailSynopsisPanel(
+            header: _cardHeader(t, th, showTitles),
+            body: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minContentHeight),
+              child: AnimatedSize(
+                duration: DetailSynopsisBody.duration,
+                curve: DetailSynopsisBody.curve,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: DetailSynopsisBody.duration,
+                  switchInCurve: DetailSynopsisBody.curve,
+                  switchOutCurve: DetailSynopsisBody.curve,
+                  layoutBuilder: DetailSynopsisBody.transitionLayout,
                   child: showTitles
                       ? Stack(
+                          key: const ValueKey('alternate-titles'),
                           alignment: AlignmentDirectional.topStart,
                           children: [
-                            // A short titles list keeps the collapsed synopsis height.
+                            // Keep the preview height for a short titles list.
                             Visibility(
                               visible: false,
                               maintainSize: true,
                               maintainAnimation: true,
                               maintainState: true,
-                              child: widget.floatingSynopsis
-                                  ? _floatingSynopsis(t, th)
-                                  : _synopsis(t, th, expanded: false),
+                              child: _synopsis(t, th),
                             ),
                             _titles(titles, th),
                           ],
                         )
-                      : widget.floatingSynopsis
-                      ? _floatingSynopsis(t, th)
-                      : _synopsis(t, th, expanded: widget.synopsisExpanded),
+                      : _synopsis(t, th),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -235,9 +228,10 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         ),
         if (titles.length > 2)
           TextButton(
-            style: DetailSynopsisTab.buttonStyle(
+            style: DetailSynopsisTabs.buttonStyle(
               th,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              fontSize: 12,
             ),
             onPressed: () => setState(() => _showTitles = true),
             child: Text(t.detail.altTitlesMore(count: titles.length - 2)),
@@ -262,19 +256,17 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                     color: th.textSecondary,
                   ),
                 )
-              : Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    DetailSynopsisTab(
+              : DetailSynopsisTabs(
+                  selectedIndex: showTitles ? 1 : 0,
+                  onSelect: (index) => setState(() => _showTitles = index == 1),
+                  tabs: [
+                    (
+                      key: const ValueKey('synopsis-text-tab'),
                       label: t.detail.synopsisTitle,
-                      selected: !showTitles,
-                      onPressed: () => setState(() => _showTitles = false),
                     ),
-                    DetailSynopsisTab(
+                    (
+                      key: const ValueKey('synopsis-titles-tab'),
                       label: t.detail.altTitlesTab(count: titles.length),
-                      selected: showTitles,
-                      onPressed: () => setState(() => _showTitles = true),
                     ),
                   ],
                 ),
@@ -312,7 +304,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
   }
 
-  Widget _synopsis(Translations t, TsundokuTheme th, {required bool expanded}) {
+  Widget _synopsis(Translations t, TsundokuTheme th) {
     final original = widget.synopsisText;
     if (original == null || original.isEmpty) {
       return Text(
@@ -323,66 +315,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     final text = widget.synopsisTranslated
         ? widget.translatedSynopsis ?? original
         : original;
-    final collapsed = widget.synopsisExpandable && !expanded;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Text(
-          text,
-          maxLines: collapsed ? 4 : null,
-          overflow: collapsed ? TextOverflow.ellipsis : TextOverflow.visible,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.625,
-            color: th.textSecondary,
-          ),
-        ),
-        if (widget.synopsisExpandable)
-          IntrinsicWidth(
-            child: TsundokuButton(
-              variant: ButtonVariant.ghost,
-              size: ButtonSize.xs,
-              onPressed: widget.onToggleExpand,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  Text(
-                    expanded ? t.detail.collapse : t.detail.readMore,
-                    style: TextStyle(color: th.accentSoft),
-                  ),
-                  AnimatedRotation(
-                    turns: expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      LucideIcons.chevronDown,
-                      size: 14,
-                      color: th.accentSoft,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _floatingSynopsis(Translations t, TsundokuTheme th) {
-    final original = widget.synopsisText;
-    if (original == null || original.isEmpty) {
-      return Text(
-        t.detail.noSynopsis,
-        style: TextStyle(fontSize: 14, color: th.textMuted),
-      );
-    }
-    final text = widget.synopsisTranslated
-        ? widget.translatedSynopsis ?? original
-        : original;
-    return DetailSynopsisOverflow(
+    return DetailSynopsisBody(
       t: t,
       previewHeight: MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
       content: Text(

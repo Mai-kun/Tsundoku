@@ -1989,11 +1989,12 @@ class _Translations$searchAliases$ru extends Translations$searchAliases$en {
 
 	// Translations
 	@override String get title => 'Быстрые алиасы поиска';
-	@override String get description => 'Начните запрос с \ или /. Алиасы категории и источника можно соединить дефисом.';
-	@override String get examples => '\gm-steam Hollow    /an Frieren    \steam Hollow';
-	@override String get categories => 'Категории';
-	@override String get sources => 'Источники';
-	@override String get reset => 'Сбросить по умолчанию';
+	@override String description({required String backslash}) => 'Начните запрос с / или ${backslash}. Алиасы категории и источника можно соединить дефисом.';
+	@override String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow';
+	@override String categories({required int count}) => 'Категории (${count})';
+	@override String sources({required int count}) => 'Источники (${count})';
+	@override String get reset => 'Сбросить';
+	@override String get resetHint => 'Восстановить алиасы поиска по умолчанию';
 	@override String add({required String target}) => 'Добавить алиас для ${target}';
 	@override String remove({required String alias}) => 'Удалить алиас ${alias}';
 	@override String get placeholder => 'Алиас';
@@ -6382,11 +6383,12 @@ extension on TranslationsRu {
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
 			'searchAliases.title' => 'Быстрые алиасы поиска',
-			'searchAliases.description' => 'Начните запрос с \ или /. Алиасы категории и источника можно соединить дефисом.',
-			'searchAliases.examples' => '\gm-steam Hollow    /an Frieren    \steam Hollow',
-			'searchAliases.categories' => 'Категории',
-			'searchAliases.sources' => 'Источники',
-			'searchAliases.reset' => 'Сбросить по умолчанию',
+			'searchAliases.description' => ({required String backslash}) => 'Начните запрос с / или ${backslash}. Алиасы категории и источника можно соединить дефисом.',
+			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow',
+			'searchAliases.categories' => ({required int count}) => 'Категории (${count})',
+			'searchAliases.sources' => ({required int count}) => 'Источники (${count})',
+			'searchAliases.reset' => 'Сбросить',
+			'searchAliases.resetHint' => 'Восстановить алиасы поиска по умолчанию',
 			'searchAliases.add' => ({required String target}) => 'Добавить алиас для ${target}',
 			'searchAliases.remove' => ({required String alias}) => 'Удалить алиас ${alias}',
 			'searchAliases.placeholder' => 'Алиас',
@@ -6527,9 +6529,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
-			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			'settingsModal.apiTokens.generateSubmit' => 'Сгенерировать',
 			'settingsModal.apiTokens.generating' => 'Генерация...',
 			'settingsModal.apiTokens.lastUsed' => 'Использовался',
@@ -7041,9 +7043,9 @@ extension on TranslationsRu {
 			'stats.months.apr' => 'Апр',
 			'stats.months.aug' => 'Авг',
 			'stats.months.dec' => 'Дек',
-			'stats.months.feb' => 'Фев',
 			_ => null,
 		} ?? switch (path) {
+			'stats.months.feb' => 'Фев',
 			'stats.months.jan' => 'Янв',
 			'stats.months.jul' => 'Июл',
 			'stats.months.jun' => 'Июн',

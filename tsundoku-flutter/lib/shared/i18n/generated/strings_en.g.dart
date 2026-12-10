@@ -3672,11 +3672,11 @@ class Translations$searchAliases$en {
 	/// en: 'Quick search aliases'
 	String get title => 'Quick search aliases';
 
-	/// en: 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.'
-	String get description => 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.';
+	/// en: 'Start a search with / or {backslash: String}. Join a category alias and a source alias with a hyphen.'
+	String description({required String backslash}) => 'Start a search with / or ${backslash}. Join a category alias and a source alias with a hyphen.';
 
-	/// en: '\gm-steam Hollow /an Frieren \steam Hollow'
-	String get examples => '\gm-steam Hollow    /an Frieren    \steam Hollow';
+	/// en: '{backslash: String}gm-steam Hollow /an Frieren {backslash: String}steam Hollow'
+	String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow';
 
 	/// Command tokens shared by all app languages. Keep both the aliases and their targets unchanged.
 	Map<String, String> get defaults => {
@@ -3717,14 +3717,17 @@ class Translations$searchAliases$en {
 		'mangaupdates': 'mangaupdates',
 	};
 
-	/// en: 'Categories'
-	String get categories => 'Categories';
+	/// en: 'Categories ({count: int})'
+	String categories({required int count}) => 'Categories (${count})';
 
-	/// en: 'Sources'
-	String get sources => 'Sources';
+	/// en: 'Sources ({count: int})'
+	String sources({required int count}) => 'Sources (${count})';
 
-	/// en: 'Restore defaults'
-	String get reset => 'Restore defaults';
+	/// en: 'Reset'
+	String get reset => 'Reset';
+
+	/// en: 'Restore default search aliases'
+	String get resetHint => 'Restore default search aliases';
 
 	/// en: 'Add alias for {target: String}'
 	String add({required String target}) => 'Add alias for ${target}';
@@ -10834,8 +10837,8 @@ extension on Translations {
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
 			'searchAliases.title' => 'Quick search aliases',
-			'searchAliases.description' => 'Start a search with \ or /. Join a category alias and a source alias with a hyphen.',
-			'searchAliases.examples' => '\gm-steam Hollow    /an Frieren    \steam Hollow',
+			'searchAliases.description' => ({required String backslash}) => 'Start a search with / or ${backslash}. Join a category alias and a source alias with a hyphen.',
+			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow',
 			'searchAliases.defaults.gm' => 'game',
 			'searchAliases.defaults.game' => 'game',
 			'searchAliases.defaults.games' => 'game',
@@ -10871,9 +10874,10 @@ extension on Translations {
 			'searchAliases.defaults.kitsu' => 'kitsu',
 			'searchAliases.defaults.mangadex' => 'mangadex',
 			'searchAliases.defaults.mangaupdates' => 'mangaupdates',
-			'searchAliases.categories' => 'Categories',
-			'searchAliases.sources' => 'Sources',
-			'searchAliases.reset' => 'Restore defaults',
+			'searchAliases.categories' => ({required int count}) => 'Categories (${count})',
+			'searchAliases.sources' => ({required int count}) => 'Sources (${count})',
+			'searchAliases.reset' => 'Reset',
+			'searchAliases.resetHint' => 'Restore default search aliases',
 			'searchAliases.add' => ({required String target}) => 'Add alias for ${target}',
 			'searchAliases.remove' => ({required String alias}) => 'Remove alias ${alias}',
 			'searchAliases.placeholder' => 'Alias',
@@ -10979,9 +10983,9 @@ extension on Translations {
 			'serverConnect.addTsundokuServer' => 'Add Tsundoku server',
 			'serverConnect.serverAddressWithPort' => 'Server address (URL:port)',
 			'serverConnect.connectionSaved' => 'Connection saved',
-			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			_ => null,
 		} ?? switch (path) {
+			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			'serverConnect.serversAndConnections' => 'Servers and connections',
 			'serverConnect.serversAndConnectionsDescription' => 'Connect to a local or remote Tsundoku server. Switching clears the cache and loads the selected library immediately.',
 			'serverConnect.addServer' => 'Add server',
@@ -11493,9 +11497,9 @@ extension on Translations {
 			'stats.chapters' => 'Chapters read',
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
-			'stats.completed' => 'Completed',
 			_ => null,
 		} ?? switch (path) {
+			'stats.completed' => 'Completed',
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
 			'stats.completedOnDateTooltip' => ({required String date, required String completedText}) => '${date}: ${completedText}',

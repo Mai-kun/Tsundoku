@@ -1,7 +1,7 @@
 {
   "title": "Quick search aliases",
-  "description": "Start a search with \\ or /. Join a category alias and a source alias with a hyphen.",
-  "examples": "\\gm-steam Hollow    /an Frieren    \\steam Hollow",
+  "description": "Start a search with / or {backslash: String}. Join a category alias and a source alias with a hyphen.",
+  "examples": "{backslash: String}gm-steam Hollow    /an Frieren    {backslash: String}steam Hollow",
   "@defaults": "Command tokens shared by all app languages. Keep both the aliases and their targets unchanged.",
   "defaults(map)": {
     "gm": "game",
@@ -40,9 +40,10 @@
     "mangadex": "mangadex",
     "mangaupdates": "mangaupdates"
   },
-  "categories": "Categories",
-  "sources": "Sources",
-  "reset": "Restore defaults",
+  "categories": "Categories ({count: int})",
+  "sources": "Sources ({count: int})",
+  "reset": "Reset",
+  "resetHint": "Restore default search aliases",
   "add": "Add alias for {target: String}",
   "remove": "Remove alias {alias: String}",
   "placeholder": "Alias",

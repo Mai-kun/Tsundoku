@@ -53,3 +53,22 @@ class SettingsCard extends StatelessWidget {
     );
   }
 }
+
+class SettingsListRow extends StatelessWidget {
+  const SettingsListRow({super.key, required this.child});
+
+  static const spacing = 6.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0x05FFFFFF),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: const Color(0x1AFFFFFF)),
+    ),
+    child: child,
+  );
+}

@@ -586,14 +586,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               final cat = _categoryOrder[index];
               return Padding(
                 key: ValueKey('cat-$cat'),
-                padding: EdgeInsets.only(bottom: index == _categoryOrder.length - 1 ? 0 : 8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0x05FFFFFF),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x1AFFFFFF)),
-                  ),
+                padding: EdgeInsets.only(
+                  bottom: index == _categoryOrder.length - 1
+                      ? 0
+                      : SettingsListRow.spacing,
+                ),
+                child: SettingsListRow(
                   child: Row(
                     children: [
                       Expanded(

@@ -108,6 +108,94 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
     }
 
     [Fact]
+    public async Task AutoRefreshOverride_ShouldPersistAndExcludeChecksWithoutRemovingReleaseDates()
+    {
+        var today = DateTime.UtcNow.Date;
+        var date = today.AddDays(3);
+        var show = SeedShow("Scheduled show", totalEpisodes: 12, currentEpisode: 0);
+        show.Status = MediaStatus.Planned;
+        show.ReleaseDate = date;
+        show.NextAutoRefreshAt = date;
+        show.Seasons.Single().TvShowId = show.Id;
+        show.Seasons.Single().EpisodesData = $$"""[{"Number":1,"Title":"Episode","AirDate":"{{date:yyyy-MM-dd}}"}]""";
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.InsertMediaItemAsync(show);
+        await db.InsertTvSeasonAsync(show.Seasons.Single());
+
+        var path = $"/api/media/{show.Id}/auto-refresh";
+        var stale = await db.LoadMediaItemAsync(show.Id);
+        var before = DateTime.UtcNow;
+        using var fixedResponse = await _client.PutAsJsonAsync(path, new SetAutoRefreshRequest(3));
+        fixedResponse.EnsureSuccessStatusCode();
+        var fixedDetail = await fixedResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(3, fixedDetail.GetProperty("autoRefreshOverrideDays").GetInt32());
+        var fixedDate = fixedDetail.GetProperty("nextAutoRefreshAt").GetDateTime();
+        Assert.InRange(fixedDate, before.AddDays(3), DateTime.UtcNow.AddDays(3));
+
+        using var repeated = await _client.PutAsJsonAsync(path, new SetAutoRefreshRequest(3));
+        repeated.EnsureSuccessStatusCode();
+        var repeatedDetail = await repeated.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(fixedDate, repeatedDetail.GetProperty("nextAutoRefreshAt").GetDateTime());
+
+        var range = $"?from={today:yyyy-MM-dd}&to={today.AddDays(10):yyyy-MM-dd}";
+        var enabled = await _client.GetFromJsonAsync<CalendarScheduleDto>($"/api/media/calendar{range}", JsonOptions);
+        Assert.Contains(enabled!.Days.SelectMany(day => day.Items), e => e.MediaId == show.Id && e.Kind == "auto_refresh");
+
+        using var disabledResponse = await _client.PutAsJsonAsync(path, new SetAutoRefreshRequest(0));
+        disabledResponse.EnsureSuccessStatusCode();
+        var disabledDetail = await disabledResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, disabledDetail.GetProperty("autoRefreshOverrideDays").GetInt32());
+        Assert.False(disabledDetail.TryGetProperty("nextAutoRefreshAt", out var check) && check.ValueKind != JsonValueKind.Null);
+
+        stale!.Notes = "Concurrent note";
+        await db.UpdateMediaItemAsync(stale);
+        var saved = await db.LoadMediaItemAsync(show.Id);
+        Assert.Equal(0, saved!.AutoRefreshOverrideDays);
+        Assert.Null(saved.NextAutoRefreshAt);
+        Assert.Equal("Concurrent note", saved.Notes);
+
+        // Even a stale date present in the database must stay out of public calendars.
+        using var staleDate = db.Connection.CreateCommand();
+        staleDate.CommandText = "UPDATE MediaItems SET NextAutoRefreshAt = @date WHERE Id = @id;";
+        staleDate.Parameters.AddWithValue("@date", date);
+        staleDate.Parameters.AddWithValue("@id", show.Id);
+        Assert.Equal(1, await staleDate.ExecuteNonQueryAsync());
+        var disabled = await _client.GetFromJsonAsync<CalendarScheduleDto>($"/api/media/calendar{range}", JsonOptions);
+        var kinds = disabled!.Days.SelectMany(day => day.Items).Where(e => e.MediaId == show.Id).Select(e => e.Kind);
+        kinds.Should().BeEquivalentTo(new[] { "air_date", "release" });
+        var ics = await _client.GetStringAsync($"/api/media/calendar/ics{range}");
+        Assert.Contains($"UID:{show.Id:D}-air_date-", ics);
+        Assert.Contains($"UID:{show.Id:D}-release-", ics);
+        Assert.DoesNotContain($"UID:{show.Id:D}-auto_refresh-", ics);
+
+        using var reset = await _client.PutAsJsonAsync(path, new SetAutoRefreshRequest(null));
+        reset.EnsureSuccessStatusCode();
+        var restored = await db.LoadMediaItemAsync(show.Id);
+        Assert.Null(restored!.AutoRefreshOverrideDays);
+        Assert.Equal(7, restored.AutoRefreshIntervalDays);
+        Assert.NotNull(restored.NextAutoRefreshAt);
+    }
+
+    [Fact]
+    public async Task AutoRefreshOverride_ShouldRejectUnsupportedIntervalsAndGames()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var game = new VideoGame { Title = "Game", Platform = "PC" };
+        var manga = new Manga { Title = "Series" };
+        await db.InsertMediaItemAsync(game);
+        await db.InsertMediaItemAsync(manga);
+
+        using var invalidInterval = await _client.PutAsJsonAsync($"/api/media/{manga.Id}/auto-refresh", new SetAutoRefreshRequest(2));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidInterval.StatusCode);
+        using var gameResponse = await _client.PutAsJsonAsync($"/api/media/{game.Id}/auto-refresh", new SetAutoRefreshRequest(3));
+        Assert.Equal(HttpStatusCode.BadRequest, gameResponse.StatusCode);
+        using var missingInterval = await _client.PutAsJsonAsync($"/api/media/{manga.Id}/auto-refresh", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, missingInterval.StatusCode);
+    }
+
+    [Fact]
     public async Task SeasonProgress_ShouldClamp_AndPromoteShowOnlyOnZeroToOne()
     {
         var seasonId = Guid.NewGuid();

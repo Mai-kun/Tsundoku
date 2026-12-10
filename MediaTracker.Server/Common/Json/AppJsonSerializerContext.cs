@@ -114,6 +114,7 @@ namespace MediaTracker.Server.Common.Json;
 // --- Minimal API: requests ---
 [JsonSerializable(typeof(AddCoverRequest))]
 [JsonSerializable(typeof(SetCoverBlurRequest))]
+[JsonSerializable(typeof(SetAutoRefreshRequest))]
 [JsonSerializable(typeof(CoverBlurStateDto))]
 [JsonSerializable(typeof(CreateMediaRequest))]
 [JsonSerializable(typeof(UpdateMediaRequest))]

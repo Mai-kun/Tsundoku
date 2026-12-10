@@ -3,11 +3,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
@@ -17,6 +19,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 
 namespace MediaTracker.Server.Features.Media.Calendar;
+
+public sealed record SetAutoRefreshRequest([property: JsonRequired] int? IntervalDays);
 
 public sealed record CalendarScheduleDto(
     DateOnly From,
@@ -219,6 +223,52 @@ public static class CalendarEndpoints
             .WithSummary("Дедлайны по бэклогу")
             .WithDescription("Тайтлы с релизом в ближайшие 30 дней, к которым нужно успеть: отстающие онгоинги и сиквелы с незавершенной предыдущей частью франшизы.");
 
+        group.MapPut("/{id:guid}/auto-refresh", async (
+                Guid id, HttpRequest httpRequest, AppDbContext db, CancellationToken ct) =>
+            {
+                if (!httpRequest.HasJsonContentType()) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+                SetAutoRefreshRequest? request;
+                try
+                {
+                    request = await httpRequest.ReadFromJsonAsync(AppJsonSerializerContext.Default.SetAutoRefreshRequest, ct);
+                }
+                catch (JsonException error)
+                {
+                    return Results.Problem(title: error.Message, statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                if (request is null || !AutoRefreshRules.IsValidOverride(request.IntervalDays))
+                {
+                    return Results.Problem(
+                        title: "Expected null, 0, 1, 3, 7, or 10 for intervalDays.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var item = await db.LoadMediaItemAsync(id, ct);
+                if (item is null) return Results.NotFound();
+
+                if (!AutoRefreshRules.CanConfigureRefresh(item))
+                {
+                    return Results.Problem(
+                        title: "Scheduled update checks are unavailable for this media type.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                AutoRefreshRules.SetIntervalOverride(item, request.IntervalDays, DateTime.UtcNow);
+                await db.SetMediaAutoRefreshAsync(item, ct);
+                MediaListCache.Invalidate();
+
+                var updated = await db.LoadMediaItemAsync(id, ct);
+                return updated is null
+                    ? Results.NotFound()
+                    : Results.Ok(await MediaDetailProjection.ToDetailDtoAsync(db, updated, ct));
+            })
+            .Accepts<SetAutoRefreshRequest>("application/json")
+            .WithTags("Календарь / Calendar")
+            .WithSummary("Настройка автопроверки тайтла")
+            .WithDescription("null — адаптивный интервал, 0 — отключить, 1, 3, 7 или 10 — интервал в днях.");
+
         group.MapPost("/{id:guid}/auto-refresh/trigger", async (
                 Guid id,
                 AppDbContext db,
@@ -242,7 +292,10 @@ public static class CalendarEndpoints
 
                 await AutoRefreshRunner.RunAsync(db, aggregator, loggerFactory.CreateLogger("AutoRefresh"), item, ct);
 
-                return Results.Ok(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
+                var updated = await db.LoadMediaItemAsync(id, ct);
+                return updated is null
+                    ? Results.NotFound()
+                    : Results.Ok(await MediaDetailProjection.ToDetailDtoAsync(db, updated, ct));
             })
             .WithTags("Календарь / Calendar")
             .WithSummary("Принудительная автопроверка тайтла")
@@ -277,6 +330,7 @@ public static class CalendarEndpoints
         cmd.CommandText = """
             SELECT * FROM MediaItems
             WHERE NextAutoRefreshAt IS NOT NULL
+              AND AutoRefreshOverrideDays IS NOT 0
               AND MediaType != @game
               AND NextAutoRefreshAt >= @start AND NextAutoRefreshAt <= @end
             ORDER BY NextAutoRefreshAt;
@@ -289,10 +343,7 @@ public static class CalendarEndpoints
             while (await reader.ReadAsync(ct))
             {
                 var item = AppDbContext.ReadMediaItemRow(reader).ToEntity();
-                var nextAutoRefresh = reader.IsDBNull(reader.GetOrdinal("NextAutoRefreshAt"))
-                    ? (DateTime?)null
-                    : reader.GetDateTime(reader.GetOrdinal("NextAutoRefreshAt"));
-                if (nextAutoRefresh is not { } dt) continue;
+                if (!AutoRefreshRules.ShouldScheduleRefresh(item) || item.NextAutoRefreshAt is not { } dt) continue;
 
                 events.Add(new CalendarEventRow(
                     DateOnly.FromDateTime(dt),

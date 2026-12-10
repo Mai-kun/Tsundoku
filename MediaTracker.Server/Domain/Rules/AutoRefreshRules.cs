@@ -24,11 +24,24 @@ public static class AutoRefreshRules
     /// fixed, so the scheduler never picks them up no matter what the row's status says.
     /// </summary>
     public static bool ShouldScheduleRefresh(MediaItem item) =>
-        item is not VideoGame
-        && item is not Book
+        CanConfigureRefresh(item)
+        && item.AutoRefreshOverrideDays != 0
         && item.Status != MediaStatus.Dropped
-        && !IsFinished(item)
-        && item is Manga or TvShow or Movie { IsAnime: true };
+        && !IsFinished(item);
+
+    public static bool CanConfigureRefresh(MediaItem item) =>
+        item is Manga or TvShow or Movie { IsAnime: true };
+
+    public static bool IsValidOverride(int? days) => days is null or 0 or 1 or 3 or 7 or 10;
+
+    public static void SetIntervalOverride(MediaItem item, int? days, DateTime now)
+    {
+        item.AutoRefreshOverrideDays = days;
+        item.AutoRefreshIntervalDays = days ?? CalculateNextInterval(BaseIntervalDays, true, item.ReleaseStatus);
+        item.NextAutoRefreshAt = ShouldScheduleRefresh(item)
+            ? now.AddDays(item.AutoRefreshIntervalDays)
+            : null;
+    }
 
     /// <summary>
     /// One progression step for a poll that found nothing new: 7 → 10 → 14 → 21 → 30, and a hiatus
@@ -56,18 +69,18 @@ public static class AutoRefreshRules
     }
 
     /// <summary>
-    /// Writes the next check date onto the item. Games and finished releases cannot retain a
-    /// scheduled check.
+    /// Applies a fixed cadence or advances the adaptive schedule after a poll.
     /// </summary>
     public static void ApplyRefreshSchedule(MediaItem item, bool hasNewContent, DateTime now)
     {
-        if (item is VideoGame || IsFinished(item))
+        if (!ShouldScheduleRefresh(item))
         {
             item.NextAutoRefreshAt = null;
             return;
         }
 
-        item.AutoRefreshIntervalDays = CalculateNextInterval(item.AutoRefreshIntervalDays, hasNewContent, item.ReleaseStatus);
+        item.AutoRefreshIntervalDays = item.AutoRefreshOverrideDays
+            ?? CalculateNextInterval(item.AutoRefreshIntervalDays, hasNewContent, item.ReleaseStatus);
         item.LastAutoRefreshedAt = now;
         item.NextAutoRefreshAt = now.AddDays(item.AutoRefreshIntervalDays);
     }

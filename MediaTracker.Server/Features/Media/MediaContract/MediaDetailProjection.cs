@@ -88,6 +88,7 @@ public static class MediaDetailProjection
             SeasonsCount = listFields.SeasonsCount,
             NextAutoRefreshAt = listFields.NextAutoRefreshAt,
             AutoRefreshIntervalDays = listFields.AutoRefreshIntervalDays,
+            AutoRefreshOverrideDays = listFields.AutoRefreshOverrideDays,
             LastAutoRefreshedAt = listFields.LastAutoRefreshedAt,
             ExternalId = listFields.ExternalId,
             ExternalSource = listFields.ExternalSource,

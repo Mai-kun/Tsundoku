@@ -96,8 +96,11 @@ public abstract class MediaItem
     /// <summary>Scheduled date of the next background content check; null when none is planned.</summary>
     public DateTime? NextAutoRefreshAt { get; set; }
 
-    /// <summary>Current interval between background checks, in days, per the adaptive progression.</summary>
+    /// <summary>Effective interval between background checks, in days.</summary>
     public int AutoRefreshIntervalDays { get; set; } = 7;
+
+    /// <summary>Null uses adaptive scheduling, zero disables checks, positive values fix the cadence.</summary>
+    public int? AutoRefreshOverrideDays { get; set; }
 
     public DateTime? LastAutoRefreshedAt { get; set; }
 

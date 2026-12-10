@@ -633,9 +633,12 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get applyScore => 'Применить';
 
 	@override String get autoRefreshCheckNow => 'Проверить обновления';
+	@override String get autoRefreshDefault => 'По умолчанию';
+	@override String get autoRefreshDisabled => 'Отключено';
 	@override String get autoRefreshDone => 'Автопроверка выполнена';
 	@override String get autoRefreshFinished => 'Релиз завершён';
 	@override String get autoRefreshFinishedHint => 'Автопроверка отключена';
+	@override String autoRefreshFixedInterval({required num days}) => 'Раз в ${days} дн.';
 	@override String get autoRefreshHiatus => 'На паузе у автора';
 
 	/// Auto-refresh cadence label in days ({days})
@@ -647,6 +650,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 		zero: 'раз в ${days} дн.',
 	);
 
+	@override String get autoRefreshSettings => 'Настроить автообновление';
 	@override String get autoRefreshTitle => 'Автообновление';
 
 	/// Back button on media detail header
@@ -5236,11 +5240,15 @@ extension on TranslationsRu {
 			'detail.altTitlesTab' => ({required num count}) => 'Названия (${count})',
 			'detail.applyScore' => 'Применить',
 			'detail.autoRefreshCheckNow' => 'Проверить обновления',
+			'detail.autoRefreshDefault' => 'По умолчанию',
+			'detail.autoRefreshDisabled' => 'Отключено',
 			'detail.autoRefreshDone' => 'Автопроверка выполнена',
 			'detail.autoRefreshFinished' => 'Релиз завершён',
 			'detail.autoRefreshFinishedHint' => 'Автопроверка отключена',
+			'detail.autoRefreshFixedInterval' => ({required num days}) => 'Раз в ${days} дн.',
 			'detail.autoRefreshHiatus' => 'На паузе у автора',
 			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(days, few: 'раз в ${days} дн.', many: 'раз в ${days} дн.', one: 'раз в ${days} дн.', other: 'раз в ${days} дн.', zero: 'раз в ${days} дн.', ), 
+			'detail.autoRefreshSettings' => 'Настроить автообновление',
 			'detail.autoRefreshTitle' => 'Автообновление',
 			'detail.backToLibrary' => 'Назад',
 			'detail.bannerCompleted' => 'Все серии просмотрены',
@@ -5455,12 +5463,12 @@ extension on TranslationsRu {
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Эпизодов: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Список эпизодов (${count})',
 			'detail.previewModal.initialStatus' => 'Начальный статус',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.initialStatusLabel' => 'Начальный статус:',
 			'detail.previewModal.noData' => 'Нет данных',
 			'detail.previewModal.noDescription' => 'Описание отсутствует',
 			'detail.previewModal.noRatings' => 'Рейтинг: Нет данных',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.platform' => 'Платформа',
 			'detail.previewModal.studio' => 'Студия / Сеть',
 			'detail.previewModal.year' => 'Год',
@@ -5969,12 +5977,12 @@ extension on TranslationsRu {
 			'importModal.importingStatus' => 'Импортируем...',
 			'importModal.instantCollector' => 'Мгновенный сборщик закладок',
 			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.instantCollectorTitle' => 'Сбор закладок за 1 секунду прямо из браузера',
 			'importModal.invalidFile' => 'Формат файла не поддерживается для этого источника.',
 			'importModal.linkCopied' => 'Ссылка скопирована!',
 			'importModal.listNameError' => 'Введите название нового списка.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.listsToImport' => 'Какие списки импортировать',
 			'importModal.mangaLibSub' => 'Манга',
 			'importModal.mangalibAuth.authFailed' => 'Не удалось открыть окно авторизации MangaLib',
@@ -6483,12 +6491,12 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'Все внешние подключения (LAN и Интернет)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Локальный ПК и домашняя сеть Wi-Fi (LAN) работают без токена, подключения из интернета требуют токен.',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Только публичные IP (Интернет)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.policySavedToast' => 'Политика доступа обновлена',
 			'settingsModal.apiTokens.policyTitle' => 'Режим проверки токенов (Требовать токен)',
 			'settingsModal.apiTokens.revokeButton' => 'Отозвать',
 			'settingsModal.apiTokens.revokeConfirmText' => 'Все приложения, использующие этот токен, мгновенно потеряют доступ.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Отозвать токен?',
 			'settingsModal.apiTokens.revokedToast' => 'Токен успешно отозван',
 			'settingsModal.apiTokens.revoking' => 'Отзыв...',
@@ -6997,12 +7005,12 @@ extension on TranslationsRu {
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'Сериалы',
 			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ), 
+			_ => null,
+		} ?? switch (path) {
 			'stats.tabSummary' => 'Сводка',
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.comparisonDivider' => 'и',
 			'stats.taste.disappointment' => 'Главное разочарование',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.disappointmentHint' => 'Мир в восторге, а вы — нет',
 			'stats.taste.divergenceBadge' => 'Разрыв',
 			'stats.taste.divergenceEmpty' => 'Пока нет тайтлов с оценкой и внешним рейтингом.',

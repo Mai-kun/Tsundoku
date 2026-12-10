@@ -14,7 +14,7 @@ namespace MediaTracker.Server.Features.Jobs;
 
 /// <summary>
 /// What one auto-refresh poll did to the item: whether the API was reachable (false means the check
-/// was silently deferred by a day) and whether new content came out of it.
+/// was deferred) and whether new content came out of it.
 /// </summary>
 public sealed record AutoRefreshOutcome(bool Ok, bool HasNewContent);
 
@@ -136,7 +136,7 @@ public static class AutoRefreshRunner
         return new AutoRefreshOutcome(true, hasNewContent);
     }
 
-    /// <summary>Pushes the check a day out without touching the interval progression.</summary>
+    /// <summary>Defers the next check without touching the interval progression.</summary>
     private static async Task<AutoRefreshOutcome> DeferAsync(
         AppDbContext db,
         ILogger logger,
@@ -146,12 +146,15 @@ public static class AutoRefreshRunner
     {
         if (cause is not null)
         {
-            logger.LogWarning(cause, "[AutoRefresh] '{Title}' source is unavailable; retrying in a day", item.Title);
+            logger.LogWarning(cause, "[AutoRefresh] '{Title}' source is unavailable", item.Title);
         }
 
-        item.NextAutoRefreshAt = DateTime.UtcNow.AddDays(1);
+        item.NextAutoRefreshAt = AutoRefreshRules.ShouldScheduleRefresh(item)
+            ? DateTime.UtcNow.AddDays(item.AutoRefreshOverrideDays ?? 1)
+            : null;
         item.MarkUpdated();
         await db.UpdateMediaItemAsync(item, ct);
+        MediaListCache.Invalidate();
         return new AutoRefreshOutcome(false, false);
     }
 }

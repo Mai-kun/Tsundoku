@@ -1050,6 +1050,12 @@ class Translations$detail$en {
 	/// en: 'Check for updates'
 	String get autoRefreshCheckNow => 'Check for updates';
 
+	/// en: 'Default'
+	String get autoRefreshDefault => 'Default';
+
+	/// en: 'Disabled'
+	String get autoRefreshDisabled => 'Disabled';
+
 	/// en: 'Auto-check finished'
 	String get autoRefreshDone => 'Auto-check finished';
 
@@ -1058,6 +1064,12 @@ class Translations$detail$en {
 
 	/// en: 'Auto-check disabled'
 	String get autoRefreshFinishedHint => 'Auto-check disabled';
+
+	/// en: '(one) {Every {days: num} day} (other) {Every {days: num} days}'
+	String autoRefreshFixedInterval({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days,
+		one: 'Every ${days} day',
+		other: 'Every ${days} days',
+	);
 
 	/// en: 'On hiatus'
 	String get autoRefreshHiatus => 'On hiatus';
@@ -1069,6 +1081,9 @@ class Translations$detail$en {
 		one: 'every ${days} day',
 		other: 'every ${days} days',
 	);
+
+	/// en: 'Configure auto-refresh'
+	String get autoRefreshSettings => 'Configure auto-refresh';
 
 	/// en: 'Auto-refresh'
 	String get autoRefreshTitle => 'Auto-refresh';
@@ -9589,11 +9604,15 @@ extension on Translations {
 			'detail.altTitlesTab' => ({required num count}) => 'Titles (${count})',
 			'detail.applyScore' => 'Apply',
 			'detail.autoRefreshCheckNow' => 'Check for updates',
+			'detail.autoRefreshDefault' => 'Default',
+			'detail.autoRefreshDisabled' => 'Disabled',
 			'detail.autoRefreshDone' => 'Auto-check finished',
 			'detail.autoRefreshFinished' => 'Release finished',
 			'detail.autoRefreshFinishedHint' => 'Auto-check disabled',
+			'detail.autoRefreshFixedInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Every ${days} day', other: 'Every ${days} days', ),
 			'detail.autoRefreshHiatus' => 'On hiatus',
 			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'every ${days} day', other: 'every ${days} days', ), 
+			'detail.autoRefreshSettings' => 'Configure auto-refresh',
 			'detail.autoRefreshTitle' => 'Auto-refresh',
 			'detail.backToLibrary' => 'Back',
 			'detail.bannerCompleted' => 'All episodes watched',
@@ -9808,12 +9827,12 @@ extension on Translations {
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Episodes: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Episode list (${count})',
 			'detail.previewModal.initialStatus' => 'Initial status',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.initialStatusLabel' => 'Initial status:',
 			'detail.previewModal.noData' => 'No data',
 			'detail.previewModal.noDescription' => 'No description available',
 			'detail.previewModal.noRatings' => 'Rating: No data',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.platform' => 'Platform',
 			'detail.previewModal.studio' => 'Studio / Network',
 			'detail.previewModal.year' => 'Year',
@@ -10322,12 +10341,12 @@ extension on Translations {
 			'importModal.importingStatus' => 'Importing...',
 			'importModal.instantCollector' => 'Instant bookmark collector',
 			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.instantCollectorTitle' => '1-second bookmarks export directly from your browser',
 			'importModal.invalidFile' => 'This file format is not supported for this source.',
 			'importModal.linkCopied' => 'Link copied!',
 			'importModal.listNameError' => 'Enter a name for the new list.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.listsToImport' => 'Lists to import',
 			'importModal.mangaLibSub' => 'Manga',
 			'importModal.mangalibAuth.authFailed' => 'Failed to open the MangaLib auth window',
@@ -10836,12 +10855,12 @@ extension on Translations {
 			'settingsModal.apiTokens.policyModes.externalOnlyTitle' => 'All external connections (LAN & Internet)',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyDesc' => 'Local PC and home Wi-Fi (LAN) work without a token; internet connections require a token.',
 			'settingsModal.apiTokens.policyModes.publicIpOnlyTitle' => 'Public IPs only (Internet)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.policySavedToast' => 'Access policy updated',
 			'settingsModal.apiTokens.policyTitle' => 'Token Check Mode (Require Token)',
 			'settingsModal.apiTokens.revokeButton' => 'Revoke',
 			'settingsModal.apiTokens.revokeConfirmText' => 'All applications using this token will instantly lose access.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
 			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
 			'settingsModal.apiTokens.revoking' => 'Revoking...',
@@ -11350,12 +11369,12 @@ extension on Translations {
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'TV shows',
 			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ), 
+			_ => null,
+		} ?? switch (path) {
 			'stats.tabSummary' => 'Summary',
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.comparisonDivider' => 'vs',
 			'stats.taste.disappointment' => 'The big letdown',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.disappointmentHint' => 'The world loved it, you didn\'t',
 			'stats.taste.divergenceBadge' => 'Gap',
 			'stats.taste.divergenceEmpty' => 'No titles with both your score and a world rating yet.',

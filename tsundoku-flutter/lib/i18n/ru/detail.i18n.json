@@ -21,9 +21,12 @@
   "@applyScore": "Button to apply the detailed criteria score",
   "applyScore": "Применить",
   "autoRefreshCheckNow": "Проверить обновления",
+  "autoRefreshDefault": "По умолчанию",
+  "autoRefreshDisabled": "Отключено",
   "autoRefreshDone": "Автопроверка выполнена",
   "autoRefreshFinished": "Релиз завершён",
   "autoRefreshFinishedHint": "Автопроверка отключена",
+  "autoRefreshFixedInterval": "Раз в {days: num} дн.",
   "autoRefreshHiatus": "На паузе у автора",
   "@autoRefreshInterval": "Auto-refresh cadence label in days ({days})",
   "autoRefreshInterval(param=days)": {
@@ -33,6 +36,7 @@
     "other": "раз в {days: num} дн.",
     "zero": "раз в {days: num} дн."
   },
+  "autoRefreshSettings": "Настроить автообновление",
   "autoRefreshTitle": "Автообновление",
   "@backToLibrary": "Back button on media detail header",
   "backToLibrary": "Назад",

@@ -143,6 +143,8 @@ public record MediaListDto
     /// <summary>Current adaptive interval between auto-refresh checks, in days.</summary>
     public int AutoRefreshIntervalDays { get; init; }
 
+    public int? AutoRefreshOverrideDays { get; init; }
+
     public DateTime? LastAutoRefreshedAt { get; init; }
 
     public string? ExternalId { get; init; }
@@ -438,6 +440,7 @@ public static class MediaResponseMapper
             SeasonsCount = listFields.SeasonsCount,
             NextAutoRefreshAt = listFields.NextAutoRefreshAt,
             AutoRefreshIntervalDays = listFields.AutoRefreshIntervalDays,
+            AutoRefreshOverrideDays = listFields.AutoRefreshOverrideDays,
             LastAutoRefreshedAt = listFields.LastAutoRefreshedAt,
             ExternalId = listFields.ExternalId,
             ExternalSource = listFields.ExternalSource,
@@ -560,6 +563,7 @@ public static class MediaResponseMapper
         PendingMatchesJson = item.PendingMatchesJson,
         NextAutoRefreshAt = item.NextAutoRefreshAt,
         AutoRefreshIntervalDays = item.AutoRefreshIntervalDays,
+        AutoRefreshOverrideDays = item.AutoRefreshOverrideDays,
         LastAutoRefreshedAt = item.LastAutoRefreshedAt,
         Author = author,
         Studio = studio,

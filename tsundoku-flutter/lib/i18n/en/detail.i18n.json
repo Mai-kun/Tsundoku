@@ -21,15 +21,22 @@
   "@applyScore": "Button to apply the detailed criteria score",
   "applyScore": "Apply",
   "autoRefreshCheckNow": "Check for updates",
+  "autoRefreshDefault": "Default",
+  "autoRefreshDisabled": "Disabled",
   "autoRefreshDone": "Auto-check finished",
   "autoRefreshFinished": "Release finished",
   "autoRefreshFinishedHint": "Auto-check disabled",
+  "autoRefreshFixedInterval(param=days)": {
+    "one": "Every {days: num} day",
+    "other": "Every {days: num} days"
+  },
   "autoRefreshHiatus": "On hiatus",
   "@autoRefreshInterval": "Auto-refresh cadence label in days ({days})",
   "autoRefreshInterval(param=days)": {
     "one": "every {days: num} day",
     "other": "every {days: num} days"
   },
+  "autoRefreshSettings": "Configure auto-refresh",
   "autoRefreshTitle": "Auto-refresh",
   "@backToLibrary": "Back button on media detail header",
   "backToLibrary": "Back",

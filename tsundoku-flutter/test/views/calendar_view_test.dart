@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/features/calendar/calendar_schedule_cache.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -199,6 +200,39 @@ Future<void> _pumpCalendarView(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('reloads a mounted calendar after its schedule is invalidated',
+      (tester) async {
+    var checksEnabled = true;
+    final sample = _sampleSchedule();
+    final api = _StubCalendarApi(onGetCalendar: (_, _) async {
+      return CalendarScheduleDto(
+        from: sample.from,
+        to: sample.to,
+        days: [
+          for (final day in sample.days)
+            CalendarDayDto(
+              date: day.date,
+              items: [
+                for (final item in day.items)
+                  if (checksEnabled || item.kind != CalendarEventKind.autoRefresh)
+                    item,
+              ],
+            ),
+        ],
+      );
+    });
+    await _pumpCalendarView(tester, api: api);
+    expect(find.text('One Piece'), findsOneWidget);
+    expect(find.text('Elden Ring DLC'), findsOneWidget);
+
+    checksEnabled = false;
+    ProviderScope.containerOf(tester.element(find.byType(CalendarView)))
+        .invalidate(calendarScheduleCacheProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('One Piece'), findsNothing);
+    expect(find.text('Elden Ring DLC'), findsOneWidget);
   });
 
   testWidgets('renders backlog deadlines section and calls onOpenMedia on tap',

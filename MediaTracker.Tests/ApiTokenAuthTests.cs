@@ -302,7 +302,7 @@ public class ApiTokenAuthTests : IClassFixture<IsolatedAuthWebApplicationFactory
             using (var versionCmd = conn.CreateCommand())
             {
                 versionCmd.CommandText = "PRAGMA user_version;";
-                Convert.ToInt32(await versionCmd.ExecuteScalarAsync()).Should().Be(8);
+                Convert.ToInt32(await versionCmd.ExecuteScalarAsync()).Should().Be(9);
             }
 
             using var selectCmd = conn.CreateCommand();

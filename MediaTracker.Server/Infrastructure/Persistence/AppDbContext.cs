@@ -392,7 +392,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         m.Id, m.Title, m.Status, m.Score, m.StartedAt, m.FinishedAt, m.LastActivityAt,
         m.DropReason, m.DropNotes, m.CoverUrl, m.IsCoverBlurred, m.SyncStatus, m.CreatedAt, m.UpdatedAt,
         m.FranchiseId, m.FranchiseOrder, m.ExternalId, m.ExternalSource, m.ImportSource,
-        m.ExternalRating, m.ExternalRatingVotes, m.NextAutoRefreshAt, m.AutoRefreshIntervalDays, m.LastAutoRefreshedAt,
+        m.ExternalRating, m.ExternalRatingVotes, m.NextAutoRefreshAt, m.AutoRefreshIntervalDays, m.AutoRefreshOverrideDays, m.LastAutoRefreshedAt,
         m.ReleaseDate, m.ReleaseYear, m.EndDate, m.WatchedOn, m.ReleaseStatus, m.OriginalLanguage,
         m.CountryOfOrigin, m.OriginalTitle, m.Book_Format, m.TranslationLanguage, m.Genres, m.Tags,
         m.UserPlatform, m.PendingMatchesJson, m.RelatedSource, m.RecommendationsUpdatedAt, m.IsCustomEdited,
@@ -442,6 +442,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int ExternalRatingsJson = OptionalOrdinal(reader, "ExternalRatingsJson", includeDetailBlobs);
         public readonly int NextAutoRefreshAt = reader.GetOrdinal("NextAutoRefreshAt");
         public readonly int AutoRefreshIntervalDays = reader.GetOrdinal("AutoRefreshIntervalDays");
+        public readonly int AutoRefreshOverrideDays = reader.GetOrdinal("AutoRefreshOverrideDays");
         public readonly int LastAutoRefreshedAt = reader.GetOrdinal("LastAutoRefreshedAt");
         public readonly int ReleaseDate = reader.GetOrdinal("ReleaseDate");
         public readonly int ReleaseYear = reader.GetOrdinal("ReleaseYear");
@@ -548,6 +549,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             ExternalRatingsJson = ReadOptionalString(reader, ordinals.ExternalRatingsJson),
             NextAutoRefreshAt = ReadNullableDateTime(reader, ordinals.NextAutoRefreshAt),
             AutoRefreshIntervalDays = reader.GetInt32(ordinals.AutoRefreshIntervalDays),
+            AutoRefreshOverrideDays = reader.IsDBNull(ordinals.AutoRefreshOverrideDays) ? null : reader.GetInt32(ordinals.AutoRefreshOverrideDays),
             LastAutoRefreshedAt = ReadNullableDateTime(reader, ordinals.LastAutoRefreshedAt),
             ReleaseDate = ReadNullableDateTime(reader, ordinals.ReleaseDate),
             ReleaseYear = reader.IsDBNull(ordinals.ReleaseYear) ? null : reader.GetInt32(ordinals.ReleaseYear),
@@ -1192,7 +1194,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 Notes, DropReason, DropNotes, QuotesJson, Description, TrailerVideoId, CoverUrl, IsCoverBlurred,
                 CoversJson, AttachmentsJson, GalleryJson, CreatorImageUrl, SyncStatus, CreatedAt, UpdatedAt, FranchiseId, FranchiseOrder,
                 ExternalId, ExternalSource, ImportSource, ExternalRating, ExternalRatingVotes,
-                ExternalRatingsJson, NextAutoRefreshAt, AutoRefreshIntervalDays, LastAutoRefreshedAt,
+                ExternalRatingsJson, NextAutoRefreshAt, AutoRefreshIntervalDays, AutoRefreshOverrideDays, LastAutoRefreshedAt,
                 ReleaseDate, ReleaseYear, EndDate, WatchedOn, ReleaseStatus, OriginalLanguage,
                 CountryOfOrigin, OriginalTitle, CastJson, StaffJson, TranslatedSynopsis,
                 TranslationLanguage, Genres, Tags, UnlockedAchievements, UserPlatform,
@@ -1211,7 +1213,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 @Notes, @DropReason, @DropNotes, @QuotesJson, @Description, @TrailerVideoId, @CoverUrl, @IsCoverBlurred,
                 @CoversJson, @AttachmentsJson, @GalleryJson, @CreatorImageUrl, @SyncStatus, @CreatedAt, @UpdatedAt, @FranchiseId, @FranchiseOrder,
                 @ExternalId, @ExternalSource, @ImportSource, @ExternalRating, @ExternalRatingVotes,
-                @ExternalRatingsJson, @NextAutoRefreshAt, @AutoRefreshIntervalDays, @LastAutoRefreshedAt,
+                @ExternalRatingsJson, @NextAutoRefreshAt, @AutoRefreshIntervalDays, @AutoRefreshOverrideDays, @LastAutoRefreshedAt,
                 @ReleaseDate, @ReleaseYear, @EndDate, @WatchedOn, @ReleaseStatus, @OriginalLanguage,
                 @CountryOfOrigin, @OriginalTitle, @CastJson, @StaffJson, @TranslatedSynopsis,
                 @TranslationLanguage, @Genres, @Tags, @UnlockedAchievements, @UserPlatform,
@@ -1251,8 +1253,15 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 ExternalId = @ExternalId,
                 ExternalSource = @ExternalSource, ImportSource = @ImportSource, ExternalRating = @ExternalRating,
                 ExternalRatingVotes = @ExternalRatingVotes, ExternalRatingsJson = @ExternalRatingsJson,
-                NextAutoRefreshAt = @NextAutoRefreshAt, AutoRefreshIntervalDays = @AutoRefreshIntervalDays,
-                LastAutoRefreshedAt = @LastAutoRefreshedAt, ReleaseDate = @ReleaseDate, ReleaseYear = @ReleaseYear,
+                NextAutoRefreshAt = CASE
+                    WHEN AutoRefreshOverrideDays = 0 THEN NULL
+                    WHEN AutoRefreshOverrideDays IS @AutoRefreshOverrideDays THEN @NextAutoRefreshAt
+                    ELSE NextAutoRefreshAt END,
+                AutoRefreshIntervalDays = CASE WHEN AutoRefreshOverrideDays IS @AutoRefreshOverrideDays
+                    THEN @AutoRefreshIntervalDays ELSE AutoRefreshIntervalDays END,
+                LastAutoRefreshedAt = CASE WHEN AutoRefreshOverrideDays IS @AutoRefreshOverrideDays
+                    THEN @LastAutoRefreshedAt ELSE LastAutoRefreshedAt END,
+                ReleaseDate = @ReleaseDate, ReleaseYear = @ReleaseYear,
                 EndDate = @EndDate, WatchedOn = @WatchedOn, ReleaseStatus = @ReleaseStatus,
                 OriginalLanguage = @OriginalLanguage, CountryOfOrigin = @CountryOfOrigin,
                 OriginalTitle = @OriginalTitle, CastJson = @CastJson, StaffJson = @StaffJson,
@@ -1309,6 +1318,24 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct)) return (false, null);
         return (true, reader.IsDBNull(0) ? null : reader.GetString(0));
+    }
+
+    public async Task SetMediaAutoRefreshAsync(MediaItem item, CancellationToken ct = default)
+    {
+        await EnsureSchemaAsync(ct);
+        using var cmd = Connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE MediaItems
+            SET AutoRefreshOverrideDays = @overrideDays, AutoRefreshIntervalDays = @intervalDays,
+                NextAutoRefreshAt = @nextCheck
+            WHERE Id = @id AND (AutoRefreshOverrideDays IS NOT @overrideDays
+                OR (@overrideDays = 0 AND NextAutoRefreshAt IS NOT NULL));
+            """;
+        cmd.Parameters.AddWithValue("@id", item.Id.ToString().ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@overrideDays", (object?)item.AutoRefreshOverrideDays ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@intervalDays", item.AutoRefreshIntervalDays);
+        cmd.Parameters.AddWithValue("@nextCheck", (object?)item.NextAutoRefreshAt ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>

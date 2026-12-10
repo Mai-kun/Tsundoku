@@ -26,8 +26,9 @@ public static class SqliteSchemaInitializer
     /// v6: durable timestamps for completed external relation checks.
     /// v7: per-item cover blur overrides and Steam last-played timestamps.
     /// v8: remove scheduled update checks left on game rows.
+    /// v9: per-item scheduled update check override.
     /// </summary>
-    private const int CurrentSchemaVersion = 8;
+    private const int CurrentSchemaVersion = 9;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -182,6 +183,16 @@ public static class SqliteSchemaInitializer
         {
             using var alterCmd = connection.CreateCommand();
             alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN SteamLastPlayedAt TEXT NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (!existingColumns.Contains("AutoRefreshOverrideDays"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = """
+                ALTER TABLE MediaItems ADD COLUMN AutoRefreshOverrideDays INTEGER
+                CHECK (AutoRefreshOverrideDays IN (0, 1, 3, 7, 10));
+                """;
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -509,6 +520,7 @@ CREATE TABLE IF NOT EXISTS MediaItems (
     ExternalRatingsJson TEXT,
     NextAutoRefreshAt TEXT,
     AutoRefreshIntervalDays INTEGER NOT NULL,
+    AutoRefreshOverrideDays INTEGER CHECK (AutoRefreshOverrideDays IN (0, 1, 3, 7, 10)),
     LastAutoRefreshedAt TEXT,
     ReleaseDate TEXT,
     ReleaseYear INTEGER,

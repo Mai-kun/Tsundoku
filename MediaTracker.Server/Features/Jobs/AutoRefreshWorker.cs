@@ -1,5 +1,4 @@
 using MediaTracker.Server.Domain.Entities;
-using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -68,38 +67,46 @@ public sealed class AutoRefreshWorker(
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var aggregator = scope.ServiceProvider.GetRequiredService<MetadataAggregatorService>();
 
+        await db.EnsureSchemaAsync(ct);
         var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT * FROM MediaItems
+            SELECT Id FROM MediaItems
             WHERE NextAutoRefreshAt IS NOT NULL
               AND NextAutoRefreshAt <= @now
-              AND MediaType != @game
-              AND ReleaseStatus != @finished
+              AND AutoRefreshOverrideDays IS NOT 0
+              AND (MediaType IN ('Manga', 'TvShow') OR (MediaType = 'Movie' AND Movie_IsAnime = 1))
+              AND ReleaseStatus IS NOT @finished
               AND Status != @dropped
             ORDER BY NextAutoRefreshAt
             LIMIT @batchSize;
             """;
-        cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@now", DateTime.UtcNow.ToString("o")));
-        cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@game", SqliteSchemaInitializer.MediaTypes.Game));
+        cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@now", DateTime.UtcNow));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@finished", ReleaseStatusRules.Finished));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@dropped", (int)MediaStatus.Dropped));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@batchSize", BatchSize));
 
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var overdue = new List<MediaItem>();
-        while (await reader.ReadAsync(ct))
+        var overdue = new List<Guid>();
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
-            var row = AppDbContext.ReadMediaItemRow(reader);
-            overdue.Add(row.ToEntity());
+            while (await reader.ReadAsync(ct))
+            {
+                overdue.Add(reader.GetGuid(0));
+            }
         }
 
-        foreach (var item in overdue)
+        foreach (var id in overdue)
         {
             ct.ThrowIfCancellationRequested();
             await Task.Delay(PerItemDelay, ct);
+            var item = await db.LoadMediaItemAsync(id, ct);
+            if (item is null || !AutoRefreshRules.ShouldScheduleRefresh(item) ||
+                item.NextAutoRefreshAt is not { } nextCheck || nextCheck > DateTime.UtcNow)
+            {
+                continue;
+            }
+
             await AutoRefreshRunner.RunAsync(db, aggregator, logger, item, ct);
         }
     }

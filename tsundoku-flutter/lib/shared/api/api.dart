@@ -1707,6 +1707,14 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
+  Future<MediaDetail> setAutoRefreshInterval(String mediaId, int? days) =>
+      requestJson<MediaDetail>(
+        '$mediaEndpoint/$mediaId/auto-refresh',
+        method: 'PUT',
+        body: {'intervalDays': days},
+        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+      );
+
   /// RFC 5545 calendar feed (episodes + releases) for external calendars.
   Future<Uint8List> exportCalendarIcs() =>
       _exportBytes('$mediaEndpoint/calendar/ics');

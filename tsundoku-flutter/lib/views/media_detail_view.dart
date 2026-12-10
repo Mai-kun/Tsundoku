@@ -110,6 +110,7 @@ MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
       format: item.format,
       nextAutoRefreshAt: item.nextAutoRefreshAt,
       autoRefreshIntervalDays: item.autoRefreshIntervalDays,
+      autoRefreshOverrideDays: item.autoRefreshOverrideDays,
       lastAutoRefreshedAt: item.lastAutoRefreshedAt,
       platform: item.platform,
       hoursPlayed: item.hoursPlayed,

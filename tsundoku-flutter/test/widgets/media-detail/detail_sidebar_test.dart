@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/entities/media/model/detailed_score.dart';
+import 'package:tsundoku_flutter/features/calendar/calendar_schedule_cache.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -90,8 +91,10 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    final sidebarWidget = DetailSidebar(
-              media: media,
+    var currentMedia = media;
+    final sidebarWidget = StatefulBuilder(
+      builder: (context, setState) => DetailSidebar(
+              media: currentMedia,
               statusOptions: const [
                 MediaStatus.planned,
                 MediaStatus.inProgress,
@@ -127,7 +130,9 @@ void main() {
               onDelete: () async => recorder['deleted'] = true,
               specRows: specRows,
               onAutoRefreshed: (m) => recorder['refreshed'] = m,
-            );
+              onMediaUpdated: (m) => setState(() => currentMedia = m),
+            ),
+    );
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -353,7 +358,66 @@ void main() {
 
     expect(find.text('Автообновление'), findsNothing);
     expect(find.text('Проверить обновления'), findsNothing);
+    expect(find.text('Настроить автообновление'), findsNothing);
     expect(find.textContaining('раз в 10'), findsNothing);
+  });
+
+  testWidgets('interval menu saves a fixed cadence, disables it and restores default',
+      (tester) async {
+    final (container, adapter) = await pumpSidebar(
+      tester,
+      sidebarWidth: 320,
+      media: media({
+        'nextAutoRefreshAt': '2026-12-18T00:00:00Z',
+        'autoRefreshIntervalDays': 7,
+      }),
+      handler: (options) {
+        final body = options.data as Map<String, dynamic>;
+        final days = body['intervalDays'] as int?;
+        return jsonBody(media({
+          'autoRefreshOverrideDays': days,
+          'autoRefreshIntervalDays': days ?? 7,
+          'nextAutoRefreshAt': days == 0 ? null : '2026-12-18T00:00:00Z',
+        }).toJson());
+      },
+    );
+    final initialCache = container.read(calendarScheduleCacheProvider);
+    final history = find.text('Автообновление');
+    await tester.ensureVisible(history);
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    for (final option in ['По умолчанию', 'Раз в 1 дн.', 'Раз в 3 дн.',
+        'Раз в 7 дн.', 'Раз в 10 дн.', 'Отключено']) {
+      expect(find.text(option), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Раз в 3 дн.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Раз в 3 дн.'), findsOneWidget);
+    expect(container.read(calendarScheduleCacheProvider), isNot(same(initialCache)));
+
+    final action = find.text('Настроить автообновление');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отключено'));
+    await tester.pumpAndSettle();
+    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.text('Проверить обновления'), findsOneWidget);
+
+    await tester.ensureVisible(history);
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('По умолчанию'));
+    await tester.pumpAndSettle();
+    expect(find.text('раз в 7 дн.'), findsOneWidget);
+    expect(adapter.seen.map((req) => req.method), everyElement('PUT'));
+    expect(adapter.seen.map((req) => req.uri.path), everyElement('/api/media/m1/auto-refresh'));
+    expect(adapter.seen.map((req) => req.data), [
+      {'intervalDays': 3},
+      {'intervalDays': 0},
+      {'intervalDays': null},
+    ]);
   });
 
   testWidgets('hold-to-delete: кнопка в панели, тап-холд гейтится deleteBusy',

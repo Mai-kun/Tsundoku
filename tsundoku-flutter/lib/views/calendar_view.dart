@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/calendar/calendar_schedule_cache.dart';
 import '../shared/api/api.dart';
 import '../shared/i18n/index.dart';
 import '../shared/platform/platform.dart';
@@ -24,9 +25,6 @@ import '../shared/utils/swr_cache.dart';
 
 final _calendarDeadlinesSwrProvider =
     Provider<SwrCache<List<BacklogDeadlineDto>>>((_) => SwrCache());
-final _calendarScheduleSwrProvider = Provider<SwrCache<CalendarScheduleDto>>(
-  (_) => SwrCache(),
-);
 
 class CalendarView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenMedia;
@@ -83,6 +81,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     _viewYear = now.year;
     _viewMonthIndex = now.month - 1;
 
+    ref.listenManual(calendarScheduleCacheProvider, (_, _) => _loadSchedule());
     _loadBacklogDeadlines();
     _loadSchedule();
     _restoreCellMode();
@@ -141,7 +140,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     final lastDay = DateTime(_viewYear, _viewMonthIndex + 2, 0).day;
     final to = _isoDate(_viewYear, _viewMonthIndex, lastDay);
 
-    final cache = ref.read(_calendarScheduleSwrProvider);
+    final cache = ref.read(calendarScheduleCacheProvider);
     final cacheKey = '$from:$to';
     final cached = cache.peek(cacheKey);
     if (cached != null) {

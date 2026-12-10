@@ -112,6 +112,34 @@ public class ReleaseStatusRulesTests
     }
 
     [Fact]
+    public async Task Migration_ShouldPreserveAdaptiveSchedulesFromVersionEight()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.Database.EnsureCreatedAsync();
+        var date = new DateTime(2026, 12, 12, 10, 0, 0, DateTimeKind.Utc);
+        var item = new Manga
+        {
+            Title = "Adaptive schedule",
+            NextAutoRefreshAt = date,
+            AutoRefreshIntervalDays = 21,
+        };
+        await db.InsertMediaItemAsync(item);
+
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = "ALTER TABLE MediaItems DROP COLUMN AutoRefreshOverrideDays; PRAGMA user_version = 8;";
+        await command.ExecuteNonQueryAsync();
+
+        var migrated = await db.LoadMediaItemAsync(item.Id);
+        migrated.Should().NotBeNull();
+        migrated!.AutoRefreshOverrideDays.Should().BeNull();
+        migrated.AutoRefreshIntervalDays.Should().Be(21);
+        migrated.NextAutoRefreshAt.Should().Be(date);
+
+        command.CommandText = "PRAGMA user_version;";
+        Assert.Equal(9L, await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task Migration_ShouldCanonicalizeLegacyReleasedRows()
     {
         using var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");

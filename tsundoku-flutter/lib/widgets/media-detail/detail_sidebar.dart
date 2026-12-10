@@ -12,6 +12,7 @@ import '../../entities/media/model/cover_url.dart';
 import '../../entities/media/model/detailed_score.dart';
 import '../../entities/media/model/drop_reasons.dart';
 import '../../entities/media/model/media_labels.dart';
+import '../../features/calendar/calendar_schedule_cache.dart';
 import '../../features/drop-reason/drop_reason_prompt.dart';
 import '../../features/lists/create_list_modal.dart';
 import '../../features/lists/list_picker.dart';
@@ -153,6 +154,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool _imgError = false;
   int _coverReloadVersion = 0;
   bool _autoRefreshBusy = false;
+  bool _autoRefreshSettingsBusy = false;
 
   /// Use an overlay so the rating popover can receive taps above the rest of the sidebar.
   final LayerLink _ratingLink = LayerLink();
@@ -241,13 +243,19 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool get _finishedRelease =>
       (widget.media.releaseStatus ?? '').toUpperCase() == 'FINISHED';
 
-  /// Poll actively releasing titles that support auto-refresh.
+  bool get _supportsAutoRefresh =>
+      widget.media.type == MediaType.manga ||
+      widget.media.type == MediaType.tvshow ||
+      (widget.media.type == MediaType.movie && _isAnimeMedia);
+
   bool get _isOngoing =>
-      widget.media.type != MediaType.game &&
+      _supportsAutoRefresh &&
       !_finishedRelease &&
-      (widget.media.type == MediaType.manga ||
-          widget.media.type == MediaType.tvshow ||
-          widget.media.nextAutoRefreshAt != null);
+      widget.media.status != MediaStatus.dropped;
+
+  bool get _hasAutoRefreshSettings =>
+      _isOngoing ||
+      (_supportsAutoRefresh && widget.media.autoRefreshOverrideDays != null);
 
   VoiceOptionScope? get _comboScope {
     final type = widget.media.type;
@@ -347,6 +355,67 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     } finally {
       if (mounted) setState(() => _autoRefreshBusy = false);
     }
+  }
+
+  Future<void> _saveAutoRefreshInterval(int? days) async {
+    if (_autoRefreshSettingsBusy ||
+        widget.media.autoRefreshOverrideDays == days) {
+      return;
+    }
+
+    final id = widget.media.id;
+    setState(() => _autoRefreshSettingsBusy = true);
+    try {
+      final updated = await ref.read(saveAutoRefreshIntervalProvider)(id, days);
+      if (mounted && widget.media.id == id) {
+        widget.onMediaUpdated?.call(updated);
+      }
+    } catch (error) {
+      if (mounted && widget.media.id == id) {
+        showToast(
+          ref,
+          ToastOptions(
+            title: ref.read(tProvider).toast.actionFailed,
+            description: errorMessage(error, ref.read(i18nProvider)),
+            type: ToastType.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _autoRefreshSettingsBusy = false);
+    }
+  }
+
+  String _autoRefreshLabel(Translations t, int? days) => switch (days) {
+        null => t.detail.autoRefreshDefault,
+        0 => t.detail.autoRefreshDisabled,
+        _ => t.detail.autoRefreshFixedInterval(days: days),
+      };
+
+  Widget _autoRefreshMenu(
+    Translations t,
+    String entry,
+    Widget Function(bool isOpen) trigger,
+  ) {
+    if (_autoRefreshSettingsBusy) return trigger(false);
+
+    return TsundokuPopoverMenu<int?>(
+      id: 'detail-auto-refresh-$entry-${widget.media.id}',
+      options: [
+        for (final days in const [null, 1, 3, 7, 10, 0])
+          PopoverOption(value: days, label: _autoRefreshLabel(t, days)),
+      ],
+      selected: widget.media.autoRefreshOverrideDays,
+      onSelect: (days) => unawaited(_saveAutoRefreshInterval(days)),
+      label: t.detail.autoRefreshSettings,
+      placement: PopoverPlacement.bottomEnd,
+      optionClass: 'text-xs',
+      trigger: (_, state) => Semantics(
+        button: true,
+        label: t.detail.autoRefreshSettings,
+        child: trigger(state.isOpen),
+      ),
+    );
   }
 
   void _runMoreAction(_MoreAction value) {
@@ -968,24 +1037,46 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ),
     ));
 
-    if (media.type != MediaType.game &&
-        media.nextAutoRefreshAt != null &&
-        !_finishedRelease) {
-      final status = (media.releaseStatus ?? '').toUpperCase();
-      final value = status == 'HIATUS'
-          ? t.detail.autoRefreshHiatus
-          : (media.autoRefreshIntervalDays != null
-              ? t.detail.autoRefreshInterval(days: media.autoRefreshIntervalDays!)
-              : '');
-      addRow(dlRow(
-        left: Text(t.detail.autoRefreshTitle,
-            style: TextStyle(fontSize: 12, color: th.textMuted)),
-        right: Text(
-          value,
-          style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.white),
+    if (_hasAutoRefreshSettings) {
+      final value = switch (media.autoRefreshOverrideDays) {
+        final int days => _autoRefreshLabel(t, days),
+        null when media.releaseStatus?.toUpperCase() == 'HIATUS' =>
+          t.detail.autoRefreshHiatus,
+        null
+            when media.nextAutoRefreshAt != null &&
+                media.autoRefreshIntervalDays != null =>
+          t.detail.autoRefreshInterval(days: media.autoRefreshIntervalDays!),
+        null => t.detail.autoRefreshDefault,
+      };
+      addRow(_autoRefreshMenu(
+        t,
+        'history',
+        (isOpen) => dlRow(
+          left: Text(t.detail.autoRefreshTitle,
+              style: TextStyle(fontSize: 12, color: th.textMuted)),
+          right: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: th.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                isOpen ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                size: 12,
+                color: th.textMuted,
+              ),
+            ],
+          ),
         ),
       ));
     }
@@ -1165,6 +1256,21 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                       : t.detail.autoRefreshCheckNow,
                   disabled: _autoRefreshBusy,
                   onTap: () => unawaited(_handleAutoRefresh()),
+                ),
+              if (_hasAutoRefreshSettings)
+                _autoRefreshMenu(
+                  t,
+                  'actions',
+                  (isOpen) => IgnorePointer(
+                    child: _ActionRow(
+                      th: th,
+                      icon: LucideIcons.calendarClock,
+                      iconColor: isOpen ? th.textPrimary : th.textMuted,
+                      label: t.detail.autoRefreshSettings,
+                      disabled: _autoRefreshSettingsBusy,
+                      onTap: () {},
+                    ),
+                  ),
                 ),
               _ActionRow(
                 th: th,

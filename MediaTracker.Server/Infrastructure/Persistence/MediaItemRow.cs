@@ -44,6 +44,7 @@ public sealed class MediaItemRow
     public string? ExternalRatingsJson { get; set; }
     public DateTime? NextAutoRefreshAt { get; set; }
     public int AutoRefreshIntervalDays { get; set; }
+    public int? AutoRefreshOverrideDays { get; set; }
     public DateTime? LastAutoRefreshedAt { get; set; }
     public DateTime? ReleaseDate { get; set; }
     public int? ReleaseYear { get; set; }
@@ -209,8 +210,9 @@ public sealed class MediaItemRow
         item.ExternalRating = ExternalRating;
         item.ExternalRatingVotes = ExternalRatingVotes;
         item.ExternalRatingsJson = ExternalRatingsJson;
-        item.NextAutoRefreshAt = item is VideoGame ? null : NextAutoRefreshAt;
+        item.NextAutoRefreshAt = item is VideoGame || AutoRefreshOverrideDays == 0 ? null : NextAutoRefreshAt;
         item.AutoRefreshIntervalDays = AutoRefreshIntervalDays;
+        item.AutoRefreshOverrideDays = AutoRefreshOverrideDays;
         item.LastAutoRefreshedAt = LastAutoRefreshedAt;
         item.ReleaseDate = ReleaseDate;
         item.ReleaseYear = ReleaseYear;
@@ -282,8 +284,9 @@ public sealed class MediaItemRow
             ExternalRating = item.ExternalRating,
             ExternalRatingVotes = item.ExternalRatingVotes,
             ExternalRatingsJson = item.ExternalRatingsJson,
-            NextAutoRefreshAt = item is VideoGame ? null : item.NextAutoRefreshAt,
+            NextAutoRefreshAt = item is VideoGame || item.AutoRefreshOverrideDays == 0 ? null : item.NextAutoRefreshAt,
             AutoRefreshIntervalDays = item.AutoRefreshIntervalDays,
+            AutoRefreshOverrideDays = item.AutoRefreshOverrideDays,
             LastAutoRefreshedAt = item.LastAutoRefreshedAt,
             ReleaseDate = item.ReleaseDate,
             ReleaseYear = item.ReleaseYear,

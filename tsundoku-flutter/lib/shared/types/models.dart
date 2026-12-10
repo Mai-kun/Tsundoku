@@ -382,8 +382,11 @@ class MediaItem {
   final String? format;
   /// Next scheduled background content check, so the UI can show when an ongoing is polled.
   final String? nextAutoRefreshAt;
-  /// Current adaptive interval between auto-refresh checks, in days.
+  /// Effective interval between auto-refresh checks, in days.
   final int? autoRefreshIntervalDays;
+
+  /// Null is adaptive, zero is disabled, positive values fix the interval.
+  final int? autoRefreshOverrideDays;
   /// When the last background check ran; null until the first one happened.
   final String? lastAutoRefreshedAt;
 
@@ -462,6 +465,7 @@ class MediaItem {
     required this.format,
     required this.nextAutoRefreshAt,
     required this.autoRefreshIntervalDays,
+    this.autoRefreshOverrideDays,
     required this.lastAutoRefreshedAt,
     required this.platform,
     required this.hoursPlayed,
@@ -611,6 +615,7 @@ MediaItem copyWithFields({
       format: format ?? this.format,
       nextAutoRefreshAt: nextAutoRefreshAt ?? this.nextAutoRefreshAt,
       autoRefreshIntervalDays: autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
+      autoRefreshOverrideDays: autoRefreshOverrideDays,
       lastAutoRefreshedAt: lastAutoRefreshedAt ?? this.lastAutoRefreshedAt,
       platform: platform ?? this.platform,
       hoursPlayed: hoursPlayed ?? this.hoursPlayed,
@@ -701,6 +706,7 @@ MediaItem copyWithFields({
         format: _str(json['format']),
         nextAutoRefreshAt: _str(json['nextAutoRefreshAt']),
         autoRefreshIntervalDays: _int(json['autoRefreshIntervalDays']),
+        autoRefreshOverrideDays: _int(json['autoRefreshOverrideDays']),
         lastAutoRefreshedAt: _str(json['lastAutoRefreshedAt']),
         platform: _str(json['platform']),
         hoursPlayed: _int(json['hoursPlayed']),
@@ -780,6 +786,7 @@ MediaItem copyWithFields({
         'format': format,
         'nextAutoRefreshAt': nextAutoRefreshAt,
         'autoRefreshIntervalDays': autoRefreshIntervalDays,
+        'autoRefreshOverrideDays': autoRefreshOverrideDays,
         'lastAutoRefreshedAt': lastAutoRefreshedAt,
         'platform': platform,
         'hoursPlayed': hoursPlayed,
@@ -902,6 +909,7 @@ class MediaDetail extends MediaItem {
     required super.format,
     required super.nextAutoRefreshAt,
     required super.autoRefreshIntervalDays,
+    super.autoRefreshOverrideDays,
     required super.lastAutoRefreshedAt,
     required super.platform,
     required super.hoursPlayed,
@@ -1091,6 +1099,7 @@ class MediaDetail extends MediaItem {
       format: format ?? this.format,
       nextAutoRefreshAt: nextAutoRefreshAt ?? this.nextAutoRefreshAt,
       autoRefreshIntervalDays: autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
+      autoRefreshOverrideDays: autoRefreshOverrideDays,
       lastAutoRefreshedAt: lastAutoRefreshedAt ?? this.lastAutoRefreshedAt,
       platform: platform ?? this.platform,
       hoursPlayed: hoursPlayed ?? this.hoursPlayed,
@@ -1188,6 +1197,7 @@ class MediaDetail extends MediaItem {
       format: base.format,
       nextAutoRefreshAt: base.nextAutoRefreshAt,
       autoRefreshIntervalDays: base.autoRefreshIntervalDays,
+      autoRefreshOverrideDays: base.autoRefreshOverrideDays,
       lastAutoRefreshedAt: base.lastAutoRefreshedAt,
       platform: base.platform,
       hoursPlayed: base.hoursPlayed,

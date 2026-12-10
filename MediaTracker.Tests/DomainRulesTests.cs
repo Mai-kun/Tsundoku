@@ -203,6 +203,50 @@ public class DomainRulesTests
         manga.NextAutoRefreshAt.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(7)]
+    [InlineData(10)]
+    public void AutoRefreshRules_FixedCadenceSurvivesContentChangesAndHiatus(int days)
+    {
+        var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+        var item = new Manga { Title = "Current series", ReleaseStatus = "HIATUS" };
+
+        AutoRefreshRules.SetIntervalOverride(item, days, now);
+        item.AutoRefreshOverrideDays.Should().Be(days);
+        item.NextAutoRefreshAt.Should().Be(now.AddDays(days));
+        item.LastAutoRefreshedAt.Should().BeNull();
+
+        var checkedAt = now.AddDays(days);
+        AutoRefreshRules.ApplyRefreshSchedule(item, hasNewContent: false, checkedAt);
+        item.AutoRefreshIntervalDays.Should().Be(days);
+        item.NextAutoRefreshAt.Should().Be(checkedAt.AddDays(days));
+        item.LastAutoRefreshedAt.Should().Be(checkedAt);
+
+        AutoRefreshRules.ApplyRefreshSchedule(item, hasNewContent: true, checkedAt);
+        item.NextAutoRefreshAt.Should().Be(checkedAt.AddDays(days));
+
+        AutoRefreshRules.SetIntervalOverride(item, null, now);
+        item.AutoRefreshOverrideDays.Should().BeNull();
+        item.AutoRefreshIntervalDays.Should().Be(AutoRefreshRules.HiatusIntervalDays);
+        item.NextAutoRefreshAt.Should().Be(now.AddDays(AutoRefreshRules.HiatusIntervalDays));
+    }
+
+    [Fact]
+    public void AutoRefreshRules_DisabledCheckCannotBeRescheduledByAPoll()
+    {
+        var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+        var item = new TvShow { Title = "Current series", NextAutoRefreshAt = now };
+
+        AutoRefreshRules.SetIntervalOverride(item, 0, now);
+        AutoRefreshRules.ApplyRefreshSchedule(item, hasNewContent: true, now);
+
+        AutoRefreshRules.ShouldScheduleRefresh(item).Should().BeFalse();
+        item.NextAutoRefreshAt.Should().BeNull();
+        item.LastAutoRefreshedAt.Should().BeNull();
+    }
+
     [Fact]
     public void ReleaseStatusRules_FromDates_ShouldDeriveStatusFromDates()
     {

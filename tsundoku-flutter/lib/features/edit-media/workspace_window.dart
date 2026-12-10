@@ -145,6 +145,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
           duration: _resizing ? Duration.zero : _heightTransition,
           curve: const Cubic(0.16, 1, 0.3, 1),
           height: collapsed ? _headerH : widget.rect.h,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(

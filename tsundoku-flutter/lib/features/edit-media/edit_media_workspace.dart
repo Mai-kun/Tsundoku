@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,7 +182,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           final current = _layoutViewport;
           if (!mounted ||
               generation != _layoutLoadGeneration ||
-              current == null) {
+              current == null ||
+              _usesDefaultLayout(stored, size)) {
             return;
           }
           setState(() => _layout = _clampLayout(stored, current));
@@ -189,9 +191,17 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         }),
       );
     } else {
-      _layout = _clampLayout(_layout, size);
+      _layout = _usesDefaultLayout(_layout, previous)
+          ? defaultLayout(size.width, size.height)
+          : _clampLayout(_layout, size);
       _recomputeThreadPaths();
     }
+  }
+
+  bool _usesDefaultLayout(WorkspaceLayout layout, Size size) {
+    final defaults = defaultLayout(size.width, size.height);
+    return layout.cover == defaults.cover &&
+        mapEquals(layout.windows, defaults.windows);
   }
 
   WorkspaceLayout _clampLayout(WorkspaceLayout layout, Size size) =>
@@ -312,6 +322,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   Future<void> _resetLayout() async {
     final size = MediaQuery.sizeOf(context);
+    ++_layoutLoadGeneration;
     setState(() {
       _layout = defaultLayout(size.width, size.height);
       for (final id in kWorkspaceWindowIds) {
@@ -322,7 +333,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _topZ = 10;
     });
     _recomputeThreadPaths();
-    await _persist();
+    await saveLayout(null);
   }
 
   // -------------------------------------------------------------------------
@@ -331,6 +342,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   void _startCoverDrag(DragStartDetails details) {
     _bringToFront('cover');
+    ++_layoutLoadGeneration;
     setState(() {
       _draggingId = 'cover';
       _coverDrag = (
@@ -1152,8 +1164,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           onFront: () => _bringToFront(winId),
           onHoverChange: (hovered) =>
               setState(() => _hoveredId = hovered ? winId : null),
-          onDragStateChange: (dragging) =>
-              setState(() => _draggingId = dragging ? winId : null),
+          onDragStateChange: (dragging) {
+            if (dragging) ++_layoutLoadGeneration;
+            setState(() => _draggingId = dragging ? winId : null);
+          },
           onSettled: _persist,
           onRectChange: (rect) => setState(
               () => _layout.windows[winId] = rect),

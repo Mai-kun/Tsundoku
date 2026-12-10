@@ -70,6 +70,26 @@ void main() {
   });
 
   group('defaultLayout', () {
+    test('packs three columns across the canvas at each desktop width', () {
+      for (final width in [1024.0, 1440.0, 1920.0, 2560.0]) {
+        final layout = defaultLayout(width, 640);
+        final main = layout.windows['main']!;
+        final alt = layout.windows['alt']!;
+        final notes = layout.windows['notes']!;
+        final quotes = layout.windows['quotes']!;
+        final images = layout.windows['images']!;
+
+        expect(main.x, kSideMargin, reason: '$width');
+        expect(notes.x + notes.w, width - kSideMargin, reason: '$width');
+        expect(main.x + main.w, lessThan(alt.x), reason: '$width');
+        expect(alt.x + alt.w, lessThan(notes.x), reason: '$width');
+        expect(main.y + main.h, lessThan(quotes.y), reason: '$width');
+        expect(notes.y + notes.h, lessThan(images.y), reason: '$width');
+        expect(alt.y + alt.h, lessThan(layout.cover.y), reason: '$width');
+        expect(layout.cover.x + kCoverSize.w / 2, closeTo(alt.x + alt.w / 2, 1));
+      }
+    });
+
     test('пять окон + cover; колонки внутри вьюпорта', () {
       final layout = defaultLayout(1440, 900);
       expect(layout.windows.keys.toSet(), kWorkspaceWindowIds.toSet());

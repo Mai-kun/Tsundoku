@@ -145,42 +145,44 @@ OffsetPoint clampPoint(
 
 /// Arrange the default windows around the cover relative to the available viewport.
 WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
-  final cx = viewportW / 2;
   final bandTop = kTopBar + 20;
   final bandBottom = viewportH - kBottomMargin;
   final bandH = bandBottom - bandTop;
 
-  final centerW = math.min(470.0, math.max(360.0, viewportW * 0.29));
-  final centerLeft = cx - centerW / 2;
-  final centerRight = cx + centerW / 2;
-  final sideW = math.min(520.0, math.max(kMinWindowSizes['main']!.w,
-      math.max(centerLeft - 40 - 24, viewportW - kSideMargin - (centerRight + 40))));
-  const leftX = 24.0;
-  final rightX = centerRight + 40;
+  const horizontalGap = 16.0;
+  const verticalGap = 20.0;
+  final centerW = (viewportW * 0.25).clamp(minWindowSize('alt').w, 440.0).toDouble();
+  final sideW = viewportW - 2 * (kSideMargin + horizontalGap) - centerW;
+  final leftW = math.max(minWindowSize('main').w, sideW / 2);
+  final rightW = math.max(minWindowSize('images').w, sideW - leftW);
+  final centerLeft = kSideMargin + leftW + horizontalGap;
+  final rightX = centerLeft + centerW + horizontalGap;
 
-  const double columnGap = 20;
-  final mainH = (bandH * 0.58).floorToDouble();
-  final quotesH = bandH - mainH - columnGap;
-  final notesH = (bandH * 0.38).floorToDouble();
-  final imagesH = bandH - notesH - columnGap;
+  final mainH = (bandH * 0.58).clamp(
+    minWindowSize('main').h,
+    math.max(minWindowSize('main').h, bandH - verticalGap - minWindowSize('quotes').h),
+  ).toDouble();
+  final quotesH = bandH - mainH - verticalGap;
+  final notesH = math.max(minWindowSize('notes').h, (bandH * 0.38).floorToDouble());
+  final imagesH = bandH - notesH - verticalGap;
 
-  final altH = math.min(260.0, bandH - kCoverSize.h - 60);
+  final altH = math.max(minWindowSize('alt').h, math.min(260.0, bandH - kCoverSize.h - verticalGap));
 
   return WorkspaceLayout(
     cover: clampPoint(
-      OffsetPoint(cx - kCoverSize.w / 2, bandTop + altH + 40),
+      OffsetPoint(centerLeft + (centerW - kCoverSize.w) / 2, bandTop + altH + verticalGap),
       viewportW,
       viewportH,
     ),
     windows: {
       'main': clampWindowRect(
-        WorkspaceRect(x: leftX, y: bandTop, w: sideW, h: mainH),
+        WorkspaceRect(x: kSideMargin, y: bandTop, w: leftW, h: mainH),
         'main',
         viewportW,
         viewportH,
       ),
       'quotes': clampWindowRect(
-        WorkspaceRect(x: leftX, y: bandTop + mainH + columnGap, w: sideW, h: quotesH),
+        WorkspaceRect(x: kSideMargin, y: bandTop + mainH + verticalGap, w: leftW, h: quotesH),
         'quotes',
         viewportW,
         viewportH,
@@ -192,13 +194,13 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
         viewportH,
       ),
       'notes': clampWindowRect(
-        WorkspaceRect(x: rightX, y: bandTop, w: sideW, h: notesH),
+        WorkspaceRect(x: rightX, y: bandTop, w: rightW, h: notesH),
         'notes',
         viewportW,
         viewportH,
       ),
       'images': clampWindowRect(
-        WorkspaceRect(x: rightX, y: bandTop + notesH + columnGap, w: sideW, h: imagesH),
+        WorkspaceRect(x: rightX, y: bandTop + notesH + verticalGap, w: rightW, h: imagesH),
         'images',
         viewportW,
         viewportH,
@@ -207,7 +209,6 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
   );
 }
 
-/// Version the preference key so a new default layout can be applied on the next open.
 const String kEditWorkspaceStorageKey = 'tsundoku.editWorkspace.layout.v2';
 
 Future<WorkspaceLayout> loadLayout(double viewportW, double viewportH) async {
@@ -247,9 +248,14 @@ Future<WorkspaceLayout> loadLayout(double viewportW, double viewportH) async {
   }
 }
 
-Future<void> saveLayout(WorkspaceLayout layout) async {
+/// A null layout restores the responsive default on the next open.
+Future<void> saveLayout(WorkspaceLayout? layout) async {
   try {
     final prefs = await SharedPreferences.getInstance();
+    if (layout == null) {
+      await prefs.remove(kEditWorkspaceStorageKey);
+      return;
+    }
     await prefs.setString(
       kEditWorkspaceStorageKey,
       jsonEncode(<String, Object?>{

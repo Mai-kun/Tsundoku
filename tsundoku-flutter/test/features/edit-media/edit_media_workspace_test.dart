@@ -123,6 +123,28 @@ void main() {
     await tester.pump();
     expect(mainRect().x + mainRect().w, lessThanOrEqualTo(1100 - kSideMargin));
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Сбросить раскладку'));
+    await tester.pump();
+    expect(mainRect(), defaultLayout(1100, 800).windows['main']);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(kEditWorkspaceStorageKey), isFalse);
+  });
+
+  testWidgets('reflows an untouched layout when the desktop canvas resizes', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpWorkspace(tester, onCreated: (_) {}, onClose: () {});
+
+    for (final size in [const Size(1100, 640), const Size(1920, 900)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      final expected = defaultLayout(size.width, size.height);
+      for (final window in tester.widgetList<WorkspaceWindow>(find.byType(WorkspaceWindow))) {
+        expect(window.rect, expected.windows[window.id], reason: window.id);
+      }
+    }
   });
 
   testWidgets('desktop-канвас: 5 окон + control bar + reset', (tester) async {

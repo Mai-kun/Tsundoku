@@ -136,6 +136,7 @@ class _DetailCharacteristicsPanelState
                             TsundokuBadge(
                               tone: BadgeTone.neutral,
                               size: BadgeSize.sm,
+                              filled: false,
                               child: Text(genreLabel(genre, t, locale)),
                             ),
                         ],
@@ -144,7 +145,7 @@ class _DetailCharacteristicsPanelState
                   ),
                   if (specRows.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       child: Divider(height: 1, color: th.borderSubtle),
                     ),
                 ],

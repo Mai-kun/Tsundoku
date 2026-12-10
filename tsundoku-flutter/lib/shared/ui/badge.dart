@@ -80,6 +80,7 @@ class TsundokuBadge extends StatelessWidget {
   final BadgeTone tone;
   final BadgeSize size;
   final Widget child;
+  final bool filled;
 
   /// Optional padding override for custom badges.
   final EdgeInsetsGeometry? padding;
@@ -91,6 +92,7 @@ class TsundokuBadge extends StatelessWidget {
     super.key,
     this.tone = BadgeTone.neutral,
     this.size = BadgeSize.sm,
+    this.filled = true,
     this.padding,
     this.borderRadius,
     required this.child,
@@ -106,7 +108,7 @@ class TsundokuBadge extends StatelessWidget {
         border: Border.all(color: colors.border),
         borderRadius:
             BorderRadius.circular(borderRadius ?? TsundokuPalette.radiusSelector),
-        color: colors.background,
+        color: filled ? colors.background : null,
       ),
       constraints: const BoxConstraints(minWidth: 0),
       child: Row(

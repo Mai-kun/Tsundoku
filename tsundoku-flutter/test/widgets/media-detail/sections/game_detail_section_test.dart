@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/game_detail_section.dart';
 
 /// Тесты `GameDetailSection.svelte`: часы-прогресс (total 0),
@@ -23,6 +25,7 @@ void main() {
     required int achievementsTotal,
     Set<String> unlocked = const {},
     bool loading = false,
+    double? width,
     i18n.Locale locale = i18n.Locale.ru,
     required void Function(int value) onCounterChange,
     required void Function(String name) onToggleAchievement,
@@ -31,31 +34,42 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        i18n.i18nProvider.overrideWith(() => i18n.I18nController(locale)),
-      ],
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: GameDetailSection(
-              progressValue: progressValue,
-              progressLabel: i18n.translationsFor(locale).detail.hoursLabel,
-              progressError: null,
-              onCounterChange: onCounterChange,
-              achievements: achievements,
-              achievementsTotal: achievementsTotal,
-              achievementsLoading: loading,
-              achievementsBusy: false,
-              achievementsTruncated: false,
-              unlockedNames: unlocked,
-              onToggleAchievement: (name) async => onToggleAchievement(name),
-              onToggleAllAchievements: () async => onToggleAll(),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          i18n.i18nProvider.overrideWith(() => i18n.I18nController(locale)),
+        ],
+        child: MaterialApp(
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: SingleChildScrollView(
+                  child: GameDetailSection(
+                    progressValue: progressValue,
+                    progressLabel: i18n
+                        .translationsFor(locale)
+                        .detail
+                        .hoursLabel,
+                    progressError: null,
+                    onCounterChange: onCounterChange,
+                    achievements: achievements,
+                    achievementsTotal: achievementsTotal,
+                    achievementsLoading: loading,
+                    achievementsBusy: false,
+                    achievementsTruncated: false,
+                    unlockedNames: unlocked,
+                    onToggleAchievement: (name) async =>
+                        onToggleAchievement(name),
+                    onToggleAllAchievements: () async => onToggleAll(),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -138,9 +152,20 @@ void main() {
       progressValue: 42,
       achievements: [ach('First Kill', 'Defeat enemy')],
       achievementsTotal: 1,
+      width: 350,
       onCounterChange: (_) {},
       onToggleAchievement: (_) {},
       onToggleAll: () {},
+    );
+
+    final filter = find.byType(TsundokuTextField);
+    final field = tester.widget<TsundokuTextField>(filter);
+    expect(field.backgroundColor, isNull);
+    expect(field.borderColor, isNull);
+    expect(field.focusedBorderColor, isNull);
+    expect(
+      find.descendant(of: filter, matching: find.byIcon(LucideIcons.search)),
+      findsOneWidget,
     );
 
     await tester.enterText(find.byType(TextField), 'zzz');
@@ -149,6 +174,16 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'enemy');
     await tester.pump();
+    expect(find.text('First Kill'), findsOneWidget);
+
+    final clearSearch = i18n
+        .translationsFor(i18n.Locale.ru)
+        .settingsModal
+        .sections
+        .clearSearch;
+    await tester.tap(find.byTooltip(clearSearch));
+    await tester.pumpAndSettle();
+    expect(field.controller!.text, isEmpty);
     expect(find.text('First Kill'), findsOneWidget);
   });
 

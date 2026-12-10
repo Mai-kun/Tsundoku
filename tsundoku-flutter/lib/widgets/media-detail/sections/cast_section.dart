@@ -271,11 +271,18 @@ class _CastSectionState extends ConsumerState<CastSection> {
         PeopleCardSize.large;
 
     final mainPool = _mainPool(display);
-    final portraitCount =
-        (mainPool.length ~/ _portraitCols) * _portraitCols;
-    final portraitEntries = mainPool.take(portraitCount).toList();
-    final overflowEntries = mainPool.skip(portraitEntries.length).toList();
-    final supporting = _supportingEntries(display);
+    final supportingPool = _supportingEntries(display);
+    final portraitLimit = _isManga
+        ? _portraitCols
+        : (mainPool.length ~/ _portraitCols) * _portraitCols;
+    final mainPortraits = mainPool.take(portraitLimit);
+    final openSlots = portraitLimit - mainPortraits.length;
+    final portraitEntries = [
+      ...mainPortraits,
+      ...supportingPool.take(openSlots),
+    ];
+    final overflowEntries = mainPool.skip(portraitLimit).toList();
+    final supporting = supportingPool.skip(openSlots).toList();
     final hasSupporting = supporting.isNotEmpty;
     final hasVoiceActors = display.voiceMode &&
         (overflowEntries.any((e) => e.sub != null) ||
@@ -283,6 +290,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
 
     return Container(
       padding: const EdgeInsets.all(20), // p-5
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
@@ -324,7 +332,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
             LayoutBuilder(
               builder: (context, constraints) {
                 // grid grid-cols-3 with wider horizontal spacing
-                final cardWidth = (constraints.maxWidth - 40) / 3;
+                final cardWidth = (constraints.maxWidth - 40) / _portraitCols;
                 return Wrap(
                   spacing: 20,
                   runSpacing: 16,
@@ -407,39 +415,19 @@ class _CastSectionState extends ConsumerState<CastSection> {
                   // grid layout.
                   final isTwoCol = MediaQuery.sizeOf(context).width >= 640 &&
                       constraints.maxWidth >= 260;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (overflowEntries.isNotEmpty)
-                        _buildCompactGrid(
-                          overflowEntries,
-                          isTwoCol: isTwoCol,
-                          large: large,
-                          th: th,
-                        ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOutCubic,
-                          opacity: _supportingCollapsed ? 0.0 : 1.0,
-                          child: !_supportingCollapsed && supporting.isNotEmpty
-                              ? Padding(
-                                  padding: EdgeInsets.only(
-                                      top: overflowEntries.isNotEmpty ? 8 : 0),
-                                  child: _buildCompactGrid(
-                                    supporting,
-                                    isTwoCol: isTwoCol,
-                                    large: large,
-                                    th: th,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    ],
+                  return AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _buildCompactGrid(
+                      [
+                        ...overflowEntries,
+                        if (!_supportingCollapsed) ...supporting,
+                      ],
+                      isTwoCol: isTwoCol,
+                      large: large,
+                      th: th,
+                    ),
                   );
                 },
               ),

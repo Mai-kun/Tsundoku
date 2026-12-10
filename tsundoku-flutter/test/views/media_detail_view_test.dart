@@ -11,8 +11,10 @@ import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 class StubAdapter implements HttpClientAdapter {
@@ -22,9 +24,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -34,9 +37,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `MediaDetailView.svelte`: скелетон/ошибка+retry, DetailSidebar-
 /// композиция, статус (PUT + drop-prompt), оценка (PUT score/clear),
@@ -56,20 +63,21 @@ void main() {
   }
 
   Map<String, Object?> mediaPayload(Map<String, Object?> extra) => {
-        'id': 'm1',
-        'type': 'manga',
-        'title': 'Frieren',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'totalChapters': 100,
-        ...extra,
-      };
+    'id': 'm1',
+    'type': 'manga',
+    'title': 'Frieren',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'totalChapters': 100,
+    ...extra,
+  };
 
   Future<ProviderContainer> pumpView(
     WidgetTester tester, {
     required ResponseBody Function(RequestOptions options) handler,
+    Size size = const Size(1440, 900),
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
@@ -80,27 +88,29 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: MediaDetailView(
-              mediaId: 'm1',
-              refreshKey: 0,
-              onBack: () {},
-              onUpdate: () {},
-              onDelete: (_) async {},
-              onEdit: (_) {},
-              onOpenRelated: (_) {},
-              onSearch: (_) {},
-              onOpenLists: () {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: MediaDetailView(
+                mediaId: 'm1',
+                refreshKey: 0,
+                onBack: () {},
+                onUpdate: () {},
+                onDelete: (_) async {},
+                onEdit: (_) {},
+                onOpenRelated: (_) {},
+                onSearch: (_) {},
+                onOpenLists: () {},
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -113,7 +123,9 @@ void main() {
       tester,
       handler: (options) {
         // ignore: avoid_print
-        print('REQ: ${options.method} ${options.uri.path} ${options.queryParameters}');
+        print(
+          'REQ: ${options.method} ${options.uri.path} ${options.queryParameters}',
+        );
         if (options.uri.path.contains('/api/media/m1')) {
           return jsonBody(mediaPayload({}));
         }
@@ -135,12 +147,64 @@ void main() {
     // semanticLabel недоступен; проверяем через статус-триггер.
     expect(find.text('В процессе'), findsOneWidget);
     // Sources-фетч случился ($effect на монтировании).
-    expect(
-      container.read(apiClientProvider),
-      isNotNull,
-    );
+    expect(container.read(apiClientProvider), isNotNull);
     await flushTimers(tester);
   });
+
+  for (final (label, size, isWide) in [
+    ('wide', const Size(1440, 900), true),
+    ('compact', const Size(390, 844), false),
+  ]) {
+    testWidgets('characteristics belongs to the $label detail hero', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        size: size,
+        handler: (options) => options.uri.path == '/api/media/m1'
+            ? jsonBody(
+                mediaPayload({
+                  'description': 'A long journey back after the adventure.',
+                  'genres': ['fantasy'],
+                }),
+              )
+            : jsonBody(<String, Object?>{}),
+      );
+
+      final characteristics = find.byType(DetailCharacteristicsPanel);
+      expect(characteristics, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(DetailSidebar),
+          matching: characteristics,
+        ),
+        findsNothing,
+      );
+
+      final header = tester.getRect(find.byType(DetailHeader));
+      final facts = tester.getRect(characteristics);
+      final tabs = tester.getRect(find.byType(DetailTabs));
+      if (isWide) {
+        expect(facts.left, greaterThan(header.right));
+        expect(facts.top, closeTo(header.top, 1));
+        expect(facts.width / (facts.width + header.width), closeTo(0.4, 0.03));
+      } else {
+        expect(facts.top, greaterThan(header.bottom));
+        expect(facts.left, closeTo(header.left, 1));
+      }
+      expect(tabs.top, greaterThan(facts.bottom));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              (widget.axisDirection == AxisDirection.down ||
+                  widget.axisDirection == AxisDirection.up),
+        ),
+        findsOneWidget,
+      );
+      await flushTimers(tester);
+    });
+  }
 
   testWidgets('ошибка → error-box + retry перезагружает', (tester) async {
     var fail = true;
@@ -190,8 +254,9 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('оценка: тап по звезде открывает поповер, клик 7 без ошибок',
-      (tester) async {
+  testWidgets('оценка: тап по звезде открывает поповер, клик 7 без ошибок', (
+    tester,
+  ) async {
     await pumpView(
       tester,
       handler: (options) {
@@ -218,24 +283,26 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('watchedOn: ввод + save → PUT updateMedia (movie-комбо)',
-      (tester) async {
+  testWidgets('watchedOn: ввод + save → PUT updateMedia (movie-комбо)', (
+    tester,
+  ) async {
     await pumpView(
       tester,
       handler: (options) {
         if (options.method == 'PUT' &&
             options.uri.path.contains('/api/media/m1') &&
             !options.uri.path.contains('/progress')) {
-          return jsonBody(mediaPayload({
-            'type': 'movie',
-            'watchedOn': '2024-02-02',
-            'durationMinutes': 120,
-          }));
+          return jsonBody(
+            mediaPayload({
+              'type': 'movie',
+              'watchedOn': '2024-02-02',
+              'durationMinutes': 120,
+            }),
+          );
         }
-        return jsonBody(mediaPayload({
-          'type': 'movie',
-          'durationMinutes': 120,
-        }));
+        return jsonBody(
+          mediaPayload({'type': 'movie', 'durationMinutes': 120}),
+        );
       },
     );
 
@@ -253,11 +320,12 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('refresh: isCustomEdited → OverwriteConfirm открыт', (tester) async {
+  testWidgets('refresh: isCustomEdited → OverwriteConfirm открыт', (
+    tester,
+  ) async {
     await pumpView(
       tester,
-      handler: (options) => jsonBody(
-          mediaPayload({'isCustomEdited': true})),
+      handler: (options) => jsonBody(mediaPayload({'isCustomEdited': true})),
     );
 
     // Кнопка «Обновить метаданные» в sidebar → requestRefresh → промпт.
@@ -289,14 +357,12 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('Escape закрывает preview внешнего related (svelte:window)',
-      (tester) async {
+  testWidgets('Escape закрывает preview внешнего related (svelte:window)', (
+    tester,
+  ) async {
     // Требует related-данных; здесь фиксируем только отсутствие падения
     // (клавиатурная ветка покрыта RelatedTab-тестами панели).
-    await pumpView(
-      tester,
-      handler: (options) => jsonBody(mediaPayload({})),
-    );
+    await pumpView(tester, handler: (options) => jsonBody(mediaPayload({})));
     expect(find.byIcon(LucideIcons.x), findsNothing);
     await flushTimers(tester);
   });

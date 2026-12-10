@@ -30,7 +30,9 @@ import '../shared/utils/prefetch_cache.dart';
 import '../shared/utils/progress_debounce.dart';
 import '../shared/utils/swr_cache.dart';
 import '../widgets/media-detail/detail_formatters.dart';
+import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_header.dart' as detail_header;
+import '../widgets/media-detail/detail_hero_columns.dart';
 import '../widgets/media-detail/detail_sidebar.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart';
@@ -3814,7 +3816,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                       });
                       widget.onUpdate();
                     },
-                    specRows: specRows(media, t),
                     syncing: _isSyncing,
                   );
 
@@ -4160,23 +4161,32 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        detail_header.DetailHeader(
-          title: media.title,
-          originalTitle: st._originalTitle,
-          ratings: [
-            for (final r in st._externalRatings)
-              detail_header.RatingBadge(
-                  source: r.source, score: r.score, votes: r.votes),
-          ],
-          synopsisText: st._synopsisText,
-          synopsisExpanded: st._synopsisExpanded,
-          synopsisExpandable: st._synopsisExpandable,
-          synopsisTranslated: st._isSynopsisTranslated,
-          translatedSynopsis: st._translatedSynopsis,
-          translatingSynopsis: st._translatingSynopsis,
-          onToggleTranslate: () => unawaited(st._toggleTranslateSynopsis()),
-          onToggleExpand: () =>
-              setState(() => st._synopsisExpanded = !st._synopsisExpanded),
+        DetailHeroColumns(
+          primary: detail_header.DetailHeader(
+            title: media.title,
+            originalTitle: st._originalTitle,
+            ratings: [
+              for (final r in st._externalRatings)
+                detail_header.RatingBadge(
+                    source: r.source, score: r.score, votes: r.votes),
+            ],
+            synopsisText: st._synopsisText,
+            synopsisExpanded: st._synopsisExpanded,
+            synopsisExpandable: st._synopsisExpandable,
+            synopsisTranslated: st._isSynopsisTranslated,
+            translatedSynopsis: st._translatedSynopsis,
+            translatingSynopsis: st._translatingSynopsis,
+            onToggleTranslate: () => unawaited(st._toggleTranslateSynopsis()),
+            onToggleExpand: () =>
+                setState(() => st._synopsisExpanded = !st._synopsisExpanded),
+          ),
+          characteristics: DetailCharacteristicsPanel(
+            key: ValueKey(media.id),
+            rows: specRows(media, t),
+            primaryTitle: media.title,
+            alternateTitles: media.altTitles ?? const [],
+            genres: media.genres ?? const [],
+          ),
         ),
         const SizedBox(height: 12),
         DetailTabs(

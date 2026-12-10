@@ -37,20 +37,6 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
   String? _busyId;
   bool _isDragging = false;
 
-  static final RegExp _bookFileRe =
-      RegExp(r'\.(epub|fb2|fb2\.zip|mobi|azw3?|djvu?)$', caseSensitive: false);
-  static final RegExp _archiveRe =
-      RegExp(r'\.(zip|rar|7z|cbz|cbr|tar|gz)$', caseSensitive: false);
-  static final RegExp _documentRe =
-      RegExp(r'\.(pdf|docx?|odt|rtf|txt)$', caseSensitive: false);
-
-  IconData _iconFor(String name) {
-    if (_bookFileRe.hasMatch(name)) return LucideIcons.bookOpen;
-    if (_archiveRe.hasMatch(name)) return LucideIcons.archive;
-    if (_documentRe.hasMatch(name)) return LucideIcons.fileText;
-    return LucideIcons.paperclip;
-  }
-
   Future<void> _upload({String? name, List<int>? bytes}) async {
     if (_uploading) return;
     setState(() => _uploading = true);
@@ -59,8 +45,11 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
     try {
       await ref
           .read(apiClientProvider)
-          .attachMediaFile(widget.mediaId, Uint8List.fromList(bytes ?? []),
-              fileName: name ?? 'file');
+          .attachMediaFile(
+            widget.mediaId,
+            Uint8List.fromList(bytes ?? []),
+            fileName: name ?? 'file',
+          );
       showToast(
         ref,
         ToastOptions(
@@ -179,7 +168,7 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-
+    final local = ref.watch(serverConnectionsProvider).isLocalServer;
     return PlatformDropZone(
       enabled: !_uploading,
       onHoverChanged: (hovering) => setState(() => _isDragging = hovering),
@@ -188,27 +177,83 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
           await _upload(name: file.name, bytes: file.bytes);
         }
       },
-      child: Container(
-        padding: const EdgeInsets.all(20), // p-5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(
-            color: _isDragging
-                ? th.accentSoft
-                : Colors.white.withAlpha(15), // /[0.06]
-          ),
-          color: _isDragging ? th.bgCard : th.bgSurface, // panel-line
-          boxShadow: const [
-            BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
-          ],
+      child: DetailFilesPanel(
+        count: widget.attachments.length,
+        dragging: _isDragging,
+        action: _AttachButton(
+          uploading: _uploading,
+          label: t.detail.filesAttach,
+          th: th,
+          onTap: _pickAndUpload,
         ),
-        child: Column(
+        child: widget.attachments.isEmpty
+            ? Text(
+                t.detail.filesEmpty,
+                style: TextStyle(fontSize: 14, color: th.textMuted),
+              )
+            : Column(
+                children: [
+                  for (final attachment in widget.attachments)
+                    DetailFileRow(
+                      attachment: attachment,
+                      busy: _busyId == attachment.id,
+                      onOpen: local ? () => _open(attachment) : null,
+                      onDownload: () => _download(attachment),
+                      onDelete: () => _remove(attachment),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class DetailFilesPanel extends ConsumerWidget {
+  const DetailFilesPanel({
+    super.key,
+    required this.count,
+    required this.child,
+    this.action,
+    this.dragging = false,
+  });
+
+  final int count;
+  final Widget child;
+  final Widget? action;
+  final bool dragging;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final th = TsundokuTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20), // p-5
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12), // rounded-xl
+        border: Border.all(
+          color: dragging
+              ? th.accentSoft
+              : Colors.white.withAlpha(15), // /[0.06]
+        ),
+        color: dragging ? th.bgCard : th.bgSurface, // panel-line
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ],
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.paperclip,
-                  size: 16, color: th.accentSoft), // text-accent-soft
+              Icon(
+                LucideIcons.paperclip,
+                size: 16,
+                color: th.accentSoft,
+              ), // text-accent-soft
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
@@ -221,66 +266,37 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
                   ),
                 ),
               ),
-              if (widget.attachments.isNotEmpty)
+              if (count > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 2), // px-2 py-0.5
+                    horizontal: 8,
+                    vertical: 2,
+                  ), // px-2 py-0.5
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999), // rounded-full
                     color: Colors.white.withAlpha(26), // bg-white/10
                   ),
                   child: Text(
-                    '${widget.attachments.length}',
+                    '$count',
                     style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
                       fontSize: 10, // text-[10px]
                       fontWeight: FontWeight.w700, // font-bold
                       color: Color(0xFFCBD5E1), // text-slate-300
                     ),
                   ),
                 ),
-              const SizedBox(width: 8),
-              _AttachButton(
-                uploading: _uploading,
-                label: t.detail.filesAttach,
-                th: th,
-                onTap: _pickAndUpload,
-              ),
+              if (action case final button?) ...[
+                const SizedBox(width: 8),
+                button,
+              ],
             ],
           ),
           const SizedBox(height: 12), // space-y-3
-          if (widget.attachments.isEmpty)
-            Text(
-              t.detail.filesEmpty,
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                color: th.textMuted, // text-muted
-              ),
-            )
-          else
-            Column(
-              children: [
-                for (final attachment in widget.attachments)
-                  _FileRow(
-                    attachment: attachment,
-                    th: th,
-                    busy: _busyId == attachment.id,
-                    openLabel: t.detail.filesOpen,
-                    downloadLabel: t.detail.filesDownload,
-                    deleteLabel: t.detail.filesDelete,
-                    icon: _iconFor(attachment.fileName),
-                    sizeText: formatLocalizedFileSize(t, attachment.fileSizeBytes),
-                    onOpen: ref.watch(serverConnectionsProvider).isLocalServer
-                        ? () => _open(attachment)
-                        : null,
-                    onDownload: () => _download(attachment),
-                    onDelete: () => _remove(attachment),
-                  ),
-              ],
-            ),
+          child,
         ],
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -325,7 +341,9 @@ class _AttachButtonState extends State<_AttachButton> {
                         width: 15,
                         height: 15,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Color(0xFFCBD5E1)),
+                          strokeWidth: 2,
+                          color: Color(0xFFCBD5E1),
+                        ),
                       )
                     : Icon(
                         LucideIcons.plus,
@@ -343,43 +361,58 @@ class _AttachButtonState extends State<_AttachButton> {
   }
 }
 
-class _FileRow extends StatefulWidget {
-  final MediaAttachment attachment;
-  final TsundokuTheme th;
-  final bool busy;
-  final String openLabel;
-  final String downloadLabel;
-  final String deleteLabel;
-  final IconData icon;
-  final String sizeText;
-  final VoidCallback? onOpen;
-  final VoidCallback onDownload;
-  final VoidCallback onDelete;
-
-  const _FileRow({
+class DetailFileRow extends ConsumerStatefulWidget {
+  const DetailFileRow({
+    super.key,
     required this.attachment,
-    required this.th,
-    required this.busy,
-    required this.openLabel,
-    required this.downloadLabel,
-    required this.deleteLabel,
-    required this.icon,
-    required this.sizeText,
-    required this.onOpen,
+    this.memberTitle,
+    this.busy = false,
+    this.onOpen,
     required this.onDownload,
-    required this.onDelete,
+    this.onDelete,
   });
 
+  final MediaAttachment attachment;
+  final String? memberTitle;
+  final bool busy;
+  final VoidCallback? onOpen;
+  final VoidCallback onDownload;
+  final VoidCallback? onDelete;
+
   @override
-  State<_FileRow> createState() => _FileRowState();
+  ConsumerState<DetailFileRow> createState() => _FileRowState();
 }
 
-class _FileRowState extends State<_FileRow> {
+class _FileRowState extends ConsumerState<DetailFileRow> {
   bool _hovered = false;
+
+  static final RegExp _bookFileRe = RegExp(
+    r'\.(epub|fb2|fb2\.zip|mobi|azw3?|djvu?)$',
+    caseSensitive: false,
+  );
+  static final RegExp _archiveRe = RegExp(
+    r'\.(zip|rar|7z|cbz|cbr|tar|gz)$',
+    caseSensitive: false,
+  );
+  static final RegExp _documentRe = RegExp(
+    r'\.(pdf|docx?|odt|rtf|txt)$',
+    caseSensitive: false,
+  );
+
+  IconData _iconFor(String name) {
+    if (_bookFileRe.hasMatch(name)) return LucideIcons.bookOpen;
+    if (_archiveRe.hasMatch(name)) return LucideIcons.archive;
+    if (_documentRe.hasMatch(name)) return LucideIcons.fileText;
+    return LucideIcons.paperclip;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final th = widget.th;
+    final th = TsundokuTheme.of(context);
+    final t = ref.watch(tProvider);
+    final size = formatLocalizedFileSize(t, widget.attachment.fileSizeBytes);
+    final subtitle = [?widget.memberTitle, size].join(' · ');
+
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -393,11 +426,15 @@ class _FileRowState extends State<_FileRow> {
                 ? TsundokuTheme.of(context).borderHover
                 : Colors.white.withAlpha(13), // border-white/5
           ),
-          color: const Color(0xFF151A26), // bg-[#151a26]
+          color: th.bgCard,
         ),
         child: Row(
           children: [
-            Icon(widget.icon, size: 16, color: th.accentSoft),
+            Icon(
+              _iconFor(widget.attachment.fileName),
+              size: 16,
+              color: th.accentSoft,
+            ),
             const SizedBox(width: 12), // gap-3
             Expanded(
               child: Column(
@@ -414,8 +451,11 @@ class _FileRowState extends State<_FileRow> {
                     ),
                   ),
                   Text(
-                    widget.sizeText,
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
                       fontSize: 11, // text-[11px]
                       color: Color(0xFF94A3B8), // text-slate-400
                     ),
@@ -428,7 +468,7 @@ class _FileRowState extends State<_FileRow> {
               _FileIconButton(
                 icon: widget.busy ? null : LucideIcons.eye,
                 busy: widget.busy,
-                tooltip: widget.openLabel,
+                tooltip: t.detail.filesOpen,
                 th: th,
                 onTap: widget.busy ? null : widget.onOpen,
               ),
@@ -437,19 +477,21 @@ class _FileRowState extends State<_FileRow> {
             _FileIconButton(
               icon: LucideIcons.download,
               busy: false,
-              tooltip: widget.downloadLabel,
+              tooltip: t.detail.filesDownload,
               th: th,
               onTap: widget.onDownload,
             ),
-            const SizedBox(width: 6),
-            _FileIconButton(
-              icon: LucideIcons.trash2,
-              busy: widget.busy,
-              tooltip: widget.deleteLabel,
-              danger: true,
-              th: th,
-              onTap: widget.busy ? null : widget.onDelete,
-            ),
+            if (widget.onDelete != null) ...[
+              const SizedBox(width: 6),
+              _FileIconButton(
+                icon: LucideIcons.trash2,
+                busy: widget.busy,
+                tooltip: t.detail.filesDelete,
+                danger: true,
+                th: th,
+                onTap: widget.busy ? null : widget.onDelete,
+              ),
+            ],
           ],
         ),
       ),
@@ -505,8 +547,8 @@ class _FileIconButtonState extends State<_FileIconButton> {
                 ),
                 color: _hovered
                     ? (widget.danger
-                        ? const Color(0x1AF43F5E) // hover:bg-rose-500/10
-                        : Theme.of(context).hoverColor)
+                          ? const Color(0x1AF43F5E) // hover:bg-rose-500/10
+                          : Theme.of(context).hoverColor)
                     : Colors.white.withAlpha(8), // bg-white/[0.03]
               ),
               child: Center(
@@ -515,7 +557,9 @@ class _FileIconButtonState extends State<_FileIconButton> {
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Color(0xFF94A3B8)),
+                          strokeWidth: 2,
+                          color: Color(0xFF94A3B8),
+                        ),
                       )
                     : Icon(
                         widget.icon,
@@ -523,8 +567,9 @@ class _FileIconButtonState extends State<_FileIconButton> {
                         color: widget.danger
                             ? const Color(0xFFF87171) // text-rose-400
                             : _hovered
-                                ? Colors.white // hover:text-white
-                                : const Color(0xFF94A3B8), // text-slate-400
+                            ? Colors
+                                  .white // hover:text-white
+                            : const Color(0xFF94A3B8), // text-slate-400
                       ),
               ),
             ),

@@ -63,17 +63,19 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
   }
 
   String _encodeQuotes(List<MediaQuote> quotes) => jsonEncode([
-        for (final q in quotes)
-          {
-            'id': q.id,
-            'text': q.text,
-            if (q.pageOrContext != null) 'pageOrContext': q.pageOrContext,
-            'createdAt': q.createdAt,
-          },
-      ]);
+    for (final q in quotes)
+      {
+        'id': q.id,
+        'text': q.text,
+        if (q.pageOrContext != null) 'pageOrContext': q.pageOrContext,
+        'createdAt': q.createdAt,
+      },
+  ]);
 
-  Future<void> _handleSave(TextEditingController textController,
-      TextEditingController contextController) async {
+  Future<void> _handleSave(
+    TextEditingController textController,
+    TextEditingController contextController,
+  ) async {
     final text = textController.text.trim();
     if (text.isEmpty || _isSaving) return;
 
@@ -103,7 +105,10 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     try {
       await ref
           .read(apiClientProvider)
-          .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
+          .updateMedia(
+            widget.media.id,
+            UpdateMediaPayload(quotesJson: nextJson),
+          );
     } catch (error) {
       update?.call(previousJson ?? '');
       if (!mounted) return;
@@ -118,8 +123,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     if (_isSaving) return;
     final previousJson = widget.media.quotesJson;
     final update = widget.onQuotesJsonChanged;
-    final nextQuotes =
-        _quotes.where((q) => q.id != id).toList();
+    final nextQuotes = _quotes.where((q) => q.id != id).toList();
     final nextJson = _encodeQuotes(nextQuotes);
 
     setState(() {
@@ -131,7 +135,10 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     try {
       await ref
           .read(apiClientProvider)
-          .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: nextJson));
+          .updateMedia(
+            widget.media.id,
+            UpdateMediaPayload(quotesJson: nextJson),
+          );
     } catch (error) {
       update?.call(previousJson ?? '');
       if (!mounted) return;
@@ -170,8 +177,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutCubic,
-            constraints:
-                const BoxConstraints(minHeight: 140), // min-h-[140px]
+            constraints: const BoxConstraints(minHeight: 140), // min-h-[140px]
             padding: const EdgeInsets.all(20), // p-5
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12), // rounded-xl
@@ -198,11 +204,13 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                     margin: const EdgeInsets.only(bottom: 12), // mb-3
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12), // rounded-xl
-                      color:
-                          const Color(0x1AFBBF24), // bg-amber-400/10
+                      color: const Color(0x1AFBBF24), // bg-amber-400/10
                     ),
-                    child: const Icon(LucideIcons.quote,
-                        size: 18, color: Color(0xFFFBBF24)), // text-amber-400
+                    child: const Icon(
+                      LucideIcons.quote,
+                      size: 18,
+                      color: Color(0xFFFBBF24),
+                    ), // text-amber-400
                   ),
                 ),
                 Text(
@@ -230,6 +238,47 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
       );
     }
 
+    return DetailQuotePanel(
+      count: _quotes.length,
+      onAdd: () => setState(() => _isAdding = !_isAdding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isAdding)
+            _AddQuoteForm(
+              t: t,
+              th: th,
+              isSaving: _isSaving,
+              onSave: _handleSave,
+              onCancel: () => setState(() => _isAdding = false),
+            ),
+          for (final quote in _quotes)
+            DetailQuoteCard(
+              quote: quote,
+              onDelete: () => _handleDelete(quote.id),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class DetailQuotePanel extends ConsumerWidget {
+  const DetailQuotePanel({
+    super.key,
+    required this.count,
+    required this.child,
+    required this.onAdd,
+  });
+
+  final int count;
+  final Widget child;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    final th = TsundokuTheme.of(context);
     return Container(
       padding: const EdgeInsets.all(20), // p-5
       decoration: BoxDecoration(
@@ -237,7 +286,11 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
         border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
         color: th.bgSurface, // panel-line
         boxShadow: const [
-          BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
         ],
       ),
       child: Column(
@@ -245,8 +298,11 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.quote,
-                  size: 16, color: Color(0xFFFBBF24)), // text-amber-400
+              const Icon(
+                LucideIcons.quote,
+                size: 16,
+                color: Color(0xFFFBBF24),
+              ), // text-amber-400
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Row(
@@ -262,18 +318,21 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                         ),
                       ),
                     ),
-                    if (_quotes.isNotEmpty) ...[
+                    if (count > 0) ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2), // px-2 py-0.5
+                          horizontal: 8,
+                          vertical: 2,
+                        ), // px-2 py-0.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
                           color: const Color(0x1AFBBF24), // amber-400/10
                         ),
                         child: Text(
-                          '${_quotes.length}',
+                          '$count',
                           style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
                             fontSize: 11, // text-[11px]
                             fontWeight: FontWeight.w600, // font-semibold
                             color: Color(0xFFFBBF24), // text-amber-400
@@ -284,30 +343,11 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
                   ],
                 ),
               ),
-              _AddQuoteButton(
-                label: t.detail.quotesAdd,
-                th: th,
-                isAdding: _isAdding,
-                onTap: () => setState(() => _isAdding = !_isAdding),
-              ),
+              _AddQuoteButton(label: t.detail.quotesAdd, th: th, onTap: onAdd),
             ],
           ),
-          if (_isAdding)
-            _AddQuoteForm(
-              t: t,
-              th: th,
-              isSaving: _isSaving,
-              onSave: _handleSave,
-              onCancel: () => setState(() => _isAdding = false),
-            ),
-          const SizedBox(height: 14), // space-y-3.5
-          for (final quote in _quotes)
-            _QuoteCard(
-              quote: quote,
-              th: th,
-              deleteLabel: t.detail.quotesDeleteConfirmBtn,
-              onDelete: () => _handleDelete(quote.id),
-            ),
+          const SizedBox(height: 14),
+          child,
         ],
       ),
     );
@@ -317,13 +357,11 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
 class _AddQuoteButton extends StatefulWidget {
   final String label;
   final TsundokuTheme th;
-  final bool isAdding;
   final VoidCallback onTap;
 
   const _AddQuoteButton({
     required this.label,
     required this.th,
-    required this.isAdding,
     required this.onTap,
   });
 
@@ -380,8 +418,10 @@ class _AddQuoteForm extends StatefulWidget {
   final TsundokuTheme th;
   final bool isSaving;
   final Future<void> Function(
-          TextEditingController text, TextEditingController context)
-      onSave;
+    TextEditingController text,
+    TextEditingController context,
+  )
+  onSave;
   final VoidCallback onCancel;
 
   const _AddQuoteForm({
@@ -407,8 +447,7 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
     super.dispose();
   }
 
-  bool get _canSave =>
-      _text.text.trim().isNotEmpty && !widget.isSaving;
+  bool get _canSave => _text.text.trim().isNotEmpty && !widget.isSaving;
 
   @override
   Widget build(BuildContext context) {
@@ -420,7 +459,8 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
-            color: const Color(0x33FBBF24)), // border-amber-400/20
+          color: const Color(0x33FBBF24),
+        ), // border-amber-400/20
         color: Colors.black.withAlpha(64), // bg-black/25
       ),
       child: Column(
@@ -440,24 +480,26 @@ class _AddQuoteFormState extends State<_AddQuoteForm> {
             decoration: InputDecoration(
               hintText: t.detail.quotesPlaceholder,
               hintStyle: TextStyle(
-                  color: th.textMuted.withAlpha(153)), // placeholder muted/60
+                color: th.textMuted.withAlpha(153),
+              ), // placeholder muted/60
               filled: true,
               fillColor: Colors.black.withAlpha(51), // bg-black/20
               contentPadding: const EdgeInsets.all(12), // p-3
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    BorderSide(color: Colors.white.withAlpha(26)), // /10
+                borderSide: BorderSide(
+                  color: Colors.white.withAlpha(26),
+                ), // /10
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    BorderSide(color: Colors.white.withAlpha(26)),
+                borderSide: BorderSide(color: Colors.white.withAlpha(26)),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    const BorderSide(color: Color(0x99FBBF24)), // amber-400/60
+                borderSide: const BorderSide(
+                  color: Color(0x99FBBF24),
+                ), // amber-400/60
               ),
             ),
           ),
@@ -521,20 +563,22 @@ class _CancelButtonState extends State<_CancelButton> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // px-3 py-1.5
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ), // px-3 py-1.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            color: _hovered
-                ? Theme.of(context).hoverColor
-                : Colors.transparent,
+            color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
           ),
           child: Text(
             widget.t.detail.quotesCancel,
             style: TextStyle(
               fontSize: 12, // text-xs
               color: _hovered
-                  ? widget.th.textPrimary // hover:text-ink
+                  ? widget
+                        .th
+                        .textPrimary // hover:text-ink
                   : widget.th.textMuted,
             ),
           ),
@@ -560,8 +604,10 @@ class _SaveButton extends StatelessWidget {
     return GestureDetector(
       onTap: enabled ? onTap : null,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 6), // px-3.5 py-1.5
+        padding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 6,
+        ), // px-3.5 py-1.5
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
           color: enabled
@@ -581,28 +627,31 @@ class _SaveButton extends StatelessWidget {
   }
 }
 
-class _QuoteCard extends StatefulWidget {
+class DetailQuoteCard extends ConsumerStatefulWidget {
   final MediaQuote quote;
-  final TsundokuTheme th;
-  final String deleteLabel;
-  final VoidCallback onDelete;
+  final String? memberTitle;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
-  const _QuoteCard({
+  const DetailQuoteCard({
+    super.key,
     required this.quote,
-    required this.th,
-    required this.deleteLabel,
-    required this.onDelete,
+    this.memberTitle,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
-  State<_QuoteCard> createState() => _QuoteCardState();
+  ConsumerState<DetailQuoteCard> createState() => _QuoteCardState();
 }
 
-class _QuoteCardState extends State<_QuoteCard> {
+class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
   bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final th = TsundokuTheme.of(context);
     return Container(
       margin: const EdgeInsets.only(top: 10), // space-y-2.5
       padding: const EdgeInsets.all(14), // p-3.5
@@ -610,10 +659,10 @@ class _QuoteCardState extends State<_QuoteCard> {
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
           color: _hovered
-              ? widget.th.borderStrong
+              ? th.borderStrong
               : Colors.white.withValues(alpha: 0.07),
         ),
-        color: _hovered ? widget.th.bgHover : Colors.white.withValues(alpha: 0.02),
+        color: _hovered ? th.bgHover : Colors.white.withValues(alpha: 0.02),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -622,6 +671,14 @@ class _QuoteCardState extends State<_QuoteCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (widget.memberTitle case final title?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      title,
+                      style: TextStyle(fontSize: 12, color: th.textMuted),
+                    ),
+                  ),
                 Text.rich(
                   TextSpan(
                     children: [
@@ -669,36 +726,32 @@ class _QuoteCardState extends State<_QuoteCard> {
               ],
             ),
           ),
-          // Delete: opacity-0 → group-hover:opacity-100.
-          MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: Tooltip(
-              message: widget.deleteLabel,
-              child: Semantics(
-                button: true,
-                label: widget.deleteLabel,
-                child: GestureDetector(
-                  onTap: widget.onDelete,
-                  child: Container(
-                    width: 32, // size-8
-                    height: 32,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: Colors.transparent,
-                    ),
-                    child: Icon(
-                      LucideIcons.trash2,
-                      size: 15,
-                      color: _hovered
-                          ? const Color(0xFFF87171) // hover:text-rose-400
-                          : Colors.transparent, // opacity-0
-                    ),
-                  ),
+          if (widget.onEdit case final edit?)
+            IconButton(
+              tooltip: t.detailModal.edit,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(LucideIcons.pencil, size: 15, color: th.textMuted),
+              onPressed: edit,
+            ),
+          if (widget.onDelete case final delete?)
+            MouseRegion(
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              child: IconButton(
+                tooltip: t.detail.quotesDeleteConfirmBtn,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
                 ),
+                icon: Icon(
+                  LucideIcons.trash2,
+                  size: 15,
+                  color: _hovered ? th.danger : th.textMuted,
+                ),
+                onPressed: delete,
               ),
             ),
-          ),
         ],
       ),
     );

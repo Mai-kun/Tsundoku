@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../entities/media/model/genre_label.dart';
 import '../entities/media/model/media_labels.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
@@ -31,9 +30,17 @@ import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
+import '../widgets/media-card/card_types.dart';
+import '../widgets/media-card/media_card.dart';
+import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
+import '../widgets/media-detail/detail_hero_columns.dart';
 import '../widgets/media-detail/detail_tabs.dart';
-import '../widgets/media-detail/detail_types.dart' show SubTab;
+import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
+import '../widgets/media-detail/sections/media_files_section.dart';
+import '../widgets/media-detail/sections/notes_section.dart';
+import '../widgets/media-detail/sections/quotes_section.dart';
+import '../widgets/media-grid/media_grid.dart' show columnsForWidth;
 
 part '../features/franchises/group_detail_sections.dart';
 part '../features/franchises/group_detail_editor.dart';
@@ -75,7 +82,8 @@ class _FranchiseGroupDetailViewState
   CancelToken? _loadCancellation;
   _GroupTab _tab = _GroupTab.overview;
   String? _viewedCoverId;
-  Set<String>? _expandedSynopses;
+  String? _selectedSynopsisId;
+  bool _showAllSynopses = false;
   final _busy = <String>{};
 
   TsundokuApi get _api => ref.read(apiClientProvider);
@@ -127,7 +135,8 @@ class _FranchiseGroupDetailViewState
       setState(() {
         _group = null;
         _loadError = null;
-        _expandedSynopses = null;
+        _selectedSynopsisId = null;
+        _showAllSynopses = false;
         _viewedCoverId = null;
         _tab = _initialTab;
         _busy.clear();
@@ -145,19 +154,24 @@ class _FranchiseGroupDetailViewState
       setState(() {
         _group = group;
         final synopses = _availableSynopses(group);
-        final activeSynopsis = synopses
-            .where(
-              (synopsis) => group.memberProgress.any(
-                (member) =>
-                    member.mediaId == synopsis.mediaId &&
-                    member.completionStatus == MediaStatus.inProgress,
-              ),
-            )
-            .firstOrNull;
-        _expandedSynopses ??= {
-          if ((activeSynopsis ?? synopses.firstOrNull) case final synopsis?)
-            synopsis.mediaId,
-        };
+        if (!_showAllSynopses &&
+            !synopses.any((part) => part.mediaId == _selectedSynopsisId)) {
+          final withText = synopses.where(
+            (part) => part.synopsis?.trim().isNotEmpty ?? false,
+          );
+          final active = withText.where(
+            (part) => group.memberProgress.any(
+              (member) =>
+                  member.mediaId == part.mediaId &&
+                  member.completionStatus == MediaStatus.inProgress,
+            ),
+          );
+          _selectedSynopsisId =
+              (active.firstOrNull ??
+                      withText.firstOrNull ??
+                      synopses.firstOrNull)
+                  ?.mediaId;
+        }
         final covers = _availableCovers(group);
         if (!covers.any((cover) => cover.mediaId == _viewedCoverId)) {
           _viewedCoverId =
@@ -282,7 +296,7 @@ class _FranchiseGroupDetailViewState
           await api.setSeasonProgress(step.seasonId, step.currentEpisode);
         }
       case MediaType.book:
-        await _writeBookProgress(api, item, next);
+        await _writeBookProgress(api, item, next, progress.progressUnit);
       case MediaType.manga:
       case MediaType.game:
         await api.setProgress(item.id, next);
@@ -296,20 +310,17 @@ class _FranchiseGroupDetailViewState
     TsundokuApi api,
     MediaItem book,
     int next,
+    String? progressUnit,
   ) async {
+    if (progressUnit == 'pages' ||
+        progressUnit == 'chapters' ||
+        progressUnit == 'volumes') {
+      await api.setFranchiseBookProgress(book.id, next, progressUnit!);
+      return;
+    }
     final novel = book.format == 'light_novel' || book.format == 'web_novel';
-    final hasPages = (book.totalPages ?? 0) > 0 || (book.currentPage ?? 0) > 0;
-    final hasChapters =
-        (book.totalChapters ?? 0) > 0 || (book.currentChapter ?? 0) > 0;
-    final hasVolumes =
-        (book.totalVolumes ?? 0) > 0 || (book.currentVolume ?? 0) > 0;
-    final unit = switch ((hasPages, hasChapters, hasVolumes, novel)) {
-      (true, _, _, true) => 'pages',
-      (false, true, _, false) => 'chapters',
-      (false, false, true, _) => 'volumes',
-      _ => null,
-    };
-    if (unit == null) {
+    final unit = _memberProgressUnit(book);
+    if (unit == (novel ? 'chapters' : 'pages')) {
       await api.setProgress(book.id, next);
     } else {
       await api.setFranchiseBookProgress(book.id, next, unit);
@@ -444,30 +455,34 @@ class _FranchiseGroupDetailViewState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final group = _group;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+    return TsundokuSmoothScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
-          const SizedBox(height: 20),
-          Expanded(
-            child: switch (group) {
-              null when _loadError != null => _GroupLoadState(
-                t: t,
-                error: _loadError!,
-                onRetry: () => unawaited(_load()),
-              ),
-              null => const _GroupDetailColumns(
-                sidebar: _GroupSkeletonPoster(),
-                content: _GroupSkeletonContent(),
-              ),
-              _ => _GroupDetailColumns(
-                sidebar: _buildSidebar(group, t),
-                content: _buildContent(group, t),
-              ),
-            },
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _GroupBack(
+              label: t.detail.backToLibrary,
+              onBack: widget.onBack,
+            ),
           ),
+          const SizedBox(height: 20),
+          switch (group) {
+            null when _loadError != null => _GroupLoadState(
+              t: t,
+              error: _loadError!,
+              onRetry: () => unawaited(_load()),
+            ),
+            null => const _GroupDetailColumns(
+              sidebar: _GroupSkeletonPoster(),
+              content: _GroupSkeletonContent(),
+            ),
+            _ => _GroupDetailColumns(
+              sidebar: _buildSidebar(group, t),
+              content: _buildContent(group, t),
+            ),
+          },
         ],
       ),
     );
@@ -496,37 +511,44 @@ class _FranchiseGroupDetailViewState
     children: [
       if (_loadError case final error?)
         _GroupLoadState(t: t, error: error, onRetry: () => unawaited(_load())),
-      Text(
-        group.summary.title,
-        style: const TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.75,
-          height: 1.2,
-          color: Colors.white,
+      DetailHeroColumns(
+        primary: Column(
+          key: const ValueKey('franchise-hero-primary'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              group.summary.title,
+              style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.75,
+                height: 1.2,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              t.franchise.partCount(count: group.summary.memberCount),
+              style: _numbers.copyWith(
+                color: TsundokuTheme.of(context).textMuted,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _GroupSynopsisPanel(
+              t: t,
+              synopses: _availableSynopses(group),
+              selectedId: _showAllSynopses ? null : _selectedSynopsisId,
+              onSelect: (id) => setState(() {
+                _showAllSynopses = id == null;
+                _selectedSynopsisId = id;
+              }),
+            ),
+          ],
         ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        t.franchise.partCount(count: group.summary.memberCount),
-        style: _numbers.copyWith(color: TsundokuTheme.of(context).textMuted),
-      ),
-      const SizedBox(height: 16),
-      _GroupSynopsisPanel(
-        t: t,
-        synopses: _availableSynopses(group),
-        expanded: _expandedSynopses ?? const {},
-        onToggle: (id) => setState(() {
-          final open = _expandedSynopses ??= {};
-          if (!open.remove(id)) open.add(id);
-        }),
-        onToggleAll: (all) => setState(() {
-          _expandedSynopses = all
-              ? _availableSynopses(group)
-                    .map((synopsis) => synopsis.mediaId)
-                    .toSet()
-              : {};
-        }),
+        characteristics: KeyedSubtree(
+          key: const ValueKey('franchise-hero-characteristics'),
+          child: _GroupCharacteristics(t: t, summary: group.summary),
+        ),
       ),
       const SizedBox(height: 12),
       DetailTabs(
@@ -585,6 +607,13 @@ class _FranchiseGroupDetailViewState
 
   Widget _buildOverview(FranchiseDetails group, Translations t) {
     final memberById = {for (final member in group.members) member.id: member};
+    final unitById = {
+      for (final member in group.memberProgress)
+        member.mediaId:
+            member.progressUnit ??
+            _memberProgressUnit(memberById[member.mediaId]),
+    };
+    final units = unitById.values.toSet();
     final localServer = ref.watch(
       serverConnectionsProvider.select((server) => server.isLocalServer),
     );
@@ -594,7 +623,12 @@ class _FranchiseGroupDetailViewState
         _GroupProgressPanel(
           t: t,
           progress: group.progress,
-          unitLabel: _groupProgressUnitLabel(group.members, t),
+          unitLabel: _groupProgressUnitLabel(
+            units.length == 1 ? units.single : null,
+            t,
+          ),
+          unitById: unitById,
+          mixedUnits: units.length > 1,
           isGame: group.summary.mediaType == 'game',
           members: group.memberProgress,
           busy: _busy,

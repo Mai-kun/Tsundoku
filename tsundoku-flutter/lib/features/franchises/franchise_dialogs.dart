@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,10 +9,13 @@ import '../../shared/api/api.dart';
 import '../../shared/api/franchises.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
+import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/text_field.dart';
-import '../../widgets/media-detail/detail_formatters.dart' show isAnime;
+import '../../shared/ui/tsundoku_image.dart';
+import '../../widgets/media-detail/detail_formatters.dart'
+    show isAnime, statusLabel;
 
 Future<String?> showManualFranchiseDialog(
   BuildContext context,
@@ -53,11 +58,82 @@ List<MediaItem> _ungrouped(
   Set<String> excluded,
 ) => [
   for (final item in library)
-    if (item.franchiseId == null &&
+    if (!item.isGroup &&
+        item.franchiseId == null &&
         _category(item) == category &&
         !excluded.contains(item.id))
       item,
 ];
+
+final _titleWord = RegExp(r'[\p{L}\p{M}\p{N}]+', unicode: true);
+
+List<String> _words(String? value) => _titleWord
+    .allMatches(value?.toLowerCase() ?? '')
+    .map((match) => match[0]!)
+    .toList();
+
+int _commonPrefixLength(List<String> first, List<String> second) {
+  var length = 0;
+  while (length < first.length &&
+      length < second.length &&
+      first[length] == second[length]) {
+    length++;
+  }
+  return length;
+}
+
+typedef _RelatedKey = ({String source, String id});
+
+_RelatedKey? _relatedKey(Object? source, Object? id) {
+  if (source is! String || source.trim().isEmpty || id == null) return null;
+  return (source: source.trim().toLowerCase(), id: id.toString());
+}
+
+class _CachedRelations {
+  final _keys = <_RelatedKey>{};
+  final _titles = <String>{};
+
+  _CachedRelations([MediaDetail? detail]) {
+    final json = detail?.relatedMediaJson;
+    if (json == null || json.isEmpty) return;
+    final Object? rows;
+    try {
+      rows = jsonDecode(json);
+    } on FormatException {
+      return;
+    }
+    if (rows is! List) return;
+    for (final row in rows.whereType<Map<String, Object?>>()) {
+      final nested = row['media'] ?? row['Media'];
+      final media = nested is Map<String, Object?> ? nested : row;
+      final key = _relatedKey(
+        media['externalSource'] ??
+            media['ExternalSource'] ??
+            detail?.relatedSource,
+        media['externalId'] ?? media['ExternalId'] ?? media['id'],
+      );
+      if (key != null) _keys.add(key);
+      for (final field in const [
+        'title',
+        'Title',
+        'originalTitle',
+        'OriginalTitle',
+        'romajiTitle',
+        'RomajiTitle',
+      ]) {
+        final title = media[field];
+        if (title is String && title.trim().isNotEmpty) {
+          _titles.add(_words(title).join(' '));
+        }
+      }
+    }
+  }
+
+  bool contains(MediaItem item) =>
+      _keys.contains(_relatedKey(item.externalSource, item.externalId)) ||
+      _titles.contains(_words(item.title).join(' ')) ||
+      _titles.contains(_words(item.romajiTitle).join(' '));
+}
 
 class _ManualFranchiseDialog extends ConsumerStatefulWidget {
   final MediaItem item;
@@ -74,25 +150,93 @@ class _ManualFranchiseDialogState
   late final _api = ref.read(apiClientProvider);
   late var _library = _api.getAllMediaMembers();
   final _title = TextEditingController();
-  final _search = TextEditingController();
-  final _selected = <String>{};
+  final _itemSearch = TextEditingController();
+  final _groupSearch = TextEditingController();
+  final _selected = <String, MediaItem>{};
+  late final _seedWords = _words(widget.item.title);
+  late final _seedAuthor = _words(widget.item.author).join(' ');
+  var _related = _CachedRelations();
   String? _groupId;
   String? _error;
   bool _existing = false;
   bool _saving = false;
+  bool _titleEdited = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    if (item is MediaDetail) {
+      _related = _CachedRelations(item);
+    } else {
+      _loadCachedRelations();
+    }
+  }
+
+  Future<void> _loadCachedRelations() async {
+    try {
+      final detail = await _api.getMediaItem(widget.item.id);
+      if (mounted) setState(() => _related = _CachedRelations(detail));
+    } on Exception {
+      // The title picker remains usable when the optional detail cache is unavailable.
+    }
+  }
 
   @override
   void dispose() {
     _title.dispose();
-    _search.dispose();
+    _itemSearch.dispose();
+    _groupSearch.dispose();
     super.dispose();
   }
 
   void _switchMode(bool existing) {
     setState(() {
       _existing = existing;
-      _search.clear();
       _error = null;
+    });
+  }
+
+  int _recommendationRank(MediaItem item) {
+    if (_related.contains(item)) return 3;
+    final words = _words(item.title);
+    final prefix = _commonPrefixLength(_seedWords, words);
+    if (_seedAuthor.isNotEmpty &&
+        _seedAuthor == _words(item.author).join(' ') &&
+        (prefix > 0 ||
+            words.any(
+              (word) => word.length >= 4 && _seedWords.contains(word),
+            ))) {
+      return 2;
+    }
+    final shortBase =
+        prefix == 1 &&
+        (_seedWords.length == 1 || words.length == 1) &&
+        words.first.length >= 4;
+    return prefix >= 2 || shortBase ? 1 : 0;
+  }
+
+  void _updateAutomaticTitle() {
+    if (_titleEdited) return;
+    var length = _selected.isEmpty ? 0 : _seedWords.length;
+    for (final item in _selected.values) {
+      final prefix = _commonPrefixLength(_seedWords, _words(item.title));
+      if (prefix < length) length = prefix;
+      if (length == 0) break;
+    }
+    final seedTitle = widget.item.title.trim();
+    _title.text = length == 0
+        ? ''
+        : seedTitle.substring(
+            0,
+            _titleWord.allMatches(seedTitle).elementAt(length - 1).end,
+          );
+  }
+
+  void _toggleMember(MediaItem item) {
+    setState(() {
+      if (_selected.remove(item.id) == null) _selected[item.id] = item;
+      _updateAutomaticTitle();
     });
   }
 
@@ -130,7 +274,7 @@ class _ManualFranchiseDialogState
       } else {
         id = await _api.createFranchise([
           widget.item.id,
-          ..._selected,
+          ..._selected.keys,
         ], title: title.isEmpty ? null : title);
       }
       if (mounted) Navigator.of(context).pop(id);
@@ -148,12 +292,17 @@ class _ManualFranchiseDialogState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final labels = t.franchiseDialog;
+    final theme = TsundokuTheme.of(context);
     final enabled = _existing ? _groupId != null : _selected.isNotEmpty;
+    final search = _existing ? _groupSearch : _itemSearch;
+    final selected = _selected.values.toList(growable: false);
     return _DialogFrame(
       title: labels.manualTitle,
       subtitle: widget.item.title,
       busy: _saving,
       error: _error,
+      width: 600,
+      height: 640,
       actions: [
         _CancelButton(disabled: _saving),
         TsundokuButton(
@@ -161,33 +310,46 @@ class _ManualFranchiseDialogState
           disabled: !enabled,
           loading: _saving,
           onPressed: enabled ? _save : null,
-          child: Text(_existing ? labels.addToGroup : labels.createGroup),
+          child: Text(
+            _existing
+                ? labels.addToGroup
+                : labels.createGroupWithCount(count: _selected.length + 1),
+          ),
         ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              TsundokuButton(
-                variant: _existing
-                    ? ButtonVariant.ghost
-                    : ButtonVariant.secondary,
-                disabled: _saving,
-                onPressed: () => _switchMode(false),
-                child: Text(labels.newGroup),
+          SegmentedButton<bool>(
+            expandedInsets: EdgeInsets.zero,
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 6),
               ),
-              TsundokuButton(
-                variant: _existing
-                    ? ButtonVariant.secondary
-                    : ButtonVariant.ghost,
-                disabled: _saving,
-                onPressed: () => _switchMode(true),
-                child: Text(labels.existingGroup),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: theme.borderSubtle),
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? theme.bgHover
+                    : theme.bgSurface,
+              ),
+            ),
+            segments: [
+              ButtonSegment(
+                value: false,
+                label: Text(labels.newGroup, textAlign: TextAlign.center),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(labels.existingGroup, textAlign: TextAlign.center),
               ),
             ],
+            selected: {_existing},
+            onSelectionChanged: _saving
+                ? null
+                : (selected) => _switchMode(selected.single),
           ),
           const SizedBox(height: 12),
           if (!_existing) ...[
@@ -195,25 +357,52 @@ class _ManualFranchiseDialogState
               controller: _title,
               enabled: !_saving,
               placeholder: labels.groupTitle,
+              onChanged: (_) => _titleEdited = true,
             ),
             const SizedBox(height: 8),
           ],
           _SearchField(
-            controller: _search,
+            controller: search,
             placeholder: _existing ? labels.searchGroups : labels.searchItems,
             enabled: !_saving,
             onChanged: () => setState(() {}),
           ),
           const SizedBox(height: 8),
+          if (!_existing && _selected.isNotEmpty) ...[
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: selected.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final item = selected[index];
+                  return InputChip(
+                    key: ValueKey(item.id),
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 180),
+                      child: Text(item.title, overflow: TextOverflow.ellipsis),
+                    ),
+                    labelStyle: const TextStyle(fontSize: 12),
+                    deleteButtonTooltipMessage: labels.removeMember,
+                    onDeleted: _saving ? null : () => _toggleMember(item),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Expanded(
             child: _ChoiceList(
               future: _library,
-              query: _search.text,
+              query: search.text,
               single: _existing,
               enabled: !_saving,
               emptyText: _existing ? labels.noGroups : labels.noItems,
+              recommendationRank: _existing ? null : _recommendationRank,
               isSelected: (id) =>
-                  _existing ? _groupId == id : _selected.contains(id),
+                  _existing ? _groupId == id : _selected.containsKey(id),
               choices: (items) => _existing
                   ? _groups(items)
                   : [
@@ -226,14 +415,13 @@ class _ManualFranchiseDialogState
                     ],
               onRetry: () =>
                   setState(() => _library = _api.getAllMediaMembers()),
-              onSelect: (choice) => setState(() {
-                final id = choice.id;
+              onSelect: (choice) {
                 if (_existing) {
-                  _groupId = id;
-                } else if (!_selected.add(id)) {
-                  _selected.remove(id);
+                  setState(() => _groupId = choice.id);
+                } else {
+                  _toggleMember(choice.item!);
                 }
-              }),
+              },
             ),
           ),
         ],
@@ -523,6 +711,7 @@ class _ChoiceList extends ConsumerWidget {
   final bool enabled;
   final bool Function(String id) isSelected;
   final List<_Choice> Function(List<MediaItem>) choices;
+  final int Function(MediaItem)? recommendationRank;
   final ValueChanged<_Choice> onSelect;
   final VoidCallback onRetry;
 
@@ -536,16 +725,18 @@ class _ChoiceList extends ConsumerWidget {
     required this.onRetry,
     this.single = false,
     this.enabled = true,
+    this.recommendationRank,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = TsundokuTheme.of(context);
+    final t = ref.watch(tProvider);
     return FutureBuilder<List<MediaItem>>(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(child: Text(ref.watch(tProvider).common.loading));
+          return Center(child: Text(t.common.loading));
         }
         if (snapshot.hasError) {
           return Center(
@@ -557,10 +748,7 @@ class _ChoiceList extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                TsundokuButton(
-                  onPressed: onRetry,
-                  child: Text(ref.watch(tProvider).common.retry),
-                ),
+                TsundokuButton(onPressed: onRetry, child: Text(t.common.retry)),
               ],
             ),
           );
@@ -570,6 +758,50 @@ class _ChoiceList extends ConsumerWidget {
             .where((row) => row.title.toLowerCase().contains(search))
             .toList();
         if (rows.isEmpty) return Center(child: Text(emptyText));
+        final rank = recommendationRank;
+        if (rank != null) {
+          final suggested = <({int score, _Choice choice})>[];
+          final others = <_Choice>[];
+          for (final choice in rows) {
+            final score = rank(choice.item!);
+            if (score > 0) {
+              suggested.add((score: score, choice: choice));
+            } else {
+              others.add(choice);
+            }
+          }
+          suggested.sort((a, b) {
+            final byScore = b.score.compareTo(a.score);
+            if (byScore != 0) return byScore;
+            return a.choice.title.toLowerCase().compareTo(
+              b.choice.title.toLowerCase(),
+            );
+          });
+          return CustomScrollView(
+            slivers: [
+              if (suggested.isNotEmpty) ...[
+                _sectionHeading(context, t.franchiseDialog.recommendedMatches),
+                SliverList.builder(
+                  itemCount: suggested.length,
+                  itemBuilder: (_, index) =>
+                      _mediaRow(context, suggested[index].choice, t),
+                ),
+              ],
+              if (others.isNotEmpty) ...[
+                if (suggested.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Divider(height: 17, color: theme.borderSubtle),
+                  ),
+                _sectionHeading(context, t.franchiseDialog.allTitles),
+                SliverList.builder(
+                  itemCount: others.length,
+                  itemBuilder: (_, index) =>
+                      _mediaRow(context, others[index], t),
+                ),
+              ],
+            ],
+          );
+        }
         return ListView.separated(
           itemCount: rows.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
@@ -601,6 +833,96 @@ class _ChoiceList extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+
+  Widget _sectionHeading(BuildContext context, String label) =>
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: TsundokuTheme.of(context).textSecondary),
+          ),
+        ),
+      );
+
+  Widget _mediaRow(BuildContext context, _Choice row, Translations t) {
+    final item = row.item!;
+    final theme = TsundokuTheme.of(context);
+    final checked = isSelected(row.id);
+    final unit = switch (item.type) {
+      MediaType.book when (item.totalPages ?? 0) > 0 => t.card.pagesTotal(
+        total: item.totalPages!,
+      ),
+      MediaType.book || MediaType.manga when (item.totalChapters ?? 0) > 0 =>
+        t.card.chaptersTotal(total: item.totalChapters!),
+      MediaType.book || MediaType.manga when (item.totalVolumes ?? 0) > 0 =>
+        '${item.totalVolumes} ${t.detail.volumesLabel.toLowerCase()}',
+      MediaType.book
+          when item.format != 'light_novel' && item.format != 'web_novel' =>
+        t.detail.pagesLabel,
+      MediaType.book || MediaType.manga => t.detail.chaptersLabel,
+      MediaType.tvshow when (item.totalEpisodesCount ?? 0) > 0 =>
+        t.card.episodesTotal(total: item.totalEpisodesCount!),
+      MediaType.tvshow => t.detail.episodesLabel,
+      MediaType.game when (item.hoursPlayed ?? 0) > 0 => t.card.hours(
+        hours: item.hoursPlayed!,
+      ),
+      MediaType.game => t.franchise.hours,
+      MediaType.movie when (item.durationMinutes ?? 0) > 0 => t.card.movie(
+        minutes: item.durationMinutes!,
+      ),
+      MediaType.movie => t.detail.durationLabel,
+    };
+    final metadata = [
+      if (item.releaseYear != null) '${item.releaseYear}',
+      unit,
+      statusLabel(item.status, t),
+    ].join(' · ');
+    final cover = item.coverUrl;
+    return ListTile(
+      key: ValueKey(row.id),
+      dense: true,
+      minTileHeight: 54,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+      enabled: enabled,
+      selected: checked,
+      selectedTileColor: theme.bgHover,
+      onTap: enabled ? () => onSelect(row) : null,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: SizedBox(
+          width: 32,
+          height: 44,
+          child: cover == null || cover.isEmpty
+              ? ColoredBox(
+                  color: theme.bgSurface,
+                  child: Icon(
+                    LucideIcons.image,
+                    size: 15,
+                    color: theme.textMuted,
+                  ),
+                )
+              : TsundokuImage(src: cover),
+        ),
+      ),
+      title: Text(row.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        metadata,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: theme.textMuted,
+          fontSize: 12,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      trailing: Icon(
+        checked ? LucideIcons.squareCheck : LucideIcons.square,
+        size: 18,
+      ),
     );
   }
 }
@@ -649,6 +971,8 @@ class _DialogFrame extends StatelessWidget {
   final List<Widget> actions;
   final String? error;
   final bool busy;
+  final double width;
+  final double height;
 
   const _DialogFrame({
     required this.title,
@@ -657,6 +981,8 @@ class _DialogFrame extends StatelessWidget {
     this.subtitle,
     this.error,
     this.busy = false,
+    this.width = 540,
+    this.height = 490,
   });
 
   @override
@@ -673,8 +999,8 @@ class _DialogFrame extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child: SizedBox(
-          width: 540,
-          height: 490,
+          width: width,
+          height: height,
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(

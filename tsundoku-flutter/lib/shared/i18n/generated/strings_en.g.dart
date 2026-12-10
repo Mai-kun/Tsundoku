@@ -2227,6 +2227,9 @@ class Translations$franchise$en {
 	/// en: 'Collapse all'
 	String get collapseAll => 'Collapse all';
 
+	/// en: 'All'
+	String get allParts => 'All';
+
 	/// en: 'Characteristics'
 	String get characteristics => 'Characteristics';
 
@@ -2283,6 +2286,12 @@ class Translations$franchise$en {
 
 	/// en: 'Ratings'
 	String get ratings => 'Ratings';
+
+	/// en: 'Group averages'
+	String get averageRatings => 'Group averages';
+
+	/// en: 'Ratings by title'
+	String get memberRatings => 'Ratings by title';
 
 	/// en: 'Average personal rating'
 	String get userAverage => 'Average personal rating';
@@ -2350,6 +2359,12 @@ class Translations$franchiseDialog$en {
 	/// en: 'Search groups'
 	String get searchGroups => 'Search groups';
 
+	/// en: 'Recommended matches'
+	String get recommendedMatches => 'Recommended matches';
+
+	/// en: 'All titles'
+	String get allTitles => 'All titles';
+
 	/// en: 'No matching ungrouped titles.'
 	String get noItems => 'No matching ungrouped titles.';
 
@@ -2358,6 +2373,9 @@ class Translations$franchiseDialog$en {
 
 	/// en: 'Create group'
 	String get createGroup => 'Create group';
+
+	/// en: 'Create group ({count: int})'
+	String createGroupWithCount({required int count}) => 'Create group (${count})';
 
 	/// en: 'Add to group'
 	String get addToGroup => 'Add to group';
@@ -9917,6 +9935,7 @@ extension on Translations {
 			'franchise.nextCover' => 'Next cover',
 			'franchise.expandAll' => 'Expand all',
 			'franchise.collapseAll' => 'Collapse all',
+			'franchise.allParts' => 'All',
 			'franchise.characteristics' => 'Characteristics',
 			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ),
 			'franchise.progressTitle' => 'Group progress',
@@ -9935,6 +9954,8 @@ extension on Translations {
 			'franchise.cast' => 'Cast',
 			'franchise.people' => 'Authors and staff',
 			'franchise.ratings' => 'Ratings',
+			'franchise.averageRatings' => 'Group averages',
+			'franchise.memberRatings' => 'Ratings by title',
 			'franchise.userAverage' => 'Average personal rating',
 			'franchise.userOverride' => 'Personal rating override',
 			'franchise.addNote' => 'Add note',
@@ -9954,9 +9975,12 @@ extension on Translations {
 			'franchiseDialog.groupTitle' => 'Group title',
 			'franchiseDialog.searchItems' => 'Search library titles',
 			'franchiseDialog.searchGroups' => 'Search groups',
+			'franchiseDialog.recommendedMatches' => 'Recommended matches',
+			'franchiseDialog.allTitles' => 'All titles',
 			'franchiseDialog.noItems' => 'No matching ungrouped titles.',
 			'franchiseDialog.noGroups' => 'No matching groups.',
 			'franchiseDialog.createGroup' => 'Create group',
+			'franchiseDialog.createGroupWithCount' => ({required int count}) => 'Create group (${count})',
 			'franchiseDialog.addToGroup' => 'Add to group',
 			'franchiseDialog.addMembers' => 'Add members',
 			'franchiseDialog.removeMember' => 'Remove from group',
@@ -10234,14 +10258,14 @@ extension on Translations {
 			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
 			'importModal.mangalibAuth.detectNotFound' => 'No session found. Sign in at lib.social and try again',
 			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.disconnectedToast' => 'MangaLib account disconnected',
 			'importModal.mangalibAuth.enterOtherId' => 'Enter another ID / URL',
 			'importModal.mangalibAuth.importNow' => 'Import bookmarks',
 			'importModal.mangalibAuth.loginShort' => 'Sign in',
 			'importModal.mangalibAuth.logout' => 'Sign out',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'SocialLib bearer token (eyJ…)',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.manualTokenSave' => 'Save token',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Enter a token manually',
 			'importModal.mangalibAuth.oneClickHint' => 'Token already saved — bookmarks are fetched directly from the SocialLib API with no browser or Cloudflare.',
@@ -10748,14 +10772,14 @@ extension on Translations {
 			'settingsModal.apiTokens.scopes.jobs' => 'Background jobs',
 			'settingsModal.apiTokens.scopes.lists' => 'Lists',
 			'settingsModal.apiTokens.scopes.media' => 'Library',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.scopes.seasons' => 'Seasons & episodes',
 			'settingsModal.apiTokens.scopes.settings' => 'Settings',
 			'settingsModal.apiTokens.scopes.system' => 'System & logs',
 			'settingsModal.apiTokens.scopesLabel' => 'API Sections',
 			'settingsModal.apiTokens.scopesValidationError' => 'Select at least one API section.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Create token and bind to profile',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Token created and bound to active profile',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Enable without binding',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'The current connection profile does not have an API token yet. Enabling "Always" without a token will lock the UI out until a token is entered manually.',
@@ -11262,14 +11286,14 @@ extension on Translations {
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Top drop reasons',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Total dropped: ${count}',
 			'stats.taste.emptyData' => 'Not enough data yet — add and rate titles to reveal your taste profile.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eraHint' => 'Decades of your favorite titles (rated 8+ or completed)',
 			'stats.taste.eraTitle' => 'Golden era',
 			'stats.taste.eras.1980s' => '1980s',
 			'stats.taste.eras.1990s' => '1990s',
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.2020s' => '2020s',
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',

@@ -19,6 +19,9 @@ Map<String, dynamic> _media(
   String type = 'book',
   String? franchise,
   int? order,
+  String? externalId,
+  String? externalSource,
+  int? releaseYear,
 }) => {
   'id': id,
   'title': title,
@@ -28,6 +31,9 @@ Map<String, dynamic> _media(
   'franchiseId': franchise,
   'franchiseName': franchise == null ? null : 'Existing cycle',
   'franchiseOrder': order,
+  'externalId': externalId,
+  'externalSource': externalSource,
+  'releaseYear': releaseYear,
 };
 
 FranchiseDetails _details(int memberCount) => FranchiseDetails.fromJson({
@@ -46,9 +52,10 @@ FranchiseDetails _details(int memberCount) => FranchiseDetails.fromJson({
 
 class _LibraryAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> library;
+  final Map<String, dynamic>? detail;
   final requests = <RequestOptions>[];
 
-  _LibraryAdapter(this.library);
+  _LibraryAdapter(this.library, {this.detail});
 
   @override
   Future<ResponseBody> fetch(
@@ -66,6 +73,15 @@ class _LibraryAdapter implements HttpClientAdapter {
         headers: {
           Headers.contentTypeHeader: ['application/json'],
           'x-total-count': [library.length.toString()],
+        },
+      );
+    }
+    if (options.method == 'GET' && options.path.startsWith('/api/media/')) {
+      return ResponseBody.fromString(
+        jsonEncode(detail ?? {'error': 'Missing detail'}),
+        detail == null ? 404 : 200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
         },
       );
     }
@@ -140,14 +156,15 @@ void main() {
     expect(find.text('Volume 2'), findsOneWidget);
     expect(find.text('Grouped volume'), findsNothing);
     expect(find.text('Movie 0'), findsNothing);
-    expect(adapter.requests.length, 2);
+    expect(adapter.requests.where((r) => r.path == '/api/media').length, 2);
     await tester.tap(find.text('Volume 2'));
+    await tester.pump();
     await tester.tap(find.text('Volume 3'));
     await tester.enterText(
       find.widgetWithText(TsundokuTextField, 'Group title'),
       'New cycle',
     );
-    await tester.tap(find.text('Create group'));
+    await tester.tap(find.text('Create group (3)'));
     await tester.pumpAndSettle();
 
     expect(result, 'new-group');
@@ -156,6 +173,112 @@ void main() {
       'mediaItemIds': ['first', 'second', 'third'],
       'title': 'New cycle',
     });
+  });
+
+  testWidgets('ranks cached and whole-word matches above other titles', (
+    tester,
+  ) async {
+    final article = _media('first', 'Hollow Knight', type: 'game');
+    final adapter = _LibraryAdapter(
+      [
+        article,
+        _media('outside', 'Other game', type: 'game'),
+        _media('false-prefix', 'Hollow Knights', type: 'game'),
+        _media(
+          'sequel',
+          'Hollow Knight: Silksong',
+          type: 'game',
+          releaseYear: 2025,
+        ),
+        _media(
+          'cached',
+          'Cached related title',
+          type: 'game',
+          externalSource: 'rawg',
+          externalId: '23',
+        ),
+        _media('legacy', 'Legacy cached title', type: 'game'),
+      ],
+      detail: {
+        ...article,
+        'relatedMediaJson': jsonEncode([
+          {
+            'relationType': 'GAME_SERIES',
+            'media': {'externalSource': 'rawg', 'externalId': '23'},
+          },
+          {'RelationType': 'SEQUEL', 'Title': 'Legacy cached title'},
+        ]),
+      },
+    );
+    await _open(tester, adapter, (context) async {
+      await showManualFranchiseDialog(context, MediaItem.fromJson(article));
+    });
+
+    double position(String text) => tester.getTopLeft(find.text(text)).dy;
+
+    expect(
+      position('Recommended matches'),
+      lessThan(position('Cached related title')),
+    );
+    expect(
+      position('Cached related title'),
+      lessThan(position('Hollow Knight: Silksong')),
+    );
+    expect(
+      position('Legacy cached title'),
+      lessThan(position('Hollow Knight: Silksong')),
+    );
+    expect(
+      position('Hollow Knight: Silksong'),
+      lessThan(position('All titles')),
+    );
+    expect(find.textContaining('2025'), findsOneWidget);
+
+    final search = find.widgetWithText(
+      TsundokuTextField,
+      'Search library titles',
+    );
+    await tester.enterText(search, 'Hollow Knights');
+    await tester.pumpAndSettle();
+    expect(find.text('Recommended matches'), findsNothing);
+    expect(find.text('Hollow Knights'), findsWidgets);
+  });
+
+  testWidgets('auto-fills the whole-word base until title is edited', (
+    tester,
+  ) async {
+    final article = _media('first', 'Hollow Knight: Original', type: 'game');
+    final adapter = _LibraryAdapter([
+      article,
+      _media('sequel', 'Hollow Knight: Silksong', type: 'game'),
+      _media('third', 'Hollow Knight: Epilogue', type: 'game'),
+    ]);
+    await _open(tester, adapter, (context) async {
+      await showManualFranchiseDialog(context, MediaItem.fromJson(article));
+    });
+
+    final titleField = find.byType(TsundokuTextField).first;
+    String title() =>
+        tester.widget<TsundokuTextField>(titleField).controller!.text;
+
+    await tester.tap(find.text('Hollow Knight: Silksong'));
+    await tester.pumpAndSettle();
+    expect(title(), 'Hollow Knight');
+    expect(find.text('Create group (2)'), findsOneWidget);
+    await tester.enterText(titleField, 'My collection');
+    await tester.tap(find.text('Hollow Knight: Epilogue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create group (3)'), findsOneWidget);
+    expect(title(), 'My collection');
+
+    final chip = find.widgetWithText(InputChip, 'Hollow Knight: Silksong');
+    await tester.tap(
+      find.descendant(of: chip, matching: find.byTooltip('Remove from group')),
+    );
+    await tester.pumpAndSettle();
+    expect(chip, findsNothing);
+    expect(find.text('Create group (2)'), findsOneWidget);
+    expect(title(), 'My collection');
   });
 
   testWidgets('adds to an existing same-category group', (tester) async {

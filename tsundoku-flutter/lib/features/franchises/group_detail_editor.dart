@@ -23,88 +23,62 @@ class _GroupRecords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = TsundokuTheme.of(context);
-    final quotes = <String, List<FranchiseQuote>>{};
-    for (final entry in group.quotes) {
-      if (entry.quote.text.trim().isNotEmpty) {
-        (quotes[entry.mediaId] ??= []).add(entry);
-      }
-    }
+    final quotes = group.quotes
+        .where((entry) => entry.quote.text.trim().isNotEmpty)
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        _GroupSection(
-          title: t.detail.quotesTitle,
-          icon: LucideIcons.quote,
-          actions: [
-            _GroupAction(
-              label: t.detail.quotesAdd,
-              icon: LucideIcons.plus,
-              onPressed: onAddQuote,
-            ),
-          ],
-          children: [
-            if (quotes.isEmpty) Text(t.detail.quotesEmpty),
-            for (final entries in quotes.values)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  Text(
-                    entries.first.memberTitle,
-                    style: TextStyle(
-                      color: theme.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  for (final entry in entries)
-                    _GroupRecord(
-                      title: entry.quote.pageOrContext,
-                      text: entry.quote.text,
-                      editLabel: t.franchise.editQuote,
-                      deleteLabel: t.detail.quotesDelete,
-                      onEdit: entry.quote.id.isEmpty
-                          ? null
-                          : () => onEditQuote(entry),
-                      onDelete: entry.quote.id.isEmpty
-                          ? null
-                          : () => onDeleteQuote(entry),
-                    ),
-                ],
-              ),
-          ],
+        DetailQuotePanel(
+          count: quotes.length,
+          onAdd: onAddQuote,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              if (quotes.isEmpty) DetailNoteText(text: t.detail.quotesEmpty),
+              for (final (index, entry) in quotes.indexed)
+                DetailQuoteCard(
+                  key: ValueKey((entry.mediaId, entry.quote.id, index)),
+                  quote: entry.quote,
+                  memberTitle: entry.memberTitle,
+                  onEdit: entry.quote.id.isEmpty
+                      ? null
+                      : () => onEditQuote(entry),
+                  onDelete: entry.quote.id.isEmpty
+                      ? null
+                      : () => onDeleteQuote(entry),
+                ),
+            ],
+          ),
         ),
-        _GroupSection(
-          title: t.detail.yourNotes,
-          icon: LucideIcons.bookOpen,
-          actions: [
-            _GroupAction(
-              label: t.franchise.addNote,
-              icon: LucideIcons.plus,
-              onPressed: onAddNote,
-            ),
-          ],
-          children: [
-            if (group.notes.isEmpty) Text(t.detail.notesHint),
-            for (final note in group.notes)
-              _GroupRecord(
-                title: note.memberTitle,
-                text: note.notes,
-                editLabel: t.franchise.editNote,
-                deleteLabel: t.common.delete,
-                onEdit: () => onEditNote(note),
-                onDelete: () => onDeleteNote(note),
-              ),
-          ],
+        DetailNotesPanel(
+          onAdd: onAddNote,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              if (group.notes.isEmpty) DetailNoteText(text: t.detail.notesHint),
+              for (final note in group.notes)
+                _GroupNote(
+                  title: note.memberTitle,
+                  text: note.notes,
+                  editLabel: t.franchise.editNote,
+                  deleteLabel: t.common.delete,
+                  onEdit: () => onEditNote(note),
+                  onDelete: () => onDeleteNote(note),
+                ),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-class _GroupRecord extends StatelessWidget {
-  const _GroupRecord({
+class _GroupNote extends StatelessWidget {
+  const _GroupNote({
     required this.title,
     required this.text,
     required this.editLabel,
@@ -113,12 +87,12 @@ class _GroupRecord extends StatelessWidget {
     required this.onDelete,
   });
 
-  final String? title;
+  final String title;
   final String text;
   final String editLabel;
   final String deleteLabel;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -137,29 +111,23 @@ class _GroupRecord extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: [
-              if (title?.trim().isNotEmpty ?? false)
-                Text(
-                  title!,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              SelectableText(text),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              DetailNoteText(text: text),
             ],
           ),
         ),
-        if (onEdit != null)
-          _GroupAction(
-            label: editLabel,
-            icon: LucideIcons.pencil,
-            iconOnly: true,
-            onPressed: onEdit,
-          ),
-        if (onDelete != null)
-          _GroupAction(
-            label: deleteLabel,
-            icon: LucideIcons.trash2,
-            iconOnly: true,
-            onPressed: onDelete,
-          ),
+        _GroupAction(
+          label: editLabel,
+          icon: LucideIcons.pencil,
+          iconOnly: true,
+          onPressed: onEdit,
+        ),
+        _GroupAction(
+          label: deleteLabel,
+          icon: LucideIcons.trash2,
+          iconOnly: true,
+          onPressed: onDelete,
+        ),
       ],
     ),
   );

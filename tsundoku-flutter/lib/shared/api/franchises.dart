@@ -208,6 +208,8 @@ class FranchiseMemberProgress {
     this.userRating,
     this.coverUrl,
     required this.timeSpentMinutes,
+    this.progressUnit,
+    this.externalRatings = const [],
   });
 
   final String mediaId;
@@ -219,6 +221,8 @@ class FranchiseMemberProgress {
   final int? userRating;
   final String? coverUrl;
   final double timeSpentMinutes;
+  final String? progressUnit;
+  final List<FranchiseExternalRating> externalRatings;
 
   factory FranchiseMemberProgress.fromJson(Map<String, dynamic> json) =>
       FranchiseMemberProgress(
@@ -235,6 +239,12 @@ class FranchiseMemberProgress {
         userRating: (json['userRating'] as num?)?.toInt(),
         coverUrl: json['coverUrl'] as String?,
         timeSpentMinutes: (json['timeSpentMinutes'] as num?)?.toDouble() ?? 0,
+        progressUnit: json['progressUnit'] as String?,
+        externalRatings: _readList(
+          json,
+          'externalRatings',
+          FranchiseExternalRating.fromJson,
+        ),
       );
 }
 

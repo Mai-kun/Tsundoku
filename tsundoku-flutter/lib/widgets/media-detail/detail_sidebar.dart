@@ -1,5 +1,4 @@
-/// The detail sidebar contains the cover, status, ratings, history, actions,
-/// and media metadata.
+/// The detail sidebar contains the cover, status, ratings, history, and actions.
 library;
 
 import 'dart:async';
@@ -12,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/model/cover_url.dart';
 import '../../entities/media/model/detailed_score.dart';
 import '../../entities/media/model/drop_reasons.dart';
-import '../../entities/media/model/genre_label.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../features/drop-reason/drop_reason_prompt.dart';
 import '../../features/lists/create_list_modal.dart';
@@ -25,13 +23,11 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/button.dart';
-import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/hold_to_delete.dart';
 import '../../shared/ui/lightbox.dart';
 import '../../shared/ui/media_cover_placeholder.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
-import '../../shared/platform/platform.dart';
 import '../../shared/ui/panel.dart';
 import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
@@ -39,6 +35,7 @@ import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/toast.dart';
 import '../../shared/utils/ui_settings.dart';
 import 'cover_manager_modal.dart';
+import 'detail_characteristics_panel.dart';
 import 'detail_types.dart';
 import 'media_activity_modal.dart';
 
@@ -54,7 +51,6 @@ const Color _kRose400 = Color(0xFFFB7185);
 const Color _kRose500 = Color(0xFFF43F5E);
 const Color _kSlate200 = Color(0xFFE2E8F0);
 const Color _kSlate300 = Color(0xFFCBD5E1);
-const Color _kZinc400 = Color(0xFFA1A1AA);
 
 /// Rare actions behind the compact "…" menu.
 enum _MoreAction { covers, lists, relink, activity }
@@ -93,7 +89,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final Object? deleteError;
   final Future<void> Function() onDelete;
 
-  final List<SpecRow> specRows;
+  final List<SpecRow>? specRows;
 
   /// Metadata enrichment is waiting for the poster.
   final bool syncing;
@@ -135,7 +131,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.deleteBusy,
     required this.deleteError,
     required this.onDelete,
-    required this.specRows,
+    this.specRows,
     this.syncing = false,
     this.onAutoRefreshed,
     this.onMediaUpdated,
@@ -156,8 +152,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   String? _lastMediaJson;
   bool _imgError = false;
   int _coverReloadVersion = 0;
-  bool _showAllAltTitles = false;
-  bool _showAllGenres = false;
   bool _autoRefreshBusy = false;
 
   /// Use an overlay so the rating popover can receive taps above the rest of the sidebar.
@@ -228,49 +222,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   void dispose() {
     _deleteHold.dispose();
     super.dispose();
-  }
-
-  List<String> get _splitAltTitles {
-    final seen = <String>{};
-    final titleKey = widget.media.title.trim().toLowerCase();
-    final result = <String>[];
-    for (final raw in widget.media.altTitles ?? const <String>[]) {
-      for (final part in raw.split(RegExp(r'\s*[/,]\s*'))) {
-        final value = part.trim();
-        final key = value.toLowerCase();
-        if (value.isEmpty || key == titleKey || seen.contains(key)) continue;
-        seen.add(key);
-        result.add(value);
-      }
-    }
-    return result;
-  }
-
-  List<SpecRow> get _filteredSpecRows {
-    final t = ref.read(tProvider);
-    final altTitles = _splitAltTitles;
-    return widget.specRows.where((row) {
-      if (row.label == t.detail.genresLabel) return false;
-      if (row.label != t.detail.romajiTitle) return true;
-      final value = row.value.trim().toLowerCase();
-      if (value.isEmpty || value == widget.media.title.trim().toLowerCase()) {
-        return false;
-      }
-      return !altTitles.any((alt) => alt.toLowerCase() == value);
-    }).toList();
-  }
-
-  List<String> get _genreChips {
-    final seen = <String>{};
-    final result = <String>[];
-    for (final part in widget.media.genres ?? const <String>[]) {
-      final value = part.trim();
-      final key = value.toLowerCase();
-      if (isMediaTypeGenre(value) || seen.contains(key)) continue;
-      seen.add(key);
-      result.add(value);
-    }
-    return result;
   }
 
   List<CriterionAxis> get _axes => getCriteriaAxes(widget.media.type.wire);
@@ -450,8 +401,15 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               _buildHistoryPanel(t, th),
               const SizedBox(height: 24),
               _buildActionsPanel(t, th),
-              const SizedBox(height: 24),
-              _buildDetailsPanel(t, th),
+              if (widget.specRows case final rows?) ...[
+                const SizedBox(height: 24),
+                DetailCharacteristicsPanel(
+                  rows: rows,
+                  primaryTitle: widget.media.title,
+                  alternateTitles: widget.media.altTitles ?? const [],
+                  genres: widget.media.genres ?? const [],
+                ),
+              ],
             ],
           ),
         ),
@@ -1259,203 +1217,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     );
   }
 
-  Widget _buildDetailsPanel(Translations t, TsundokuTheme th) {
-    final altTitles = _splitAltTitles;
-    final genreChips = _genreChips;
-    final specRows = _filteredSpecRows;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            t.detail.detailsTitle.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: _kSlate200,
-            ),
-          ),
-        ),
-        TsundokuPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (altTitles.isNotEmpty) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.detail.altTitlesLabel,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: th.textMuted),
-                    ),
-                    const SizedBox(height: 8), // mt-2
-                    for (final alt in altTitles.take(2))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4), // space-y-1
-                        child: Text(
-                          '• $alt',
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            height: 20 / 12, // leading-5
-                            color: Colors.white.withAlpha(217), // white/85
-                          ),
-                        ),
-                      ),
-                    if (altTitles.length > 2)
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 160),
-                          curve: Curves.easeOutCubic,
-                          opacity: _showAllAltTitles ? 1.0 : 0.0,
-                          child: _showAllAltTitles
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final alt in altTitles.skip(2))
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 4),
-                                        child: Text('• $alt',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              height: 20 / 12,
-                                              color: Colors.white.withAlpha(217),
-                                            )),
-                                      ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    if (altTitles.length > 2) ...[
-                      const SizedBox(height: 8),
-                      _FoldToggle(
-                        th: th,
-                        expanded: _showAllAltTitles,
-                        label: _showAllAltTitles
-                            ? t.detail.altTitlesLess
-                            : t.detail.altTitlesMore(count: altTitles.length - 2),
-                        onPressed: () => setState(
-                            () => _showAllAltTitles = !_showAllAltTitles),
-                      ),
-                    ],
-                  ],
-                ),
-                if (genreChips.isNotEmpty || specRows.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: Color(0x0DFFFFFF),
-                    ),
-                  ),
-              ],
-              if (genreChips.isNotEmpty) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.detail.genresLabel,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: th.textMuted),
-                    ),
-                    const SizedBox(height: 8), // pt-2
-                    Wrap(
-                      spacing: 6, // gap-1.5
-                      runSpacing: 6,
-                      children: [
-                        for (final genre in genreChips.take(6))
-                          TsundokuBadge(
-                            tone: BadgeTone.neutral,
-                            size: BadgeSize.sm,
-                            child: Text(genreLabel(
-                                genre, t, ref.read(i18nProvider))),
-                          ),
-                      ],
-                    ),
-                    if (genreChips.length > 6)
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 160),
-                          curve: Curves.easeOutCubic,
-                          opacity: _showAllGenres ? 1.0 : 0.0,
-                          child: _showAllGenres
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 6), // mt-1.5
-                                  child: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    children: [
-                                      for (final genre in genreChips.skip(6))
-                                        TsundokuBadge(
-                                          tone: BadgeTone.neutral,
-                                          size: BadgeSize.sm,
-                                          child: Text(genreLabel(
-                                              genre, t, ref.read(i18nProvider))),
-                                        ),
-                                    ],
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    if (genreChips.length > 6) ...[
-                      const SizedBox(height: 8),
-                      _FoldToggle(
-                        th: th,
-                        expanded: _showAllGenres,
-                        label: _showAllGenres
-                            ? t.detail.altTitlesLess
-                            : t.detail.genresMore(count: genreChips.length - 6),
-                        onPressed: () => sidebarSetState(
-                            () => _showAllGenres = !_showAllGenres),
-                      ),
-                    ],
-                  ],
-                ),
-                if (specRows.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: Color(0x0DFFFFFF),
-                    ),
-                  ),
-              ],
-              if (specRows.isNotEmpty)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var idx = 0; idx < specRows.length; idx++)
-                      _SpecDlRow(
-                        row: specRows[idx],
-                        th: th,
-                        first: idx == 0,
-                        last: idx == specRows.length - 1,
-                      ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// MouseRegion-hover builder.
@@ -2547,199 +2308,6 @@ class _HoldDeleteButton extends StatelessWidget {
     );
   }
 }
-
-class _FoldToggle extends StatelessWidget {
-  final TsundokuTheme th;
-  final bool expanded;
-  final String label;
-  final VoidCallback onPressed;
-
-  const _FoldToggle({
-    required this.th,
-    required this.expanded,
-    required this.label,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: GestureDetector(
-        onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: Semantics(
-          button: true,
-          label: label,
-          child: SizedBox(
-            height: 16,
-            width: 24,
-            child: Center(
-              child: AnimatedRotation(
-                turns: expanded ? 0.5 : 0.0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: Icon(LucideIcons.chevronDown,
-                    size: 14, color: th.textMuted),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SpecDlRow extends ConsumerWidget {
-  final SpecRow row;
-  final TsundokuTheme th;
-  final bool first;
-  final bool last;
-
-  const _SpecDlRow({
-    required this.row,
-    required this.th,
-    required this.first,
-    required this.last,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: EdgeInsets.only(top: first ? 0 : 10, bottom: last ? 0 : 10),
-      decoration: (first && last)
-          ? null
-          : (last
-              ? const BoxDecoration()
-              : const BoxDecoration(
-                  border: Border(
-                      bottom: BorderSide(color: Color(0x0DFFFFFF))), // /5
-                )),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            row.label,
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w500,
-              color: th.textMuted, // text-muted
-            ),
-          ),
-          const SizedBox(width: 12), // gap-3
-          Expanded(
-            child: _SpecValue(row: row, th: th),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpecValue extends ConsumerWidget {
-  final SpecRow row;
-  final TsundokuTheme th;
-
-  const _SpecValue({required this.row, required this.th});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (row.href != null) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: LinkContextArea(
-          url: row.href,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () =>
-                  unawaited(platformService.openExternalUrl(row.href!)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (row.importSource != null)
-                    Text(
-                      '${row.importSource} · ',
-                      style: const TextStyle(
-                          fontSize: 12, color: _kZinc400), // text-zinc-400
-                    ),
-                  Flexible(
-                    child: Text(
-                      row.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: _kAccentSoft, // text-accent-soft
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4), // gap-1
-                  Icon(LucideIcons.externalLink,
-                      size: 11, color: _kAccentSoft),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    if (row.badges != null && row.badges!.isNotEmpty) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: Wrap(
-          spacing: 4, // gap-1
-          runSpacing: 4,
-          alignment: WrapAlignment.end,
-          children: [
-            for (final badge in row.badges!)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 6, vertical: 2), // px-1.5 py-0.5
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4), // rounded
-                  border: Border.all(
-                      color: Colors.white.withAlpha(26)), // white/10
-                  color: Colors.white.withAlpha(13), // bg-white/5
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                      fontSize: 12, color: _kZinc300), // text-zinc-300
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-    return Text.rich(
-      TextSpan(
-        children: [
-          if (row.importSource != null)
-            TextSpan(
-              text: '${row.importSource} · ',
-              style: const TextStyle(
-                  fontSize: 12, color: _kZinc400), // text-zinc-400
-            ),
-          TextSpan(
-            text: row.value,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
-      textAlign: TextAlign.right,
-    );
-  }
-}
-
-const Color _kZinc300 = Color(0xFFD4D4D8);
-
 
 class _ComboOptionRow extends StatelessWidget {
   final _DetailSidebarState state;

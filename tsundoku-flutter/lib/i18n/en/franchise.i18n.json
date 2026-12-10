@@ -10,6 +10,7 @@
   "nextCover": "Next cover",
   "expandAll": "Expand all",
   "collapseAll": "Collapse all",
+  "allParts": "All",
   "characteristics": "Characteristics",
   "partCount(param=count)": {
     "one": "{count: num} part",
@@ -31,6 +32,8 @@
   "cast": "Cast",
   "people": "Authors and staff",
   "ratings": "Ratings",
+  "averageRatings": "Group averages",
+  "memberRatings": "Ratings by title",
   "userAverage": "Average personal rating",
   "userOverride": "Personal rating override",
   "addNote": "Add note",

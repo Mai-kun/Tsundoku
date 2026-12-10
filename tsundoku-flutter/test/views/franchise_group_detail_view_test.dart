@@ -10,13 +10,23 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 import 'package:tsundoku_flutter/views/franchise_group_detail_view.dart';
+import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 
 class _GroupAdapter implements HttpClientAdapter {
-  _GroupAdapter({this.includeStaff = true, this.hollowKnight = false});
+  _GroupAdapter({
+    this.includeStaff = true,
+    this.hollowKnight = false,
+    this.mixedUnits = false,
+  });
 
   final bool includeStaff;
   final bool hollowKnight;
+  final bool mixedUnits;
   final requests = <RequestOptions>[];
   final recommendations = ['book-3', 'book-4'];
   int progress = 30;
@@ -72,9 +82,11 @@ class _GroupAdapter implements HttpClientAdapter {
       'releaseStatus': 'RELEASING',
       if (!hollowKnight) 'totalPages': 250,
       'sumCurrent': hollowKnight ? 123 : 100 + progress,
+      'userRating': 10,
       'genres': [hollowKnight ? 'adventure' : 'fantasy'],
       'authors': ['An Author'],
     },
+    'userRatingOverride': 10,
     'pooledCovers': [
       {
         'mediaId': 'book-1',
@@ -109,21 +121,51 @@ class _GroupAdapter implements HttpClientAdapter {
         'completionStatus': 2,
         'currentProgress': hollowKnight ? 64 : 100,
         'totalProgress': hollowKnight ? 0 : 100,
+        'progressUnit': hollowKnight ? 'hours' : 'pages',
+        'userRating': 9,
+        'externalRatings': [
+          {'source': 'RAWG', 'rating': 9.2, 'ratedMembers': 1},
+        ],
       },
       {
         'mediaId': 'book-2',
         'title': _secondTitle,
         'orderIndex': 2,
         'completionStatus': 1,
-        'currentProgress': hollowKnight ? 59 : progress,
-        'totalProgress': hollowKnight ? 0 : 150,
+        'currentProgress': hollowKnight
+            ? 59
+            : mixedUnits
+            ? 0
+            : progress,
+        'totalProgress': hollowKnight
+            ? 0
+            : mixedUnits
+            ? 2
+            : 150,
+        'progressUnit': hollowKnight
+            ? 'hours'
+            : mixedUnits
+            ? 'volumes'
+            : 'pages',
+        'userRating': 8,
+        'externalRatings': [
+          {'source': 'RAWG', 'rating': 8.8, 'ratedMembers': 1},
+        ],
       },
     ],
     'progress': {
       'completedMembers': 1,
       'totalMembers': 2,
-      'sumCurrent': hollowKnight ? 123 : 100 + progress,
-      'sumTotal': hollowKnight ? 0 : 250,
+      'sumCurrent': hollowKnight
+          ? 123
+          : mixedUnits
+          ? 100
+          : 100 + progress,
+      'sumTotal': hollowKnight
+          ? 0
+          : mixedUnits
+          ? 102
+          : 250,
       'totalTimeMinutes': hollowKnight ? 7380 : 205,
     },
     'members': [
@@ -142,6 +184,36 @@ class _GroupAdapter implements HttpClientAdapter {
         'status': 1,
         'createdAt': '2026-01-01T00:00:00Z',
         'franchiseId': 'group-1',
+      },
+    ],
+    'externalRatings': [
+      {'source': 'RAWG', 'rating': 9.0, 'ratedMembers': 2},
+    ],
+    'quotes': [
+      for (final text in ['First quote', 'Second quote'])
+        {
+          'mediaId': 'book-1',
+          'memberTitle': _firstTitle,
+          'quote': {'text': text},
+        },
+    ],
+    'notes': [
+      {
+        'mediaId': 'book-2',
+        'memberTitle': _secondTitle,
+        'notes': 'A member note',
+      },
+    ],
+    'files': [
+      {
+        'mediaId': 'book-1',
+        'memberTitle': _firstTitle,
+        'file': {
+          'id': 'file-1',
+          'fileName': 'manual.pdf',
+          'fileSizeBytes': 4100,
+          'addedAt': '2026-01-01T00:00:00Z',
+        },
       },
     ],
     if (includeStaff)
@@ -203,99 +275,147 @@ Future<void> _pumpGroup(
 }
 
 void main() {
-  testWidgets('uses the MediaDetail tabs and two compact desktop columns', (
-    tester,
-  ) async {
-    await _pumpGroup(
-      tester,
-      _GroupAdapter(hollowKnight: true),
-      size: const Size(1440, 850),
-    );
+  testWidgets(
+    'aligns the hero, shares the page scroll, and uses wide action rows',
+    (tester) async {
+      await _pumpGroup(
+        tester,
+        _GroupAdapter(hollowKnight: true),
+        size: const Size(1440, 850),
+      );
 
-    final sidebar = find.byKey(const ValueKey('franchise-detail-sidebar'));
-    final content = find.byKey(const ValueKey('franchise-detail-content'));
-    expect(tester.getSize(sidebar).width, 288);
-    expect(
-      tester.getTopLeft(content).dx,
-      greaterThan(tester.getTopRight(sidebar).dx),
-    );
-    final main = find.byKey(const ValueKey('franchise-overview-main'));
-    final aside = find.byKey(const ValueKey('franchise-overview-aside'));
-    expect(tester.getTopLeft(main).dy, tester.getTopLeft(aside).dy);
-    expect(
-      tester.getTopLeft(aside).dx,
-      greaterThan(tester.getTopRight(main).dx),
-    );
-    expect(tester.getSize(aside).width, 400);
-    expect(find.text('2 parts'), findsOneWidget);
-    expect(find.text('Hollow Knight: Silksong'), findsWidgets);
-    expect(find.descendant(of: sidebar, matching: find.text('123 hours')), findsOneWidget);
-    expect(find.descendant(of: content, matching: find.text('123 hours')), findsOneWidget);
-    expect(find.text('123 hours · 7,380 min'), findsOneWidget);
+      final sidebar = find.byKey(const ValueKey('franchise-detail-sidebar'));
+      final content = find.byKey(const ValueKey('franchise-detail-content'));
+      expect(tester.getSize(sidebar).width, 288);
+      expect(
+        tester.getTopLeft(content).dx,
+        greaterThan(tester.getTopRight(sidebar).dx),
+      );
+      final main = find.byKey(const ValueKey('franchise-overview-main'));
+      final aside = find.byKey(const ValueKey('franchise-overview-aside'));
+      expect(tester.getTopLeft(main).dy, tester.getTopLeft(aside).dy);
+      expect(
+        tester.getTopLeft(aside).dx,
+        greaterThan(tester.getTopRight(main).dx),
+      );
+      expect(
+        tester.getSize(main).width / tester.getSize(aside).width,
+        closeTo(62 / 38, .01),
+      );
+      final hero = find.byKey(const ValueKey('franchise-hero-primary'));
+      final characteristics = find.byKey(
+        const ValueKey('franchise-hero-characteristics'),
+      );
+      expect(tester.getTopLeft(characteristics).dy, tester.getTopLeft(hero).dy);
+      expect(
+        tester.getTopLeft(characteristics).dx,
+        greaterThan(tester.getTopRight(hero).dx),
+      );
+      expect(
+        tester.getSize(hero).width / tester.getSize(characteristics).width,
+        closeTo(3 / 2, .01),
+      );
+      expect(find.text('2 parts'), findsOneWidget);
+      expect(find.text('Hollow Knight: Silksong'), findsWidgets);
+      expect(
+        find.descendant(of: characteristics, matching: find.text('123 hours')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: content, matching: find.text('123 hours')),
+        findsNWidgets(2),
+      );
+      expect(find.text('123 hours · 7,380 min'), findsOneWidget);
+      expect(find.text('64 h'), findsOneWidget);
+      expect(find.text('59 h'), findsOneWidget);
 
-    final tabs = find.byType(TabBar);
-    expect(
-      tester.widget<TabBar>(tabs).indicatorSize,
-      TabBarIndicatorSize.label,
-    );
-    final tabLabels = [
-      for (final label in ['Overview', 'Gallery', 'Related', 'Recommendations'])
-        find.descendant(of: tabs, matching: find.text(label)),
-    ];
-    expect(tabLabels.map((tab) => tester.getCenter(tab).dy).toSet().length, 1);
-    expect(
-      tester.getCenter(tabLabels.last).dx,
-      greaterThan(tester.getCenter(tabLabels.first).dx),
-    );
-    expect(
-      tester.getTopLeft(tabs).dy,
-      greaterThan(tester.getBottomLeft(find.text('Second synopsis')).dy),
-    );
-    expect(find.text('YOUR HISTORY'), findsOneWidget);
-    expect(find.text('ACTIONS'), findsOneWidget);
-    expect(find.text('CHARACTERISTICS'), findsOneWidget);
+      final tabs = find.byType(TabBar);
+      expect(
+        tester.widget<TabBar>(tabs).indicatorSize,
+        TabBarIndicatorSize.label,
+      );
+      final tabLabels = [
+        for (final label in [
+          'Overview',
+          'Gallery',
+          'Related',
+          'Recommendations',
+        ])
+          find.descendant(of: tabs, matching: find.text(label)),
+      ];
+      expect(
+        tabLabels.map((tab) => tester.getCenter(tab).dy).toSet().length,
+        1,
+      );
+      expect(
+        tester.getCenter(tabLabels.last).dx,
+        greaterThan(tester.getCenter(tabLabels.first).dx),
+      );
+      expect(
+        tester.getTopLeft(tabs).dy,
+        greaterThan(tester.getBottomLeft(characteristics).dy),
+      );
+      expect(find.text('YOUR HISTORY'), findsOneWidget);
+      expect(find.text('ACTIONS'), findsOneWidget);
+      expect(find.text('DETAILS'), findsOneWidget);
 
-    final actions = find.byKey(const ValueKey('franchise-group-actions'));
-    final buttons = find.descendant(
-      of: actions,
-      matching: find.byType(TsundokuButton),
-    );
-    expect(buttons, findsNWidgets(2));
-    expect(
-      tester.getSize(buttons.first).width,
-      lessThan(tester.getSize(sidebar).width - 30),
-    );
+      final actions = find.byKey(const ValueKey('franchise-group-actions'));
+      final buttons = find.descendant(
+        of: actions,
+        matching: find.byType(TsundokuButton),
+      );
+      expect(buttons, findsNWidgets(2));
+      expect(
+        tester.getSize(buttons.first).width,
+        tester.getSize(actions).width,
+      );
+      expect(tester.getSize(buttons.last).width, tester.getSize(actions).width);
 
-    final grid = find.byKey(const ValueKey('franchise-staff-grid'));
-    final author = find.descendant(of: grid, matching: find.text('An Author'));
-    final artist = find.descendant(of: grid, matching: find.text('An Artist'));
-    final editor = find.descendant(of: grid, matching: find.text('An Editor'));
-    expect(author, findsOneWidget);
-    expect(tester.getTopLeft(author).dy, tester.getTopLeft(artist).dy);
-    expect(
-      tester.getTopLeft(artist).dx,
-      greaterThan(tester.getTopLeft(author).dx),
-    );
-    expect(tester.getTopLeft(editor).dx, tester.getTopLeft(author).dx);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TsundokuImage &&
-            (widget.src?.contains('default.jpg') ?? false),
-      ),
-      findsNothing,
-    );
+      final grid = find.byKey(const ValueKey('franchise-staff-grid'));
+      final author = find.descendant(
+        of: grid,
+        matching: find.text('An Author'),
+      );
+      final artist = find.descendant(
+        of: grid,
+        matching: find.text('An Artist'),
+      );
+      final editor = find.descendant(
+        of: grid,
+        matching: find.text('An Editor'),
+      );
+      expect(author, findsOneWidget);
+      expect(tester.getTopLeft(author).dy, tester.getTopLeft(artist).dy);
+      expect(
+        tester.getTopLeft(artist).dx,
+        greaterThan(tester.getTopLeft(author).dx),
+      );
+      expect(tester.getTopLeft(editor).dx, tester.getTopLeft(author).dx);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TsundokuImage &&
+              (widget.src?.contains('default.jpg') ?? false),
+        ),
+        findsNothing,
+      );
 
-    final sidebarTop = tester.getTopLeft(sidebar).dy;
-    final contentTop = tester.getTopLeft(content);
-    await tester.dragFrom(
-      contentTop + const Offset(300, 450),
-      const Offset(0, -250),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(sidebar).dy, sidebarTop);
-    expect(tester.getTopLeft(content).dy, lessThan(contentTop.dy));
-  });
+      final sidebarTop = tester.getTopLeft(sidebar).dy;
+      final contentTop = tester.getTopLeft(content);
+      expect(find.byType(TsundokuSmoothScrollView), findsOneWidget);
+      await tester.dragFrom(
+        contentTop + const Offset(300, 450),
+        const Offset(0, -250),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(sidebar).dy, lessThan(sidebarTop));
+      expect(tester.getTopLeft(content).dy, lessThan(contentTop.dy));
+      expect(
+        sidebarTop - tester.getTopLeft(sidebar).dy,
+        contentTop.dy - tester.getTopLeft(content).dy,
+      );
+    },
+  );
 
   testWidgets('stacks narrow detail and keeps a lone author left aligned', (
     tester,
@@ -317,7 +437,7 @@ void main() {
     expect(tester.getTopLeft(author).dx, tester.getTopLeft(grid).dx);
   });
 
-  testWidgets('cover, synopsis accordion, and per-member progress', (
+  testWidgets('switches cover and synopsis, and writes the member unit', (
     tester,
   ) async {
     final adapter = _GroupAdapter();
@@ -333,14 +453,19 @@ void main() {
 
     expect(find.text('Second synopsis'), findsOneWidget);
     expect(find.text('First synopsis'), findsNothing);
-    final expand = find.text('Expand all');
-    await tester.ensureVisible(expand);
-    await tester.tap(expand);
+    final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
+    await tester.ensureVisible(firstPart);
+    await tester.tap(firstPart);
     await tester.pumpAndSettle();
     expect(find.text('First synopsis'), findsOneWidget);
-    await tester.tap(find.text('Collapse all'));
-    await tester.pumpAndSettle();
     expect(find.text('Second synopsis'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Second synopsis'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('First synopsis')).dy,
+      lessThan(tester.getTopLeft(find.text('Second synopsis')).dy),
+    );
 
     expect(
       find.byKey(const ValueKey('franchise-progress-segment-book-1')),
@@ -356,7 +481,50 @@ void main() {
     await tester.tap(increase);
     await tester.pumpAndSettle();
     expect(adapter.progress, 31);
-    expect(find.text('31 / 150'), findsOneWidget);
+    final request = adapter.requests.lastWhere(
+      (request) => request.path.endsWith('/progress'),
+    );
+    expect(
+      (request.data is String
+          ? jsonDecode(request.data as String)
+          : request.data as Map)['bookUnit'],
+      'pages',
+    );
+    expect(find.text('31 / 150 pp.'), findsOneWidget);
+  });
+
+  testWidgets('rates by member and shares the personal record styles', (
+    tester,
+  ) async {
+    await _pumpGroup(tester, _GroupAdapter(mixedUnits: true));
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('100 / 100 pp.'), findsOneWidget);
+    expect(find.text('0 / 2 volumes'), findsOneWidget);
+    expect(find.textContaining('100 / 102'), findsNothing);
+    expect(find.text('GROUP AVERAGES'), findsOneWidget);
+    expect(find.text('8.5'), findsOneWidget);
+    expect(find.text('10.0'), findsWidgets);
+    expect(find.text('9.0'), findsWidgets);
+    final member = find.byKey(
+      const ValueKey('franchise-member-ratings-book-2'),
+    );
+    expect(
+      find.descendant(
+        of: member,
+        matching: find.text('RAWG 8.8 · Your score 8'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(DetailQuoteCard), findsNWidgets(2));
+    expect(find.byType(DetailNotesPanel), findsOneWidget);
+    expect(find.byType(DetailFileRow), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DetailFileRow),
+        matching: find.textContaining('First book ·'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -371,9 +539,14 @@ void main() {
       final relatedMembers = find.byKey(
         const ValueKey('franchise-related-members'),
       );
-      await tester.tap(
-        find.descendant(of: relatedMembers, matching: find.text('First book')),
+      final cards = find.descendant(
+        of: relatedMembers,
+        matching: find.byType(MediaCard),
       );
+      expect(cards, findsNWidgets(2));
+      expect(tester.getSize(cards.first).width, greaterThan(200));
+      await tester.ensureVisible(cards.first);
+      await tester.tap(cards.first);
       expect(opened, 'book-1');
 
       await tester.tap(find.text('Recommendations'));

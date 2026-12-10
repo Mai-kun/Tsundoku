@@ -1239,6 +1239,7 @@ class _Translations$franchise$ru extends Translations$franchise$en {
 	@override String get nextCover => 'Следующая обложка';
 	@override String get expandAll => 'Развернуть всё';
 	@override String get collapseAll => 'Свернуть всё';
+	@override String get allParts => 'Все';
 	@override String get characteristics => 'Характеристики';
 	@override String partCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
 		one: '${count} часть',
@@ -1262,6 +1263,8 @@ class _Translations$franchise$ru extends Translations$franchise$en {
 	@override String get cast => 'Актёры';
 	@override String get people => 'Авторы и команда';
 	@override String get ratings => 'Оценки';
+	@override String get averageRatings => 'Средние оценки группы';
+	@override String get memberRatings => 'Оценки по частям';
 	@override String get userAverage => 'Средняя личная оценка';
 	@override String get userOverride => 'Личная оценка группы';
 	@override String get addNote => 'Добавить заметку';
@@ -1290,9 +1293,12 @@ class _Translations$franchiseDialog$ru extends Translations$franchiseDialog$en {
 	@override String get groupTitle => 'Название группы';
 	@override String get searchItems => 'Поиск по библиотеке';
 	@override String get searchGroups => 'Поиск по группам';
+	@override String get recommendedMatches => 'Рекомендуемые совпадения';
+	@override String get allTitles => 'Все тайтлы';
 	@override String get noItems => 'Подходящих тайтлов без группы нет.';
 	@override String get noGroups => 'Подходящих групп нет.';
 	@override String get createGroup => 'Создать группу';
+	@override String createGroupWithCount({required int count}) => 'Создать группу (${count})';
 	@override String get addToGroup => 'Добавить в группу';
 	@override String get addMembers => 'Добавить тайтлы';
 	@override String get removeMember => 'Убрать из группы';
@@ -5614,6 +5620,7 @@ extension on TranslationsRu {
 			'franchise.nextCover' => 'Следующая обложка',
 			'franchise.expandAll' => 'Развернуть всё',
 			'franchise.collapseAll' => 'Свернуть всё',
+			'franchise.allParts' => 'Все',
 			'franchise.characteristics' => 'Характеристики',
 			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ),
 			'franchise.progressTitle' => 'Прогресс группы',
@@ -5632,6 +5639,8 @@ extension on TranslationsRu {
 			'franchise.cast' => 'Актёры',
 			'franchise.people' => 'Авторы и команда',
 			'franchise.ratings' => 'Оценки',
+			'franchise.averageRatings' => 'Средние оценки группы',
+			'franchise.memberRatings' => 'Оценки по частям',
 			'franchise.userAverage' => 'Средняя личная оценка',
 			'franchise.userOverride' => 'Личная оценка группы',
 			'franchise.addNote' => 'Добавить заметку',
@@ -5651,9 +5660,12 @@ extension on TranslationsRu {
 			'franchiseDialog.groupTitle' => 'Название группы',
 			'franchiseDialog.searchItems' => 'Поиск по библиотеке',
 			'franchiseDialog.searchGroups' => 'Поиск по группам',
+			'franchiseDialog.recommendedMatches' => 'Рекомендуемые совпадения',
+			'franchiseDialog.allTitles' => 'Все тайтлы',
 			'franchiseDialog.noItems' => 'Подходящих тайтлов без группы нет.',
 			'franchiseDialog.noGroups' => 'Подходящих групп нет.',
 			'franchiseDialog.createGroup' => 'Создать группу',
+			'franchiseDialog.createGroupWithCount' => ({required int count}) => 'Создать группу (${count})',
 			'franchiseDialog.addToGroup' => 'Добавить в группу',
 			'franchiseDialog.addMembers' => 'Добавить тайтлы',
 			'franchiseDialog.removeMember' => 'Убрать из группы',
@@ -5931,14 +5943,14 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.detectHint' => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.',
 			'importModal.mangalibAuth.detectNotFound' => 'Сессия не найдена. Войдите на сайте lib.social и повторите',
 			'importModal.mangalibAuth.detectTitle' => 'Авторизация MangaLib (SocialLib)',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.disconnectedToast' => 'Аккаунт MangaLib отключён',
 			'importModal.mangalibAuth.enterOtherId' => 'Ввести другой ID / ссылку',
 			'importModal.mangalibAuth.importNow' => 'Импортировать закладки',
 			'importModal.mangalibAuth.loginShort' => 'Войти',
 			'importModal.mangalibAuth.logout' => 'Выйти',
 			'importModal.mangalibAuth.manualTokenPlaceholder' => 'Bearer-токен SocialLib (eyJ…)',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.manualTokenSave' => 'Сохранить токен',
 			'importModal.mangalibAuth.manualTokenTitle' => 'Ввести токен вручную',
 			'importModal.mangalibAuth.oneClickHint' => 'Токен уже сохранён — закладки скачиваются напрямую с API SocialLib без браузера и Cloudflare.',
@@ -6445,14 +6457,14 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.scopes.jobs' => 'Фоновые задачи',
 			'settingsModal.apiTokens.scopes.lists' => 'Списки',
 			'settingsModal.apiTokens.scopes.media' => 'Медиатека',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.scopes.seasons' => 'Сезоны и серии',
 			'settingsModal.apiTokens.scopes.settings' => 'Настройки',
 			'settingsModal.apiTokens.scopes.system' => 'Система и логи',
 			'settingsModal.apiTokens.scopesLabel' => 'Разделы API',
 			'settingsModal.apiTokens.scopesValidationError' => 'Выберите хотя бы один раздел API.',
 			'settingsModal.apiTokens.selfLockoutAutoCreateButton' => 'Создать токен и привязать к профилю',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.selfLockoutBoundToast' => 'Токен создан и привязан к текущему профилю',
 			'settingsModal.apiTokens.selfLockoutConfirmOnlyButton' => 'Включить без привязки',
 			'settingsModal.apiTokens.selfLockoutDesc' => 'В текущем профиле подключения ещё не задан API-токен. Если включить режим «Всегда» без токена, интерфейс потеряет доступ к серверу до ввода токена вручную.',
@@ -6959,14 +6971,14 @@ extension on TranslationsRu {
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Топ причин дропа',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Всего брошено: ${count}',
 			'stats.taste.emptyData' => 'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eraHint' => 'Десятилетия ваших любимых произведений (оценка 8+ или завершенные)',
 			'stats.taste.eraTitle' => 'Золотая эпоха',
 			'stats.taste.eras.1980s' => '1980-е',
 			'stats.taste.eras.1990s' => '1990-е',
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.2020s' => '2020-е',
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',

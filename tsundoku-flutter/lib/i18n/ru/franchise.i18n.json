@@ -10,6 +10,7 @@
   "nextCover": "Следующая обложка",
   "expandAll": "Развернуть всё",
   "collapseAll": "Свернуть всё",
+  "allParts": "Все",
   "characteristics": "Характеристики",
   "partCount(param=count)": {
     "one": "{count: num} часть",
@@ -33,6 +34,8 @@
   "cast": "Актёры",
   "people": "Авторы и команда",
   "ratings": "Оценки",
+  "averageRatings": "Средние оценки группы",
+  "memberRatings": "Оценки по частям",
   "userAverage": "Средняя личная оценка",
   "userOverride": "Личная оценка группы",
   "addNote": "Добавить заметку",

@@ -47,8 +47,8 @@ class ModalGeometry {
         );
       case ModalSize.quickSearch:
         return ModalGeometry(
-          maxWidth: 672,
-          maxHeight: (viewportHeight * .8).clamp(0, 400).toDouble(),
+          maxWidth: 720,
+          maxHeight: (viewportHeight - 32).clamp(0, 600).toDouble(),
           stretchColumn: true,
         );
       case ModalSize.xl:

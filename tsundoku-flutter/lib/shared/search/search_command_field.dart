@@ -23,6 +23,7 @@ class SearchCommandField extends ConsumerStatefulWidget {
     this.suffix,
     this.autofocus = false,
     this.clearable = false,
+    this.inlineCommands = false,
   });
 
   final TextEditingController controller;
@@ -35,6 +36,7 @@ class SearchCommandField extends ConsumerStatefulWidget {
   final Widget? suffix;
   final bool autofocus;
   final bool clearable;
+  final bool inlineCommands;
 
   @override
   ConsumerState<SearchCommandField> createState() => _SearchCommandFieldState();
@@ -77,46 +79,6 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     setState(() => _dismissed = false);
   }
 
-  ({String token, String query})? _draft(TextEditingValue value) {
-    final text = value.text.trimLeft();
-    if (!text.startsWith(r'\') && !text.startsWith('/')) return null;
-    final end = text.indexOf(RegExp(r'\s'));
-    if (end < 0) return (token: text, query: '');
-    final caret =
-        value.selection.extentOffset - (value.text.length - text.length);
-    if (caret > end || caret < 0) return null;
-    return (
-      token: text.substring(0, end),
-      query: text.substring(end).trimLeft(),
-    );
-  }
-
-  List<String> _suggestions(String token, Map<String, String> aliases) {
-    final segments = token.substring(1).toLowerCase().split('-');
-    final lead = segments.first;
-    final prefix = token[0];
-    if (segments.length == 1) {
-      return [
-        if (aliases.containsKey(lead)) '$prefix$lead',
-        for (final alias in aliases.keys)
-          if (alias != lead && alias.startsWith(lead)) '$prefix$alias',
-      ];
-    }
-    if (segments.length != 2 || !aliases.containsKey(lead)) return const [];
-    final category = searchCategoryTargets.contains(aliases[lead]);
-    final tail = segments.last;
-    return [
-      if (aliases.containsKey(tail) &&
-          searchCategoryTargets.contains(aliases[tail]) != category)
-        '$prefix$lead-$tail',
-      for (final entry in aliases.entries)
-        if (entry.key != tail &&
-            entry.key.startsWith(tail) &&
-            searchCategoryTargets.contains(entry.value) != category)
-          '$prefix$lead-${entry.key}',
-    ];
-  }
-
   void _emit(String text, {bool submit = false}) {
     final command = parseSearchCommand(text, ref.read(searchAliasesProvider));
     if (command.prefix != null) {
@@ -136,13 +98,14 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
       _dismissed = false;
       _highlighted = 0;
     });
-    final draft = _draft(widget.controller.value);
+    final draft = searchCommandDraft(widget.controller.value);
     if (draft != null &&
-        (_suggestions(
+        (searchCommandSuggestions(
               draft.token,
               ref.read(searchAliasesProvider),
             ).isNotEmpty ||
-            draft.token.length == 1)) {
+            draft.token.length == 1 ||
+            widget.inlineCommands)) {
       widget.onCommandDraft?.call();
       return;
     }
@@ -161,9 +124,9 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     }
     _focus.requestFocus();
     final existing = widget.controller.text;
-    if (_draft(widget.controller.value) == null) {
+    if (searchCommandDraft(widget.controller.value) == null) {
       widget.controller.value = TextEditingValue(
-        text: existing.isEmpty ? r'\' : '\\ $existing',
+        text: existing.isEmpty ? '/' : '/ $existing',
         selection: const TextSelection.collapsed(offset: 1),
       );
     }
@@ -224,13 +187,18 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     return ValueListenableBuilder(
       valueListenable: widget.controller,
       builder: (context, value, _) {
-        final draft = _draft(value);
-        final show = draft != null && _focus.hasFocus && !_dismissed;
+        final draft = searchCommandDraft(value);
+        final show =
+            !widget.inlineCommands &&
+            draft != null &&
+            _focus.hasFocus &&
+            !_dismissed;
         if (show != _portal.isShowing) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             final visible =
-                _draft(widget.controller.value) != null &&
+                !widget.inlineCommands &&
+                searchCommandDraft(widget.controller.value) != null &&
                 _focus.hasFocus &&
                 !_dismissed;
             if (visible && !_portal.isShowing) _portal.show();
@@ -238,8 +206,38 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
           });
         }
         final options = show
-            ? _suggestions(draft.token, aliases)
+            ? searchCommandSuggestions(draft.token, aliases)
             : const <String>[];
+        final field = TsundokuTextField(
+          controller: widget.controller,
+          focusNode: _focus,
+          autofocus: widget.autofocus,
+          placeholder: widget.placeholder,
+          prefixIcon: Icon(LucideIcons.search, size: 16, color: th.textMuted),
+          suffix: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ?widget.suffix,
+              if (widget.clearable && value.text.isNotEmpty)
+                _button(
+                  tooltip: t.settingsModal.sections.clearSearch,
+                  onPressed: () {
+                    widget.controller.clear();
+                    _emit('');
+                  },
+                  child: Icon(LucideIcons.x, size: 14, color: th.textMuted),
+                ),
+              _button(
+                tooltip: t.searchModal.commandHint,
+                onPressed: _showHint,
+                child: const SearchSlashKey(),
+              ),
+            ],
+          ),
+          onChanged: _onChanged,
+          onSubmitted: (text) => _emit(text, submit: true),
+        );
+        if (widget.inlineCommands) return field;
         return Focus(
           canRequestFocus: false,
           onKeyEvent: (_, event) =>
@@ -310,7 +308,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                _targetLabels(
+                                                searchCommandTargetLabels(
                                                   t,
                                                   command.mediaType,
                                                   command.source,
@@ -356,46 +354,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                   ),
                 ),
               ),
-              child: TsundokuTextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                autofocus: widget.autofocus,
-                placeholder: widget.placeholder,
-                prefixIcon: Icon(
-                  LucideIcons.search,
-                  size: 16,
-                  color: th.textMuted,
-                ),
-                suffix: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ?widget.suffix,
-                    if (widget.clearable && value.text.isNotEmpty)
-                      _button(
-                        tooltip: t.settingsModal.sections.clearSearch,
-                        onPressed: () {
-                          widget.controller.clear();
-                          _emit('');
-                        },
-                        child: Icon(
-                          LucideIcons.x,
-                          size: 14,
-                          color: th.textMuted,
-                        ),
-                      ),
-                    _button(
-                      tooltip: t.searchModal.commandHint,
-                      onPressed: _showHint,
-                      child: Text(
-                        r'\',
-                        style: TextStyle(fontSize: 14, color: th.textMuted),
-                      ),
-                    ),
-                  ],
-                ),
-                onChanged: _onChanged,
-                onSubmitted: (text) => _emit(text, submit: true),
-              ),
+              child: field,
             ),
           ),
         );
@@ -417,10 +376,40 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
   );
 }
 
+({String token, String query})? searchCommandDraft(TextEditingValue value) {
+  final text = value.text.trimLeft();
+  if (!text.startsWith(r'\') && !text.startsWith('/')) return null;
+  final end = text.indexOf(RegExp(r'\s'));
+  if (end < 0) return (token: text, query: '');
+  final caret =
+      value.selection.extentOffset - (value.text.length - text.length);
+  if (caret > end || caret < 0) return null;
+  return (token: text.substring(0, end), query: text.substring(end).trimLeft());
+}
+
+class SearchSlashKey extends StatelessWidget {
+  const SearchSlashKey({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Container(
+      alignment: Alignment.center,
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.borderSubtle),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text('/', style: TextStyle(fontSize: 12, color: theme.textMuted)),
+    );
+  }
+}
+
 String searchCategoryLabel(Translations t, String category) =>
     t['navigation.$category'] as String;
 
-Iterable<String> _targetLabels(
+Iterable<String> searchCommandTargetLabels(
   Translations t,
   String? category,
   String? source,

@@ -18,6 +18,19 @@
   "removeFilter": "Убрать фильтр «{name: String}»",
   "quickSearchTitle": "Быстрый поиск",
   "quickSearchExternal": "Поиск во внешних источниках",
+  "quickSearchRecent": "Недавняя активность",
+  "quickSearchShortcuts": "↑↓ выбор · Enter открыть · Tab команда · Esc закрыть",
+  "quickSearchNoCommands": "Подходящих команд нет",
+  "quickSearchMatched": "Также известно как {title: String}",
+  "quickSearchReading": "Читаю",
+  "quickSearchWatching": "Смотрю",
+  "quickSearchPlaying": "Играю",
+  "quickSearchParts(param=count)": {
+    "one": "{count: num} часть",
+    "few": "{count: num} части",
+    "many": "{count: num} частей",
+    "other": "{count: num} части"
+  },
   "offlineDatabaseName": "💾 {name: String} (Офлайн)",
   "countUnits": {
     "anime": "эп.",

@@ -3708,6 +3708,7 @@ class Translations$searchAliases$en {
 		'сериалы': 'tvshow',
 		'steam': 'steam',
 		'anilist': 'anilist',
+		'animelib': 'animelib',
 		'mangalib': 'mangalib',
 		'hentailib': 'hentailib',
 		'shikimori': 'shikimori',
@@ -3795,6 +3796,33 @@ class Translations$searchModal$en {
 
 	/// en: 'Search external sources'
 	String get quickSearchExternal => 'Search external sources';
+
+	/// en: 'Recent activity'
+	String get quickSearchRecent => 'Recent activity';
+
+	/// en: '↑↓ Select · Enter Open · Tab Command · Esc Close'
+	String get quickSearchShortcuts => '↑↓ Select · Enter Open · Tab Command · Esc Close';
+
+	/// en: 'No matching commands'
+	String get quickSearchNoCommands => 'No matching commands';
+
+	/// en: 'Also known as {title: String}'
+	String quickSearchMatched({required String title}) => 'Also known as ${title}';
+
+	/// en: 'Reading'
+	String get quickSearchReading => 'Reading';
+
+	/// en: 'Watching'
+	String get quickSearchWatching => 'Watching';
+
+	/// en: 'Playing'
+	String get quickSearchPlaying => 'Playing';
+
+	/// en: '(one) {{count: num} part} (other) {{count: num} parts}'
+	String quickSearchParts({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} part',
+		other: '${count} parts',
+	);
 
 	/// en: '💾 {name: String} (Offline)'
 	String offlineDatabaseName({required String name}) => '💾 ${name} (Offline)';
@@ -10837,6 +10865,7 @@ extension on Translations {
 			'searchAliases.defaults.сериалы' => 'tvshow',
 			'searchAliases.defaults.steam' => 'steam',
 			'searchAliases.defaults.anilist' => 'anilist',
+			'searchAliases.defaults.animelib' => 'animelib',
 			'searchAliases.defaults.mangalib' => 'mangalib',
 			'searchAliases.defaults.hentailib' => 'hentailib',
 			'searchAliases.defaults.shikimori' => 'shikimori',
@@ -10871,6 +10900,14 @@ extension on Translations {
 			'searchModal.removeFilter' => ({required String name}) => 'Remove ${name} filter',
 			'searchModal.quickSearchTitle' => 'Quick Search',
 			'searchModal.quickSearchExternal' => 'Search external sources',
+			'searchModal.quickSearchRecent' => 'Recent activity',
+			'searchModal.quickSearchShortcuts' => '↑↓ Select · Enter Open · Tab Command · Esc Close',
+			'searchModal.quickSearchNoCommands' => 'No matching commands',
+			'searchModal.quickSearchMatched' => ({required String title}) => 'Also known as ${title}',
+			'searchModal.quickSearchReading' => 'Reading',
+			'searchModal.quickSearchWatching' => 'Watching',
+			'searchModal.quickSearchPlaying' => 'Playing',
+			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ),
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Offline)',
 			'searchModal.countUnits.anime' => 'ep.',
 			'searchModal.countUnits.book' => 'pp.',
@@ -10948,6 +10985,8 @@ extension on Translations {
 			'serverConnect.addTsundokuServer' => 'Add Tsundoku server',
 			'serverConnect.serverAddressWithPort' => 'Server address (URL:port)',
 			'serverConnect.connectionSaved' => 'Connection saved',
+			_ => null,
+		} ?? switch (path) {
 			'serverConnect.activeServerUpdated' => 'The active server was updated.',
 			'serverConnect.serversAndConnections' => 'Servers and connections',
 			'serverConnect.serversAndConnectionsDescription' => 'Connect to a local or remote Tsundoku server. Switching clears the cache and loads the selected library immediately.',
@@ -10957,8 +10996,6 @@ extension on Translations {
 			'serverConnect.switchServer' => 'Switch',
 			'settings.storageApplying' => 'Restarting the server...',
 			'settings.storageConfirm' => 'Start',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageCustom' => 'Custom path',
 			'settings.storageDefault' => 'Default (System folder)',
 			'settings.storagePortable' => 'Near application (Portable mode)',
@@ -11462,6 +11499,8 @@ extension on Translations {
 			'stats.chapters' => 'Chapters read',
 			'stats.chaptersFormattedValue' => ({required String count}) => '${count} ch.',
 			'stats.chaptersShort' => 'ch.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.completed' => 'Completed',
 			'stats.completedInYear' => ({required num count}) => '${count} this year',
 			'stats.completedItems' => 'Completed',
@@ -11471,8 +11510,6 @@ extension on Translations {
 			'stats.episodes' => 'Episodes watched',
 			'stats.episodesFormattedValue' => ({required String count}) => '${count} ep.',
 			'stats.episodesShort' => 'ep.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.games' => 'Games',
 			'stats.gamesCompleted' => 'Games completed',
 			'stats.genreCategories.all' => 'All',

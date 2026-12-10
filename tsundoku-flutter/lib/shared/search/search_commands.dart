@@ -12,6 +12,7 @@ const searchCategoryTargets = {
 const searchSourceLabels = {
   'steam': 'Steam',
   'anilist': 'AniList',
+  'animelib': 'AnimeLib',
   'mangalib': 'MangaLib',
   'hentailib': 'HentaiLib',
   'shikimori': 'Shikimori',
@@ -24,6 +25,58 @@ const searchSourceLabels = {
   'mangadex': 'MangaDex',
   'mangaupdates': 'MangaUpdates',
 };
+
+// Matches the provider capabilities advertised by the server, including the
+// individual SocialLib sites. Used for suggestions even while offline.
+const _sourceCategories = {
+  'steam': {'game'},
+  'rawg': {'game'},
+  'anilist': {'anime', 'manga', 'book'},
+  'animelib': {'anime'},
+  'anixart': {'anime'},
+  'shikimori': {'anime', 'manga', 'book'},
+  'kitsu': {'anime', 'manga', 'book'},
+  'mangalib': {'manga'},
+  'hentailib': {'manga'},
+  'mangadex': {'manga'},
+  'mangaupdates': {'manga'},
+  'openlibrary': {'book'},
+  'livelib': {'book'},
+  'tmdb': {'movie', 'tvshow'},
+};
+
+List<String> searchCommandSuggestions(
+  String token,
+  Map<String, String> aliases,
+) {
+  final prefix = token[0];
+  final segments = token.substring(1).toLowerCase().split('-');
+  if (segments.length == 1) {
+    final lead = segments.single;
+    return [
+      if (aliases.containsKey(lead)) '$prefix$lead',
+      for (final alias in aliases.keys)
+        if (alias != lead && alias.startsWith(lead)) '$prefix$alias',
+    ];
+  }
+  if (segments.length != 2 || !aliases.containsKey(segments.first)) return [];
+
+  final [lead, tail] = segments;
+  final target = aliases[lead]!;
+  final isCategory = searchCategoryTargets.contains(target);
+  bool supports(String other) => isCategory
+      ? _sourceCategories[other]?.contains(target) == true
+      : _sourceCategories[target]?.contains(other) == true;
+  return [
+    if (aliases[tail] case final exact? when supports(exact))
+      '$prefix$lead-$tail',
+    for (final entry in aliases.entries)
+      if (entry.key != tail &&
+          entry.key.startsWith(tail) &&
+          supports(entry.value))
+        '$prefix$lead-${entry.key}',
+  ];
+}
 
 final defaultSearchAliases = Map<String, String>.unmodifiable(
   AppLocale.en.translations.searchAliases.defaults,
@@ -46,10 +99,7 @@ class SearchCommand {
 final _commandPattern = RegExp(r'^([\\/])([^\s]+)(?:\s+([\s\S]*))?$');
 final _invalidAliasChars = RegExp(r'[\s\\/\-]');
 
-SearchCommand parseSearchCommand(
-  String input, [
-  Map<String, String>? aliases,
-]) {
+SearchCommand parseSearchCommand(String input, [Map<String, String>? aliases]) {
   final text = input.trim();
   final match = _commandPattern.firstMatch(text);
   if (match == null) return SearchCommand(query: text);

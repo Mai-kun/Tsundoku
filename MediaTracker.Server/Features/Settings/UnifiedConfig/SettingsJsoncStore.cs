@@ -95,7 +95,7 @@ public sealed class SettingsJsoncStore(
     private static readonly HashSet<string> SearchAliasTargets = new(StringComparer.OrdinalIgnoreCase)
     {
         "game", "anime", "manga", "book", "movie", "tvshow",
-        "steam", "anilist", "mangalib", "hentailib", "shikimori", "anixart", "rawg",
+        "steam", "anilist", "animelib", "mangalib", "hentailib", "shikimori", "anixart", "rawg",
         "tmdb", "openlibrary", "livelib", "kitsu", "mangadex", "mangaupdates",
     };
 

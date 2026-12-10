@@ -331,6 +331,7 @@ class MediaItem {
   final String id;
   final MediaType type;
   final String title;
+  final String? matchedAlternativeTitle;
   final MediaStatus status;
   /// 1 while the background enrichment of a search hit is still filling this row in; 3 when it found ambiguous matches and parked the row for review.
   final SyncStatus? syncStatus;
@@ -417,6 +418,7 @@ class MediaItem {
     required this.id,
     required this.type,
     required this.title,
+    this.matchedAlternativeTitle,
     required this.status,
     required this.syncStatus,
     required this.score,
@@ -567,6 +569,7 @@ MediaItem copyWithFields({
       id: id ?? this.id,
       type: type ?? this.type,
       title: title ?? this.title,
+      matchedAlternativeTitle: matchedAlternativeTitle,
       status: status ?? this.status,
       syncStatus: syncStatus ?? this.syncStatus,
       score: score ?? this.score,
@@ -653,6 +656,7 @@ MediaItem copyWithFields({
         id: json['id'] as String,
         type: MediaType.fromWire(json['type'] as String),
         title: json['title'] as String,
+        matchedAlternativeTitle: _str(json['matchedAlternativeTitle']),
         status: MediaStatus.fromValue((json['status'] as num).toInt()),
         syncStatus: json['syncStatus'] == null
             ? null
@@ -734,6 +738,7 @@ MediaItem copyWithFields({
         'id': id,
         'type': type.wire,
         'title': title,
+        if (matchedAlternativeTitle != null) 'matchedAlternativeTitle': matchedAlternativeTitle,
         'status': status.value,
         'syncStatus': syncStatus?.value,
         'score': score,

@@ -1304,6 +1304,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
                     initialSource: _initialSearchSource,
                     byCreator: _initialSearchByCreator,
                     quickSearch: _quickSearchMode,
+                    onOpenLibraryItem: openDetail,
                     onOpenExternalSearch: openSearch,
                     onSearchCommandSettings: _openSearchCommandSettings,
                     onClose: () => setState(() => _isSearchOpen = false),

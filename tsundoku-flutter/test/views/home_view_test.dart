@@ -166,6 +166,11 @@ void main() {
   testWidgets('library search applies a category-only autocomplete command', (tester) async {
     await pumpHome(tester);
     final field = find.byType(TextField).first;
+    final hint = find.byTooltip('Команды поиска');
+    expect(find.descendant(of: hint, matching: find.text('/')), findsOneWidget);
+    await tester.tap(hint);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '/');
     await tester.enterText(field, '/anim');
     await tester.pumpAndSettle();
     await tester.tap(find.text('/anime'));

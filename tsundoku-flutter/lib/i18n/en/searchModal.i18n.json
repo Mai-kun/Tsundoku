@@ -18,6 +18,17 @@
   "removeFilter": "Remove {name: String} filter",
   "quickSearchTitle": "Quick Search",
   "quickSearchExternal": "Search external sources",
+  "quickSearchRecent": "Recent activity",
+  "quickSearchShortcuts": "↑↓ Select · Enter Open · Tab Command · Esc Close",
+  "quickSearchNoCommands": "No matching commands",
+  "quickSearchMatched": "Also known as {title: String}",
+  "quickSearchReading": "Reading",
+  "quickSearchWatching": "Watching",
+  "quickSearchPlaying": "Playing",
+  "quickSearchParts(param=count)": {
+    "one": "{count: num} part",
+    "other": "{count: num} parts"
+  },
   "offlineDatabaseName": "💾 {name: String} (Offline)",
   "countUnits": {
     "anime": "ep.",

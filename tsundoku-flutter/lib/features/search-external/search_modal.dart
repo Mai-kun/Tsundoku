@@ -28,6 +28,7 @@ import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../../shared/utils/ui_settings.dart';
 import '../../widgets/media-detail/external_detail_modal.dart';
+import 'quick_search_palette.dart';
 
 const List<String> kSearchCategories = [
   'all',
@@ -152,6 +153,7 @@ class SearchModal extends ConsumerStatefulWidget {
   final void Function(MediaItem media) onMediaAdded;
   final void Function(String id)? onMediaRemoved;
   final void Function(String id)? onNavigateToMedia;
+  final ValueChanged<MediaItem>? onOpenLibraryItem;
   final ValueChanged<SearchCommand>? onOpenExternalSearch;
   final VoidCallback? onSearchCommandSettings;
   final int debounceMs;
@@ -168,6 +170,7 @@ class SearchModal extends ConsumerStatefulWidget {
     required this.onMediaAdded,
     this.onMediaRemoved,
     this.onNavigateToMedia,
+    this.onOpenLibraryItem,
     this.onOpenExternalSearch,
     this.onSearchCommandSettings,
     this.debounceMs = kSearchDebounceMs,
@@ -229,7 +232,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _queryController = TextEditingController();
     _resetQuery();
 
-    if (widget.isOpen) {
+    if (widget.isOpen && !widget.quickSearch) {
       _initModal();
     }
   }
@@ -241,7 +244,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
         (!oldWidget.isOpen || oldWidget.quickSearch != widget.quickSearch)) {
       _resetQuery();
       _previewItem = null;
-      _initModal();
+      if (!widget.quickSearch) _initModal();
     }
   }
 
@@ -285,10 +288,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
         _searchFocusNode.requestFocus();
       }
     });
-    if (widget.quickSearch) {
-      _triggerSearch(immediate: true);
-      return;
-    }
     final api = ref.read(apiClientProvider);
 
     final sources = api.getSources(forceRefresh: true).catchError((_) => <SourceInfo>[]);
@@ -690,7 +689,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   bool get _hasLibraryFilters => _activeType != 'all' || _selectedSource.isNotEmpty;
 
   bool _canSearchLibrary(String query) => _hasLibraryFilters ||
-      (widget.quickSearch ? query.isNotEmpty : query.length >= kMinQueryLength);
+      query.length >= kMinQueryLength;
 
   void _updateQuery(SearchCommand command, {bool immediate = false}) {
     setState(() {
@@ -699,15 +698,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _selectedSource = command.source ?? _selectedSource;
     });
     _triggerSearch(immediate: immediate || command.prefix != null);
-  }
-
-  void _openExternalSearch() {
-    final command = parseSearchCommand(_queryController.text, ref.read(searchAliasesProvider));
-    widget.onOpenExternalSearch?.call(SearchCommand(
-      query: command.query,
-      mediaType: command.mediaType ?? (_activeType == 'all' ? null : _activeType),
-      source: command.source ?? (_selectedSource.isEmpty ? null : _selectedSource),
-    ));
   }
 
   void _triggerSearch({bool immediate = false, bool forceRefresh = false}) {
@@ -759,7 +749,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _loadingByCategory = {};
     });
 
-    if (widget.quickSearch || term.length < kMinQueryLength) {
+    if (term.length < kMinQueryLength) {
       await _searchLibrary(term, sequence);
       if (mounted && sequence == _requestSequence) {
         setState(() => _searching = false);
@@ -814,10 +804,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
       );
       if (!mounted || sequence != _requestSequence) return;
       setState(() => _libraryResults = items);
-    } catch (error) {
-      if (mounted && sequence == _requestSequence && widget.quickSearch) {
-        setState(() => _searchError = error);
-      }
+    } catch (_) {
+      // Library suggestions are optional during external search.
     }
   }
 
@@ -1197,6 +1185,29 @@ class SearchModalState extends ConsumerState<SearchModal> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isOpen) return const SizedBox.shrink();
+    if (widget.quickSearch) {
+      return QuickSearchPalette(
+        initial: SearchCommand(
+          query: _query,
+          mediaType: _activeType == 'all' ? null : _activeType,
+          source: _selectedSource.isEmpty ? null : _selectedSource,
+        ),
+        debounce: Duration(milliseconds: widget.debounceMs),
+        onClose: widget.onClose,
+        onOpenItem: widget.onOpenLibraryItem == null && widget.onNavigateToMedia == null
+            ? null
+            : (item) {
+                widget.onClose();
+                if (widget.onOpenLibraryItem case final open?) {
+                  open(item);
+                } else {
+                  widget.onNavigateToMedia?.call(item.id);
+                }
+              },
+        onOpenExternal: widget.onOpenExternalSearch,
+        onCommandSettings: widget.onSearchCommandSettings,
+      );
+    }
 
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
@@ -1223,7 +1234,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
             if (!handleEscape()) widget.onClose();
           },
           onClose: widget.onClose,
-          size: widget.quickSearch ? ModalSize.quickSearch : ModalSize.search,
+          size: ModalSize.search,
           contentPadding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1236,7 +1247,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   children: [
                     Expanded(
                       child: Text(
-                        widget.quickSearch ? t.searchModal.quickSearchTitle : t.searchModal.title,
+                        t.searchModal.title,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -1282,7 +1293,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
                               controller: _queryController,
                               focusNode: _searchFocusNode,
                               autofocus: true,
-                              clearable: widget.quickSearch,
                               onCommandSettings: widget.onSearchCommandSettings,
                               suffix: badge != null
                                   ? Container(
@@ -1310,15 +1320,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                       ),
                                     )
                                   : null,
-                              placeholder: widget.quickSearch
-                                  ? t.library.searchPlaceholder
-                                  : t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
+                              placeholder: t.searchModal.placeholder(category: (_labelForCategory(_activeType, t)).toLowerCase()),
                               onChanged: _updateQuery,
                               onSubmitted: (command) => _updateQuery(command, immediate: true),
                             ),
                           ),
                         ),
-                        if (!widget.quickSearch) ...[
                         const SizedBox(width: 8),
 
                         // Force refresh button
@@ -1410,7 +1417,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
                             _triggerSearch(immediate: true);
                           },
                         ),
-                        ],
                       ],
                     ),
 
@@ -1489,23 +1495,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 6, 16),
-                  child: widget.quickSearch
-                      ? _buildQuickSearchBody(t, locale, term)
-                      : _buildBody(t, locale, canSearch, disabledSources),
+                  child: _buildBody(t, locale, canSearch, disabledSources),
                 ),
               ),
-              if (widget.quickSearch && widget.onOpenExternalSearch != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: _openExternalSearch,
-                      icon: const Icon(LucideIcons.arrowUpRight, size: 15),
-                      label: Text(t.searchModal.quickSearchExternal),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1520,18 +1512,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
           ),
       ],
     );
-  }
-
-  Widget _buildQuickSearchBody(Translations t, Locale locale, String term) {
-    final th = TsundokuTheme.of(context);
-    if (_libraryResults.isNotEmpty) return _buildLibraryResults(t, th);
-    if (_searching) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final label = _searchError != null
-        ? _formatErrorMessage(_searchError, locale)
-        : _canSearchLibrary(term) ? t.searchModal.emptyTitle : t.searchModal.emptyQueryTitle;
-    return Center(child: Text(label, style: TextStyle(color: th.textMuted)));
   }
 
   Widget _buildPreviewActions(ExternalMedia item, Translations t) {

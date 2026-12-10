@@ -2029,6 +2029,19 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String removeFilter({required String name}) => 'Убрать фильтр «${name}»';
 	@override String get quickSearchTitle => 'Быстрый поиск';
 	@override String get quickSearchExternal => 'Поиск во внешних источниках';
+	@override String get quickSearchRecent => 'Недавняя активность';
+	@override String get quickSearchShortcuts => '↑↓ выбор · Enter открыть · Tab команда · Esc закрыть';
+	@override String get quickSearchNoCommands => 'Подходящих команд нет';
+	@override String quickSearchMatched({required String title}) => 'Также известно как ${title}';
+	@override String get quickSearchReading => 'Читаю';
+	@override String get quickSearchWatching => 'Смотрю';
+	@override String get quickSearchPlaying => 'Играю';
+	@override String quickSearchParts({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: '${count} часть',
+		few: '${count} части',
+		many: '${count} частей',
+		other: '${count} части',
+	);
 	@override String offlineDatabaseName({required String name}) => '💾 ${name} (Офлайн)';
 	@override late final _Translations$searchModal$countUnits$ru countUnits = _Translations$searchModal$countUnits$ru._(_root);
 
@@ -6399,6 +6412,14 @@ extension on TranslationsRu {
 			'searchModal.removeFilter' => ({required String name}) => 'Убрать фильтр «${name}»',
 			'searchModal.quickSearchTitle' => 'Быстрый поиск',
 			'searchModal.quickSearchExternal' => 'Поиск во внешних источниках',
+			'searchModal.quickSearchRecent' => 'Недавняя активность',
+			'searchModal.quickSearchShortcuts' => '↑↓ выбор · Enter открыть · Tab команда · Esc закрыть',
+			'searchModal.quickSearchNoCommands' => 'Подходящих команд нет',
+			'searchModal.quickSearchMatched' => ({required String title}) => 'Также известно как ${title}',
+			'searchModal.quickSearchReading' => 'Читаю',
+			'searchModal.quickSearchWatching' => 'Смотрю',
+			'searchModal.quickSearchPlaying' => 'Играю',
+			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ),
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Офлайн)',
 			'searchModal.countUnits.anime' => 'эп.',
 			'searchModal.countUnits.book' => 'стр.',
@@ -6511,6 +6532,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.expiresAt' => 'Истекает',
 			'settingsModal.apiTokens.expiresAtValue' => ({required String date}) => 'Истекает: ${date}',
 			'settingsModal.apiTokens.expiresInDaysLabel' => 'Срок действия (дней, опционально)',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.expiresInDaysPlaceholder' => 'Бессрочно',
 			'settingsModal.apiTokens.generateSubmit' => 'Сгенерировать',
 			'settingsModal.apiTokens.generating' => 'Генерация...',
@@ -6519,8 +6542,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.modalTitle' => 'Новый токен доступа',
 			'settingsModal.apiTokens.nameLabel' => 'Название токена',
 			'settingsModal.apiTokens.namePlaceholder' => 'Например: Home Assistant в гостиной',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.neverExpires' => 'Бессрочно',
 			'settingsModal.apiTokens.neverUsed' => 'Никогда',
 			'settingsModal.apiTokens.opDelete' => 'Удаление (DELETE)',
@@ -7025,6 +7046,8 @@ extension on TranslationsRu {
 			'stats.months.apr' => 'Апр',
 			'stats.months.aug' => 'Авг',
 			'stats.months.dec' => 'Дек',
+			_ => null,
+		} ?? switch (path) {
 			'stats.months.feb' => 'Фев',
 			'stats.months.jan' => 'Янв',
 			'stats.months.jul' => 'Июл',
@@ -7033,8 +7056,6 @@ extension on TranslationsRu {
 			'stats.months.may' => 'Май',
 			'stats.months.nov' => 'Ноя',
 			'stats.months.oct' => 'Окт',
-			_ => null,
-		} ?? switch (path) {
 			'stats.months.sep' => 'Сен',
 			'stats.more' => 'Больше',
 			'stats.movies' => 'Фильмы',

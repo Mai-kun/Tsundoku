@@ -2,6 +2,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/search/search_commands.dart';
 
 void main() {
+  test(
+    'suggests only compatible sources and categories for combined aliases',
+    () {
+      expect(
+        searchCommandSuggestions('/an-', defaultSearchAliases),
+        unorderedEquals([
+          '/an-anilist',
+          '/an-animelib',
+          '/an-shikimori',
+          '/an-anixart',
+          '/an-kitsu',
+        ]),
+      );
+      expect(
+        searchCommandSuggestions(r'\gm-', defaultSearchAliases),
+        unorderedEquals([r'\gm-steam', r'\gm-rawg']),
+      );
+      expect(
+        searchCommandSuggestions('/mg-', defaultSearchAliases),
+        containsAll([
+          '/mg-mangalib',
+          '/mg-hentailib',
+          '/mg-mangadex',
+          '/mg-mangaupdates',
+        ]),
+      );
+      expect(
+        searchCommandSuggestions('/steam-', {
+          'steam': 'steam',
+          'g': 'game',
+          'a': 'anime',
+        }),
+        ['/steam-g'],
+      );
+    },
+  );
   test('parses category and source commands with either prefix', () {
     final combined = parseSearchCommand(r'\GM-sTeaM   Hollow Knight');
     expect(combined.mediaType, 'game');

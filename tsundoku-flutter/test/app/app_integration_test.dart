@@ -810,9 +810,14 @@ void main() {
     expect(tester.widget<EditableText>(quickSearchField).controller.text, 'Hollow');
     expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
     expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
-    expect(adapter.searchRequests.single.path, '/api/media');
-    expect(adapter.searchRequests.single.queryParameters, containsPair('type', 'game'));
-    expect(adapter.searchRequests.single.queryParameters, containsPair('source', 'steam'));
+    expect(adapter.searchRequests, hasLength(2));
+    expect(adapter.searchRequests.map((r) => r.queryParameters['includeGroupMembers']),
+        unorderedEquals([false, true]));
+    for (final request in adapter.searchRequests) {
+      expect(request.path, '/api/media');
+      expect(request.queryParameters, containsPair('type', 'game'));
+      expect(request.queryParameters, containsPair('source', 'steam'));
+    }
 
     await tester.tap(find.text('Поиск во внешних источниках'));
     await tester.pumpAndSettle();

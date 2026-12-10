@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -166,8 +167,10 @@ Future<void> _pumpCalendarView(
   TsundokuApi? api,
   ValueChanged<String>? onOpenMedia,
   double width = 1200,
+  double height = 900,
+  DateTime? now,
 }) async {
-  tester.view.physicalSize = Size(width, 900);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -182,11 +185,7 @@ Future<void> _pumpCalendarView(
         home: Material(
           child: Stack(
             children: [
-              SingleChildScrollView(
-                child: CalendarView(
-                  onOpenMedia: onOpenMedia,
-                ),
-              ),
+              CalendarView(onOpenMedia: onOpenMedia, now: now),
               const ToastContainer(),
             ],
           ),
@@ -326,7 +325,7 @@ void main() {
 
   testWidgets('switches between Feed and Grid views and selects a date',
       (tester) async {
-    await _pumpCalendarView(tester);
+    await _pumpCalendarView(tester, height: 1040);
 
     // Find grid mode toggle button (LucideIcons.layoutGrid)
     final gridBtn = find.byIcon(LucideIcons.layoutGrid);
@@ -357,6 +356,113 @@ void main() {
     await tester.tap(feedBtn);
     await tester.pumpAndSettle();
     expect(find.text('Dandadan'), findsOneWidget);
+  });
+
+  testWidgets('month pins its grid and toolbar while only day events scroll', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 8, 31);
+    const date = '2026-08-31';
+    CalendarItemDto game(String title, CalendarEventKind kind) =>
+        CalendarItemDto(
+          mediaId: title,
+          title: title,
+          type: 'game',
+          kind: kind,
+          coverUrl: null,
+          currentProgress: null,
+          totalCount: null,
+          details: kind == CalendarEventKind.autoRefresh
+              ? 'раз в 10 дн.'
+              : null,
+          episodeNumber: null,
+          seasonNumber: null,
+          isAnime: false,
+        );
+    final api = _StubCalendarApi(
+      onGetBacklogDeadlines: () async => const [],
+      onGetCalendar: (_, _) async => CalendarScheduleDto(
+        from: date,
+        to: date,
+        days: [
+          CalendarDayDto(
+            date: date,
+            items: [
+              game('Legacy game check', CalendarEventKind.autoRefresh),
+              for (var i = 1; i <= 73; i++)
+                game('Game release $i', CalendarEventKind.release),
+            ],
+          ),
+        ],
+      ),
+    );
+    await _pumpCalendarView(tester, api: api, now: now);
+    expect(find.text('Legacy game check'), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+    await tester.pumpAndSettle();
+
+    final month = find.byKey(const ValueKey('calendar-month-grid'));
+    final events = find.byKey(const ValueKey('calendar-day-events'));
+    final dayScroll = find.descendant(
+      of: events,
+      matching: find.byType(Scrollable),
+    );
+    final scroll = tester.state<ScrollableState>(dayScroll).position;
+    final toolbar = find.byIcon(LucideIcons.layoutGrid);
+    final monday = find.text('ПН');
+    final lastDay = find.byKey(const ValueKey('calendar-day-$date'));
+    final firstRelease = find.descendant(
+      of: events,
+      matching: find.text('Game release 1'),
+    );
+    final toolbarRect = tester.getRect(toolbar);
+    final monthRect = tester.getRect(month);
+    final mondayRect = tester.getRect(monday);
+    final firstReleaseY = tester.getTopLeft(firstRelease).dy;
+    expect(find.byType(Scrollable), findsOneWidget);
+    expect(tester.widget<Scrollbar>(events).thickness, 4);
+    expect(lastDay.hitTestable(), findsOneWidget);
+    expect(find.text('73 события'), findsOneWidget);
+    expect(find.text('Legacy game check'), findsNothing);
+    expect(scroll.maxScrollExtent, greaterThan(0));
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(tester.getCenter(events)));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 340)));
+    await tester.pumpAndSettle();
+    expect(scroll.pixels, greaterThan(0));
+    expect(tester.getTopLeft(firstRelease).dy, lessThan(firstReleaseY));
+    expect(tester.getRect(toolbar), toolbarRect);
+    expect(tester.getRect(month), monthRect);
+    expect(tester.getRect(monday), mondayRect);
+    expect(find.text('73 события').hitTestable(), findsOneWidget);
+
+    final dayOffset = scroll.pixels;
+    await tester.drag(month, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(scroll.pixels, dayOffset);
+    expect(tester.getRect(month), monthRect);
+
+    tester.view.physicalSize = const Size(700, 600);
+    await tester.pumpAndSettle();
+    expect(lastDay.hitTestable(), findsOneWidget);
+    expect(find.byType(Scrollable), findsOneWidget);
+    expect(
+      tester.getRect(events).top,
+      greaterThan(tester.getRect(month).bottom),
+    );
+
+    await tester.tap(find.byIcon(LucideIcons.list));
+    await tester.pumpAndSettle();
+    final feed = find.byKey(const ValueKey('scroll-calendar'));
+    final feedScroll = find
+        .descendant(of: feed, matching: find.byType(Scrollable))
+        .first;
+    final feedPosition = tester.state<ScrollableState>(feedScroll).position;
+    await tester.drag(feed, const Offset(0, -340));
+    await tester.pumpAndSettle();
+    expect(feedPosition.pixels, greaterThan(0));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('auto-refresh button calls triggerAutoRefresh and shows toast',

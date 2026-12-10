@@ -1044,8 +1044,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         ),
       );
     } else if (viewKey == AppViews.calendar) {
-      inner = CalendarView(
+      return CalendarView(
         key: const ValueKey('calendar'),
+        feedScrollController: _controllerFor(viewKey),
+        padding: const EdgeInsets.all(24),
         onOpenMedia: (mediaId) => openDetailById(mediaId),
       );
     } else if (viewKey == AppViews.goals) {

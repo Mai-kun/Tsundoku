@@ -338,6 +338,24 @@ void main() {
     expect(find.textContaining('раз в 3'), findsOneWidget);
   });
 
+  testWidgets('games hide legacy update-check schedules and actions',
+      (tester) async {
+    await pumpSidebar(
+      tester,
+      media: media({
+        'type': 'game',
+        'title': 'Portal',
+        'releaseStatus': 'RELEASING',
+        'nextAutoRefreshAt': '2026-12-17T00:00:00Z',
+        'autoRefreshIntervalDays': 10,
+      }),
+    );
+
+    expect(find.text('Автообновление'), findsNothing);
+    expect(find.text('Проверить обновления'), findsNothing);
+    expect(find.textContaining('раз в 10'), findsNothing);
+  });
+
   testWidgets('hold-to-delete: кнопка в панели, тап-холд гейтится deleteBusy',
       (tester) async {
     await pumpSidebar(tester, media: media({}));

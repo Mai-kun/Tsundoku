@@ -46,6 +46,18 @@ class _StubAdapter implements HttpClientAdapter {
       Future<void>? cancelFuture) async {
     final path = options.path;
 
+    if (path == '/api/media/calendar') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'from': options.queryParameters['from'],
+          'to': options.queryParameters['to'],
+          'days': [],
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
+
     if (path.contains('/api/settings/storage')) {
       if (path.contains('/api/media/media-nav-1')) {
       return ResponseBody.fromString(
@@ -538,6 +550,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(CalendarView), findsOneWidget);
+    final calendar = find.byType(CalendarView);
+    await tester.tap(find.descendant(
+      of: calendar,
+      matching: find.byIcon(LucideIcons.layoutGrid),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
+    expect(find.ancestor(of: calendar, matching: find.byType(Scrollable)), findsNothing);
 
     // Navigate to Goals via Sidebar
     await tester.tap(find.text('Цели'));

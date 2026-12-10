@@ -1,6 +1,8 @@
 /// Calendar grid and upcoming feed for releases, episode schedules and backlog deadlines.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -17,6 +19,7 @@ import '../shared/ui/media_cover_placeholder.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
+import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/utils/swr_cache.dart';
 
 final _calendarDeadlinesSwrProvider =
@@ -27,11 +30,19 @@ final _calendarScheduleSwrProvider = Provider<SwrCache<CalendarScheduleDto>>(
 
 class CalendarView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenMedia;
+  final ScrollController? feedScrollController;
+  final EdgeInsetsGeometry padding;
 
   /// Fixed clock for deterministic goldens; defaults to the real current time.
   final DateTime? now;
 
-  const CalendarView({super.key, this.onOpenMedia, this.now});
+  const CalendarView({
+    super.key,
+    this.onOpenMedia,
+    this.now,
+    this.feedScrollController,
+    this.padding = EdgeInsets.zero,
+  });
 
   @override
   ConsumerState<CalendarView> createState() => _CalendarViewState();
@@ -57,6 +68,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   bool _isExportingIcs = false;
   Set<String> _checkingIds = const {};
   final Set<String> _brokenCovers = {};
+  final _dayScrollController = createTsundokuScrollController(
+    keepScrollOffset: false,
+  );
 
   int _fetchRequestId = 0;
 
@@ -72,6 +86,12 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     _loadBacklogDeadlines();
     _loadSchedule();
     _restoreCellMode();
+  }
+
+  @override
+  void dispose() {
+    _dayScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _restoreCellMode() async {
@@ -306,6 +326,10 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
   // ── Filters & Formatting ────────────────────────────────────────────────
   bool _matchesFilters(CalendarItemDto item) {
+    // Older servers can still return a scheduled check for a game.
+    if (item.type == 'game' && item.kind == CalendarEventKind.autoRefresh) {
+      return false;
+    }
     if (_kindFilter == 'no_auto_refresh') {
       if (item.kind == CalendarEventKind.autoRefresh) return false;
     } else if (_kindFilter == 'auto_refresh') {
@@ -656,33 +680,49 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final controls = _buildControlPanel(t, locale, tokens);
+    final Widget content;
+    if (_isLoading) {
+      content = _buildLoadingSkeleton(tokens);
+    } else if (_loadError != null) {
+      content = _buildErrorBox(t, locale, tokens);
+    } else if (_mode == 'grid') {
+      content = _buildGridMode(t, locale, tokens);
+    } else if (_visibleDays.isEmpty) {
+      content = _buildEmptyBox(t, tokens);
+    } else {
+      content = _buildFeedMode(t, locale, tokens);
+    }
+
+    if (_mode == 'grid') {
+      return Padding(
+        padding: widget.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            controls,
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
+
     final backlogItems = _uniqueBacklogItems;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // ── Backlog Deadlines (if any) ──────────────────────────────
-        if (backlogItems.isNotEmpty) ...[
-          _buildBacklogSection(backlogItems, t, locale, tokens),
-          const SizedBox(height: 24),
+    return SingleChildScrollView(
+      key: const ValueKey('scroll-calendar'),
+      controller: widget.feedScrollController,
+      padding: widget.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 24,
+        children: [
+          if (backlogItems.isNotEmpty)
+            _buildBacklogSection(backlogItems, t, locale, tokens),
+          controls,
+          content,
         ],
-
-        // ── Control Panel ───────────────────────────────────────────
-        _buildControlPanel(t, locale, tokens),
-        const SizedBox(height: 24),
-
-        // ── Content ─────────────────────────────────────────────────
-        if (_isLoading)
-          _buildLoadingSkeleton(tokens)
-        else if (_loadError != null)
-          _buildErrorBox(t, locale, tokens)
-        else if (_mode == 'feed' && _visibleDays.isEmpty)
-          _buildEmptyBox(t, tokens)
-        else if (_mode == 'grid')
-          _buildGridMode(t, locale, tokens)
-        else
-          _buildFeedMode(t, locale, tokens),
-      ],
+      ),
     );
   }
 
@@ -1244,177 +1284,211 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   Widget _buildGridMode(Translations t, Locale locale, TsundokuTheme tokens) {
     final cells = _computeGridCells();
     final weekdays = _weekdays(locale);
+    final itemsByDate = _itemsByDate;
     final selectedItems = _selectedDay != null
-        ? (_itemsByDate[_selectedDay!] ?? const <CalendarItemDto>[])
+        ? (itemsByDate[_selectedDay!] ?? const <CalendarItemDto>[])
         : const <CalendarItemDto>[];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 1000;
+        const columns = 7;
+        final gap = math.min(16.0, constraints.maxHeight);
+        final isDesktop = constraints.maxWidth >= 760;
+        final calendarHeight = isDesktop
+            ? constraints.maxHeight
+            : math.max(0.0, constraints.maxHeight - gap) * .55;
+        final weekdayHeight = math.min(32.0, calendarHeight / 5);
+        final weeks = cells.length ~/ columns;
+        final gridHeight = calendarHeight - weekdayHeight;
+        final rowGap = math.min(6.0, gridHeight / (weeks * 8));
+        final cellHeight = math.min(
+          136.0,
+          (gridHeight - rowGap * (weeks - 1)) / weeks,
+        );
+        final cellPadding = cellHeight >= 34 ? 5.0 : 1.0;
+        final dateHeight = (cellHeight - 2 * cellPadding - 4)
+            .clamp(0.0, 20.0)
+            .toDouble();
+        final previewCount = cellHeight >= 136 ? 2 : (cellHeight >= 84 ? 1 : 0);
 
-        final calendarSection = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Weekday headers
-            Row(
-              children: weekdays.map((day) {
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      day.toUpperCase(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF94A3B8),
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 6),
+        Widget buildCell(int index) {
+          final cell = cells[index];
+          final cellItems = itemsByDate[cell.date] ?? const [];
+          final isSelected = _selectedDay == cell.date;
+          final isToday = cell.date == _todayStr;
 
-            // Days grid (7 columns)
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: cells.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                crossAxisSpacing: 6,
-                mainAxisSpacing: 6,
-                mainAxisExtent: 136,
+          if (!cell.inMonth) {
+            return Container(
+              padding: EdgeInsets.all(cellPadding),
+              decoration: BoxDecoration(
+                color: const Color(0xFF12151C).withAlpha(51),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withAlpha(8)),
               ),
-              itemBuilder: (context, index) {
-                final cell = cells[index];
-                final cellItems = _itemsByDate[cell.date] ?? const [];
-                final isSelected = _selectedDay == cell.date;
-                final isToday = cell.date == _todayStr;
+              child: Text(
+                cell.dayOfMonth.toString(),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: tokens.textMuted.withAlpha(102),
+                ),
+              ),
+            );
+          }
 
-                if (!cell.inMonth) {
-                  return Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF12151C).withAlpha(51),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withAlpha(8)),
-                    ),
-                    child: Text(
-                      cell.dayOfMonth.toString(),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: tokens.textMuted.withAlpha(102),
-                      ),
-                    ),
-                  );
-                }
+          final visibleItems = cellItems.take(previewCount).toList();
+          final remaining = cellItems.length - visibleItems.length;
+          final dayNumber = Text(
+            cell.dayOfMonth.toString(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: isToday ? FontWeight.bold : FontWeight.w600,
+              color: isToday
+                  ? Colors.white
+                  : isSelected
+                  ? tokens.accentSoft
+                  : tokens.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
 
-                final visibleItems = cellItems.take(2).toList();
-
-                return InkWell(
-                  onTap: () => setState(() => _selectedDay = cell.date),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? tokens.accent.withAlpha(26)
-                          : cellItems.isNotEmpty
-                          ? Colors.white.withAlpha(8)
-                          : const Color(0xFF12151C).withAlpha(102),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isSelected
-                            ? tokens.accent.withAlpha(153)
-                            : cellItems.isNotEmpty
-                            ? Colors.white.withAlpha(26)
-                            : Colors.white.withAlpha(10),
-                        width: isSelected ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+          return InkWell(
+            key: ValueKey('calendar-day-${cell.date}'),
+            onTap: () => setState(() => _selectedDay = cell.date),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: EdgeInsets.all(cellPadding),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? tokens.accent.withAlpha(26)
+                    : cellItems.isNotEmpty
+                    ? Colors.white.withAlpha(8)
+                    : const Color(0xFF12151C).withAlpha(102),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isSelected
+                      ? tokens.accent.withAlpha(153)
+                      : cellItems.isNotEmpty
+                      ? Colors.white.withAlpha(26)
+                      : Colors.white.withAlpha(10),
+                  width: isSelected ? 2 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Top row of cell: Day number + overflow count
+                  SizedBox(
+                    height: dateHeight,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Top row of cell: Day number + overflow count
-                        SizedBox(
-                          height: 20,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              if (isToday)
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: tokens.accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    cell.dayOfMonth.toString(),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: isToday
+                                ? Container(
+                                    width: 20,
+                                    height: 20,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: tokens.accent,
+                                      shape: BoxShape.circle,
                                     ),
-                                  ),
-                                )
-                              else
-                                Text(
-                                  cell.dayOfMonth.toString(),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: isSelected
-                                        ? tokens.accentSoft
-                                        : tokens.textPrimary,
-                                  ),
-                                ),
-                              if (cellItems.length > 2)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: tokens.accent.withAlpha(38),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '+${cellItems.length - 2}',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      color: tokens.accentSoft,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
+                                    child: dayNumber,
+                                  )
+                                : dayNumber,
                           ),
                         ),
-                        if (visibleItems.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          for (var i = 0; i < visibleItems.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 4),
-                            _buildGridEventTile(
-                              visibleItems[i],
-                              t,
-                              tokens,
+                        if (remaining > 0)
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tokens.accent.withAlpha(38),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '+$remaining',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: tokens.accentSoft,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
-                        ],
+                          ),
                       ],
                     ),
                   ),
-                );
-              },
+                  if (visibleItems.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < visibleItems.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 4),
+                      _buildGridEventTile(visibleItems[i], t, tokens),
+                    ],
+                  ],
+                ],
+              ),
             ),
+          );
+        }
+
+        final calendarSection = Column(
+          key: const ValueKey('calendar-month-grid'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Weekday headers
+            SizedBox(
+              height: weekdayHeight,
+              child: Row(
+                spacing: 6,
+                children: [
+                  for (final day in weekdays)
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            day.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: tokens.textMuted,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            for (var week = 0; week < weeks; week++) ...[
+              if (week > 0) SizedBox(height: rowGap),
+              SizedBox(
+                height: cellHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 6,
+                  children: [
+                    for (var day = 0; day < columns; day++)
+                      Expanded(child: buildCell(week * columns + day)),
+                  ],
+                ),
+              ),
+            ],
           ],
         );
 
@@ -1504,20 +1578,44 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 const SizedBox(height: 16),
 
                 // Grouped items
-                if (selectedItems.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Text(
-                      t.views.calendarNoEventsOnDate,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                    ),
-                  )
-                else
-                  _buildGroupedDayItems(selectedItems, t, locale, tokens),
+                Expanded(
+                  child: selectedItems.isEmpty
+                      ? Center(
+                          child: Text(
+                            t.views.calendarNoEventsOnDate,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: tokens.textMuted,
+                            ),
+                          ),
+                        )
+                      : Scrollbar(
+                          key: const ValueKey('calendar-day-events'),
+                          controller: _dayScrollController,
+                          thickness: 4,
+                          radius: const Radius.circular(4),
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            child: TsundokuSmoothScrollView(
+                              key: ValueKey(_selectedDay),
+                              controller: _dayScrollController,
+                              padding: const EdgeInsetsDirectional.only(
+                                end: 12,
+                              ),
+                              child: _buildGroupedDayItems(
+                                selectedItems,
+                                t,
+                                locale,
+                                tokens,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
               ] else
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
+                Center(
                   child: Text(
                     t.views.calendarSelectDay,
                     textAlign: TextAlign.center,
@@ -1530,21 +1628,24 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
         if (isDesktop) {
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
             children: [
               Expanded(child: calendarSection),
-              const SizedBox(width: 20),
-              SizedBox(width: 340, child: selectedDayPanel),
+              SizedBox(
+                width: math.min(340.0, constraints.maxWidth * .42),
+                child: selectedDayPanel,
+              ),
             ],
           );
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
           children: [
-            calendarSection,
-            const SizedBox(height: 24),
-            selectedDayPanel,
+            SizedBox(height: calendarHeight, child: calendarSection),
+            Expanded(child: selectedDayPanel),
           ],
         );
       },
@@ -1918,18 +2019,19 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   }
 
   Widget _buildLoadingSkeleton(TsundokuTheme tokens) {
-    return Column(
-      children: List.generate(
-        4,
-        (i) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          height: 96,
-          decoration: BoxDecoration(
-            color: tokens.bgCard,
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+    final card = Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      height: 96,
+      decoration: BoxDecoration(
+        color: tokens.bgCard,
+        borderRadius: BorderRadius.circular(12),
       ),
+    );
+    return Column(
+      children: [
+        for (var i = 0; i < 4; i++)
+          if (_mode == 'grid') Flexible(child: card) else card,
+      ],
     );
   }
 

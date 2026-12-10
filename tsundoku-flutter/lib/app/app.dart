@@ -27,7 +27,8 @@ import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
 import '../shared/platform/app_icon.dart';
-import '../shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
+import '../shared/theme/tsundoku_theme.dart'
+    show TsundokuPalette, buildTsundokuTheme;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
@@ -932,7 +933,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(
+              24,
+              24,
+              TsundokuPalette.scrollbarContentInset,
+              24,
+            ),
             sliver: HomeView(
               key: const ValueKey('home'),
               selectedCategory: _activeCategory,

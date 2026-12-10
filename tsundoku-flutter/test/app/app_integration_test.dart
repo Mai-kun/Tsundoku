@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart' show SelectionArea;
+import 'package:material_ui/material_ui.dart' show ScrollbarTheme, SelectionArea;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/features/create-media/create_modal.dart';
@@ -448,6 +448,12 @@ void main() {
     expect(find.byType(HomeView), findsOneWidget);
     final library = tester.element(find.byType(HomeView));
     final toolbar = tester.element(find.byType(FilterBar));
+    final libraryPadding = tester.widget<SliverPadding>(find.ancestor(
+      of: find.byType(HomeView),
+      matching: find.byType(SliverPadding),
+    ));
+    final thickness = ScrollbarTheme.of(library).thickness!.resolve({})!;
+    expect(libraryPadding.padding.resolve(TextDirection.ltr).right - thickness, 20);
     for (final (label, category) in [('Аниме', 'anime'), ('Игры', 'game'), ('Главная', null)]) {
       await tester.tap(find.descendant(
         of: find.byType(Sidebar),

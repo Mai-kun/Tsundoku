@@ -883,7 +883,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thickness: const WidgetStatePropertyAll(
-          TsundokuPalette.scrollbarWidth / 2,
+          TsundokuPalette.scrollbarWidth,
         ),
         radius: const Radius.circular(999),
       ),
@@ -1163,7 +1163,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
               : ScrollbarTheme(
                   data: ScrollbarTheme.of(context).copyWith(
                     thickness: const WidgetStatePropertyAll(
-                      TsundokuPalette.scrollbarWidth / 2,
+                      TsundokuPalette.scrollbarWidth,
                     ),
                     radius: const Radius.circular(999),
                   ),

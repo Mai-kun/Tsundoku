@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../../shared/ui/tsundoku_scroll.dart';
 
 /// Keeps the sidebar in its own viewport when the detail columns fit side by side.
@@ -25,10 +28,14 @@ class DetailPageLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final sidebar = this.sidebar;
-      if (sidebar == null || constraints.maxWidth - padding.horizontal < 1024) {
+      final rightInset = math.max(
+        padding.right,
+        TsundokuPalette.scrollbarContentInset,
+      );
+      if (sidebar == null || constraints.maxWidth - padding.left - rightInset < 1024) {
         return TsundokuSmoothScrollView(
           controller: contentScrollController,
-          padding: padding,
+          padding: padding.copyWith(right: rightInset),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -43,11 +50,11 @@ class DetailPageLayout extends StatelessWidget {
 
       final bottomPadding = EdgeInsets.only(bottom: padding.bottom);
       return Padding(
-        padding: padding.copyWith(bottom: 0),
+        padding: padding.copyWith(bottom: 0, right: 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            header,
+            Padding(padding: EdgeInsets.only(right: rightInset), child: header),
             const SizedBox(height: 20),
             Expanded(
               child: Row(
@@ -68,7 +75,7 @@ class DetailPageLayout extends StatelessWidget {
                   Expanded(
                     child: TsundokuSmoothScrollView(
                       controller: contentScrollController,
-                      padding: bottomPadding,
+                      padding: bottomPadding.copyWith(right: rightInset),
                       child: content,
                     ),
                   ),

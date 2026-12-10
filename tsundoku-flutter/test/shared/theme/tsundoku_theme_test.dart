@@ -146,6 +146,9 @@ void main() {
         data.scrollbarTheme.thickness?.resolve(const <WidgetState>{}),
         TsundokuPalette.scrollbarWidth,
       );
+      expect(data.scrollbarTheme.trackVisibility?.resolve({}), isFalse);
+      expect(data.scrollbarTheme.trackVisibility?.resolve({WidgetState.hovered}), isTrue);
+      expect(data.scrollbarTheme.trackVisibility?.resolve({WidgetState.dragged}), isTrue);
     });
 
     test('input-поля на --color-field (bg-surface)', () {
@@ -166,7 +169,7 @@ void main() {
       expect(TsundokuPalette.radiusBox, 12.0);
       expect(TsundokuPalette.radiusField, 8.0);
       expect(TsundokuPalette.radiusSelector, 6.0);
-      expect(TsundokuPalette.thinScrollbarWidth, 6.0);
+      expect(TsundokuPalette.scrollbarWidth, 4.0);
       // ease-tap: cubic-bezier(0.2, 0, 0, 1).
       expect(TsundokuPalette.easeTap, const Cubic(0.2, 0, 0, 1));
       expect(TsundokuPalette.curveEnter, const Cubic(0.16, 1, 0.3, 1));

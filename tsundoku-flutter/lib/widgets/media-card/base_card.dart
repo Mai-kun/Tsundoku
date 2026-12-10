@@ -454,6 +454,40 @@ class _BaseCardState extends ConsumerState<BaseCard>
         widget.children,
       ],
     );
+    final footer = ColoredBox(
+      color: th.bgCanvas,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Stack(
+          children: [
+            if (useAnimatedHover)
+              AnimatedOpacity(
+                opacity: _hoverActive ? 0 : 1,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: passiveLayer,
+              )
+            else
+              passiveLayer,
+            if (resolvedHover != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  ignoring: !_hoverActive,
+                  child: AnimatedOpacity(
+                    opacity: _hoverActive ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: resolvedHover,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
 
     return MouseRegion(
       onEnter: (_) => _setPointerHover(true),
@@ -488,25 +522,22 @@ class _BaseCardState extends ConsumerState<BaseCard>
                 color: th.bgCanvas, // bg-canvas
                 borderRadius: borderRadius, // rounded-xl
                 border: Border.all(
-                  color: _hovered
-                      ? TsundokuTheme.of(context).borderHover
-                      : Colors.white.withAlpha(13),
+                  color: _focused
+                      ? th.accentSoft
+                      : _hovered
+                          ? th.borderHover
+                          : th.borderSubtle,
                 ),
-                boxShadow: [
-                  if (_focused)
-                    const BoxShadow(
-                      color: Color(0x4D6366F1), // focus-within:ring-2 ring-indigo-500/30
-                      spreadRadius: 2,
-                    ),
+                boxShadow: const [
                   // shadow-lg: 0 10px 15px -3px rgb(0 0 0/0.1),
                   //            0 4px 6px -4px rgb(0 0 0/0.1)
-                  const BoxShadow(
+                  BoxShadow(
                     color: Color(0x1A000000),
                     offset: Offset(0, 10),
                     blurRadius: 15,
                     spreadRadius: -3,
                   ),
-                  const BoxShadow(
+                  BoxShadow(
                     color: Color(0x1A000000),
                     offset: Offset(0, 4),
                     blurRadius: 6,
@@ -517,84 +548,36 @@ class _BaseCardState extends ConsumerState<BaseCard>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  MediaPoster(
-                    src: item.coverUrl != null
-                        ? proxiedExternalCoverUrl(item.coverUrl!)
-                        : null,
-                    alt: item.title,
-                    blurred: coverBlurred,
-                    cacheWidth: 360,
-                    syncing: item.syncStatus == SyncStatus.syncing,
-                    needsReview: item.syncStatus == SyncStatus.needsReview,
-                    badges: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MediaStatusBadge(
-                          id: 'status-${item.id}',
-                          status: item.status,
-                          onSelect: (next) =>
-                              unawaited(_buildStatus().changeStatus(next)),
-                        ),
-                        MediaScoreBadge(score: cardRating),
-                      ],
-                    ),
-                  ),
-
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      // px-3 pt-16 pb-2 (shifted down slightly vs pb-3); bg-gradient-to-t 3-stop.
-                      padding: const EdgeInsets.fromLTRB(12, 64, 12, 8),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          stops: [0.0, 0.5, 1.0],
-                          colors: [
-                            Color(0xF20D0F14), // from-[#0d0f14]/95
-                            Color(0x990D0F14), // via-[#0d0f14]/60
-                            Color(0x000D0F14), // to-transparent
-                          ],
-                        ),
-                      ),
-                      child: Stack(
-                        children: [
-                          if (useAnimatedHover)
-                            AnimatedOpacity(
-                              opacity: _hoverActive ? 0 : 1,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              child: passiveLayer,
-                            )
-                          else
-                            passiveLayer,
-                          if (resolvedHover != null)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                ignoring: !_hoverActive,
-                                // group-hover:pointer-events-auto
-                                child: useAnimatedHover
-                                    ? AnimatedOpacity(
-                                        opacity: _hoverActive ? 1 : 0,
-                                        duration:
-                                            const Duration(milliseconds: 180),
-                                        curve: Curves.easeOutCubic,
-                                        child: resolvedHover,
-                                      )
-                                    : Opacity(
-                                        opacity: 0,
-                                        child: resolvedHover,
-                                      ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: MediaPoster(
+                          src: item.coverUrl != null
+                              ? proxiedExternalCoverUrl(item.coverUrl!)
+                              : null,
+                          alt: item.title,
+                          blurred: coverBlurred,
+                          cacheWidth: 360,
+                          syncing: item.syncStatus == SyncStatus.syncing,
+                          needsReview: item.syncStatus == SyncStatus.needsReview,
+                          badges: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MediaStatusBadge(
+                                id: 'status-${item.id}',
+                                status: item.status,
+                                onSelect: (next) => unawaited(
+                                  _buildStatus().changeStatus(next),
+                                ),
                               ),
-                            ),
-                        ],
+                              MediaScoreBadge(score: cardRating),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      footer,
+                    ],
                   ),
 
                   // deleteError alert (role="alert").

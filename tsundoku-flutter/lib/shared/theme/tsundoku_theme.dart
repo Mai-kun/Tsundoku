@@ -67,8 +67,8 @@ abstract final class TsundokuPalette {
   static const Color scrollbarThumbHover = Color(0xFF39435C);
   static const Color thinScrollbarThumb = Color(0xFF39435C);
   static const Color thinScrollbarThumbHover = Color(0xFF4A5573);
-  static const double scrollbarWidth = 10.0;
-  static const double thinScrollbarWidth = 6.0;
+  static const double scrollbarWidth = 4;
+  static const double scrollbarContentInset = 24;
 
   /// `--ease-tap: cubic-bezier(0.2, 0, 0, 1)`.
   static const Cubic easeTap = Cubic(0.2, 0, 0, 1);
@@ -290,10 +290,13 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
     // `:focus-visible { outline: 2px solid var(--color-accent); }`.
     focusColor: tokens.accent,
 
-    // Standard scrollbar width. Compact scrollbars can override it locally.
     scrollbarTheme: ScrollbarThemeData(
       thickness: WidgetStatePropertyAll(TsundokuPalette.scrollbarWidth),
       thumbColor: const WidgetStatePropertyAll(TsundokuPalette.scrollbarThumb),
+      trackVisibility: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.dragged),
+      ),
       trackColor: WidgetStatePropertyAll(tokens.bgSurface),
       trackBorderColor: WidgetStatePropertyAll(tokens.bgSurface),
       radius: const Radius.circular(999),

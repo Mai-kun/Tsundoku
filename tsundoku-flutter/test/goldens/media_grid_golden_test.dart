@@ -23,7 +23,7 @@ void main() {
       });
 
   // 12 карточек (плоский режим < FLAT_LIMIT 15): timeHint-чипы, бейджи
-  // статуса/оценки, градиентные заголовки.
+  // статуса/оценки, непрозрачная панель заголовка.
   final grid = MediaGrid(
     items: List.generate(12, (i) => book('m$i', progress: 20 + i * 7)),
     timeBudget: 60,

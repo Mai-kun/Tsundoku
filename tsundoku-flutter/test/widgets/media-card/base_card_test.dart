@@ -119,6 +119,17 @@ void main() {
     deleteError = null;
   });
 
+  testWidgets('keeps the poster above the opaque footer', (tester) async {
+    await pumpCard(tester);
+
+    final poster = tester.getRect(find.byType(MediaPoster));
+    final footerContent = tester.getRect(find.byKey(const Key('passive')));
+    final card = tester.getRect(find.byType(BaseCard));
+
+    expect(poster.bottom, lessThanOrEqualTo(footerContent.top));
+    expect(poster.bottom, lessThan(card.bottom));
+  });
+
   testWidgets('рендерит пассивный слой, timeHint-чип, бейджи статуса/оценки',
       (tester) async {
     final item = bookItem();

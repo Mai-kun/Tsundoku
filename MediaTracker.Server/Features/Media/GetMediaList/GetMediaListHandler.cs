@@ -2,6 +2,7 @@ using System.Threading;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Settings;
@@ -82,7 +83,7 @@ public sealed class GetMediaListHandler(
                 ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false,
                 source: query.Source);
             var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
-            items = rows.Select(item => MediaResponseMapper.ToListDto(item, blurredSources)).ToArray();
+            items = rows.Select(item => ToListResult(item, blurredSources, query.Search)).ToArray();
             cache?.Set(key, items, TimeSpan.FromMinutes(10));
         }
         if (!includeCount) return (items, items.Count);
@@ -130,7 +131,7 @@ public sealed class GetMediaListHandler(
             if (item.FranchiseId is { } id && confirmedIds.Contains(id))
                 relevantFranchiseIds.Add(id);
             else
-                cards.Add(MediaResponseMapper.ToListDto(item, blurredSources));
+                cards.Add(ToListResult(item, blurredSources, query.Search));
         }
         if (relevantFranchiseIds.Count > 0)
         {
@@ -148,10 +149,23 @@ public sealed class GetMediaListHandler(
         }
 
         var visible = cards.Where(item => query.Status is null || item.Status == query.Status);
-        var sorted = SortCards(visible, query.SortBy,
+        var sorted = SortCards(visible, query.SortBy, query.Search,
             string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase)).ToArray();
         cache?.Set(key, sorted, TimeSpan.FromMinutes(10));
         return sorted;
+    }
+
+    private static MediaListDto ToListResult(MediaItem item, IReadOnlyList<string> blurredSources, string? search)
+    {
+        var dto = MediaResponseMapper.ToListDto(item, blurredSources);
+        if (string.IsNullOrWhiteSpace(search) || item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
+            return dto;
+
+        bool Matches(string? value) => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
+        var matched = Matches(item.OriginalTitle) ? item.OriginalTitle
+            : Matches(dto.RomajiTitle) ? dto.RomajiTitle
+            : MediaMetadataApplier.DeserializeAltTitles(item.AltTitles).FirstOrDefault(Matches);
+        return matched is null ? dto : dto with { MatchedAlternativeTitle = matched };
     }
 
     private static MediaListDto ToFranchiseCard(
@@ -217,10 +231,15 @@ public sealed class GetMediaListHandler(
         };
     }
 
-    private static IOrderedEnumerable<MediaListDto> SortCards(IEnumerable<MediaListDto> cards, string? sortBy, bool asc)
+    private static IOrderedEnumerable<MediaListDto> SortCards(IEnumerable<MediaListDto> cards, string? sortBy, string? search, bool asc)
     {
         return sortBy?.Trim().ToLowerInvariant() switch
         {
+            "searchrelevance" when !string.IsNullOrWhiteSpace(search) => cards
+                .OrderByDescending(item => item.IsGroup)
+                .ThenBy(item => string.Equals(item.Title, search, StringComparison.OrdinalIgnoreCase) ? 0
+                    : item.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                .ThenByDescending(item => item.CreatedAt).ThenBy(item => item.Id),
             "completedat" or "finishedat" => Order(cards,
                 item => item.CompletionSortDate ?? item.FinishedAt ?? item.SteamLastPlayedAt, asc),
             "score" or "userrating" => Order(cards, item => item.UserRating ?? item.Score, asc),

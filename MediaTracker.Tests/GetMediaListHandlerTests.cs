@@ -84,6 +84,25 @@ public class GetMediaListHandlerTests
     }
 
     [Fact]
+    public async Task Handler_ReturnsMatchedAlternateTitleOnlyForAlternateTitleMatches()
+    {
+        using var db = CreateContext();
+        db.MediaItems.AddRange(
+            new Movie { Title = "The Long Road", AltTitles = """["\u0414\u043e\u0440\u043e\u0433\u0430"]""" },
+            new Movie { Title = "Дорога домой", AltTitles = """["Дорога"]""" },
+            new Movie { Title = "Walk", OriginalTitle = "Ночная дорога" });
+        await db.SaveChangesAsync();
+
+        var handler = new GetMediaListHandler(db);
+        var (items, count) = await handler.HandleWithCountAsync(new GetMediaListQuery(Search: "дорога"), default);
+
+        count.Should().Be(3);
+        items.Should().ContainSingle(item => item.Title == "The Long Road").Which.MatchedAlternativeTitle.Should().Be("Дорога");
+        items.Should().ContainSingle(item => item.Title == "Walk").Which.MatchedAlternativeTitle.Should().Be("Ночная дорога");
+        items.Should().ContainSingle(item => item.Title == "Дорога домой").Which.MatchedAlternativeTitle.Should().BeNull();
+    }
+
+    [Fact]
     public async Task LoadMediaItems_ShouldSortByTitleAscendingAndDescending()
     {
         using var db = CreateContext();

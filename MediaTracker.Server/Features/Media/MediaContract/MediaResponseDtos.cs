@@ -18,6 +18,7 @@ public record MediaListDto
     public required string Type { get; init; }
 
     public required string Title { get; init; }
+    public string? MatchedAlternativeTitle { get; init; }
 
     public required MediaStatus Status { get; init; }
 

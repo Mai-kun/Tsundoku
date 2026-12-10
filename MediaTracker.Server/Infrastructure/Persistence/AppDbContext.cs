@@ -42,6 +42,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 && !string.IsNullOrEmpty(query)
                 && source.Contains(query, StringComparison.OrdinalIgnoreCase));
         _connection.CreateFunction(
+            "matches_media_alt_title",
+            (string? titles, string search) => titles is not null
+                && (titles.Contains(search, StringComparison.OrdinalIgnoreCase) || titles.Contains('\\'))
+                && MediaMetadataApplier.DeserializeAltTitles(titles).Any(
+                    title => title.Contains(search, StringComparison.OrdinalIgnoreCase)),
+            isDeterministic: true);
+        _connection.CreateFunction(
             "matches_media_source",
             (string? externalSource, string? linkedSourcesJson, string source) =>
                 (externalSource is not null && MediaMerger.NormalizeSourceIdentity(externalSource) == source)
@@ -416,7 +423,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         include ? reader.GetOrdinal(name) : -1;
 
     /// <summary>Pre-cached column ordinals for MediaItems rows.</summary>
-    internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true)
+    internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true, bool includeSearchTitles = false)
     {
         public readonly int Id = reader.GetOrdinal("Id");
         public readonly int Title = reader.GetOrdinal("Title");
@@ -461,7 +468,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int OriginalLanguage = reader.GetOrdinal("OriginalLanguage");
         public readonly int CountryOfOrigin = reader.GetOrdinal("CountryOfOrigin");
         public readonly int OriginalTitle = reader.GetOrdinal("OriginalTitle");
-        public readonly int AltTitles = OptionalOrdinal(reader, "AltTitles", includeDetailBlobs);
+        public readonly int AltTitles = OptionalOrdinal(reader, "AltTitles", includeDetailBlobs || includeSearchTitles);
         public readonly int Book_Format = reader.GetOrdinal("Book_Format");
         public readonly int Book_SeriesTitle = OptionalOrdinal(reader, "Book_SeriesTitle", includeDetailBlobs);
         public readonly int Isbn = OptionalOrdinal(reader, "Isbn", includeDetailBlobs);
@@ -765,7 +772,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         await EnsureSchemaAsync(ct);
 
         var cmd = conn.CreateCommand();
-        var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns;
+        var includeSearchTitles = !string.IsNullOrWhiteSpace(search);
+        var selectCols = includeDetailBlobs ? "m.*"
+            : includeSearchTitles ? $"{ListMediaItemColumns}, m.AltTitles" : ListMediaItemColumns;
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             FROM MediaItems m
@@ -840,7 +849,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             // stays searchable so grouping a title never hides it.
             sb.Append(" AND (contains_ci(m.Title, @search) = 1");
             sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.AltTitles, @search) = 1");
+            sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
             sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");
@@ -894,7 +903,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         var rows = new List<MediaItemRow>();
         var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
-        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs);
+        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs, includeSearchTitles);
         var franNameOrd = reader.GetOrdinal("FranchiseName");
         var franDescOrd = reader.GetOrdinal("FranchiseDescription");
         var franCoverOrd = reader.GetOrdinal("FranchiseCoverUrl");
@@ -1116,7 +1125,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         {
             sb.Append(" AND (contains_ci(m.Title, @search) = 1");
             sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.AltTitles, @search) = 1");
+            sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
             sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
             sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");

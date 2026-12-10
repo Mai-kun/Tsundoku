@@ -14,7 +14,7 @@
   "descending": "По убыванию",
   "ascending": "По возрастанию",
   "criteria": {
-    "completedAt": "Время завершения",
+    "completedAt": "Дата завершения",
     "title": "Название",
     "userRating": "Моя оценка",
     "releaseYear": "Год выхода",
@@ -22,7 +22,7 @@
     "progress": "Прогресс"
   },
   "shortCriteria": {
-    "completedAt": "Время прочтения",
+    "completedAt": "Дата завершения",
     "title": "Название",
     "userRating": "Оценка",
     "releaseYear": "Год",

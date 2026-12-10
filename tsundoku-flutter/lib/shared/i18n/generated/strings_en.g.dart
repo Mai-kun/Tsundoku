@@ -703,6 +703,18 @@ class Translations$contextMenu$en {
 	/// en: 'Copy title'
 	String get copyTitle => 'Copy title';
 
+	/// en: 'Cover blurred'
+	String get coverHidden => 'Cover blurred';
+
+	/// en: 'Hide cover (blur)'
+	String get hideCover => 'Hide cover (blur)';
+
+	/// en: 'Show cover'
+	String get showCover => 'Show cover';
+
+	/// en: 'Rating'
+	String get rating => 'Rating';
+
 	/// en: 'Link copied'
 	String get linkCopied => 'Link copied';
 
@@ -5629,6 +5641,24 @@ class Translations$detail$gameAchievements$en {
 	/// en: 'Mark all achievements'
 	String get markAllTooltip => 'Mark all achievements';
 
+	/// en: 'Sync'
+	String get sync => 'Sync';
+
+	/// en: 'Sync achievements from Steam'
+	String get syncTooltip => 'Sync achievements from Steam';
+
+	/// en: 'Steam achievements synced'
+	String get syncSuccess => 'Steam achievements synced';
+
+	/// en: 'Could not sync Steam achievements'
+	String get syncFailed => 'Could not sync Steam achievements';
+
+	/// en: 'Sync from Steam to load achievements.'
+	String get syncNotLoaded => 'Sync from Steam to load achievements.';
+
+	/// en: 'This game has no achievements on Steam.'
+	String get syncEmpty => 'This game has no achievements on Steam.';
+
 	/// en: 'Unlocked (click to lock)'
 	String get unlockedTooltip => 'Unlocked (click to lock)';
 
@@ -6753,6 +6783,15 @@ class Translations$settingsModal$appearance$en {
 
 	// Translations
 
+	/// en: 'Blur covers by source'
+	String get blurredCoverSources => 'Blur covers by source';
+
+	/// en: 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.'
+	String get blurredCoverSourcesDescription => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.';
+
+	/// en: 'Choose sources'
+	String get editBlurredCoverSources => 'Choose sources';
+
 	/// en: 'Choose the primary color palette and interface accents'
 	String get accentColorDescription => 'Choose the primary color palette and interface accents';
 
@@ -7652,8 +7691,8 @@ class Translations$sort$criteria$en {
 
 	// Translations
 
-	/// en: 'Completion time'
-	String get completedAt => 'Completion time';
+	/// en: 'Completion date'
+	String get completedAt => 'Completion date';
 
 	/// en: 'Title'
 	String get title => 'Title';
@@ -7679,8 +7718,8 @@ class Translations$sort$shortCriteria$en {
 
 	// Translations
 
-	/// en: 'Read time'
-	String get completedAt => 'Read time';
+	/// en: 'Completion date'
+	String get completedAt => 'Completion date';
 
 	/// en: 'Title'
 	String get title => 'Title';
@@ -9351,6 +9390,10 @@ extension on Translations {
 			'contextMenu.copyImage' => 'Copy image to clipboard',
 			'contextMenu.copyLink' => 'Copy link',
 			'contextMenu.copyTitle' => 'Copy title',
+			'contextMenu.coverHidden' => 'Cover blurred',
+			'contextMenu.hideCover' => 'Hide cover (blur)',
+			'contextMenu.showCover' => 'Show cover',
+			'contextMenu.rating' => 'Rating',
 			'contextMenu.linkCopied' => 'Link copied',
 			'contextMenu.openDataDir' => 'Open data folder',
 			'contextMenu.openInBrowser' => 'Open in browser (Zen)',
@@ -9628,6 +9671,12 @@ extension on Translations {
 			'detail.gameAchievements.clearAllTooltip' => 'Clear all achievements',
 			'detail.gameAchievements.markAll' => 'Mark all',
 			'detail.gameAchievements.markAllTooltip' => 'Mark all achievements',
+			'detail.gameAchievements.sync' => 'Sync',
+			'detail.gameAchievements.syncTooltip' => 'Sync achievements from Steam',
+			'detail.gameAchievements.syncSuccess' => 'Steam achievements synced',
+			'detail.gameAchievements.syncFailed' => 'Could not sync Steam achievements',
+			'detail.gameAchievements.syncNotLoaded' => 'Sync from Steam to load achievements.',
+			'detail.gameAchievements.syncEmpty' => 'This game has no achievements on Steam.',
 			'detail.gameAchievements.unlockedTooltip' => 'Unlocked (click to lock)',
 			'detail.gameAchievements.lockedTooltip' => 'Locked (click to unlock)',
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Page ${page} of ${totalPages} (showing ${visible} of ${total} achievements)',
@@ -9713,6 +9762,8 @@ extension on Translations {
 			'detail.previewModal.studio' => 'Studio / Network',
 			'detail.previewModal.year' => 'Year',
 			'detail.progressShort' => 'Progress',
+			_ => null,
+		} ?? switch (path) {
 			'detail.progressTitle' => 'Your progress',
 			'detail.progressUnsupported' => 'Progress is not tracked for this type.',
 			'detail.providerLabel' => 'Provider',
@@ -9723,8 +9774,6 @@ extension on Translations {
 			'detail.quotesDelete' => 'Delete',
 			'detail.quotesDeleteConfirmBtn' => 'Delete',
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
-			_ => null,
-		} ?? switch (path) {
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
@@ -10227,6 +10276,8 @@ extension on Translations {
 			'importModal.mangaLibSub' => 'Manga',
 			'importModal.mangalibAuth.authFailed' => 'Failed to open the MangaLib auth window',
 			'importModal.mangalibAuth.browserTimingHint' => 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.checking' => 'Checking the saved token…',
 			'importModal.mangalibAuth.connected' => 'Account connected',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Profile ${id}',
@@ -10237,8 +10288,6 @@ extension on Translations {
 			'importModal.mangalibAuth.detectFromBrowser' => 'Detect session from browser',
 			'importModal.mangalibAuth.detectHint' => 'We pick up the session from Zen Browser, Firefox or Chromium — the token never leaves this device.',
 			'importModal.mangalibAuth.detectNotFound' => 'No session found. Sign in at lib.social and try again',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.detectTitle' => 'MangaLib (SocialLib) authorization',
 			'importModal.mangalibAuth.disconnectedToast' => 'MangaLib account disconnected',
 			'importModal.mangalibAuth.enterOtherId' => 'Enter another ID / URL',
@@ -10741,6 +10790,8 @@ extension on Translations {
 			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
 			'settingsModal.apiTokens.revoking' => 'Revoking...',
 			'settingsModal.apiTokens.ruleAll' => 'All sections',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.ruleAllowList' => 'Selected only',
 			'settingsModal.apiTokens.ruleDenyList' => 'All except selected',
 			'settingsModal.apiTokens.saveChanges' => 'Save permissions',
@@ -10751,8 +10802,6 @@ extension on Translations {
 			'settingsModal.apiTokens.scopes.history' => 'History',
 			'settingsModal.apiTokens.scopes.jobs' => 'Background jobs',
 			'settingsModal.apiTokens.scopes.lists' => 'Lists',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.scopes.media' => 'Library',
 			'settingsModal.apiTokens.scopes.seasons' => 'Seasons & episodes',
 			'settingsModal.apiTokens.scopes.settings' => 'Settings',
@@ -10769,6 +10818,9 @@ extension on Translations {
 			'settingsModal.apiTokens.warningText' => 'Be sure to copy this token now. For security reasons, you will never be able to see it again!',
 			'settingsModal.apiTokens.warningTitle' => 'Warning!',
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Enter a valid number of days (a positive whole number).',
+			'settingsModal.appearance.blurredCoverSources' => 'Blur covers by source',
+			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.',
+			'settingsModal.appearance.editBlurredCoverSources' => 'Choose sources',
 			'settingsModal.appearance.accentColorDescription' => 'Choose the primary color palette and interface accents',
 			'settingsModal.appearance.accentColorTitle' => 'Accent color',
 			'settingsModal.appearance.appIconDescription' => 'Choose the icon for the app window or browser tab',
@@ -11116,13 +11168,13 @@ extension on Translations {
 			'sort.reset' => 'Reset',
 			'sort.descending' => 'Descending',
 			'sort.ascending' => 'Ascending',
-			'sort.criteria.completedAt' => 'Completion time',
+			'sort.criteria.completedAt' => 'Completion date',
 			'sort.criteria.title' => 'Title',
 			'sort.criteria.userRating' => 'My rating',
 			'sort.criteria.releaseYear' => 'Release year',
 			'sort.criteria.createdAt' => 'Date added',
 			'sort.criteria.progress' => 'Progress',
-			'sort.shortCriteria.completedAt' => 'Read time',
+			'sort.shortCriteria.completedAt' => 'Completion date',
 			'sort.shortCriteria.title' => 'Title',
 			'sort.shortCriteria.userRating' => 'Rating',
 			'sort.shortCriteria.releaseYear' => 'Year',
@@ -11252,6 +11304,8 @@ extension on Translations {
 			'stats.taste.dropAnalytics.lateDrop' => 'Near the end (>70%)',
 			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'Near the end (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'Midway (20–70%)',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'Midway (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Point of No Return',
 			'stats.taste.dropAnalytics.title' => 'Drop Analysis',
@@ -11265,8 +11319,6 @@ extension on Translations {
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
 			'stats.taste.eras.2020s' => '2020s',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',
 			'stats.taste.hiddenGemHint' => 'Your score towers over the world\'s',

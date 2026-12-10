@@ -93,6 +93,9 @@
     "invalidExpirationDays": "Enter a valid number of days (a positive whole number)."
   },
   "appearance": {
+    "blurredCoverSources": "Blur covers by source",
+    "blurredCoverSourcesDescription": "Covers from these sources are blurred by default. A title’s cover setting takes precedence.",
+    "editBlurredCoverSources": "Choose sources",
     "accentColorDescription": "Choose the primary color palette and interface accents",
     "accentColorTitle": "Accent color",
     "appIconDescription": "Choose the icon for the app window or browser tab",

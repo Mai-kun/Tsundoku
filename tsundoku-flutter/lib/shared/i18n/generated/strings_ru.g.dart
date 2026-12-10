@@ -453,6 +453,10 @@ class _Translations$contextMenu$ru extends Translations$contextMenu$en {
 	@override String get copyImage => 'Скопировать изображение в буфер';
 	@override String get copyLink => 'Скопировать ссылку';
 	@override String get copyTitle => 'Скопировать название';
+	@override String get coverHidden => 'Обложка скрыта';
+	@override String get hideCover => 'Скрыть обложку (Блюр)';
+	@override String get showCover => 'Показать обложку';
+	@override String get rating => 'Оценка';
 	@override String get linkCopied => 'Ссылка скопирована';
 	@override String get openDataDir => 'Открыть папку с данными (data)';
 	@override String get openInBrowser => 'Открыть в браузере (Zen)';
@@ -2989,6 +2993,12 @@ class _Translations$detail$gameAchievements$ru extends Translations$detail$gameA
 	@override String get clearAllTooltip => 'Снять отметки со всех достижений';
 	@override String get markAll => 'Отметить все';
 	@override String get markAllTooltip => 'Отметить все достижения';
+	@override String get sync => 'Обновить';
+	@override String get syncTooltip => 'Синхронизировать достижения со Steam';
+	@override String get syncSuccess => 'Достижения Steam синхронизированы';
+	@override String get syncFailed => 'Не удалось синхронизировать достижения Steam';
+	@override String get syncNotLoaded => 'Синхронизируйте достижения со Steam, чтобы загрузить их.';
+	@override String get syncEmpty => 'В Steam у этой игры нет достижений.';
 	@override String get unlockedTooltip => 'Получено (нажмите, чтобы снять)';
 	@override String get lockedTooltip => 'Не получено (нажмите, чтобы отметить)';
 	@override String pageSummary({required int page, required int totalPages, required int visible, required int total}) => 'Страница ${page} из ${totalPages} (показано ${visible} из ${total} достижений)';
@@ -3543,6 +3553,9 @@ class _Translations$settingsModal$appearance$ru extends Translations$settingsMod
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get blurredCoverSources => 'Скрывать (блюрить) обложки для источников';
+	@override String get blurredCoverSourcesDescription => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.';
+	@override String get editBlurredCoverSources => 'Выбрать источники';
 	@override String get accentColorDescription => 'Выбор основной цветовой палитры и акцентов интерфейса';
 	@override String get accentColorTitle => 'Акцентный цвет';
 	@override String get appIconDescription => 'Выберите иконку для окна приложения или вкладки браузера';
@@ -3972,7 +3985,7 @@ class _Translations$sort$criteria$ru extends Translations$sort$criteria$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
-	@override String get completedAt => 'Время завершения';
+	@override String get completedAt => 'Дата завершения';
 	@override String get title => 'Название';
 	@override String get userRating => 'Моя оценка';
 	@override String get releaseYear => 'Год выхода';
@@ -3987,7 +4000,7 @@ class _Translations$sort$shortCriteria$ru extends Translations$sort$shortCriteri
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
-	@override String get completedAt => 'Время прочтения';
+	@override String get completedAt => 'Дата завершения';
 	@override String get title => 'Название';
 	@override String get userRating => 'Оценка';
 	@override String get releaseYear => 'Год';
@@ -5051,6 +5064,10 @@ extension on TranslationsRu {
 			'contextMenu.copyImage' => 'Скопировать изображение в буфер',
 			'contextMenu.copyLink' => 'Скопировать ссылку',
 			'contextMenu.copyTitle' => 'Скопировать название',
+			'contextMenu.coverHidden' => 'Обложка скрыта',
+			'contextMenu.hideCover' => 'Скрыть обложку (Блюр)',
+			'contextMenu.showCover' => 'Показать обложку',
+			'contextMenu.rating' => 'Оценка',
 			'contextMenu.linkCopied' => 'Ссылка скопирована',
 			'contextMenu.openDataDir' => 'Открыть папку с данными (data)',
 			'contextMenu.openInBrowser' => 'Открыть в браузере (Zen)',
@@ -5328,6 +5345,12 @@ extension on TranslationsRu {
 			'detail.gameAchievements.clearAllTooltip' => 'Снять отметки со всех достижений',
 			'detail.gameAchievements.markAll' => 'Отметить все',
 			'detail.gameAchievements.markAllTooltip' => 'Отметить все достижения',
+			'detail.gameAchievements.sync' => 'Обновить',
+			'detail.gameAchievements.syncTooltip' => 'Синхронизировать достижения со Steam',
+			'detail.gameAchievements.syncSuccess' => 'Достижения Steam синхронизированы',
+			'detail.gameAchievements.syncFailed' => 'Не удалось синхронизировать достижения Steam',
+			'detail.gameAchievements.syncNotLoaded' => 'Синхронизируйте достижения со Steam, чтобы загрузить их.',
+			'detail.gameAchievements.syncEmpty' => 'В Steam у этой игры нет достижений.',
 			'detail.gameAchievements.unlockedTooltip' => 'Получено (нажмите, чтобы снять)',
 			'detail.gameAchievements.lockedTooltip' => 'Не получено (нажмите, чтобы отметить)',
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Страница ${page} из ${totalPages} (показано ${visible} из ${total} достижений)',
@@ -5413,6 +5436,8 @@ extension on TranslationsRu {
 			'detail.previewModal.studio' => 'Студия / Сеть',
 			'detail.previewModal.year' => 'Год',
 			'detail.progressShort' => 'Прогресс',
+			_ => null,
+		} ?? switch (path) {
 			'detail.progressTitle' => 'Ваш прогресс',
 			'detail.progressUnsupported' => 'Для этого типа прогресс не ведётся.',
 			'detail.providerLabel' => 'Провайдер',
@@ -5423,8 +5448,6 @@ extension on TranslationsRu {
 			'detail.quotesDelete' => 'Удалить',
 			'detail.quotesDeleteConfirmBtn' => 'Удалить',
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
-			_ => null,
-		} ?? switch (path) {
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
@@ -5927,6 +5950,8 @@ extension on TranslationsRu {
 			'importModal.mangaLibSub' => 'Манга',
 			'importModal.mangalibAuth.authFailed' => 'Не удалось открыть окно авторизации MangaLib',
 			'importModal.mangalibAuth.browserTimingHint' => 'Если вы только что вошли на сайте, подождите 10–15 секунд или обновите вкладку в Zen Browser, чтобы браузер сохранил сессию на диск.',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangalibAuth.checking' => 'Проверяем сохранённый токен…',
 			'importModal.mangalibAuth.connected' => 'Аккаунт подключен',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Профиль ${id}',
@@ -5937,8 +5962,6 @@ extension on TranslationsRu {
 			'importModal.mangalibAuth.detectFromBrowser' => 'Подхватить сессию из браузера',
 			'importModal.mangalibAuth.detectHint' => 'Подхватим сессию из Zen Browser, Firefox или Chromium — токен остаётся на этом устройстве.',
 			'importModal.mangalibAuth.detectNotFound' => 'Сессия не найдена. Войдите на сайте lib.social и повторите',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.detectTitle' => 'Авторизация MangaLib (SocialLib)',
 			'importModal.mangalibAuth.disconnectedToast' => 'Аккаунт MangaLib отключён',
 			'importModal.mangalibAuth.enterOtherId' => 'Ввести другой ID / ссылку',
@@ -6441,6 +6464,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.revokedToast' => 'Токен успешно отозван',
 			'settingsModal.apiTokens.revoking' => 'Отзыв...',
 			'settingsModal.apiTokens.ruleAll' => 'Все разделы',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.ruleAllowList' => 'Только выбранные',
 			'settingsModal.apiTokens.ruleDenyList' => 'Все, кроме выбранных',
 			'settingsModal.apiTokens.saveChanges' => 'Сохранить права',
@@ -6451,8 +6476,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.scopes.history' => 'История',
 			'settingsModal.apiTokens.scopes.jobs' => 'Фоновые задачи',
 			'settingsModal.apiTokens.scopes.lists' => 'Списки',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.scopes.media' => 'Медиатека',
 			'settingsModal.apiTokens.scopes.seasons' => 'Сезоны и серии',
 			'settingsModal.apiTokens.scopes.settings' => 'Настройки',
@@ -6469,6 +6492,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.warningText' => 'Обязательно скопируйте этот токен сейчас. В целях безопасности вы больше никогда не сможете его увидеть!',
 			'settingsModal.apiTokens.warningTitle' => 'Внимание!',
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Укажите допустимое количество дней (целое число больше нуля).',
+			'settingsModal.appearance.blurredCoverSources' => 'Скрывать (блюрить) обложки для источников',
+			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.',
+			'settingsModal.appearance.editBlurredCoverSources' => 'Выбрать источники',
 			'settingsModal.appearance.accentColorDescription' => 'Выбор основной цветовой палитры и акцентов интерфейса',
 			'settingsModal.appearance.accentColorTitle' => 'Акцентный цвет',
 			'settingsModal.appearance.appIconDescription' => 'Выберите иконку для окна приложения или вкладки браузера',
@@ -6816,13 +6842,13 @@ extension on TranslationsRu {
 			'sort.reset' => 'Сбросить',
 			'sort.descending' => 'По убыванию',
 			'sort.ascending' => 'По возрастанию',
-			'sort.criteria.completedAt' => 'Время завершения',
+			'sort.criteria.completedAt' => 'Дата завершения',
 			'sort.criteria.title' => 'Название',
 			'sort.criteria.userRating' => 'Моя оценка',
 			'sort.criteria.releaseYear' => 'Год выхода',
 			'sort.criteria.createdAt' => 'Дата добавления',
 			'sort.criteria.progress' => 'Прогресс',
-			'sort.shortCriteria.completedAt' => 'Время прочтения',
+			'sort.shortCriteria.completedAt' => 'Дата завершения',
 			'sort.shortCriteria.title' => 'Название',
 			'sort.shortCriteria.userRating' => 'Оценка',
 			'sort.shortCriteria.releaseYear' => 'Год',
@@ -6952,6 +6978,8 @@ extension on TranslationsRu {
 			'stats.taste.dropAnalytics.lateDrop' => 'В шаге от финала (>70%)',
 			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'В шаге от финала (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'В середине (20–70%)',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'В середине (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Точка невозврата',
 			'stats.taste.dropAnalytics.title' => 'Анатомия дропа',
@@ -6965,8 +6993,6 @@ extension on TranslationsRu {
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
 			'stats.taste.eras.2020s' => '2020-е',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',
 			'stats.taste.hiddenGemHint' => 'Ваша оценка заметно выше мировой',

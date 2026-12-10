@@ -14,7 +14,7 @@
   "descending": "Descending",
   "ascending": "Ascending",
   "criteria": {
-    "completedAt": "Completion time",
+    "completedAt": "Completion date",
     "title": "Title",
     "userRating": "My rating",
     "releaseYear": "Release year",
@@ -22,7 +22,7 @@
     "progress": "Progress"
   },
   "shortCriteria": {
-    "completedAt": "Read time",
+    "completedAt": "Completion date",
     "title": "Title",
     "userRating": "Rating",
     "releaseYear": "Year",

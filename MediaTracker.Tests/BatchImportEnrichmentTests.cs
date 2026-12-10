@@ -1190,6 +1190,42 @@ public class BatchImportEnrichmentTests : IDisposable
         LinkedSourceCatalog.GetFor(survived).Should().Contain(s => s.Source == "AniList" && s.ExternalId == "201733");
     }
 
+    [Theory]
+    [InlineData("100", true)]
+    [InlineData("200", false)]
+    [InlineData(null, true)]
+    public async Task MergeDuplicateHandler_PreservesSteamLastPlayedForMatchingAppId(string? existingSteamId, bool shouldTransfer)
+    {
+        await using var db = CreateDbContext();
+        var oldDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var newDate = oldDate.AddMonths(1);
+        var existing = new VideoGame
+        {
+            Title = "Existing game",
+            Platform = "PC",
+            ExternalSource = existingSteamId is null ? "RAWG" : "Steam",
+            ExternalId = existingSteamId ?? "999",
+            SteamLastPlayedAt = existingSteamId is null ? null : oldDate,
+        };
+        var duplicate = new VideoGame
+        {
+            Title = "Imported game",
+            Platform = "PC",
+            ExternalSource = "Steam",
+            ExternalId = "100",
+            SteamLastPlayedAt = newDate,
+        };
+        await db.InsertMediaItemAsync(existing);
+        await db.InsertMediaItemAsync(duplicate);
+
+        var handler = new MergeDuplicateHandler(db, new StubDeleteMediaHandler(db));
+        var result = await handler.HandleAsync(new MergeDuplicateCommand(existing.Id, duplicate.Id), default);
+
+        result.IsSuccess.Should().BeTrue();
+        var kept = (VideoGame)(await db.LoadMediaItemAsync(existing.Id))!;
+        kept.SteamLastPlayedAt.Should().Be(shouldTransfer ? newDate : oldDate);
+    }
+
     private sealed class StubDeleteMediaHandler(AppDbContext db) : IDeleteMediaHandler
     {
         public List<Guid> DeletedIds { get; } = [];

@@ -246,7 +246,7 @@ public sealed class AttachmentManager(
         imageStorage.DeleteGalleryImage(mediaId, removed.Id);
         await SaveAsync(item);
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     public async Task<Result<MediaDetailDto>> SetGalleryImageAsCoverAsync(Guid mediaId, string imgId, CancellationToken ct)
@@ -295,7 +295,7 @@ public sealed class AttachmentManager(
         await db.UpdateMediaItemAsync(item);
         MediaListCache.Invalidate();
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private async Task SaveAsync(MediaItem item)

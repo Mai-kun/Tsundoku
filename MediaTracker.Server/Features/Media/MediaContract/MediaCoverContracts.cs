@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
@@ -20,6 +21,14 @@ public sealed record MediaCoverItemDto(
 
 /// <summary>Body of POST /api/media/{id}/covers when the cover is added by URL.</summary>
 public sealed record AddCoverRequest(string Url, string? Source = null, bool SetAsActive = false);
+
+public sealed class SetCoverBlurRequest
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public bool? IsCoverBlurred { get; set { field = value; HasOverride = true; } }
+
+    internal bool HasOverride { get; private set; }
+}
 
 /// <summary>
 /// Reads and writes the <c>CoversJson</c> gallery column. Lives next to

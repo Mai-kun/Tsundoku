@@ -268,7 +268,7 @@ public sealed class ResolveMatchHandler(
                 logger),
             highPriority: true);
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 }
 
@@ -716,7 +716,7 @@ public sealed class MergeDuplicateHandler(
                 highPriority: true);
         }
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(existing));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, existing, ct));
     }
 
     /// <summary>
@@ -799,6 +799,13 @@ public sealed class MergeDuplicateHandler(
                 {
                     book.TotalChapters = dupBook.TotalChapters;
                 }
+                break;
+
+            case (VideoGame game, VideoGame dupGame) when dupGame.SteamLastPlayedAt is { } lastPlayed &&
+                (game.SteamLastPlayedAt is null || lastPlayed > game.SteamLastPlayedAt) &&
+                GameAchievementEnrichment.GetSteamAppId(dupGame) is { } appId &&
+                GameAchievementEnrichment.GetSteamAppId(game) == appId:
+                game.SteamLastPlayedAt = lastPlayed;
                 break;
         }
 

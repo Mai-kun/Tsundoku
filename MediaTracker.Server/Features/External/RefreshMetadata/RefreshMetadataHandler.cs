@@ -235,7 +235,7 @@ public sealed class RefreshMetadataHandler(
             highPriority: true,
             initialStep: "В очереди на обновление...");
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private static IReadOnlyList<string> BuildCandidateTitles(MediaItem item, IReadOnlyList<string> altTitles)

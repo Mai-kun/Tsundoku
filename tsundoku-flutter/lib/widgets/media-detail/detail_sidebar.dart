@@ -496,18 +496,20 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       );
     } else if (showCover) {
       coverArea = GestureDetector(
-        onTap: () {
-          final cover = media.coverUrl;
-          if (cover != null) {
-            ref
-                .read(lightboxProvider.notifier)
-                .openLightbox(
-                    proxiedExternalCoverUrl(fullSizeCoverUrl(cover)),
-                    media.title);
-          }
-        },
+        onTap: media.isCoverBlurred
+            ? null
+            : () {
+                final cover = media.coverUrl;
+                if (cover != null) {
+                  ref.read(lightboxProvider.notifier).openLightbox(
+                        proxiedExternalCoverUrl(fullSizeCoverUrl(cover)),
+                        media.title,
+                      );
+                }
+              },
         child: TsundokuImage(
           src: media.coverUrl,
+          blurred: media.isCoverBlurred,
           fit: BoxFit.cover,
           alignment: Alignment.topCenter, // object-top
           syncing: widget.syncing,

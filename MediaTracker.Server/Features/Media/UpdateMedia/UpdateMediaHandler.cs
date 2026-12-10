@@ -94,7 +94,7 @@ public sealed class UpdateMediaHandler(
         TasteProfileCalculator.InvalidateCache(cache);
         MediaListCache.Invalidate();
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private static void RecordEvents(

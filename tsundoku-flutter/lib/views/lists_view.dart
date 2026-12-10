@@ -457,7 +457,10 @@ class ListsViewState extends ConsumerState<ListsView> {
             color: l.color,
             itemsCount: nextItems.length,
             updatedAt: l.updatedAt,
-            previewCovers: nextItems.take(4).map((i) => i.coverUrl).toList(),
+            previewCovers: nextItems
+                .take(4)
+                .map((item) => item.isCoverBlurred ? null : item.coverUrl)
+                .toList(),
             isSmart: l.isSmart,
             smartQueryJson: l.smartQueryJson,
           )

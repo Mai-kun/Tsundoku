@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../i18n/index.dart';
+import '../theme/tsundoku_tokens.dart';
 import 'context_menu_controller.dart';
 import 'hold_to_delete.dart';
 import 'tsundoku_scroll.dart';
@@ -36,6 +37,9 @@ const Map<String, IconData> contextMenuIcons = <String, IconData>{
   'link': LucideIcons.link2,
   'refresh': LucideIcons.refreshCw,
   'dices': LucideIcons.dices,
+  'eye': LucideIcons.eye,
+  'eye-off': LucideIcons.eyeOff,
+  'star': LucideIcons.star,
 };
 
 IconData? getContextMenuIcon(String? name) =>
@@ -446,13 +450,55 @@ class _MenuPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (items.any((item) => item.kind == 'choice'))
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final item in items.where((item) => item.kind == 'choice'))
+                      _buildChoice(context, item),
+                  ],
+                ),
+              ),
             for (final item in items)
               if (item.kind == 'separator')
                 const _Separator()
-              else
+              else if (item.kind != 'choice')
                 _buildItem(item),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildChoice(BuildContext context, MenuItem item) {
+    final theme = TsundokuTheme.of(context);
+    return Semantics(
+      selected: item.selected,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(36, 30),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: item.selected ? theme.accentSoft : theme.textPrimary,
+          backgroundColor: item.selected
+              ? theme.accent.withValues(alpha: .24)
+              : theme.bgElevated,
+          overlayColor: theme.textMuted,
+          splashFactory: NoSplash.splashFactory,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+        onPressed: item.disabled ? null : () {
+          item.action?.call();
+          onClose();
+        },
+        child: Text(item.label ?? ''),
       ),
     );
   }
@@ -551,6 +597,7 @@ class _MenuItemButton extends StatelessWidget {
         child: InkWell(
           onTap: disabled ? null : onTap,
           hoverColor: hoverBg,
+          splashFactory: NoSplash.splashFactory,
           borderRadius: BorderRadius.circular(8),
           child: MouseRegion(
             cursor: disabled

@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
@@ -78,7 +79,8 @@ public sealed class GetMediaListHandler(
             var rows = await db.LoadMediaItemsAsync(
                 resolved.Type, query.Status, query.IsAnime, query.Search, query.SortBy, query.SortOrder,
                 ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false);
-            items = rows.Select(MediaResponseMapper.ToListDto).ToArray();
+            var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
+            items = rows.Select(item => MediaResponseMapper.ToListDto(item, blurredSources)).ToArray();
             cache?.Set(key, items, TimeSpan.FromMinutes(10));
         }
         if (!includeCount) return (items, items.Count);
@@ -119,12 +121,13 @@ public sealed class GetMediaListHandler(
         var confirmedIds = franchises.Select(franchise => franchise.Id).ToHashSet();
         var relevantFranchiseIds = new HashSet<Guid>();
         var cards = new List<MediaListDto>();
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
         foreach (var item in candidates)
         {
             if (item.FranchiseId is { } id && confirmedIds.Contains(id))
                 relevantFranchiseIds.Add(id);
             else
-                cards.Add(MediaResponseMapper.ToListDto(item));
+                cards.Add(MediaResponseMapper.ToListDto(item, blurredSources));
         }
         if (relevantFranchiseIds.Count > 0)
         {
@@ -136,7 +139,7 @@ public sealed class GetMediaListHandler(
             foreach (var franchise in franchises.Where(group => relevantFranchiseIds.Contains(group.Id)))
             {
                 var groupMembers = byFranchise[franchise.Id].ToArray();
-                if (groupMembers.Length > 0) cards.Add(ToFranchiseCard(franchise, groupMembers));
+                if (groupMembers.Length > 0) cards.Add(ToFranchiseCard(franchise, groupMembers, blurredSources));
             }
         }
 
@@ -147,9 +150,10 @@ public sealed class GetMediaListHandler(
         return sorted;
     }
 
-    private static MediaListDto ToFranchiseCard(Franchise franchise, IReadOnlyList<MediaItem> members)
+    private static MediaListDto ToFranchiseCard(
+        Franchise franchise, IReadOnlyList<MediaItem> members, IReadOnlyList<string> blurredSources)
     {
-        var summary = FranchiseAggregation.Summarize(franchise, members);
+        var summary = FranchiseAggregation.Summarize(franchise, members, blurredSources);
         var first = members[0];
         var anime = summary.MediaType == "anime";
         return new MediaListDto
@@ -167,6 +171,8 @@ public sealed class GetMediaListHandler(
             Status = summary.CompletionStatus,
             SyncStatus = SyncStatus.Ready,
             CoverUrl = summary.CoverUrl,
+            IsCoverBlurred = summary.IsCoverBlurred,
+            CoverMediaId = summary.CoverMediaId,
             CoverUrls = summary.CoverUrls,
             Genres = summary.Genres,
             Format = first is Book ? summary.Formats.FirstOrDefault() : null,
@@ -178,12 +184,15 @@ public sealed class GetMediaListHandler(
             StartedAt = summary.StartedAt,
             FinishedAt = summary.CompletedAt,
             CompletedAt = summary.CompletedAt,
+            CompletionSortDate = members.Max(member => member.FinishedAt),
+            SteamLastPlayedAt = members.Max(member => (member as VideoGame)?.SteamLastPlayedAt),
             LastActivityAt = summary.SortActivityDate,
             SortActivityDate = summary.SortActivityDate,
             CreatedAt = members.Min(member => member.CreatedAt),
             UpdatedAt = members.Max(member => member.UpdatedAt),
             Score = summary.UserRating is { } score ? (int)Math.Round(score, MidpointRounding.AwayFromZero) : null,
             UserRating = summary.UserRating,
+            UserRatingOverride = franchise.UserRatingOverride,
             SumCurrent = summary.SumCurrent,
             SumTotal = summary.SumTotal,
             CurrentPage = first is Book ? members.OfType<Book>().Sum(member => member.CurrentPage) : null,
@@ -208,7 +217,8 @@ public sealed class GetMediaListHandler(
     {
         return sortBy?.Trim().ToLowerInvariant() switch
         {
-            "completedat" or "finishedat" => Order(cards, item => item.FinishedAt ?? item.SortActivityDate ?? item.LastActivityAt, asc),
+            "completedat" or "finishedat" => Order(cards,
+                item => item.CompletionSortDate ?? item.FinishedAt ?? item.SteamLastPlayedAt, asc),
             "score" or "userrating" => Order(cards, item => item.UserRating ?? item.Score, asc),
             "releaseyear" => Order(cards, item => item.ReleaseYear is > 0 ? item.ReleaseYear : null, asc),
             "progress" => Order(cards, item => item.SumCurrent ?? item.CurrentChapter ?? item.CurrentPage ??

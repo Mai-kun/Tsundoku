@@ -53,6 +53,7 @@ import '../views/lists_view.dart';
 import '../views/media_detail_view.dart';
 import '../views/franchise_group_detail_view.dart';
 import '../shared/api/franchise_counting.dart';
+import '../shared/api/media_presentation.dart';
 import '../views/settings_view.dart';
 import '../views/show_seasons_view.dart';
 import '../views/stats_view.dart';
@@ -1078,7 +1079,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       return MediaDetailView(
         key: ValueKey('detail-$_selectedMediaId'),
         mediaId: _selectedMediaId!,
-        initialItem: _selectedMediaItem,
+        // History entries can retain cover flags from before a preference write.
+        initialItem: ref.read(mediaPresentationRevisionProvider) == 0
+            ? _selectedMediaItem
+            : null,
         refreshKey: _mediaRevision,
         scrollController: _detailScroll,
         onBack: _closeDetail,
@@ -1122,6 +1126,11 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     ref.listen(franchiseRevisionProvider, (_, _) {
+      ref.read(mediaDetailCacheProvider).clear();
+      mediaChanged();
+    });
+    ref.listen(mediaPresentationRevisionProvider, (_, _) {
+      homeCache.clear();
       ref.read(mediaDetailCacheProvider).clear();
       mediaChanged();
     });

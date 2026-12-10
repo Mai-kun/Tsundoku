@@ -905,7 +905,7 @@ class _ChoiceList extends ConsumerWidget {
                     color: theme.textMuted,
                   ),
                 )
-              : TsundokuImage(src: cover),
+              : TsundokuImage(src: cover, blurred: item.isCoverBlurred),
         ),
       ),
       title: Text(row.title, maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -390,7 +390,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     private const string ListMediaItemColumns = """
         m.Id, m.Title, m.Status, m.Score, m.StartedAt, m.FinishedAt, m.LastActivityAt,
-        m.DropReason, m.DropNotes, m.CoverUrl, m.SyncStatus, m.CreatedAt, m.UpdatedAt,
+        m.DropReason, m.DropNotes, m.CoverUrl, m.IsCoverBlurred, m.SyncStatus, m.CreatedAt, m.UpdatedAt,
         m.FranchiseId, m.FranchiseOrder, m.ExternalId, m.ExternalSource, m.ImportSource,
         m.ExternalRating, m.ExternalRatingVotes, m.NextAutoRefreshAt, m.AutoRefreshIntervalDays, m.LastAutoRefreshedAt,
         m.ReleaseDate, m.ReleaseYear, m.EndDate, m.WatchedOn, m.ReleaseStatus, m.OriginalLanguage,
@@ -400,7 +400,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         m.MediaType, m.Manga_Author, m.Manga_RomajiTitle, m.Manga_Format, m.CurrentVolume, m.Manga_TotalVolumes,
         m.Author, m.CurrentPage, m.TotalPages, m.CurrentChapter, m.TotalChapters, m.DurationMinutes, m.Director,
         m.Movie_IsAnime, m.Movie_Studio, m.Movie_RomajiTitle, m.Network, m.TvShow_IsAnime, m.TvShow_Studio,
-        m.TvShow_RomajiTitle, m.TvShow_EpisodeDurationMinutes, m.Platform, m.HoursPlayed, m.Studio
+        m.TvShow_RomajiTitle, m.TvShow_EpisodeDurationMinutes, m.Platform, m.HoursPlayed, m.SteamLastPlayedAt, m.Studio
         """;
 
     private static int OptionalOrdinal(DbDataReader reader, string name, bool include) =>
@@ -424,6 +424,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int Description = OptionalOrdinal(reader, "Description", includeDetailBlobs);
         public readonly int TrailerVideoId = OptionalOrdinal(reader, "TrailerVideoId", includeDetailBlobs);
         public readonly int CoverUrl = reader.GetOrdinal("CoverUrl");
+        public readonly int IsCoverBlurred = reader.GetOrdinal("IsCoverBlurred");
         public readonly int CoversJson = OptionalOrdinal(reader, "CoversJson", includeDetailBlobs);
         public readonly int AttachmentsJson = OptionalOrdinal(reader, "AttachmentsJson", includeDetailBlobs);
         public readonly int GalleryJson = OptionalOrdinal(reader, "GalleryJson", includeDetailBlobs);
@@ -494,6 +495,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int TvShow_EpisodeDurationMinutes = reader.GetOrdinal("TvShow_EpisodeDurationMinutes");
         public readonly int Platform = reader.GetOrdinal("Platform");
         public readonly int HoursPlayed = reader.GetOrdinal("HoursPlayed");
+        public readonly int SteamLastPlayedAt = reader.GetOrdinal("SteamLastPlayedAt");
         public readonly int Studio = reader.GetOrdinal("Studio");
     }
 
@@ -528,6 +530,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             Description = ReadOptionalString(reader, ordinals.Description),
             TrailerVideoId = ReadOptionalString(reader, ordinals.TrailerVideoId),
             CoverUrl = reader.IsDBNull(ordinals.CoverUrl) ? null : reader.GetString(ordinals.CoverUrl),
+            IsCoverBlurred = reader.IsDBNull(ordinals.IsCoverBlurred) ? null : reader.GetBoolean(ordinals.IsCoverBlurred),
             CoversJson = ReadOptionalString(reader, ordinals.CoversJson),
             AttachmentsJson = ReadOptionalString(reader, ordinals.AttachmentsJson),
             GalleryJson = ReadOptionalString(reader, ordinals.GalleryJson),
@@ -598,6 +601,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             TvShow_EpisodeDurationMinutes = reader.IsDBNull(ordinals.TvShow_EpisodeDurationMinutes) ? null : reader.GetInt32(ordinals.TvShow_EpisodeDurationMinutes),
             Platform = reader.IsDBNull(ordinals.Platform) ? null : reader.GetString(ordinals.Platform),
             HoursPlayed = reader.IsDBNull(ordinals.HoursPlayed) ? null : reader.GetInt32(ordinals.HoursPlayed),
+            SteamLastPlayedAt = ReadNullableDateTime(reader, ordinals.SteamLastPlayedAt) is { } lastPlayed
+                ? DateTime.SpecifyKind(lastPlayed, DateTimeKind.Utc) : null,
             Studio = reader.IsDBNull(ordinals.Studio) ? null : reader.GetString(ordinals.Studio),
         };
     }
@@ -840,10 +845,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
 
         var orderDir = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
+        const string completionDate = "COALESCE(m.FinishedAt, m.SteamLastPlayedAt)";
         var orderClause = sortBy?.Trim()?.ToLowerInvariant() switch
         {
             "completedat" or "finishedat" =>
-                $"CASE WHEN COALESCE(m.FinishedAt, m.LastActivityAt) IS NULL THEN 1 ELSE 0 END ASC, COALESCE(m.FinishedAt, m.LastActivityAt) {orderDir}, m.Title ASC",
+                $"{completionDate} IS NULL ASC, {completionDate} {orderDir}, m.Title ASC",
             "sortactivitydate" or "updatedat" =>
                 $"COALESCE(m.LastActivityAt, m.FinishedAt, m.UpdatedAt) {orderDir}, m.Title ASC",
             "searchrelevance" when !string.IsNullOrEmpty(search) =>
@@ -1183,7 +1189,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             """
             INSERT INTO MediaItems (
                 Id, Title, Status, Score, DetailedScoreJson, StartedAt, FinishedAt, LastActivityAt,
-                Notes, DropReason, DropNotes, QuotesJson, Description, TrailerVideoId, CoverUrl,
+                Notes, DropReason, DropNotes, QuotesJson, Description, TrailerVideoId, CoverUrl, IsCoverBlurred,
                 CoversJson, AttachmentsJson, GalleryJson, CreatorImageUrl, SyncStatus, CreatedAt, UpdatedAt, FranchiseId, FranchiseOrder,
                 ExternalId, ExternalSource, ImportSource, ExternalRating, ExternalRatingVotes,
                 ExternalRatingsJson, NextAutoRefreshAt, AutoRefreshIntervalDays, LastAutoRefreshedAt,
@@ -1199,10 +1205,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 Manga_Author, Manga_RomajiTitle, Manga_Format, CurrentVolume, Manga_TotalVolumes,
                 DurationMinutes, Director, Movie_IsAnime, Movie_Studio, Movie_RomajiTitle,
                 Network, TvShow_IsAnime, TvShow_Studio, TvShow_RomajiTitle, TvShow_EpisodeDurationMinutes,
-                Platform, HoursPlayed, Studio
+                Platform, HoursPlayed, SteamLastPlayedAt, Studio
             ) VALUES (
                 @Id, @Title, @Status, @Score, @DetailedScoreJson, @StartedAt, @FinishedAt, @LastActivityAt,
-                @Notes, @DropReason, @DropNotes, @QuotesJson, @Description, @TrailerVideoId, @CoverUrl,
+                @Notes, @DropReason, @DropNotes, @QuotesJson, @Description, @TrailerVideoId, @CoverUrl, @IsCoverBlurred,
                 @CoversJson, @AttachmentsJson, @GalleryJson, @CreatorImageUrl, @SyncStatus, @CreatedAt, @UpdatedAt, @FranchiseId, @FranchiseOrder,
                 @ExternalId, @ExternalSource, @ImportSource, @ExternalRating, @ExternalRatingVotes,
                 @ExternalRatingsJson, @NextAutoRefreshAt, @AutoRefreshIntervalDays, @LastAutoRefreshedAt,
@@ -1218,7 +1224,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 @Manga_Author, @Manga_RomajiTitle, @Manga_Format, @CurrentVolume, @Manga_TotalVolumes,
                 @DurationMinutes, @Director, @Movie_IsAnime, @Movie_Studio, @Movie_RomajiTitle,
                 @Network, @TvShow_IsAnime, @TvShow_Studio, @TvShow_RomajiTitle, @TvShow_EpisodeDurationMinutes,
-                @Platform, @HoursPlayed, @Studio
+                @Platform, @HoursPlayed, @SteamLastPlayedAt, @Studio
             );
             """,
             row);
@@ -1280,11 +1286,26 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 TvShow_RomajiTitle = @TvShow_RomajiTitle,
                 TvShow_EpisodeDurationMinutes = @TvShow_EpisodeDurationMinutes,
                 Platform = @Platform, HoursPlayed = @HoursPlayed, Studio = @Studio,
+                SteamLastPlayedAt = CASE
+                    WHEN SteamLastPlayedAt IS NULL OR @SteamLastPlayedAt > SteamLastPlayedAt THEN @SteamLastPlayedAt
+                    ELSE SteamLastPlayedAt END,
                 AltTitles = @AltTitles, Book_Format = @Book_Format, Book_SeriesTitle = @Book_SeriesTitle, Isbn = @Isbn
             WHERE Id = @Id;
             """,
             row);
         return result;
+    }
+
+    public async Task<bool> SetMediaCoverBlurAsync(Guid id, bool? isCoverBlurred, CancellationToken ct = default)
+    {
+        await EnsureSchemaAsync(ct);
+        using var cmd = Connection.CreateCommand();
+        // Metadata and progress writers can hold older item snapshots. Only this preference write
+        // updates the stored override, so those writes cannot inadvertently revert it.
+        cmd.CommandText = "UPDATE MediaItems SET IsCoverBlurred = @isCoverBlurred WHERE Id = @id;";
+        cmd.Parameters.AddWithValue("@id", id.ToString().ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@isCoverBlurred", (object?)isCoverBlurred ?? DBNull.Value);
+        return await cmd.ExecuteNonQueryAsync(ct) > 0;
     }
 
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>

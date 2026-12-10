@@ -2,7 +2,7 @@ using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Settings;
 
-public sealed record FranchiseCountingSettingsDto(string FranchiseCountingMode);
+public sealed record FranchiseCountingSettingsDto(string? FranchiseCountingMode = null, string[]? BlurredCoverSources = null);
 
 public static class FranchiseCountingSettings
 {

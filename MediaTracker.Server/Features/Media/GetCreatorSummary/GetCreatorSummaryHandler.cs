@@ -107,9 +107,10 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
 
         var take = Math.Min(8, candidates.Count);
         var others = new MediaListDto[take];
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
         for (var i = 0; i < take; i++)
         {
-            others[i] = MediaResponseMapper.ToListDto(candidates[i]);
+            others[i] = MediaResponseMapper.ToListDto(candidates[i], blurredSources);
         }
 
         return new CreatorSummaryDto(

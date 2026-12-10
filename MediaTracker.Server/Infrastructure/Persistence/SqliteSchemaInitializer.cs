@@ -24,8 +24,9 @@ public static class SqliteSchemaInitializer
     /// v4: same-category franchise metadata and review tables.
     /// v5: explicit franchise confirmation and detachment of legacy auto-groups.
     /// v6: durable timestamps for completed external relation checks.
+    /// v7: per-item cover blur overrides and Steam last-played timestamps.
     /// </summary>
-    private const int CurrentSchemaVersion = 6;
+    private const int CurrentSchemaVersion = 7;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
@@ -99,6 +100,13 @@ public static class SqliteSchemaInitializer
             }
         }
 
+        if (!existingColumns.Contains("IsCoverBlurred"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN IsCoverBlurred INTEGER NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
         if (!existingColumns.Contains("CoversJson"))
         {
             using var alterCmd = connection.CreateCommand();
@@ -166,6 +174,13 @@ public static class SqliteSchemaInitializer
         {
             using var alterCmd = connection.CreateCommand();
             alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN RelationsCheckedAt TEXT NULL;";
+            await alterCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (!existingColumns.Contains("SteamLastPlayedAt"))
+        {
+            using var alterCmd = connection.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE MediaItems ADD COLUMN SteamLastPlayedAt TEXT NULL;";
             await alterCmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -461,6 +476,7 @@ CREATE TABLE IF NOT EXISTS MediaItems (
     Description TEXT,
     TrailerVideoId TEXT,
     CoverUrl TEXT,
+    IsCoverBlurred INTEGER NULL,
     CoversJson TEXT NULL,
     AttachmentsJson TEXT NULL,
     GalleryJson TEXT NULL,
@@ -531,6 +547,7 @@ CREATE TABLE IF NOT EXISTS MediaItems (
     TvShow_EpisodeDurationMinutes INTEGER,
     Platform TEXT,
     HoursPlayed INTEGER,
+    SteamLastPlayedAt TEXT,
     Studio TEXT,
     CONSTRAINT FK_MediaItems_Franchises_FranchiseId FOREIGN KEY (FranchiseId) REFERENCES Franchises (Id) ON DELETE SET NULL
 );

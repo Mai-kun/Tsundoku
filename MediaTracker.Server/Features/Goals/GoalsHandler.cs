@@ -5,6 +5,7 @@ using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Lists;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Goals;
@@ -67,12 +68,13 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         }
 
         var completed = await LoadCompletedAsync(ct);
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
 
         var dtos = new List<GoalDto>(goals.Count);
         foreach (var goal in goals)
         {
             var matched = MatchGoal(goal, completed);
-            dtos.Add(ToDto(goal, matched));
+            dtos.Add(ToDto(goal, matched, blurredSources));
         }
 
         return Result<IReadOnlyList<GoalDto>>.Success(dtos);
@@ -108,7 +110,7 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
 
         // A brand-new goal starts at zero, but compute anyway so the response shape matches GET.
         var completed = await LoadCompletedAsync(ct);
-        return Result<GoalDto>.Success(ToDto(goal, MatchGoal(goal, completed)));
+        return Result<GoalDto>.Success(ToDto(goal, MatchGoal(goal, completed), await CoverBlurSettings.ReadAsync(db, ct)));
     }
 
     public async Task<Result> DeleteAsync(Guid id, CancellationToken ct)
@@ -181,12 +183,12 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         _ => true,
     };
 
-    private static GoalDto ToDto(Goal goal, List<MediaItem> matched)
+    private static GoalDto ToDto(Goal goal, List<MediaItem> matched, IReadOnlyList<string> blurredSources)
     {
         var previews = matched
             .OrderByDescending(item => item.FinishedAt ?? (item.Status == MediaStatus.Completed ? item.UpdatedAt : DateTime.MinValue))
             .Take(PreviewCount)
-            .Select(MediaResponseMapper.ToListDto)
+            .Select(item => MediaResponseMapper.ToListDto(item, blurredSources))
             .ToList();
 
         return new GoalDto(

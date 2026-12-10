@@ -24,6 +24,7 @@ using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
+using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -344,6 +345,22 @@ public static class MediaEndpoints
             .WithTags("Медиатека / Media")
             .WithSummary("Обновить метаданные тайтла")
             .WithDescription("Обновляет поля тайтла (название, оценка, личные заметки, цитаты, платформа, детальный рейтинг).");
+
+        group.MapPatch("/{id:guid}/cover-blur", async (
+                Guid id, SetCoverBlurRequest request, [FromServices] AppDbContext db, CancellationToken ct) =>
+            {
+                if (!request.HasOverride)
+                    return Results.BadRequest(new ApiErrorDetail("isCoverBlurred is required. Use null to inherit the source default."));
+
+                if (!await db.SetMediaCoverBlurAsync(id, request.IsCoverBlurred, ct))
+                    return Results.NotFound(new ApiErrorDetail($"Media item '{id}' was not found."));
+
+                MediaListCache.Invalidate();
+                return Results.NoContent();
+            })
+            .WithTags("Медиатека / Media")
+            .WithSummary("Размытие обложки тайтла")
+            .WithDescription("Значение null восстанавливает настройку источника.");
 
         group.MapPut("/{id:guid}/status", (
                 Guid id,

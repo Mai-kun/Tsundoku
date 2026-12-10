@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Xunit;
@@ -115,17 +116,60 @@ public class GetMediaListHandlerTests
         var desc = await db.LoadMediaItemsAsync(null, null, null, null, "completedAt", "desc", default);
         desc.Select(i => i.Title).Should().Equal(
             "Newer Completed",
-            "Active Reading",
             "Older Completed",
+            "Active Reading",
             "Alpha No Date",
             "Zeta No Date");
 
         var asc = await db.LoadMediaItemsAsync(null, null, null, null, "completedAt", "asc", default);
         asc.Select(i => i.Title).Should().Equal(
             "Older Completed",
-            "Active Reading",
             "Newer Completed",
+            "Active Reading",
             "Alpha No Date",
             "Zeta No Date");
+    }
+
+    [Fact]
+    public async Task CreatingAndEditingFranchises_ShouldSortByLatestMemberCompletion()
+    {
+        using var db = CreateContext();
+        var oldDate = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var middleDate = oldDate.AddYears(1);
+        var latestDate = middleDate.AddYears(1);
+        var first = new Movie { Title = "First", Status = MediaStatus.Completed, FinishedAt = oldDate };
+        var second = new Movie { Title = "Second", Status = MediaStatus.Completed, FinishedAt = latestDate };
+        var active = new Movie { Title = "Active", Status = MediaStatus.InProgress, LastActivityAt = latestDate.AddDays(1) };
+        var undatedA = new Movie { Title = "Unfinished A" };
+        var undatedB = new Movie { Title = "Unfinished B" };
+        db.MediaItems.AddRange(first, second, active, undatedA, undatedB,
+            new Movie { Title = "Solo", Status = MediaStatus.Completed, FinishedAt = middleDate },
+            new Movie { Title = "Bravo Undated" });
+        await db.SaveChangesAsync();
+
+        var handler = new GetMediaListHandler(db);
+        var query = new GetMediaListQuery(SortBy: "completedAt", SortOrder: "asc");
+        var before = (await handler.HandleAsync(query, default)).Value!;
+        before.Select(item => item.Title).Should().Equal(
+            "First", "Solo", "Second", "Active", "Bravo Undated", "Unfinished A", "Unfinished B");
+
+        var groups = new FranchiseGroupingService(db);
+        var dated = await groups.CreateAsync(new CreateFranchiseRequest([first.Id, second.Id, active.Id], "Dated group"), default);
+        var undated = await groups.CreateAsync(new CreateFranchiseRequest([undatedA.Id, undatedB.Id], "Alpha Undated group"), default);
+        dated.IsSuccess.Should().BeTrue();
+        undated.IsSuccess.Should().BeTrue();
+
+        var after = (await handler.HandleAsync(query, default)).Value!;
+        after.Select(item => item.Title).Should().Equal("Solo", "Dated group", "Alpha Undated group", "Bravo Undated");
+        after.Single(item => item.Id == dated.Value).FinishedAt.Should().BeNull();
+
+        foreach (var id in new[] { dated.Value, undated.Value })
+        {
+            var edit = await groups.UpdateAsync(id, new UpdateFranchiseRequest { UserRatingOverride = 9 }, default);
+            edit.IsSuccess.Should().BeTrue();
+        }
+
+        var desc = (await handler.HandleAsync(query with { SortOrder = "desc" }, default)).Value!;
+        desc.Select(item => item.Title).Should().Equal("Dated group", "Solo", "Alpha Undated group", "Bravo Undated");
     }
 }

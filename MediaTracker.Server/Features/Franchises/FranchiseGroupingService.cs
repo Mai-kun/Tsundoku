@@ -6,6 +6,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
@@ -130,9 +131,10 @@ public sealed class FranchiseGroupingService(
         var members = library.Where(item => item.FranchiseId == id).ToArray();
         if (members.Length == 0) return Result<FranchiseDetailsDto>.Failure(MissingGroup(id));
         var matcher = new FranchiseMatcher(library, await LoadBlacklistAsync());
-        var recommendations = matcher.Recommend(id, members, await LoadSuggestionsAsync("Dismissed"));
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
+        var recommendations = matcher.Recommend(id, members, await LoadSuggestionsAsync("Dismissed"), blurredSources);
         var settings = (await new GetReadingSettingsHandler(db).HandleAsync(ct)).Value;
-        return FranchiseAggregation.Build(franchise, members, recommendations, settings).ToResult();
+        return FranchiseAggregation.Build(franchise, members, recommendations, settings, blurredSources).ToResult();
     }
 
     public async Task<Result<Guid>> CreateAsync(CreateFranchiseRequest request, CancellationToken ct)

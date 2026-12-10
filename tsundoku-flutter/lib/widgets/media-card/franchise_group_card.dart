@@ -7,13 +7,25 @@ import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
+import '../../shared/types/models.dart';
+import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/tsundoku_image.dart';
+import 'card_presentation_actions.dart';
 import 'card_types.dart';
 
-class FranchiseGroupCard extends ConsumerWidget {
+class FranchiseGroupCard extends ConsumerStatefulWidget {
   const FranchiseGroupCard({super.key, required this.props});
 
   final MediaCardProps props;
+
+  @override
+  ConsumerState<FranchiseGroupCard> createState() => _FranchiseGroupCardState();
+}
+
+class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
+    with CardPresentationActions<FranchiseGroupCard> {
+  @override
+  MediaItem get presentationItem => widget.props.item;
 
   static const _numbers = TextStyle(
     fontFamily: 'Inter',
@@ -21,13 +33,14 @@ class FranchiseGroupCard extends ConsumerWidget {
   );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final props = widget.props;
     final theme = TsundokuTheme.of(context);
     final item = props.item;
     final t = ref.watch(tProvider);
     final radius = BorderRadius.circular(TsundokuPalette.radiusField);
     final open = props.onOpen;
-    final rating = item.userRating;
+    final rating = cardRating;
     final current = item.sumCurrent ?? readCardProgress(item);
     final total = item.sumTotal ?? cardProgressTotal(item) ?? 0;
     final cover = item.coverUrl ?? item.coverUrls.firstOrNull;
@@ -65,7 +78,15 @@ class FranchiseGroupCard extends ConsumerWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: open == null ? null : () => open(item),
+                onTap: open == null || presentationSaving
+                    ? null
+                    : () => open(item),
+                onSecondaryTapUp: (details) => openContextMenu(
+                  ref,
+                  details.globalPosition.dx,
+                  details.globalPosition.dy,
+                  [ratingMenu(t), ?coverBlurMenu(t)],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -78,6 +99,7 @@ class FranchiseGroupCard extends ConsumerWidget {
                               src: cover,
                               fit: BoxFit.cover,
                               cacheWidth: 384,
+                              blurred: coverBlurred,
                               errorWidget: const Placeholder404(),
                             )
                           else

@@ -35,6 +35,9 @@ public abstract class MediaItem
 
     public string? CoverUrl { get; set; }
 
+    /// <summary>Null uses the external source's cover blur setting.</summary>
+    public bool? IsCoverBlurred { get; set; }
+
     /// <summary>
     /// The title's cover gallery, serialised as a list of <see cref="MediaTracker.Server.Features.Media.MediaContract.MediaCoverItemDto"/>
     /// (one entry per downloaded variant). The active poster is still <see cref="CoverUrl"/>, so rows

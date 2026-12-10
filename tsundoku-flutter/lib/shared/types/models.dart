@@ -337,10 +337,14 @@ class MediaItem {
   final int? score;
   final String? startedAt;
   final String? finishedAt;
+  final String? steamLastPlayedAt;
   final String? lastActivityAt;
   final String? dropReason;
   final String? dropNotes;
   final String? coverUrl;
+  final bool isCoverBlurred;
+  final bool? coverBlurOverride;
+  final String? coverMediaId;
   final String createdAt;
   /// Feeds the cover cache-buster on the server side.
   final String? updatedAt;
@@ -352,7 +356,9 @@ class MediaItem {
   final Map<int, int> memberStatusCounts;
   final List<String> coverUrls;
   final String? sortActivityDate;
+  final String? completionSortDate;
   final double? userRating;
+  final double? userRatingOverride;
   final int? sumCurrent;
   final int? sumTotal;
   final String? externalId;
@@ -413,10 +419,14 @@ class MediaItem {
     required this.score,
     required this.startedAt,
     required this.finishedAt,
+    this.steamLastPlayedAt,
     required this.lastActivityAt,
     required this.dropReason,
     required this.dropNotes,
     required this.coverUrl,
+    this.isCoverBlurred = false,
+    this.coverBlurOverride,
+    this.coverMediaId,
     required this.createdAt,
     required this.updatedAt,
     required this.franchiseId,
@@ -427,7 +437,9 @@ class MediaItem {
     this.memberStatusCounts = const {},
     this.coverUrls = const [],
     this.sortActivityDate,
+    this.completionSortDate,
     this.userRating,
+    this.userRatingOverride,
     this.sumCurrent,
     this.sumTotal,
     required this.externalId,
@@ -495,6 +507,7 @@ MediaItem copyWithFields({
     int? score,
     String? startedAt,
     String? finishedAt,
+    String? steamLastPlayedAt,
     String? lastActivityAt,
     String? dropReason,
     String? dropNotes,
@@ -555,10 +568,14 @@ MediaItem copyWithFields({
       score: score ?? this.score,
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
+      steamLastPlayedAt: steamLastPlayedAt ?? this.steamLastPlayedAt,
       lastActivityAt: lastActivityAt ?? this.lastActivityAt,
       dropReason: dropReason ?? this.dropReason,
       dropNotes: dropNotes ?? this.dropNotes,
       coverUrl: coverUrl ?? this.coverUrl,
+      isCoverBlurred: isCoverBlurred,
+      coverBlurOverride: coverBlurOverride,
+      coverMediaId: coverMediaId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       franchiseId: franchiseId ?? this.franchiseId,
@@ -569,7 +586,9 @@ MediaItem copyWithFields({
       memberStatusCounts: memberStatusCounts,
       coverUrls: coverUrls,
       sortActivityDate: sortActivityDate,
+      completionSortDate: completionSortDate,
       userRating: userRating,
+      userRatingOverride: userRatingOverride,
       sumCurrent: sumCurrent,
       sumTotal: sumTotal,
       externalId: externalId ?? this.externalId,
@@ -635,11 +654,15 @@ MediaItem copyWithFields({
             : SyncStatus.tryValue((json['syncStatus'] as num).toInt()),
         score: _int(json['score']),
         startedAt: _str(json['startedAt']),
-        finishedAt: _str(json['finishedAt']),
+        finishedAt: _str(json['finishedAt']) ?? _str(json['completedAt']),
+        steamLastPlayedAt: _str(json['steamLastPlayedAt']),
         lastActivityAt: _str(json['lastActivityAt']),
         dropReason: _str(json['dropReason']),
         dropNotes: _str(json['dropNotes']),
         coverUrl: _str(json['coverUrl']),
+        isCoverBlurred: _bool(json['isCoverBlurred']) ?? false,
+        coverBlurOverride: _bool(json['coverBlurOverride']),
+        coverMediaId: _str(json['coverMediaId']),
         createdAt: json['createdAt'] as String,
         updatedAt: _str(json['updatedAt']),
         franchiseId: _str(json['franchiseId']),
@@ -653,7 +676,9 @@ MediaItem copyWithFields({
         },
         coverUrls: (json['coverUrls'] as List?)?.whereType<String>().toList(growable: false) ?? const [],
         sortActivityDate: _str(json['sortActivityDate']),
+        completionSortDate: _str(json['completionSortDate']),
         userRating: _double(json['userRating']),
+        userRatingOverride: _double(json['userRatingOverride']),
         sumCurrent: _int(json['sumCurrent']),
         sumTotal: _int(json['sumTotal']),
         externalId: _str(json['externalId']),
@@ -708,10 +733,14 @@ MediaItem copyWithFields({
         'score': score,
         'startedAt': startedAt,
         'finishedAt': finishedAt,
+        if (steamLastPlayedAt != null) 'steamLastPlayedAt': steamLastPlayedAt,
         'lastActivityAt': lastActivityAt,
         'dropReason': dropReason,
         'dropNotes': dropNotes,
         'coverUrl': coverUrl,
+        'isCoverBlurred': isCoverBlurred,
+        'coverBlurOverride': coverBlurOverride,
+        'coverMediaId': coverMediaId,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
         'franchiseId': franchiseId,
@@ -725,7 +754,9 @@ MediaItem copyWithFields({
           },
           'coverUrls': coverUrls,
           'sortActivityDate': sortActivityDate,
+          'completionSortDate': completionSortDate,
           'userRating': userRating,
+          'userRatingOverride': userRatingOverride,
           'sumCurrent': sumCurrent,
           'sumTotal': sumTotal,
         },
@@ -838,10 +869,14 @@ class MediaDetail extends MediaItem {
     required super.score,
     required super.startedAt,
     required super.finishedAt,
+    super.steamLastPlayedAt,
     required super.lastActivityAt,
     required super.dropReason,
     required super.dropNotes,
     required super.coverUrl,
+    super.isCoverBlurred,
+    super.coverBlurOverride,
+    super.coverMediaId,
     required super.createdAt,
     required super.updatedAt,
     required super.franchiseId,
@@ -933,6 +968,7 @@ class MediaDetail extends MediaItem {
     int? score,
     String? startedAt,
     String? finishedAt,
+    String? steamLastPlayedAt,
     String? lastActivityAt,
     String? dropReason,
     String? dropNotes,
@@ -1022,10 +1058,14 @@ class MediaDetail extends MediaItem {
       score: score ?? this.score,
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
+      steamLastPlayedAt: steamLastPlayedAt ?? this.steamLastPlayedAt,
       lastActivityAt: lastActivityAt ?? this.lastActivityAt,
       dropReason: dropReason ?? this.dropReason,
       dropNotes: dropNotes ?? this.dropNotes,
       coverUrl: coverUrl ?? this.coverUrl,
+      isCoverBlurred: isCoverBlurred,
+      coverBlurOverride: coverBlurOverride,
+      coverMediaId: coverMediaId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       franchiseId: franchiseId ?? this.franchiseId,
@@ -1115,10 +1155,14 @@ class MediaDetail extends MediaItem {
       score: base.score,
       startedAt: base.startedAt,
       finishedAt: base.finishedAt,
+      steamLastPlayedAt: base.steamLastPlayedAt,
       lastActivityAt: base.lastActivityAt,
       dropReason: base.dropReason,
       dropNotes: base.dropNotes,
       coverUrl: base.coverUrl,
+      isCoverBlurred: base.isCoverBlurred,
+      coverBlurOverride: base.coverBlurOverride,
+      coverMediaId: base.coverMediaId,
       createdAt: base.createdAt,
       updatedAt: base.updatedAt,
       franchiseId: base.franchiseId,

@@ -217,6 +217,64 @@ public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task SteamLastPlayed_SurvivesDuplicateImportsAndLocalActivity()
+    {
+        const string gamesJson = """
+        { "response": { "games": [
+          { "appid": 10, "name": "Zeta Played", "playtime_forever": 120, "rtime_last_played": 1740787200 },
+          { "appid": 20, "name": "Alpha Zero", "playtime_forever": 120, "rtime_last_played": 0 },
+          { "appid": 30, "name": "Beta Missing", "playtime_forever": 120 }
+        ] } }
+        """;
+        var prefix = $"Steam dates {Guid.NewGuid():N}";
+        var games = SteamLibraryParser.Parse(gamesJson).Select(item => item with
+        {
+            Title = $"{prefix} {item.Title}",
+            ExternalId = $"{prefix}-{item.ExternalId}",
+        }).ToList();
+        var url = $"/api/media?search={Uri.EscapeDataString(prefix)}&sortBy=completedAt&sortOrder=desc";
+
+        async Task CommitAsync(List<ParsedMediaItemDto> items, List<ParsedMediaItemDto>? skipped = null)
+        {
+            using var response = await _client.PostAsJsonAsync("/api/media/import/commit",
+                new ImportCommitRequest(items, SkipDuplicates: true, SkippedItems: skipped), JsonOptions);
+            response.EnsureSuccessStatusCode();
+        }
+
+        await CommitAsync(games);
+        using var before = JsonDocument.Parse(await _client.GetStringAsync(url));
+        before.RootElement[0].GetProperty("steamLastPlayedAt").GetDateTime().Should().Be(
+            new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        var parsedUpdate = SteamLibraryParser.Parse(gamesJson.Replace("1740787200", "1743465600"));
+        // The two-stage import must receive the new timestamp from the parser, including on duplicates.
+        await CommitAsync([parsedUpdate[0] with { Title = games[0].Title, ExternalId = games[0].ExternalId }]);
+        var skippedUpdate = SteamLibraryParser.Parse(gamesJson.Replace("1740787200", "1746057600"))[0];
+        await CommitAsync([], [skippedUpdate with { Title = games[0].Title, ExternalId = games[0].ExternalId }]);
+        await CommitAsync([games[1] with { Title = games[0].Title, ExternalId = games[0].ExternalId }]);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = (await db.LoadAllMediaItemsAsync()).OfType<VideoGame>()
+            .Where(item => item.Title.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+        saved.Should().HaveCount(3);
+        foreach (var item in saved)
+        {
+            item.FinishedAt.Should().BeNull();
+            item.LastActivityAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            await db.UpdateMediaItemAsync(item);
+        }
+
+        using var page = JsonDocument.Parse(await _client.GetStringAsync(url));
+        var rows = page.RootElement.EnumerateArray().ToArray();
+        rows.Select(row => row.GetProperty("title").GetString()).Should().Equal(games.Select(item => item.Title));
+        var lastPlayed = rows[0].GetProperty("steamLastPlayedAt").GetDateTime();
+        lastPlayed.Should().Be(new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc));
+        lastPlayed.Kind.Should().Be(DateTimeKind.Utc);
+        foreach (var row in rows.Skip(1))
+            (row.TryGetProperty("steamLastPlayedAt", out var date) && date.ValueKind != JsonValueKind.Null).Should().BeFalse();
+    }
+
+    [Fact]
     public void SteamMissingCollectionGames_RecoverFromLocalConfigAndManifestAndPrioritizeStatusCollections()
     {
         // App 3862670 is in BOTH "Избранное" (listed first) and "Пройдено":

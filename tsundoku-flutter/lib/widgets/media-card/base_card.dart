@@ -27,6 +27,7 @@ import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
+import 'card_presentation_actions.dart';
 import 'card_types.dart';
 
 const _pngSignature = <int>[0x89, 0x50, 0x4E, 0x47];
@@ -55,7 +56,11 @@ class BaseCard extends ConsumerStatefulWidget {
   ConsumerState<BaseCard> createState() => _BaseCardState();
 }
 
-class _BaseCardState extends ConsumerState<BaseCard> {
+class _BaseCardState extends ConsumerState<BaseCard>
+    with CardPresentationActions<BaseCard> {
+  @override
+  MediaItem get presentationItem => widget.props.item;
+
   /// A failed delete surfaces as an alert overlay (role="alert").
   Object? _deleteError;
 
@@ -125,6 +130,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
   KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
     final open = widget.props.onOpen;
     if (open == null ||
+        presentationSaving ||
         !node.hasPrimaryFocus ||
         event is! KeyDownEvent ||
         (event.logicalKey != LogicalKeyboardKey.enter &&
@@ -194,6 +200,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         icon: 'list',
         action: () => openListPicker(ref, item.id),
       ),
+      ratingMenu(t),
       MenuItem(
         id: 'copy-title',
         label: t.contextMenu.copyTitle,
@@ -214,6 +221,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         },
       ),
       const MenuItem(id: 'separator-poster', kind: 'separator'),
+      ?coverBlurMenu(t),
       if (isLocal && posterDataPath != null)
         MenuItem(
           id: 'reveal-poster',
@@ -461,7 +469,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
         onKeyEvent: _handleKeydown,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => props.onOpen?.call(item),
+          onTap: presentationSaving ? null : () => props.onOpen?.call(item),
           onSecondaryTapUp: (details) {
             openContextMenu(
               ref,
@@ -514,6 +522,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                         ? proxiedExternalCoverUrl(item.coverUrl!)
                         : null,
                     alt: item.title,
+                    blurred: coverBlurred,
                     cacheWidth: 360,
                     syncing: item.syncStatus == SyncStatus.syncing,
                     needsReview: item.syncStatus == SyncStatus.needsReview,
@@ -526,7 +535,7 @@ class _BaseCardState extends ConsumerState<BaseCard> {
                           onSelect: (next) =>
                               unawaited(_buildStatus().changeStatus(next)),
                         ),
-                        MediaScoreBadge(score: item.score),
+                        MediaScoreBadge(score: cardRating),
                       ],
                     ),
                   ),

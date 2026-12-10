@@ -56,7 +56,8 @@ public sealed record ParsedMediaItemDto(
     DateTime? CompletedAt = null,
     DateTime? UpdatedAt = null,
     DateTime? CreatedAt = null,
-    int? PlaytimeMinutes = null);
+    int? PlaytimeMinutes = null,
+    DateTime? SteamLastPlayedAt = null);
 
 public sealed record ImportPreviewRequest(
     string Provider,

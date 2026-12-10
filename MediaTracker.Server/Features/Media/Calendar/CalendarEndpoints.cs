@@ -235,7 +235,7 @@ public static class CalendarEndpoints
 
                 await AutoRefreshRunner.RunAsync(db, aggregator, loggerFactory.CreateLogger("AutoRefresh"), item, ct);
 
-                return Results.Ok(MediaDetailProjection.ToDetailDto(item));
+                return Results.Ok(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
             })
             .WithTags("Календарь / Calendar")
             .WithSummary("Принудительная автопроверка тайтла")

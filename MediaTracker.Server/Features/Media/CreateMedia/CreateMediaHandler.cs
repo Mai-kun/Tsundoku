@@ -118,7 +118,7 @@ public sealed class CreateMediaHandler(
                 (sp, token, progress) => MediaEnrichmentJob.RunAsync(sp, item.Id, token, progress));
         }
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     /// <summary>

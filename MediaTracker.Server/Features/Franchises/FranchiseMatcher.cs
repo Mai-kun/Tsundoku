@@ -5,6 +5,7 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.GetCreatorSummary;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence.Franchises;
@@ -232,7 +233,8 @@ internal sealed partial class FranchiseMatcher
     public IReadOnlyList<FranchiseRecommendationDto> Recommend(
         Guid franchiseId,
         IReadOnlyList<MediaItem> members,
-        IReadOnlyList<FranchiseSuggestionDto> dismissed)
+        IReadOnlyList<FranchiseSuggestionDto> dismissed,
+        IReadOnlyList<string>? blurredSources = null)
     {
         var category = Category(members[0]);
         var memberIds = members.Select(member => member.Id).ToHashSet();
@@ -247,7 +249,10 @@ internal sealed partial class FranchiseMatcher
                 .OfType<Evidence>().MaxBy(match => match.Confidence);
             evidence ??= dismissedByItem[facts.Item.Id].MaxBy(match => match.Confidence);
             if (evidence is not null)
-                recommendations.Add(new(facts.Item.Id, facts.Item.Title, facts.Item.CoverUrl, evidence.Confidence, evidence.Summary));
+                recommendations.Add(new(facts.Item.Id, facts.Item.Title, facts.Item.CoverUrl, evidence.Confidence, evidence.Summary)
+                {
+                    IsCoverBlurred = CoverBlurSettings.IsBlurred(facts.Item, blurredSources),
+                });
         }
         return recommendations.OrderByDescending(recommendation => recommendation.MatchConfidence)
             .ThenBy(recommendation => recommendation.Title, StringComparer.OrdinalIgnoreCase).ToArray();

@@ -574,6 +574,10 @@ class _GroupCoverViewer extends StatelessWidget {
     final heroUrl = primary
         ? group.customCoverUrl ?? selected?.coverUrl
         : selected?.coverUrl ?? group.summary.coverUrl;
+    final heroBlurred = (primary && group.customCoverUrl != null) ||
+            selected?.coverUrl == null
+        ? group.summary.isCoverBlurred
+        : selected!.isCoverBlurred;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -585,6 +589,7 @@ class _GroupCoverViewer extends StatelessWidget {
             width: _groupSidebarWidth,
             height: _groupSidebarWidth * 1.5,
             label: selected?.title ?? group.summary.title,
+            blurred: heroBlurred,
           ),
         ),
         if (selected != null) ...[
@@ -644,6 +649,7 @@ class _GroupCoverViewer extends StatelessWidget {
                           width: 29,
                           height: 43,
                           label: cover.title,
+                          blurred: cover.isCoverBlurred,
                         ),
                       ),
                     ),
@@ -676,12 +682,14 @@ class _GroupImage extends StatelessWidget {
     required this.width,
     required this.height,
     required this.label,
+    this.blurred = false,
   });
 
   final String? url;
   final double width;
   final double height;
   final String label;
+  final bool blurred;
 
   @override
   Widget build(BuildContext context) {
@@ -707,6 +715,7 @@ class _GroupImage extends StatelessWidget {
               width: width,
               height: height,
               semanticLabel: label,
+              blurred: blurred,
               placeholder: placeholder,
               errorWidget: placeholder,
             ),
@@ -1376,6 +1385,7 @@ class _GroupRecommendations extends StatelessWidget {
               width: 45,
               height: 64,
               label: item.title,
+              blurred: item.isCoverBlurred,
             ),
             Expanded(
               child: Column(

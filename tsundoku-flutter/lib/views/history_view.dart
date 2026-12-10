@@ -1599,6 +1599,7 @@ class _ChronicleCard extends StatelessWidget {
                       entry.item.coverUrl!.isNotEmpty)
                     TsundokuImage(
                       src: entry.item.coverUrl,
+                      blurred: entry.item.isCoverBlurred,
                       fit: BoxFit.cover,
                       errorBuilder: (_, error, stackTrace) => _fallbackCover(),
                     )
@@ -1727,6 +1728,7 @@ class _MiniCard extends StatelessWidget {
             if (item.coverUrl != null && item.coverUrl!.isNotEmpty)
               TsundokuImage(
                 src: item.coverUrl,
+                blurred: item.isCoverBlurred,
                 fit: BoxFit.cover,
                 errorBuilder: (_, error, stackTrace) => _fallbackCover(),
               )

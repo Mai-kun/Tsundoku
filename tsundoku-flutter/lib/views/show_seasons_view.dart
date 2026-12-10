@@ -326,6 +326,7 @@ class _ShowHeaderCard extends ConsumerWidget {
               child: show.coverUrl != null
                   ? TsundokuImage(
                       src: show.coverUrl,
+                      blurred: show.media.isCoverBlurred,
                       fit: BoxFit.cover,
                       semanticLabel: show.title, // alt
                       errorBuilder: (_, _, _) => const SizedBox.expand(),

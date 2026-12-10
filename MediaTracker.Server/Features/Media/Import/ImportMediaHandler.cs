@@ -11,6 +11,7 @@ using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.Import.Parsers;
 using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -1650,7 +1651,7 @@ public sealed class ImportMediaHandler(
                     : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
                 if (skipDetection.MatchedItem is { } skipMatch)
                 {
-                    if (EnsureLinkedSourceAttached(skipMatch, dto) | MergeAlternativeTitlesOnly(skipMatch, dto))
+                    if (MergeSkippedDuplicate(skipMatch, dto))
                     {
                         healedMatches.Add(skipMatch);
                     }
@@ -1866,7 +1867,7 @@ public sealed class ImportMediaHandler(
 
                 if (skipDetection.MatchedItem is { } skipMatch)
                 {
-                    if (EnsureLinkedSourceAttached(skipMatch, skippedDto) | MergeAlternativeTitlesOnly(skipMatch, skippedDto))
+                    if (MergeSkippedDuplicate(skipMatch, skippedDto))
                     {
                         healedMatches.Add(skipMatch);
                     }
@@ -1931,6 +1932,10 @@ public sealed class ImportMediaHandler(
                 }
             }
             await db.UpdateMediaItemAsync(healed, ct);
+        }
+        if (toAdd.Concat(healedMatches).Any(item => item is VideoGame { SteamLastPlayedAt: not null }))
+        {
+            MediaListCache.Invalidate();
         }
         if (list is not null)
         {
@@ -2074,6 +2079,13 @@ public sealed class ImportMediaHandler(
         }
 
         return false;
+    }
+
+    private static bool MergeSkippedDuplicate(MediaItem existing, ParsedMediaItemDto parsed)
+    {
+        var dateUpdated = parsed.SteamLastPlayedAt.HasValue && !string.IsNullOrWhiteSpace(parsed.ExternalId) &&
+            parsed.ExternalId == GameAchievementEnrichment.GetSteamAppId(existing) && MergeSteamLastPlayed(existing, parsed);
+        return EnsureLinkedSourceAttached(existing, parsed) | MergeAlternativeTitlesOnly(existing, parsed) | dateUpdated;
     }
 
     private static bool MergeAlternativeTitlesOnly(MediaItem existing, ParsedMediaItemDto parsed)
@@ -2424,7 +2436,17 @@ public sealed class ImportMediaHandler(
             modified = true;
         }
 
-        return modified;
+        return MergeSteamLastPlayed(existing, parsed) || modified;
+    }
+
+    private static bool MergeSteamLastPlayed(MediaItem existing, ParsedMediaItemDto parsed)
+    {
+        if (existing is not VideoGame game || parsed.SteamLastPlayedAt is not { } lastPlayed ||
+            game.SteamLastPlayedAt >= lastPlayed)
+            return false;
+
+        game.SteamLastPlayedAt = lastPlayed;
+        return true;
     }
 
     private static bool IsMoreSpecificDate(DateTime candidate, DateTime current)
@@ -2503,6 +2525,10 @@ public sealed class ImportMediaHandler(
         {
             item.LastActivityAt = updatedAt;
             item.UpdatedAt = updatedAt;
+        }
+        if (item is VideoGame game)
+        {
+            game.SteamLastPlayedAt = dto.SteamLastPlayedAt;
         }
         var startedAt = dto.StartedAt ?? dto.WatchedAt;
         if (startedAt is { } started)

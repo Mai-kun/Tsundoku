@@ -50,24 +50,39 @@ public static class SettingsEndpoints
         var group = app.MapGroup("/api/settings");
 
         group.MapGet("/", async ([FromServices] AppDbContext db, CancellationToken ct) =>
-            Results.Ok(new FranchiseCountingSettingsDto(await FranchiseCountingSettings.ReadAsync(db, ct))))
+            Results.Ok(new FranchiseCountingSettingsDto(
+                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct))))
             .WithTags("Настройки / Settings")
-            .WithSummary("Режим подсчёта франшиз");
+            .WithSummary("Режим подсчёта франшиз и размытие обложек по источникам");
 
         group.MapPut("/", async (
             FranchiseCountingSettingsDto request, [FromServices] AppDbContext db, CancellationToken ct) =>
         {
-            if (!FranchiseCountingSettings.IsValid(request.FranchiseCountingMode))
+            if (request is { FranchiseCountingMode: null, BlurredCoverSources: null })
+                return Results.BadRequest(new ApiErrorDetail("Specify franchiseCountingMode or blurredCoverSources."));
+
+            if (request.FranchiseCountingMode is { } mode && !FranchiseCountingSettings.IsValid(mode))
             {
                 return Results.BadRequest(new ApiErrorDetail(
                     "franchiseCountingMode must be 'GroupAsOne' or 'CountMembers'."));
             }
 
-            await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
-            return Results.Ok(request);
+            var sources = request.BlurredCoverSources is { } supplied ? CoverBlurSettings.Normalize(supplied) : null;
+            if (request.BlurredCoverSources is not null && sources is null)
+                return Results.BadRequest(new ApiErrorDetail("blurredCoverSources must contain known source IDs."));
+
+            if (request.FranchiseCountingMode is not null)
+                await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
+            if (sources is not null)
+            {
+                await CoverBlurSettings.SaveAsync(db, sources, ct);
+                MediaListCache.Invalidate();
+            }
+            return Results.Ok(new FranchiseCountingSettingsDto(
+                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct)));
         })
             .WithTags("Настройки / Settings")
-            .WithSummary("Сохранить режим подсчёта франшиз");
+            .WithSummary("Сохранить режим подсчёта франшиз и размытие обложек по источникам");
 
         group.MapPost("/reset", (
                 ResetDataRequest request,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 
 class GoalCard extends ConsumerStatefulWidget {
@@ -319,7 +320,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
 }
 
 class _MediaThumb extends StatelessWidget {
-  final dynamic item;
+  final MediaItem item;
   final VoidCallback onTap;
 
   const _MediaThumb({
@@ -329,9 +330,9 @@ class _MediaThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = item.title as String;
-    final coverUrl = item.coverUrl as String?;
-    final id = item.id as String;
+    final title = item.title;
+    final coverUrl = item.coverUrl;
+    final id = item.id;
 
     return Tooltip(
       message: title,
@@ -355,6 +356,7 @@ class _MediaThumb extends StatelessWidget {
               child: coverUrl != null && coverUrl.isNotEmpty
                   ? TsundokuImage(
                       src: coverUrl,
+                      blurred: item.isCoverBlurred,
                       width: 48,
                       height: 48,
                       fit: BoxFit.cover,

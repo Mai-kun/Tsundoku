@@ -582,6 +582,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                                           .coverUrl!
                                                           .isNotEmpty
                                                   ? TsundokuImage(
+                                                      blurred: _matchedItems[i]
+                                                          .isCoverBlurred,
                                                       imageUrl: fullSizeCoverUrl(
                                                           _matchedItems[i]
                                                               .coverUrl!),

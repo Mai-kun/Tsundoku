@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu.dart';
@@ -87,6 +89,7 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        theme: buildTsundokuTheme(),
         home: showMenu ? Stack(children: [card, const ContextMenu()]) : card,
       ),
     ));
@@ -95,7 +98,13 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    adapter = StubAdapter((options) => jsonBody(<String, Object?>{}));
+    adapter = StubAdapter((options) {
+      if (options.path == '/api/media/m1/cover-blur') return jsonBody(null, 204);
+      if (options.method == 'PUT' && options.path == '/api/media/m1') {
+        return jsonBody(bookItem().toJson());
+      }
+      return jsonBody(<String, Object?>{});
+    });
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
@@ -248,6 +257,64 @@ void main() {
     completed.action!();
     await tester.pump();
     expect(statusCalls, [MediaStatus.completed]);
+  });
+
+  testWidgets('right-click rates and clears a title without opening it', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    final card = find.byType(BaseCard);
+
+    await tester.tap(card, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оценка'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10'));
+    await tester.pumpAndSettle();
+    expect(find.text('10'), findsOneWidget);
+    expect(openCount, 0);
+
+    await tester.tap(card, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оценка'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(find.text('10'), findsNothing);
+    expect(openCount, 0);
+    final writes = adapter.seen.where(
+      (request) => request.method == 'PUT' && request.path == '/api/media/m1',
+    );
+    expect(writes.first.data, containsPair('score', 10));
+    expect(writes.last.data, containsPair('clearScore', true));
+  });
+
+  testWidgets('right-click hides and shows the cover on the same card', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    final card = find.byType(BaseCard);
+    final poster = find.byType(MediaPoster);
+
+    await tester.tap(card, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скрыть обложку (Блюр)'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaPoster>(poster).blurred, isTrue);
+
+    await tester.tap(card, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Показать обложку'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
+    final writes = adapter.seen.where(
+      (request) => request.method == 'PATCH' &&
+          request.path == '/api/media/m1/cover-blur',
+    );
+    expect(writes.map((request) => request.data), [
+      {'isCoverBlurred': true},
+      {'isCoverBlurred': false},
+    ]);
   });
 
   testWidgets('удаление карточки срабатывает после удержания пункта меню', (

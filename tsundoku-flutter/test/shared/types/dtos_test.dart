@@ -458,6 +458,17 @@ void main() {
       expect(manga.toJson()['statusIds'], [1, 2, 3]);
     });
 
+    test('Steam preview preserves the last-played date through commit', () {
+      final item = ParsedMediaItemDto.fromJson({
+        'title': 'Steam game',
+        'type': 'game',
+        'status': 1,
+        'steamLastPlayedAt': '2025-03-01T00:00:00Z',
+      });
+      expect(item.copyWith(status: 2).toJson()['steamLastPlayedAt'],
+          '2025-03-01T00:00:00Z');
+    });
+
     test('ImportResultDto парсится', () {
       final r = ImportResultDto.fromJson({
         'totalFound': 50, 'importedCount': 48, 'skippedDuplicates': 2,

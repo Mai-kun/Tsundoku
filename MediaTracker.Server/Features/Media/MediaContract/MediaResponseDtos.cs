@@ -3,6 +3,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using MediaTracker.Server.Features.Settings;
 
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Rules;
@@ -29,6 +30,8 @@ public record MediaListDto
 
     public DateTime? FinishedAt { get; init; }
 
+    public DateTime? SteamLastPlayedAt { get; init; }
+
     public DateTime? LastActivityAt { get; init; }
 
     public string? DropReason { get; init; }
@@ -51,6 +54,12 @@ public record MediaListDto
     public string? CountryOfOrigin { get; init; }
 
     public string? CoverUrl { get; init; }
+
+    public bool IsCoverBlurred { get; init; }
+
+    public bool? CoverBlurOverride { get; init; }
+
+    public Guid? CoverMediaId { get; init; }
 
     public required DateTime CreatedAt { get; init; }
 
@@ -75,9 +84,12 @@ public record MediaListDto
 
     public DateTime? CompletedAt { get; init; }
 
+    public DateTime? CompletionSortDate { get; init; }
+
     public DateTime? SortActivityDate { get; init; }
 
     public double? UserRating { get; init; }
+    public double? UserRatingOverride { get; init; }
 
     public long? SumCurrent { get; init; }
 
@@ -309,15 +321,15 @@ public sealed record TvSeasonDto
 
 public static class MediaResponseMapper
 {
-    public static MediaListDto ToListDto(MediaItem item) => item switch
+    public static MediaListDto ToListDto(MediaItem item, IReadOnlyList<string>? blurredSources = null) => item switch
     {
         VideoGame game => BuildListDto(
-            item, "game",
+            item, "game", blurredSources,
             platform: game.Platform,
             hoursPlayed: game.HoursPlayed,
             studio: game.Studio),
         Book book => BuildListDto(
-            item, "book",
+            item, "book", blurredSources,
             author: book.Author,
             studio: book.Publisher,
             currentPage: book.CurrentPage,
@@ -328,7 +340,7 @@ public static class MediaResponseMapper
             currentVolume: book.CurrentVolume,
             totalVolumes: book.TotalVolumes),
         Manga manga => BuildListDto(
-            item, "manga",
+            item, "manga", blurredSources,
             author: manga.Author,
             romajiTitle: manga.RomajiTitle,
             mangaFormat: manga.Format,
@@ -337,14 +349,14 @@ public static class MediaResponseMapper
             currentChapter: manga.CurrentChapter,
             totalChapters: manga.TotalChapters),
         Movie movie => BuildListDto(
-            item, "movie",
+            item, "movie", blurredSources,
             durationMinutes: movie.DurationMinutes,
             director: movie.Director,
             isAnime: movie.IsAnime,
             studio: movie.Studio,
             romajiTitle: movie.RomajiTitle),
         TvShow show => BuildListDto(
-            item, "tvshow",
+            item, "tvshow", blurredSources,
             durationMinutes: show.EpisodeDurationMinutes,
             isAnime: show.IsAnime,
             studio: show.Studio,
@@ -388,6 +400,7 @@ public static class MediaResponseMapper
             Score = listFields.Score,
             StartedAt = listFields.StartedAt,
             FinishedAt = listFields.FinishedAt,
+            SteamLastPlayedAt = listFields.SteamLastPlayedAt,
             ReleaseDate = listFields.ReleaseDate,
             ReleaseYear = listFields.ReleaseYear,
             WatchedOn = listFields.WatchedOn,
@@ -396,6 +409,8 @@ public static class MediaResponseMapper
             OriginalLanguage = listFields.OriginalLanguage,
             CountryOfOrigin = listFields.CountryOfOrigin,
             CoverUrl = listFields.CoverUrl,
+            IsCoverBlurred = listFields.IsCoverBlurred,
+            CoverBlurOverride = listFields.CoverBlurOverride,
             CreatedAt = listFields.CreatedAt,
             UpdatedAt = listFields.UpdatedAt,
             FranchiseId = listFields.FranchiseId,
@@ -484,6 +499,7 @@ public static class MediaResponseMapper
     private static MediaListDto BuildListDto(
         MediaItem item,
         string type,
+        IReadOnlyList<string>? blurredSources,
         string? author = null,
         string? studio = null,
         string? director = null,
@@ -513,6 +529,7 @@ public static class MediaResponseMapper
         Score = item.Score,
         StartedAt = item.StartedAt,
         FinishedAt = item.FinishedAt,
+        SteamLastPlayedAt = (item as VideoGame)?.SteamLastPlayedAt,
         LastActivityAt = item.LastActivityAt,
         DropReason = item.DropReason,
         DropNotes = item.DropNotes,
@@ -524,6 +541,8 @@ public static class MediaResponseMapper
         OriginalLanguage = item.OriginalLanguage,
         CountryOfOrigin = item.CountryOfOrigin,
         CoverUrl = (item.CoverUrl != null && item.CoverUrl.StartsWith('/')) ? $"{item.CoverUrl}?v={item.UpdatedAt.Ticks}" : null,
+        IsCoverBlurred = CoverBlurSettings.IsBlurred(item, blurredSources),
+        CoverBlurOverride = item.IsCoverBlurred,
         CreatedAt = item.CreatedAt,
         UpdatedAt = item.UpdatedAt,
         FranchiseId = item.FranchiseId,

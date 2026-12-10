@@ -1127,6 +1127,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                         label: t.activity.coverMissing)
                     : TsundokuImage(
                         imageUrl: fullSizeCoverUrl(_coverUrl),
+                        blurred: widget.editingItem?.isCoverBlurred ?? false,
                         fit: BoxFit.cover,
                         errorWidget: Container(color: th.bgSurface),
                       ),
@@ -1198,6 +1199,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                             label: t.activity.coverMissing)
                         : TsundokuImage(
                             imageUrl: fullSizeCoverUrl(_coverUrl),
+                            blurred: widget.editingItem?.isCoverBlurred ?? false,
                             fit: BoxFit.cover,
                             errorWidget: Container(color: th.bgSurface),
                           ),
@@ -1260,6 +1262,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     section(ImagesModule(
                       mediaId: widget.editingItem?.id,
                       coverUrl: _coverUrl,
+                      coverBlurred: widget.editingItem?.isCoverBlurred ?? false,
                       onCoverUrlChange: (v) =>
                           setState(() => _coverUrl = v),
                       title: _title,
@@ -1341,6 +1344,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           showLabel: showLabel,
           mediaId: widget.editingItem?.id,
           coverUrl: _coverUrl,
+          coverBlurred: widget.editingItem?.isCoverBlurred ?? false,
           onCoverUrlChange: (v) => setState(() => _coverUrl = v),
           title: _title,
           covers: _covers,

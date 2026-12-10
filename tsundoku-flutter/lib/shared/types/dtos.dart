@@ -813,6 +813,7 @@ class ParsedMediaItemDto {
   final String? updatedAt;
   final String? createdAt;
   final int? playtimeMinutes;
+  final String? steamLastPlayedAt;
 
   const ParsedMediaItemDto({
     required this.title,
@@ -869,6 +870,7 @@ class ParsedMediaItemDto {
     this.updatedAt,
     this.createdAt,
     this.playtimeMinutes,
+    this.steamLastPlayedAt,
   });
 
   ParsedMediaItemDto copyWith({String? resolutionAction, int? status}) =>
@@ -927,6 +929,7 @@ class ParsedMediaItemDto {
         updatedAt: updatedAt,
         createdAt: createdAt,
         playtimeMinutes: playtimeMinutes,
+        steamLastPlayedAt: steamLastPlayedAt,
       );
 
   static int _parseStatus(Object? raw) {
@@ -1018,6 +1021,7 @@ class ParsedMediaItemDto {
         updatedAt: json['updatedAt'] as String?,
         createdAt: json['createdAt'] as String?,
         playtimeMinutes: (json['playtimeMinutes'] as num?)?.toInt(),
+        steamLastPlayedAt: json['steamLastPlayedAt'] as String?,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1081,6 +1085,7 @@ class ParsedMediaItemDto {
     if (updatedAt != null) 'updatedAt': updatedAt,
     if (createdAt != null) 'createdAt': createdAt,
     if (playtimeMinutes != null) 'playtimeMinutes': playtimeMinutes,
+    if (steamLastPlayedAt != null) 'steamLastPlayedAt': steamLastPlayedAt,
   };
 }
 

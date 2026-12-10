@@ -89,6 +89,8 @@ class FranchiseSummary {
     this.coverUrl,
     required this.coverUrls,
     this.primaryCoverMediaId,
+    this.coverMediaId,
+    this.isCoverBlurred = false,
     this.startedAt,
     this.completedAt,
     required this.sortActivityDate,
@@ -112,6 +114,8 @@ class FranchiseSummary {
   final String? coverUrl;
   final List<String> coverUrls;
   final String? primaryCoverMediaId;
+  final String? coverMediaId;
+  final bool isCoverBlurred;
   final String? startedAt;
   final String? completedAt;
   final String sortActivityDate;
@@ -136,6 +140,8 @@ class FranchiseSummary {
         coverUrl: json['coverUrl'] as String?,
         coverUrls: _strings(json, 'coverUrls'),
         primaryCoverMediaId: json['primaryCoverMediaId'] as String?,
+        coverMediaId: json['coverMediaId'] as String?,
+        isCoverBlurred: json['isCoverBlurred'] as bool? ?? false,
         startedAt: json['startedAt'] as String?,
         completedAt: json['completedAt'] as String?,
         sortActivityDate: json['sortActivityDate'] as String? ?? '',
@@ -162,16 +168,19 @@ class FranchiseCover {
     required this.mediaId,
     required this.title,
     this.coverUrl,
+    this.isCoverBlurred = false,
   });
 
   final String mediaId;
   final String title;
   final String? coverUrl;
+  final bool isCoverBlurred;
 
   factory FranchiseCover.fromJson(Map<String, dynamic> json) => FranchiseCover(
     mediaId: json['mediaId'] as String,
     title: json['title'] as String? ?? '',
     coverUrl: json['coverUrl'] as String?,
+    isCoverBlurred: json['isCoverBlurred'] as bool? ?? false,
   );
 }
 
@@ -370,6 +379,7 @@ class FranchiseRecommendation {
     required this.mediaId,
     required this.title,
     this.coverUrl,
+    this.isCoverBlurred = false,
     required this.matchConfidence,
     required this.evidenceSummary,
   });
@@ -377,6 +387,7 @@ class FranchiseRecommendation {
   final String mediaId;
   final String title;
   final String? coverUrl;
+  final bool isCoverBlurred;
   final int matchConfidence;
   final String evidenceSummary;
 
@@ -385,6 +396,7 @@ class FranchiseRecommendation {
         mediaId: json['mediaId'] as String,
         title: json['title'] as String? ?? '',
         coverUrl: json['coverUrl'] as String?,
+        isCoverBlurred: json['isCoverBlurred'] as bool? ?? false,
         matchConfidence: (json['matchConfidence'] as num?)?.toInt() ?? 0,
         evidenceSummary: json['evidenceSummary'] as String? ?? '',
       );

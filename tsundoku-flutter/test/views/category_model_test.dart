@@ -139,6 +139,10 @@ void main() {
       int status = 2,
       String? finishedAt,
       String? lastActivityAt,
+      String? steamLastPlayedAt,
+      String? sortActivityDate,
+      String? completionSortDate,
+      bool isGroup = false,
       int? score,
       int? releaseYear,
       String createdAt = '2026-01-01T00:00:00Z',
@@ -152,6 +156,10 @@ void main() {
         'status': status,
         'finishedAt': finishedAt,
         'lastActivityAt': lastActivityAt,
+        'steamLastPlayedAt': steamLastPlayedAt,
+        'sortActivityDate': sortActivityDate,
+        'completionSortDate': completionSortDate,
+        'isGroup': isGroup,
         'score': score,
         'releaseYear': releaseYear,
         'createdAt': createdAt,
@@ -172,25 +180,39 @@ void main() {
       expect(defaultSortPriorities.skip(2).every((r) => !r.enabled), isTrue);
     });
 
-    test('completedAt sorts dated items chronologically, uses lastActivityAt for active, and puts nulls last sorted by title', () {
+    test('completedAt uses completion or Steam last-played dates and leaves undated items to the next rule', () {
       final items = [
         media(id: 'hl-z', title: 'Zeta HentaiLib', finishedAt: null, lastActivityAt: null),
         media(id: 'al-old', title: 'Old Read', finishedAt: '2024-02-10T00:00:00Z'),
         media(id: 'al-tie-b', title: 'Bravo Tie', finishedAt: '2025-05-01T00:00:00Z'),
-        media(id: 'al-tie-a', title: 'Alpha Tie', finishedAt: '2025-05-01T00:00:00Z'),
-        media(id: 'al-active', title: 'Reading Now', status: 1, finishedAt: null, lastActivityAt: '2025-06-01T00:00:00Z'),
+        media(id: 'al-tie-a', title: 'Alpha Tie', finishedAt: '2025-05-01T00:00:00'),
+        media(id: 'al-active', title: 'Reading Now', status: 1, lastActivityAt: '2025-06-01T00:00:00Z'),
         media(id: 'hl-a', title: 'Alpha HentaiLib', finishedAt: null, lastActivityAt: null),
+        media(id: 'group', title: 'New Group', isGroup: true, sortActivityDate: '2026-07-01T00:00:00Z'),
+        media(id: 'dated-group', title: 'Dated Group', isGroup: true,
+            completionSortDate: '2024-12-01T00:00:00Z', sortActivityDate: '2026-07-01T00:00:00Z'),
+        media(id: 'steam', title: 'Steam game', type: 'game', steamLastPlayedAt: '2025-06-01T00:00:00Z'),
+        media(id: 'steam-finished', title: 'Finished Steam game', type: 'game',
+            steamLastPlayedAt: '2026-01-01T00:00:00Z', finishedAt: '2024-02-12T00:00:00Z'),
       ];
 
-      final desc = sortMediaItems(items, defaultSortPriorities);
-      expect(desc.map((e) => e.id).toList(), [
-        'al-active',
+      final descOrder = [
+        'steam',
         'al-tie-a',
         'al-tie-b',
+        'dated-group',
+        'steam-finished',
         'al-old',
         'hl-a',
+        'group',
+        'al-active',
         'hl-z',
-      ]);
+      ];
+      final desc = sortMediaItems(items, defaultSortPriorities);
+      expect(desc.map((e) => e.id), descOrder);
+      final direct = [...items]
+        ..sort((a, b) => compareMediaItems(a, b, defaultSortPriorities));
+      expect(direct.map((e) => e.id), descOrder);
 
       final ascRules = [
         defaultSortPriorities[0].copyWith(direction: SortOrder.asc),
@@ -199,10 +221,14 @@ void main() {
       final asc = sortMediaItems(items, ascRules);
       expect(asc.map((e) => e.id).toList(), [
         'al-old',
+        'steam-finished',
+        'dated-group',
         'al-tie-a',
         'al-tie-b',
-        'al-active',
+        'steam',
         'hl-a',
+        'group',
+        'al-active',
         'hl-z',
       ]);
     });

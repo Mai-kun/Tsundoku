@@ -2,6 +2,7 @@ using Dapper;
 using FluentValidation;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 
@@ -48,6 +49,7 @@ public sealed class ListsService(AppDbContext db)
 
         var lists = await db.GetCustomListsAsync(ct);
         if (lists.Count == 0) return [];
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
 
         // Load all media once only when a smart list exists; manual lists load just their preview IDs.
         List<MediaItem>? allMedia = null;
@@ -89,7 +91,8 @@ public sealed class ListsService(AppDbContext db)
                 var matched = SmartListEvaluator.Evaluate(allMedia!, query);
                 var previewCount = Math.Min(4, matched.Count);
                 var previews = new string?[previewCount];
-                for (var i = 0; i < previewCount; i++) previews[i] = matched[i].CoverUrl;
+                for (var i = 0; i < previewCount; i++)
+                    previews[i] = PreviewCover(matched[i], blurredSources);
                 summaries.Add(new CustomListSummaryDto(
                     list.Id, list.Name, list.Description, list.Icon, list.Color,
                     matched.Count, list.UpdatedAt,
@@ -103,7 +106,8 @@ public sealed class ListsService(AppDbContext db)
             var manualPreviews = new string?[manualPreviewCount];
             for (var i = 0; i < manualPreviewCount; i++)
             {
-                manualPreviews[i] = mediaById.TryGetValue(items[i].MediaItemId, out var media) ? media.CoverUrl : null;
+                manualPreviews[i] = mediaById.TryGetValue(items[i].MediaItemId, out var media)
+                    ? PreviewCover(media, blurredSources) : null;
             }
             summaries.Add(new CustomListSummaryDto(
                 list.Id, list.Name, list.Description, list.Icon, list.Color,
@@ -114,6 +118,9 @@ public sealed class ListsService(AppDbContext db)
         return summaries;
     }
 
+    private static string? PreviewCover(MediaItem item, IReadOnlyList<string> blurredSources) =>
+        CoverBlurSettings.IsBlurred(item, blurredSources) ? null : item.CoverUrl;
+
     public async Task<CustomListDetailDto?> GetListDetailAsync(Guid id, CancellationToken ct)
     {
         var conn = db.Connection;
@@ -121,6 +128,7 @@ public sealed class ListsService(AppDbContext db)
 
         var list = await db.GetCustomListAsync(id, ct);
         if (list is null) return null;
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
 
         if (list.SmartQueryJson is { } json && SmartListEvaluator.ParseQuery(json) is { } query)
         {
@@ -129,7 +137,7 @@ public sealed class ListsService(AppDbContext db)
             return new CustomListDetailDto(
                 list.Id, list.Name, list.Description, list.Icon, list.Color,
                 list.CreatedAt, list.UpdatedAt,
-                matched.Select(static item => MediaResponseMapper.ToListDto(item)).ToArray(),
+                matched.Select(item => MediaResponseMapper.ToListDto(item, blurredSources)).ToArray(),
                 IsSmart: true, SmartQueryJson: list.SmartQueryJson);
         }
 
@@ -141,7 +149,7 @@ public sealed class ListsService(AppDbContext db)
         {
             if (mediaById.TryGetValue(item.MediaItemId, out var media))
             {
-                dtos.Add(MediaResponseMapper.ToListDto(media));
+                dtos.Add(MediaResponseMapper.ToListDto(media, blurredSources));
             }
         }
         return new CustomListDetailDto(

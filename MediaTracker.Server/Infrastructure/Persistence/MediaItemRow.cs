@@ -26,6 +26,7 @@ public sealed class MediaItemRow
     public string? Description { get; set; }
     public string? TrailerVideoId { get; set; }
     public string? CoverUrl { get; set; }
+    public bool? IsCoverBlurred { get; set; }
     public string? CoversJson { get; set; }
     public string? AttachmentsJson { get; set; }
     public string? GalleryJson { get; set; }
@@ -107,6 +108,7 @@ public sealed class MediaItemRow
     // VideoGame fields
     public string? Platform { get; set; }
     public int? HoursPlayed { get; set; }
+    public DateTime? SteamLastPlayedAt { get; set; }
     public string? Studio { get; set; }
 
     /// <summary>
@@ -122,6 +124,7 @@ public sealed class MediaItemRow
                 Title = Title,
                 Platform = Platform ?? string.Empty,
                 HoursPlayed = HoursPlayed,
+                SteamLastPlayedAt = SteamLastPlayedAt,
                 Studio = Studio,
             },
             SqliteSchemaInitializer.MediaTypes.Book => (MediaItem)new Book
@@ -189,6 +192,7 @@ public sealed class MediaItemRow
         item.Description = Description;
         item.TrailerVideoId = TrailerVideoId;
         item.CoverUrl = CoverUrl;
+        item.IsCoverBlurred = IsCoverBlurred;
         item.CoversJson = CoversJson;
         item.AttachmentsJson = AttachmentsJson;
         item.GalleryJson = GalleryJson;
@@ -262,6 +266,7 @@ public sealed class MediaItemRow
             Description = item.Description,
             TrailerVideoId = item.TrailerVideoId,
             CoverUrl = item.CoverUrl,
+            IsCoverBlurred = item.IsCoverBlurred,
             CoversJson = item.CoversJson,
             AttachmentsJson = item.AttachmentsJson,
             GalleryJson = item.GalleryJson,
@@ -341,6 +346,7 @@ public sealed class MediaItemRow
             TvShow_EpisodeDurationMinutes = item is TvShow tv9 ? tv9.EpisodeDurationMinutes : null,
             Platform = item is VideoGame g ? g.Platform : null,
             HoursPlayed = item is VideoGame g2 ? g2.HoursPlayed : null,
+            SteamLastPlayedAt = (item as VideoGame)?.SteamLastPlayedAt,
             Studio = item is VideoGame g3 ? g3.Studio : item is TvShow tvStudio ? tvStudio.Studio : item is Movie mvStudio ? mvStudio.Studio : item is Book bPub ? bPub.Publisher : null,
         };
     }

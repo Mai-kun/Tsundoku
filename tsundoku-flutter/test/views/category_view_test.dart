@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
+import 'package:tsundoku_flutter/views/category_model.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
@@ -370,7 +371,7 @@ void main() {
       addTearDown(container.dispose);
 
       await pumpView(tester, 'manga');
-      expect(find.text('Время прочтения · +1'), findsOneWidget);
+      expect(find.text('Дата завершения · +1'), findsOneWidget);
 
       // Alpha AniList (has finishedAt) appears before Zeta HentaiLib (null finishedAt)
       final alphaPos = tester.getTopLeft(find.text('Alpha AniList'));
@@ -384,14 +385,15 @@ void main() {
       );
 
       // Change sort direction via popover and switch category -> configuration persists
-      await tester.tapAt(tester.getCenter(find.text('Время прочтения · +1')));
+      await tester.tapAt(tester.getCenter(find.text('Дата завершения · +1')));
       await tester.pumpAndSettle();
-      expect(find.byIcon(LucideIcons.gripVertical), findsNWidgets(6));
+      expect(find.byIcon(LucideIcons.gripVertical),
+          findsNWidgets(defaultSortPriorities.length));
       await tester.tap(find.text('По убыванию').first);
       await tester.pumpAndSettle();
 
       await pumpView(tester, 'book');
-      expect(find.text('Время прочтения · +1'), findsOneWidget);
+      expect(find.text('Дата завершения · +1'), findsOneWidget);
       expect(find.text('По возрастанию'), findsNWidgets(2));
     },
   );
@@ -402,7 +404,7 @@ void main() {
       mangaItems().last.copyWithFields(status: MediaStatus.completed),
     ];
     await pumpView(tester, null);
-    final trigger = find.text('Время прочтения · +1');
+    final trigger = find.text('Дата завершения · +1');
     await tester.tapAt(tester.getCenter(trigger));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Порядок статусов'));

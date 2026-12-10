@@ -58,7 +58,7 @@ public static class SteamLibraryParser
 
             var minutes2Weeks = Number(game, "playtime_2weeks") ?? Number(game, "playtime2Weeks") ?? localInfo?.Playtime2WeeksMinutes ?? 0;
             var lastPlayedUnix = Long(game, "rtime_last_played") ?? Long(game, "rtimeLastPlayed");
-            var lastPlayedUtc = lastPlayedUnix is > 0
+            var lastPlayedUtc = lastPlayedUnix is > 0 && lastPlayedUnix <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
                 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayedUnix.Value).UtcDateTime
                 : localInfo?.LastPlayedUtc;
 
@@ -175,7 +175,8 @@ public static class SteamLibraryParser
             SourceListName: sourceListName,
             ExternalUrl: !string.IsNullOrWhiteSpace(appId) ? $"https://store.steampowered.com/app/{appId}" : null,
             UpdatedAt: lastPlayedUtc,
-            PlaytimeMinutes: minutes);
+            PlaytimeMinutes: minutes,
+            SteamLastPlayedAt: lastPlayedUtc);
     }
 
     private static MediaStatus ResolveStatus(string? collectionName, int minutes)
@@ -201,5 +202,6 @@ public static class SteamLibraryParser
 
     private static string? String(JsonElement el, string name) => el.TryGetProperty(name, out var v) ? v.ToString() : null;
     private static int? Number(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : null;
-    private static long? Long(JsonElement el, string name) => el.TryGetProperty(name, out var v) && v.TryGetInt64(out var n) ? n : null;
+    private static long? Long(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : null;
 }

@@ -35,6 +35,7 @@ class MediaPoster extends ConsumerStatefulWidget {
 
   /// Request full-resolution decoding when true.
   final bool fullSize;
+  final bool blurred;
 
   const MediaPoster({
     super.key,
@@ -46,6 +47,7 @@ class MediaPoster extends ConsumerStatefulWidget {
     this.needsReview = false,
     this.cacheWidth,
     this.fullSize = false,
+    this.blurred = false,
   });
 
   @override
@@ -106,6 +108,7 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             fit: BoxFit.cover, // object-cover
             cacheWidth: widget.cacheWidth,
             fullSize: widget.fullSize,
+            blurred: widget.blurred,
             syncing: widget.syncing,
             reloadTrigger: _reloadVersion,
             semanticLabel: widget.alt, // alt

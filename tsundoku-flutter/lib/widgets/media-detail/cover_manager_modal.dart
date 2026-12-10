@@ -560,6 +560,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
         _CoverTile(
           imageUrl: _resolveImage(fullSizeCoverUrl(coverUrl)),
           alt: widget.media.title,
+          blurred: widget.media.isCoverBlurred,
           active: true,
           busy: _busy,
           actionId: null,
@@ -582,6 +583,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             key: ValueKey(cover.id), // keyed each (cover.id)
             imageUrl: _resolveImage(cover.thumbUrl),
             alt: cover.source ?? widget.media.title,
+            blurred: widget.media.isCoverBlurred,
             active: active,
             busy: _busy,
             actionId: _actionId,
@@ -981,6 +983,7 @@ class _CoverTile extends StatefulWidget {
   final String imageUrl;
   final String alt;
   final bool active;
+  final bool blurred;
   final bool busy;
   final String? actionId;
   final bool deleting;
@@ -1001,6 +1004,7 @@ class _CoverTile extends StatefulWidget {
     required this.imageUrl,
     required this.alt,
     required this.active,
+    required this.blurred,
     required this.busy,
     required this.actionId,
     required this.deleting,
@@ -1043,6 +1047,7 @@ class _CoverTileState extends State<_CoverTile> {
               duration: const Duration(milliseconds: 200), // duration-200
               curve: Curves.easeOutCubic,
               child: TsundokuImage(
+                blurred: widget.blurred,
                 imageUrl: widget.imageUrl,
                 fit: BoxFit.cover,
                 semanticLabel: widget.alt, // alt

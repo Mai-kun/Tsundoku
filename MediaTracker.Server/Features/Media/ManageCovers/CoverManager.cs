@@ -87,7 +87,7 @@ public sealed class CoverManager(
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     public async Task<Result<MediaDetailDto>> DeleteAsync(DeleteCoverCommand command, CancellationToken ct)
@@ -123,7 +123,7 @@ public sealed class CoverManager(
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     public async Task<Result<MediaDetailDto>> FetchVolumesAsync(Guid mediaId, CancellationToken ct)
@@ -207,7 +207,7 @@ public sealed class CoverManager(
             MediaListCache.Invalidate();
         }
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+            return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private async Task<Result<MediaDetailDto>> AddVariantAsync(
@@ -245,7 +245,7 @@ public sealed class CoverManager(
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
 
-        return Result<MediaDetailDto>.Success(MediaDetailProjection.ToDetailDto(item));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private void DeleteCoverFiles(Domain.Entities.MediaItem item, MediaCoverItemDto removed)

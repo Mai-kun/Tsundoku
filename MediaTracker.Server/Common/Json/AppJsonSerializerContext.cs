@@ -113,6 +113,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(IReadOnlyList<MediaGalleryItemDto>))]
 // --- Minimal API: requests ---
 [JsonSerializable(typeof(AddCoverRequest))]
+[JsonSerializable(typeof(SetCoverBlurRequest))]
 [JsonSerializable(typeof(CreateMediaRequest))]
 [JsonSerializable(typeof(UpdateMediaRequest))]
 [JsonSerializable(typeof(UpdateStatusRequest))]

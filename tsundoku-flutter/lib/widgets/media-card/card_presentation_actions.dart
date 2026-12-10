@@ -1,0 +1,132 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../shared/api/api.dart' show errorMessage;
+import '../../shared/api/media_presentation.dart';
+import '../../shared/i18n/index.dart';
+import '../../shared/types/models.dart';
+import '../../shared/ui/context_menu_controller.dart';
+import '../../shared/ui/toast.dart';
+
+mixin CardPresentationActions<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  MediaItem get presentationItem;
+
+  (MediaItem, bool)? _cover;
+  (MediaItem, int?)? _rating;
+  bool _savingPresentation = false;
+  bool get presentationSaving => _savingPresentation;
+
+  bool get coverBlurred => switch (_cover) {
+    (final item, final blurred) when identical(item, presentationItem) =>
+      blurred,
+    _ => presentationItem.isCoverBlurred,
+  };
+
+  num? get cardRating => switch (_rating) {
+    (final item, final score) when identical(item, presentationItem) => score,
+    _ =>
+      presentationItem.isGroup
+          ? presentationItem.userRating
+          : presentationItem.score,
+  };
+
+  bool get _hasRatingToClear => switch (_rating) {
+    (final item, final score) when identical(item, presentationItem) =>
+      score != null,
+    _ =>
+      (presentationItem.isGroup
+              ? presentationItem.userRatingOverride
+              : presentationItem.score) !=
+          null,
+  };
+
+  MenuItem ratingMenu(Translations t) => MenuItem(
+    id: 'rating',
+    label: t.contextMenu.rating,
+    icon: 'star',
+    disabled: _savingPresentation,
+    children: [
+      for (var score = 1; score <= 10; score++)
+        MenuItem(
+          id: 'rating-$score',
+          label: '$score',
+          kind: 'choice',
+          selected: cardRating == score,
+          action: () => unawaited(_setRating(score)),
+        ),
+      const MenuItem.separator(),
+      MenuItem(
+        id: 'clear-rating',
+        label: t.detail.clearRating,
+        disabled: !_hasRatingToClear,
+        action: () => unawaited(_setRating(null)),
+      ),
+    ],
+  );
+
+  MenuItem? coverBlurMenu(Translations t) {
+    final item = presentationItem;
+    final targetId = item.isGroup ? item.coverMediaId : item.id;
+    if (targetId == null) return null;
+    final blur = !coverBlurred;
+    return MenuItem(
+      id: 'cover-blur',
+      label: blur ? t.contextMenu.hideCover : t.contextMenu.showCover,
+      icon: blur ? 'eye-off' : 'eye',
+      disabled: _savingPresentation,
+      action: () {
+        final previous = _cover;
+        unawaited(
+          _save(
+            optimistic: () => _cover = (item, blur),
+            rollback: () => _cover = previous,
+            write: (revision) => revision.setCoverBlur(targetId, blur),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _setRating(int? score) {
+    final item = presentationItem;
+    final previous = _rating;
+    return _save(
+      optimistic: () => _rating = (item, score),
+      rollback: () => _rating = previous,
+      write: (revision) => revision.setRating(item, score),
+    );
+  }
+
+  Future<void> _save({
+    required VoidCallback optimistic,
+    required VoidCallback rollback,
+    required Future<void> Function(MediaPresentationRevision) write,
+  }) async {
+    if (!mounted || _savingPresentation) return;
+    final revision = ref.read(mediaPresentationRevisionProvider.notifier);
+    setState(() {
+      _savingPresentation = true;
+      optimistic();
+    });
+    try {
+      await write(revision);
+    } catch (error) {
+      if (!mounted) return;
+      setState(rollback);
+      final t = ref.read(tProvider);
+      showToast(
+        ref,
+        ToastOptions(
+          title: t.toast.actionFailed,
+          description: errorMessage(error, t.locale),
+          type: ToastType.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _savingPresentation = false);
+    }
+  }
+}

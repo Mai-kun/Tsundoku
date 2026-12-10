@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/model/cover_url.dart';
 import '../api/api.dart';
 import '../api/jobs_client.dart';
+import '../i18n/index.dart';
+import '../theme/tsundoku_tokens.dart';
 
 /// Backoff delays for retrying transient image load errors (e.g. cover file
 /// still being written to disk right after adding an item from AniList).
@@ -165,6 +168,7 @@ class TsundokuImage extends ConsumerStatefulWidget {
   final bool forceRefresh;
   final int? cacheWidth;
   final bool fullSize;
+  final bool blurred;
   final bool syncing;
   final int reloadTrigger;
   final VoidCallback? onRetryExhausted;
@@ -184,6 +188,7 @@ class TsundokuImage extends ConsumerStatefulWidget {
     this.forceRefresh = false,
     this.cacheWidth,
     this.fullSize = false,
+    this.blurred = false,
     this.syncing = false,
     this.reloadTrigger = 0,
     this.onRetryExhausted,
@@ -349,7 +354,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     _lastCacheWidth = cw;
     _lastHeaders = headers;
 
-    return Image.network(
+    final image = Image.network(
       requestUrl,
       headers: headers,
       width: widget.width,
@@ -384,6 +389,45 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
         }
         return _defaultFallback(ctx);
       },
+    );
+    if (!widget.blurred) return image;
+
+    final theme = TsundokuTheme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Stack(
+        fit: StackFit.passthrough,
+        alignment: Alignment.center,
+        children: [
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: image,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: Semantics(
+                  label: ref.watch(tProvider).contextMenu.coverHidden,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.bgCanvas.withValues(alpha: .72),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        LucideIcons.eyeOff,
+                        color: theme.textSecondary,
+                        size: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

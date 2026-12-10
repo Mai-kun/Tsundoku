@@ -208,7 +208,7 @@ List<MediaItem> sortMediaItems(
 
   for (var i = 0; i < n; i++) {
     final item = items[i];
-    if (completedMs != null) completedMs[i] = _readingTimestampMs(item);
+    if (completedMs != null) completedMs[i] = _completionTimestampMs(item);
     if (activityMs != null) activityMs[i] = _activityTimestampMs(item);
     if (lowerTitles != null) lowerTitles[i] = item.title.trim().toLowerCase();
     if (createdMs != null) {
@@ -254,7 +254,7 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
   final desc = rule.direction == SortOrder.desc;
   switch (rule.criterion) {
     case SortCriterion.completedAt:
-      return _compareNullableNumber(_readingTimestampMs(a), _readingTimestampMs(b), desc);
+      return _compareNullableNumber(_completionTimestampMs(a), _completionTimestampMs(b), desc);
     case SortCriterion.activityDate:
       return _compareNullableNumber(_activityTimestampMs(a), _activityTimestampMs(b), desc);
     case SortCriterion.title:
@@ -278,10 +278,14 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
   }
 }
 
-int? _readingTimestampMs(MediaItem item) {
-  final raw = item.finishedAt ?? item.sortActivityDate ?? item.lastActivityAt;
+final _sqliteTimestampWithoutOffset = RegExp(r'^\d{4}-\d{2}-\d{2}T[\d:.]+$');
+
+int? _completionTimestampMs(MediaItem item) {
+  final raw = item.completionSortDate ?? item.finishedAt ?? item.steamLastPlayedAt;
   if (raw == null || raw.isEmpty) return null;
-  return DateTime.tryParse(raw)?.millisecondsSinceEpoch;
+  // SQLite stores completion timestamps in UTC and can return them without a zone.
+  final utc = _sqliteTimestampWithoutOffset.hasMatch(raw) ? '${raw}Z' : raw;
+  return DateTime.tryParse(utc)?.millisecondsSinceEpoch;
 }
 
 int? _activityTimestampMs(MediaItem item) => DateTime.tryParse(

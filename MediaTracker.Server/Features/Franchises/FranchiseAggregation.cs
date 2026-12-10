@@ -5,6 +5,7 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.GetCreatorSummary;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 
@@ -34,6 +35,8 @@ public sealed record FranchiseSummaryDto(
     double? UserRating)
 {
     public bool IsGroup => true;
+    public bool IsCoverBlurred { get; init; }
+    public Guid? CoverMediaId { get; init; }
 }
 
 public sealed record FranchiseDetailsDto(
@@ -56,12 +59,19 @@ public sealed record FranchiseDetailsDto(
     IReadOnlyList<MediaListDto> Members,
     IReadOnlyList<FranchiseRecommendationDto> Recommendations);
 
-public sealed record FranchiseCoverDto(Guid MediaId, string Title, string? CoverUrl);
+public sealed record FranchiseCoverDto(Guid MediaId, string Title, string? CoverUrl)
+{
+    public bool IsCoverBlurred { get; init; }
+    public bool? CoverBlurOverride { get; init; }
+}
 public sealed record FranchiseSynopsisDto(Guid MediaId, string Title, int OrderIndex, string? Synopsis);
 public sealed record FranchiseMemberProgressDto(
     Guid MediaId, string Title, int OrderIndex, MediaStatus CompletionStatus,
     long CurrentProgress, long TotalProgress, int? UserRating, string? CoverUrl, double TimeSpentMinutes,
-    string ProgressUnit, IReadOnlyList<FranchiseExternalRatingDto> ExternalRatings);
+    string ProgressUnit, IReadOnlyList<FranchiseExternalRatingDto> ExternalRatings)
+{
+    public bool IsCoverBlurred { get; init; }
+}
 public sealed record FranchiseProgressDto(
     int CompletedMembers, int TotalMembers, long SumCurrent, long SumTotal, double TotalTimeMinutes);
 public sealed record FranchiseQuoteDto(Guid MediaId, string MemberTitle, JsonElement Quote);
@@ -69,7 +79,10 @@ public sealed record FranchiseNoteDto(Guid MediaId, string MemberTitle, string N
 public sealed record FranchiseFileDto(Guid MediaId, string MemberTitle, MediaAttachmentDto File);
 public sealed record FranchiseGalleryDto(Guid MediaId, string MemberTitle, MediaGalleryItemDto Image);
 public sealed record FranchiseExternalRatingDto(string Source, double Rating, int RatedMembers);
-public sealed record FranchiseRecommendationDto(Guid MediaId, string Title, string? CoverUrl, int MatchConfidence, string EvidenceSummary);
+public sealed record FranchiseRecommendationDto(Guid MediaId, string Title, string? CoverUrl, int MatchConfidence, string EvidenceSummary)
+{
+    public bool IsCoverBlurred { get; init; }
+}
 
 public static class FranchiseAggregation
 {
@@ -84,24 +97,29 @@ public static class FranchiseAggregation
             .ThenBy(item => item.Id)
             .ToList();
 
-    public static FranchiseSummaryDto Summarize(Franchise franchise, IReadOnlyList<MediaItem> members) =>
-        SummarizeOrdered(franchise, OrderMembers(members));
+    public static FranchiseSummaryDto Summarize(
+        Franchise franchise, IReadOnlyList<MediaItem> members, IReadOnlyList<string>? blurredSources = null) =>
+        SummarizeOrdered(franchise, OrderMembers(members), blurredSources);
 
     public static FranchiseDetailsDto Build(
         Franchise franchise,
         IReadOnlyList<MediaItem> members,
         IReadOnlyList<FranchiseRecommendationDto>? recommendations = null,
-        ReadingSettingsDto? readingSettings = null)
+        ReadingSettingsDto? readingSettings = null,
+        IReadOnlyList<string>? blurredSources = null)
     {
         var ordered = OrderMembers(members);
-        var summary = SummarizeOrdered(franchise, ordered);
+        var summary = SummarizeOrdered(franchise, ordered, blurredSources);
         var memberProgress = ordered.Select((item, index) =>
         {
             var (current, total, unit) = ProgressOf(item);
             return new FranchiseMemberProgressDto(
                 item.Id, item.Title, index + 1, item.Status, current, total, item.Score, item.CoverUrl,
                 TimeSpentMinutes(item, current, readingSettings), unit,
-                [.. RatingsOf(item).Select(rating => new FranchiseExternalRatingDto(rating.Source, rating.Score, 1))]);
+                [.. RatingsOf(item).Select(rating => new FranchiseExternalRatingDto(rating.Source, rating.Score, 1))])
+            {
+                IsCoverBlurred = CoverBlurSettings.IsBlurred(item, blurredSources),
+            };
         }).ToList();
 
         return new FranchiseDetailsDto(
@@ -110,7 +128,11 @@ public static class FranchiseAggregation
             franchise.CustomCoverUrl,
             franchise.UserRatingOverride,
             franchise.UpdatedAt,
-            [.. ordered.Select(item => new FranchiseCoverDto(item.Id, item.Title, item.CoverUrl))],
+            [.. ordered.Select(item => new FranchiseCoverDto(item.Id, item.Title, item.CoverUrl)
+            {
+                IsCoverBlurred = CoverBlurSettings.IsBlurred(item, blurredSources),
+                CoverBlurOverride = item.IsCoverBlurred,
+            })],
             [.. ordered.Select((item, index) =>
                 new FranchiseSynopsisDto(item.Id, item.Title, index + 1, NonBlank(item.TranslatedSynopsis) ?? item.Description))],
             memberProgress,
@@ -134,7 +156,7 @@ public static class FranchiseAggregation
                 .Select(image => new FranchiseGalleryDto(item.Id, item.Title, image)))
                 .DistinctBy(image => image.Image.OriginalUrl, StringComparer.Ordinal)],
             AverageExternalRatings(memberProgress),
-            [.. ordered.Select(item => MediaResponseMapper.ToListDto(item) with
+            [.. ordered.Select(item => MediaResponseMapper.ToListDto(item, blurredSources) with
             {
                 FranchiseId = franchise.Id,
                 FranchiseName = summary.Title,
@@ -142,14 +164,15 @@ public static class FranchiseAggregation
             recommendations ?? []);
     }
 
-    private static FranchiseSummaryDto SummarizeOrdered(Franchise franchise, IReadOnlyList<MediaItem> members)
+    private static FranchiseSummaryDto SummarizeOrdered(
+        Franchise franchise, IReadOnlyList<MediaItem> members, IReadOnlyList<string>? blurredSources)
     {
         var completionStatus = CompletionStatus(members);
-        var primary = members.FirstOrDefault(item => item.Id == franchise.PrimaryCoverMediaId)
-            ?? members.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.CoverUrl));
-        var coverUrl = NonBlank(franchise.CustomCoverUrl) ?? NonBlank(primary?.CoverUrl)
-            ?? members.Select(item => NonBlank(item.CoverUrl)).FirstOrDefault(url => url is not null)
-            ?? NonBlank(franchise.CoverUrl);
+        var firstWithCover = members.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.CoverUrl));
+        var primary = members.FirstOrDefault(item => item.Id == franchise.PrimaryCoverMediaId) ?? firstWithCover;
+        var customCover = NonBlank(franchise.CustomCoverUrl);
+        var coverMember = customCover is not null ? null : NonBlank(primary?.CoverUrl) is not null ? primary : firstWithCover;
+        var coverUrl = customCover ?? NonBlank(coverMember?.CoverUrl) ?? NonBlank(franchise.CoverUrl);
         var coverUrls = members.Select(item => item.CoverUrl).Prepend(coverUrl)
             .OfType<string>().Where(url => !string.IsNullOrWhiteSpace(url)).Distinct(StringComparer.Ordinal).ToList();
         var progress = members.Select(ProgressOf).ToList();
@@ -173,7 +196,11 @@ public static class FranchiseAggregation
             members.OfType<Book>().Sum(item => item.TotalPages),
             members.OfType<TvShow>().Sum(item => item.TotalEpisodesCount),
             progress.Sum(item => item.Current), progress.Sum(item => item.Total),
-            franchise.UserRatingOverride ?? members.Average(item => (double?)item.Score));
+            franchise.UserRatingOverride ?? members.Average(item => (double?)item.Score))
+        {
+            IsCoverBlurred = coverMember is not null && CoverBlurSettings.IsBlurred(coverMember, blurredSources),
+            CoverMediaId = coverMember?.Id,
+        };
     }
 
     private static DateTime? CompletionDate(MediaItem item) => item.Status == MediaStatus.Completed ? item.FinishedAt : null;

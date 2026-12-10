@@ -17,9 +17,10 @@ class MenuItem {
   final String id;
   final String? label;
   final String? icon;
-  /// `"default" | "separator" | "danger"`.
+  /// `"default" | "separator" | "danger" | "choice"`.
   final String kind;
   final bool disabled;
+  final bool selected;
   final void Function()? action;
   final List<MenuItem>? children;
   final String? mediaId;
@@ -33,6 +34,7 @@ class MenuItem {
     this.icon,
     this.kind = 'default',
     this.disabled = false,
+    this.selected = false,
     this.action,
     this.children,
     this.mediaId,

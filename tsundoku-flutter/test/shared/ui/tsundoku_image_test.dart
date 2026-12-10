@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
 import 'package:tsundoku_flutter/entities/media/ui/placeholder404.dart';
@@ -200,6 +201,27 @@ void main() {
   });
 
   group('TsundokuImage Widget', () {
+    testWidgets('a blurred cover clips the filter and shows an eye-off icon',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiBaseUrlProvider.overrideWith(_TestBaseUrl.new)],
+          child: const MaterialApp(
+            home: TsundokuImage(
+              src: '/covers/blur-test.webp',
+              blurred: true,
+            ),
+          ),
+        ),
+      );
+
+      final filter = find.byType(ImageFiltered);
+      expect(filter, findsOneWidget);
+      expect(find.ancestor(of: filter, matching: find.byType(ClipRRect)),
+          findsOneWidget);
+      expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
+    });
+
     testWidgets('renders placeholder when src is null or empty', (tester) async {
       final container = ProviderContainer(overrides: [
         apiBaseUrlProvider.overrideWith(_TestBaseUrl.new),

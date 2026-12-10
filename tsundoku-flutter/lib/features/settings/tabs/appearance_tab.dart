@@ -11,6 +11,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/utils/ui_settings.dart';
 import '../settings_layout.dart';
+import 'cover_blur_sources_setting.dart';
 
 class AppearanceTab extends ConsumerWidget {
   const AppearanceTab({super.key, this.embedded = false});
@@ -154,6 +155,8 @@ class AppearanceTab extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          const CoverBlurSourcesSetting(),
           if (!embedded) ...[
             const SizedBox(height: 16),
             SettingsCard(

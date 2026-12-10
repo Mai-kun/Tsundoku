@@ -319,7 +319,7 @@ public class GenreMigrationTests
                 using (var version = connection.CreateCommand())
                 {
                     version.CommandText = "PRAGMA user_version;";
-                    Convert.ToInt32(await version.ExecuteScalarAsync()).Should().Be(6);
+                    Convert.ToInt32(await version.ExecuteScalarAsync()).Should().Be(7);
                 }
 
                 using (var quarantine = connection.CreateCommand())

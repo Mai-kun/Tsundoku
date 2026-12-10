@@ -26,6 +26,7 @@ class ImagesModule extends ConsumerStatefulWidget {
   /// A null media ID means the cover URL will be saved with the new item.
   final String? mediaId;
   final String coverUrl;
+  final bool coverBlurred;
   final ValueChanged<String>? onCoverUrlChange;
 
   final String title;
@@ -38,6 +39,7 @@ class ImagesModule extends ConsumerStatefulWidget {
     this.showLabel = true,
     required this.mediaId,
     required this.coverUrl,
+    this.coverBlurred = false,
     required this.onCoverUrlChange,
     required this.title,
     required this.covers,
@@ -431,6 +433,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                     for (final cover in widget.covers)
                       _CoverTile(
                         cover: cover,
+                        blurred: widget.coverBlurred,
                         title: widget.title,
                         active: _isActiveCover(cover),
                         busy: _busy,
@@ -453,6 +456,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
 
 class _CoverTile extends StatelessWidget {
   final MediaCoverItem cover;
+  final bool blurred;
   final String title;
   final bool active;
   final bool busy;
@@ -464,6 +468,7 @@ class _CoverTile extends StatelessWidget {
 
   const _CoverTile({
     required this.cover,
+    required this.blurred,
     required this.title,
     required this.active,
     required this.busy,
@@ -496,6 +501,7 @@ class _CoverTile extends StatelessWidget {
               // The image provider resolves relative cover URLs against the active server.
               TsundokuImage(
                 imageUrl: cover.thumbUrl,
+                blurred: blurred,
                 fit: BoxFit.cover,
                 errorWidget: Container(color: th.bgSurface),
               ),

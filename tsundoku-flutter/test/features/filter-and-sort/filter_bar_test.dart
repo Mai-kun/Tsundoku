@@ -58,10 +58,10 @@ void main() {
         counts: {const StatusFilter.all(): 42},
         totalCount: 100,
         shownCount: 42);
-    // Триггеры: группировка (ListChecks), сортировка (ArrowUpDown + Время прочтения · +1).
+    // Триггеры: группировка (ListChecks), сортировка (ArrowUpDown + Дата завершения · +1).
     expect(find.byIcon(LucideIcons.listChecks), findsOneWidget);
     expect(find.byIcon(LucideIcons.arrowUpDown), findsOneWidget);
-    expect(find.text('Время прочтения · +1'), findsOneWidget);
+    expect(find.text('Дата завершения · +1'), findsOneWidget);
     // Статус-триггер: «Все» + счётчик 42 + ChevronDown.
     expect(find.text('Все'), findsOneWidget);
     expect(find.text('42'), findsOneWidget);
@@ -91,17 +91,18 @@ void main() {
   testWidgets('сортировка: поповер приоритетов, переключение направления и сброс',
       (tester) async {
     await pumpBar(tester);
-    await tester.tap(find.text('Время прочтения · +1'));
+    await tester.tap(find.text('Дата завершения · +1'));
     await tester.pumpAndSettle();
 
     expect(find.text('Приоритет сортировки'), findsOneWidget);
-    expect(find.text('Время завершения'), findsOneWidget);
+    expect(find.text('Дата завершения'), findsOneWidget);
     expect(find.text('Название'), findsOneWidget);
     expect(find.text('Моя оценка'), findsOneWidget);
     expect(find.text('Год выхода'), findsOneWidget);
     expect(find.text('Дата добавления'), findsOneWidget);
     expect(find.text('Прогресс'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.gripVertical), findsNWidgets(6));
+    expect(find.byIcon(LucideIcons.gripVertical),
+        findsNWidgets(defaultSortPriorities.length));
     expect(find.byIcon(LucideIcons.rotateCcw), findsOneWidget);
 
     // Переключаем направление 1-го критерия (По убыванию -> По возрастанию).
@@ -146,7 +147,7 @@ void main() {
   testWidgets('сортировка: drag-and-drop перетаскивание меняет порядок приоритетов',
       (tester) async {
     await pumpBar(tester);
-    await tester.tap(find.text('Время прочтения · +1'));
+    await tester.tap(find.text('Дата завершения · +1'));
     await tester.pumpAndSettle();
 
     final handles = find.byIcon(LucideIcons.gripVertical);

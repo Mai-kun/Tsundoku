@@ -1,8 +1,10 @@
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Media.MediaContract;
 
@@ -13,22 +15,25 @@ namespace MediaTracker.Server.Features.Media.MediaContract;
 /// </summary>
 public static class MediaDetailProjection
 {
-    public static MediaDetailDto ToDetailDto(MediaItem item) => item switch
+    public static async Task<MediaDetailDto> ToDetailDtoAsync(AppDbContext db, MediaItem item, CancellationToken ct) =>
+        ToDetailDto(item, await CoverBlurSettings.ReadAsync(db, ct));
+
+    private static MediaDetailDto ToDetailDto(MediaItem item, IReadOnlyList<string> blurredSources) => item switch
     {
-        TvShow show => Create(item) with
+        TvShow show => Create(item, blurredSources) with
         {
             Seasons = [.. show.Seasons.OrderBy(season => season.SeasonNumber).Select(ToDto)],
         },
-        Manga manga => Create(item) with
+        Manga manga => Create(item, blurredSources) with
         {
             Volumes = [.. manga.Volumes.OrderBy(v => v.VolumeNumber).Select(ToDto)],
         },
-        _ => Create(item),
+        _ => Create(item, blurredSources),
     };
 
-    private static MediaDetailDto Create(MediaItem item)
+    private static MediaDetailDto Create(MediaItem item, IReadOnlyList<string> blurredSources)
     {
-        var listFields = MediaResponseMapper.ToListDto(item);
+        var listFields = MediaResponseMapper.ToListDto(item, blurredSources);
 
         return new MediaDetailDto
         {
@@ -40,6 +45,7 @@ public static class MediaDetailProjection
             Score = listFields.Score,
             StartedAt = listFields.StartedAt,
             FinishedAt = listFields.FinishedAt,
+            SteamLastPlayedAt = listFields.SteamLastPlayedAt,
             LastActivityAt = listFields.LastActivityAt,
             DropReason = listFields.DropReason,
             DropNotes = listFields.DropNotes,
@@ -51,6 +57,8 @@ public static class MediaDetailProjection
             OriginalLanguage = listFields.OriginalLanguage,
             CountryOfOrigin = listFields.CountryOfOrigin,
             CoverUrl = listFields.CoverUrl,
+            IsCoverBlurred = listFields.IsCoverBlurred,
+            CoverBlurOverride = listFields.CoverBlurOverride,
             CreatedAt = listFields.CreatedAt,
             UpdatedAt = listFields.UpdatedAt,
             FranchiseId = listFields.FranchiseId,

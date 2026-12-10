@@ -358,142 +358,161 @@ class SettingsViewState extends ConsumerState<SettingsView>
     return _searchMatches = [...exact, ...titles, ...terms];
   }
 
-  Widget _buildHeader(
-    Translations t,
-    TsundokuTheme theme,
-    bool narrow,
-  ) {
+  Widget _buildHeader(Translations t, TsundokuTheme theme, bool narrow) {
     _indexSearch(t);
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (widget.onClose != null)
+          Icon(LucideIcons.settings, color: theme.accentSoft, size: 20),
+        Text(
+          t.settingsModal.title,
+          style: TextStyle(
+            color: theme.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+    final close = widget.onClose == null
+        ? null
+        : IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: widget.onClose,
+            icon: const Icon(LucideIcons.x, size: 18),
+          );
 
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: theme.borderSubtle)),
       ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: narrow ? 16 : 24,
-          vertical: 10,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                if (widget.onClose != null) ...[
-                  Icon(LucideIcons.settings, color: theme.accentSoft, size: 20),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  t.settingsModal.title,
-                  style: TextStyle(
-                    color: theme.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 340),
-                      child: Autocomplete<SettingsTab>(
-                        textEditingController: _searchController,
-                        focusNode: _searchFocus,
-                        optionsMaxHeight: 180,
-                        optionsBuilder: (value) => _matchSearch(value.text),
-                        displayStringForOption: (tab) =>
-                            '${_tabLabel(tab, t)} · ${tab._section.copy(t).$1}',
-                        onSelected: _openSearchResult,
-                        fieldViewBuilder:
-                            (context, controller, focus, submit) =>
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: controller,
-                                  builder: (context, value, _) => TextField(
-                                    controller: controller,
-                                    focusNode: focus,
-                                    onTapOutside: (_) => focus.unfocus(),
-                                    style: TextStyle(
-                                      color: theme.textPrimary,
-                                      fontSize: 13,
-                                    ),
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      hintText: t.settingsModal.sections.searchHint,
-                                      prefixIcon:
-                                          value.text.trim().isNotEmpty &&
-                                              _matchSearch(value.text).isEmpty
-                                          ? Tooltip(
-                                              message: t.settingsModal.sections.noSettingsFound,
-                                              child: const Icon(
-                                                LucideIcons.searchX,
-                                                size: 16,
-                                              ),
-                                            )
-                                          : const Icon(
-                                              LucideIcons.search,
-                                              size: 16,
-                                            ),
-                                      prefixIconConstraints:
-                                          const BoxConstraints(minWidth: 34),
-                                      suffixIcon: value.text.isNotEmpty
-                                          ? IconButton(
-                                              onPressed: controller.clear,
-                                              tooltip: t.settingsModal.sections.clearSearch,
-                                              icon: const Icon(
-                                                LucideIcons.x,
-                                                size: 15,
-                                              ),
-                                            )
-                                          : narrow || widget.onClose != null
-                                          ? null
-                                          : Center(
-                                              widthFactor: 1,
-                                              child: Padding(
-                                                padding: const EdgeInsets.only(
-                                                  right: 10,
-                                                ),
-                                                child: Text(
-                                                  t.common.searchShortcut,
-                                                  style: TextStyle(
-                                                    color: theme.textMuted,
-                                                    fontSize: 11,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                      filled: true,
-                                      fillColor: theme.bgSurface,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            vertical: 10,
-                                            horizontal: 12,
-                                          ),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    onSubmitted: (_) => submit(),
-                                  ),
-                                ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          key: const ValueKey('settings-header-content'),
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: narrow ? 16 : 24,
+              vertical: 10,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stackSearch = constraints.maxWidth < 430;
+                final search = _buildHeaderSearch(
+                  t,
+                  theme,
+                  showShortcut: !narrow && close == null,
+                );
+                if (stackSearch) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: title),
+                          ?close,
+                        ],
+                      ),
+                      search,
+                    ],
+                  );
+                }
+                return Row(
+                  spacing: 12,
+                  children: [
+                    title,
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 340),
+                          child: search,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                if (widget.onClose != null)
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
-                    onPressed: widget.onClose,
-                    icon: const Icon(LucideIcons.x, size: 18),
-                  ),
-              ],
+                    ?close,
+                  ],
+                );
+              },
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _buildHeaderSearch(
+    Translations t,
+    TsundokuTheme theme, {
+    required bool showShortcut,
+  }) => Autocomplete<SettingsTab>(
+    textEditingController: _searchController,
+    focusNode: _searchFocus,
+    optionsMaxHeight: 180,
+    optionsBuilder: (value) => _matchSearch(value.text),
+    displayStringForOption: (tab) =>
+        '${_tabLabel(tab, t)} · ${tab._section.copy(t).$1}',
+    onSelected: _openSearchResult,
+    fieldViewBuilder: (context, controller, focus, submit) =>
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => TextField(
+            key: const ValueKey('settings-header-search'),
+            controller: controller,
+            focusNode: focus,
+            onTapOutside: (_) => focus.unfocus(),
+            style: TextStyle(color: theme.textPrimary, fontSize: 13),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: t.settingsModal.sections.searchHint,
+              prefixIcon:
+                  value.text.trim().isNotEmpty &&
+                      _matchSearch(value.text).isEmpty
+                  ? Tooltip(
+                      message: t.settingsModal.sections.noSettingsFound,
+                      child: const Icon(LucideIcons.searchX, size: 16),
+                    )
+                  : const Icon(LucideIcons.search, size: 16),
+              prefixIconConstraints: const BoxConstraints(minWidth: 34),
+              suffixIcon: value.text.isNotEmpty
+                  ? IconButton(
+                      onPressed: controller.clear,
+                      tooltip: t.settingsModal.sections.clearSearch,
+                      icon: const Icon(LucideIcons.x, size: 15),
+                    )
+                  : !showShortcut
+                  ? null
+                  : Center(
+                      widthFactor: 1,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Text(
+                          t.common.searchShortcut,
+                          style: TextStyle(
+                            color: theme.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+              filled: true,
+              fillColor: theme.bgSurface,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 10,
+                horizontal: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onSubmitted: (_) => submit(),
+          ),
+        ),
+  );
 
   Widget _sectionButton(
     _SettingsSection section,

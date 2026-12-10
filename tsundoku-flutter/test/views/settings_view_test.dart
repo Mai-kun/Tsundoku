@@ -454,6 +454,33 @@ void main() {
   });
 
   testWidgets(
+    'keeps Settings search inside its header at desktop and mobile widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final header = find.byKey(const ValueKey('settings-header-content'));
+      final search = find.byKey(const ValueKey('settings-header-search'));
+      for (final (width, inset) in [(1440.0, 24.0), (360.0, 16.0)]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpWidget(
+          _buildTestSubject(initialTab: SettingsTab.search),
+        );
+        await tester.pumpAndSettle();
+
+        final headerRect = tester.getRect(header);
+        final searchRect = tester.getRect(search);
+        expect(headerRect.width, lessThanOrEqualTo(920));
+        expect(searchRect.right, lessThanOrEqualTo(headerRect.right - inset));
+        expect(find.text('Поиск по настройкам'), findsOneWidget);
+        if (width < 400) {
+          expect(searchRect.left, headerRect.left + inset);
+          expect(searchRect.width, width - inset * 2);
+        }
+      }
+    },
+  );
+
+  testWidgets(
     'renders every settings panel at 360x800 without layout overflow',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);

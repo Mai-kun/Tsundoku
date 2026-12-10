@@ -6877,14 +6877,8 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Update the server to delete several categories at once.'
 	String get resetBatchRequiresUpdate => 'Update the server to delete several categories at once.';
 
-	/// en: 'What to delete'
-	String get resetScope => 'What to delete';
-
-	/// en: 'Selected categories'
-	String get resetScopeCategories => 'Selected categories';
-
-	/// en: 'Entire library'
-	String get resetScopeLibrary => 'Entire library';
+	/// en: 'Select all categories'
+	String get resetSelectAll => 'Select all categories';
 
 	/// en: 'Delete selected ({count: int})'
 	String resetSelectedButton({required int count}) => 'Delete selected (${count})';
@@ -7355,24 +7349,6 @@ class Translations$settingsModal$storage$en {
 	/// en: 'Scanned {scanned: num} titles. New suggestions: {suggestions: num}.'
 	String franchiseScanSummary({required num scanned, required num suggestions}) => 'Scanned ${scanned} titles. New suggestions: ${suggestions}.';
 
-	/// en: 'Fetch API relations in the background'
-	String get franchiseRelationsButton => 'Fetch API relations in the background';
-
-	/// en: 'Checks titles with missing API relations in Background Processes.'
-	String get franchiseRelationsDescription => 'Checks titles with missing API relations in Background Processes.';
-
-	/// en: 'Titles awaiting a relation check: {count: num}'
-	String franchiseUncheckedCount({required num count}) => 'Titles awaiting a relation check: ${count}';
-
-	/// en: 'Could not load the number of unchecked titles.'
-	String get franchiseUncheckedFailed => 'Could not load the number of unchecked titles.';
-
-	/// en: 'Relation check queued'
-	String get franchiseRelationsQueued => 'Relation check queued';
-
-	/// en: 'No titles left to check'
-	String get franchiseRelationsNothingToCheck => 'No titles left to check';
-
 	/// en: 'Franchise counting in statistics'
 	String get franchiseCountingTitle => 'Franchise counting in statistics';
 
@@ -7649,8 +7625,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'proxy offline mode databases'
 	String get networkSearchTerms => 'proxy offline mode databases';
 
-	/// en: 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background'
-	String get storageSearchTerms => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background';
+	/// en: 'storage location folder cache franchises maintenance statistics counting count as one count each title separately quick library search'
+	String get storageSearchTerms => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately quick library search';
 
 	/// en: 'backup restore reset library settings JSON CSV'
 	String get backupSearchTerms => 'backup restore reset library settings JSON CSV';
@@ -10830,9 +10806,7 @@ extension on Translations {
 			'settingsModal.backup.resetSuccess' => 'Media library reset successfully',
 			'settingsModal.backup.resetCategoriesSuccess' => 'Selected categories cleared',
 			'settingsModal.backup.resetBatchRequiresUpdate' => 'Update the server to delete several categories at once.',
-			'settingsModal.backup.resetScope' => 'What to delete',
-			'settingsModal.backup.resetScopeCategories' => 'Selected categories',
-			'settingsModal.backup.resetScopeLibrary' => 'Entire library',
+			'settingsModal.backup.resetSelectAll' => 'Select all categories',
 			'settingsModal.backup.resetSelectedButton' => ({required int count}) => 'Delete selected (${count})',
 			'settingsModal.backup.resetTitle' => 'Reset Media Library',
 			'settingsModal.backup.resetWarning' => 'Permanently deletes all titles, lists, activity history, and covers.',
@@ -11025,12 +10999,6 @@ extension on Translations {
 			'settingsModal.storage.franchiseRescanDescription' => 'Finds possible franchises using library data and saved relations.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Franchise suggestions',
 			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions}) => 'Scanned ${scanned} titles. New suggestions: ${suggestions}.',
-			'settingsModal.storage.franchiseRelationsButton' => 'Fetch API relations in the background',
-			'settingsModal.storage.franchiseRelationsDescription' => 'Checks titles with missing API relations in Background Processes.',
-			'settingsModal.storage.franchiseUncheckedCount' => ({required num count}) => 'Titles awaiting a relation check: ${count}',
-			'settingsModal.storage.franchiseUncheckedFailed' => 'Could not load the number of unchecked titles.',
-			'settingsModal.storage.franchiseRelationsQueued' => 'Relation check queued',
-			'settingsModal.storage.franchiseRelationsNothingToCheck' => 'No titles left to check',
 			'settingsModal.storage.franchiseCountingTitle' => 'Franchise counting in statistics',
 			'settingsModal.storage.franchiseCountingDescription' => 'Reading and watching totals always include all titles in the franchise.',
 			'settingsModal.storage.franchiseCountAsOne' => 'Count as one',
@@ -11129,7 +11097,7 @@ extension on Translations {
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
 			'settingsModal.sections.searchSearchTerms' => 'categories search order sources',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
-			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately api relations quick library search background',
+			'settingsModal.sections.storageSearchTerms' => 'storage location folder cache franchises maintenance statistics counting count as one count each title separately quick library search',
 			'settingsModal.sections.backupSearchTerms' => 'backup restore reset library settings JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'servers connections token authorization',
 			'settingsModal.sections.desktopSearchTerms' => 'window tray quit confirmations',
@@ -11289,8 +11257,6 @@ extension on Translations {
 			'stats.taste.dropAnalytics.title' => 'Drop Analysis',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Top drop reasons',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Total dropped: ${count}',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.emptyData' => 'Not enough data yet — add and rate titles to reveal your taste profile.',
 			'stats.taste.eraHint' => 'Decades of your favorite titles (rated 8+ or completed)',
 			'stats.taste.eraTitle' => 'Golden era',
@@ -11299,6 +11265,8 @@ extension on Translations {
 			'stats.taste.eras.2000s' => '2000s',
 			'stats.taste.eras.2010s' => '2010s',
 			'stats.taste.eras.2020s' => '2020s',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'Before 1980',
 			'stats.taste.hiddenGem' => 'My hidden gem',
 			'stats.taste.hiddenGemHint' => 'Your score towers over the world\'s',

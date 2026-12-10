@@ -3594,9 +3594,7 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get resetSuccess => 'Медиатека успешно очищена';
 	@override String get resetCategoriesSuccess => 'Выбранные категории очищены';
 	@override String get resetBatchRequiresUpdate => 'Обновите сервер, чтобы удалить несколько категорий за один раз.';
-	@override String get resetScope => 'Что удалить';
-	@override String get resetScopeCategories => 'Отдельные категории';
-	@override String get resetScopeLibrary => 'Вся медиатека';
+	@override String get resetSelectAll => 'Выбрать все категории';
 	@override String resetSelectedButton({required int count}) => 'Удалить выбранное (${count})';
 	@override String get resetTitle => 'Сброс медиатеки';
 	@override String get resetWarning => 'Безвозвратно удаляет все тайтлы, списки, историю и обложки.';
@@ -3843,12 +3841,6 @@ class _Translations$settingsModal$storage$ru extends Translations$settingsModal$
 	@override String get franchiseRescanDescription => 'Ищет возможные франшизы по данным библиотеки и сохранённым связям.';
 	@override String get franchiseRescanTitle => 'Предложения по франшизам';
 	@override String franchiseScanSummary({required num scanned, required num suggestions}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}.';
-	@override String get franchiseRelationsButton => 'Догрузить связи из API (в фоне)';
-	@override String get franchiseRelationsDescription => 'Проверяет тайтлы без связей из API. Ход проверки можно посмотреть в фоновых процессах.';
-	@override String franchiseUncheckedCount({required num count}) => 'Тайтлов без проверки связей: ${count}';
-	@override String get franchiseUncheckedFailed => 'Не удалось получить число непроверенных тайтлов.';
-	@override String get franchiseRelationsQueued => 'Проверка связей добавлена в очередь';
-	@override String get franchiseRelationsNothingToCheck => 'Нет тайтлов для проверки';
 	@override String get franchiseCountingTitle => 'Подсчёт франшиз в статистике';
 	@override String get franchiseCountingDescription => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.';
 	@override String get franchiseCountAsOne => 'Как 1 сущность';
@@ -3965,7 +3957,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
 	@override String get searchSearchTerms => 'категории поиск порядок источники';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
-	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно api связи быстрый поиск по библиотеке фоновые процессы';
+	@override String get storageSearchTerms => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно быстрый поиск по библиотеке';
 	@override String get backupSearchTerms => 'резервная копия восстановление сброс библиотеки настройки JSON CSV';
 	@override String get apiTokensSearchTerms => 'серверы подключение токен авторизация';
 	@override String get desktopSearchTerms => 'окно трей выход подтверждения';
@@ -6514,9 +6506,7 @@ extension on TranslationsRu {
 			'settingsModal.backup.resetSuccess' => 'Медиатека успешно очищена',
 			'settingsModal.backup.resetCategoriesSuccess' => 'Выбранные категории очищены',
 			'settingsModal.backup.resetBatchRequiresUpdate' => 'Обновите сервер, чтобы удалить несколько категорий за один раз.',
-			'settingsModal.backup.resetScope' => 'Что удалить',
-			'settingsModal.backup.resetScopeCategories' => 'Отдельные категории',
-			'settingsModal.backup.resetScopeLibrary' => 'Вся медиатека',
+			'settingsModal.backup.resetSelectAll' => 'Выбрать все категории',
 			'settingsModal.backup.resetSelectedButton' => ({required int count}) => 'Удалить выбранное (${count})',
 			'settingsModal.backup.resetTitle' => 'Сброс медиатеки',
 			'settingsModal.backup.resetWarning' => 'Безвозвратно удаляет все тайтлы, списки, историю и обложки.',
@@ -6709,12 +6699,6 @@ extension on TranslationsRu {
 			'settingsModal.storage.franchiseRescanDescription' => 'Ищет возможные франшизы по данным библиотеки и сохранённым связям.',
 			'settingsModal.storage.franchiseRescanTitle' => 'Предложения по франшизам',
 			'settingsModal.storage.franchiseScanSummary' => ({required num scanned, required num suggestions}) => 'Проверено тайтлов: ${scanned}. Новых предложений: ${suggestions}.',
-			'settingsModal.storage.franchiseRelationsButton' => 'Догрузить связи из API (в фоне)',
-			'settingsModal.storage.franchiseRelationsDescription' => 'Проверяет тайтлы без связей из API. Ход проверки можно посмотреть в фоновых процессах.',
-			'settingsModal.storage.franchiseUncheckedCount' => ({required num count}) => 'Тайтлов без проверки связей: ${count}',
-			'settingsModal.storage.franchiseUncheckedFailed' => 'Не удалось получить число непроверенных тайтлов.',
-			'settingsModal.storage.franchiseRelationsQueued' => 'Проверка связей добавлена в очередь',
-			'settingsModal.storage.franchiseRelationsNothingToCheck' => 'Нет тайтлов для проверки',
 			'settingsModal.storage.franchiseCountingTitle' => 'Подсчёт франшиз в статистике',
 			'settingsModal.storage.franchiseCountingDescription' => 'Объём чтения и просмотров всегда суммируется по всем тайтлам франшизы.',
 			'settingsModal.storage.franchiseCountAsOne' => 'Как 1 сущность',
@@ -6813,7 +6797,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
 			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
-			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно api связи быстрый поиск по библиотеке фоновые процессы',
+			'settingsModal.sections.storageSearchTerms' => 'место хранения папка кэш франшизы обслуживание статистика подсчёт как 1 сущность каждый экземпляр отдельно быстрый поиск по библиотеке',
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'серверы подключение токен авторизация',
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
@@ -6973,8 +6957,6 @@ extension on TranslationsRu {
 			'stats.taste.dropAnalytics.title' => 'Анатомия дропа',
 			'stats.taste.dropAnalytics.topReasonsTitle' => 'Топ причин дропа',
 			'stats.taste.dropAnalytics.totalDropped' => ({required num count}) => 'Всего брошено: ${count}',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.emptyData' => 'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
 			'stats.taste.eraHint' => 'Десятилетия ваших любимых произведений (оценка 8+ или завершенные)',
 			'stats.taste.eraTitle' => 'Золотая эпоха',
@@ -6983,6 +6965,8 @@ extension on TranslationsRu {
 			'stats.taste.eras.2000s' => '2000-е',
 			'stats.taste.eras.2010s' => '2010-е',
 			'stats.taste.eras.2020s' => '2020-е',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.eras.pre-1980' => 'До 1980-х',
 			'stats.taste.hiddenGem' => 'Мой тайный шедевр',
 			'stats.taste.hiddenGemHint' => 'Ваша оценка заметно выше мировой',

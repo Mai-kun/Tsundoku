@@ -11,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/franchise_counting.dart';
-import '../../../shared/api/franchise_relations.dart';
 import '../../../shared/api/jobs_client.dart';
 import '../../../shared/api/server_restart.dart';
 import '../../../shared/api/server_connections.dart';
@@ -48,7 +47,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
   bool _isSavingStorage = false;
 
   bool _franchiseRescanning = false;
-  bool _franchiseRelationsEnqueuing = false;
 
   // Search cache
   SearchCacheInfoDto? _searchCacheInfo;
@@ -104,7 +102,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         _loading = false;
         _isSavingStorage = false;
         _franchiseRescanning = false;
-        _franchiseRelationsEnqueuing = false;
         _searchCacheInfo = null;
         _searchCacheConfirming = false;
         _searchCacheClearing = false;
@@ -267,44 +264,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     } finally {
       if (mounted && identical(api, _api)) {
         setState(() => _franchiseRescanning = false);
-      }
-    }
-  }
-
-  Future<void> _queueFranchiseRelations(Translations t) async {
-    final jobs = ref.read(jobsClientProvider);
-    if (_isSavingStorage ||
-        _franchiseRelationsEnqueuing ||
-        jobs.activeFranchiseRelations != null) {
-      return;
-    }
-
-    final api = _api;
-    final labels = t.settingsModal.storage;
-    setState(() => _franchiseRelationsEnqueuing = true);
-    try {
-      final result = await ref
-          .read(jobsClientProvider.notifier)
-          .queueFranchiseRelationBackfill();
-      if (!mounted || !identical(api, _api)) return;
-      _toast(
-        title: result.jobId == null
-            ? labels.franchiseRelationsNothingToCheck
-            : labels.franchiseRelationsQueued,
-        description: labels.franchiseUncheckedCount(
-          count: result.uncheckedCount,
-        ),
-      );
-    } catch (error) {
-      if (!mounted || !identical(api, _api)) return;
-      _toast(
-        title: t.toast.actionFailed,
-        description: errorMessage(error, t.locale),
-        type: ToastType.error,
-      );
-    } finally {
-      if (mounted && identical(api, _api)) {
-        setState(() => _franchiseRelationsEnqueuing = false);
       }
     }
   }
@@ -958,37 +917,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     bool maintenanceDisabled,
   ) {
     final labels = t.settingsModal.storage;
-    final unchecked = ref.watch(uncheckedFranchiseRelationsProvider);
-    final count = unchecked.value;
-    final job = ref.watch(
-      jobsClientProvider.select((state) => state.activeFranchiseRelations),
-    );
     final muted = TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted);
-
-    Widget action({
-      required String label,
-      required IconData icon,
-      required ButtonVariant variant,
-      required bool disabled,
-      required bool loading,
-      required VoidCallback onPressed,
-    }) => IntrinsicWidth(
-      child: TsundokuButton(
-        size: ButtonSize.sm,
-        variant: variant,
-        disabled: disabled,
-        loading: loading,
-        onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(icon, size: 14),
-            Flexible(child: Text(label)),
-          ],
-        ),
-      ),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1004,65 +933,22 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         const SizedBox(height: 4),
         Text(labels.franchiseRescanDescription, style: muted),
         const SizedBox(height: 12),
-        action(
-          label: labels.franchiseRescanButton,
-          icon: LucideIcons.gitFork,
-          variant: ButtonVariant.primary,
-          disabled: maintenanceDisabled,
-          loading: _franchiseRescanning,
-          onPressed: () => unawaited(_handleRescanFranchises(t)),
-        ),
-        const SizedBox(height: 16),
-        Text(labels.franchiseRelationsDescription, style: muted),
-        const SizedBox(height: 4),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            Text(
-              count != null
-                  ? labels.franchiseUncheckedCount(count: count)
-                  : unchecked.hasError
-                  ? labels.franchiseUncheckedFailed
-                  : t.common.loading,
-              style: muted.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+        IntrinsicWidth(
+          child: TsundokuButton(
+            size: ButtonSize.sm,
+            variant: ButtonVariant.primary,
+            disabled: maintenanceDisabled,
+            loading: _franchiseRescanning,
+            onPressed: () => unawaited(_handleRescanFranchises(t)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                const Icon(LucideIcons.gitFork, size: 14),
+                Flexible(child: Text(labels.franchiseRescanButton)),
+              ],
             ),
-            if (unchecked.hasError)
-              TsundokuButton(
-                size: ButtonSize.xs,
-                variant: ButtonVariant.ghost,
-                onPressed: () =>
-                    ref.invalidate(uncheckedFranchiseRelationsProvider),
-                child: Text(t.common.retry),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            action(
-              label: labels.franchiseRelationsButton,
-              icon: LucideIcons.cloudDownload,
-              variant: ButtonVariant.secondary,
-              disabled: maintenanceDisabled || job != null || count == 0,
-              loading: _franchiseRelationsEnqueuing,
-              onPressed: () => unawaited(_queueFranchiseRelations(t)),
-            ),
-            if (job != null)
-              action(
-                label: t.backgroundJobs.openWindow,
-                icon: LucideIcons.activity,
-                variant: ButtonVariant.ghost,
-                disabled: false,
-                loading: false,
-                onPressed: () =>
-                    ref.read(jobsClientProvider.notifier).openModal(),
-              ),
-          ],
+          ),
         ),
       ],
     );

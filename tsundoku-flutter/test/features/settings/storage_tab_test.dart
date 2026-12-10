@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/storage_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
-import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
@@ -26,8 +25,6 @@ class _CapturingAdapter implements HttpClientAdapter {
   Completer<int>? clearCacheGate;
   int storageStatus = 200;
   int cacheEntryCount = 42;
-  int uncheckedFranchiseCount = 6;
-  bool franchiseJobRunning = false;
   String franchiseCountingMode = 'GroupAsOne';
 
   @override
@@ -146,16 +143,9 @@ class _CapturingAdapter implements HttpClientAdapter {
     }
 
     if (path == '/api/settings/franchises/relations') {
-      if (options.method == 'POST') {
-        franchiseJobRunning = uncheckedFranchiseCount > 0;
-      }
       return ResponseBody.fromString(
-        jsonEncode({
-          'uncheckedCount': uncheckedFranchiseCount,
-          if (options.method == 'POST')
-            'jobId': franchiseJobRunning ? 'relations-job' : null,
-        }),
-        options.method == 'POST' ? 202 : 200,
+        '{"uncheckedCount":6}',
+        200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
         },
@@ -164,7 +154,7 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path == '/api/jobs') {
       return ResponseBody.fromString(
-        jsonEncode([if (franchiseJobRunning) franchiseJob('Running')]),
+        '[]',
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -183,18 +173,6 @@ class _CapturingAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
-
-  Map<String, Object?> franchiseJob(String status) => {
-    'jobId': 'relations-job',
-    'title': 'Fetch franchise relations',
-    'progressPercent': status == 'Completed' ? 100 : 50,
-    'currentStep': '3 / 6',
-    'status': status,
-    'startedAt': '2026-12-10T00:00:00Z',
-    'kind': 'franchise-relations',
-    'completedItems': status == 'Completed' ? 6 : 3,
-    'totalItems': 6,
-  };
 }
 
 Widget _buildSubject({
@@ -235,7 +213,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final group = find.widgetWithText(ChoiceChip, 'Как 1 сущность');
-    final members = find.widgetWithText(ChoiceChip, 'Каждый экземпляр отдельно');
+    final members = find.widgetWithText(
+      ChoiceChip,
+      'Каждый экземпляр отдельно',
+    );
     expect(tester.widget<ChoiceChip>(group).selected, isTrue);
     await tester.ensureVisible(members);
     await tester.tap(members);
@@ -245,7 +226,9 @@ void main() {
     expect(adapter.franchiseCountingMode, 'CountMembers');
     expect(container.read(franchiseRevisionProvider), 1);
     expect(
-      adapter.requests.where((r) => r.path == '/api/settings').map((r) => r.method),
+      adapter.requests
+          .where((r) => r.path == '/api/settings')
+          .map((r) => r.method),
       ['GET', 'PUT'],
     );
   });
@@ -501,9 +484,7 @@ void main() {
     );
     expect(
       adapter.requests.where(
-        (r) =>
-            r.path == '/api/settings/franchises/relations' &&
-            r.method == 'POST',
+        (r) => r.path == '/api/settings/franchises/relations',
       ),
       isEmpty,
     );
@@ -541,66 +522,23 @@ void main() {
   });
 
   testWidgets(
-    'Franchise API fetch is a separate non-blocking job and refreshes the count',
+    'Storage offers the quick local scan without API relation backfill',
     (tester) async {
       final adapter = _CapturingAdapter();
-      final container = ProviderContainer(
-        overrides: [
-          apiClientProvider.overrideWithValue(
-            TsundokuApi(Dio()..httpClientAdapter = adapter),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
       await tester.binding.setSurfaceSize(const Size(1440, 1700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(_buildSubject(container: container));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
       await tester.pumpAndSettle();
-      expect(find.text('Тайтлов без проверки связей: 6'), findsOneWidget);
-
-      final start = find.widgetWithText(
-        TsundokuButton,
-        'Догрузить связи из API (в фоне)',
-      );
-      final quick = find.widgetWithText(
-        TsundokuButton,
-        'Быстрый поиск по библиотеке',
-      );
-      await tester.ensureVisible(start);
-      await tester.tap(start);
-      await tester.pumpAndSettle();
+      expect(find.text('Быстрый поиск по библиотеке'), findsOneWidget);
+      expect(find.text('Догрузить связи из API (в фоне)'), findsNothing);
+      expect(find.text('Тайтлов без проверки связей: 6'), findsNothing);
       expect(
         adapter.requests.where(
-          (r) =>
-              r.path == '/api/settings/franchises/relations' &&
-              r.method == 'POST',
-        ),
-        hasLength(1),
-      );
-      expect(tester.widget<TsundokuButton>(start).disabled, isTrue);
-      expect(tester.widget<TsundokuButton>(quick).disabled, isFalse);
-      expect(
-        adapter.requests.where(
-          (r) => r.path == '/api/settings/franchises/reindex',
+          (r) => r.path == '/api/settings/franchises/relations',
         ),
         isEmpty,
       );
-
-      adapter.franchiseJobRunning = false;
-      adapter.uncheckedFranchiseCount = 2;
-      adapter.requests.clear();
-      final jobs = container.read(jobsClientProvider.notifier);
-      jobs.applyJson(jsonEncode(adapter.franchiseJob('Completed')));
-      await tester.pumpAndSettle();
-      expect(find.text('Тайтлов без проверки связей: 2'), findsOneWidget);
-      expect(tester.widget<TsundokuButton>(start).disabled, isFalse);
-      expect(
-        adapter.requests.any((r) => r.path == '/api/franchises/suggestions'),
-        isTrue,
-      );
-
-      jobs.disconnect();
     },
   );
 

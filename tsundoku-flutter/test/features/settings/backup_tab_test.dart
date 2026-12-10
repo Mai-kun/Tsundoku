@@ -81,6 +81,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   final bool supportsBatchReset;
   final List<RequestOptions> requests = [];
   final counts = {'game': 3, 'book': 1};
+  int countsStatus = 200;
 
   @override
   Future<ResponseBody> fetch(
@@ -143,7 +144,7 @@ class _CapturingAdapter implements HttpClientAdapter {
     if (path == '/api/settings/reset/categories') {
       return ResponseBody.fromString(
         jsonEncode(counts),
-        200,
+        countsStatus,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
         },
@@ -152,7 +153,11 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path == '/api/settings/reset') {
       final category = (options.data as Map?)?['mediaType'];
-      counts.remove(category);
+      if (category == null) {
+        counts.clear();
+      } else {
+        counts.remove(category);
+      }
       return ResponseBody.fromString(
         '{}',
         200,
@@ -431,39 +436,53 @@ void main() {
       await tester.tap(openReset);
       await tester.pumpAndSettle();
 
-      final scopeLabel = tester.getRect(find.text('Отдельные категории'));
-      expect(scopeLabel.left, greaterThanOrEqualTo(16));
-      expect(scopeLabel.right, lessThanOrEqualTo(304));
-      expect(find.byType(TextField), findsNothing);
-      await tester.tap(find.text('Вся медиатека'));
-      await tester.pumpAndSettle();
-      expect(find.text('Игры'), findsNothing);
-      await tester.tap(find.text('Сохранить настроенные API-ключи'));
-
-      final confirmButtonFinder = find.widgetWithText(
-        FilledButton,
-        'Удалить всю медиатеку',
+      final selectAll = find.text('Выбрать все категории');
+      final keepKeys = find.widgetWithText(
+        CheckboxListTile,
+        'Сохранить настроенные API-ключи',
       );
-      FilledButton btn = tester.widget<FilledButton>(confirmButtonFinder);
-      expect(btn.onPressed, isNull);
+      final confirm = find.byType(FilledButton);
+      final field = find.byType(TextField);
+      expect(selectAll, findsOneWidget);
+      expect(field, findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNWidgets(7));
+      expect(keepKeys, findsNothing);
 
-      // Enter wrong word
-      await tester.enterText(find.byType(TextField), 'НЕ ТО');
+      await tester.tap(find.text('Игры'));
       await tester.pumpAndSettle();
-      btn = tester.widget<FilledButton>(confirmButtonFinder);
-      expect(btn.onPressed, isNull);
-
-      // Enter correct confirmation word
-      await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
-      btn = tester.widget<FilledButton>(confirmButtonFinder);
-      expect(btn.onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
 
-      // Tap confirm
-      await tester.tap(confirmButtonFinder);
+      await tester.ensureVisible(selectAll);
+      await tester.tap(selectAll);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(find.byType(CheckboxListTile), findsNWidgets(8));
+      expect(
+        tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)),
+        everyElement(
+          isA<CheckboxListTile>().having((tile) => tile.value, 'value', true),
+        ),
+      );
+      await tester.ensureVisible(keepKeys);
+      await tester.tap(keepKeys);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'НЕ ТО');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+      await tester.enterText(field, 'УДАЛИТЬ');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
       await tester.pumpAndSettle();
 
-      // Verify reset request was sent
       final request = adapter.requests.where((r) => r.method == 'POST').single;
       expect(request.path, '/api/settings/reset');
       expect(request.data, {'keepApiKeys': false});
@@ -473,7 +492,7 @@ void main() {
   testWidgets('one selected category can still be reset on an older server', (
     tester,
   ) async {
-    final adapter = _CapturingAdapter();
+    final adapter = _CapturingAdapter(supportsBatchReset: false);
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_buildSubject(adapter: adapter));
@@ -483,7 +502,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Игры'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Удалить выбранное (3)'));
+    final delete = find.widgetWithText(FilledButton, 'Удалить выбранное (3)');
+    expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
     await tester.pumpAndSettle();
 
     final request = adapter.requests.where((r) => r.method == 'POST').single;
@@ -508,6 +531,8 @@ void main() {
       await tester.tap(find.text('Игры'));
       await tester.tap(find.text('Книги'));
       await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Удалить выбранное (4)'));
       await tester.pumpAndSettle();
 
@@ -520,7 +545,7 @@ void main() {
   );
 
   testWidgets(
-    'embedded reset selects multiple nonempty categories on a narrow screen',
+    'embedded reset submits only the selected categories with items',
     (tester) async {
       final adapter = _CapturingAdapter();
       await tester.binding.setSurfaceSize(const Size(320, 720));
@@ -536,16 +561,21 @@ void main() {
 
       final games = find.text('Игры');
       final books = find.text('Книги');
-      final empty = find.widgetWithText(OutlinedButton, 'Сериалы');
+      final empty = find.widgetWithText(CheckboxListTile, 'Сериалы');
       final delete = find.widgetWithText(FilledButton, 'Удалить выбранное (4)');
       expect(tester.getTopLeft(games).dy, tester.getTopLeft(books).dy);
-      expect(tester.widget<OutlinedButton>(empty).onPressed, isNull);
+      expect(tester.widget<CheckboxListTile>(empty).value, isFalse);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
       await tester.tap(games);
       await tester.tap(books);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+      final field = find.byType(TextField);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(delete).onPressed, isNotNull);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
@@ -556,8 +586,12 @@ void main() {
 
       await tester.tap(openReset);
       await tester.pumpAndSettle();
+      await tester.tap(empty);
       await tester.tap(games);
       await tester.tap(books);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
       await tester.tap(delete);
       await tester.pumpAndSettle();
@@ -567,12 +601,44 @@ void main() {
 
       await tester.tap(openReset);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Выбрать все категории'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'УДАЛИТЬ');
+      await tester.pumpAndSettle();
       expect(
-        tester
-            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Игры'))
-            .onPressed,
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
     },
   );
+
+  testWidgets('category counts must load before a reset can be confirmed', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter()..countsStatus = 503;
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить данные...'));
+    await tester.pumpAndSettle();
+
+    final confirm = find.byType(FilledButton);
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'УДАЛИТЬ');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    adapter.countsStatus = 200;
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(find.text('Игры'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(field, 'УДАЛИТЬ');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+  });
 }

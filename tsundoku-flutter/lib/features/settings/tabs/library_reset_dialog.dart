@@ -13,8 +13,6 @@ final _categoryCountsProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(apiClientProvider).getResetCategoryCounts();
 });
 
-enum _ResetScope { categories, library }
-
 typedef LibraryResetSelection = ({
   bool keepApiKeys,
   Map<String, int>? categoryCounts,
@@ -35,9 +33,19 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
   );
 
   final _selected = <String, int>{};
-  _ResetScope _scope = _ResetScope.categories;
+  final _confirmation = TextEditingController();
   bool _keepApiKeys = true;
-  String _confirmation = '';
+
+  @override
+  void dispose() {
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  void _updateSelection(VoidCallback update) {
+    setState(update);
+    _confirmation.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,16 +62,18 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
       'book': navigation.book,
     };
     final counts = ref.watch(_categoryCountsProvider);
-    final currentCounts = counts.asData?.value;
+    final currentCounts = counts.isLoading ? null : counts.asData?.value;
     final selected = {
       for (final entry in _selected.entries)
-        if (currentCounts?[entry.key] == entry.value) entry.key: entry.value,
+        if (currentCounts != null &&
+            (currentCounts[entry.key] ?? 0) == entry.value)
+          entry.key: entry.value,
     };
+    final fullReset = selected.length == categories.length;
     final total = selected.values.fold(0, (total, count) => total + count);
-    final fullReset = _scope == _ResetScope.library;
-    final canDelete = fullReset
-        ? _confirmation.trim() == copy.confirmationWord
-        : total > 0;
+    final canDelete =
+        total > 0 && _confirmation.text.trim() == copy.confirmationWord;
+    final confirmationLabel = copy.typeToConfirm(word: copy.confirmationWord);
     final close = Navigator.of(context).pop;
 
     return Dialog(
@@ -120,72 +130,79 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                       final textScale =
                           MediaQuery.textScalerOf(context).scale(13) / 13;
                       final twoColumns = width >= 252 * textScale;
-                      final scopeWidth = twoColumns ? width / 2 : width;
-                      Widget scopeLabel(String label) => ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: (scopeWidth - 16).clamp(0, double.infinity),
-                        ),
-                        child: Text(label, textAlign: TextAlign.center),
-                      );
-
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            copy.resetScope,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 12),
-                          SegmentedButton<_ResetScope>(
-                            direction: twoColumns
-                                ? Axis.horizontal
-                                : Axis.vertical,
-                            expandedInsets: twoColumns ? EdgeInsets.zero : null,
-                            showSelectedIcon: false,
-                            style: ButtonStyle(
-                              padding: const WidgetStatePropertyAll(
-                                EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 6,
-                                ),
-                              ),
-                              textStyle: const WidgetStatePropertyAll(
-                                TextStyle(fontSize: 13),
-                              ),
-                              side: WidgetStatePropertyAll(
-                                BorderSide(color: theme.borderStrong),
-                              ),
-                              backgroundColor: WidgetStateProperty.resolveWith(
-                                (states) =>
-                                    states.contains(WidgetState.selected)
-                                    ? theme.accent.withValues(alpha: 0.22)
-                                    : theme.bgSurface,
-                              ),
-                              foregroundColor: WidgetStateProperty.resolveWith(
-                                (states) =>
-                                    states.contains(WidgetState.selected)
-                                    ? theme.textPrimary
-                                    : theme.textSecondary,
+                          counts.when(
+                            skipLoadingOnRefresh: false,
+                            loading: () => const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(12),
+                                child: CircularProgressIndicator(),
                               ),
                             ),
-                            segments: [
-                              ButtonSegment(
-                                value: _ResetScope.categories,
-                                label: scopeLabel(copy.resetScopeCategories),
-                              ),
-                              ButtonSegment(
-                                value: _ResetScope.library,
-                                label: scopeLabel(copy.resetScopeLibrary),
-                              ),
-                            ],
-                            selected: {_scope},
-                            onSelectionChanged: (scopes) => setState(() {
-                              _scope = scopes.single;
-                              _confirmation = '';
-                            }),
+                            error: (_, _) => TextButton(
+                              onPressed: () {
+                                _updateSelection(_selected.clear);
+                                ref.invalidate(_categoryCountsProvider);
+                              },
+                              child: Text(t.common.retry),
+                            ),
+                            data: (counts) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  title: Text(copy.resetSelectAll),
+                                  tristate: true,
+                                  value: fullReset
+                                      ? true
+                                      : selected.isEmpty
+                                      ? false
+                                      : null,
+                                  onChanged: (_) => _updateSelection(() {
+                                    _selected.clear();
+                                    if (!fullReset) {
+                                      for (final key in categories.keys) {
+                                        _selected[key] = counts[key] ?? 0;
+                                      }
+                                    }
+                                  }),
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final MapEntry(key: key, value: label)
+                                        in categories.entries)
+                                      SizedBox(
+                                        width: twoColumns
+                                            ? (width - 12) / 2
+                                            : width,
+                                        child: _categoryTile(
+                                          theme,
+                                          label,
+                                          counts[key] ?? 0,
+                                          selected.containsKey(key),
+                                          (checked) => _updateSelection(() {
+                                            if (checked == true) {
+                                              _selected[key] = counts[key] ?? 0;
+                                            } else {
+                                              _selected.remove(key);
+                                            }
+                                          }),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 12),
                           if (fullReset) ...[
+                            const SizedBox(height: 12),
                             DecoratedBox(
                               decoration: BoxDecoration(
                                 color: theme.dangerSoft,
@@ -207,65 +224,21 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                                   setState(() => _keepApiKeys = value!),
                               title: Text(copy.keepApiKeys),
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              copy.typeToConfirm(word: copy.confirmationWord),
-                              style: TextStyle(color: theme.textSecondary),
+                          ],
+                          const SizedBox(height: 12),
+                          Text(
+                            confirmationLabel,
+                            style: TextStyle(color: theme.textSecondary),
+                          ),
+                          const SizedBox(height: 8),
+                          Semantics(
+                            label: confirmationLabel,
+                            child: TsundokuTextField(
+                              controller: _confirmation,
+                              onChanged: (_) => setState(() {}),
+                              focusedBorderColor: theme.dangerText,
                             ),
-                            const SizedBox(height: 8),
-                            Semantics(
-                              label: copy.typeToConfirm(
-                                word: copy.confirmationWord,
-                              ),
-                              child: TsundokuTextField(
-                                onChanged: (text) =>
-                                    setState(() => _confirmation = text),
-                                focusedBorderColor: theme.dangerText,
-                              ),
-                            ),
-                          ] else
-                            counts.when(
-                              skipLoadingOnRefresh: false,
-                              loading: () => const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              ),
-                              error: (_, _) => TextButton(
-                                onPressed: () {
-                                  setState(_selected.clear);
-                                  ref.invalidate(_categoryCountsProvider);
-                                },
-                                child: Text(t.common.retry),
-                              ),
-                              data: (counts) => Wrap(
-                                spacing: 12,
-                                runSpacing: 12,
-                                children: [
-                                  for (final MapEntry(key: key, value: label)
-                                      in categories.entries)
-                                    SizedBox(
-                                      width: twoColumns
-                                          ? (width - 12) / 2
-                                          : width,
-                                      child: _categoryTile(
-                                        theme,
-                                        label,
-                                        counts[key] ?? 0,
-                                        selected.containsKey(key),
-                                        () => setState(() {
-                                          if (selected.containsKey(key)) {
-                                            _selected.remove(key);
-                                          } else {
-                                            _selected[key] = counts[key]!;
-                                          }
-                                        }),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
+                          ),
                         ],
                       );
                     },
@@ -289,7 +262,13 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                     onPressed: canDelete
                         ? () => close<LibraryResetSelection>((
                             keepApiKeys: _keepApiKeys,
-                            categoryCounts: fullReset ? null : selected,
+                            categoryCounts: fullReset
+                                ? null
+                                : {
+                                    for (final entry in selected.entries)
+                                      if (entry.value > 0)
+                                        entry.key: entry.value,
+                                  },
                           ))
                         : null,
                     child: Text(
@@ -314,47 +293,40 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
     String label,
     int count,
     bool selected,
-    VoidCallback onPressed,
+    ValueChanged<bool?> onChanged,
   ) {
-    return Semantics(
-      checked: selected,
-      child: OutlinedButton(
-        onPressed: count > 0 ? onPressed : null,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: selected
-              ? theme.accent.withValues(alpha: 0.12)
-              : theme.bgSurface,
-          foregroundColor: theme.textPrimary,
-          disabledForegroundColor: theme.textMuted.withValues(alpha: 0.65),
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          side: BorderSide(
-            color: selected ? theme.accentSoft : theme.borderSubtle,
+    return CheckboxListTile(
+      value: selected,
+      onChanged: onChanged,
+      controlAffinity: ListTileControlAffinity.leading,
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+      horizontalTitleGap: 4,
+      minTileHeight: 44,
+      selected: selected,
+      selectedTileColor: theme.accent.withValues(alpha: 0.12),
+      tileColor: theme.bgSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: selected ? theme.accentSoft : theme.borderSubtle,
+        ),
+      ),
+      title: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+          const SizedBox(width: 4),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.bgCard,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              child: Text('$count', style: _countStyle),
+            ),
           ),
-          textStyle: const TextStyle(fontSize: 12),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              selected ? LucideIcons.squareCheck : LucideIcons.square,
-              size: 14,
-            ),
-            const SizedBox(width: 6),
-            Expanded(child: Text(label)),
-            const SizedBox(width: 4),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.bgCard,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                child: Text('$count', style: _countStyle),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

@@ -267,14 +267,15 @@ class _CapturingStubAdapter implements HttpClientAdapter {
     } else if (p.contains('/api/media/m1')) {
       data = <String, Object?>{
         'id': 'm1',
-        'type': 'anime',
+        'type': 'tvshow',
+        'isAnime': true,
         'title': 'Sousou no Frieren',
         'status': 1,
         'createdAt': '2024-01-01T00:00:00Z',
         'startedAt': '2024-01-05T00:00:00Z',
         'description': 'История эльфийки Фрирен после победы над Королём Демонов.',
-        'totalEpisodes': 28,
-        'currentEpisode': 18,
+        'totalEpisodesCount': 28,
+        'totalEpisodesWatched': 18,
         'score': 9,
         'detailedScoreJson':
             jsonEncode(<String, int>{'story': 9, 'visuals': 10, 'music': 9}),
@@ -404,7 +405,8 @@ void main() {
                 showSearchShortcut: child is! SettingsView,
               ),
               slivers: isSliver ? [child] : null,
-              child: !isSliver ? child : null,
+              bodyOverride: child is MediaDetailView ? child : null,
+              child: !isSliver && child is! MediaDetailView ? child : null,
             ),
           ),
         ),
@@ -414,12 +416,15 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    if (child is HomeView) {
-      final context = tester.element(find.byType(HomeView));
+    if (child is HomeView || child is MediaDetailView) {
+      final context = tester.element(find.byType(child.runtimeType));
       await tester.runAsync(() => precacheImage(
         const AssetImage('assets/images/placeholder-404.jpg'), context,
       ));
       await tester.pump();
+    }
+    if (child is MediaDetailView) {
+      expect(find.text('Sousou no Frieren'), findsOneWidget);
     }
 
     await expectLater(

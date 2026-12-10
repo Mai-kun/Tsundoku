@@ -96,18 +96,16 @@ void main() {
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
-          child: SingleChildScrollView(
-            child: MediaDetailView(
-              mediaId: 'm1',
-              refreshKey: 0,
-              onBack: () {},
-              onUpdate: () {},
-              onDelete: (_) async {},
-              onEdit: (_) {},
-              onOpenRelated: (_) {},
-              onSearch: (_) {},
-              onOpenLists: () {},
-            ),
+          child: MediaDetailView(
+            mediaId: 'm1',
+            refreshKey: 0,
+            onBack: () {},
+            onUpdate: () {},
+            onDelete: (_) async {},
+            onEdit: (_) {},
+            onOpenRelated: (_) {},
+            onSearch: (_) {},
+            onOpenLists: () {},
           ),
         ),
       ),
@@ -115,6 +113,11 @@ void main() {
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    final context = tester.element(find.byType(MediaDetailView));
+    await tester.runAsync(() => precacheImage(
+      const AssetImage('assets/images/placeholder-404.jpg'), context,
+    ));
+    await tester.pump();
     await expectLater(
       find.byType(MediaDetailView),
       matchesGoldenFile('goldens/media_detail_view.png'),

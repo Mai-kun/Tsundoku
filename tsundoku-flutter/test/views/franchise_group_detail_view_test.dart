@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,6 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
-import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 import 'package:tsundoku_flutter/views/franchise_group_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
@@ -323,7 +323,7 @@ void main() {
   });
 
   testWidgets(
-    'aligns the hero, shares the page scroll, and uses wide action rows',
+    'aligns the franchise detail hero, pins the sidebar, and uses wide action rows',
     (tester) async {
       await _pumpGroup(
         tester,
@@ -460,20 +460,46 @@ void main() {
 
       final sidebarTop = tester.getTopLeft(sidebar).dy;
       final contentTop = tester.getTopLeft(content);
-      expect(find.byType(TsundokuSmoothScrollView), findsOneWidget);
       await tester.dragFrom(
         contentTop + const Offset(300, 450),
         const Offset(0, -250),
       );
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(sidebar).dy, lessThan(sidebarTop));
       expect(tester.getTopLeft(content).dy, lessThan(contentTop.dy));
-      expect(
-        sidebarTop - tester.getTopLeft(sidebar).dy,
-        contentTop.dy - tester.getTopLeft(content).dy,
-      );
+      expect(tester.getTopLeft(sidebar).dy, sidebarTop);
     },
   );
+
+  testWidgets('franchise actions are reachable by wheel in a short view', (
+    tester,
+  ) async {
+    await _pumpGroup(tester, _GroupAdapter(), size: const Size(1440, 500));
+    final sidebar = find.byKey(const ValueKey('franchise-detail-sidebar'));
+    final content = find.byKey(const ValueKey('franchise-detail-content'));
+    final contentTop = tester.getTopLeft(content);
+    final actions = find.text(translationsFor(Locale.en).franchise.ungroup);
+    expect(actions.hitTestable(), findsNothing);
+    expect(
+      find.ancestor(of: sidebar, matching: find.byType(Scrollbar)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: content, matching: find.byType(Scrollbar)),
+      findsOneWidget,
+    );
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getTopLeft(sidebar) + const Offset(80, 220)),
+    );
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 650)));
+    await tester.pump();
+    expect(actions.hitTestable(), findsNothing);
+    await tester.pumpAndSettle();
+
+    expect(actions.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(content), contentTop);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('stacks narrow detail and keeps a lone author left aligned', (
     tester,
@@ -493,6 +519,17 @@ void main() {
     final grid = find.byKey(const ValueKey('franchise-staff-grid'));
     final author = find.descendant(of: grid, matching: find.text('An Author'));
     expect(tester.getTopLeft(author).dx, tester.getTopLeft(grid).dx);
+
+    final sidebarTop = tester.getTopLeft(sidebar).dy;
+    final contentTop = tester.getTopLeft(content).dy;
+    await tester.dragFrom(const Offset(100, 440), const Offset(0, -260));
+    await tester.pumpAndSettle();
+    final sidebarTravel = sidebarTop - tester.getTopLeft(sidebar).dy;
+    expect(sidebarTravel, greaterThan(0));
+    expect(
+      contentTop - tester.getTopLeft(content).dy,
+      closeTo(sidebarTravel, 1),
+    );
   });
 
   testWidgets('wraps and switches synopsis tabs in a thirteen-part franchise', (

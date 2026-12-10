@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
@@ -94,18 +97,16 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           home: Material(
-            child: SingleChildScrollView(
-              child: MediaDetailView(
-                mediaId: 'm1',
-                refreshKey: 0,
-                onBack: () {},
-                onUpdate: () {},
-                onDelete: (_) async {},
-                onEdit: (_) {},
-                onOpenRelated: (_) {},
-                onSearch: (_) {},
-                onOpenLists: () {},
-              ),
+            child: MediaDetailView(
+              mediaId: 'm1',
+              refreshKey: 0,
+              onBack: () {},
+              onUpdate: () {},
+              onDelete: (_) async {},
+              onEdit: (_) {},
+              onOpenRelated: (_) {},
+              onSearch: (_) {},
+              onOpenLists: () {},
             ),
           ),
         ),
@@ -151,6 +152,68 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('desktop detail scrolls content independently of the sidebar', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      size: const Size(1440, 500),
+      handler: (_) => jsonBody(mediaPayload({'notes': 'Remember this title'})),
+    );
+
+    final sidebar = find.byType(DetailSidebar);
+    final header = find.byType(DetailHeader);
+    final sidebarTop = tester.getTopLeft(sidebar);
+    final headerTop = tester.getTopLeft(header);
+
+    await tester.dragFrom(
+      headerTop + const Offset(80, 320),
+      const Offset(0, -180),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(header).dy, lessThan(headerTop.dy));
+    expect(tester.getTopLeft(sidebar), sidebarTop);
+    await flushTimers(tester);
+  });
+
+  testWidgets('desktop detail actions are reachable by wheel in a short view', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      size: const Size(1440, 500),
+      handler: (_) => jsonBody(mediaPayload({})),
+    );
+
+    final sidebar = find.byType(DetailSidebar);
+    final header = find.byType(DetailHeader);
+    final headerTop = tester.getTopLeft(header);
+    final actions = find.text('Обновить метаданные').hitTestable();
+    expect(actions, findsNothing);
+    expect(
+      find.ancestor(of: sidebar, matching: find.byType(Scrollbar)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: header, matching: find.byType(Scrollbar)),
+      findsOneWidget,
+    );
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getTopLeft(sidebar) + const Offset(80, 220)),
+    );
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 650)));
+    await tester.pump();
+    expect(actions, findsNothing);
+    await tester.pumpAndSettle();
+
+    expect(actions, findsOneWidget);
+    expect(tester.getTopLeft(header), headerTop);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final (label, size, isWide) in [
     ('wide', const Size(1440, 900), true),
     ('compact', const Size(390, 844), false),
@@ -194,15 +257,18 @@ void main() {
         expect(facts.left, closeTo(header.left, 1));
       }
       expect(tabs.top, greaterThan(facts.bottom));
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              (widget.axisDirection == AxisDirection.down ||
-                  widget.axisDirection == AxisDirection.up),
-        ),
-        findsOneWidget,
-      );
+      if (!isWide) {
+        final sidebar = find.byType(DetailSidebar);
+        final sidebarTop = tester.getTopLeft(sidebar).dy;
+        await tester.dragFrom(const Offset(100, 440), const Offset(0, -260));
+        await tester.pumpAndSettle();
+        final sidebarTravel = sidebarTop - tester.getTopLeft(sidebar).dy;
+        expect(sidebarTravel, greaterThan(0));
+        expect(
+          header.top - tester.getTopLeft(find.byType(DetailHeader)).dy,
+          closeTo(sidebarTravel, 1),
+        );
+      }
       await flushTimers(tester);
     });
   }
@@ -397,7 +463,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('В процессе'));
+    await tester.tap(find.byType(TsundokuPopoverMenu<MediaStatus>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Брошено').last);
@@ -427,17 +493,43 @@ void main() {
       },
     );
 
-    await tester.tap(find.byIcon(LucideIcons.star), warnIfMissed: false);
+    final sidebar = find.byType(DetailSidebar);
+    await tester.tap(
+      find.descendant(of: sidebar, matching: find.byIcon(LucideIcons.star)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    final seven = find.text('7');
-    if (tester.any(seven)) {
-      await tester.tap(seven.first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-    }
+    final seven = find.text('7').hitTestable();
+    expect(seven, findsOneWidget);
+    await tester.tap(seven);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(of: sidebar, matching: find.text('7')),
+      findsOneWidget,
+    );
     // Ошибок тостов нет.
     expect(find.textContaining('Действие не выполнено'), findsNothing);
+    await flushTimers(tester);
+  });
+
+  testWidgets('cover manager opens over the desktop sidebar', (tester) async {
+    await pumpView(tester, handler: (_) => jsonBody(mediaPayload({})));
+
+    final sidebar = find.byType(DetailSidebar);
+    final coverButton = find.descendant(
+      of: sidebar,
+      matching: find.text('Обложки'),
+    );
+    await tester.tap(coverButton);
+    await tester.pumpAndSettle();
+
+    final title = find.text('Управление обложками');
+    expect(title.hitTestable(), findsOneWidget);
+    expect(
+      tester.getCenter(title).dx,
+      greaterThan(tester.getTopRight(sidebar).dx),
+    );
     await flushTimers(tester);
   });
 

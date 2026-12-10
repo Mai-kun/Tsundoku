@@ -33,6 +33,8 @@ import 'package:tsundoku_flutter/views/stats_view.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
 import 'package:tsundoku_flutter/widgets/layout/header.dart';
 import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -337,6 +339,23 @@ void main() {
     expect(bar.counts[StatusFilter.of(MediaStatus.completed)], 1);
     expect(bar.counts[StatusFilter.of(MediaStatus.planned)], 1);
 
+    void expectDesktopDetailPanes(Finder sidebar, Finder content) {
+      final sidebarRect = tester.getRect(sidebar);
+      final contentRect = tester.getRect(content);
+      expect(sidebarRect.width, 288);
+      expect(contentRect.top, sidebarRect.top);
+      expect(contentRect.left, greaterThan(sidebarRect.right));
+      final sidebarScroll = Scrollable.of(
+        tester.element(sidebar),
+        axis: Axis.vertical,
+      );
+      final contentScroll = Scrollable.of(
+        tester.element(content),
+        axis: Axis.vertical,
+      );
+      expect(sidebarScroll, isNot(same(contentScroll)));
+    }
+
     Future<void> settleGroup(String tab) async {
       final page = find.byType(FranchiseGroupDetailView);
       expect(page, findsOneWidget);
@@ -350,6 +369,10 @@ void main() {
     await tester.tap(find.text('Cradle cycle').first);
     await tester.pumpAndSettle();
     await settleGroup('overview');
+    expectDesktopDetailPanes(
+      find.byKey(const ValueKey('franchise-detail-sidebar')),
+      find.byKey(const ValueKey('franchise-detail-content')),
+    );
 
     Future<void> mouse(int button) async {
       await tester.sendEventToBinding(PointerDownEvent(
@@ -371,6 +394,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MediaDetailView), findsOneWidget);
     expect(find.text('Часть группы «Cradle cycle»'), findsOneWidget);
+    expectDesktopDetailPanes(find.byType(DetailSidebar), find.byType(DetailHeader));
 
     Future<void> altArrow(LogicalKeyboardKey arrow) async {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);

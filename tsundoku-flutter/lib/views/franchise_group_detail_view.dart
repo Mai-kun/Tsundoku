@@ -29,12 +29,12 @@ import '../shared/ui/panel.dart';
 import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
-import '../shared/ui/tsundoku_scroll.dart';
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';
+import '../widgets/media-detail/detail_page_layout.dart';
 import '../widgets/media-detail/detail_synopsis_tab.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
@@ -456,35 +456,34 @@ class _FranchiseGroupDetailViewState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final group = _group;
-    return TsundokuSmoothScrollView(
+    final (sidebar, content) = switch (group) {
+      null when _loadError != null => (
+        null,
+        _GroupLoadState(
+          t: t,
+          error: _loadError!,
+          onRetry: () => unawaited(_load()),
+        ),
+      ),
+      null => (const _GroupSkeletonPoster(), const _GroupSkeletonContent()),
+      _ => (_buildSidebar(group, t), _buildContent(group, t)),
+    };
+
+    return DetailPageLayout(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _GroupBack(
-              label: t.detail.backToLibrary,
-              onBack: widget.onBack,
+      header: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
+      ),
+      sidebar: sidebar == null
+          ? null
+          : KeyedSubtree(
+              key: const ValueKey('franchise-detail-sidebar'),
+              child: sidebar,
             ),
-          ),
-          const SizedBox(height: 20),
-          switch (group) {
-            null when _loadError != null => _GroupLoadState(
-              t: t,
-              error: _loadError!,
-              onRetry: () => unawaited(_load()),
-            ),
-            null => const _GroupDetailColumns(
-              sidebar: _GroupSkeletonPoster(),
-              content: _GroupSkeletonContent(),
-            ),
-            _ => _GroupDetailColumns(
-              sidebar: _buildSidebar(group, t),
-              content: _buildContent(group, t),
-            ),
-          },
-        ],
+      content: KeyedSubtree(
+        key: const ValueKey('franchise-detail-content'),
+        child: content,
       ),
     );
   }

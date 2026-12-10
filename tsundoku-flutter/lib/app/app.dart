@@ -1075,34 +1075,30 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       );
     }
     if (rendered == AppViews.detail && _selectedMediaId != null) {
-      return SingleChildScrollView(
-        key: ValueKey('scroll-detail-$_selectedMediaId'),
-        controller: _detailScroll,
-        padding: const EdgeInsets.all(24),
-        child: MediaDetailView(
-          key: ValueKey('detail-$_selectedMediaId'),
-          mediaId: _selectedMediaId!,
-          initialItem: _selectedMediaItem,
-          refreshKey: _mediaRevision,
-          onBack: _closeDetail,
-          onUpdate: mediaChanged,
-          onDelete: _deleteFromDetail,
-          onEdit: (item) => openCreate(item),
-          onOpenRelated: openDetail,
-          onOpenFranchise: openFranchise,
-          onGroupCreated: _openNewFranchise,
-          onSearch: openSearch,
-          onOpenLists: () => navigate(AppViews.lists),
-          initialSubTab: _detailTabRequest == 'episodes'
-              ? SubTab.episodes
-              : _detailTabRequest == 'gallery'
-                  ? SubTab.gallery
-                  : _detailTabRequest == 'related'
-                      ? SubTab.related
-                      : _detailTabRequest == 'recommendations'
-                          ? SubTab.recommendations
-                          : SubTab.overview,
-        ),
+      return MediaDetailView(
+        key: ValueKey('detail-$_selectedMediaId'),
+        mediaId: _selectedMediaId!,
+        initialItem: _selectedMediaItem,
+        refreshKey: _mediaRevision,
+        scrollController: _detailScroll,
+        onBack: _closeDetail,
+        onUpdate: mediaChanged,
+        onDelete: _deleteFromDetail,
+        onEdit: (item) => openCreate(item),
+        onOpenRelated: openDetail,
+        onOpenFranchise: openFranchise,
+        onGroupCreated: _openNewFranchise,
+        onSearch: openSearch,
+        onOpenLists: () => navigate(AppViews.lists),
+        initialSubTab: _detailTabRequest == 'episodes'
+            ? SubTab.episodes
+            : _detailTabRequest == 'gallery'
+                ? SubTab.gallery
+                : _detailTabRequest == 'related'
+                    ? SubTab.related
+                    : _detailTabRequest == 'recommendations'
+                        ? SubTab.recommendations
+                        : SubTab.overview,
       );
     }
     if (rendered == AppViews.seasons && _selectedMediaId != null) {

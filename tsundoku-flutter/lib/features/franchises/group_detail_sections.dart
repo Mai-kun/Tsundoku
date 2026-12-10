@@ -74,7 +74,7 @@ String _mediaTypeLabel(String type, Translations t) => switch (type) {
   _ => type,
 };
 
-const _groupSidebarWidth = 288.0;
+const _groupSidebarWidth = DetailPageLayout.sidebarWidth;
 
 class _GroupBack extends StatefulWidget {
   const _GroupBack({required this.label, required this.onBack});
@@ -120,43 +120,6 @@ class _GroupBackState extends State<_GroupBack> {
       ),
     );
   }
-}
-
-class _GroupDetailColumns extends StatelessWidget {
-  const _GroupDetailColumns({required this.sidebar, required this.content});
-
-  final Widget sidebar;
-  final Widget content;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final sidebarRegion = KeyedSubtree(
-        key: const ValueKey('franchise-detail-sidebar'),
-        child: sidebar,
-      );
-      final contentRegion = KeyedSubtree(
-        key: const ValueKey('franchise-detail-content'),
-        child: content,
-      );
-      if (constraints.maxWidth < 1024) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 24,
-          children: [sidebarRegion, contentRegion],
-        );
-      }
-
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 24,
-        children: [
-          SizedBox(width: _groupSidebarWidth, child: sidebarRegion),
-          Expanded(child: contentRegion),
-        ],
-      );
-    },
-  );
 }
 
 class _GroupSkeletonPoster extends StatelessWidget {

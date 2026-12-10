@@ -26,6 +26,7 @@ import '../shared/theme/tsundoku_theme.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/modal.dart';
 import '../shared/ui/toast.dart';
+import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/utils/prefetch_cache.dart';
 import '../shared/utils/progress_debounce.dart';
 import '../shared/utils/swr_cache.dart';
@@ -33,6 +34,7 @@ import '../widgets/media-detail/detail_formatters.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_header.dart' as detail_header;
 import '../widgets/media-detail/detail_hero_columns.dart';
+import '../widgets/media-detail/detail_page_layout.dart';
 import '../widgets/media-detail/detail_sidebar.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart';
@@ -430,6 +432,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
   final String mediaId;
   final MediaItem? initialItem;
   final int refreshKey;
+  final SmoothScrollController? scrollController;
   final VoidCallback onBack;
   final VoidCallback onUpdate;
   final Future<void> Function(String id) onDelete;
@@ -446,6 +449,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
     required this.mediaId,
     this.initialItem,
     required this.refreshKey,
+    this.scrollController,
     required this.onBack,
     required this.onUpdate,
     required this.onDelete,
@@ -3708,6 +3712,26 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }).catchError((Object _) {}));
     });
 
+    final (sidebar, content) = switch (media) {
+      null when isLoading => _detailSkeleton(th),
+      null => (
+        null,
+        _ErrorBoxView(
+          t: t,
+          th: th,
+          message: _loadError != null
+              ? errorMessage(_loadError!, t.locale)
+              : t.detail.notFound,
+          canRetry: _loadError != null,
+          onRetry: _retry,
+        ),
+      ),
+      _ => (
+        _buildSidebar(media, t),
+        _RightColumn(state: this, t: t, th: th, media: media),
+      ),
+    };
+
     return KeyboardListener(
       focusNode: _escapeFocus,
       onKeyEvent: (event) {
@@ -3719,175 +3743,66 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       },
       child: Stack(
         children: [
-          Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _BackRow(t: t, th: th, onBack: widget.onBack),
-            if (media?.franchiseId case final franchiseId?)
-              if (media?.franchiseName case final franchiseTitle?)
-                if (widget.onOpenFranchise case final openFranchise?)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: () => openFranchise(franchiseId),
-                      icon: const Icon(LucideIcons.layers, size: 14),
-                      label: Text(t.franchiseNavigation.partOfGroup(title: franchiseTitle)),
-                    ),
-                  ),
-            const SizedBox(height: 20), // space-y-5
-            if (media == null && isLoading)
-              _DetailSkeleton(th: th)
-            else if (media == null)
-              _ErrorBoxView(
-                t: t,
-                th: th,
-                message: _loadError != null
-                    ? errorMessage(_loadError!, t.locale)
-                    : t.detail.notFound,
-                canRetry: _loadError != null,
-                onRetry: _retry,
-              )
-            else ...[
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isDesktop = constraints.maxWidth >= 1024; // lg:flex-row
-                  final sidebar = DetailSidebar(
-                    media: media,
-                    statusOptions: const [
-                      MediaStatus.planned,
-                      MediaStatus.inProgress,
-                      MediaStatus.completed,
-                      MediaStatus.onHold,
-                      MediaStatus.dropped,
-                    ],
-                    statusBusy: _statusBusy,
-                    onChangeStatus: _changeStatus,
-                    statusError: _statusError,
-                    scoreValue: _scoreValue,
-                    ratingOpen: _userRatingPopoverOpen,
-                    onRatingOpen: _openRatingPopover,
-                    onRatingClose: _closeRatingPopover,
-                    onRatingHide: _hideRatingPopover,
-                    onSetScore: _setScore,
-                    onClearScore: _clearScore,
-                    onSaveDetailedScore: _saveDetailedScore,
-                    formatDate: (value) => formatDate(value, t),
-                    watchedOnInput: _watchedOnInput,
-                    onWatchedOnInput: (value) {
-                      setState(() {
-                        _watchedOnInput = value;
-                        _watchedOnDirty = true;
-                      });
-                    },
-                    onWatchedOnDirty: () => _watchedOnDirty = true,
-                    onSaveWatchedOn: _saveWatchedOn,
-                    onSelectPlatform: _updateUserPlatform,
-                    refreshBusy: _refreshBusy,
-                    syncStep: _syncStep,
-                    refreshError: _refreshError,
-                    onRefreshMetadata: _requestRefresh,
-                    fillMissingBusy: _fillMissingBusy,
-                    onFillMissing: () =>
-                        setState(() => _fillMissingOpen = true),
-                    onRelink: () => setState(() => _relinkOpen = true),
-                    onStartEdit: _startEdit,
-                    onGroupTitles: media.franchiseId == null && widget.onGroupCreated != null
-                        ? () async {
-                            final id = await showManualFranchiseDialog(context, media);
-                            if (mounted && id != null) widget.onGroupCreated?.call(id);
-                          }
-                        : null,
-                    deleteBusy: _deleteBusy,
-                    deleteError: _deleteError,
-                    onDelete: _removeMedia,
-                    onAutoRefreshed: (updated) {
-                      setState(() {
-                        _media = updated;
-                        _syncFrom(updated);
-                      });
-                      widget.onUpdate();
-                    },
-                    onMediaUpdated: (updated) {
-                      setState(() {
-                        _media = updated;
-                        _syncFrom(updated);
-                      });
-                      widget.onUpdate();
-                    },
-                    syncing: _isSyncing,
-                  );
-
-                  final rightCol = _RightColumn(
-                    state: this,
-                    t: t,
-                    th: th,
-                    media: media,
-                  );
-
-                  if (isDesktop) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        sidebar,
-                        const SizedBox(width: 24), // gap-6
-                        Expanded(child: rightCol),
-                      ],
-                    );
-                  } else {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        sidebar,
-                        const SizedBox(height: 24), // gap-6
-                        rightCol,
-                      ],
-                    );
-                  }
-                },
-              ),
-            ],
-            // Place modals in an overlay so the scroll view does not give them an unbounded height.
-            TsundokuOverlayModal(
-              isOpen: _relinkOpen,
-              modal: RelinkSourceModal(
-                isOpen: _relinkOpen,
-                mediaId: widget.mediaId,
-                title: _media?.title ?? '',
-                originalTitle: _originalTitle,
-                type: _relinkType,
-                currentSource: _media?.externalSource,
-                onClose: () => setState(() => _relinkOpen = false),
-                onRelinked: _applyRelinked,
-              ),
+          DetailPageLayout(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 44),
+            contentScrollController: widget.scrollController,
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _BackRow(t: t, th: th, onBack: widget.onBack),
+                if (media?.franchiseId case final franchiseId?)
+                  if (media?.franchiseName case final franchiseTitle?)
+                    if (widget.onOpenFranchise case final openFranchise?)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: () => openFranchise(franchiseId),
+                          icon: const Icon(LucideIcons.layers, size: 14),
+                          label: Text(t.franchiseNavigation.partOfGroup(
+                            title: franchiseTitle,
+                          )),
+                        ),
+                      ),
+              ],
             ),
-            TsundokuOverlayModal(
-              isOpen: _overwritePromptOpen,
-              modal: OverwriteConfirmModal(
-                isOpen: _overwritePromptOpen,
-                busy: _refreshBusy,
-                onFillMissing: () => _resolveOverwrite(true),
-                onOverwrite: () => _resolveOverwrite(false),
-                onClose: () => setState(() => _overwritePromptOpen = false),
-              ),
-            ),
-            TsundokuOverlayModal(
-              isOpen: _fillMissingOpen,
-              modal: FillMissingModal(
-                isOpen: _fillMissingOpen,
-                busy: _fillMissingBusy,
-                media: _media,
-                mediaType: _media?.type.wire ?? 'movie',
-                currentSource: _media?.externalSource,
-                onFill: (source) => unawaited(_handleFillMissing(source)),
-                onClose: () => setState(() => _fillMissingOpen = false),
-              ),
-            ),
-          ],
-        ),
+            sidebar: sidebar,
+            content: content,
           ),
-          // PREVIEW MODAL FOR UNADDED RELATED ITEMS.
+          TsundokuOverlayModal(
+            isOpen: _relinkOpen,
+            modal: RelinkSourceModal(
+              isOpen: _relinkOpen,
+              mediaId: widget.mediaId,
+              title: media?.title ?? '',
+              originalTitle: _originalTitle,
+              type: _relinkType,
+              currentSource: media?.externalSource,
+              onClose: () => setState(() => _relinkOpen = false),
+              onRelinked: _applyRelinked,
+            ),
+          ),
+          TsundokuOverlayModal(
+            isOpen: _overwritePromptOpen,
+            modal: OverwriteConfirmModal(
+              isOpen: _overwritePromptOpen,
+              busy: _refreshBusy,
+              onFillMissing: () => _resolveOverwrite(true),
+              onOverwrite: () => _resolveOverwrite(false),
+              onClose: () => setState(() => _overwritePromptOpen = false),
+            ),
+          ),
+          TsundokuOverlayModal(
+            isOpen: _fillMissingOpen,
+            modal: FillMissingModal(
+              isOpen: _fillMissingOpen,
+              busy: _fillMissingBusy,
+              media: media,
+              mediaType: media?.type.wire ?? 'movie',
+              currentSource: media?.externalSource,
+              onFill: (source) => unawaited(_handleFillMissing(source)),
+              onClose: () => setState(() => _fillMissingOpen = false),
+            ),
+          ),
           TsundokuOverlayModal(
             isOpen: _previewRelatedItem != null,
             modal: RelatedPreviewModal(
@@ -3910,6 +3825,71 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       ),
     );
   }
+
+  Widget _buildSidebar(MediaDetail media, Translations t) => DetailSidebar(
+    media: media,
+    statusOptions: const [
+      MediaStatus.planned,
+      MediaStatus.inProgress,
+      MediaStatus.completed,
+      MediaStatus.onHold,
+      MediaStatus.dropped,
+    ],
+    statusBusy: _statusBusy,
+    onChangeStatus: _changeStatus,
+    statusError: _statusError,
+    scoreValue: _scoreValue,
+    ratingOpen: _userRatingPopoverOpen,
+    onRatingOpen: _openRatingPopover,
+    onRatingClose: _closeRatingPopover,
+    onRatingHide: _hideRatingPopover,
+    onSetScore: _setScore,
+    onClearScore: _clearScore,
+    onSaveDetailedScore: _saveDetailedScore,
+    formatDate: (value) => formatDate(value, t),
+    watchedOnInput: _watchedOnInput,
+    onWatchedOnInput: (value) {
+      setState(() {
+        _watchedOnInput = value;
+        _watchedOnDirty = true;
+      });
+    },
+    onWatchedOnDirty: () => _watchedOnDirty = true,
+    onSaveWatchedOn: _saveWatchedOn,
+    onSelectPlatform: _updateUserPlatform,
+    refreshBusy: _refreshBusy,
+    syncStep: _syncStep,
+    refreshError: _refreshError,
+    onRefreshMetadata: _requestRefresh,
+    fillMissingBusy: _fillMissingBusy,
+    onFillMissing: () => setState(() => _fillMissingOpen = true),
+    onRelink: () => setState(() => _relinkOpen = true),
+    onStartEdit: _startEdit,
+    onGroupTitles: media.franchiseId == null && widget.onGroupCreated != null
+        ? () async {
+            final id = await showManualFranchiseDialog(context, media);
+            if (mounted && id != null) widget.onGroupCreated?.call(id);
+          }
+        : null,
+    deleteBusy: _deleteBusy,
+    deleteError: _deleteError,
+    onDelete: _removeMedia,
+    onAutoRefreshed: (updated) {
+      setState(() {
+        _media = updated;
+        _syncFrom(updated);
+      });
+      widget.onUpdate();
+    },
+    onMediaUpdated: (updated) {
+      setState(() {
+        _media = updated;
+        _syncFrom(updated);
+      });
+      widget.onUpdate();
+    },
+    syncing: _isSyncing,
+  );
 
   /// (media?.type === 'tvshow' || 'movie') && isAnime → 'anime'.
   String get _relinkType {
@@ -3968,84 +3948,36 @@ class _BackRowState extends ConsumerState<_BackRow> {
   }
 }
 
-/// Loading placeholder for the detail view.
-class _DetailSkeleton extends StatelessWidget {
-  final TsundokuTheme th;
-
-  const _DetailSkeleton({required this.th});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 1024;
-        final leftBox = SizedBox(
-          width: isDesktop ? 320 : double.infinity, // lg:grid-cols-[20rem_...]
-          child: AspectRatio(
-            aspectRatio: 2 / 3,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius:
-                    BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
-                color: th.bgCard, // bg-card
-              ),
-            ),
+/// Loading placeholders for the sidebar and main content.
+(Widget, Widget) _detailSkeleton(TsundokuTheme th) => (
+  AspectRatio(
+    aspectRatio: 2 / 3,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(TsundokuPalette.radiusBox),
+        color: th.bgCard,
+      ),
+    ),
+  ),
+  Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 16,
+    children: [
+      for (final (height, radius) in [
+        (36.0, 4.0),
+        (16.0, 4.0),
+        (160.0, TsundokuPalette.radiusBox),
+      ])
+        Container(
+          height: height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            color: th.bgCard,
           ),
-        );
-
-        final rightBox = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: 36, // h-9
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                color: th.bgCard,
-              ),
-            ),
-            const SizedBox(height: 16), // space-y-4
-            Container(
-              height: 16, // h-4
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                color: th.bgCard,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              height: 160, // h-40
-              decoration: BoxDecoration(
-                borderRadius:
-                    BorderRadius.circular(TsundokuPalette.radiusBox),
-                color: th.bgCard,
-              ),
-            ),
-          ],
-        );
-
-        if (isDesktop) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              leftBox,
-              const SizedBox(width: 24), // gap-6
-              Expanded(child: rightBox),
-            ],
-          );
-        } else {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              leftBox,
-              const SizedBox(height: 24), // gap-6
-              rightBox,
-            ],
-          );
-        }
-      },
-    );
-  }
-}
+        ),
+    ],
+  ),
+);
 
 /// Error-box (min-h-72 rose).
 class _ErrorBoxView extends ConsumerStatefulWidget {

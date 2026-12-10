@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -453,17 +454,50 @@ void main() {
     expect(find.text('Перевести'), findsOneWidget);
     expect(find.text('Alternate title 3'), findsNothing);
     final collapsedHeight = tester.getSize(header).height;
+    final overview = find.byType(DetailTabs);
+    final tabsY = tester.getTopLeft(overview).dy;
+    final overflow = find.byKey(const ValueKey('detail-synopsis-overflow'));
 
     await tester.tap(find.text('Читать далее'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(header).height, greaterThan(collapsedHeight));
+    expect(overflow, findsOneWidget);
+    expect(tester.getSize(overflow).height, lessThanOrEqualTo(400));
+    expect(tester.getSize(header).height, closeTo(collapsedHeight, 1));
+    expect(tester.getTopLeft(overview).dy, closeTo(tabsY, 1));
     expect(
       tester.getRect(facts).bottom,
       closeTo(tester.getRect(header).bottom, 1),
     );
-    await tester.ensureVisible(find.text('Свернуть'));
+    final overlayScroll = find.descendant(
+      of: overflow,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(overlayScroll).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.drag(overlayScroll, const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getTopLeft(overview).dy, closeTo(tabsY, 1));
+
+    tester.view.physicalSize = const Size(1440, 360);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(overflow).bottom, lessThanOrEqualTo(352));
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(overflow, findsNothing);
+    await tester.tap(find.text('Читать далее'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(16, 16));
+    await tester.pumpAndSettle();
+    expect(overflow, findsNothing);
+    await tester.tap(find.text('Читать далее'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Свернуть'));
     await tester.pumpAndSettle();
+    expect(overflow, findsNothing);
     await tester.ensureVisible(more);
 
     await tester.tap(more);

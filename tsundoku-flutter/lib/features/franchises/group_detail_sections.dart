@@ -13,6 +13,14 @@ List<FranchiseCover> _availableCovers(FranchiseDetails group) => group
 List<FranchiseSynopsis> _availableSynopses(FranchiseDetails group) =>
     [...group.synopses]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
 
+ScrollBehavior _groupStripScrollBehavior(BuildContext context) {
+  final behavior = ScrollConfiguration.of(context);
+  return behavior.copyWith(
+    scrollbars: false,
+    dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+  );
+}
+
 String _groupProgressValue(int current, int total, Translations t) {
   final value = formatNumber(current, t.locale);
   return total > 0 ? '$value / ${formatNumber(total, t.locale)}' : value;
@@ -355,7 +363,7 @@ class _GroupSidebar extends StatelessWidget {
   final String? coverId;
   final bool coverBusy;
   final bool actionsBusy;
-  final ValueChanged<String> onCover;
+  final ValueChanged<String?> onCover;
   final ValueChanged<String> onPrimaryCover;
   final VoidCallback onEdit;
   final VoidCallback onUngroup;
@@ -560,118 +568,206 @@ class _GroupCoverViewer extends StatelessWidget {
   final FranchiseDetails group;
   final String? coverId;
   final bool busy;
-  final ValueChanged<String> onCover;
+  final ValueChanged<String?> onCover;
   final ValueChanged<String> onPrimaryCover;
 
   @override
   Widget build(BuildContext context) {
     final covers = _availableCovers(group);
-    final index = covers.indexWhere((cover) => cover.mediaId == coverId);
-    final selected = index < 0 ? covers.firstOrNull : covers[index];
-    final shown = index < 0 ? 0 : index;
-    final primary = selected?.mediaId == group.summary.primaryCoverMediaId;
+    final customCover = group.customCoverUrl;
+    final primaryMemberId = group.summary.coverMediaId ??
+        group.summary.primaryCoverMediaId;
+    final activeMember = customCover == null
+        ? covers.where((cover) => cover.mediaId == primaryMemberId).firstOrNull ??
+            covers.firstOrNull
+        : null;
+    final selected = covers.where((cover) => cover.mediaId == coverId).firstOrNull ??
+        activeMember;
+    final primary = selected?.mediaId == activeMember?.mediaId;
     final theme = TsundokuTheme.of(context);
-    final heroUrl = primary
-        ? group.customCoverUrl ?? selected?.coverUrl
-        : selected?.coverUrl ?? group.summary.coverUrl;
-    final heroBlurred = (primary && group.customCoverUrl != null) ||
-            selected?.coverUrl == null
-        ? group.summary.isCoverBlurred
-        : selected!.isCoverBlurred;
+    final heroUrl = selected?.coverUrl ?? customCover ?? group.summary.coverUrl;
+    final heroBlurred = selected?.isCoverBlurred ?? group.summary.isCoverBlurred;
+    final thumbnails = [
+      if (customCover != null)
+        (
+          id: null,
+          title: t.franchise.primaryCover,
+          url: customCover,
+          blurred: group.summary.isCoverBlurred,
+        ),
+      for (final cover in covers)
+        (
+          id: cover.mediaId,
+          title: cover.title,
+          url: cover.coverUrl,
+          blurred: cover.isCoverBlurred,
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
         AspectRatio(
+          key: const ValueKey('franchise-cover-poster'),
           aspectRatio: 2 / 3,
-          child: _GroupImage(
-            url: heroUrl,
-            width: _groupSidebarWidth,
-            height: _groupSidebarWidth * 1.5,
-            label: selected?.title ?? group.summary.title,
-            blurred: heroBlurred,
-          ),
-        ),
-        if (selected != null) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              _GroupAction(
-                label: t.franchise.previousCover,
-                icon: LucideIcons.chevronLeft,
-                iconOnly: true,
-                onPressed: shown == 0
-                    ? null
-                    : () => onCover(covers[shown - 1].mediaId),
+              _GroupImage(
+                url: heroUrl,
+                width: _groupSidebarWidth,
+                height: _groupSidebarWidth * 1.5,
+                label: selected?.title ?? group.summary.title,
+                blurred: heroBlurred,
               ),
-              Text('${shown + 1} / ${covers.length}', style: _numbers),
-              _GroupAction(
-                label: t.franchise.nextCover,
-                icon: LucideIcons.chevronRight,
-                iconOnly: true,
-                onPressed: shown == covers.length - 1
-                    ? null
-                    : () => onCover(covers[shown + 1].mediaId),
-              ),
+              if (selected != null || customCover != null)
+                PositionedDirectional(
+                  start: 8,
+                  end: 8,
+                  bottom: 8,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _GroupPosterCoverAction(
+                      label: primary
+                          ? t.franchise.primaryCover
+                          : t.franchise.markPrimaryCover,
+                      primary: primary,
+                      onPressed: busy || primary || selected == null
+                          ? null
+                          : () => onPrimaryCover(selected.mediaId),
+                    ),
+                  ),
+                ),
             ],
           ),
+        ),
+        if (thumbnails.isNotEmpty)
           SizedBox(
-            height: 49,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: covers.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (_, index) {
-                final cover = covers[index];
-                final isSelected = index == shown;
-                return Tooltip(
-                  message: cover.title,
-                  child: Semantics(
-                    selected: isSelected,
-                    button: true,
-                    child: InkWell(
-                      splashFactory: NoSplash.splashFactory,
+            key: const ValueKey('franchise-cover-strip'),
+            height: 44,
+            child: ScrollConfiguration(
+              behavior: _groupStripScrollBehavior(context),
+              child: ListView.separated(
+                primary: false,
+                scrollDirection: Axis.horizontal,
+                itemCount: thumbnails.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (_, index) {
+                  final cover = thumbnails[index];
+                  final isSelected = cover.id == selected?.mediaId;
+                  return Tooltip(
+                    message: cover.title,
+                    child: Material(
+                      type: MaterialType.transparency,
                       borderRadius: BorderRadius.circular(7),
-                      onTap: () => onCover(cover.mediaId),
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isSelected
-                                ? theme.accent
-                                : theme.borderSubtle,
+                      clipBehavior: Clip.antiAlias,
+                      child: Semantics(
+                        selected: isSelected,
+                        button: true,
+                        child: InkWell(
+                          splashFactory: NoSplash.splashFactory,
+                          onTap: () => onCover(cover.id),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: isSelected
+                                    ? theme.accentSoft
+                                    : theme.borderSubtle,
+                              ),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: _GroupImage(
+                              url: cover.url,
+                              width: 26,
+                              height: 38,
+                              label: cover.title,
+                              blurred: cover.blurred,
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: _GroupImage(
-                          url: cover.coverUrl,
-                          width: 29,
-                          height: 43,
-                          label: cover.title,
-                          blurred: cover.isCoverBlurred,
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _GroupAction(
-              label: primary
-                  ? t.franchise.primaryCover
-                  : t.franchise.markPrimaryCover,
-              icon: primary ? LucideIcons.check : LucideIcons.image,
-              onPressed: busy || primary
-                  ? null
-                  : () => onPrimaryCover(selected.mediaId),
-            ),
-          ),
-        ],
       ],
+    );
+  }
+}
+
+class _GroupPosterCoverAction extends StatefulWidget {
+  const _GroupPosterCoverAction({
+    required this.label,
+    required this.primary,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool primary;
+  final VoidCallback? onPressed;
+
+  @override
+  State<_GroupPosterCoverAction> createState() => _GroupPosterCoverActionState();
+}
+
+class _GroupPosterCoverActionState extends State<_GroupPosterCoverAction> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        Icon(widget.primary ? LucideIcons.check : LucideIcons.image, size: 12),
+        Flexible(child: Text(widget.label, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+
+    if (widget.primary) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: theme.bgCanvas.withValues(alpha: .8),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(fontSize: 11, color: theme.textSecondary),
+            child: IconTheme.merge(
+              data: IconThemeData(color: theme.textSecondary),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AnimatedOpacity(
+      opacity: _hovered || _focused ? 1 : .4,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: theme.textPrimary,
+          backgroundColor: theme.bgCanvas,
+          splashFactory: NoSplash.splashFactory,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          minimumSize: const Size(0, 24),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+        onPressed: widget.onPressed,
+        onHover: (value) => setState(() => _hovered = value),
+        onFocusChange: (value) => setState(() => _focused = value),
+        child: content,
+      ),
     );
   }
 }
@@ -1219,52 +1315,83 @@ class _GroupSynopsisPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    final hasParts = synopses.length > 1;
+    final all = selectedId == null;
     final visible = selectedId == null
         ? synopses
         : synopses.where((part) => part.mediaId == selectedId);
-    const duration = Duration(milliseconds: 180);
+    final bodyStyle = TextStyle(
+      fontSize: 14,
+      height: 1.5,
+      color: theme.textSecondary,
+    );
     return _GroupSection(
       title: t.detail.synopsisTitle,
       children: [
-        if (synopses.length > 1)
-          Wrap(
-            key: const ValueKey('franchise-synopsis-parts'),
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final part in synopses)
-                _tab(part.mediaId, '${part.orderIndex}. ${part.title}'),
-              _tab(null, t.franchise.allParts),
-            ],
+        if (hasParts)
+          ScrollConfiguration(
+            behavior: _groupStripScrollBehavior(context),
+            child: TsundokuSmoothScrollView(
+              key: const ValueKey('franchise-synopsis-parts'),
+              scrollDirection: Axis.horizontal,
+              containOverscroll: false,
+              child: Row(
+                spacing: 6,
+                children: [
+                  for (final part in synopses)
+                    _tab(part.mediaId, '${part.orderIndex}. ${part.title}'),
+                  _tab(null, t.franchise.allParts),
+                ],
+              ),
+            ),
           ),
-        AnimatedSwitcher(
-          duration: duration,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topLeft,
-            children: [
-              for (final child in previous)
-                Positioned(top: 0, left: 0, right: 0, child: child),
-              ?current,
-            ],
-          ),
-          child: Column(
-            key: ValueKey(selectedId),
+        DetailSynopsisOverflow(
+          t: t,
+          reservePreviewSpace: hasParts,
+          expandOnSelect: all && hasParts,
+          previewHeight: MediaQuery.textScalerOf(context).scale(14) * 7.5,
+          content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
+            spacing: 12,
             children: [
-              if (visible.isEmpty) Text(t.detail.previewModal.noDescription),
-              for (final part in visible) ...[
-                if (selectedId == null && synopses.length > 1)
-                  Text(
-                    '${part.orderIndex}. ${part.title}',
-                    style: _numbers.copyWith(fontWeight: FontWeight.w600),
+              if (visible.isEmpty)
+                Text(t.detail.previewModal.noDescription, style: bodyStyle),
+              for (final part in visible)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: [
+                    if (all && hasParts)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.bgElevated,
+                          border: BorderDirectional(
+                            start: BorderSide(color: theme.accentSoft),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            8, 2, 8, 2,
+                          ),
+                          child: Text(
+                            '${part.orderIndex}. ${part.title}',
+                            style: _numbers.copyWith(
+                              fontSize: 12,
+                              color: theme.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Text(
+                      part.synopsis?.trim().isNotEmpty == true
+                          ? part.synopsis!
+                          : t.detail.previewModal.noDescription,
+                      style: bodyStyle,
+                    ),
+                  ],
                   ),
-                Text(
-                  part.synopsis?.trim().isNotEmpty == true
-                      ? part.synopsis!
-                      : t.detail.previewModal.noDescription,
-                ),
-              ],
             ],
           ),
         ),

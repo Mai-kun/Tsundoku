@@ -95,6 +95,9 @@
   "appearance": {
     "blurredCoverSources": "Blur covers by source",
     "blurredCoverSourcesDescription": "Covers from these sources are blurred by default. A title’s cover setting takes precedence.",
+    "quotesNotesTitle": "Quotes and notes",
+    "quotesNotesStacked": "Stacked",
+    "quotesNotesSideBySide": "Side by side",
     "editBlurredCoverSources": "Choose sources",
     "accentColorDescription": "Choose the primary color palette and interface accents",
     "accentColorTitle": "Accent color",

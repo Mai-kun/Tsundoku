@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,12 +30,14 @@ import '../shared/ui/panel.dart';
 import '../shared/ui/text_field.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
+import '../shared/ui/tsundoku_scroll.dart';
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';
 import '../widgets/media-detail/detail_page_layout.dart';
+import '../widgets/media-detail/detail_synopsis_overflow.dart';
 import '../widgets/media-detail/detail_synopsis_tab.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
@@ -153,6 +156,10 @@ class _FranchiseGroupDetailViewState
       );
       if (!mounted || version != _loadVersion) return;
       setState(() {
+        if (group.customCoverUrl != null &&
+            group.customCoverUrl != _group?.customCoverUrl) {
+          _viewedCoverId = null;
+        }
         _group = group;
         final synopses = _availableSynopses(group);
         if (!_showAllSynopses &&
@@ -175,15 +182,7 @@ class _FranchiseGroupDetailViewState
         }
         final covers = _availableCovers(group);
         if (!covers.any((cover) => cover.mediaId == _viewedCoverId)) {
-          _viewedCoverId =
-              covers
-                  .where(
-                    (cover) =>
-                        cover.mediaId == group.summary.primaryCoverMediaId,
-                  )
-                  .firstOrNull
-                  ?.mediaId ??
-              covers.firstOrNull?.mediaId;
+          _viewedCoverId = null;
         }
       });
     } catch (error) {
@@ -498,8 +497,10 @@ class _FranchiseGroupDetailViewState
     onPrimaryCover: (id) => unawaited(
       _write(
         'cover',
-        (api, groupId) =>
-            api.updateFranchise(groupId, {'primaryCoverMediaId': id}),
+        (api, groupId) => api.updateFranchise(groupId, {
+          'primaryCoverMediaId': id,
+          if (group.customCoverUrl != null) 'customCoverUrl': null,
+        }),
       ),
     ),
     onEdit: () => unawaited(_editGroup(group)),

@@ -508,7 +508,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   int _tabDirection = 1;
 
   String _episodeSortOrder = 'asc';
-  bool _synopsisExpanded = false;
   bool _userRatingPopoverOpen = false;
   List<SourceInfo> _availableSources = const <SourceInfo>[];
   Timer? _ratingCloseTimer;
@@ -839,7 +838,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         _isLoading = true;
         _loadError = null;
         _userRatingPopoverOpen = false;
-        _synopsisExpanded = false;
         _isSynopsisTranslated = false;
         _translatedSynopsis = null;
         _translatingSynopsis = false;
@@ -856,7 +854,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       });
     } else if (isNew && silent) {
       _userRatingPopoverOpen = false;
-      _synopsisExpanded = false;
       _isSynopsisTranslated = false;
       _translatedSynopsis = null;
       _translatingSynopsis = false;
@@ -3393,7 +3390,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       _media != null ? readOriginalTitle(_media!) : null;
 
   String get _synopsisText => _media?.description?.trim() ?? '';
-  bool get _synopsisExpandable => _synopsisText.length > 280;
 
   /// The first unwatched episode of the series, not of any one season.
   NextUp? get _nextUp {
@@ -4210,14 +4206,11 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
                     source: r.source, score: r.score, votes: r.votes),
             ],
             synopsisText: st._synopsisText,
-            synopsisExpanded: st._synopsisExpanded,
-            synopsisExpandable: st._synopsisExpandable,
+            floatingSynopsis: true,
             synopsisTranslated: st._isSynopsisTranslated,
             translatedSynopsis: st._translatedSynopsis,
             translatingSynopsis: st._translatingSynopsis,
             onToggleTranslate: () => unawaited(st._toggleTranslateSynopsis()),
-            onToggleExpand: () =>
-                setState(() => st._synopsisExpanded = !st._synopsisExpanded),
           ),
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),

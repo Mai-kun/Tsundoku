@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,7 @@ class _GroupAdapter implements HttpClientAdapter {
     this.mixedUnits = false,
     this.genres,
     this.synopsisCount = 2,
+    this.customCover,
   });
 
   final bool includeStaff;
@@ -35,6 +37,7 @@ class _GroupAdapter implements HttpClientAdapter {
   final recommendations = ['book-3', 'book-4'];
   int progress = 30;
   String primary = 'book-1';
+  String? customCover;
 
   String get _groupTitle =>
       hollowKnight ? 'Hollow Knight' : 'Collected stories';
@@ -54,6 +57,9 @@ class _GroupAdapter implements HttpClientAdapter {
     if (options.path == '/api/franchises/group-1' && options.method == 'PUT') {
       final values = body is String ? jsonDecode(body) as Map : body as Map;
       primary = values['primaryCoverMediaId'] as String? ?? primary;
+      if (values.containsKey('customCoverUrl')) {
+        customCover = values['customCoverUrl'] as String?;
+      }
       recommendations.removeWhere(
         (id) => (values['addMemberIds'] as List?)?.contains(id) ?? false,
       );
@@ -76,6 +82,7 @@ class _GroupAdapter implements HttpClientAdapter {
   }
 
   Map<String, Object?> get details => {
+    'customCoverUrl': customCover,
     'summary': {
       'franchiseId': 'group-1',
       'title': _groupTitle,
@@ -532,7 +539,49 @@ void main() {
     );
   });
 
-  testWidgets('wraps and switches synopsis tabs in a thirteen-part franchise', (
+  testWidgets('a custom cover can be replaced by the formerly primary member', (
+    tester,
+  ) async {
+    const custom = 'https://example.invalid/custom.jpg';
+    const first = 'https://example.invalid/first.jpg';
+    final adapter = _GroupAdapter(customCover: custom);
+    await _pumpGroup(tester, adapter);
+    final poster = find.byKey(const ValueKey('franchise-cover-poster'));
+    final art = find.descendant(of: poster, matching: find.byType(TsundokuImage));
+    final makePrimary = find.descendant(
+      of: poster,
+      matching: find.text('Use as group cover'),
+    );
+    expect(tester.widget<TsundokuImage>(art).src, custom);
+    expect(makePrimary, findsNothing);
+
+    await tester.tap(find.byTooltip('First book'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TsundokuImage>(art).src, first);
+    expect(makePrimary, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Primary'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TsundokuImage>(art).src, custom);
+    await tester.tap(find.byTooltip('First book'));
+    await tester.pumpAndSettle();
+    await tester.tap(makePrimary);
+    await tester.pumpAndSettle();
+
+    final request = adapter.requests.lastWhere(
+      (request) => request.method == 'PUT',
+    );
+    final body = request.data;
+    expect(body is String ? jsonDecode(body) : body, {
+      'primaryCoverMediaId': 'book-1',
+      'customCoverUrl': null,
+    });
+    expect(adapter.customCover, isNull);
+    expect(tester.widget<TsundokuImage>(art).src, first);
+    expect(makePrimary, findsNothing);
+  });
+
+  testWidgets('scrolls and switches synopsis tabs in a thirteen-part franchise', (
     tester,
   ) async {
     await _pumpGroup(
@@ -543,15 +592,30 @@ void main() {
 
     final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
     final lastPart = find.byKey(const ValueKey('franchise-synopsis-book-13'));
+    final tabs = find.byKey(const ValueKey('franchise-synopsis-parts'));
     expect(
       tester.getTopLeft(lastPart).dy,
-      greaterThan(tester.getTopLeft(firstPart).dy),
+      tester.getTopLeft(firstPart).dy,
     );
-    await tester.ensureVisible(lastPart);
+    expect(lastPart.hitTestable(), findsNothing);
+    await tester.drag(tabs, const Offset(-1600, 0));
+    await tester.pumpAndSettle();
+    expect(lastPart.hitTestable(), findsOneWidget);
     await tester.tap(lastPart);
     await tester.pumpAndSettle();
     expect(find.text('Synopsis for book 13'), findsOneWidget);
     expect(find.text('First synopsis'), findsNothing);
+
+    final groupTabs = find.text('Overview');
+    final before = tester.getTopLeft(groupTabs);
+    await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));
+    await tester.pumpAndSettle();
+    final overflow = find.byKey(const ValueKey('detail-synopsis-overflow'));
+    expect(overflow, findsOneWidget);
+    expect(tester.getTopLeft(groupTabs), before);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(overflow, findsNothing);
   });
 
   testWidgets('switches cover and synopsis, and writes the member unit', (
@@ -560,27 +624,64 @@ void main() {
     final adapter = _GroupAdapter();
     await _pumpGroup(tester, adapter);
     expect(find.text('Collected stories'), findsOneWidget);
-    expect(find.text('1 / 2'), findsOneWidget);
-    await tester.tap(find.byTooltip('Next cover'));
+    expect(find.text('1 / 2'), findsNothing);
+    expect(find.byTooltip('Next cover'), findsNothing);
+    final strip = find.byKey(const ValueKey('franchise-cover-strip'));
+    expect(tester.getSize(strip).height, 44);
+    final poster = find.byKey(const ValueKey('franchise-cover-poster'));
+    final makePrimary = find.descendant(
+      of: poster,
+      matching: find.text('Use as group cover'),
+    );
+    expect(makePrimary, findsNothing);
+    await tester.tap(find.byTooltip('Second book'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
-    await tester.tap(find.text('Use as group cover'));
+    expect(makePrimary, findsOneWidget);
+    final opacity = find.ancestor(
+      of: makePrimary,
+      matching: find.byType(AnimatedOpacity),
+    );
+    expect(tester.widget<AnimatedOpacity>(opacity).opacity, .4);
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: tester.getCenter(makePrimary));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedOpacity>(opacity).opacity, 1);
+    await pointer.removePointer();
+    await tester.tap(makePrimary);
     await tester.pumpAndSettle();
     expect(adapter.primary, 'book-2');
+    expect(makePrimary, findsNothing);
 
     expect(find.text('Second synopsis'), findsOneWidget);
     expect(find.text('First synopsis'), findsNothing);
     final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
     final partTabs = find.byKey(const ValueKey('franchise-synopsis-parts'));
-    expect(tester.widget<Wrap>(partTabs).children, hasLength(3));
+    final partScroller = find.descendant(
+      of: partTabs,
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(
+      tester.widget<SingleChildScrollView>(partScroller).scrollDirection,
+      Axis.horizontal,
+    );
     final firstPartButton = find.descendant(
       of: firstPart,
       matching: find.byType(TextButton),
     );
     expect(firstPartButton, findsOneWidget);
-    await tester.ensureVisible(firstPart);
+    final secondPart = find.byKey(const ValueKey('franchise-synopsis-book-2'));
+    final secondTabStart = tester.getTopLeft(secondPart).dx;
+    final firstTabWidth = tester.getSize(firstPart).width;
+    final firstTabStyle = tester.widget<TextButton>(firstPartButton).style!;
     await tester.tap(firstPart);
     await tester.pumpAndSettle();
+    expect(tester.getTopLeft(secondPart).dx, secondTabStart);
+    expect(tester.getSize(firstPart).width, firstTabWidth);
+    final activeFirstTabStyle = tester.widget<TextButton>(firstPartButton).style!;
+    expect(
+      activeFirstTabStyle.textStyle!.resolve({})?.fontWeight,
+      firstTabStyle.textStyle!.resolve({})?.fontWeight,
+    );
     expect(find.text('First synopsis'), findsOneWidget);
     expect(find.text('Second synopsis'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));

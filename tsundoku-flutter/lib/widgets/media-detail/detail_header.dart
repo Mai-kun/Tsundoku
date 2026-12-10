@@ -10,6 +10,7 @@ import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/panel.dart';
+import 'detail_synopsis_overflow.dart';
 import 'detail_synopsis_tab.dart';
 
 bool isOfflineRatingSource(String source) {
@@ -42,13 +43,14 @@ class DetailHeader extends ConsumerStatefulWidget {
   final List<String> alternateTitles;
   final List<RatingBadge> ratings;
   final String? synopsisText;
+  final bool floatingSynopsis;
   final bool synopsisExpanded;
   final bool synopsisExpandable;
   final bool synopsisTranslated;
   final String? translatedSynopsis;
   final bool translatingSynopsis;
   final VoidCallback onToggleTranslate;
-  final VoidCallback onToggleExpand;
+  final VoidCallback? onToggleExpand;
 
   const DetailHeader({
     super.key,
@@ -57,13 +59,14 @@ class DetailHeader extends ConsumerStatefulWidget {
     this.alternateTitles = const [],
     required this.ratings,
     required this.synopsisText,
-    required this.synopsisExpanded,
-    required this.synopsisExpandable,
+    this.floatingSynopsis = false,
+    this.synopsisExpanded = false,
+    this.synopsisExpandable = false,
     required this.synopsisTranslated,
     required this.translatedSynopsis,
     required this.translatingSynopsis,
     required this.onToggleTranslate,
-    required this.onToggleExpand,
+    this.onToggleExpand,
   });
 
   @override
@@ -177,11 +180,15 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                               maintainSize: true,
                               maintainAnimation: true,
                               maintainState: true,
-                              child: _synopsis(t, th, expanded: false),
+                              child: widget.floatingSynopsis
+                                  ? _floatingSynopsis(t, th)
+                                  : _synopsis(t, th, expanded: false),
                             ),
                             _titles(titles, th),
                           ],
                         )
+                      : widget.floatingSynopsis
+                      ? _floatingSynopsis(t, th)
                       : _synopsis(t, th, expanded: widget.synopsisExpanded),
                 ),
               ],
@@ -361,6 +368,27 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _floatingSynopsis(Translations t, TsundokuTheme th) {
+    final original = widget.synopsisText;
+    if (original == null || original.isEmpty) {
+      return Text(
+        t.detail.noSynopsis,
+        style: TextStyle(fontSize: 14, color: th.textMuted),
+      );
+    }
+    final text = widget.synopsisTranslated
+        ? widget.translatedSynopsis ?? original
+        : original;
+    return DetailSynopsisOverflow(
+      t: t,
+      previewHeight: MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
+      content: Text(
+        text,
+        style: TextStyle(fontSize: 14, height: 1.625, color: th.textSecondary),
+      ),
     );
   }
 

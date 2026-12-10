@@ -31,7 +31,7 @@ class DetailSynopsisTab extends StatelessWidget {
       fontFamily: 'Inter',
       fontFeatures: const [FontFeature.tabularFigures()],
       fontSize: 12,
-      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      fontWeight: FontWeight.w500,
     ),
   );
 

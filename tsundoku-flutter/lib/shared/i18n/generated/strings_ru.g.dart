@@ -909,6 +909,10 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get notesHint => 'Личные мысли, впечатления и черновик отзыва.';
 	@override String get notesPlaceholder => 'У вас пока нет личных заметок по этому тайтлу. Нажмите, чтобы записать впечатления или черновик отзыва...';
 	@override String get notesSaved => 'Заметки сохранены.';
+	@override String get notesShort => 'Заметки';
+	@override String get restoreNotes => 'Развернуть заметки';
+	@override String get restoreQuotes => 'Развернуть цитаты';
+	@override String get resizeQuotesNotes => 'Изменить ширину цитат и заметок';
 	@override String get originalLanguage => 'Язык';
 	@override String get originalTitle => 'Оригинальное название';
 	@override String get overviewBadge => 'Обзор';
@@ -947,6 +951,7 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String get quotesEmpty => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.';
 	@override String get quotesPlaceholder => 'Введите цитату или запоминающийся отрывок...';
 	@override String get quotesSave => 'Сохранить цитату';
+	@override String get quotesShort => 'Цитаты';
 	@override String get quotesTitle => 'ЦИТАТЫ И ВЫПИСКИ';
 
 	/// Button opening the rating popover on the detail sidebar
@@ -1239,10 +1244,8 @@ class _Translations$franchise$ru extends Translations$franchise$en {
 	@override String get ungroupConfirm => 'Разгруппировать все тайтлы?';
 	@override String get ungroupHint => 'Тайтлы вернутся в библиотеку с прогрессом, оценками, заметками и файлами.';
 	@override String get loadingFailed => 'Не удалось загрузить франшизу';
-	@override String get markPrimaryCover => 'Выбрать обложкой группы';
-	@override String get primaryCover => 'Обложка группы';
-	@override String get previousCover => 'Предыдущая обложка';
-	@override String get nextCover => 'Следующая обложка';
+	@override String get markPrimaryCover => 'Сделать обложкой группы';
+	@override String get primaryCover => 'Главная';
 	@override String get expandAll => 'Развернуть всё';
 	@override String get collapseAll => 'Свернуть всё';
 	@override String get allParts => 'Все';
@@ -3555,6 +3558,9 @@ class _Translations$settingsModal$appearance$ru extends Translations$settingsMod
 	// Translations
 	@override String get blurredCoverSources => 'Скрывать (блюрить) обложки для источников';
 	@override String get blurredCoverSourcesDescription => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.';
+	@override String get quotesNotesTitle => 'Цитаты и заметки';
+	@override String get quotesNotesStacked => 'Друг под другом';
+	@override String get quotesNotesSideBySide => 'В два столбца (рядом)';
 	@override String get editBlurredCoverSources => 'Выбрать источники';
 	@override String get accentColorDescription => 'Выбор основной цветовой палитры и акцентов интерфейса';
 	@override String get accentColorTitle => 'Акцентный цвет';
@@ -5405,6 +5411,10 @@ extension on TranslationsRu {
 			'detail.notesHint' => 'Личные мысли, впечатления и черновик отзыва.',
 			'detail.notesPlaceholder' => 'У вас пока нет личных заметок по этому тайтлу. Нажмите, чтобы записать впечатления или черновик отзыва...',
 			'detail.notesSaved' => 'Заметки сохранены.',
+			'detail.notesShort' => 'Заметки',
+			'detail.restoreNotes' => 'Развернуть заметки',
+			'detail.restoreQuotes' => 'Развернуть цитаты',
+			'detail.resizeQuotesNotes' => 'Изменить ширину цитат и заметок',
 			'detail.originalLanguage' => 'Язык',
 			'detail.originalTitle' => 'Оригинальное название',
 			'detail.overviewBadge' => 'Обзор',
@@ -5432,12 +5442,12 @@ extension on TranslationsRu {
 			'detail.previewModal.noData' => 'Нет данных',
 			'detail.previewModal.noDescription' => 'Описание отсутствует',
 			'detail.previewModal.noRatings' => 'Рейтинг: Нет данных',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.platform' => 'Платформа',
 			'detail.previewModal.studio' => 'Студия / Сеть',
 			'detail.previewModal.year' => 'Год',
 			'detail.progressShort' => 'Прогресс',
-			_ => null,
-		} ?? switch (path) {
 			'detail.progressTitle' => 'Ваш прогресс',
 			'detail.progressUnsupported' => 'Для этого типа прогресс не ведётся.',
 			'detail.providerLabel' => 'Провайдер',
@@ -5450,6 +5460,7 @@ extension on TranslationsRu {
 			'detail.quotesEmpty' => 'У вас пока нет сохранённых цитат. Нажмите +, чтобы выписать любимый отрывок из книги.',
 			'detail.quotesPlaceholder' => 'Введите цитату или запоминающийся отрывок...',
 			'detail.quotesSave' => 'Сохранить цитату',
+			'detail.quotesShort' => 'Цитаты',
 			'detail.quotesTitle' => 'ЦИТАТЫ И ВЫПИСКИ',
 			'detail.rateButton' => 'Оценить',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
@@ -5632,10 +5643,8 @@ extension on TranslationsRu {
 			'franchise.ungroupConfirm' => 'Разгруппировать все тайтлы?',
 			'franchise.ungroupHint' => 'Тайтлы вернутся в библиотеку с прогрессом, оценками, заметками и файлами.',
 			'franchise.loadingFailed' => 'Не удалось загрузить франшизу',
-			'franchise.markPrimaryCover' => 'Выбрать обложкой группы',
-			'franchise.primaryCover' => 'Обложка группы',
-			'franchise.previousCover' => 'Предыдущая обложка',
-			'franchise.nextCover' => 'Следующая обложка',
+			'franchise.markPrimaryCover' => 'Сделать обложкой группы',
+			'franchise.primaryCover' => 'Главная',
 			'franchise.expandAll' => 'Развернуть всё',
 			'franchise.collapseAll' => 'Свернуть всё',
 			'franchise.allParts' => 'Все',
@@ -5947,11 +5956,11 @@ extension on TranslationsRu {
 			'importModal.linkCopied' => 'Ссылка скопирована!',
 			'importModal.listNameError' => 'Введите название нового списка.',
 			'importModal.listsToImport' => 'Какие списки импортировать',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangaLibSub' => 'Манга',
 			'importModal.mangalibAuth.authFailed' => 'Не удалось открыть окно авторизации MangaLib',
 			'importModal.mangalibAuth.browserTimingHint' => 'Если вы только что вошли на сайте, подождите 10–15 секунд или обновите вкладку в Zen Browser, чтобы браузер сохранил сессию на диск.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.checking' => 'Проверяем сохранённый токен…',
 			'importModal.mangalibAuth.connected' => 'Аккаунт подключен',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Профиль ${id}',
@@ -6461,11 +6470,11 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.revokeButton' => 'Отозвать',
 			'settingsModal.apiTokens.revokeConfirmText' => 'Все приложения, использующие этот токен, мгновенно потеряют доступ.',
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Отозвать токен?',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.revokedToast' => 'Токен успешно отозван',
 			'settingsModal.apiTokens.revoking' => 'Отзыв...',
 			'settingsModal.apiTokens.ruleAll' => 'Все разделы',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.ruleAllowList' => 'Только выбранные',
 			'settingsModal.apiTokens.ruleDenyList' => 'Все, кроме выбранных',
 			'settingsModal.apiTokens.saveChanges' => 'Сохранить права',
@@ -6494,6 +6503,9 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Укажите допустимое количество дней (целое число больше нуля).',
 			'settingsModal.appearance.blurredCoverSources' => 'Скрывать (блюрить) обложки для источников',
 			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.',
+			'settingsModal.appearance.quotesNotesTitle' => 'Цитаты и заметки',
+			'settingsModal.appearance.quotesNotesStacked' => 'Друг под другом',
+			'settingsModal.appearance.quotesNotesSideBySide' => 'В два столбца (рядом)',
 			'settingsModal.appearance.editBlurredCoverSources' => 'Выбрать источники',
 			'settingsModal.appearance.accentColorDescription' => 'Выбор основной цветовой палитры и акцентов интерфейса',
 			'settingsModal.appearance.accentColorTitle' => 'Акцентный цвет',
@@ -6972,14 +6984,14 @@ extension on TranslationsRu {
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'ср. ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'В среднем вы бросаете произведения на ${avg}% пути',
 			'stats.taste.dropAnalytics.earlyDrop' => 'Ранний дроп (<20%)',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Ранний дроп (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'Нет брошенных тайтлов — все начатое доведено до конца или отложено.',
 			'stats.taste.dropAnalytics.insight' => 'Большинство дропов происходит на раннем этапе (до 20% прогресса).',
 			'stats.taste.dropAnalytics.lateDrop' => 'В шаге от финала (>70%)',
 			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'В шаге от финала (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'В середине (20–70%)',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'В середине (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Точка невозврата',
 			'stats.taste.dropAnalytics.title' => 'Анатомия дропа',

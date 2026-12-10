@@ -95,6 +95,9 @@
   "appearance": {
     "blurredCoverSources": "Скрывать (блюрить) обложки для источников",
     "blurredCoverSourcesDescription": "Обложки из выбранных источников размываются по умолчанию. Настройка отдельного тайтла имеет приоритет.",
+    "quotesNotesTitle": "Цитаты и заметки",
+    "quotesNotesStacked": "Друг под другом",
+    "quotesNotesSideBySide": "В два столбца (рядом)",
     "editBlurredCoverSources": "Выбрать источники",
     "accentColorDescription": "Выбор основной цветовой палитры и акцентов интерфейса",
     "accentColorTitle": "Акцентный цвет",

@@ -1585,6 +1585,18 @@ class Translations$detail$en {
 	/// en: 'Notes saved.'
 	String get notesSaved => 'Notes saved.';
 
+	/// en: 'Notes'
+	String get notesShort => 'Notes';
+
+	/// en: 'Expand notes'
+	String get restoreNotes => 'Expand notes';
+
+	/// en: 'Expand quotes'
+	String get restoreQuotes => 'Expand quotes';
+
+	/// en: 'Resize quotes and notes'
+	String get resizeQuotesNotes => 'Resize quotes and notes';
+
 	/// en: 'Language'
 	String get originalLanguage => 'Language';
 
@@ -1672,6 +1684,9 @@ class Translations$detail$en {
 
 	/// en: 'Save quote'
 	String get quotesSave => 'Save quote';
+
+	/// en: 'Quotes'
+	String get quotesShort => 'Quotes';
 
 	/// en: 'QUOTES & HIGHLIGHTS'
 	String get quotesTitle => 'QUOTES & HIGHLIGHTS';
@@ -2227,14 +2242,8 @@ class Translations$franchise$en {
 	/// en: 'Use as group cover'
 	String get markPrimaryCover => 'Use as group cover';
 
-	/// en: 'Group cover'
-	String get primaryCover => 'Group cover';
-
-	/// en: 'Previous cover'
-	String get previousCover => 'Previous cover';
-
-	/// en: 'Next cover'
-	String get nextCover => 'Next cover';
+	/// en: 'Primary'
+	String get primaryCover => 'Primary';
 
 	/// en: 'Expand all'
 	String get expandAll => 'Expand all';
@@ -6789,6 +6798,15 @@ class Translations$settingsModal$appearance$en {
 	/// en: 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.'
 	String get blurredCoverSourcesDescription => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.';
 
+	/// en: 'Quotes and notes'
+	String get quotesNotesTitle => 'Quotes and notes';
+
+	/// en: 'Stacked'
+	String get quotesNotesStacked => 'Stacked';
+
+	/// en: 'Side by side'
+	String get quotesNotesSideBySide => 'Side by side';
+
 	/// en: 'Choose sources'
 	String get editBlurredCoverSources => 'Choose sources';
 
@@ -9731,6 +9749,10 @@ extension on Translations {
 			'detail.notesHint' => 'Personal thoughts, impressions and review draft.',
 			'detail.notesPlaceholder' => 'You don\'t have personal notes for this title yet. Click to save your impressions or a draft review...',
 			'detail.notesSaved' => 'Notes saved.',
+			'detail.notesShort' => 'Notes',
+			'detail.restoreNotes' => 'Expand notes',
+			'detail.restoreQuotes' => 'Expand quotes',
+			'detail.resizeQuotesNotes' => 'Resize quotes and notes',
 			'detail.originalLanguage' => 'Language',
 			'detail.originalTitle' => 'Original title',
 			'detail.overviewBadge' => 'Overview',
@@ -9758,12 +9780,12 @@ extension on Translations {
 			'detail.previewModal.noData' => 'No data',
 			'detail.previewModal.noDescription' => 'No description available',
 			'detail.previewModal.noRatings' => 'Rating: No data',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.platform' => 'Platform',
 			'detail.previewModal.studio' => 'Studio / Network',
 			'detail.previewModal.year' => 'Year',
 			'detail.progressShort' => 'Progress',
-			_ => null,
-		} ?? switch (path) {
 			'detail.progressTitle' => 'Your progress',
 			'detail.progressUnsupported' => 'Progress is not tracked for this type.',
 			'detail.providerLabel' => 'Provider',
@@ -9776,6 +9798,7 @@ extension on Translations {
 			'detail.quotesEmpty' => 'You have no saved quotes yet. Click + to save your favorite excerpt.',
 			'detail.quotesPlaceholder' => 'Enter a quote or memorable excerpt...',
 			'detail.quotesSave' => 'Save quote',
+			'detail.quotesShort' => 'Quotes',
 			'detail.quotesTitle' => 'QUOTES & HIGHLIGHTS',
 			'detail.rateButton' => 'Rate',
 			'detail.ratingValue' => ({required num score}) => '${score} / 10',
@@ -9959,9 +9982,7 @@ extension on Translations {
 			'franchise.ungroupHint' => 'The titles will return to the library with their progress, ratings, notes, and files.',
 			'franchise.loadingFailed' => 'Could not load the franchise',
 			'franchise.markPrimaryCover' => 'Use as group cover',
-			'franchise.primaryCover' => 'Group cover',
-			'franchise.previousCover' => 'Previous cover',
-			'franchise.nextCover' => 'Next cover',
+			'franchise.primaryCover' => 'Primary',
 			'franchise.expandAll' => 'Expand all',
 			'franchise.collapseAll' => 'Collapse all',
 			'franchise.allParts' => 'All',
@@ -10273,11 +10294,11 @@ extension on Translations {
 			'importModal.linkCopied' => 'Link copied!',
 			'importModal.listNameError' => 'Enter a name for the new list.',
 			'importModal.listsToImport' => 'Lists to import',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.mangaLibSub' => 'Manga',
 			'importModal.mangalibAuth.authFailed' => 'Failed to open the MangaLib auth window',
 			'importModal.mangalibAuth.browserTimingHint' => 'If you just logged in on the site, wait 10–15 seconds or refresh the tab in Zen Browser so the browser saves the session to disk.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.mangalibAuth.checking' => 'Checking the saved token…',
 			'importModal.mangalibAuth.connected' => 'Account connected',
 			'importModal.mangalibAuth.connectedAs' => ({required String id}) => 'Profile ${id}',
@@ -10787,11 +10808,11 @@ extension on Translations {
 			'settingsModal.apiTokens.revokeButton' => 'Revoke',
 			'settingsModal.apiTokens.revokeConfirmText' => 'All applications using this token will instantly lose access.',
 			'settingsModal.apiTokens.revokeConfirmTitle' => 'Revoke token?',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.revokedToast' => 'Token revoked successfully',
 			'settingsModal.apiTokens.revoking' => 'Revoking...',
 			'settingsModal.apiTokens.ruleAll' => 'All sections',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.ruleAllowList' => 'Selected only',
 			'settingsModal.apiTokens.ruleDenyList' => 'All except selected',
 			'settingsModal.apiTokens.saveChanges' => 'Save permissions',
@@ -10820,6 +10841,9 @@ extension on Translations {
 			'settingsModal.apiTokens.invalidExpirationDays' => 'Enter a valid number of days (a positive whole number).',
 			'settingsModal.appearance.blurredCoverSources' => 'Blur covers by source',
 			'settingsModal.appearance.blurredCoverSourcesDescription' => 'Covers from these sources are blurred by default. A title’s cover setting takes precedence.',
+			'settingsModal.appearance.quotesNotesTitle' => 'Quotes and notes',
+			'settingsModal.appearance.quotesNotesStacked' => 'Stacked',
+			'settingsModal.appearance.quotesNotesSideBySide' => 'Side by side',
 			'settingsModal.appearance.editBlurredCoverSources' => 'Choose sources',
 			'settingsModal.appearance.accentColorDescription' => 'Choose the primary color palette and interface accents',
 			'settingsModal.appearance.accentColorTitle' => 'Accent color',
@@ -11298,14 +11322,14 @@ extension on Translations {
 			'stats.taste.dropAnalytics.averageProgress' => ({required String value}) => 'avg ${value}%',
 			'stats.taste.dropAnalytics.avgDropText' => ({required num avg}) => 'On average, you drop titles at ${avg}% of progress',
 			'stats.taste.dropAnalytics.earlyDrop' => 'Early drop (<20%)',
+			_ => null,
+		} ?? switch (path) {
 			'stats.taste.dropAnalytics.earlyDropStat' => ({required int count, required int percent}) => 'Early drop (<20%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.empty' => 'No dropped titles yet — everything started is finished or on hold.',
 			'stats.taste.dropAnalytics.insight' => 'Most drops happen early, before 20% progress.',
 			'stats.taste.dropAnalytics.lateDrop' => 'Near the end (>70%)',
 			'stats.taste.dropAnalytics.lateDropStat' => ({required int count, required int percent}) => 'Near the end (>70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.midDrop' => 'Midway (20–70%)',
-			_ => null,
-		} ?? switch (path) {
 			'stats.taste.dropAnalytics.midDropStat' => ({required int count, required int percent}) => 'Midway (20–70%): ${count} (${percent}%)',
 			'stats.taste.dropAnalytics.noReturnTitle' => 'Point of No Return',
 			'stats.taste.dropAnalytics.title' => 'Drop Analysis',

@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart' show errorMessage;
 import '../../shared/api/media_presentation.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/toast.dart';
@@ -18,6 +20,9 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
   (MediaItem, int?)? _rating;
   bool _savingPresentation = false;
   bool get presentationSaving => _savingPresentation;
+
+  String? _coverTarget(MediaItem item) =>
+      item.isGroup ? item.coverMediaId : item.id;
 
   bool get coverBlurred => switch (_cover) {
     (final item, final blurred) when identical(item, presentationItem) =>
@@ -69,7 +74,7 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
 
   MenuItem? coverBlurMenu(Translations t) {
     final item = presentationItem;
-    final targetId = item.isGroup ? item.coverMediaId : item.id;
+    final targetId = _coverTarget(item);
     if (targetId == null) return null;
     final blur = !coverBlurred;
     return MenuItem(
@@ -77,16 +82,54 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
       label: blur ? t.contextMenu.hideCover : t.contextMenu.showCover,
       icon: blur ? 'eye-off' : 'eye',
       disabled: _savingPresentation,
-      action: () {
-        final previous = _cover;
-        unawaited(
-          _save(
-            optimistic: () => _cover = (item, blur),
-            rollback: () => _cover = previous,
-            write: (revision) => revision.setCoverBlur(targetId, blur),
+      action: () => unawaited(_setCoverBlur(item, targetId, blur)),
+    );
+  }
+
+  Widget? coverBlurControl(Translations t, {required bool hovered}) {
+    final item = presentationItem;
+    final targetId = _coverTarget(item);
+    if (!coverBlurred || targetId == null) return null;
+
+    final theme = TsundokuTheme.of(context);
+    return IgnorePointer(
+      ignoring: !hovered,
+      child: ExcludeFocus(
+        excluding: !hovered,
+        child: ExcludeSemantics(
+          excluding: !hovered,
+          child: AnimatedOpacity(
+            opacity: hovered ? 1 : 0,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            child: IconButton(
+              tooltip: t.contextMenu.showCover,
+              icon: const Icon(LucideIcons.eyeOff, size: 15),
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(28),
+                minimumSize: Size.zero,
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: theme.bgCanvas.withValues(alpha: .78),
+                foregroundColor: theme.textPrimary,
+                splashFactory: NoSplash.splashFactory,
+              ),
+              onPressed: _savingPresentation
+                  ? null
+                  : () => unawaited(_setCoverBlur(item, targetId, false)),
+            ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setCoverBlur(MediaItem item, String targetId, bool blurred) {
+    final previous = _cover;
+    return _save(
+      optimistic: () => _cover = (item, blurred),
+      rollback: () => _cover = previous,
+      write: (revision) => revision.setCoverBlur(targetId, blurred),
     );
   }
 

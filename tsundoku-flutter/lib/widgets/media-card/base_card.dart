@@ -456,36 +456,33 @@ class _BaseCardState extends ConsumerState<BaseCard>
         widget.children,
       ],
     );
-    final footer = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: Stack(
-        children: [
-          if (useAnimatedHover)
-            AnimatedOpacity(
-              opacity: _hoverActive ? 0 : 1,
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              child: passiveLayer,
-            )
-          else
-            passiveLayer,
-          if (resolvedHover != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !_hoverActive,
-                child: AnimatedOpacity(
-                  opacity: _hoverActive ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  child: resolvedHover,
-                ),
+    final footer = Stack(
+      children: [
+        if (useAnimatedHover)
+          AnimatedOpacity(
+            opacity: _hoverActive ? 0 : 1,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: passiveLayer,
+          )
+        else
+          passiveLayer,
+        if (resolvedHover != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: !_hoverActive,
+              child: AnimatedOpacity(
+                opacity: _hoverActive ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: resolvedHover,
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
 
     return MouseRegion(
@@ -556,6 +553,10 @@ class _BaseCardState extends ConsumerState<BaseCard>
                   cacheWidth: 360,
                   syncing: item.syncStatus == SyncStatus.syncing,
                   needsReview: item.syncStatus == SyncStatus.needsReview,
+                  actions: coverBlurControl(
+                    ref.watch(tProvider),
+                    hovered: _hovered,
+                  ),
                   badges: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

@@ -43,12 +43,13 @@ ResponseBody jsonBody(Object? json, [int status = 200]) =>
       Headers.contentTypeHeader: ['application/json'],
     });
 
-MediaItem bookItem() => MediaItem.fromJson(const {
+MediaItem bookItem({bool blurred = false}) => MediaItem.fromJson({
       'id': 'm1',
       'type': 'book',
       'title': 'Норагами',
       'status': 2,
       'score': 8,
+      'isCoverBlurred': blurred,
       'createdAt': '2024-01-01T00:00:00Z',
     });
 
@@ -64,14 +65,14 @@ void main() {
   var deleteCount = 0;
   Object? deleteError;
 
-  Future<void> pumpCard(WidgetTester tester, {bool showMenu = false}) async {
+  Future<void> pumpCard(WidgetTester tester, {bool showMenu = false, bool blurred = false}) async {
     final card = Center(
       child: SizedBox(
         width: 300,
         height: 450,
         child: BaseCard(
           props: MediaCardProps(
-            item: bookItem(),
+            item: bookItem(blurred: blurred),
             showProgress: true,
             onOpen: (i) {
               openCount += 1;
@@ -336,6 +337,40 @@ void main() {
       {'isCoverBlurred': false},
     ]);
     expect(writes.first.contentType, Headers.jsonContentType);
+  });
+
+  testWidgets('hover reveals the blur control and tapping it shows the cover', (
+    tester,
+  ) async {
+    await pumpCard(tester, blurred: true);
+    final poster = find.byType(MediaPoster);
+    final control = find.byIcon(LucideIcons.eyeOff).hitTestable();
+    expect(tester.widget<MediaPoster>(poster).blurred, isTrue);
+    expect(control, findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(poster));
+    await tester.pumpAndSettle();
+    expect(control, findsOneWidget);
+    final button = tester.getRect(find.byTooltip('Показать обложку'));
+    final cover = tester.getRect(poster);
+    expect(button.top - cover.top, 8);
+    expect(cover.right - button.right, 8);
+
+    await mouse.moveTo(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(control, findsNothing);
+    await mouse.moveTo(tester.getCenter(poster));
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
+    expect(control, findsNothing);
+    expect(openCount, 0);
+    expect(adapter.seen.singleWhere((request) => request.method == 'PATCH').data,
+        {'isCoverBlurred': false});
+    await mouse.removePointer();
   });
 
   testWidgets('explains an older server and restores the original cover', (

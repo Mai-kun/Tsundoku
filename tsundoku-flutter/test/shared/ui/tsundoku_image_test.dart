@@ -201,7 +201,7 @@ void main() {
   });
 
   group('TsundokuImage Widget', () {
-    testWidgets('a blurred cover clips the filter and shows an eye-off icon',
+    testWidgets('a blurred image clips the filter without a persistent icon',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -219,7 +219,7 @@ void main() {
       expect(filter, findsOneWidget);
       expect(find.ancestor(of: filter, matching: find.byType(ClipRRect)),
           findsOneWidget);
-      expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
+      expect(find.byIcon(LucideIcons.eyeOff), findsNothing);
     });
 
     testWidgets('renders placeholder when src is null or empty', (tester) async {

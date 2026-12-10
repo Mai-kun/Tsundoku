@@ -174,33 +174,10 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
             }),
           ),
 
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Padding(
-            padding: const EdgeInsets.all(10), // p-2.5
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.badges != null)
-                  Align(
-                    alignment: Alignment.topLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [widget.badges!],
-                    ),
-                  ),
-                const Spacer(),
-                if (widget.actions != null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [widget.actions!], // flex items-center gap-1.5
-                  ),
-              ],
-            ),
-          ),
-        ),
+        if (widget.badges case final badges?)
+          Positioned(top: 10, left: 10, child: badges),
+        if (widget.actions case final actions?)
+          Positioned(top: 8, right: 8, child: actions),
       ],
     );
   }

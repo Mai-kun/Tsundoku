@@ -16,54 +16,43 @@ class PosterCardSurface extends StatelessWidget {
   final Widget footer;
   final Widget? foreground;
 
+  static final _scrim = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [.48, .60, .74, .88, 1],
+      colors: [
+        for (final alpha in const [0.0, .15, .48, .82, .94])
+          TsundokuPalette.posterSurface.withValues(alpha: alpha),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    const surface = TsundokuPalette.posterSurface;
     return ClipRRect(
       borderRadius: borderRadius,
       clipBehavior: Clip.antiAliasWithSaveLayer,
       child: ColoredBox(
-        color: surface,
+        color: TsundokuPalette.posterSurface,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(child: poster),
             Positioned(
+              top: 0,
               left: -1,
               right: -1,
               bottom: -1,
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.passthrough,
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: -64,
-                    height: 65,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0, .55, 1],
-                          colors: [
-                            surface.withValues(alpha: 0),
-                            surface.withValues(alpha: .64),
-                            surface,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  ColoredBox(
-                    color: surface,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(1, 0, 1, 1),
-                      child: footer,
-                    ),
-                  ),
-                ],
+              child: IgnorePointer(child: DecoratedBox(decoration: _scrim)),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: footer,
               ),
             ),
             ?foreground,

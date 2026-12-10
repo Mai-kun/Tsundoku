@@ -9,7 +9,6 @@ import '../../entities/media/model/cover_url.dart';
 import '../api/api.dart';
 import '../api/jobs_client.dart';
 import '../i18n/index.dart';
-import '../theme/tsundoku_tokens.dart';
 
 /// Backoff delays for retrying transient image load errors (e.g. cover file
 /// still being written to disk right after adding an item from AniList).
@@ -392,41 +391,14 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     );
     if (!widget.blurred) return image;
 
-    final theme = TsundokuTheme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: Stack(
-        fit: StackFit.passthrough,
-        alignment: Alignment.center,
-        children: [
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: image,
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Center(
-                child: Semantics(
-                  label: ref.watch(tProvider).contextMenu.coverHidden,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.bgCanvas.withValues(alpha: .72),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        LucideIcons.eyeOff,
-                        color: theme.textSecondary,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+    return Semantics(
+      label: ref.watch(tProvider).contextMenu.coverHidden,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: image,
+        ),
       ),
     );
   }

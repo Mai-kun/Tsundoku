@@ -41,7 +41,7 @@ abstract final class TsundokuPalette {
   static const Color warningSurface = Color(0xFF281E0E);
   static const Color dangerSurface = Color(0xFF2B1016);
   static const Color scoreBg = Color(0xFF4A63C9);
-  static const Color posterSurface = Color(0xFF0B0C10);
+  static const Color posterSurface = Color(0xFF131520);
   static const Color track = Color(0xFF2A3040);
   static const Color trackDeep = Color(0xFF12151C);
   static const Color trackMid = Color(0xFF14171F);

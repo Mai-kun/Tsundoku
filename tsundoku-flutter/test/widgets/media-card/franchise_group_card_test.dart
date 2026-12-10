@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,6 +8,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
+import 'package:tsundoku_flutter/widgets/media-card/poster_card_surface.dart';
 
 void main() {
   testWidgets('a group renders a layered poster and opens its own card', (
@@ -21,6 +23,8 @@ void main() {
       'createdAt': '2026-01-01T00:00:00Z',
       'isGroup': true,
       'memberCount': 13,
+      'isCoverBlurred': true,
+      'coverMediaId': '54cfb11c-8f4b-4ee9-8077-841dc665c122',
     });
     MediaItem? opened;
     await tester.pumpWidget(
@@ -53,7 +57,81 @@ void main() {
     );
     expect(find.byIcon(LucideIcons.layers), findsOneWidget);
     expect(find.text('13'), findsOneWidget);
+    final control = find.byIcon(LucideIcons.eyeOff).hitTestable();
+    expect(control, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(
+      location: tester.getCenter(find.byType(FranchiseGroupCard)),
+    );
+    await tester.pumpAndSettle();
+    expect(control, findsOneWidget);
+    expect(
+      tester.getTopRight(control).dx,
+      lessThan(tester.getTopLeft(find.byIcon(LucideIcons.layers)).dx),
+    );
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('A reading cycle'));
     expect(opened, same(item));
   });
+
+  testWidgets(
+    'group and regular posters align their fade and supporting line',
+    (tester) async {
+      MediaItem book(String title, Map<String, Object?> details) =>
+          MediaItem.fromJson({
+            'id': title,
+            'type': 'book',
+            'title': title,
+            'status': 1,
+            'createdAt': '2026-01-01T00:00:00Z',
+            ...details,
+          });
+      final items = [
+        book('Cycle', {
+          'isGroup': true,
+          'memberCount': 3,
+          'sumCurrent': 4,
+          'sumTotal': 12,
+        }),
+        book('Long book title\nSecond line\nHidden third line', {
+          'author': 'An author',
+        }),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final item in items)
+                    SizedBox(
+                      width: 160,
+                      child: MediaCard(
+                        props: MediaCardProps(item: item, showProgress: true),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final surfaces = find.byType(PosterCardSurface);
+      expect(
+        tester.getRect(surfaces.first).top,
+        tester.getRect(surfaces.last).top,
+      );
+      expect(
+        tester.getRect(surfaces.first).bottom,
+        tester.getRect(surfaces.last).bottom,
+      );
+      expect(
+        tester.getBottomLeft(find.text('4 / 12')).dy,
+        tester.getBottomLeft(find.text('An author')).dy,
+      );
+    },
+  );
 }

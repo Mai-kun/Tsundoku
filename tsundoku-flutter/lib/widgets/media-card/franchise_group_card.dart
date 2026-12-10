@@ -11,6 +11,7 @@ import '../../shared/types/models.dart';
 import '../../shared/ui/context_menu_controller.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import 'card_presentation_actions.dart';
+import 'card_title_block.dart';
 import 'card_types.dart';
 import 'poster_card_surface.dart';
 
@@ -25,6 +26,8 @@ class FranchiseGroupCard extends ConsumerStatefulWidget {
 
 class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     with CardPresentationActions<FranchiseGroupCard> {
+  bool _hovered = false;
+
   @override
   MediaItem get presentationItem => widget.props.item;
 
@@ -45,6 +48,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     final current = item.sumCurrent ?? readCardProgress(item);
     final total = item.sumTotal ?? cardProgressTotal(item) ?? 0;
     final cover = item.coverUrl ?? item.coverUrls.firstOrNull;
+    final blurControl = coverBlurControl(t, hovered: _hovered);
 
     return AspectRatio(
       aspectRatio: 2 / 3,
@@ -67,10 +71,10 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
               ),
             ),
           Positioned(
-            top: 0,
+            top: 1,
             left: 0,
             right: item.memberCount > 2 ? 12 : 8,
-            bottom: 9,
+            bottom: 1,
             child: Material(
               color: TsundokuPalette.posterSurface,
               shape: RoundedRectangleBorder(
@@ -78,6 +82,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                 side: BorderSide(color: theme.borderStrong),
               ),
               child: InkWell(
+                onHover: (hovered) => setState(() => _hovered = hovered),
                 onTap: open == null || presentationSaving
                     ? null
                     : () => open(item),
@@ -103,102 +108,82 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                       else
                         const Placeholder404(),
                       Positioned(
-                        top: 7,
-                        right: 7,
-                        child: Tooltip(
-                          message: t.franchiseNavigation.memberCount(
-                            count: item.memberCount,
-                          ),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: theme.bgCanvas.withValues(alpha: .93),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: theme.borderStrong),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
+                        top: 8,
+                        right: 8,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            ?blurControl,
+                            Tooltip(
+                              message: t.franchiseNavigation.memberCount(
+                                count: item.memberCount,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.layers,
-                                    size: 12,
-                                    color: theme.accentSoft,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: theme.bgCanvas.withValues(alpha: .93),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: theme.borderStrong),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    item.memberCount.toString(),
-                                    style: _numbers.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textPrimary,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.layers,
+                                        size: 12,
+                                        color: theme.accentSoft,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        item.memberCount.toString(),
+                                        style: _numbers.copyWith(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.textPrimary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  footer: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: theme.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
+                  footer: CardTitleBlock(
+                    title: item.title,
+                    subtitle: props.showProgress && total > 0
+                        ? '$current / $total'
+                        : '',
+                    deferTooltip: props.deferHover,
+                    trailing: rating == null
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 3,
+                            children: [
+                              Icon(
+                                LucideIcons.star,
+                                size: 10,
+                                color: theme.accentSoft,
+                              ),
+                              Text(
+                                rating.toStringAsFixed(1),
+                                maxLines: 1,
+                                style: _numbers.copyWith(
+                                  fontSize: 10,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        if (rating != null || (props.showProgress && total > 0))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Row(
-                              children: [
-                                if (props.showProgress && total > 0)
-                                  Expanded(
-                                    child: Text(
-                                      '$current / $total',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: _numbers.copyWith(
-                                        fontSize: 10,
-                                        color: theme.textMuted,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const Spacer(),
-                                if (rating != null) ...[
-                                  Icon(
-                                    LucideIcons.star,
-                                    size: 10,
-                                    color: theme.accentSoft,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    rating.toStringAsFixed(1),
-                                    style: _numbers.copyWith(
-                                      fontSize: 10,
-                                      color: theme.textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
                   ),
                 ),
               ),

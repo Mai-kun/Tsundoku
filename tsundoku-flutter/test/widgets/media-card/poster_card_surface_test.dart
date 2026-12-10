@@ -43,10 +43,17 @@ void main() {
             final center = image.width ~/ 2;
             expect(red(center, (10 * scale).round()), 255);
             expect(
-              red(center, (65 * scale).round()),
-              inInclusiveRange(60, 200),
+              red(center, (72 * scale).round()),
+              inInclusiveRange(240, 255),
             );
-            expect(red(center, (112 * scale).round()), 11);
+            expect(
+              red(center, (107 * scale).round()),
+              inInclusiveRange(130, 155),
+            );
+            expect(
+              red(center, (142 * scale).round()),
+              inInclusiveRange(31, 40),
+            );
             for (
               var y = image.height - (12 * scale).ceil();
               y < image.height;
@@ -55,7 +62,7 @@ void main() {
               for (var x = 0; x < image.width; x++) {
                 expect(
                   red(x, y),
-                  lessThanOrEqualTo(11),
+                  lessThanOrEqualTo(red(center, y) + 8),
                   reason: 'Pixel ($x, $y)',
                 );
               }

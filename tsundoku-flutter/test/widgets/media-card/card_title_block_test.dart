@@ -34,6 +34,53 @@ void main() {
     expect(subtitle.maxLines, 1);
   });
 
+  testWidgets('reserves the same two-line title area at larger text scales', (
+    tester,
+  ) async {
+    const titles = [
+      'Short',
+      'Two lines\nSecond line',
+      'Three lines\nSecond\nThird',
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, title) in titles.indexed)
+                  SizedBox(
+                    width: 185,
+                    child: CardTitleBlock(
+                      title: title,
+                      subtitle: 'Author $index',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final subtitleBottom = tester.getBottomLeft(find.text('Author 0')).dy;
+    final titleBlockHeight = tester.getSize(find.byType(CardTitleBlock).first).height;
+    for (final (index, title) in titles.indexed) {
+      final subtitle = find.text('Author $index');
+      expect(
+        tester.getSize(find.byType(CardTitleBlock).at(index)).height,
+        closeTo(titleBlockHeight, .001),
+      );
+      expect(tester.getBottomLeft(subtitle).dy, subtitleBottom);
+      expect(
+        tester.getTopLeft(subtitle).dy - tester.getBottomLeft(find.text(title)).dy,
+        closeTo(2, .001),
+      );
+    }
+  });
+
   testWidgets('Tooltip = titleTooltip: короткое название целиком', (tester) async {
     await pump(tester, 'Норагами', 'Adachitoka');
     final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));

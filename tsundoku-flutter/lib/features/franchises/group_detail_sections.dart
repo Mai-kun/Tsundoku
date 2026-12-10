@@ -1261,8 +1261,8 @@ class _GroupSynopsisPanel extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final part in synopses)
-                _pill(part.mediaId, '${part.orderIndex}. ${part.title}'),
-              _pill(null, t.franchise.allParts),
+                _tab(part.mediaId, '${part.orderIndex}. ${part.title}'),
+              _tab(null, t.franchise.allParts),
             ],
           ),
         AnimatedSwitcher(
@@ -1300,14 +1300,12 @@ class _GroupSynopsisPanel extends StatelessWidget {
     );
   }
 
-  Widget _pill(String? id, String label) => ChoiceChip(
+  Widget _tab(String? id, String label) => DetailSynopsisTab(
     key: ValueKey('franchise-synopsis-${id ?? 'all'}'),
-    label: Text(label, overflow: TextOverflow.ellipsis, style: _numbers),
+    label: label,
     selected: selectedId == id,
-    showCheckmark: false,
-    visualDensity: VisualDensity.compact,
-    onSelected: (selected) {
-      if (selected) onSelect(id);
+    onPressed: () {
+      if (selectedId != id) onSelect(id);
     },
   );
 }

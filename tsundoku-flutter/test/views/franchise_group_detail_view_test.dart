@@ -23,12 +23,14 @@ class _GroupAdapter implements HttpClientAdapter {
     this.hollowKnight = false,
     this.mixedUnits = false,
     this.genres,
+    this.synopsisCount = 2,
   });
 
   final bool includeStaff;
   final bool hollowKnight;
   final bool mixedUnits;
   final List<String>? genres;
+  final int synopsisCount;
   final requests = <RequestOptions>[];
   final recommendations = ['book-3', 'book-4'];
   int progress = 30;
@@ -78,7 +80,7 @@ class _GroupAdapter implements HttpClientAdapter {
       'franchiseId': 'group-1',
       'title': _groupTitle,
       'mediaType': _mediaType,
-      'memberCount': 2,
+      'memberCount': synopsisCount,
       'primaryCoverMediaId': primary,
       'completionStatus': 1,
       'releaseStatus': 'RELEASING',
@@ -114,6 +116,13 @@ class _GroupAdapter implements HttpClientAdapter {
         'orderIndex': 2,
         'synopsis': 'Second synopsis',
       },
+      for (var index = 3; index <= synopsisCount; index++)
+        {
+          'mediaId': 'book-$index',
+          'title': 'Book part $index',
+          'orderIndex': index,
+          'synopsis': 'Synopsis for book $index',
+        },
     ],
     'memberProgress': [
       {
@@ -486,6 +495,28 @@ void main() {
     expect(tester.getTopLeft(author).dx, tester.getTopLeft(grid).dx);
   });
 
+  testWidgets('wraps and switches synopsis tabs in a thirteen-part franchise', (
+    tester,
+  ) async {
+    await _pumpGroup(
+      tester,
+      _GroupAdapter(synopsisCount: 13),
+      size: const Size(1440, 900),
+    );
+
+    final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
+    final lastPart = find.byKey(const ValueKey('franchise-synopsis-book-13'));
+    expect(
+      tester.getTopLeft(lastPart).dy,
+      greaterThan(tester.getTopLeft(firstPart).dy),
+    );
+    await tester.ensureVisible(lastPart);
+    await tester.tap(lastPart);
+    await tester.pumpAndSettle();
+    expect(find.text('Synopsis for book 13'), findsOneWidget);
+    expect(find.text('First synopsis'), findsNothing);
+  });
+
   testWidgets('switches cover and synopsis, and writes the member unit', (
     tester,
   ) async {
@@ -503,6 +534,13 @@ void main() {
     expect(find.text('Second synopsis'), findsOneWidget);
     expect(find.text('First synopsis'), findsNothing);
     final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
+    final partTabs = find.byKey(const ValueKey('franchise-synopsis-parts'));
+    expect(tester.widget<Wrap>(partTabs).children, hasLength(3));
+    final firstPartButton = find.descendant(
+      of: firstPart,
+      matching: find.byType(TextButton),
+    );
+    expect(firstPartButton, findsOneWidget);
     await tester.ensureVisible(firstPart);
     await tester.tap(firstPart);
     await tester.pumpAndSettle();

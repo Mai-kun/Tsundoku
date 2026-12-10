@@ -35,6 +35,7 @@ import '../widgets/media-card/media_card.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
 import '../widgets/media-detail/detail_formatters.dart' as detail;
 import '../widgets/media-detail/detail_hero_columns.dart';
+import '../widgets/media-detail/detail_synopsis_tab.dart';
 import '../widgets/media-detail/detail_tabs.dart';
 import '../widgets/media-detail/detail_types.dart' show SpecRow, SubTab;
 import '../widgets/media-detail/sections/media_files_section.dart';

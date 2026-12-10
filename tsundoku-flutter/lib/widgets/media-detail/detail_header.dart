@@ -10,6 +10,7 @@ import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/panel.dart';
+import 'detail_synopsis_tab.dart';
 
 bool isOfflineRatingSource(String source) {
   final label = source.toLowerCase();
@@ -70,11 +71,6 @@ class DetailHeader extends ConsumerStatefulWidget {
 }
 
 class _DetailHeaderState extends ConsumerState<DetailHeader> {
-  static const _numberStyle = TextStyle(
-    fontFamily: 'Inter',
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
-
   static const _titleSize = 13.0;
   static const _titleHeight = 1.35;
   static const _titleGap = 8.0;
@@ -232,7 +228,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         ),
         if (titles.length > 2)
           TextButton(
-            style: _headerButtonStyle(
+            style: DetailSynopsisTab.buttonStyle(
               th,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             ),
@@ -263,11 +259,15 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    _tab(t.detail.synopsisTitle, th, titles: false),
-                    _tab(
-                      t.detail.altTitlesTab(count: titles.length),
-                      th,
-                      titles: true,
+                    DetailSynopsisTab(
+                      label: t.detail.synopsisTitle,
+                      selected: !showTitles,
+                      onPressed: () => setState(() => _showTitles = false),
+                    ),
+                    DetailSynopsisTab(
+                      label: t.detail.altTitlesTab(count: titles.length),
+                      selected: showTitles,
+                      onPressed: () => setState(() => _showTitles = true),
                     ),
                   ],
                 ),
@@ -304,49 +304,6 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
       ],
     );
   }
-
-  Widget _tab(String label, TsundokuTheme th, {required bool titles}) {
-    final selected = _showTitles == titles;
-    return Semantics(
-      selected: selected,
-      child: TextButton(
-        style: _headerButtonStyle(th, selected: selected),
-        onPressed: () => setState(() => _showTitles = titles),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? th.accentSoft : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-      ),
-    );
-  }
-
-  ButtonStyle _headerButtonStyle(
-    TsundokuTheme th, {
-    bool selected = false,
-    EdgeInsetsGeometry padding = EdgeInsets.zero,
-  }) => TextButton.styleFrom(
-    foregroundColor: selected ? th.textPrimary : th.textMuted,
-    backgroundColor: Colors.transparent,
-    overlayColor: th.textMuted,
-    splashFactory: NoSplash.splashFactory,
-    padding: padding,
-    minimumSize: Size.zero,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    textStyle: _numberStyle.copyWith(
-      fontSize: 12,
-      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-    ),
-  );
 
   Widget _synopsis(Translations t, TsundokuTheme th, {required bool expanded}) {
     final original = widget.synopsisText;

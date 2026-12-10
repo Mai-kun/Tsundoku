@@ -1316,7 +1316,7 @@ class _GroupSynopsisPanel extends StatelessWidget {
     final theme = TsundokuTheme.of(context);
     final hasParts = synopses.length > 1;
     final all = selectedId == null;
-    final visible = selectedId == null
+    final visible = all
         ? synopses
         : synopses.where((part) => part.mediaId == selectedId);
     final bodyStyle = TextStyle(
@@ -1324,90 +1324,108 @@ class _GroupSynopsisPanel extends StatelessWidget {
       height: 1.5,
       color: theme.textSecondary,
     );
-    return DetailSynopsisPanel(
-      spacing: 12,
-      header: Column(
+    Widget partSection(FranchiseSynopsis part, {bool preview = false}) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        spacing: 4,
         children: [
-          _GroupSectionLabel(title: t.detail.synopsisTitle),
-          if (hasParts)
-            DetailSynopsisTabs(
-              key: const ValueKey('franchise-synopsis-parts'),
-              selectedIndex: all
-                  ? synopses.length
-                  : synopses.indexWhere((part) => part.mediaId == selectedId),
-              onSelect: (index) {
-                final id = index == synopses.length
-                    ? null
-                    : synopses[index].mediaId;
-                if (id != selectedId) onSelect(id);
-              },
-              tabs: [
-                for (final part in synopses)
-                  (
-                    key: ValueKey('franchise-synopsis-${part.mediaId}'),
-                    label: '${part.orderIndex}. ${part.title}',
-                  ),
-                (
-                  key: const ValueKey('franchise-synopsis-all'),
-                  label: t.franchise.allParts,
+          if (all && hasParts)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.bgElevated,
+                border: BorderDirectional(
+                  start: BorderSide(color: theme.accentSoft),
                 ),
-              ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                child: Text(
+                  '${part.orderIndex}. ${part.title}',
+                  maxLines: preview ? 1 : null,
+                  overflow: preview ? TextOverflow.ellipsis : null,
+                  style: _numbers.copyWith(
+                    fontSize: 12,
+                    color: theme.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
+          Text(
+            part.synopsis?.trim().isNotEmpty == true
+                ? part.synopsis!
+                : t.detail.previewModal.noDescription,
+            maxLines: preview ? 3 : null,
+            overflow: preview ? TextOverflow.ellipsis : null,
+            style: bodyStyle,
+          ),
+        ],
+      );
+    }
+
+    return DetailSynopsisBody(
+      t: t,
+      expandLabel: t.common.expand,
+      selection: selectedId,
+      expandOnSelect: all && hasParts,
+      previewHeight: MediaQuery.textScalerOf(context).scale(14) * 7.5,
+      overflowPreview: all && hasParts
+          ? partSection(synopses.first, preview: true)
+          : null,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (visible.isEmpty)
+            Text(t.detail.previewModal.noDescription, style: bodyStyle),
+          for (final part in visible) partSection(part),
         ],
       ),
-      body: DetailSynopsisBody(
-        t: t,
-        selection: selectedId,
-        expandOnSelect: all && hasParts,
-        previewHeight: MediaQuery.textScalerOf(context).scale(14) * 7.5,
-        content: Column(
+      builder: (body, toggle) => DetailSynopsisPanel(
+        spacing: 12,
+        header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
+          spacing: 8,
           children: [
-            if (visible.isEmpty)
-              Text(t.detail.previewModal.noDescription, style: bodyStyle),
-            for (final part in visible)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 4,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 24),
+              child: Row(
+                spacing: 8,
                 children: [
-                  if (all && hasParts)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.bgElevated,
-                        border: BorderDirectional(
-                          start: BorderSide(color: theme.accentSoft),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          8,
-                          2,
-                          8,
-                          2,
-                        ),
-                        child: Text(
-                          '${part.orderIndex}. ${part.title}',
-                          style: _numbers.copyWith(
-                            fontSize: 12,
-                            color: theme.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                  Expanded(
+                    child: _GroupSectionLabel(title: t.detail.synopsisTitle),
+                  ),
+                  ?toggle?.call(false),
+                ],
+              ),
+            ),
+            if (hasParts)
+              DetailSynopsisTabs(
+                key: const ValueKey('franchise-synopsis-parts'),
+                selectedIndex: all
+                    ? synopses.length
+                    : synopses.indexWhere((part) => part.mediaId == selectedId),
+                onSelect: (index) {
+                  final id = index == synopses.length
+                      ? null
+                      : synopses[index].mediaId;
+                  if (id != selectedId) onSelect(id);
+                },
+                tabs: [
+                  for (final part in synopses)
+                    (
+                      key: ValueKey('franchise-synopsis-${part.mediaId}'),
+                      label: '${part.orderIndex}. ${part.title}',
                     ),
-                  Text(
-                    part.synopsis?.trim().isNotEmpty == true
-                        ? part.synopsis!
-                        : t.detail.previewModal.noDescription,
-                    style: bodyStyle,
+                  (
+                    key: const ValueKey('franchise-synopsis-all'),
+                    label: t.franchise.allParts,
                   ),
                 ],
               ),
           ],
         ),
+        body: body,
       ),
     );
   }

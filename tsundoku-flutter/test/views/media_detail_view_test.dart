@@ -561,12 +561,26 @@ void main() {
     final tabsY = tester.getTopLeft(overview).dy;
     final body = find.byKey(const ValueKey('detail-synopsis-body'));
     final previewHeight = tester.getSize(body).height;
+    final previewWidth = tester.getSize(find.text(synopsis)).width;
 
-    await tester.tap(find.text('Читать далее'));
+    final readMore = find.text('Читать далее');
+    expect(
+      tester.getCenter(readMore).dy,
+      closeTo(tester.getCenter(synopsisTab).dy, 1),
+    );
+    expect(
+      tester.getTopLeft(readMore).dx,
+      greaterThan(tester.getTopLeft(synopsisTab).dx),
+    );
+    await tester.tap(readMore);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('detail-synopsis-overflow')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('detail-synopsis-overflow')),
+      findsNothing,
+    );
     expect(find.descendant(of: header, matching: body), findsOneWidget);
     expect(tester.getSize(body).height, 300);
+    expect(tester.getSize(find.text(synopsis)).width, previewWidth);
     expect(tester.getSize(header).height, greaterThan(collapsedHeight));
     final expandedTabsY = tester.getTopLeft(overview).dy;
     expect(expandedTabsY - tabsY, inInclusiveRange(0, 300 - previewHeight + 1));
@@ -578,7 +592,10 @@ void main() {
       of: body,
       matching: find.byType(Scrollable),
     );
-    final scrollbar = find.descendant(of: body, matching: find.byType(Scrollbar));
+    final scrollbar = find.descendant(
+      of: body,
+      matching: find.byType(Scrollbar),
+    );
     expect(tester.widget<Scrollbar>(scrollbar).thickness, 4);
     final position = tester.state<ScrollableState>(innerScroll).position;
     expect(position.maxScrollExtent, greaterThan(0));
@@ -597,6 +614,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(synopsis).hitTestable(), findsNothing);
     expect(find.text('Перевести').hitTestable(), findsNothing);
+    expect(readMore.hitTestable(), findsNothing);
     expect(find.text('Alternate title 18'), findsOneWidget);
     expect(tester.getSize(header).height, greaterThan(collapsedHeight));
     final third = tester.getTopLeft(find.text('Alternate title 3'));

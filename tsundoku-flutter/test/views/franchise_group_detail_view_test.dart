@@ -27,6 +27,7 @@ class _GroupAdapter implements HttpClientAdapter {
     this.mixedUnits = false,
     this.genres,
     this.synopsisCount = 2,
+    this.secondSynopsis = 'Second synopsis',
     this.customCover,
   });
 
@@ -35,6 +36,7 @@ class _GroupAdapter implements HttpClientAdapter {
   final bool mixedUnits;
   final List<String>? genres;
   final int synopsisCount;
+  final String secondSynopsis;
   final requests = <RequestOptions>[];
   final recommendations = ['book-3', 'book-4'];
   int progress = 30;
@@ -151,7 +153,7 @@ class _GroupAdapter implements HttpClientAdapter {
         'mediaId': 'book-2',
         'title': _secondTitle,
         'orderIndex': 2,
-        'synopsis': 'Second synopsis',
+        'synopsis': secondSynopsis,
       },
       for (var index = 3; index <= synopsisCount; index++)
         {
@@ -739,56 +741,120 @@ void main() {
     expect(makePrimary, findsNothing);
   });
 
-  testWidgets('scrolls and switches synopsis tabs in a thirteen-part franchise', (
+  testWidgets(
+    'scrolls and switches synopsis tabs in a thirteen-part franchise',
+    (tester) async {
+      await _pumpGroup(
+        tester,
+        _GroupAdapter(synopsisCount: 13),
+        size: const Size(1440, 900),
+      );
+
+      final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
+      final lastPart = find.byKey(const ValueKey('franchise-synopsis-book-13'));
+      final tabs = find.byKey(const ValueKey('franchise-synopsis-parts'));
+      expect(tester.getTopLeft(lastPart).dy, tester.getTopLeft(firstPart).dy);
+      expect(lastPart.hitTestable(), findsNothing);
+      await tester.drag(tabs, const Offset(-1600, 0));
+      await tester.pumpAndSettle();
+      expect(lastPart.hitTestable(), findsOneWidget);
+      await tester.tap(lastPart);
+      await tester.pumpAndSettle();
+      expect(find.text('Synopsis for book 13'), findsOneWidget);
+      expect(find.text('First synopsis'), findsNothing);
+
+      final groupTabs = find.text('Overview');
+      final before = tester.getTopLeft(groupTabs);
+      await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('detail-synopsis-overflow')),
+        findsNothing,
+      );
+      final body = find.byKey(const ValueKey('detail-synopsis-body'));
+      expect(tester.getSize(body).height, 300);
+      expect(
+        tester.getTopLeft(body).dy,
+        greaterThan(tester.getBottomLeft(tabs).dy),
+      );
+      final after = tester.getTopLeft(groupTabs);
+      expect(after.dy - before.dy, inInclusiveRange(0, 300));
+      final innerScroll = find.descendant(
+        of: body,
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(innerScroll).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      await tester.drag(innerScroll, const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(tester.getTopLeft(groupTabs), after);
+
+      final title = find.text('SYNOPSIS');
+      final collapse = find.text('Collapse');
+      expect(
+        tester.getCenter(collapse).dy,
+        closeTo(tester.getCenter(title).dy, 1),
+      );
+      expect(
+        tester.getTopLeft(collapse).dx,
+        greaterThan(tester.getTopRight(title).dx),
+      );
+      final firstSynopsis = find.descendant(
+        of: body,
+        matching: find.text('First synopsis'),
+      );
+      final expandedTextWidth = tester.getSize(firstSynopsis).width;
+      await tester.tap(collapse);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(firstSynopsis).width, expandedTextWidth);
+      expect(
+        find.descendant(of: body, matching: find.text('2. Second book')),
+        findsNothing,
+      );
+      final expand = find.text('Expand');
+      expect(
+        tester.getCenter(expand).dy,
+        closeTo(tester.getCenter(title).dy, 1),
+      );
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(body).height, 300);
+      expect(tester.getSize(firstSynopsis).width, expandedTextWidth);
+
+      await tester.drag(tabs, const Offset(1600, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(firstPart);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(body).height, lessThan(300));
+      expect(find.text('First synopsis'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('hides the synopsis toggle when all parts fit in the card', (
     tester,
   ) async {
+    final secondSynopsis = List.filled(
+      7,
+      'Explore a forgotten kingdom and uncover its mysteries.',
+    ).join(' ');
     await _pumpGroup(
       tester,
-      _GroupAdapter(synopsisCount: 13),
+      _GroupAdapter(secondSynopsis: secondSynopsis),
       size: const Size(1440, 900),
     );
-
-    final firstPart = find.byKey(const ValueKey('franchise-synopsis-book-1'));
-    final lastPart = find.byKey(const ValueKey('franchise-synopsis-book-13'));
-    final tabs = find.byKey(const ValueKey('franchise-synopsis-parts'));
-    expect(
-      tester.getTopLeft(lastPart).dy,
-      tester.getTopLeft(firstPart).dy,
-    );
-    expect(lastPart.hitTestable(), findsNothing);
-    await tester.drag(tabs, const Offset(-1600, 0));
-    await tester.pumpAndSettle();
-    expect(lastPart.hitTestable(), findsOneWidget);
-    await tester.tap(lastPart);
-    await tester.pumpAndSettle();
-    expect(find.text('Synopsis for book 13'), findsOneWidget);
-    expect(find.text('First synopsis'), findsNothing);
-
-    final groupTabs = find.text('Overview');
-    final before = tester.getTopLeft(groupTabs);
     await tester.tap(find.byKey(const ValueKey('franchise-synopsis-all')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('detail-synopsis-overflow')), findsNothing);
     final body = find.byKey(const ValueKey('detail-synopsis-body'));
-    expect(tester.getSize(body).height, 300);
-    expect(tester.getTopLeft(body).dy, greaterThan(tester.getBottomLeft(tabs).dy));
-    final after = tester.getTopLeft(groupTabs);
-    expect(after.dy - before.dy, inInclusiveRange(0, 300));
-    final innerScroll = find.descendant(of: body, matching: find.byType(Scrollable));
-    final position = tester.state<ScrollableState>(innerScroll).position;
-    expect(position.maxScrollExtent, greaterThan(0));
-    await tester.drag(innerScroll, const Offset(0, -80));
-    await tester.pumpAndSettle();
-    expect(position.pixels, greaterThan(0));
-    expect(tester.getTopLeft(groupTabs), after);
-
-    await tester.drag(tabs, const Offset(1600, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(firstPart);
-    await tester.pumpAndSettle();
-    expect(tester.getSize(body).height, lessThan(300));
-    expect(find.text('First synopsis'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(tester.getSize(body).height, inExclusiveRange(105, 300));
+    expect(
+      tester.getRect(body).bottom,
+      greaterThanOrEqualTo(tester.getRect(find.text(secondSynopsis)).bottom),
+    );
+    expect(find.text('Expand'), findsNothing);
+    expect(find.text('Read more'), findsNothing);
+    expect(find.text('Collapse'), findsNothing);
   });
 
   testWidgets('switches cover and synopsis, and writes the member unit', (

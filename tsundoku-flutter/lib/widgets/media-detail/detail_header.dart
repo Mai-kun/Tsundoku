@@ -1,6 +1,8 @@
 /// Shows the title, provider ratings, and synopsis or alternate titles.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,36 +155,44 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         ],
         const SizedBox(height: 16),
         Flexible(
-          child: DetailSynopsisPanel(
-            header: _cardHeader(t, th, showTitles),
-            body: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minContentHeight),
-              child: AnimatedSize(
-                duration: DetailSynopsisBody.duration,
-                curve: DetailSynopsisBody.curve,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
+          child: DetailSynopsisBody(
+            t: t,
+            expandLabel: t.detail.readMore,
+            selection: showTitles,
+            previewHeight:
+                MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
+            content: _synopsis(t, th),
+            builder: (synopsis, toggle) => DetailSynopsisPanel(
+              header: _cardHeader(t, th, showTitles, toggle),
+              body: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minContentHeight),
+                child: AnimatedSize(
                   duration: DetailSynopsisBody.duration,
-                  switchInCurve: DetailSynopsisBody.curve,
-                  switchOutCurve: DetailSynopsisBody.curve,
-                  layoutBuilder: DetailSynopsisBody.transitionLayout,
-                  child: showTitles
-                      ? Stack(
-                          key: const ValueKey('alternate-titles'),
-                          alignment: AlignmentDirectional.topStart,
-                          children: [
-                            // Keep the preview height for a short titles list.
-                            Visibility(
-                              visible: false,
-                              maintainSize: true,
-                              maintainAnimation: true,
-                              maintainState: true,
-                              child: _synopsis(t, th),
-                            ),
-                            _titles(titles, th),
-                          ],
-                        )
-                      : _synopsis(t, th),
+                  curve: DetailSynopsisBody.curve,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: DetailSynopsisBody.duration,
+                    switchInCurve: DetailSynopsisBody.curve,
+                    switchOutCurve: DetailSynopsisBody.curve,
+                    layoutBuilder: DetailSynopsisBody.transitionLayout,
+                    child: showTitles
+                        ? Stack(
+                            key: const ValueKey('alternate-titles'),
+                            alignment: AlignmentDirectional.topStart,
+                            children: [
+                              // Keep the preview height for a short titles list.
+                              Visibility(
+                                visible: false,
+                                maintainSize: true,
+                                maintainAnimation: true,
+                                maintainState: true,
+                                child: synopsis,
+                              ),
+                              _titles(titles, th),
+                            ],
+                          )
+                        : synopsis,
+                  ),
                 ),
               ),
             ),
@@ -240,67 +250,99 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
   }
 
-  Widget _cardHeader(Translations t, TsundokuTheme th, bool showTitles) {
+  Widget _cardHeader(
+    Translations t,
+    TsundokuTheme th,
+    bool showTitles,
+    Widget Function(bool compact)? toggle,
+  ) {
     final titles = widget.alternateTitles;
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: titles.isEmpty
-              ? Text(
-                  t.detail.synopsisTitle.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: th.textSecondary,
-                  ),
-                )
-              : DetailSynopsisTabs(
-                  selectedIndex: showTitles ? 1 : 0,
-                  onSelect: (index) => setState(() => _showTitles = index == 1),
-                  tabs: [
-                    (
-                      key: const ValueKey('synopsis-text-tab'),
-                      label: t.detail.synopsisTitle,
-                    ),
-                    (
-                      key: const ValueKey('synopsis-titles-tab'),
-                      label: t.detail.altTitlesTab(count: titles.length),
-                    ),
-                  ],
-                ),
-        ),
-        if (widget.synopsisText?.isNotEmpty ?? false)
-          Visibility(
-            visible: !showTitles,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: TsundokuButton(
-              variant: ButtonVariant.ghost,
-              size: ButtonSize.sm,
-              loading: widget.translatingSynopsis,
-              disabled: widget.translatingSynopsis,
-              onPressed: widget.onToggleTranslate,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Icon(LucideIcons.languages, size: 15, color: th.accentSoft),
-                  Text(
-                    widget.translatingSynopsis
-                        ? t.detail.translating
-                        : widget.synopsisTranslated
-                        ? t.detail.showOriginal
-                        : t.detail.translate,
-                    style: TextStyle(fontSize: 13, color: th.accentSoft),
-                  ),
-                ],
-              ),
+    final label = titles.isEmpty
+        ? Text(
+            t.detail.synopsisTitle.toUpperCase(),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: th.textSecondary,
             ),
-          ),
-      ],
+          )
+        : DetailSynopsisTabs(
+            selectedIndex: showTitles ? 1 : 0,
+            onSelect: (index) => setState(() => _showTitles = index == 1),
+            tabs: [
+              (
+                key: const ValueKey('synopsis-text-tab'),
+                label: t.detail.synopsisTitle,
+              ),
+              (
+                key: const ValueKey('synopsis-titles-tab'),
+                label: t.detail.altTitlesTab(count: titles.length),
+              ),
+            ],
+          );
+    if (widget.synopsisText?.isNotEmpty != true) return label;
+
+    final translateLabel = widget.translatingSynopsis
+        ? t.detail.translating
+        : widget.synopsisTranslated
+        ? t.detail.showOriginal
+        : t.detail.translate;
+    final translateIcon = Icon(
+      LucideIcons.languages,
+      size: 15,
+      color: th.accentSoft,
+    );
+    // A fixed header height lets the hero measure its intrinsic height while
+    // the row adapts to the width left by the adjacent characteristics card.
+    final headerHeight = math.max(
+      ButtonGeometry.sm.height,
+      MediaQuery.textScalerOf(context).scale(14) + 18,
+    );
+    return SizedBox(
+      height: headerHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 400;
+          final translate = TsundokuButton(
+            variant: ButtonVariant.ghost,
+            size: ButtonSize.sm,
+            iconOnly: compact,
+            loading: widget.translatingSynopsis,
+            disabled: widget.translatingSynopsis,
+            onPressed: widget.onToggleTranslate,
+            child: compact
+                ? translateIcon
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      translateIcon,
+                      Text(
+                        translateLabel,
+                        style: TextStyle(fontSize: 13, color: th.accentSoft),
+                      ),
+                    ],
+                  ),
+          );
+          return Row(
+            spacing: 8,
+            children: [
+              Expanded(child: label),
+              Visibility(
+                visible: !showTitles,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: compact
+                    ? Tooltip(message: translateLabel, child: translate)
+                    : translate,
+              ),
+              if (!showTitles) ?toggle?.call(compact),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -315,13 +357,9 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     final text = widget.synopsisTranslated
         ? widget.translatedSynopsis ?? original
         : original;
-    return DetailSynopsisBody(
-      t: t,
-      previewHeight: MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
-      content: Text(
-        text,
-        style: TextStyle(fontSize: 14, height: 1.625, color: th.textSecondary),
-      ),
+    return Text(
+      text,
+      style: TextStyle(fontSize: 14, height: 1.625, color: th.textSecondary),
     );
   }
 

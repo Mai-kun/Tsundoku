@@ -164,6 +164,10 @@ void main() {
       final header = find.byType(DetailHeader);
       final height = tester.getSize(header).height;
       expect(tester.getSize(find.text('Second title')).width, greaterThan(0));
+      if (synopsis != null) {
+        expect(find.byTooltip('Читать далее').hitTestable(), findsOneWidget);
+        expect(find.byTooltip('Перевести').hitTestable(), findsOneWidget);
+      }
 
       await tester.tap(find.text('Названия (3)'));
       await tester.pumpAndSettle();

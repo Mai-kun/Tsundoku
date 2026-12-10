@@ -44,8 +44,11 @@ class DetailSynopsisBody extends StatefulWidget {
   const DetailSynopsisBody({
     super.key,
     required this.t,
+    required this.expandLabel,
     required this.content,
     required this.previewHeight,
+    required this.builder,
+    this.overflowPreview,
     this.selection,
     this.expandOnSelect = false,
   });
@@ -55,8 +58,14 @@ class DetailSynopsisBody extends StatefulWidget {
   static const curve = Curves.easeOutCubic;
 
   final Translations t;
+  final String expandLabel;
   final Widget content;
   final double previewHeight;
+  final Widget Function(Widget body, Widget Function(bool compact)? toggle)
+  builder;
+
+  /// A short preview for grouped content that exceeds the full viewport.
+  final Widget? overflowPreview;
   final Object? selection;
   final bool expandOnSelect;
 
@@ -97,6 +106,12 @@ class _DetailSynopsisBodyState extends State<DetailSynopsisBody> {
   double get _previewHeight =>
       math.min(widget.previewHeight, DetailSynopsisBody._maxHeight);
 
+  bool get _showOverflowPreview =>
+      widget.overflowPreview != null && _hasMore && !_expanded;
+
+  (Object?, bool, bool) get _section =>
+      (widget.selection, _expanded, _showOverflowPreview);
+
   @override
   void didUpdateWidget(covariant DetailSynopsisBody oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -108,84 +123,102 @@ class _DetailSynopsisBodyState extends State<DetailSynopsisBody> {
 
   @override
   Widget build(BuildContext context) {
-    final section = (widget.selection, _expanded);
+    final section = _section;
     final theme = TsundokuTheme.of(context);
-    return AnimatedSize(
+    final toggleLabel = _expanded
+        ? widget.t.common.collapse
+        : widget.expandLabel;
+    final chevron = Icon(
+      _expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+      size: 14,
+      color: theme.accentSoft,
+    );
+    final fitHeight = widget.overflowPreview == null
+        ? _previewHeight
+        : DetailSynopsisBody._maxHeight;
+    final fullContent = _SynopsisViewport(
+      maxHeight: _expanded ? DetailSynopsisBody._maxHeight : fitHeight,
+      scrollable: _expanded && _hasMore,
+      onContentHeight: (height) {
+        if (!mounted || section != _section) return;
+        final hasMore = height > fitHeight + .5;
+        if (hasMore != _hasMore) setState(() => _hasMore = hasMore);
+      },
+      child: widget.content,
+    );
+    final body = AnimatedSize(
       duration: DetailSynopsisBody.duration,
       curve: DetailSynopsisBody.curve,
       alignment: Alignment.topCenter,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          AnimatedSwitcher(
-            duration: DetailSynopsisBody.duration,
-            switchInCurve: DetailSynopsisBody.curve,
-            switchOutCurve: DetailSynopsisBody.curve,
-            layoutBuilder: DetailSynopsisBody.transitionLayout,
-            child: _SynopsisViewport(
-              key: ValueKey(section),
-              maxHeight: _expanded
-                  ? DetailSynopsisBody._maxHeight
-                  : _previewHeight,
-              scrollable: _expanded,
-              onContentHeight: (height) {
-                if (!mounted || section != (widget.selection, _expanded)) {
-                  return;
-                }
-                final hasMore = height > _previewHeight + .5;
-                if (hasMore != _hasMore) setState(() => _hasMore = hasMore);
-              },
-              child: widget.content,
-            ),
-          ),
-          if (_hasMore)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TsundokuButton(
-                variant: ButtonVariant.ghost,
-                size: ButtonSize.xs,
-                onPressed: () => setState(() => _expanded = !_expanded),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      _expanded
-                          ? widget.t.detail.collapse
-                          : widget.t.detail.readMore,
-                      style: TextStyle(color: theme.accentSoft),
-                    ),
-                    Icon(
-                      _expanded
-                          ? LucideIcons.chevronUp
-                          : LucideIcons.chevronDown,
-                      size: 14,
-                      color: theme.accentSoft,
-                    ),
-                  ],
-                ),
+      child: AnimatedSwitcher(
+        duration: DetailSynopsisBody.duration,
+        switchInCurve: DetailSynopsisBody.curve,
+        switchOutCurve: DetailSynopsisBody.curve,
+        layoutBuilder: DetailSynopsisBody.transitionLayout,
+        child: Stack(
+          key: ValueKey(section),
+          fit: StackFit.passthrough,
+          children: [
+            if (_showOverflowPreview) ...[
+              // Keep measuring the full list if the width changes while collapsed.
+              Offstage(child: fullContent),
+              _SynopsisViewport(
+                maxHeight: _previewHeight,
+                scrollable: false,
+                child: widget.overflowPreview!,
               ),
-            ),
-        ],
+            ] else
+              fullContent,
+          ],
+        ),
       ),
+    );
+    return widget.builder(
+      body,
+      _hasMore
+          ? (compact) {
+              final button = Semantics(
+                expanded: _expanded,
+                child: TsundokuButton(
+                  variant: ButtonVariant.ghost,
+                  size: ButtonSize.xs,
+                  iconOnly: compact,
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  child: compact
+                      ? chevron
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              toggleLabel,
+                              style: TextStyle(color: theme.accentSoft),
+                            ),
+                            chevron,
+                          ],
+                        ),
+                ),
+              );
+              return compact
+                  ? Tooltip(message: toggleLabel, child: button)
+                  : button;
+            }
+          : null,
     );
   }
 }
 
 class _SynopsisViewport extends StatefulWidget {
   const _SynopsisViewport({
-    super.key,
     required this.maxHeight,
     required this.scrollable,
-    required this.onContentHeight,
+    this.onContentHeight,
     required this.child,
   });
 
   final double maxHeight;
   final bool scrollable;
-  final ValueChanged<double> onContentHeight;
+  final ValueChanged<double>? onContentHeight;
   final Widget child;
 
   @override
@@ -211,7 +244,7 @@ class _SynopsisViewportState extends State<_SynopsisViewport> {
     child: NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
-        widget.onContentHeight(
+        widget.onContentHeight?.call(
           metrics.viewportDimension + metrics.maxScrollExtent,
         );
         return false;
@@ -229,9 +262,8 @@ class _SynopsisViewportState extends State<_SynopsisViewport> {
             physics: widget.scrollable
                 ? null
                 : const NeverScrollableScrollPhysics(),
-            padding: widget.scrollable
-                ? const EdgeInsetsDirectional.only(end: 12)
-                : null,
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            clipBehavior: Clip.hardEdge,
             child: widget.child,
           ),
         ),

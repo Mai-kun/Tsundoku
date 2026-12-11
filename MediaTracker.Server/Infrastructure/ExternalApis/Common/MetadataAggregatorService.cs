@@ -49,7 +49,7 @@ public sealed class MetadataAggregatorService(
     /// required: a racing GetOrAdd may invoke the factory several times, and every invocation that
     /// started the task directly would have sent its own upstream fan-out.
     /// </summary>
-    private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<ExternalMediaDto>>>> inFlightSearches = new();
+    private readonly ConcurrentDictionary<(string CacheKey, bool BypassCache), Lazy<Task<IReadOnlyList<ExternalMediaDto>>>> inFlightSearches = new();
 
     /// <summary>Same coalescing for details: the UI fires several identical Detail loads in one second.</summary>
     private readonly ConcurrentDictionary<string, Lazy<Task<ExternalMediaDto?>>> inFlightDetails = new();
@@ -114,23 +114,24 @@ public sealed class MetadataAggregatorService(
         // Coalesce identical in-flight searches: the upstream fan-out runs once with its own
         // timeout, decoupled from the first caller — a client that disconnects mid-wait (the
         // browser aborting a keystroke's request) must not kill the shared work or its result.
+        // Refreshes must run separately from searches that may already have read cached results.
         var shared = inFlightSearches.GetOrAdd(
-            cacheKey,
-            _ => new Lazy<Task<IReadOnlyList<ExternalMediaDto>>>(
-                () => RunCoalescedSearchAsync(cacheKey, normalizedType, normalizedQuery, byCreator, bypassCache),
+            (cacheKey, bypassCache),
+            flightKey => new Lazy<Task<IReadOnlyList<ExternalMediaDto>>>(
+                () => RunCoalescedSearchAsync(flightKey, normalizedType, normalizedQuery, byCreator),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         return await shared.Value.WaitAsync(ct);
     }
 
     private async Task<IReadOnlyList<ExternalMediaDto>> RunCoalescedSearchAsync(
-        string cacheKey, string normalizedType, string normalizedQuery, bool byCreator, bool bypassCache)
+        (string CacheKey, bool BypassCache) flightKey, string normalizedType, string normalizedQuery, bool byCreator)
     {
         using var timeout = new CancellationTokenSource(CoalescedSearchTimeout);
         try
         {
-            var results = await SearchCoreAsync(normalizedType, normalizedQuery, timeout.Token, byCreator, bypassCache);
-            cache.Set(cacheKey, results, CacheDuration);
+            var results = await SearchCoreAsync(normalizedType, normalizedQuery, timeout.Token, byCreator, flightKey.BypassCache);
+            cache.Set(flightKey.CacheKey, results, CacheDuration);
             return results;
         }
         finally
@@ -138,7 +139,7 @@ public sealed class MetadataAggregatorService(
             // Unconditional on purpose: a torn removal only risks a duplicate upstream fan-out in
             // the rare race of two overlapping coalesced tasks, never a lost result — waiters hold
             // their task reference directly.
-            inFlightSearches.TryRemove(cacheKey, out _);
+            inFlightSearches.TryRemove(flightKey, out _);
         }
     }
 

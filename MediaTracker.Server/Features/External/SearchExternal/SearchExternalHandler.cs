@@ -84,8 +84,8 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
             (string.IsNullOrWhiteSpace(query.Source) || string.Equals(query.Source, "all", StringComparison.OrdinalIgnoreCase)) &&
             (normalizedType == SearchTypes.All || normalizedType == MediaType.Book))
         {
-            var openLibTask = SafeSearchSourceAsync("openlibrary", cleanIsbn, ct);
-            var liveLibTask = SafeSearchSourceAsync("livelib", cleanIsbn, ct);
+            var openLibTask = SafeSearchSourceAsync("openlibrary", cleanIsbn, query.BypassCache, ct);
+            var liveLibTask = SafeSearchSourceAsync("livelib", cleanIsbn, query.BypassCache, ct);
 
             await Task.WhenAll(openLibTask, liveLibTask);
 
@@ -134,11 +134,12 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
     private async Task<IReadOnlyList<ExternalMediaDto>> SafeSearchSourceAsync(
         string source,
         string isbn,
+        bool bypassCache,
         CancellationToken ct)
     {
         try
         {
-            return await aggregator.SearchSourceAsync(MediaType.Book, isbn, source, ct);
+            return await aggregator.SearchSourceAsync(MediaType.Book, isbn, source, ct, bypassCache: bypassCache);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

@@ -1,10 +1,13 @@
 using System.Collections.Frozen;
+using System.Net.Http.Json;
 using FluentAssertions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -39,14 +42,16 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
         }
     }
 
-    private MetadataAggregatorService CreateAggregator() => new(
-        new FakeResolver(_providerA, _providerB),
-        _priorities,
+    private MetadataAggregatorService CreateAggregator() => CreateAggregator(_priorities, _providerA, _providerB);
+
+    private MetadataAggregatorService CreateAggregator(FakePriorityService priorities, params CountingProvider[] providers) => new(
+        new FakeResolver(providers),
+        priorities,
         new MemoryCache(new MemoryCacheOptions()),
         NullLogger<MetadataAggregatorService>.Instance,
         searchCache: _searchCache);
 
-    private sealed class CountingProvider(string id) : IMetadataProvider
+    private sealed class CountingProvider(string id, string mediaType = "anime") : IMetadataProvider
     {
         private int _searchCalls;
 
@@ -54,36 +59,40 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
 
         /// <summary>When true, SearchAsync answers an empty list (a "dry" provider).</summary>
         public bool ReturnsEmpty { get; init; }
+        public Func<CancellationToken, Task>? BeforeFirstSearch { get; init; }
 
         public string Id => id;
         public string Name => id;
         public string Description => string.Empty;
-        public IReadOnlyList<string> MediaTypes => ["anime"];
+        public IReadOnlyList<string> MediaTypes => [mediaType];
         public bool RequiresApiKey => false;
         public bool OptionalApiKey => false;
         public bool IsDefault => false;
         public bool IsScraper => false;
         public bool SearchReturnsFullDetails => false;
 
-        public Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
+        public async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
         {
-            Interlocked.Increment(ref _searchCalls);
-            if (ReturnsEmpty)
+            var call = Interlocked.Increment(ref _searchCalls);
+            if (call == 1 && BeforeFirstSearch is not null)
             {
-                return Task.FromResult<IReadOnlyList<ExternalMediaDto>>([]);
+                await BeforeFirstSearch(ct);
             }
 
-            IReadOnlyList<ExternalMediaDto> results =
-            [
+            if (ReturnsEmpty)
+            {
+                return [];
+            }
+
+            return [
                 new ExternalMediaDto
                 {
                     ExternalId = $"{id}-1",
                     ExternalSource = id,
-                    Title = $"{id} result for {query}",
-                    Type = "anime",
+                    Title = $"{id} result {call} for {query}",
+                    Type = mediaType,
                 },
             ];
-            return Task.FromResult(results);
         }
 
         public Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct) =>
@@ -208,6 +217,67 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
         served.Should().HaveCount(2);
         _providerA.SearchCalls.Should().Be(2, "the refresh repopulated the entries, the next cascade reuses them");
         _providerB.SearchCalls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task BypassCache_DoesNotJoinACacheEnabledSearch()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slowProvider = new CountingProvider("provider-b")
+        {
+            BeforeFirstSearch = ct =>
+            {
+                started.SetResult();
+                return finish.Task.WaitAsync(ct);
+            },
+        };
+        var aggregator = CreateAggregator(_priorities, _providerA, slowProvider);
+        await aggregator.SearchSourceAsync("anime", "noragami", "provider-a", timeout.Token);
+
+        var ordinary = aggregator.SearchAsync("anime", "noragami", timeout.Token).AsTask();
+        try
+        {
+            await started.Task.WaitAsync(timeout.Token);
+            var refreshed = await aggregator.SearchAsync("anime", "noragami", timeout.Token, bypassCache: true);
+
+            refreshed.Should().Contain(result => result.Title == "provider-a result 2 for noragami");
+            slowProvider.SearchCalls.Should().Be(2);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            await ordinary;
+        }
+    }
+
+    [Theory]
+    [InlineData("type=book&query=earthsea&source=openlibrary", false)]
+    [InlineData("type=all&query=9780547773742", true)]
+    public async Task SearchEndpoint_RefreshBypassesCacheAndStoresFreshResults(string query, bool searchesBothSources)
+    {
+        var openLibrary = new CountingProvider("openlibrary", "book");
+        var liveLib = new CountingProvider("livelib", "book");
+        using var baseFactory = new CustomWebApplicationFactory();
+        using var factory = baseFactory.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(CreateAggregator(new FakePriorityService("openlibrary", "livelib"), openLibrary, liveLib));
+        }));
+        using var client = factory.CreateClient();
+        var path = $"/api/external/search?{query}";
+
+        var original = await client.GetFromJsonAsync<ExternalMediaDto[]>(path);
+        var cached = await client.GetFromJsonAsync<ExternalMediaDto[]>(path);
+        var refreshed = await client.GetFromJsonAsync<ExternalMediaDto[]>($"{path}&refresh=true");
+        var reused = await client.GetFromJsonAsync<ExternalMediaDto[]>(path);
+
+        original.Should().HaveCount(searchesBothSources ? 2 : 1);
+        cached.Should().BeEquivalentTo(original);
+        refreshed.Should().OnlyContain(result => result.Title.Contains("result 2"));
+        reused.Should().BeEquivalentTo(refreshed);
+        openLibrary.SearchCalls.Should().Be(2);
+        liveLib.SearchCalls.Should().Be(searchesBothSources ? 2 : 0);
     }
 
     [Fact]

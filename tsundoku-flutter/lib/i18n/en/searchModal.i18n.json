@@ -70,7 +70,7 @@
   "@placeholder": "Search input placeholder parameterized by selected category ({category})",
   "placeholder": "Search: {category: String}…",
   "preview": "Details",
-  "refreshResultsTooltip": "Refresh results (bypassing cache)",
+  "refreshResultsTooltip": "Force refresh (bypass cache)",
   "resetCreatorFilter": "Back to a regular search",
   "searching": "Searching…",
   "@showMoreCount": "Button expanding remaining search results ({count})",

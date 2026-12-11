@@ -2078,7 +2078,7 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String placeholder({required String category}) => 'Поиск: ${category}…';
 
 	@override String get preview => 'Подробнее';
-	@override String get refreshResultsTooltip => 'Обновить результаты (мимо кэша)';
+	@override String get refreshResultsTooltip => 'Принудительно обновить (без кэша)';
 	@override String get resetCreatorFilter => 'Вернуться к обычному поиску';
 	@override String get searching => 'Идёт поиск…';
 
@@ -6462,7 +6462,7 @@ extension on TranslationsRu {
 			'searchModal.mergeToast' => 'Источник привязан, данные дополнены',
 			'searchModal.placeholder' => ({required String category}) => 'Поиск: ${category}…',
 			'searchModal.preview' => 'Подробнее',
-			'searchModal.refreshResultsTooltip' => 'Обновить результаты (мимо кэша)',
+			'searchModal.refreshResultsTooltip' => 'Принудительно обновить (без кэша)',
 			'searchModal.resetCreatorFilter' => 'Вернуться к обычному поиску',
 			'searchModal.searching' => 'Идёт поиск…',
 			'searchModal.showMoreCount' => ({required num count}) => 'Показать больше (${count})',

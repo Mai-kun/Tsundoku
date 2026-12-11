@@ -3924,8 +3924,8 @@ class Translations$searchModal$en {
 	/// en: 'Details'
 	String get preview => 'Details';
 
-	/// en: 'Refresh results (bypassing cache)'
-	String get refreshResultsTooltip => 'Refresh results (bypassing cache)';
+	/// en: 'Force refresh (bypass cache)'
+	String get refreshResultsTooltip => 'Force refresh (bypass cache)';
 
 	/// en: 'Back to a regular search'
 	String get resetCreatorFilter => 'Back to a regular search';
@@ -10965,7 +10965,7 @@ extension on Translations {
 			'searchModal.mergeToast' => 'Source linked and data merged',
 			'searchModal.placeholder' => ({required String category}) => 'Search: ${category}…',
 			'searchModal.preview' => 'Details',
-			'searchModal.refreshResultsTooltip' => 'Refresh results (bypassing cache)',
+			'searchModal.refreshResultsTooltip' => 'Force refresh (bypass cache)',
 			'searchModal.resetCreatorFilter' => 'Back to a regular search',
 			'searchModal.searching' => 'Searching…',
 			'searchModal.showMoreCount' => ({required num count}) => 'Show more (${count})',

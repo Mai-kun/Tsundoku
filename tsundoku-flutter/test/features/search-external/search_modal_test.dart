@@ -200,6 +200,14 @@ class _SearchLibraryFixture extends OmniLibrary {
   OmniLibraryState build() => (snapshot: index, isCurrent: ready);
 }
 
+Finder _searchSelectFinder(String filter) => find.byWidgetPredicate(
+  (widget) =>
+      widget is TsundokuSelect<String> && widget.id == 'search-modal-$filter',
+);
+
+TsundokuSelect<String> _searchSelect(WidgetTester tester, String filter) =>
+    tester.widget<TsundokuSelect<String>>(_searchSelectFinder(filter));
+
 class _SearchSettingsFixture extends UiSettingsController {
   _SearchSettingsFixture(this.autoExternal);
   final bool autoExternal;
@@ -314,14 +322,8 @@ void main() {
       await tester.enterText(find.byType(TextField), '/COMIC-AL villain');
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('search-category-filter')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('search-source-filter')),
-        findsOneWidget,
-      );
+      expect(_searchSelect(tester, 'category').value, 'manga');
+      expect(_searchSelect(tester, 'source').value, 'anilist');
       final requests = adapter.requests.where(
         (request) => request.path == '/api/external/search',
       );
@@ -331,14 +333,13 @@ void main() {
         'query': 'villain',
       });
 
-      await tester.tap(find.byTooltip('Убрать фильтр «AniList»'));
+      await tester.tap(_searchSelectFinder('source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Все / По приоритету'));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('search-category-filter')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('search-source-filter')), findsNothing);
+      expect(_searchSelect(tester, 'category').value, 'manga');
+      expect(_searchSelect(tester, 'source').value, isEmpty);
       expect(requests.last.queryParameters, {
         'type': 'manga',
         'query': 'villain',
@@ -366,7 +367,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final palette = find.byKey(const ValueKey('omni-search-modal'));
-      expect(tester.getSize(palette), const Size(800, 600));
+      expect(tester.getSize(palette), const Size(860, 680));
       final field = find.byType(SearchCommandField);
       final hint = find.descendant(
         of: field,
@@ -421,30 +422,34 @@ void main() {
       expect(commands, findsNothing);
       expect(
         find.byKey(const ValueKey('search-category-filter')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(const ValueKey('search-source-filter')),
-        findsOneWidget,
+        findsNothing,
       );
-      TsundokuSelect<String> select(String id) => tester
-          .widgetList<TsundokuSelect<String>>(
-            find.byType(TsundokuSelect<String>),
-          )
-          .singleWhere((select) => select.id == id);
-      expect(select('search-modal-category').value, 'anime');
-      expect(select('search-modal-source').value, 'animelib');
-      select('search-modal-category').onChange('game');
+      expect(_searchSelect(tester, 'category').value, 'anime');
+      expect(_searchSelect(tester, 'source').value, 'animelib');
+      _searchSelect(tester, 'category').onChange('game');
       await tester.pumpAndSettle();
-      expect(select('search-modal-source').value, '');
+      expect(_searchSelect(tester, 'source').value, isEmpty);
       expect(
-        select('search-modal-source').options.map((option) => option.value),
+        _searchSelect(tester, 'source').options.map((option) => option.value),
         contains('steam'),
       );
-      select('search-modal-source').onChange('steam');
+      _searchSelect(tester, 'source').onChange('steam');
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Убрать фильтр «Steam»'), findsOneWidget);
+      expect(_searchSelect(tester, 'source').value, 'steam');
+      _searchSelect(tester, 'category').onChange('all');
+      _searchSelect(tester, 'source').onChange('');
+      await tester.pumpAndSettle();
+      expect(_searchSelect(tester, 'category').value, 'all');
+      expect(_searchSelect(tester, 'source').value, isEmpty);
       expect(adapter.requests, isEmpty);
+
+      tester.view.physicalSize = const Size(760, 620);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(palette), const Size(728, 527));
     },
   );
 
@@ -547,7 +552,13 @@ void main() {
     },
   );
 
-  testWidgets('searches external and displays result cards', (tester) async {
+  testWidgets('shows three flat external result rows in the desktop modal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final adapter = _FakeSearchAdapter(
       searchResults: [
         {
@@ -561,6 +572,16 @@ void main() {
           'platform': 'PC',
           'description': 'A fantasy action-RPG.',
         },
+        for (final (id, name) in [
+          ('124', 'Shadow of the Erdtree'),
+          ('125', 'Nightreign'),
+        ])
+          {
+            'externalId': id,
+            'title': name,
+            'type': 'game',
+            'externalSource': 'rawg',
+          },
       ],
     );
 
@@ -576,8 +597,60 @@ void main() {
 
     expect(find.text('Elden Ring'), findsOneWidget);
     expect(find.text('A fantasy action-RPG.'), findsOneWidget);
-    expect(find.text('rawg'), findsOneWidget);
+    expect(find.text('rawg'), findsNWidgets(3));
     expect(find.text('9.5'), findsOneWidget);
+    for (final title in ['Elden Ring', 'Shadow of the Erdtree', 'Nightreign']) {
+      final row = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(InkWell),
+      );
+      expect(row.hitTestable(), findsOneWidget);
+      expect(tester.widget<InkWell>(row).child, isA<Padding>());
+    }
+    expect(find.byType(Divider), findsAtLeastNWidgets(2));
+  });
+
+  testWidgets('refresh bypasses the cache on the first external search', (
+    tester,
+  ) async {
+    final adapter = _FakeSearchAdapter(
+      librarySearchResults: [
+        {..._libraryItem('match', 'Unsouled'), 'externalSource': 'anilist'},
+      ],
+    );
+    await tester.pumpWidget(
+      _buildSubject(initialExternal: false, adapter: adapter),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '/mg-anilist Unsouled');
+    await tester.pumpAndSettle();
+    expect(adapter.requests, isEmpty);
+
+    final refresh = find.byTooltip('Принудительно обновить (без кэша)');
+    expect(
+      find.descendant(
+        of: refresh,
+        matching: find.byIcon(LucideIcons.refreshCw),
+      ),
+      findsOneWidget,
+    );
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+    }
+
+    final requests = adapter.requests.where(
+      (r) => r.path == '/api/external/search',
+    );
+    expect(requests, hasLength(2));
+    for (final request in requests) {
+      expect(request.queryParameters, {
+        'type': 'manga',
+        'source': 'anilist',
+        'query': 'Unsouled',
+        'refresh': 'true',
+      });
+    }
   });
 
   testWidgets(

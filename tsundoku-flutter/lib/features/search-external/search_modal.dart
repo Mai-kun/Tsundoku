@@ -1468,15 +1468,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
               IconButton.outlined(
                 key: const ValueKey('omni-external-trigger'),
                 onPressed: _canSearchExternal && _draft == null
-                    ? () => _searchExternal(
-                        forceRefresh: _externalActive && !_searching,
-                      )
+                    ? () => _searchExternal(forceRefresh: true)
                     : null,
-                tooltip: t.searchModal.quickSearchExternal,
-                icon: Icon(
-                  _externalActive ? LucideIcons.refreshCw : LucideIcons.search,
-                  size: 16,
-                ),
+                tooltip: t.searchModal.refreshResultsTooltip,
+                icon: const Icon(LucideIcons.refreshCw, size: 16),
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1521,14 +1516,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   ),
                 ),
               ],
-            ),
-          if (_hasLibraryFilters)
-            SearchFilterChips(
-              category: _activeType == 'all' ? null : _activeType,
-              source: _selectedSource.isEmpty ? null : _selectedSource,
-              sourceLabel: sources[_selectedSource],
-              onRemoveCategory: () => _changeSearch(() => _activeType = 'all'),
-              onRemoveSource: () => _changeSearch(() => _selectedSource = ''),
             ),
           if (_settingsOnly || _creatorFilter != null)
             Align(
@@ -2131,19 +2118,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
       primary: shrinkWrap ? false : null,
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       itemCount: 3,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, _) {
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0x0AFFFFFF),
-            borderRadius: BorderRadius.circular(8),
-          ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           child: Row(
             children: [
               Container(
-                width: 80,
-                height: 112,
+                width: 60,
+                height: 88,
                 decoration: BoxDecoration(
                   color: const Color(0x14FFFFFF),
                   borderRadius: BorderRadius.circular(6),
@@ -2283,15 +2266,13 @@ class SearchModalState extends ConsumerState<SearchModal> {
                     Column(
                       children: [
                         for (int i = 0; i < items.take(5).length; i++) ...[
-                          _buildResultCard(
+                          _buildResultRow(
                             t,
                             items[i],
                             disabledSources,
-                            index: i,
-                            isGrouped: true,
                           ),
                           if (i < items.take(5).length - 1)
-                            const SizedBox(height: 10),
+                            const Divider(height: 1),
                         ],
                       ],
                     ),
@@ -2314,51 +2295,42 @@ class SearchModalState extends ConsumerState<SearchModal> {
       controller: _singleCategoryScrollController,
       padding: const EdgeInsets.only(right: 14),
       itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
-        return _buildResultCard(
-          t,
-          items[index],
-          disabledSources,
-          index: index,
-        );
+        return _buildResultRow(t, items[index], disabledSources);
       },
     );
   }
 
-  Widget _buildResultCard(
+  Widget _buildResultRow(
     Translations t,
     ExternalMedia result,
-    Set<String> disabledSources, {
-    int? index,
-    bool isGrouped = false,
-  }) {
+    Set<String> disabledSources,
+  ) {
     final key = _resultKey(result);
     final isAdded = _addedId(result) != null;
     final isAdding = _addingKey == key;
-    final isNovel = result.type == 'book' &&
+    final isNovel =
+        result.type == 'book' &&
         (result.mangaFormat == 'light_novel' ||
             result.mangaFormat == 'web_novel' ||
             result.format == 'NOVEL');
 
     final meta = _metaLine(result);
     final count = _countLabel(result, t);
-    final posterWidth = isGrouped ? 64.0 : 80.0;
-    final posterHeight = isGrouped ? 96.0 : 112.0;
-
-    return MouseRegion(
-      onEnter: (_) => _scheduleHoverPrefetch(result),
-      onExit: (_) => _cancelHoverPrefetch(result),
-      child: InkWell(
-        onTap: () => _openPreview(result),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0x0AFFFFFF),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0x0FFFFFFF)),
-        ),
+    return InkWell(
+      onTap: () => _openPreview(result),
+      onHover: (hovered) {
+        if (hovered) {
+          _scheduleHoverPrefetch(result);
+        } else {
+          _cancelHoverPrefetch(result);
+        }
+      },
+      borderRadius: BorderRadius.circular(8),
+      hoverColor: TsundokuTheme.of(context).accent.withValues(alpha: 0.06),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2366,8 +2338,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: Container(
-                width: posterWidth,
-                height: posterHeight,
+                width: 60,
+                height: 88,
                 color: const Color(0xFF151821),
                 child: result.coverUrl != null && result.coverUrl!.isNotEmpty
                     ? TsundokuImage(
@@ -2451,8 +2423,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                 ),
                               ),
                               tooltip: t.searchModal.added,
-                              onPressed:
-                                  isAdding ? null : () => _addResult(result),
+                              onPressed: isAdding
+                                  ? null
+                                  : () => _addResult(result),
                               icon: isAdding
                                   ? const SizedBox(
                                       width: 12,
@@ -2462,8 +2435,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                         color: Color(0xFFF43F5E),
                                       ),
                                     )
-                                  : const Icon(LucideIcons.check,
-                                      color: Color(0xFF34D399)),
+                                  : const Icon(
+                                      LucideIcons.check,
+                                      color: Color(0xFF34D399),
+                                    ),
                             ),
                             const SizedBox(width: 4),
                             IconButton(
@@ -2487,8 +2462,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                   widget.onNavigateToMedia?.call(targetId);
                                 }
                               },
-                              icon: const Icon(LucideIcons.arrowRight,
-                                  color: Color(0xFFA78BFA)),
+                              icon: const Icon(
+                                LucideIcons.arrowRight,
+                                color: Color(0xFFA78BFA),
+                              ),
                             ),
                           ],
                         ),
@@ -2507,7 +2484,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
                             ),
                           ),
                           tooltip: t.searchModal.actions.addToLibrary,
-                          onPressed: isAdding ? null : () => _addResult(result),
+                          onPressed: isAdding
+                              ? null
+                              : () => _addResult(result),
                           icon: isAdding
                               ? const SizedBox(
                                   width: 12,
@@ -2517,8 +2496,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                     color: Color(0xFFA78BFA),
                                   ),
                                 )
-                              : const Icon(LucideIcons.plus,
-                                  color: Color(0xFF94A3B8)),
+                              : const Icon(
+                                  LucideIcons.plus,
+                                  color: Color(0xFF94A3B8),
+                                ),
                         ),
                       ],
                     ],
@@ -2540,7 +2521,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           decoration: BoxDecoration(
                             color: const Color(0x2610B981),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0x6610B981)),
+                            border: Border.all(
+                              color: const Color(0x6610B981),
+                            ),
                           ),
                           child: Text(
                             t.searchModal.foundViaDirectLink,
@@ -2553,29 +2536,32 @@ class SearchModalState extends ConsumerState<SearchModal> {
                         ),
                       if (result.externalSource != null &&
                           result.externalSource!.isNotEmpty) ...[
-                        Builder(builder: (context) {
-                          final colors =
-                              sourceBadgeColors(result.externalSource);
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.bg,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Text(
-                              result.externalSource!,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
+                        Builder(
+                          builder: (context) {
+                            final colors = sourceBadgeColors(
+                              result.externalSource,
+                            );
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
                               ),
-                            ),
-                          );
-                        }),
+                              decoration: BoxDecoration(
+                                color: colors.bg,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: colors.border),
+                              ),
+                              child: Text(
+                                result.externalSource!,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.text,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                       if (isNovel)
                         Container(
@@ -2586,7 +2572,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           decoration: BoxDecoration(
                             color: const Color(0x26A855F7),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0x4DA855F7)),
+                            border: Border.all(
+                              color: const Color(0x4DA855F7),
+                            ),
                           ),
                           child: Text(
                             t.detail.formats.novel,
@@ -2600,7 +2588,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                       if (result.rating != null &&
                           (result.externalSource == null ||
                               !disabledSources.contains(
-                                  result.externalSource!.toLowerCase())))
+                                result.externalSource!.toLowerCase(),
+                              )))
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2616,6 +2605,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFFFBBF24),
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ],
@@ -2626,6 +2616,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF94A3B8),
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       if (count != null)
@@ -2644,6 +2635,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF94A3B8),
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
@@ -2651,7 +2643,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   ),
 
                   // Description clamp
-                  if (_cleanDescription(result.description) case final desc?) ...[
+                  if (_cleanDescription(result.description)
+                      case final desc?) ...[
                     const SizedBox(height: 6),
                     Text(
                       desc,
@@ -2670,7 +2663,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
           ],
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

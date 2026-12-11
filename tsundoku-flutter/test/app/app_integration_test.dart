@@ -21,6 +21,7 @@ import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/views/calendar_view.dart';
 import 'package:tsundoku_flutter/views/goals_view.dart';
@@ -816,8 +817,14 @@ void main() {
     await tester.enterText(quickSearchField, r'\GM-STEAM Hollow');
     await tester.pumpAndSettle();
     expect(tester.widget<EditableText>(quickSearchField).controller.text, 'Hollow');
-    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
-    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
+    String? selectedFilter(String filter) => tester
+        .widgetList<TsundokuSelect<String>>(find.byType(TsundokuSelect<String>))
+        .singleWhere((select) => select.id == 'search-modal-$filter')
+        .value;
+    expect(selectedFilter('category'), 'game');
+    expect(selectedFilter('source'), 'steam');
+    expect(find.byKey(const ValueKey('search-category-filter')), findsNothing);
+    expect(find.byKey(const ValueKey('search-source-filter')), findsNothing);
     expect(find.byKey(const ValueKey('omni-search-modal')), findsOneWidget);
     expect(find.byKey(const ValueKey('library-search-hollow-library')), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
@@ -827,8 +834,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('omni-search-external-action')));
     await tester.pumpAndSettle();
     expect(tester.state<SearchModalState>(find.byType(SearchModal)), same(searchState));
-    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
-    expect(find.byKey(const ValueKey('search-source-filter')), findsOneWidget);
+    expect(selectedFilter('category'), 'game');
+    expect(selectedFilter('source'), 'steam');
     final external = adapter.searchRequests.singleWhere(
       (request) => request.path == '/api/external/search',
     );

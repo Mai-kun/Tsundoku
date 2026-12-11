@@ -72,7 +72,7 @@
   "@placeholder": "Search input placeholder parameterized by selected category ({category})",
   "placeholder": "Поиск: {category: String}…",
   "preview": "Подробнее",
-  "refreshResultsTooltip": "Обновить результаты (мимо кэша)",
+  "refreshResultsTooltip": "Принудительно обновить (без кэша)",
   "resetCreatorFilter": "Вернуться к обычному поиску",
   "searching": "Идёт поиск…",
   "@showMoreCount": "Button expanding remaining search results ({count})",

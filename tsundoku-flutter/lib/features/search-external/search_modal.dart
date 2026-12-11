@@ -209,7 +209,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
   bool _preferExternal = false;
   bool _automaticSuppressed = false;
   int _highlighted = 0;
-  String _lastFieldText = '';
+  TextEditingValue _lastFieldValue = TextEditingValue.empty;
+  Timer? _commandTimer;
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
   Map<String, bool> _loadingByCategory = {};
 
@@ -283,7 +284,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
             ref.read(searchAliasesProvider),
           );
     _query = command.query;
-    _queryController.text = _query;
+    _queryController.text = command.editorText;
     _activeType = command.mediaType ?? widget.initialType;
     _selectedSource = command.source ?? widget.initialSource;
     _creatorFilter = widget.byCreator ? widget.initialQuery : null;
@@ -296,6 +297,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _commandTimer?.cancel();
     _cancelToken?.cancel();
     _hoverTimer?.cancel();
     _hoverCancelToken?.cancel();
@@ -729,8 +731,13 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _activeType != 'all' || _selectedSource.isNotEmpty;
   bool get _canSearchExternal =>
       !_settingsOnly && _query.trim().length >= kMinQueryLength;
-  ({String token, String query})? get _draft =>
-      searchCommandDraft(_queryController.value);
+  SearchCommandDraft? get _draft => _draftFor(_queryController.value);
+
+  SearchCommandDraft? _draftFor(TextEditingValue value) => searchCommandDraft(
+    value,
+    ref.read(searchAliasesProvider),
+    includeSettings: true,
+  );
 
   List<OmniLibraryMatch> _localMatches(OmniLibraryIndex? library) =>
       _settingsOnly
@@ -757,13 +764,47 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   void _onSearchFieldChanged() {
-    // The controller also changes when the slash hint opens a command draft.
-    if (_queryController.text == _lastFieldText) return;
-    _lastFieldText = _queryController.text;
-    if (_draft == null) return;
+    final value = _queryController.value;
+    if (value == _lastFieldValue) return;
+    final previous = _lastFieldValue;
+    _lastFieldValue = value;
+    final draft = _draft;
+    if (draft == null) {
+      if (value.text == previous.text && _draftFor(previous) != null) {
+        _applyCommand(
+          parseOmniSearchCommand(value.text, ref.read(searchAliasesProvider)),
+        );
+      }
+      return;
+    }
     _cancelSearch();
     if (_localScroll.hasClients) _localScroll.jumpTo(0);
     setState(() => _highlighted = 0);
+
+    // Let the user finish a combined alias or select a suggestion. An exact
+    // trailing command also works when they stop typing without pressing Enter.
+    if (draft.before.trim().isNotEmpty && draft.after.isEmpty) {
+      final aliases = ref.read(searchAliasesProvider);
+      if (parseOmniSearchCommand(draft.token, aliases).prefix != null) {
+        _commandTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
+          if (!mounted || !widget.isOpen || _queryController.value != value) {
+            return;
+          }
+          _applyCommand(parseOmniSearchCommand(value.text, aliases));
+          if (_shouldSearchAutomatically()) unawaited(_searchExternal());
+        });
+      }
+    }
+  }
+
+  void _applyCommand(SearchCommand command) {
+    if (command.prefix != null) {
+      _queryController.value = TextEditingValue(
+        text: command.editorText,
+        selection: TextSelection.collapsed(offset: command.editorText.length),
+      );
+    }
+    _updateQuery(command);
   }
 
   void _updateQuery(SearchCommand command) {
@@ -815,6 +856,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   void _cancelSearch() {
+    _commandTimer?.cancel();
     _debounceTimer?.cancel();
     _debounceTimer = null;
     _cancelToken?.cancel();
@@ -1580,7 +1622,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   List<_SearchRow> _commandRows(
-    ({String token, String query}) draft,
+    SearchCommandDraft draft,
     Map<String, String> aliases,
     Translations t,
     TsundokuTheme theme,
@@ -1590,17 +1632,17 @@ class SearchModalState extends ConsumerState<SearchModal> {
       aliases,
       includeSettings: true,
     ))
-      _commandRow(token, draft.query, aliases, t, theme),
+      _commandRow(token, draft, aliases, t, theme),
   ];
 
   _SearchRow _commandRow(
     String token,
-    String query,
+    SearchCommandDraft draft,
     Map<String, String> aliases,
     Translations t,
     TsundokuTheme theme,
   ) {
-    final command = parseOmniSearchCommand('$token $query', aliases);
+    final command = parseOmniSearchCommand(token, aliases);
     final target = command.settingsOnly
         ? t.searchModal.settingsScope
         : searchCommandTargetLabels(
@@ -1609,11 +1651,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
             command.source,
           ).join(' · ');
     void activate() {
-      _queryController.value = TextEditingValue(
-        text: command.query,
-        selection: TextSelection.collapsed(offset: command.query.length),
+      _applyCommand(
+        parseOmniSearchCommand(draft.withSuggestion(token), aliases),
       );
-      _updateQuery(command);
       _searchFocusNode.requestFocus();
     }
 

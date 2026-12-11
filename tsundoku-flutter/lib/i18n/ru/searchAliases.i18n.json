@@ -1,7 +1,7 @@
 {
   "title": "Быстрые алиасы поиска",
-  "description": "Начните запрос с / или {backslash: String}. Алиасы категории и источника можно соединить дефисом.",
-  "examples": "{backslash: String}gm-steam Hollow    /an Frieren    {backslash: String}steam Hollow",
+  "description": "Добавьте команду с / или {backslash: String} в любом месте запроса. Алиасы категории и источника можно соединить дефисом. Удвойте косую черту в начале слова, чтобы искать её как текст.",
+  "examples": "{backslash: String}gm-steam Hollow    /an Frieren    {backslash: String}steam Hollow    Hollow /game",
   "categories": "Категории ({count: int})",
   "sources": "Источники ({count: int})",
   "reset": "Сбросить",

@@ -88,37 +88,36 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
         : parseSearchCommand(text, aliases);
     if (command.prefix != null) {
       widget.controller.value = TextEditingValue(
-        text: command.query,
-        selection: TextSelection.collapsed(offset: command.query.length),
+        text: command.editorText,
+        selection: TextSelection.collapsed(offset: command.editorText.length),
       );
     }
     final callback = submit
         ? widget.onSubmitted ?? widget.onChanged
         : widget.onChanged;
-    callback(command.prefix == null ? SearchCommand(query: text) : command);
+    callback(command);
   }
+
+  SearchCommandDraft? _draft(TextEditingValue value) => searchCommandDraft(
+    value,
+    ref.read(searchAliasesProvider),
+    includeSettings: widget.settingsCommand,
+  );
 
   void _onChanged(String text) {
     setState(() {
       _dismissed = false;
       _highlighted = 0;
     });
-    final draft = searchCommandDraft(widget.controller.value);
-    if (draft != null &&
-        (searchCommandSuggestions(
-              draft.token,
-              ref.read(searchAliasesProvider),
-            ).isNotEmpty ||
-            draft.token.length == 1 ||
-            widget.inlineCommands)) {
+    if (_draft(widget.controller.value) != null) {
       widget.onCommandDraft?.call();
       return;
     }
     _emit(text);
   }
 
-  void _useSuggestion(String suggestion, String query) {
-    _emit('$suggestion $query', submit: true);
+  void _useSuggestion(String suggestion, SearchCommandDraft draft) {
+    _emit(draft.withSuggestion(suggestion), submit: true);
     if (mounted) _focus.requestFocus();
   }
 
@@ -129,7 +128,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     }
     _focus.requestFocus();
     final existing = widget.controller.text;
-    if (searchCommandDraft(widget.controller.value) == null) {
+    if (_draft(widget.controller.value) == null) {
       widget.controller.value = TextEditingValue(
         text: existing.isEmpty ? '/' : '/ $existing',
         selection: const TextSelection.collapsed(offset: 1),
@@ -144,9 +143,9 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
   KeyEventResult _handleKey(
     KeyEvent event,
     List<String> options,
-    String query,
+    SearchCommandDraft? draft,
   ) {
-    if (!_portal.isShowing || event is KeyUpEvent) {
+    if (!_portal.isShowing || event is KeyUpEvent || draft == null) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -178,7 +177,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.tab) {
-      _useSuggestion(options[_highlighted.clamp(0, options.length - 1)], query);
+      _useSuggestion(options[_highlighted.clamp(0, options.length - 1)], draft);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -192,7 +191,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     return ValueListenableBuilder(
       valueListenable: widget.controller,
       builder: (context, value, _) {
-        final draft = searchCommandDraft(value);
+        final draft = _draft(value);
         final show =
             !widget.inlineCommands &&
             draft != null &&
@@ -203,7 +202,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
             if (!mounted) return;
             final visible =
                 !widget.inlineCommands &&
-                searchCommandDraft(widget.controller.value) != null &&
+                _draft(widget.controller.value) != null &&
                 _focus.hasFocus &&
                 !_dismissed;
             if (visible && !_portal.isShowing) _portal.show();
@@ -245,8 +244,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
         if (widget.inlineCommands) return field;
         return Focus(
           canRequestFocus: false,
-          onKeyEvent: (_, event) =>
-              _handleKey(event, options, draft?.query ?? ''),
+          onKeyEvent: (_, event) => _handleKey(event, options, draft),
           child: CompositedTransformTarget(
             link: _anchor,
             child: OverlayPortal(
@@ -289,10 +287,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                                   );
                                   return InkWell(
                                     canRequestFocus: false,
-                                    onTap: () => _useSuggestion(
-                                      name,
-                                      draft?.query ?? '',
-                                    ),
+                                    onTap: () => _useSuggestion(name, draft!),
                                     child: ColoredBox(
                                       color: index == _highlighted
                                           ? th.accent.withValues(alpha: .13)
@@ -381,15 +376,24 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
   );
 }
 
-({String token, String query})? searchCommandDraft(TextEditingValue value) {
-  final text = value.text.trimLeft();
-  if (!text.startsWith(r'\') && !text.startsWith('/')) return null;
-  final end = text.indexOf(RegExp(r'\s'));
-  if (end < 0) return (token: text, query: '');
-  final caret =
-      value.selection.extentOffset - (value.text.length - text.length);
-  if (caret > end || caret < 0) return null;
-  return (token: text.substring(0, end), query: text.substring(end).trimLeft());
+SearchCommandDraft? searchCommandDraft(
+  TextEditingValue value,
+  Map<String, String> aliases, {
+  bool includeSettings = false,
+}) {
+  final draft = findSearchCommandDraft(
+    value.text,
+    value.selection.extentOffset,
+  );
+  if (draft == null) return null;
+  return draft.token.length == 1 ||
+          searchCommandSuggestions(
+            draft.token,
+            aliases,
+            includeSettings: includeSettings,
+          ).isNotEmpty
+      ? draft
+      : null;
 }
 
 class SearchSlashKey extends StatelessWidget {

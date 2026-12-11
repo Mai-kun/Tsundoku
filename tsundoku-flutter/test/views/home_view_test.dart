@@ -187,6 +187,29 @@ void main() {
     expect(find.byKey(const ValueKey('search-category-filter')), findsNothing);
   });
 
+  testWidgets('library search keeps literal slashes after applying a command', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'Fate/stay //game /anim');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('/anime'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      'Fate/stay //game',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final search = adapter.seen.lastWhere(
+      (request) => request.path == '/api/media',
+    );
+    expect(search.queryParameters, containsPair('isAnime', true));
+    expect(search.queryParameters, containsPair('search', 'Fate/stay /game'));
+  });
+
   testWidgets('🎲 рандомайзер: тост + onOpen выбранного тайтла',
       (tester) async {
     await pumpHome(tester);

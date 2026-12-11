@@ -41,12 +41,12 @@ void main() {
     expect(find.byType(SettingsListRow), findsNWidgets(6));
     expect(
       find.text(
-        r'Начните запрос с / или \. Алиасы категории и источника можно соединить дефисом.',
+        r'Добавьте команду с / или \ в любом месте запроса. Алиасы категории и источника можно соединить дефисом. Удвойте косую черту в начале слова, чтобы искать её как текст.',
       ),
       findsOneWidget,
     );
     expect(
-      find.text(r'\gm-steam Hollow    /an Frieren    \steam Hollow'),
+      find.text(r'\gm-steam Hollow    /an Frieren    \steam Hollow    Hollow /game'),
       findsOneWidget,
     );
 

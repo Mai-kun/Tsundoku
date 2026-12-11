@@ -1,7 +1,7 @@
 {
   "title": "Quick search aliases",
-  "description": "Start a search with / or {backslash: String}. Join a category alias and a source alias with a hyphen.",
-  "examples": "{backslash: String}gm-steam Hollow    /an Frieren    {backslash: String}steam Hollow",
+  "description": "Put a command starting with / or {backslash: String} anywhere in your query. Join category and source aliases with a hyphen. Double the slash at the start of a word to search for it literally.",
+  "examples": "{backslash: String}gm-steam Hollow    /an Frieren    {backslash: String}steam Hollow    Hollow /game",
   "@defaults": "Command tokens shared by all app languages. Keep both the aliases and their targets unchanged.",
   "defaults(map)": {
     "gm": "game",

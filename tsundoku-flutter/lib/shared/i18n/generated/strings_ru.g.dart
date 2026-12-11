@@ -1989,8 +1989,8 @@ class _Translations$searchAliases$ru extends Translations$searchAliases$en {
 
 	// Translations
 	@override String get title => 'Быстрые алиасы поиска';
-	@override String description({required String backslash}) => 'Начните запрос с / или ${backslash}. Алиасы категории и источника можно соединить дефисом.';
-	@override String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow';
+	@override String description({required String backslash}) => 'Добавьте команду с / или ${backslash} в любом месте запроса. Алиасы категории и источника можно соединить дефисом. Удвойте косую черту в начале слова, чтобы искать её как текст.';
+	@override String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game';
 	@override String categories({required int count}) => 'Категории (${count})';
 	@override String sources({required int count}) => 'Источники (${count})';
 	@override String get reset => 'Сбросить';
@@ -6390,8 +6390,8 @@ extension on TranslationsRu {
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
 			'searchAliases.title' => 'Быстрые алиасы поиска',
-			'searchAliases.description' => ({required String backslash}) => 'Начните запрос с / или ${backslash}. Алиасы категории и источника можно соединить дефисом.',
-			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow',
+			'searchAliases.description' => ({required String backslash}) => 'Добавьте команду с / или ${backslash} в любом месте запроса. Алиасы категории и источника можно соединить дефисом. Удвойте косую черту в начале слова, чтобы искать её как текст.',
+			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game',
 			'searchAliases.categories' => ({required int count}) => 'Категории (${count})',
 			'searchAliases.sources' => ({required int count}) => 'Источники (${count})',
 			'searchAliases.reset' => 'Сбросить',

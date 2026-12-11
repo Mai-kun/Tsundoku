@@ -703,9 +703,14 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a confirmed miss automatically searches the selected provider after the debounce',
-    (tester) async {
+  for (final (input, source) in [
+    (r'\gm-steam Hollow', 'steam'),
+    ('Hollow /game', null),
+    (r'Hollow \gm-steam', 'steam'),
+  ]) {
+    testWidgets('a confirmed miss searches with the command in $input', (
+      tester,
+    ) async {
       final adapter = _FakeSearchAdapter();
       await tester.pumpWidget(
         _buildSubject(
@@ -715,7 +720,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), r'\gm-steam Hollow');
+      final field = find.byType(TextField);
+      await tester.enterText(field, input);
       await tester.pump(const Duration(milliseconds: 499));
       expect(adapter.requests, isEmpty);
       await tester.pump(const Duration(milliseconds: 1));
@@ -725,11 +731,70 @@ void main() {
           .single;
       expect(external.queryParameters, {
         'type': 'game',
-        'source': 'steam',
+        'source': ?source,
         'query': 'Hollow',
       });
-    },
-  );
+      expect(_searchSelect(tester, 'category').value, 'game');
+      expect(_searchSelect(tester, 'source').value, source ?? '');
+      expect(tester.widget<TextField>(field).controller!.text, 'Hollow');
+    });
+  }
+
+  testWidgets('autocomplete replaces only the command at the caret', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildSubject(initialExternal: false, autoExternal: false),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'Hollow /gm- Knight');
+    final controller = tester.widget<TextField>(field).controller!;
+    controller.selection = const TextSelection.collapsed(offset: 11);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('/gm-steam'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Hollow Knight');
+    expect(_searchSelect(tester, 'category').value, 'game');
+    expect(_searchSelect(tester, 'source').value, 'steam');
+  });
+
+  testWidgets('repeated searches forward escaped text literally', (
+    tester,
+  ) async {
+    final adapter = _FakeSearchAdapter();
+    await tester.pumpWidget(
+      _buildSubject(
+        initialExternal: false,
+        autoExternal: false,
+        adapter: adapter,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, '//game Fate/stay night /an');
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      '//game Fate/stay night',
+    );
+    expect(find.byKey(const ValueKey('omni-search-commands')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('omni-search-external-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('omni-external-trigger')));
+    await tester.pumpAndSettle();
+    final requests = adapter.requests.where(
+      (r) => r.path == '/api/external/search',
+    );
+    expect(requests, hasLength(2));
+    for (final request in requests) {
+      expect(request.queryParameters['type'], 'anime');
+      expect(request.queryParameters['query'], '/game Fate/stay night');
+    }
+  });
 
   testWidgets(
     'an unconfirmed miss or disabled automatic search makes no requests',

@@ -3672,11 +3672,11 @@ class Translations$searchAliases$en {
 	/// en: 'Quick search aliases'
 	String get title => 'Quick search aliases';
 
-	/// en: 'Start a search with / or {backslash: String}. Join a category alias and a source alias with a hyphen.'
-	String description({required String backslash}) => 'Start a search with / or ${backslash}. Join a category alias and a source alias with a hyphen.';
+	/// en: 'Put a command starting with / or {backslash: String} anywhere in your query. Join category and source aliases with a hyphen. Double the slash at the start of a word to search for it literally.'
+	String description({required String backslash}) => 'Put a command starting with / or ${backslash} anywhere in your query. Join category and source aliases with a hyphen. Double the slash at the start of a word to search for it literally.';
 
-	/// en: '{backslash: String}gm-steam Hollow /an Frieren {backslash: String}steam Hollow'
-	String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow';
+	/// en: '{backslash: String}gm-steam Hollow /an Frieren {backslash: String}steam Hollow Hollow /game'
+	String examples({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game';
 
 	/// Command tokens shared by all app languages. Keep both the aliases and their targets unchanged.
 	Map<String, String> get defaults => {
@@ -10858,8 +10858,8 @@ extension on Translations {
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
 			'searchAliases.title' => 'Quick search aliases',
-			'searchAliases.description' => ({required String backslash}) => 'Start a search with / or ${backslash}. Join a category alias and a source alias with a hyphen.',
-			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow',
+			'searchAliases.description' => ({required String backslash}) => 'Put a command starting with / or ${backslash} anywhere in your query. Join category and source aliases with a hyphen. Double the slash at the start of a word to search for it literally.',
+			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game',
 			'searchAliases.defaults.gm' => 'game',
 			'searchAliases.defaults.game' => 'game',
 			'searchAliases.defaults.games' => 'game',

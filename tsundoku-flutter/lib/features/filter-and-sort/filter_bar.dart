@@ -19,6 +19,7 @@ import '../../shared/types/enums.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/total_badge.dart';
+import '../../shared/utils/ui_settings.dart';
 import '../../views/category_model.dart' show SortRule, defaultSortPriorities;
 import 'sort_priority_popover.dart';
 
@@ -99,14 +100,21 @@ class _FilterBarState extends ConsumerState<FilterBar> {
   ];
 
   Timer? _searchDebounce;
-  late final _searchController = TextEditingController(text: widget.search);
+  late final _searchController = TextEditingController(
+    text: escapeSearchQuery(widget.search),
+  );
 
   @override
   void didUpdateWidget(FilterBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.search != oldWidget.search && widget.search != _searchController.text) {
+    if (widget.search != oldWidget.search &&
+        widget.search !=
+            parseSearchCommand(
+              _searchController.text,
+              ref.read(searchAliasesProvider),
+            ).query) {
       _searchDebounce?.cancel();
-      _searchController.text = widget.search;
+      _searchController.text = escapeSearchQuery(widget.search);
     }
   }
 

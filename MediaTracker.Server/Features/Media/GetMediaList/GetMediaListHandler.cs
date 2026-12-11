@@ -145,7 +145,7 @@ public sealed class GetMediaListHandler(
             foreach (var franchise in franchises.Where(group => relevantFranchiseIds.Contains(group.Id)))
             {
                 var groupMembers = byFranchise[franchise.Id].ToArray();
-                if (groupMembers.Length > 0) cards.Add(ToFranchiseCard(franchise, groupMembers, blurredSources));
+                if (groupMembers.Length > 0) cards.Add(ToFranchiseCard(franchise, groupMembers, blurredSources, query.IncludeSearchFields));
             }
         }
 
@@ -167,7 +167,7 @@ public sealed class GetMediaListHandler(
             var sources = LinkedSourceCatalog.Parse(item.LinkedSourcesJson).Select(link => link?.Source)
                 .Concat([item.ExternalSource, item.ImportSource]).OfType<string>()
                 .Where(source => !string.IsNullOrWhiteSpace(source)).Select(MediaMerger.NormalizeSourceIdentity).Distinct();
-            dto = dto with { SearchTitles = titles.ToArray(), SearchSources = sources.ToArray() };
+            dto = dto with { SearchTitles = titles.ToArray(), SearchSources = sources.ToArray(), SearchSynopsis = item.Description };
         }
         if (string.IsNullOrWhiteSpace(search) || item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
             return dto;
@@ -180,7 +180,7 @@ public sealed class GetMediaListHandler(
     }
 
     private static MediaListDto ToFranchiseCard(
-        Franchise franchise, IReadOnlyList<MediaItem> members, IReadOnlyList<string> blurredSources)
+        Franchise franchise, IReadOnlyList<MediaItem> members, IReadOnlyList<string> blurredSources, bool includeSearchFields)
     {
         var summary = FranchiseAggregation.Summarize(franchise, members, blurredSources);
         var first = members[0];
@@ -197,6 +197,8 @@ public sealed class GetMediaListHandler(
             Type = anime && members.Any(member => member is TvShow) ? "tvshow" : MediaResponseMapper.GetType(first),
             IsAnime = anime,
             Title = summary.Title,
+            SearchSynopsis = includeSearchFields && franchise.Description is { } description
+                ? description[..Math.Min(description.Length, 420)] : null,
             Status = summary.CompletionStatus,
             SyncStatus = SyncStatus.Ready,
             CoverUrl = summary.CoverUrl,

@@ -90,6 +90,7 @@ public class GetMediaListHandlerTests
         db.MediaItems.Add(new Manga
         {
             Title = "Hero", OriginalTitle = "Original Hero", AltTitles = """["Alias Hero"]""",
+            Description = new string('A', 500),
             ExternalSource = "AniList",
             LinkedSourcesJson = """[{"source":"MangaLib","externalId":"42"}]"""
         });
@@ -100,8 +101,10 @@ public class GetMediaListHandlerTests
         var (indexed, _) = await handler.HandleWithCountAsync(new GetMediaListQuery(IncludeSearchFields: true), default);
         regular.Single().SearchTitles.Should().BeNull();
         regular.Single().SearchSources.Should().BeNull();
+        regular.Single().SearchSynopsis.Should().BeNull();
         indexed.Single().SearchTitles.Should().BeEquivalentTo(["Original Hero", "Alias Hero"]);
         indexed.Single().SearchSources.Should().BeEquivalentTo(["anilist", "mangalib"]);
+        indexed.Single().SearchSynopsis.Should().Be(new string('A', 420));
     }
 
     [Fact]

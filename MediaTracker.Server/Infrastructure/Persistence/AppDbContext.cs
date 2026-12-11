@@ -438,7 +438,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int DropReason = reader.GetOrdinal("DropReason");
         public readonly int DropNotes = reader.GetOrdinal("DropNotes");
         public readonly int QuotesJson = OptionalOrdinal(reader, "QuotesJson", includeDetailBlobs);
-        public readonly int Description = OptionalOrdinal(reader, "Description", includeDetailBlobs);
+        public readonly int Description = OptionalOrdinal(reader, "Description", includeDetailBlobs || includeSearchFields);
         public readonly int TrailerVideoId = OptionalOrdinal(reader, "TrailerVideoId", includeDetailBlobs);
         public readonly int CoverUrl = reader.GetOrdinal("CoverUrl");
         public readonly int IsCoverBlurred = reader.GetOrdinal("IsCoverBlurred");
@@ -777,7 +777,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
         var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns
             + (includeSearchTitles ? ", m.AltTitles" : "")
-            + (includeSearchFields ? ", m.LinkedSourcesJson" : "");
+            + (includeSearchFields ? ", m.LinkedSourcesJson" : "")
+            + (includeSearchFields && !includeDetailBlobs ? ", substr(m.Description, 1, 420) AS Description" : "");
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             FROM MediaItems m

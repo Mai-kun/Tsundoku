@@ -22,6 +22,8 @@
   "settingsAndSections": "Настройки и разделы",
   "settingsScope": "Только настройки",
   "externalResults": "Внешние источники",
+  "inspectorOpen": "Enter — Открыть",
+  "inspectorDetails": "Enter — Подробнее",
   "backToLocal": "Вернуться к поиску в медиатеке",
   "createManually": "Добавить вручную",
   "quickSearchRecent": "Недавняя активность",

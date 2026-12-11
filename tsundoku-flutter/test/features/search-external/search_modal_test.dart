@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tsundoku_flutter/features/search-external/search_modal.dart';
+import 'package:tsundoku_flutter/features/search-external/search_result_presentation.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/search/search_command_field.dart';
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
@@ -18,9 +19,11 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/external_detail_modal.dart';
 
 class _FakeSearchAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> searchResults;
+  final Map<String, List<Map<String, dynamic>>>? resultsByType;
   final List<Map<String, dynamic>> librarySearchResults;
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> recent;
@@ -28,6 +31,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
 
   _FakeSearchAdapter({
     this.searchResults = const [],
+    this.resultsByType,
     this.librarySearchResults = const [],
     this.groups = const [],
     this.recent = const [],
@@ -100,6 +104,9 @@ class _FakeSearchAdapter implements HttpClientAdapter {
     }
 
     if (path.contains('/api/external/search')) {
+      if (resultsByType case final grouped?) {
+        return _jsonResponse(grouped[options.queryParameters['type']] ?? []);
+      }
       return _jsonResponse(searchResults);
     }
 
@@ -368,7 +375,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final palette = find.byKey(const ValueKey('omni-search-modal'));
-      expect(tester.getSize(palette), const Size(1020, 774));
+      expect(tester.getSize(palette), const Size(1040, 774));
       final field = find.byType(SearchCommandField);
       final hint = find.descendant(
         of: field,
@@ -614,22 +621,213 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Elden Ring'), findsOneWidget);
-    expect(find.text('A fantasy action-RPG.'), findsOneWidget);
+    final list = find.byKey(const ValueKey('search-cat-game'));
+    Finder inList(Finder child) => find.descendant(of: list, matching: child);
+    expect(inList(find.text('Elden Ring')), findsOneWidget);
+    expect(inList(find.text('A fantasy action-RPG.')), findsOneWidget);
     expect(find.text('rawg'), findsNWidgets(3));
-    expect(find.text('9.5'), findsOneWidget);
-    expect(tester.getSize(find.byType(TsundokuImage)), const Size(54, 76));
+    expect(inList(find.text('9.5')), findsOneWidget);
+    expect(
+      tester.getSize(inList(find.byType(TsundokuImage))),
+      const Size(54, 76),
+    );
     for (final title in ['Elden Ring', 'Shadow of the Erdtree', 'Nightreign']) {
       final row = find.ancestor(
-        of: find.text(title),
+        of: inList(find.text(title)),
         matching: find.byType(InkWell),
       );
       expect(row.hitTestable(), findsOneWidget);
-      expect(tester.getSize(row).height, closeTo(90, 6));
+      expect(tester.getSize(row).height, 105);
       expect(tester.widget<InkWell>(row).child, isA<Padding>());
     }
     expect(find.byType(Divider), findsAtLeastNWidgets(2));
   });
+
+  testWidgets('grouped keyboard navigation survives refresh and dropdowns', (
+    tester,
+  ) async {
+    Map<String, dynamic> hit(String id, String type, String source) => {
+      'externalId': id,
+      'title': 'Result $id',
+      'type': type,
+      'externalSource': source,
+    };
+    final adapter = _FakeSearchAdapter(
+      resultsByType: {
+        'anime': [
+          for (var index = 1; index <= 6; index++)
+            hit('a$index', 'anime', 'anilist'),
+        ],
+        'game': [hit('g1', 'game', 'steam'), hit('g2', 'game', 'steam')],
+      },
+      librarySearchResults: [
+        {
+          ..._libraryItem('owned', 'Result g2'),
+          'type': 'game',
+          'externalId': 'g2',
+        },
+      ],
+    );
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? opened;
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        initialExternal: false,
+        initialQuery: 'Result',
+        autoExternal: false,
+        onNavigateToMedia: (id) => opened = id,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final inspector = find.byKey(const ValueKey('omni-search-inspector'));
+    final refresh = find.byKey(const ValueKey('omni-external-trigger'));
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    void shows(String title) => expect(
+      find.descendant(of: inspector, matching: find.text(title)),
+      findsOneWidget,
+    );
+
+    Future<void> select(String filter, String label) async {
+      await tester.tap(_searchSelectFinder(filter));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+    }
+
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    shows('Result a1');
+    await press(LogicalKeyboardKey.arrowDown);
+    shows('Result a2');
+    for (var index = 0; index < 4; index++) {
+      await press(LogicalKeyboardKey.arrowDown);
+    }
+    expect(
+      tester
+          .widget<SearchResultSurface>(
+            find.byKey(const ValueKey('search-more-anime')),
+          )
+          .selected,
+      isTrue,
+    );
+    await press(LogicalKeyboardKey.arrowDown);
+    shows('Result g1');
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('search-grouped')),
+            matching: find.text('Result g1'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(
+      tester
+          .widget<SearchResultSurface>(
+            find.byKey(const ValueKey('search-more-anime')),
+          )
+          .selected,
+      isTrue,
+    );
+
+    await select('category', 'Игра');
+    await select('source', 'Steam');
+    shows('Result g1');
+    await press(LogicalKeyboardKey.arrowDown);
+    shows('Result g2');
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    shows('Result g1');
+    await press(LogicalKeyboardKey.arrowUp);
+    shows('Result g2');
+    await press(LogicalKeyboardKey.enter);
+    expect(opened, 'owned');
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(ExternalDetailModal), findsOneWidget);
+  });
+
+  testWidgets(
+    'inspector follows mouse and keyboard and selection is border-only',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _buildSubject(
+          initialExternal: false,
+          initialQuery: 'Shortlist',
+          adapter: _FakeSearchAdapter(
+            groups: [
+              _libraryItem('group', 'Shortlist Collection', isGroup: true),
+            ],
+            librarySearchResults: [
+              {
+                ..._libraryItem('entry', 'Shortlist Entry'),
+                'searchSynopsis': 'The preview synopsis.',
+              },
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final inspector = find.byKey(const ValueKey('omni-search-inspector'));
+      final entry = find.byKey(const ValueKey('library-search-entry'));
+      final group = find.byKey(const ValueKey('library-search-group'));
+      Finder inPreview(Finder child) =>
+          find.descendant(of: inspector, matching: child);
+      expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
+      expect(inPreview(find.byIcon(LucideIcons.layers)), findsOneWidget);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(entry));
+      await tester.pumpAndSettle();
+      expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
+      expect(inPreview(find.text('The preview synopsis.')), findsOneWidget);
+      final poster = inPreview(find.byType(TsundokuImage));
+      expect(tester.getSize(poster), const Size(180, 260));
+      expect(tester.widget<TsundokuImage>(poster).blurred, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final material = tester.widget<Material>(
+        find.descendant(of: entry, matching: find.byType(Material)).first,
+      );
+      final border = material.shape! as RoundedRectangleBorder;
+      expect(material.color, Colors.transparent);
+      expect(border.side.width, 1.5);
+      expect(border.side.color.a, closeTo(0.55, 0.01));
+      await mouse.moveTo(tester.getCenter(group));
+      await tester.pumpAndSettle();
+      expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(inPreview(find.text('Shortlist Entry')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1000, 900);
+      await tester.pumpAndSettle();
+      expect(inspector, findsNothing);
+      await mouse.removePointer();
+    },
+  );
 
   testWidgets('refresh bypasses the cache on the first external search', (
     tester,

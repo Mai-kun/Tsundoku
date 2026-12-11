@@ -113,6 +113,11 @@ class OmniLibraryIndex {
   late final _idByTitle = {
     for (final entry in _titles) entry.title: entry.item.id,
   };
+  late final _itemsById = {
+    for (final entry in [..._titles, ..._groups]) entry.item.id: entry.item,
+  };
+
+  MediaItem? itemById(String id) => _itemsById[id];
 
   static DateTime _activity(MediaItem item) =>
       DateTime.tryParse(

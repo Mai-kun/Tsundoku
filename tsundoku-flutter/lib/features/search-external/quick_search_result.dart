@@ -8,6 +8,7 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/badge.dart';
 import '../../shared/ui/tsundoku_image.dart';
+import 'search_result_presentation.dart';
 
 class QuickSearchResult extends StatelessWidget {
   const QuickSearchResult({
@@ -61,116 +62,105 @@ class QuickSearchResult extends StatelessWidget {
       MediaStatus.dropped => BadgeTone.danger,
     };
 
-    return Semantics(
+    return SearchResultSurface(
       selected: active,
-      button: true,
-      child: Material(
-        color: active
-            ? theme.accent.withValues(alpha: .13)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          canRequestFocus: false,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-              child: Row(
-                spacing: 10,
-                children: [
-                  _cover(theme),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 3,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+          child: Row(
+            spacing: 10,
+            children: [
+              _cover(theme),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Row(
+                      spacing: 5,
                       children: [
-                        Row(
-                          spacing: 5,
-                          children: [
-                            Flexible(
-                              flex: 3,
-                              child: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.textPrimary,
-                                ),
-                              ),
-                            ),
-                            if (item.releaseYear case final year? when year > 0)
-                              Text('$year', style: muted),
-                            if (group != null)
-                              Flexible(
-                                flex: 2,
-                                child: TsundokuBadge(
-                                  size: BadgeSize.xs,
-                                  filled: false,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                  ),
-                                  child: Text(
-                                    t.franchiseNavigation.inGroup(title: group),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (byline != null && byline.isNotEmpty)
-                          Text(
-                            byline,
+                        Flexible(
+                          flex: 3,
+                          child: Text(
+                            item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: muted,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textPrimary,
+                            ),
                           ),
-                        _metadataRow(t, muted),
+                        ),
+                        if (item.releaseYear case final year? when year > 0)
+                          Text('$year', style: muted),
+                        if (group != null)
+                          Flexible(
+                            flex: 2,
+                            child: TsundokuBadge(
+                              size: BadgeSize.xs,
+                              filled: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
+                              child: Text(
+                                t.franchiseNavigation.inGroup(title: group),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 102),
-                    child: TsundokuBadge(
-                      size: BadgeSize.xs,
-                      tone: statusTone,
-                      child: Text(_status(t)),
-                    ),
-                  ),
-                  if (rating != null && rating > 0)
-                    TsundokuBadge(
-                      tone: BadgeTone.warning,
-                      size: BadgeSize.xs,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 3,
-                        children: [
-                          const Icon(LucideIcons.star, size: 11),
-                          Text(formatNumber(rating, locale)),
-                        ],
+                    if (byline != null && byline.isNotEmpty)
+                      Text(
+                        byline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
                       ),
-                    ),
-                  SizedBox(
-                    width: 14,
-                    child: active
-                        ? Icon(
-                            LucideIcons.cornerDownLeft,
-                            size: 14,
-                            color: theme.textMuted,
-                          )
-                        : null,
-                  ),
-                ],
+                    _metadataRow(t, muted),
+                  ],
+                ),
               ),
-            ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 102),
+                child: TsundokuBadge(
+                  size: BadgeSize.xs,
+                  tone: statusTone,
+                  child: Text(_status(t)),
+                ),
+              ),
+              if (rating != null && rating > 0)
+                TsundokuBadge(
+                  tone: BadgeTone.warning,
+                  size: BadgeSize.xs,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      const Icon(LucideIcons.star, size: 11),
+                      Text(formatNumber(rating, locale)),
+                    ],
+                  ),
+                ),
+              SizedBox(
+                width: 14,
+                child: active
+                    ? Icon(
+                        LucideIcons.cornerDownLeft,
+                        size: 14,
+                        color: theme.textMuted,
+                      )
+                    : null,
+              ),
+            ],
           ),
         ),
       ),
@@ -227,7 +217,7 @@ class QuickSearchResult extends StatelessWidget {
           Flexible(
             flex: 3,
             child: Text(
-              _metadata(t),
+              metadata(item, t),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style,
@@ -253,7 +243,7 @@ class QuickSearchResult extends StatelessWidget {
     );
   }
 
-  String _metadata(Translations t) {
+  static String metadata(MediaItem item, Translations t) {
     if (item.isGroup) {
       return t.searchModal.quickSearchParts(count: item.memberCount);
     }

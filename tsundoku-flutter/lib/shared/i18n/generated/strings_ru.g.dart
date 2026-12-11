@@ -2031,6 +2031,8 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String get settingsAndSections => 'Настройки и разделы';
 	@override String get settingsScope => 'Только настройки';
 	@override String get externalResults => 'Внешние источники';
+	@override String get inspectorOpen => 'Enter — Открыть';
+	@override String get inspectorDetails => 'Enter — Подробнее';
 	@override String get backToLocal => 'Вернуться к поиску в медиатеке';
 	@override String get createManually => 'Добавить вручную';
 	@override String get quickSearchRecent => 'Недавняя активность';
@@ -6421,6 +6423,8 @@ extension on TranslationsRu {
 			'searchModal.settingsAndSections' => 'Настройки и разделы',
 			'searchModal.settingsScope' => 'Только настройки',
 			'searchModal.externalResults' => 'Внешние источники',
+			'searchModal.inspectorOpen' => 'Enter — Открыть',
+			'searchModal.inspectorDetails' => 'Enter — Подробнее',
 			'searchModal.backToLocal' => 'Вернуться к поиску в медиатеке',
 			'searchModal.createManually' => 'Добавить вручную',
 			'searchModal.quickSearchRecent' => 'Недавняя активность',
@@ -6534,10 +6538,10 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.created' => 'Создан',
 			'settingsModal.apiTokens.createdAtValue' => ({required String date}) => 'Создан: ${date}',
 			'settingsModal.apiTokens.createdToast' => 'Токен создан',
-			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
-			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
+			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
 			'settingsModal.apiTokens.editButton' => 'Изменить права',
 			'settingsModal.apiTokens.editModalTitle' => 'Настроить права токена',
 			'settingsModal.apiTokens.emptyState' => 'У вас пока нет активных API-токенов',
@@ -7048,10 +7052,10 @@ extension on TranslationsRu {
 			'stats.hours' => 'Часов в играх',
 			'stats.hoursFormattedValue' => ({required String hours}) => '${hours} ч.',
 			'stats.hoursShort' => 'ч.',
-			'stats.hoursValue' => ({required num hours}) => '${hours} ч.',
-			'stats.inProgress' => 'В процессе',
 			_ => null,
 		} ?? switch (path) {
+			'stats.hoursValue' => ({required num hours}) => '${hours} ч.',
+			'stats.inProgress' => 'В процессе',
 			'stats.inProgressItems' => 'В процессе',
 			'stats.less' => 'Меньше',
 			'stats.manga' => 'Манга',

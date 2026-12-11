@@ -334,6 +334,7 @@ class MediaItem {
   final String? matchedAlternativeTitle;
   final List<String> searchTitles;
   final List<String> searchSources;
+  final String? searchSynopsis;
   final MediaStatus status;
   /// 1 while the background enrichment of a search hit is still filling this row in; 3 when it found ambiguous matches and parked the row for review.
   final SyncStatus? syncStatus;
@@ -423,6 +424,7 @@ class MediaItem {
     this.matchedAlternativeTitle,
     this.searchTitles = const [],
     this.searchSources = const [],
+    this.searchSynopsis,
     required this.status,
     required this.syncStatus,
     required this.score,
@@ -576,6 +578,7 @@ MediaItem copyWithFields({
       matchedAlternativeTitle: matchedAlternativeTitle,
       searchTitles: searchTitles,
       searchSources: searchSources,
+      searchSynopsis: searchSynopsis,
       status: status ?? this.status,
       syncStatus: syncStatus ?? this.syncStatus,
       score: score ?? this.score,
@@ -665,6 +668,7 @@ MediaItem copyWithFields({
         matchedAlternativeTitle: _str(json['matchedAlternativeTitle']),
         searchTitles: _strOrList(json['searchTitles']) ?? const [],
         searchSources: _strOrList(json['searchSources']) ?? const [],
+        searchSynopsis: _str(json['searchSynopsis']),
         status: MediaStatus.fromValue((json['status'] as num).toInt()),
         syncStatus: json['syncStatus'] == null
             ? null
@@ -749,6 +753,7 @@ MediaItem copyWithFields({
         if (matchedAlternativeTitle != null) 'matchedAlternativeTitle': matchedAlternativeTitle,
         if (searchTitles.isNotEmpty) 'searchTitles': searchTitles,
         if (searchSources.isNotEmpty) 'searchSources': searchSources,
+        if (searchSynopsis != null) 'searchSynopsis': searchSynopsis,
         'status': status.value,
         'syncStatus': syncStatus?.value,
         'score': score,

@@ -22,6 +22,8 @@
   "settingsAndSections": "Settings and sections",
   "settingsScope": "Settings only",
   "externalResults": "External sources",
+  "inspectorOpen": "Enter — Open",
+  "inspectorDetails": "Enter — View details",
   "backToLocal": "Back to library search",
   "createManually": "Add manually",
   "quickSearchRecent": "Recent activity",

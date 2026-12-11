@@ -3810,6 +3810,12 @@ class Translations$searchModal$en {
 	/// en: 'External sources'
 	String get externalResults => 'External sources';
 
+	/// en: 'Enter — Open'
+	String get inspectorOpen => 'Enter — Open';
+
+	/// en: 'Enter — View details'
+	String get inspectorDetails => 'Enter — View details';
+
 	/// en: 'Back to library search'
 	String get backToLocal => 'Back to library search';
 
@@ -10924,6 +10930,8 @@ extension on Translations {
 			'searchModal.settingsAndSections' => 'Settings and sections',
 			'searchModal.settingsScope' => 'Settings only',
 			'searchModal.externalResults' => 'External sources',
+			'searchModal.inspectorOpen' => 'Enter — Open',
+			'searchModal.inspectorDetails' => 'Enter — View details',
 			'searchModal.backToLocal' => 'Back to library search',
 			'searchModal.createManually' => 'Add manually',
 			'searchModal.quickSearchRecent' => 'Recent activity',
@@ -11002,10 +11010,10 @@ extension on Translations {
 			'serverConnect.notFound' => 'Could not find a local server.',
 			'serverConnect.serverName' => 'Tsundoku server',
 			'serverConnect.localServer' => 'Local server',
-			'serverConnect.localPort' => ({required int port}) => 'Port ${port}',
-			'serverConnect.tokenRequired' => 'A valid API token is required.',
 			_ => null,
 		} ?? switch (path) {
+			'serverConnect.localPort' => ({required int port}) => 'Port ${port}',
+			'serverConnect.tokenRequired' => 'A valid API token is required.',
 			'serverConnect.insecureToken' => 'Use HTTPS to send an API token to a remote server.',
 			'serverConnect.serverStatusCode' => ({required int code}) => 'The server returned status ${code}.',
 			'serverConnect.serverSwitched' => 'Server switched',
@@ -11516,10 +11524,10 @@ extension on Translations {
 			'stats.badges.perfectionist.description' => 'Give a 10-star rating to at least 3 titles',
 			'stats.badges.perfectionist.title' => 'Perfectionist',
 			'stats.badges.streakMaster.description' => 'Maintain an activity streak of 7 days',
-			'stats.badges.streakMaster.title' => 'Streak Master',
-			'stats.badges.timeKeeper.description' => 'Spend 100+ hours with media',
 			_ => null,
 		} ?? switch (path) {
+			'stats.badges.streakMaster.title' => 'Streak Master',
+			'stats.badges.timeKeeper.description' => 'Spend 100+ hours with media',
 			'stats.badges.timeKeeper.title' => 'Time Keeper',
 			'stats.balancedVerdict' => '🟡 A healthy cultural balance. Your collection keeps growing and getting explored.',
 			'stats.books' => 'Books',
@@ -12030,10 +12038,10 @@ extension on Translations {
 			'views.calendarEpisodeUnit' => 'ep.',
 			'views.calendarSeriesUnit' => 'ep.',
 			'views.calendarPageUnit' => 'p.',
-			'views.calendarBacklogRemaining' => ({required int count, required String unit}) => '${count} ${unit} left',
-			'views.calendarFinishFirst' => ({required String title}) => 'Finish first: ${title}',
 			_ => null,
 		} ?? switch (path) {
+			'views.calendarBacklogRemaining' => ({required int count, required String unit}) => '${count} ${unit} left',
+			'views.calendarFinishFirst' => ({required String title}) => 'Finish first: ${title}',
 			'views.calendarRelease' => 'Release',
 			'views.calendarEpisodeShort' => 'Ep.',
 			'views.calendarEveryDays' => ({required int days}) => 'every ${days} d.',

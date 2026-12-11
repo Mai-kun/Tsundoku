@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../prefetch-details/external_detail_prefetch.dart';
+import '../../entities/media/model/media_labels.dart' show formatNumber;
 import '../../shared/api/api.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
@@ -30,6 +31,7 @@ import '../../widgets/media-detail/external_detail_modal.dart';
 import '../../views/settings_view.dart'
     show SettingsSearchIndex, SettingsTab, settingsSearchResultLabel;
 import 'quick_search_result.dart';
+import 'search_result_presentation.dart';
 
 const List<String> kSearchCategories = [
   'all',
@@ -147,6 +149,7 @@ typedef _SearchRow = ({
   double height,
   VoidCallback? activate,
   Widget Function(bool) build,
+  SearchResultPreviewData? preview,
 });
 
 class SearchModal extends ConsumerStatefulWidget {
@@ -203,12 +206,13 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   List<ExternalMedia> _results = [];
   final _settingsIndex = SettingsSearchIndex();
-  final _localScroll = ScrollController();
+  final _resultsScroll = createTsundokuScrollController();
   bool _settingsOnly = false;
   bool _externalActive = false;
   bool _preferExternal = false;
   bool _automaticSuppressed = false;
   int _highlighted = 0;
+  Object? _hoveredPreview;
   TextEditingValue _lastFieldValue = TextEditingValue.empty;
   Timer? _commandTimer;
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
@@ -240,10 +244,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
   CancelToken? _hoverCancelToken;
   bool _coverForceRefresh = false;
 
-  final SmoothScrollController _groupedScrollController =
-      createTsundokuScrollController();
-  final SmoothScrollController _singleCategoryScrollController =
-      createTsundokuScrollController();
   final SmoothScrollController _skeletonsScrollController =
       createTsundokuScrollController();
 
@@ -291,7 +291,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _settingsOnly = command.settingsOnly;
     _preferExternal = widget.initialExternal;
     _externalActive = widget.initialExternal && !command.settingsOnly;
-    _highlighted = 0;
+    _resetSelection();
   }
 
   @override
@@ -302,10 +302,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _hoverTimer?.cancel();
     _hoverCancelToken?.cancel();
     _searchFocusNode.dispose();
-    _localScroll.dispose();
+    _resultsScroll.dispose();
     _queryController.dispose();
-    _groupedScrollController.dispose();
-    _singleCategoryScrollController.dispose();
     _skeletonsScrollController.dispose();
     super.dispose();
   }
@@ -412,7 +410,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   String _labelForCategory(String category, Translations t) {
     if (category == 'all') return t.searchModal.allCategories;
     if (category == 'anime') return t.navigation.anime;
-    return t['types.$category'] as String;
+    return (t['types.$category'] as String?) ?? category;
   }
 
   String _metaLine(ExternalMedia result) {
@@ -434,12 +432,16 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   String? _countLabel(ExternalMedia result, Translations t) {
-    if (result.totalCount == null) return null;
     final type = _effectiveType(result);
-    final isNovel = result.type == 'book' &&
+    final isNovel =
+        result.type == 'book' &&
         (result.mangaFormat == 'light_novel' ||
             result.mangaFormat == 'web_novel' ||
             result.format == 'NOVEL');
+    final count =
+        result.totalCount ??
+        (type == 'manga' || isNovel ? result.chapters : null);
+    if (count == null) return null;
 
     final String unit;
     if (type == 'anime' || type == 'tvshow') {
@@ -454,7 +456,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       unit = t.searchModal.countUnits.book;
     }
 
-    return '${result.totalCount} $unit';
+    return '$count $unit';
   }
 
   List<String> get _orderedSearchTypes {
@@ -778,8 +780,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
       return;
     }
     _cancelSearch();
-    if (_localScroll.hasClients) _localScroll.jumpTo(0);
-    setState(() => _highlighted = 0);
+    if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    setState(_resetSelection);
 
     // Let the user finish a combined alias or select a suggestion. An exact
     // trailing command also works when they stop typing without pressing Enter.
@@ -841,7 +843,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     setState(() {
       update();
       _automaticSuppressed = false;
-      _highlighted = 0;
+      _resetSelection();
       _results = [];
       _resultsByCategory = {};
       _loadingByCategory = {};
@@ -851,8 +853,20 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _externalActive =
           _preferExternal && !_settingsOnly && _query.trim().isEmpty;
     });
-    if (_localScroll.hasClients) _localScroll.jumpTo(0);
+    if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
     _scheduleAutomatic();
+  }
+
+  void _resetSelection() {
+    _highlighted = 0;
+    _hoveredPreview = null;
+  }
+
+  void _changeFilter(VoidCallback update) {
+    final wasExternal = _externalActive;
+    _changeSearch(update);
+    _searchFocusNode.requestFocus();
+    if (wasExternal) unawaited(_searchExternal());
   }
 
   void _cancelSearch() {
@@ -901,6 +915,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   Future<void> _searchExternal({bool forceRefresh = false}) async {
     if (!_canSearchExternal || _draft != null) return;
+    _searchFocusNode.requestFocus();
     _cancelSearch();
     final sequence = _requestSequence;
     final token = CancelToken();
@@ -908,6 +923,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     final term = _query.trim();
 
     setState(() {
+      _resetSelection();
       _externalActive = true;
       _searching = true;
       _searchError = null;
@@ -917,6 +933,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _resultsByCategory = {};
       _loadingByCategory = {};
     });
+    if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
 
     final parsedUrl = parseMediaUrl(term);
     if (parsedUrl != null) {
@@ -1105,6 +1122,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
       completed++;
       setState(() {
+        if (found.isNotEmpty) _resetSelection();
         _resultsByCategory = updated;
         _loadingByCategory = updatedLoading;
         _results = ordered.expand((c) => updated[c] ?? <ExternalMedia>[]).toList();
@@ -1112,6 +1130,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
           _searching = false;
         }
       });
+      if (found.isNotEmpty && _resultsScroll.hasClients) _resultsScroll.jumpTo(0);
       _hydrateMangaResults(api, found, sequence, token);
     }));
   }
@@ -1332,7 +1351,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     final rows = draft != null
         ? _commandRows(draft, aliases, t, theme)
         : _externalActive
-        ? const <_SearchRow>[]
+        ? _externalRows(t, locale, theme, library.snapshot)
         : _localRows(library.snapshot, t, locale, theme);
     final actions = [
       for (var index = 0; index < rows.length; index++)
@@ -1341,6 +1360,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
     final selected = actions.isEmpty
         ? -1
         : actions[_highlighted.clamp(0, actions.length - 1)];
+    final visiblePreview =
+        rows
+            .where(
+              (row) =>
+                  row.preview?.id == _hoveredPreview && _hoveredPreview != null,
+            )
+            .firstOrNull
+            ?.preview ??
+        (selected < 0 ? null : rows[selected].preview);
 
     return Stack(
       children: [
@@ -1393,7 +1421,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: _buildLocalList(
+                              child: _buildResultsList(
                                 rows,
                                 selected,
                                 t.searchModal.quickSearchNoCommands,
@@ -1415,13 +1443,23 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           ],
                         )
                       : _externalActive
-                      ? _buildExternalPane(t, locale)
-                      : _buildLocalList(
+                      ? _buildExternalPane(
+                          t,
+                          locale,
                           rows,
                           selected,
-                          _query.trim().isEmpty
-                              ? t.searchModal.emptyQueryTitle
-                              : t.searchModal.emptyTitle,
+                          visiblePreview,
+                        )
+                      : _withInspector(
+                          _buildResultsList(
+                            rows,
+                            selected,
+                            _query.trim().isEmpty
+                                ? t.searchModal.emptyQueryTitle
+                                : t.searchModal.emptyTitle,
+                          ),
+                          rows,
+                          visiblePreview,
                         ),
                 ),
                 const Divider(height: 1),
@@ -1539,7 +1577,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                         ),
                     ],
                     onChange: (value) =>
-                        _changeSearch(() => _setCategory(value)),
+                        _changeFilter(() => _setCategory(value)),
                   ),
                 ),
                 Expanded(
@@ -1554,7 +1592,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                         PopoverOption(value: entry.key, label: entry.value),
                     ],
                     onChange: (value) =>
-                        _changeSearch(() => _selectedSource = value),
+                        _changeFilter(() => _selectedSource = value),
                   ),
                 ),
               ],
@@ -1582,11 +1620,13 @@ class SearchModalState extends ConsumerState<SearchModal> {
     );
   }
 
-  Widget _buildExternalPane(Translations t, Locale locale) {
-    final disabled = _availableSources
-        .where((item) => !item.isEnabled)
-        .expand((item) => [item.id.toLowerCase(), item.name.toLowerCase()])
-        .toSet();
+  Widget _buildExternalPane(
+    Translations t,
+    Locale locale,
+    List<_SearchRow> rows,
+    int selected,
+    SearchResultPreviewData? preview,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1612,14 +1652,45 @@ class SearchModalState extends ConsumerState<SearchModal> {
           ),
         ),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
-            child: _buildBody(t, locale, _canSearchExternal, disabled),
+          child: _withInspector(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+              child: _buildBody(t, locale, _canSearchExternal, rows, selected),
+            ),
+            rows,
+            preview,
           ),
         ),
       ],
     );
   }
+
+  Widget _withInspector(
+    Widget results,
+    List<_SearchRow> rows,
+    SearchResultPreviewData? preview,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 820 ||
+          !rows.any((row) => row.preview != null)) {
+        return results;
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 67, child: results),
+          const VerticalDivider(width: 1, thickness: 1),
+          Expanded(
+            flex: 33,
+            child: SearchResultInspector(
+              key: const ValueKey('omni-search-inspector'),
+              result: preview,
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   List<_SearchRow> _commandRows(
     SearchCommandDraft draft,
@@ -1660,9 +1731,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
     return (
       height: 42,
       activate: activate,
+      preview: null,
       build: (selected) => _highlightedRow(
         key: ValueKey('omni-command-$token'),
-        theme: theme,
         selected: selected,
         activate: activate,
         child: Padding(
@@ -1752,6 +1823,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   _SearchRow _heading(String label, TsundokuTheme theme) => (
     height: 30,
     activate: null,
+    preview: null,
     build: (_) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Align(
@@ -1773,18 +1845,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
     Translations t,
     Locale locale,
   ) {
-    void open() {
-      widget.onClose();
-      if (widget.onOpenLibraryItem case final openItem?) {
-        openItem(match.item);
-      } else {
-        widget.onNavigateToMedia?.call(match.item.id);
-      }
-    }
+    void open() => _openLibraryItem(match.item);
 
     return (
       height: QuickSearchResult.height,
       activate: open,
+      preview: _libraryPreview(match, t, locale),
       build: (selected) => QuickSearchResult(
         key: ValueKey('library-search-${match.item.id}'),
         item: match.item,
@@ -1798,6 +1864,54 @@ class SearchModalState extends ConsumerState<SearchModal> {
     );
   }
 
+  void _openLibraryItem(MediaItem item) {
+    widget.onClose();
+    if (widget.onOpenLibraryItem case final openItem?) {
+      openItem(item);
+    } else {
+      widget.onNavigateToMedia?.call(item.id);
+    }
+  }
+
+  SearchResultPreviewData _libraryPreview(
+    OmniLibraryMatch match,
+    Translations t,
+    Locale locale,
+  ) {
+    final item = match.item;
+    final rating = item.userRating ?? item.score;
+    final source =
+        item.externalSource ??
+        item.importSource ??
+        item.searchSources.firstOrNull;
+    final details = QuickSearchResult.metadata(item, t);
+    return (
+      id: ('library', item.id),
+      title: item.title,
+      alternateTitle:
+          match.alternateTitle ??
+          item.romajiTitle ??
+          item.searchTitles.firstOrNull,
+      cover: item.coverUrl,
+      blurred: item.isCoverBlurred,
+      isGroup: item.isGroup,
+      summary: [
+        if (item.releaseYear case final year? when year > 0) '$year',
+        if (item.isGroup)
+          _labelForCategory(item.isAnime == true ? 'anime' : item.type.wire, t),
+        details,
+      ].join(' · '),
+      source: source == null
+          ? null
+          : searchSourceLabels[source.toLowerCase()] ?? source,
+      rating: rating == null || rating <= 0
+          ? null
+          : formatNumber(rating, locale),
+      synopsis: _cleanDescription(item.searchSynopsis),
+      actionHint: t.searchModal.inspectorOpen,
+    );
+  }
+
   _SearchRow _actionRow({
     Key? key,
     required String title,
@@ -1808,9 +1922,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }) => (
     height: subtitle.isEmpty ? 44 : 56,
     activate: activate,
+    preview: null,
     build: (selected) => _highlightedRow(
       key: key,
-      theme: theme,
       selected: selected,
       activate: activate,
       child: Padding(
@@ -1844,35 +1958,46 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   Widget _highlightedRow({
     Key? key,
-    required TsundokuTheme theme,
     required bool selected,
     required VoidCallback activate,
     required Widget child,
-  }) => Semantics(
+  }) => SearchResultSurface(
     key: key,
     selected: selected,
-    child: Material(
-      color: selected
-          ? theme.accent.withAlpha(32)
-          : theme.bgElevated.withAlpha(110),
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(canRequestFocus: false, onTap: activate, child: child),
-    ),
+    onTap: activate,
+    child: child,
   );
 
-  Widget _buildLocalList(
+  Widget _buildResultsList(
     List<_SearchRow> rows,
     int selected,
-    String emptyText,
-  ) {
+    String emptyText, {
+    Key? key,
+  }) {
     if (rows.isEmpty) return Center(child: Text(emptyText));
     return ListView.builder(
-      controller: _localScroll,
+      key: key,
+      controller: _resultsScroll,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       itemCount: rows.length,
       itemExtentBuilder: (index, _) => rows[index].height,
-      itemBuilder: (_, index) => rows[index].build(index == selected),
+      itemBuilder: (_, index) {
+        final row = rows[index];
+        final item = row.build(index == selected);
+        final id = row.preview?.id;
+        if (id == null) return item;
+        return MouseRegion(
+          onHover: (_) {
+            if (_hoveredPreview != id) setState(() => _hoveredPreview = id);
+          },
+          onExit: (_) {
+            if (mounted && _hoveredPreview == id) {
+              setState(() => _hoveredPreview = null);
+            }
+          },
+          child: item,
+        );
+      },
     );
   }
 
@@ -1882,7 +2007,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     List<int> actions,
     bool commands,
   ) {
-    if (event is KeyUpEvent || !_searchFocusNode.hasFocus) {
+    if (event is KeyUpEvent || _previewItem != null) {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
@@ -1915,11 +2040,14 @@ class SearchModalState extends ConsumerState<SearchModal> {
     final next =
         (index + (key == LogicalKeyboardKey.arrowDown ? 1 : -1)) %
         actions.length;
-    setState(() => _highlighted = next);
-    if (_localScroll.hasClients) {
+    setState(() {
+      _highlighted = next;
+      _hoveredPreview = null;
+    });
+    if (_resultsScroll.hasClients) {
       final row = actions[next];
       final top = rows.take(row).fold(0.0, (total, row) => total + row.height);
-      final position = _localScroll.position;
+      final position = _resultsScroll.position;
       final bottom = top + rows[row].height - position.viewportDimension;
       final offset = top < position.pixels
           ? top
@@ -1929,7 +2057,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       final target = offset.clamp(0.0, position.maxScrollExtent).toDouble();
       if (target != position.pixels) {
         unawaited(
-          _localScroll.animateTo(
+          _resultsScroll.animateTo(
             target,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOutCubic,
@@ -2032,9 +2160,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
     Translations t,
     Locale locale,
     bool canSearch,
-    Set<String> disabledSources,
+    List<_SearchRow> rows,
+    int selected,
   ) {
-    final results = _buildInnerBody(t, locale, canSearch, disabledSources);
+    final results = _buildInnerBody(t, locale, canSearch, rows, selected);
     final error = _addError;
     if (error == null) return results;
     return Column(
@@ -2056,7 +2185,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
     Translations t,
     Locale locale,
     bool canSearch,
-    Set<String> disabledSources,
+    List<_SearchRow> rows,
+    int selected,
   ) {
     if (!canSearch) {
       return Center(
@@ -2143,11 +2273,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
       );
     }
 
-    if (_activeType == 'all') {
-      return _buildGroupedResults(t, disabledSources);
-    }
-
-    return _buildSingleCategoryList(t, _results, disabledSources);
+    return _buildResultsList(
+      rows,
+      selected,
+      t.searchModal.emptyTitle,
+      key: ValueKey(_activeType == 'all' ? 'search-grouped' : 'search-cat-$_activeType'),
+    );
   }
 
   Widget _buildSkeletons({bool shrinkWrap = false}) {
@@ -2213,132 +2344,113 @@ class SearchModalState extends ConsumerState<SearchModal> {
     );
   }
 
-  Widget _buildGroupedResults(
+  List<_SearchRow> _externalRows(
     Translations t,
-    Set<String> disabledSources,
+    Locale locale,
+    TsundokuTheme theme,
+    OmniLibraryIndex? library,
   ) {
-    final ordered = _orderedSearchTypes;
-
-    return ListView(
-      key: const ValueKey('search-grouped'),
-      controller: _groupedScrollController,
-      padding: const EdgeInsets.only(right: 14),
-      children: [
-        for (final cat in ordered) ...[
-          Builder(builder: (context) {
-            final items = _resultsByCategory[cat] ?? [];
-            final loading = _loadingByCategory[cat] == true;
-            if (items.isEmpty && !loading) return const SizedBox.shrink();
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Category header
-                  Container(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: Color(0x12FFFFFF)),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              _labelForCategory(cat, t).toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.1,
-                                color: Color(0xFFA78BFA),
-                              ),
-                            ),
-                            if (loading) ...[
-                              const SizedBox(width: 8),
-                              const SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Color(0xFFA78BFA),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (!loading)
-                          InkWell(
-                            onTap: () {
-                              _changeSearch(() => _setCategory(cat));
-                              _searchExternal();
-                            },
-                            child: Row(
-                              children: [
-                                Text(
-                                  t.searchModal.showMoreCount(count: items.length),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF94A3B8),
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                const Icon(
-                                  LucideIcons.chevronRight,
-                                  size: 14,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (loading)
-                    _buildSkeletons(shrinkWrap: true)
-                  else
-                    Column(
-                      children: [
-                        for (int i = 0; i < items.take(5).length; i++) ...[
-                          _buildResultRow(
-                            t,
-                            items[i],
-                            disabledSources,
-                          ),
-                          if (i < items.take(5).length - 1)
-                            const Divider(height: 1),
-                        ],
-                      ],
-                    ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ],
-    );
+    final disabled = _availableSources
+        .where((item) => !item.isEnabled)
+        .expand((item) => [item.id.toLowerCase(), item.name.toLowerCase()])
+        .toSet();
+    final grouped = _activeType == 'all';
+    final rows = <_SearchRow>[];
+    for (final category in grouped ? _orderedSearchTypes : [_activeType]) {
+      final items = grouped
+          ? _resultsByCategory[category] ?? const <ExternalMedia>[]
+          : _results;
+      if (grouped && _loadingByCategory[category] == true) {
+        rows.add(_heading(_labelForCategory(category, t), theme));
+        rows.add((
+          height: 273,
+          activate: null,
+          preview: null,
+          build: (_) => _buildSkeletons(shrinkWrap: true),
+        ));
+        continue;
+      }
+      if (items.isEmpty) continue;
+      if (grouped) rows.add(_heading(_labelForCategory(category, t), theme));
+      for (final item in grouped ? items.take(5) : items) {
+        rows.add(_externalRow(item, t, locale, disabled, library));
+      }
+      if (grouped) {
+        rows.add(
+          _actionRow(
+            key: ValueKey('search-more-$category'),
+            title: t.searchModal.showMoreCount(count: items.length),
+            icon: LucideIcons.chevronRight,
+            activate: () => _changeFilter(() => _setCategory(category)),
+            theme: theme,
+          ),
+        );
+      }
+    }
+    return rows;
   }
 
-  Widget _buildSingleCategoryList(
+  _SearchRow _externalRow(
+    ExternalMedia item,
     Translations t,
-    List<ExternalMedia> items,
+    Locale locale,
     Set<String> disabledSources,
+    OmniLibraryIndex? library,
   ) {
-    return ListView.separated(
-      key: ValueKey('search-cat-$_activeType'),
-      controller: _singleCategoryScrollController,
-      padding: const EdgeInsets.only(right: 14),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        return _buildResultRow(t, items[index], disabledSources);
+    final mediaId = _addedId(item);
+    final owned = mediaId == null ? null : library?.itemById(mediaId);
+    final source = item.externalSource;
+    final rating = owned?.userRating ?? owned?.score ?? item.rating;
+    final id = ('external', source, _resultKey(item));
+    final preview = (
+      id: id,
+      title: item.title,
+      alternateTitle:
+          item.originalTitle ?? item.romajiTitle ?? item.synonyms?.firstOrNull,
+      cover: item.coverUrl ?? owned?.coverUrl,
+      blurred: owned?.isCoverBlurred ?? false,
+      isGroup: owned?.isGroup ?? false,
+      summary: [
+        if (item.releaseYear case final year? when year > 0) '$year',
+        if (owned != null)
+          QuickSearchResult.metadata(owned, t)
+        else ...[
+          _labelForCategory(_effectiveType(item), t),
+          ?_countLabel(item, t),
+        ],
+      ].join(' · '),
+      source: source == null
+          ? null
+          : searchSourceLabels[source.toLowerCase()] ?? source,
+      rating: rating == null || rating <= 0
+          ? null
+          : formatNumber(rating, locale),
+      synopsis: _cleanDescription(item.description ?? owned?.searchSynopsis),
+      actionHint: mediaId == null
+          ? t.searchModal.inspectorDetails
+          : t.searchModal.inspectorOpen,
+    );
+    return (
+      height: 106,
+      preview: preview,
+      activate: () {
+        if (mediaId == null) {
+          _openPreview(item);
+        } else if (owned != null) {
+          _openLibraryItem(owned);
+        } else {
+          widget.onClose();
+          widget.onNavigateToMedia?.call(mediaId);
+        }
       },
+      build: (selected) => Column(
+        children: [
+          Expanded(
+            child: _buildResultRow(t, item, disabledSources, preview, selected),
+          ),
+          const Divider(height: 1),
+        ],
+      ),
     );
   }
 
@@ -2346,6 +2458,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
     Translations t,
     ExternalMedia result,
     Set<String> disabledSources,
+    SearchResultPreviewData preview,
+    bool selected,
   ) {
     final key = _resultKey(result);
     final isAdded = _addedId(result) != null;
@@ -2358,7 +2472,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
     final meta = _metaLine(result);
     final count = _countLabel(result, t);
-    return InkWell(
+    return SearchResultSurface(
+      key: ValueKey(preview.id),
+      selected: selected,
       onTap: () => _openPreview(result),
       onHover: (hovered) {
         if (hovered) {
@@ -2367,8 +2483,6 @@ class SearchModalState extends ConsumerState<SearchModal> {
           _cancelHoverPrefetch(result);
         }
       },
-      borderRadius: BorderRadius.circular(8),
-      hoverColor: TsundokuTheme.of(context).accent.withValues(alpha: 0.06),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         child: Row(
@@ -2381,9 +2495,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
                 width: QuickSearchResult.posterSize.width,
                 height: QuickSearchResult.posterSize.height,
                 color: const Color(0xFF151821),
-                child: result.coverUrl != null && result.coverUrl!.isNotEmpty
+                child: preview.cover != null && preview.cover!.isNotEmpty
                     ? TsundokuImage(
-                        src: result.coverUrl,
+                        src: preview.cover,
+                        blurred: preview.blurred,
                         forceRefresh: _coverForceRefresh,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const Center(
@@ -2530,9 +2645,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                             ),
                           ),
                           tooltip: t.searchModal.actions.addToLibrary,
-                          onPressed: isAdding
-                              ? null
-                              : () => _addResult(result),
+                          onPressed: isAdding ? null : () => _addResult(result),
                           icon: isAdding
                               ? const SizedBox(
                                   width: 12,
@@ -2553,139 +2666,145 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   const SizedBox(height: 3),
 
                   // Badges line
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (result.isDirectUrl == true)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x2610B981),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: const Color(0x6610B981),
-                            ),
-                          ),
-                          child: Text(
-                            t.searchModal.foundViaDirectLink,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF6EE7B7),
-                            ),
-                          ),
-                        ),
-                      if (result.externalSource != null &&
-                          result.externalSource!.isNotEmpty) ...[
-                        Builder(
-                          builder: (context) {
-                            final colors = sourceBadgeColors(
-                              result.externalSource,
-                            );
-                            return Container(
+                  Flexible(
+                    child: ClipRect(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (result.isDirectUrl == true)
+                            Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: colors.bg,
+                                color: const Color(0x2610B981),
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: colors.border),
-                              ),
-                              child: Text(
-                                result.externalSource!,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.text,
+                                border: Border.all(
+                                  color: const Color(0x6610B981),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                      if (isNovel)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x26A855F7),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: const Color(0x4DA855F7),
+                              child: Text(
+                                t.searchModal.foundViaDirectLink,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF6EE7B7),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            t.detail.formats.novel,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFD8B4FE),
+                          if (result.externalSource != null &&
+                              result.externalSource!.isNotEmpty) ...[
+                            Builder(
+                              builder: (context) {
+                                final colors = sourceBadgeColors(
+                                  result.externalSource,
+                                );
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.bg,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: colors.border),
+                                  ),
+                                  child: Text(
+                                    result.externalSource!,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.text,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        ),
-                      if (result.rating != null &&
-                          (result.externalSource == null ||
-                              !disabledSources.contains(
-                                result.externalSource!.toLowerCase(),
-                              )))
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.star,
-                              size: 11,
-                              color: Color(0xFFFBBF24),
+                          ],
+                          if (isNovel)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x26A855F7),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: const Color(0x4DA855F7),
+                                ),
+                              ),
+                              child: Text(
+                                t.detail.formats.novel,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFD8B4FE),
+                                ),
+                              ),
                             ),
-                            const SizedBox(width: 2),
+                          if (result.rating != null &&
+                              (result.externalSource == null ||
+                                  !disabledSources.contains(
+                                    result.externalSource!.toLowerCase(),
+                                  )))
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.star,
+                                  size: 11,
+                                  color: Color(0xFFFBBF24),
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  result.rating!.toStringAsFixed(1),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFFBBF24),
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (meta.isNotEmpty)
                             Text(
-                              result.rating!.toStringAsFixed(1),
+                              meta,
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFFFBBF24),
+                                color: Color(0xFF94A3B8),
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
-                          ],
-                        ),
-                      if (meta.isNotEmpty)
-                        Text(
-                          meta,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      if (count != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x14FFFFFF),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            count,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF94A3B8),
-                              fontFeatures: [FontFeature.tabularFigures()],
+                          if (count != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x14FFFFFF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                count,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF94A3B8),
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
 
                   // Description clamp

@@ -2161,12 +2161,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, _) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           child: Row(
             children: [
               Container(
-                width: 60,
-                height: 88,
+                width: QuickSearchResult.posterSize.width,
+                height: QuickSearchResult.posterSize.height,
                 decoration: BoxDecoration(
                   color: const Color(0x14FFFFFF),
                   borderRadius: BorderRadius.circular(6),
@@ -2370,7 +2370,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
       borderRadius: BorderRadius.circular(8),
       hoverColor: TsundokuTheme.of(context).accent.withValues(alpha: 0.06),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2378,8 +2378,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: Container(
-                width: 60,
-                height: 88,
+                width: QuickSearchResult.posterSize.width,
+                height: QuickSearchResult.posterSize.height,
                 color: const Color(0xFF151821),
                 child: result.coverUrl != null && result.coverUrl!.isNotEmpty
                     ? TsundokuImage(
@@ -2457,6 +2457,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                               ),
                               padding: EdgeInsets.zero,
                               style: IconButton.styleFrom(
+                                minimumSize: const Size.square(32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 backgroundColor: const Color(0x1A10B981),
                                 shape: const CircleBorder(
                                   side: BorderSide(color: Color(0x3310B981)),
@@ -2489,6 +2491,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                               ),
                               padding: EdgeInsets.zero,
                               style: IconButton.styleFrom(
+                                minimumSize: const Size.square(32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 backgroundColor: const Color(0x0AFFFFFF),
                                 shape: const CircleBorder(
                                   side: BorderSide(color: Color(0x1AFFFFFF)),
@@ -2518,6 +2522,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
                           ),
                           padding: EdgeInsets.zero,
                           style: IconButton.styleFrom(
+                            minimumSize: const Size.square(32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             backgroundColor: const Color(0x0AFFFFFF),
                             shape: const CircleBorder(
                               side: BorderSide(color: Color(0x1AFFFFFF)),
@@ -2544,7 +2550,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 3),
 
                   // Badges line
                   Wrap(
@@ -2685,10 +2691,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   // Description clamp
                   if (_cleanDescription(result.description)
                       case final desc?) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 3),
                     Text(
                       desc,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,

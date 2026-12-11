@@ -237,6 +237,7 @@ Map<String, dynamic> _libraryItem(
   'mangaFormat': 'manhwa',
   'currentChapter': 169,
   'totalChapters': 169,
+  if (!isGroup) 'genres': ['fantasy', 'action', 'drama'],
   if (!isGroup) 'searchTitles': ['Cradle One'],
   if (id.startsWith('recent-')) 'updatedAt': '2026-03-01T00:00:00Z',
 };
@@ -367,7 +368,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final palette = find.byKey(const ValueKey('omni-search-modal'));
-      expect(tester.getSize(palette), const Size(860, 680));
+      expect(tester.getSize(palette), const Size(1020, 774));
       final field = find.byType(SearchCommandField);
       final hint = find.descendant(
         of: field,
@@ -449,13 +450,18 @@ void main() {
 
       tester.view.physicalSize = const Size(760, 620);
       await tester.pumpAndSettle();
-      expect(tester.getSize(palette), const Size(728, 527));
+      expect(tester.getSize(palette).width, 608);
+      expect(tester.getSize(palette).height, closeTo(533.2, 0.001));
     },
   );
 
   testWidgets(
     'Quick Search shows rich group and child rows and activates with Enter',
     (tester) async {
+      tester.view.physicalSize = const Size(1440, 920);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       MediaItem? opened;
       final adapter = _FakeSearchAdapter(
         groups: [_libraryItem('saga', 'Cradle', isGroup: true)],
@@ -475,7 +481,7 @@ void main() {
       final child = find.byKey(const ValueKey('library-search-first'));
       Finder inRow(Finder row, Finder match) =>
           find.descendant(of: row, matching: match);
-      expect(tester.getSize(child).height, 68);
+      expect(tester.getSize(child).height, 90);
       expect(
         tester.getTopLeft(group).dy,
         lessThan(tester.getTopLeft(child).dy),
@@ -489,11 +495,14 @@ void main() {
       );
       expect(inRow(child, find.text('2025')), findsOneWidget);
       expect(inRow(child, find.text('Манхва · 169 / 169 гл.')), findsOneWidget);
+      expect(inRow(child, find.text('Фэнтези')), findsOneWidget);
+      expect(inRow(child, find.text('Боевик')), findsOneWidget);
+      expect(inRow(child, find.text('Драма')), findsNothing);
       expect(inRow(child, find.text('Завершено')), findsOneWidget);
       expect(inRow(child, find.text('9')), findsOneWidget);
       expect(inRow(child, find.byIcon(LucideIcons.star)), findsOneWidget);
       final cover = inRow(child, find.byType(TsundokuImage));
-      expect(tester.getSize(cover), const Size(36, 50));
+      expect(tester.getSize(cover), const Size(54, 76));
       expect(tester.widget<TsundokuImage>(cover).blurred, isTrue);
       expect(
         inRow(group, find.byIcon(LucideIcons.cornerDownLeft)),
@@ -519,10 +528,18 @@ void main() {
   testWidgets(
     'Quick Search shows five recent items and scrolls the active result into view',
     (tester) async {
+      tester.view.physicalSize = const Size(1440, 920);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       MediaItem? opened;
       final adapter = _FakeSearchAdapter(
         recent: [
-          for (var i = 0; i < 6; i++) _libraryItem('recent-$i', 'Recent $i'),
+          for (var i = 0; i < 6; i++)
+            {
+              ..._libraryItem('recent-$i', 'Recent $i'),
+              if (i == 4) 'author': 'Lila Chen',
+            },
         ],
         librarySearchResults: [
           for (var i = 0; i < 15; i++) _libraryItem('$i', 'Result $i'),
@@ -538,6 +555,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Недавняя активность'), findsOneWidget);
       expect(find.text('Recent 4'), findsOneWidget);
+      expect(find.text('Lila Chen'), findsOneWidget);
       expect(find.text('Recent 5'), findsNothing);
       await tester.enterText(find.byType(TextField), 'Result');
       await tester.pumpAndSettle();
@@ -571,6 +589,7 @@ void main() {
           'rating': 9.5,
           'platform': 'PC',
           'description': 'A fantasy action-RPG.',
+          'coverUrl': 'https://example.test/elden.jpg',
         },
         for (final (id, name) in [
           ('124', 'Shadow of the Erdtree'),
@@ -599,12 +618,14 @@ void main() {
     expect(find.text('A fantasy action-RPG.'), findsOneWidget);
     expect(find.text('rawg'), findsNWidgets(3));
     expect(find.text('9.5'), findsOneWidget);
+    expect(tester.getSize(find.byType(TsundokuImage)), const Size(54, 76));
     for (final title in ['Elden Ring', 'Shadow of the Erdtree', 'Nightreign']) {
       final row = find.ancestor(
         of: find.text(title),
         matching: find.byType(InkWell),
       );
       expect(row.hitTestable(), findsOneWidget);
+      expect(tester.getSize(row).height, closeTo(90, 6));
       expect(tester.widget<InkWell>(row).child, isA<Padding>());
     }
     expect(find.byType(Divider), findsAtLeastNWidgets(2));

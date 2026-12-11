@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../entities/media/model/genre_label.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
@@ -20,7 +21,8 @@ class QuickSearchResult extends StatelessWidget {
     required this.onTap,
   });
 
-  static const height = 68.0;
+  static const height = 90.0;
+  static const posterSize = Size(54, 76);
 
   final MediaItem item;
   final String query;
@@ -47,7 +49,10 @@ class QuickSearchResult extends StatelessWidget {
                 romaji.toLowerCase().contains(needle)
             ? romaji
             : null);
-    final muted = TextStyle(fontSize: 11, color: theme.textMuted);
+    final byline = matched == null
+        ? item.author ?? item.director ?? item.studio
+        : t.searchModal.quickSearchMatched(title: matched);
+    final muted = TextStyle(fontSize: 12, color: theme.textMuted);
     final statusTone = switch (item.status) {
       MediaStatus.planned => BadgeTone.neutral,
       MediaStatus.inProgress => BadgeTone.accent,
@@ -76,7 +81,7 @@ class QuickSearchResult extends StatelessWidget {
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
               child: Row(
-                spacing: 8,
+                spacing: 10,
                 children: [
                   _cover(theme),
                   Expanded(
@@ -95,8 +100,8 @@ class QuickSearchResult extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                   color: theme.textPrimary,
                                 ),
                               ),
@@ -114,24 +119,21 @@ class QuickSearchResult extends StatelessWidget {
                                   ),
                                   child: Text(
                                     t.franchiseNavigation.inGroup(title: group),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ),
                           ],
                         ),
-                        Text(
-                          _metadata(t),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted,
-                        ),
-                        if (matched != null)
+                        if (byline != null && byline.isNotEmpty)
                           Text(
-                            t.searchModal.quickSearchMatched(title: matched),
+                            byline,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: muted,
                           ),
+                        _metadataRow(t, muted),
                       ],
                     ),
                   ),
@@ -175,9 +177,8 @@ class QuickSearchResult extends StatelessWidget {
     );
   }
 
-  Widget _cover(TsundokuTheme theme) => SizedBox(
-    width: 36,
-    height: 50,
+  Widget _cover(TsundokuTheme theme) => SizedBox.fromSize(
+    size: posterSize,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(5),
       child: Stack(
@@ -186,8 +187,8 @@ class QuickSearchResult extends StatelessWidget {
           TsundokuImage(
             src: item.coverUrl,
             blurred: item.isCoverBlurred,
-            width: 36,
-            height: 50,
+            width: posterSize.width,
+            height: posterSize.height,
             errorWidget: ColoredBox(
               color: theme.bgElevated,
               child: Icon(LucideIcons.image, color: theme.textMuted, size: 14),
@@ -216,6 +217,41 @@ class QuickSearchResult extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _metadataRow(Translations t, TextStyle style) {
+    final genres = formatGenresList(item.genres ?? const [], t, locale);
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        spacing: 6,
+        children: [
+          Flexible(
+            flex: 3,
+            child: Text(
+              _metadata(t),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          if (constraints.maxWidth >= 260)
+            for (final genre in genres.take(
+              constraints.maxWidth >= 420 ? 2 : 1,
+            ))
+              Flexible(
+                child: TsundokuBadge(
+                  size: BadgeSize.xs,
+                  filled: false,
+                  child: Text(
+                    genre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 
   String _metadata(Translations t) {
     if (item.isGroup) {

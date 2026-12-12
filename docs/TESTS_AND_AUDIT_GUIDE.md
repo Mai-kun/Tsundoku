@@ -81,3 +81,22 @@ python3 scripts/verify_native_storage.py "$portable/Tsundoku" reports/linux-nati
 ```
 
 For the desktop check, start `Tsundoku --headless --host 127.0.0.1 --port <unused-port> --data-dir <new-fixture>` and launch `xvfb-run -a "$portable/ui/tsundoku_flutter" --url http://127.0.0.1:<unused-port>`. Record a visible window, successful requests from that client in the server log, SQLite `PRAGMA integrity_check`, and HTTP 204 plus zero process exit from `/api/system/shutdown`. Preserve `ldd` output and check for `not found`. Exercise `install-linux.sh`, `uninstall-linux.sh`, and `update-tsundoku.sh` only in the disposable account. The update script reads the account's default Tsundoku storage for its backup, so seed that location explicitly with synthetic data if verifying the backup behavior. A disposable runner without an active `tsundoku.service` exercises the update branch that leaves the service stopped.
+
+## Repeat the deployment gates
+
+Use an isolated checkout and an isolated Docker engine or temporary VM. The nginx probe needs Python, nginx and OpenSSL. Run from a Linux account without root privileges. It starts nginx on ephemeral loopback ports, creates a disposable certificate and tokens, and removes fixture data after testing.
+
+```bash
+dotnet publish MediaTracker.Server -c Release -r linux-x64 -o reports/native-linux
+python3 scripts/verify_remote_deployment.py reports/native-linux/Tsundoku reports/remote-probe
+docker build -t tsundoku-fixture:phase3 .
+python3 scripts/verify_container_deployment.py "$PWD" tsundoku-fixture:phase3
+```
+
+The container probe chooses its own project and volume, publishes an ephemeral loopback port, and destroys that project and volume after verification. It checks read-only root, UID, capabilities, health, backup and staged restore across a stop/start. Test a real bind-mount migration separately with an explicitly disposable volume snapshot. For remote ingress, use an exact trusted proxy and install a valid certificate for the configured hostname. [Remote deployment](REMOTE_DEPLOYMENT.md)
+
+Use `dart run scripts/stress_test.dart --count=25000 --server=<isolated NativeAOT artifact>` to seed a repeatable workload. Cover fixtures are regular files in the disposable storage tree. Report request mix, row count, p95, failed requests, SQLite integrity and server working set separately. The stress run covers server API behavior. The [resource matrix](PRODUCTION_READINESS.md#resource-budgets) documents limits and the remaining workload boundaries.
+
+On Linux, build and test desktop and AppImage separately from the native server. Use a disposable user and an isolated Secret Service session. Distinguish an Xvfb or virtual Wayland run from physical GPU and desktop-shell testing. Check FUSE startup separately from `APPIMAGE_EXTRACT_AND_RUN=1`, and exercise installer operations only on synthetic data. A passing package smoke checks the API and bundle structure. Desktop startup needs its own observation.
+
+For Android, use an emulator and a physical test device when available. Run `flutter doctor -v`, `flutter devices`, and `flutter emulators` first. Use a test certificate trusted explicitly by the device, a second fixture profile, short-lived test tokens, a foreign cover URL and an Android document provider. Confirm revoked tokens fail on new requests. The Flutter widget tests cover part of the shared client logic and cannot verify Android trust store, secure storage or document-provider behavior.
